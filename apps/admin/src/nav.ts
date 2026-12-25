@@ -291,7 +291,7 @@ export const adminNav: NavConfig = {
       anyOf: ['reviews.moderation.queue'],
     },
     {
-      // Marketing plan PR 0.3. Referrals follow as a page of their own.
+      // Marketing plan PR 0.3.
       id: 'promotions',
       icon: 'tag',
       labelKey: 'nav.promotions',
@@ -307,6 +307,15 @@ export const adminNav: NavConfig = {
       href: '/coupons',
       group: 'marketing',
       anyOf: ['promotions.promotion.view'],
+    },
+    {
+      // Marketing plan PR 3.3: the reward for inviting a friend, and the referrals.
+      id: 'buyer-referral',
+      icon: 'tag',
+      labelKey: 'nav.buyer-referral',
+      href: '/buyer-referral',
+      group: 'marketing',
+      anyOf: ['promotions.referral.view'],
     },
     {
       // Marketing plan PR 4.1: campaigns and, from there, the occasion calendar.

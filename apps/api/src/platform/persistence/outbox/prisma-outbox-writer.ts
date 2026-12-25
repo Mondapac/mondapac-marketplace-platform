@@ -19,7 +19,9 @@ import type { ModelMap } from '../model-map';
 import type { PrismaService } from '../prisma.service';
 import { unitStorage } from '../unit-store';
 
-type OutboxDelegate = { createMany(args: { data: readonly OutboxRow[] }): Promise<unknown> };
+type OutboxDelegate = {
+  createMany(args: { data: readonly OutboxRow[]; skipDuplicates?: boolean }): Promise<unknown>;
+};
 
 /** One row of `<module>.outbox` (data design 3.1), as the guarded delegate takes it. */
 interface OutboxRow {
@@ -57,6 +59,7 @@ class PrismaOutboxWriter implements OutboxWriter {
     context: CallContext,
     events: readonly PendingEvent[],
     causedBy?: Id,
+    repeat: 'refuse' | 'skip' = 'refuse',
   ): Promise<void> {
     // Foundations 3.7: a context copied, spread or rebuilt from JSON is refused.
     if (!isMinted(context)) throw new OutboxWriteRefusedError('context-not-minted');
@@ -74,7 +77,7 @@ class PrismaOutboxWriter implements OutboxWriter {
 
     const rows = events.map((event) => this.rowOf(event, context, causedBy ?? null));
     const delegate = (view as unknown as Record<string, OutboxDelegate>)[this.clientProperty]!;
-    await delegate.createMany({ data: rows });
+    await delegate.createMany({ data: rows, ...(repeat === 'skip' && { skipDuplicates: true }) });
   }
 
   private rowOf(event: PendingEvent, context: CallContext, causationId: string | null): OutboxRow {

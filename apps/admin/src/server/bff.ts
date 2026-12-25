@@ -338,6 +338,14 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/coupon-options',
     'promotions/admin/apology-coupons/options',
     'promotions/admin/apology-coupons/pending',
+    // The buyer referral reward with its versions and the promotions its coupon can come from, and
+    // the referrals with their tab counts and file (marketing plan PR 3.3).
+    'promotions/admin/referral-program',
+    'promotions/admin/referral-program/versions',
+    'promotions/admin/referral-program/options',
+    'promotions/admin/referrals',
+    'promotions/admin/referrals/counts',
+    'promotions/admin/referrals/export',
     // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
     'promotions/admin/reviews/count',
     'promotions/admin/reviews/list',
@@ -685,6 +693,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // An apology coupon for a paid order (marketing plan PR 1.4); above a limit it waits for a
     // second admin.
     'promotions/admin/apology-coupons',
+    // The cost check of the buyer referral reward, its next version (asks a fresh two-step code)
+    // and stopping new invites (marketing plan PR 3.3).
+    'promotions/admin/referral-program/preview',
+    'promotions/admin/referral-program/publish',
+    'promotions/admin/referral-program/turn-off',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
@@ -949,6 +962,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/coupons/:id/cancel',
     'promotions/admin/apology-coupons/:id/approve',
     'promotions/admin/apology-coupons/:id/decline',
+    // A buyer referral that waits for a person: compared again, released or refused (promotions,
+    // marketing plan PR 3.3).
+    'promotions/admin/referrals/:id/check',
+    'promotions/admin/referrals/:id/release',
+    'promotions/admin/referrals/:id/refuse',
     // A campaign planned (a large budget asks a fresh two-step code), taken back to a draft or
     // ended now, each with the version seen (marketing, marketing plan PR 4.1).
     'marketing/admin/campaigns/:id/schedule',
@@ -2383,6 +2401,33 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'pageSize',
     'paging',
   ],
+  // The same for the buyer referrals; the versions of the reward go by page.
+  'promotions/admin/referral-program/versions': ['before'],
+  'promotions/admin/referrals': [
+    'view',
+    'q',
+    'reason',
+    'refusal',
+    'customer',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'promotions/admin/referrals/counts': ['q', 'reason', 'refusal', 'customer'],
+  'promotions/admin/referrals/export': [
+    'view',
+    'q',
+    'reason',
+    'refusal',
+    'customer',
+    'sort',
+    'direction',
+    'format',
+    'columns',
+    'ids',
+  ],
   'promotions/admin/coupons/list/counts': ['q', 'kind', 'source', 'status', 'mode', 'customer'],
   'promotions/admin/coupons/list/export': [
     'view',
@@ -3423,6 +3468,23 @@ const COUPON_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 
+const REFERRAL_REASON =
+  '(SAME_ADDRESS|SAME_PHONE|ADDRESS_UNKNOWN|PHONE_UNKNOWN|CARD_UNKNOWN|BUDGET_USED|REWARD_UNAVAILABLE)';
+const REFERRAL_REFUSAL =
+  '(SAME_HOUSEHOLD|SAME_PAYMENT|CAP_REACHED|BUDGET_EXHAUSTED|OTHER_SOURCE|NOT_GENUINE|ORDER_RETURNED)';
+const REFERRAL_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  reason: new RegExp(`^${REFERRAL_REASON}(,${REFERRAL_REASON}){0,6}$`),
+  refusal: new RegExp(`^${REFERRAL_REFUSAL}(,${REFERRAL_REFUSAL}){0,6}$`),
+  customer: UUID,
+};
+const REFERRAL_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...REFERRAL_FILTER_SHAPES,
+  view: /^(all|waiting|review|rewarded|refused|expired)$/,
+  sort: /^(created|held)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const REVIEW_REASON = '(NEW_SELLER|HIGH_DISCOUNT|POST_REVIEW)';
 const PROMOTION_REVIEW_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   q: QUEUE_SEARCH_TEXT,
@@ -3471,6 +3533,20 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ...COUPON_LIST_SHAPES,
     format: /^(csv|xlsx)$/,
     columns: exportColumns(['kind', 'who', 'status', 'uses', 'cost', 'ends', 'created']),
+    ids: EXPORT_IDS,
+  },
+  'promotions/admin/referral-program/versions': { before: /^[1-9][0-9]{0,8}$/ },
+  'promotions/admin/referrals': {
+    ...REFERRAL_LIST_SHAPES,
+    page: /^([1-9][0-9]?|100)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/referrals/counts': REFERRAL_FILTER_SHAPES,
+  'promotions/admin/referrals/export': {
+    ...REFERRAL_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns(['people', 'status', 'reasons', 'order', 'cost', 'joined', 'decided']),
     ids: EXPORT_IDS,
   },
   'promotions/admin/customers/:id/coupons': { limit: /^[0-9]{1,3}$/, after: UUID },
@@ -5243,6 +5319,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'blog/admin/posts/export:ids': 7400,
   'promotions/admin/list/export:ids': 7400,
   'promotions/admin/coupons/list/export:ids': 7400,
+  'promotions/admin/referrals/export:ids': 7400,
   'marketing/admin/campaign-list/export:ids': 7400,
   'promotions/admin/reviews/list/export:ids': 7400,
   'blog/admin/taxonomy/tags/export:ids': 7400,
@@ -5339,6 +5416,11 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/coupons/list',
   'promotions/admin/coupons/list/counts',
   'promotions/admin/coupons/list/export',
+  // The buyer referrals: the same; and an unknown `before` would answer the newest versions.
+  'promotions/admin/referral-program/versions',
+  'promotions/admin/referrals',
+  'promotions/admin/referrals/counts',
+  'promotions/admin/referrals/export',
   // The Campaigns list, its counts, its file and the marketing year: the same.
   'marketing/admin/campaign-list',
   'marketing/admin/campaign-list/counts',

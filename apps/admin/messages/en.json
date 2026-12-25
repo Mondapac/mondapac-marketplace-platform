@@ -200,6 +200,7 @@
     "membership-library": "Library",
     "promotions": "Promotions",
     "coupons": "Coupons",
+    "buyer-referral": "Buyer referral",
     "campaigns": "Campaigns"
   },
   "analytics": {
@@ -366,6 +367,32 @@
           "ready": "Ready to use",
           "ending": "End within {days, plural, one {# day} other {# days}}"
         }
+      },
+      "link-sales": {
+        "title": "Sales by campaign link",
+        "action": "View campaigns",
+        "definition": "Orders paid in the period that a campaign link, a partner code or a friend's invite brought. Each order counts once: a partner code comes first, then a friend's invite if it is the buyer's first order, then the last campaign link opened in the 7 days before the order. Sales are goods with GST, less refunds; cancelled and fully refunded orders are not counted. Up to five links are named; the rest, and links with fewer than 5 orders, are under Other links. The results of a campaign also count orders that only used its discounts, so do not add up the results of campaigns.",
+        "of-gmv": "{share} of GMV",
+        "orders": "{count, plural, one {# order} other {# orders}}",
+        "source": {
+          "link": "Campaign link",
+          "other-links": "Other links",
+          "partner-codes": "Partner codes",
+          "friend-invites": "Friend invites"
+        },
+        "held-back": "Held back",
+        "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small.",
+        "links-off": "Link counting is off in this market, so sales from campaign links are not included.",
+        "links-off-earlier": "Link counting is off in this market. Orders that links brought earlier are still included.",
+        "links-off-maybe": "Link counting is off in this market. Only orders that links brought earlier can be included.",
+        "none": "No order came from a link, a partner code or a friend's invite in this period.",
+        "none-links-off": "No order came from a partner code or a friend's invite in this period.",
+        "not-enough": "Not enough data yet",
+        "not-enough-hint": "Shown once {minimum} or more orders came from a link, a code or an invite.",
+        "not-enough-hint-links-off": "Shown once {minimum} or more orders came from a partner code or an invite.",
+        "too-many": "Too many orders to add up",
+        "too-many-hint": "Choose a shorter period.",
+        "off": "Campaigns are not available in this market."
       },
       "running": {
         "title": "Running discounts and campaigns",
@@ -15807,6 +15834,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
+      "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
@@ -15828,7 +15856,8 @@
       "pages": "Pages",
       "phone-notifications": "Phone notifications",
       "campaigns": "Campaigns",
-      "wallet": "Store credit"
+      "wallet": "Store credit",
+      "orders": "Orders"
     },
     "empty": {
       "unread": {
@@ -28655,11 +28684,12 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, which discounts running now sell the most, and how coupons are used.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, and how coupons are used.",
         "good": [
           "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
           "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
+          "Sales by campaign link counts every order once, under one source: a partner code, then a friend's invite for a first order, then the last campaign link of the 7 days before. It needs access to campaigns.",
           "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
           "Near limit means a discount used 80% or more of its budget.",
           "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
@@ -30974,6 +31004,29 @@
           }
         ]
       },
+      "buyer-referral": {
+        "title": "Buyer referral",
+        "about": "Buyers invite friends with a code. When the friend’s first order is delivered, both get the reward you publish here.",
+        "good": [
+          "Rewards is what both sides get and its limits. Publishing asks for a two-step code and makes a new version.",
+          "A friend keeps the rewards and limits of the day they joined. A new monthly budget applies to everyone at once.",
+          "The cost check adds the rewards and the first-order discount of a friend, and shows how many orders pay that back.",
+          "A referral waits under Needs review when both buyers look like one household, something could not be compared, or the budget is used up.",
+          "Approve pays both rewards after one more check. Refuse pays nobody. Neither can be undone.",
+          "You cannot decide a referral that includes your own customer account.",
+          "Until the tax ruling is in, the reward runs in test mode only: nobody is paid."
+        ],
+        "related": [
+          {
+            "label": "Coupons",
+            "href": "/coupons"
+          },
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          }
+        ]
+      },
       "coupons": {
         "title": "Coupons",
         "about": "Every coupon of the platform: codes anyone can type, sets of codes, codes for one customer group, and coupons that belong to one customer.",
@@ -32050,6 +32103,7 @@
       "page-schedule-alert": "A scheduled page needs attention",
       "push-delivery-failing": "Phone notifications aren't reaching sellers",
       "wallet-books-mismatch": "Store credit records do not match",
+      "cancels-held": "Sellers cannot accept orders because of a fault",
       "order-credit-stuck": "Store credit of an order is stuck",
       "system-request-overdue": "A system request is overdue",
       "offer-queue-backlog": "The Offer review queue is too long",
@@ -35327,6 +35381,8 @@
       "open-seller": "Open seller",
       "pause": "Pause…",
       "resume": "Resume…",
+      "referral-reward": "This is the reward for inviting a friend. Change it, or stop new invites, on the Buyer referral page.",
+      "open-referral": "Open Buyer referral",
       "stale": "This promotion could not be read again, so what you see may be out of date. Reload the page.",
       "test-mode": "This promotion runs in test mode until the GST ruling is in.",
       "budget-warning": "{percent} of the budget is used. It stops on its own at 100%.",
@@ -36058,6 +36114,518 @@
         "no-access": "You do not have access to the review of promotions."
       }
     }
+  },
+  "buyer-referral": {
+    "title": "Buyer referral",
+    "no-access": "You do not have access to buyer referrals.",
+    "unavailable": "Buyer referrals can't be loaded right now. Try again in a minute.",
+    "tabs": "Buyer referral sections",
+    "tab": {
+      "rewards": "Rewards",
+      "referrals": "Referrals",
+      "review": "Needs review"
+    },
+    "tab-count": "{tab} ({count})",
+    "reload": "Load again",
+    "one-customer": "You see the referrals of one customer, as the buyer who invites or as the friend.",
+    "all-customers": "Show all referrals",
+    "state": {
+      "on": "On",
+      "off": "Off",
+      "test": "Test mode"
+    },
+    "program": {
+      "title": "Program",
+      "never": "Nothing is published yet. Buyers cannot invite friends.",
+      "version": "Version {version}, published {when}",
+      "used": "Rewards this month: {used} of {budget}",
+      "test-mode-only": "We are waiting for a tax ruling, so this reward can only run in test mode. Nobody is paid.",
+      "switch": "New invites",
+      "switch-help": "While this is off nobody can join with an invite code. Friends who already joined still get their reward.",
+      "switch-caption": "Changes at once, after you confirm",
+      "test": {
+        "label": "Test mode",
+        "help": "Rewards are recorded but not paid. Nobody gets credit or a coupon.",
+        "locked": "Stays on until the tax ruling. Rewards are recorded but not paid."
+      },
+      "publish": "Publish changes",
+      "publish-first": "Publish and turn on",
+      "first-summary": "Not published yet",
+      "applies": "Rewards and limits apply to new invites only. The monthly budget applies to everyone at once.",
+      "done-publish": "Version {version} is published",
+      "done-off": "New invites are off",
+      "dialog": {
+        "title-on": "Publish this reward?",
+        "title-off": "Publish these changes while new invites are off?",
+        "cancel": "Cancel",
+        "publish": "Publish",
+        "code": "You will be asked for a two-step code.",
+        "test": "In test mode rewards are recorded but not paid.",
+        "leaves-test": "Friends who joined in test mode and still wait for their first order will get real rewards too.",
+        "title-turn-on": "Turn on new invites?",
+        "with-changes": "This also publishes your unsaved changes."
+      },
+      "off": {
+        "title": "Stop new invites?",
+        "body": "Nobody can join with an invite code from now on. Friends who already joined still get their reward. You can turn it on again.",
+        "action": "Stop new invites",
+        "keep": "Keep it on"
+      }
+    },
+    "form": {
+      "referrer": {
+        "title": "The buyer who invites",
+        "help": "Gets this after the friend’s first order is delivered. At most {most} in all."
+      },
+      "referee": {
+        "title": "The friend",
+        "help": "Gets this after their first order is delivered. At most {most} in all."
+      },
+      "credit": {
+        "on": "Store credit",
+        "help": "Money in the customer’s wallet, for a later order.",
+        "amount": "Amount ({currency})"
+      },
+      "coupon": {
+        "on": "Coupon",
+        "help": "A code for one customer, made from a promotion.",
+        "promotion": "Promotion",
+        "promotion-help": "It decides where the coupon works.",
+        "choose": "Choose a promotion",
+        "unknown": "A promotion you cannot choose now",
+        "failed": "The promotions could not be loaded.",
+        "no-promotion": "First create a promotion with many different codes and a fixed amount on the Coupons page.",
+        "no-promotion-test": "First create a promotion with many different codes and a fixed amount on the Coupons page, in test mode.",
+        "amount": "Coupon amount ({currency})",
+        "amount-help": "At most {most}, the amount of the promotion.",
+        "days": "Good for (days)",
+        "days-help": "Leave it empty to end with the promotion."
+      },
+      "limits": "Limits and test mode",
+      "first-order": "Smallest first order ({currency})",
+      "first-order-help": "Goods only, after discounts. Leave it empty for any amount.",
+      "days": "Days to place it",
+      "days-help": "Counted from the day the friend joins. At most {most}.",
+      "friends": "Rewarded friends per buyer",
+      "friends-help": "At most {most}.",
+      "budget": "Budget a month ({currency})",
+      "budget-help": "When it is used up, referrals wait under Needs review.",
+      "error": {
+        "amount": "Enter an amount like {example}.",
+        "value": "Check this value.",
+        "days": "Enter a number of days from 1 to {days, number}.",
+        "friends": "Enter a number from 1 to {friends, number}.",
+        "coupon-days": "Enter a number of days from 1 to 365.",
+        "promotion": "Choose a promotion.",
+        "promotion-gone": "This promotion cannot give coupons now. Choose another one.",
+        "promotion-test": "This promotion is in test mode. Choose a real one, or use test mode here too.",
+        "promotion-used-up": "This promotion has no budget or uses left. Raise them or choose another one.",
+        "promotion-uses": "This promotion allows fewer coupons per customer than the rewarded friends per buyer.",
+        "coupon-too-much": "This is more than the amount of the promotion.",
+        "no-reward": "Turn on store credit or a coupon.",
+        "reward-too-much": "Store credit and coupon together can be at most {most}.",
+        "budget-below-one": "The budget has to pay the rewards of at least one friend."
+      }
+    },
+    "cost": {
+      "title": "Cost check",
+      "loading": "Working out the cost",
+      "failed": "The cost could not be worked out.",
+      "none": "Shows what a friend costs once every field is right.",
+      "total": "Most this can cost per friend: {amount}",
+      "kind": {
+        "REFERRER_CREDIT": "Store credit, buyer who invites",
+        "REFERRER_COUPON": "Coupon, buyer who invites",
+        "REFEREE_CREDIT": "Store credit, friend",
+        "REFEREE_COUPON": "Coupon, friend",
+        "FIRST_ORDER_DISCOUNT": "First-order discount of the friend"
+      },
+      "payback": "{count, plural, one {About # order of {order} pays it back.} other {About # orders of {order} pay it back.}} Each leaves about {kept} after the card fee, before free delivery.",
+      "month": "{count, plural, one {The monthly budget pays for # friend.} other {The monthly budget pays for # friends.}}",
+      "ends-soon": {
+        "referrer": "The coupon promotion for the buyer who invites ends within 30 days. After that, referrals wait under Needs review.",
+        "referee": "The coupon promotion for the friend ends within 30 days. After that, referrals wait under Needs review."
+      }
+    },
+    "reward": {
+      "credit": "{amount} store credit",
+      "coupon": "{amount} coupon",
+      "coupon-days": "{count, plural, one {{amount} coupon, good for # day} other {{amount} coupon, good for # days}}",
+      "both": "{credit} and {coupon}"
+    },
+    "terms": {
+      "referrer": "Buyer who invites",
+      "referee": "Friend",
+      "first-order": "First order",
+      "first-order-any": "{count, plural, one {Any amount, within # day after joining} other {Any amount, within # days after joining}}",
+      "first-order-value": "{count, plural, one {{amount} or more, within # day after joining} other {{amount} or more, within # days after joining}}",
+      "friends": "Rewarded friends per buyer",
+      "friends-value": "Up to {count, number}",
+      "budget": "Budget",
+      "budget-value": "{amount} a month",
+      "referrer-coupon": "Their coupon is from",
+      "referee-coupon": "Friend’s coupon is from",
+      "promotion": "Promotion {id}"
+    },
+    "history": {
+      "open": "History",
+      "title": "History of the reward",
+      "close": "Close",
+      "body": "A friend keeps the version of the day they joined.",
+      "version": "Version {version}",
+      "published": "Published {when} by {who}",
+      "unknown": "an admin who left",
+      "loading": "Loading the versions",
+      "failed": "The versions could not be loaded.",
+      "more": "Show older versions"
+    },
+    "status": {
+      "PENDING": "Waiting for an order",
+      "HELD": "Needs review",
+      "PAYING": "Approved, being paid",
+      "QUALIFIED": "Rewarded",
+      "REJECTED": "Refused",
+      "EXPIRED": "Expired"
+    },
+    "finding": {
+      "SAME_ADDRESS": "Same address",
+      "SAME_PHONE": "Same phone number",
+      "ADDRESS_UNKNOWN": "Address not compared",
+      "PHONE_UNKNOWN": "Phone not compared",
+      "CARD_UNKNOWN": "Card not compared",
+      "BUDGET_USED": "Budget used up",
+      "REWARD_UNAVAILABLE": "Coupon not available",
+      "SAME_CARD": "Same payment card",
+      "OTHER_SOURCE": "Someone else brought the friend",
+      "ORDER_RETURNED": "Order too small after refunds",
+      "ORDER_ON_HOLD": "Order on hold",
+      "ORDER_DISPUTED": "Order disputed",
+      "CAP_REACHED": "Buyer reached the limit of friends",
+      "NOT_PAYABLE": "Rewards cannot be paid now"
+    },
+    "finding-help": {
+      "SAME_ADDRESS": "Both buyers use the same delivery address. They may share a home.",
+      "SAME_PHONE": "Both buyers gave the same phone number.",
+      "ADDRESS_UNKNOWN": "One of them has no address to compare.",
+      "PHONE_UNKNOWN": "One of them has no phone number to compare.",
+      "CARD_UNKNOWN": "We could not compare the cards they paid with.",
+      "BUDGET_USED": "Raise the monthly budget or wait for next month.",
+      "REWARD_UNAVAILABLE": "The promotion of the coupon ended, is paused or has nothing left.",
+      "SAME_CARD": "One card paid for both. This referral cannot be paid.",
+      "OTHER_SOURCE": "A shop or another buyer invited the friend first.",
+      "ORDER_RETURNED": "What the friend kept is below the smallest first order.",
+      "ORDER_ON_HOLD": "The seller’s payout for this order is on hold.",
+      "ORDER_DISPUTED": "The bank decided a dispute about this order for the friend.",
+      "CAP_REACHED": "The buyer who invites already has all the rewarded friends allowed.",
+      "NOT_PAYABLE": "The tax ruling, test mode or a limit of this market stops it."
+    },
+    "rejected": {
+      "SAME_HOUSEHOLD": "Same household or person",
+      "SAME_PAYMENT": "Same payment card",
+      "CAP_REACHED": "Limit of friends reached",
+      "BUDGET_EXHAUSTED": "Budget used up",
+      "OTHER_SOURCE": "Someone else brought the friend",
+      "NOT_GENUINE": "Not a genuine invite",
+      "ORDER_RETURNED": "Order returned or refunded"
+    },
+    "sort": {
+      "created": {
+        "first": "Newest first",
+        "second": "Oldest first"
+      },
+      "held": {
+        "first": "Longest wait first",
+        "second": "Shortest wait first"
+      }
+    },
+    "row-name": "Referral {id}",
+    "row-version": "Version {version}",
+    "row-version-test": "Version {version}, test mode",
+    "row-old": "Older program",
+    "open-named": "Open referral {id}",
+    "customer": "Customer {id}",
+    "order": "Order {id}",
+    "person": {
+      "referrer": "Invites: {id}",
+      "referee": "Friend: {id}"
+    },
+    "actions": {
+      "open": "Open",
+      "review": "Review",
+      "referrer": "Open buyer who invites",
+      "referee": "Open friend",
+      "order": "Open order"
+    },
+    "compare": {
+      "one": "Check again",
+      "bulk": "Check again",
+      "done": "{count, plural, one {# referral is being checked again} other {# referrals are being checked again}}",
+      "partly": "{done} being checked again, {failed} could not be",
+      "progress": "Checking {at} of {count}"
+    },
+    "panel": {
+      "close": "Close",
+      "checking": "Checking",
+      "failed": "This referral could not be loaded.",
+      "paying": "An admin approved it. We check it once more and then pay both rewards.",
+      "why": "Why it waits",
+      "since": "Waiting since {when} for: {why}",
+      "no-check": "Not checked again yet.",
+      "checked": "Checked {when}",
+      "clear": "The last check found nothing.",
+      "blocked": "It cannot be approved while this stays true.",
+      "details": "Referral",
+      "referrer": "Buyer who invites",
+      "referee": "Friend",
+      "people-hidden": "You need access to customers to see this.",
+      "order": "First order",
+      "joined": "Joined",
+      "expires": "Has until",
+      "decided": "Decided",
+      "decided-admin": "{when}, by an admin",
+      "decided-system": "{when}, automatically",
+      "refused-for": "Refused for",
+      "referrer-gets": "Buyer who invites gets",
+      "referee-gets": "Friend gets",
+      "cost": "Reward cost, at most",
+      "test-terms": "Joined in test mode.",
+      "release": "Approve…",
+      "refuse": "Refuse…",
+      "cancel": "Cancel",
+      "release-dialog": {
+        "title": "Approve this referral?",
+        "action": "Approve and pay",
+        "body": "We check it once more, then both get their reward. This cannot be undone.",
+        "doubts": "You are approving it although we found:"
+      },
+      "refuse-dialog": {
+        "title": "Refuse this referral?",
+        "action": "Refuse",
+        "body": "Nobody gets a reward for it. This cannot be undone.",
+        "reason": "Why?",
+        "reason-required": "Choose a reason."
+      },
+      "done": {
+        "check": "Being checked again",
+        "release": "Approved. We check it once more and pay.",
+        "refuse": "Refused"
+      },
+      "blocked-fixable": "It cannot be approved now. Fix this first, then choose Check again.",
+      "outcome": {
+        "approved": "Approved. The rewards are on their way.",
+        "stopped": "The approval was stopped and nothing was paid. See why it waits below.",
+        "decided": "This referral was decided meanwhile.",
+        "checked": "The check is finished.",
+        "recent": "It was checked less than a minute ago. Wait a minute, then check again.",
+        "slow": "It is still being checked. You can close this and come back later."
+      }
+    },
+    "problem": {
+      "network": "No connection. Check your internet and try again.",
+      "unavailable": "This does not work right now. Try again in a minute.",
+      "denied": "You may not do this.",
+      "disabled": "Promotions are off in this market.",
+      "check": "Check the marked fields.",
+      "program-changed": "A newer version is published. Load it again; what you typed is lost.",
+      "tax-ruling": "Only test mode can be published until the tax ruling.",
+      "referral-changed": "This referral was checked again meanwhile. Look at the new result, then decide.",
+      "referral-decided": "This referral was decided already.",
+      "own-account": "You are one of the two buyers. Another admin has to decide.",
+      "generic": "Something went wrong. Try again."
+    },
+    "list": {
+      "no-access": "You do not have access to buyer referrals.",
+      "title": "Referrals",
+      "tabs": "Referral views",
+      "tab": {
+        "all": "All",
+        "waiting": "Waiting for an order",
+        "rewarded": "Rewarded",
+        "refused": "Refused",
+        "expired": "Expired"
+      },
+      "search": {
+        "label": "Search referrals",
+        "placeholder": "Referral, order or customer ID",
+        "invalid": "Paste the whole ID of a referral, an order or a customer."
+      },
+      "filter": {
+        "title": "Filter referrals",
+        "name": {
+          "reason": "Held for",
+          "refusal": "Refused for"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "created": "Joined",
+          "held": "Held since"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "referral": "Referral",
+        "status": "Status",
+        "people": "Buyers",
+        "reasons": "Reason",
+        "order": "First order",
+        "cost": "Reward cost",
+        "joined": "Joined",
+        "decided": "Decided"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading referrals",
+      "match": "{count, plural, one {# referral matches} other {# referrals match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} referrals match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Referrals can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No referrals yet",
+        "body": "A referral shows here when a friend joins with an invite code.",
+        "no-match": "No referrals match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all referrals on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all": "{count, plural, one {The # matching referral is selected} other {All # matching referrals are selected}}",
+        "all-open": "All matching referrals are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all-open": "All matching referrals selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export referrals",
+        "body": "The file holds every referral the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # referral you ticked} other {The file holds the # referrals you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} referrals match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    },
+    "queue": {
+      "no-access": "You do not have access to buyer referrals.",
+      "title": "Needs review",
+      "tabs": "Referral views",
+      "tab": {
+        "review": "Waiting for a decision"
+      },
+      "search": {
+        "label": "Search referrals",
+        "placeholder": "Referral, order or customer ID",
+        "invalid": "Paste the whole ID of a referral, an order or a customer."
+      },
+      "filter": {
+        "title": "Filter referrals",
+        "name": {
+          "reason": "Held for"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "created": "Joined",
+          "held": "Held since"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "referral": "Referral",
+        "status": "Status",
+        "people": "Buyers",
+        "reasons": "Reason",
+        "order": "First order",
+        "cost": "Reward cost",
+        "joined": "Joined",
+        "held": "Waiting since",
+        "decided": "Decided"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading referrals",
+      "match": "{count, plural, one {# referral matches} other {# referrals match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} referrals match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Referrals can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "Nothing to decide",
+        "body": "Referrals that need a person show here.",
+        "no-match": "No referrals match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all referrals on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all": "{count, plural, one {The # matching referral is selected} other {All # matching referrals are selected}}",
+        "all-open": "All matching referrals are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# referral selected} other {# referrals selected}}",
+        "all-open": "All matching referrals selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export referrals",
+        "body": "The file holds every referral the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # referral you ticked} other {The file holds the # referrals you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} referrals match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    },
+    "last-check": "Last check: {found, select, none {nothing found} other {{found}}}"
   },
   "coupons": {
     "unavailable": "Coupons can't be loaded right now.",

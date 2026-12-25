@@ -147,16 +147,22 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
 
   /** A buyer with this much credit and a cart of two sellers for 40.00 (or 4,000 yen). */
   const TOTAL = 4000n;
-  const buyerWith = async (credit: bigint) => {
+  const buyerWith = async (credit: bigint, fromRefund = 0n) => {
     const accountId = ids.next<'Account'>();
-    const granted = await new GrantCredit(gate, wallet).execute(system, {
-      customerAccountId: accountId,
-      source: 'promo',
-      amount: amount(credit),
-      reasonCode: 'welcome',
-      idempotencyKey: `grant-${accountId}`,
-    });
-    if (!granted.ok) throw new Error(granted.error.code);
+    for (const [source, minor] of [
+      ['promo', credit],
+      ['refund', fromRefund],
+    ] as const) {
+      if (minor === 0n) continue;
+      const granted = await new GrantCredit(gate, wallet).execute(system, {
+        customerAccountId: accountId,
+        source,
+        amount: amount(minor),
+        reasonCode: 'welcome',
+        idempotencyKey: `grant-${source}-${accountId}`,
+      });
+      if (!granted.ok) throw new Error(granted.error.code);
+    }
     const sellers = [ids.next<'Seller'>(), ids.next<'Seller'>()];
     const addressId = ids.next<'CustomerAddress'>();
     const cart = new FakeCart();
@@ -240,6 +246,19 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       inventory,
       events,
       guard,
+      sellers,
+      cart,
+      policy,
+      /** What is left of the buyer's promo credit and of their credit from refunds. */
+      lots: async () =>
+        (
+          await sql.query<{ source: string; left: string }>(
+            `SELECT l.source, sum(l.remaining_minor)::text AS left
+               FROM wallet.lots l JOIN wallet.accounts a ON a.id = l.wallet_account_id
+              WHERE a.customer_account_id = $1 GROUP BY l.source ORDER BY l.source`,
+            [accountId],
+          )
+        ).rows.map(({ source, left }) => [source, left]),
       /** The credit of the account's orders since then, as the Market's limit counts it. */
       spentSince: async (since: Temporal.Instant, by = accountId) => {
         const read = await db.unitOfWork.run<bigint, never>(market, async () =>
@@ -307,6 +326,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       available: amount(1001n),
       usable: amount(1001n),
       held: amount(0n),
+      withoutPromo: false,
       needsConfirmation: false,
       lockedUntil: null,
     });
@@ -376,6 +396,76 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     expect(await buyer.balance()).toEqual([500n, 0n]);
     expect(buyer.gateway.cardPayments).toEqual([]);
     expect(buyer.gateway.captured).toEqual([]);
+  });
+
+  it('spends no promo credit in a shop of the buyer, and all of it elsewhere (R7)', async () => {
+    const buyer = await buyerWith(900n, 400n);
+    buyer.guard.tiedTo = [buyer.sellers[1]!];
+    expect((await buyer.summary()).credit?.usable).toEqual(amount(400n));
+    expect(await buyer.pay(1300n)).toMatchObject({ error: { code: 'ordering.credit-changed' } });
+    const own = await buyer.pay(400n);
+    if (!own.ok) throw new Error(JSON.stringify(own.error));
+    expect(await buyer.lots()).toEqual([
+      ['promo', '900'],
+      ['refund', '0'],
+    ]);
+    expect(await buyer.confirm(own.value.orderId, TOTAL - 400n)).toEqual(ok('confirmed'));
+    expect(await buyer.balance()).toEqual([900n, 0n]);
+
+    const other = await buyerWith(900n, 400n);
+    expect((await other.pay(1300n)).ok).toBe(true);
+    expect(await other.lots()).toEqual([
+      ['promo', '0'],
+      ['refund', '0'],
+    ]);
+  });
+
+  it('counts the stored order when it reads the limit of a day again', async () => {
+    const buyer = await buyerWith(1501n);
+    let asks = 0;
+    const check = buyer.guard.creditSpendCheck.bind(buyer.guard);
+    buyer.guard.creditSpendCheck = (context, input) => {
+      asks += 1;
+      buyer.guard.answer = asks === 1 ? { code: 'allowed' } : { code: 'confirmation-required' };
+      return check(context, input);
+    };
+    expect(await buyer.pay(1501n)).toEqual(err({ code: 'ordering.credit-confirmation-required' }));
+    // The second sum is the stored order alone, once.
+    expect(buyer.guard.aboveLimit).toEqual([true, true]);
+    const [given] = await buyer.stored();
+    expect(given!.status).toBe('cancelled');
+    expect(await buyer.balance()).toEqual([1501n, 0n]);
+    expect(buyer.gateway.cardPayments).toEqual([]);
+    expect(await buyer.settleCancelled(given!.id)).toEqual(ok('nothing'));
+  });
+
+  it('gives an order up when another cart was paid meanwhile and both pass the limit of a day', async () => {
+    const buyer = await buyerWith(2n * TOTAL);
+    buyer.policy.storeCredit = () => ({ minimumCardMinor: 50n, confirmAboveMinor: TOTAL });
+    const first = buyer.cart.lines;
+    const other = first.map((line) => ({ ...line, variantId: ids.next<'Variant'>() }));
+    const check = buyer.guard.creditSpendCheck.bind(buyer.guard);
+    let paidMeanwhile: Awaited<ReturnType<typeof buyer.pay>> | null = null;
+    buyer.guard.creditSpendCheck = async (context, input) => {
+      if (paidMeanwhile === null && buyer.cart.lines === first) {
+        // The other cart is paid and confirmed between this payment's first read and its order.
+        buyer.cart.lines = other;
+        paidMeanwhile = await buyer.pay(TOTAL, null);
+        if (!paidMeanwhile.ok) throw new Error(JSON.stringify(paidMeanwhile.error));
+        await buyer.confirmCovered(paidMeanwhile.value.orderId);
+      }
+      buyer.guard.answer = { code: input.aboveLimit ? 'confirmation-required' : 'allowed' };
+      return check(context, input);
+    };
+    expect(await buyer.pay(TOTAL, null)).toEqual(
+      err({ code: 'ordering.credit-confirmation-required' }),
+    );
+    expect((await buyer.stored()).map(({ status }) => status).sort()).toEqual([
+      'cancelled',
+      'confirmed',
+    ]);
+    // Only the one that went through took credit.
+    expect(await buyer.balance()).toEqual([TOTAL, 0n]);
   });
 
   it('gives all of it back when the stock of a whole order is gone', async () => {

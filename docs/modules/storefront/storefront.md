@@ -1796,7 +1796,7 @@ Behind the Market's store hours switch (settings `order-acceptance-store-hours`)
   browser asks. "Off", and an API without the route, are remembered for 60 seconds per Market on the site's server.
 - **Words.** `messages/en.json`, `store-hours`; the same state words as the seller panel (PR 1.5). Times are on the
   store's own clock. "You can still order for later." shows only for a paused store or one closed for days that opens
-  again within a week; before the switch goes on, FE-20261225-order-for-later-needs-method. A store without hours of its own shows the Market's week, as checkout judges it.
+  again within a week and for which the API says `takesOrdersForLater`; not said or unknown, the line is absent. A store without hours of its own shows the Market's week, as checkout judges it.
 - **Payment** is never refused because a store closed. An order nobody could accept is cancelled with a reason the
   buyer page words neutrally (FE-20261224-no-deadline-cancel-reason keeps an own reason for later).
 

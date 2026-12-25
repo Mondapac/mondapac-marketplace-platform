@@ -90,6 +90,7 @@ import { SetCampaignPromotions } from './application/use-cases/set-campaign-prom
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewLinkCounting } from './application/use-cases/view-link-counting.use-case';
 import { ViewCampaignForReport } from './application/use-cases/view-campaign-for-report.use-case';
+import { ViewOrderSourcesForReport } from './application/use-cases/view-order-sources-for-report.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.use-case';
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
@@ -303,6 +304,7 @@ function sourceUseCaseProvider<U>(
       SetCampaignPromotions,
       ViewCampaignLinks,
       ViewCampaignForReport,
+      ViewOrderSourcesForReport,
       CreateCampaignLink,
       EditCampaignLink,
       RemoveCampaignLink,
@@ -325,14 +327,22 @@ function sourceUseCaseProvider<U>(
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[OpenCampaignLink, RecordOrderSource, ViewLinkCounting].map((type) => ({
       provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, CAMPAIGN_LINK_REPOSITORY, MARKETING_POLICY, CLOCK],
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CAMPAIGN_LINK_REPOSITORY,
+        SOURCE_REPOSITORY,
+        MARKETING_POLICY,
+        CLOCK,
+      ],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: OrderSourceDependencies['unitOfWork'],
         links: OrderSourceDependencies['links'],
+        sources: OrderSourceDependencies['sources'],
         policy: OrderSourceDependencies['policy'],
         clock: OrderSourceDependencies['clock'],
-      ) => new type(gate, { unitOfWork, links, policy, clock }),
+      ) => new type(gate, { unitOfWork, links, sources, policy, clock }),
     })),
     {
       provide: MARKETING_ORDER_SOURCE_FACADE,
@@ -342,8 +352,9 @@ function sourceUseCaseProvider<U>(
     },
     {
       provide: MARKETING_REPORT_FACADE,
-      inject: [ViewCampaignForReport],
-      useFactory: (view: ViewCampaignForReport) => new MarketingReportFacadeImplementation(view),
+      inject: [ViewCampaignForReport, ViewOrderSourcesForReport],
+      useFactory: (view: ViewCampaignForReport, orderSources: ViewOrderSourcesForReport) =>
+        new MarketingReportFacadeImplementation(view, orderSources),
     },
     {
       provide: CheckCampaignBudgets,

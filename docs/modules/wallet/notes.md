@@ -125,7 +125,8 @@ Reconciliation: see "Daily reconcile".
 ## Database design (review of PR #490, 2026-10-25)
 
 Access paths. Every trigger query and every repository query filters on `market_id` and reaches
-its rows through an index that leads with it (a db test checks the plans after ANALYZE):
+its rows through an index that leads with it (a db test checks the plans after ANALYZE), except
+`customersWithCredit`, see below:
 
 | Query | Index |
 |---|---|
@@ -144,8 +145,12 @@ its rows through an index that leads with it (a db test checks the plans after A
   wallet belongs to that wallet's journal; a leg on the `holds` account needs a wallet.
 - "INCLUDE amount" is written as a trailing key column: Prisma cannot express INCLUDE and
   `db:check-reversible` compares the migration with the schema. The scans are index-only either way.
-- `balances_market_id_idx` was dropped: the primary key is the wallet and no query reads the
-  balances of a whole Market.
+- `balances_market_id_idx` was dropped: the primary key is the wallet. One query reads the balances of
+  a whole Market: `customersWithCredit` (admin Customers filter "Has credit"), by a sequential scan on
+  purpose. A partial index `(market_id, wallet_account_id) WHERE available_minor > 0` was measured on
+  2026-12-25 (PostgreSQL 17, 500,000 wallets, 1% with credit, warm cache): 27-29 ms without it, 19-22 ms
+  with it, but HOT updates of `available_minor` fell from 100% to 0. Not added. Measure again when the
+  query averages over 100 ms or the table passes 3 million rows.
 - Lots and balances are updated in place on every spend: `fillfactor = 70` and
   `autovacuum_vacuum_scale_factor = 0.02`; holds `fillfactor = 80` (HOT updates).
 - Lots, holds and balances reference `accounts (market_id, id, currency)`, and an insert trigger
@@ -428,8 +433,8 @@ ordering does from 3.1b. No admin or buyer call exists.
   gets back more than the hold took from it.
 - Migration `20261225161000_wallet_credit_return`; `down.sql` refuses while return journals exist.
 - Known gap: cashback that was spent before its order is refunded cannot be clawed back
-  (FE-20261225-wallet-spent-cashback-refund). Credit of a promotion spent in the shop that is
-  linked to it: FE-20261225-wallet-promo-credit-linked-shop.
+  (FE-20261225-wallet-spent-cashback-refund). Promo credit is not spent in a shop the buyer belongs
+  to: see "Two rules before the switch".
 
 ## Daily reconcile (marketing 3.1a2, 25 Dec 2026)
 
@@ -550,7 +555,8 @@ Still dormant: checkout writes no credit and places no hold before part 3.
 ## Store credit in ordering: checkout (marketing 3.1b, part 3, 25 Dec 2026)
 
 Everything is off: `wallet.spendAtCheckout` is `enabled: false` in Australia, and start-up refuses
-`true` until FE-20261225-wallet-promo-credit-linked-shop is built. `true` also needs
+`true` until the deploy and a full try with Stripe in test mode. The try runs on a branch that lifts the
+refusal; the pull request that switches a Market on removes it. `true` also needs
 `identity.creditConfirmation` switched on, or every payment with credit would stop. It also needs `tax.refundCredit.enabled`, or a refund could not give the credit back.
 
 - Three operations of the customer's own session, `own-resources`, refused to an admin acting as the
@@ -614,8 +620,8 @@ Store credit is a way to pay: it is shown under the total and changes neither th
 - The admin order page shows both, and on a refund the part that goes back as credit (`storeCredit`).
 - Pages show nothing new for an order paid by card alone, or when an older API leaves the fields out.
 - Texts that said "to your card" have a second version for an order with store credit (en, fa, ar draft).
-- The refund emails still name only the card: their new sentence needs the owner's approval first, and
-  `wallet.spendAtCheckout` must not be switched on before it is live.
+- The refund emails say that the money goes back the way the buyer paid: to the card, the store credit,
+  or both (approved by the owner on 25 Dec 2026).
 - The seller ledger and the reports get the same figures however an order was paid; a test in
   `ordering-checkout-credit.db-spec.ts` holds that.
 
@@ -632,4 +638,26 @@ Store credit is a way to pay: it is shown under the total and changes neither th
   gives day and time in the browser's zone, and the card stays open.
 - `GET wallet/me` has `spendsAtCheckout` (the same two Market switches as ordering's `storeCredit`). The
   Rewards page reads it instead of the constant `CREDIT_SPENDS_AT_CHECKOUT`, which is gone.
-- Before switch-on: `FE-20261225-credit-spend-limit-recheck`.
+
+## Two rules before the switch (25 Dec 2026)
+
+**Promo credit in the buyer's own shop (R7).** Promo credit (every lot that did not come from a refund) is
+not spent on an order that has a line of a shop the buyer belongs to. "Belongs to" is identity's rule
+`ownAccountTiedToSeller` with `ever`: the buyer's sign-in address is that of a team member of the shop, a
+removed one too. It compares addresses only: a person who buys with a second address is not found, so
+the rule deters and does not prevent.
+
+- One such shop in the order is enough: the whole order then takes no promo credit. Credit from refunds
+  stays usable, because it was the buyer's own money.
+- `spendableCredit` answers `withoutPromo` beside `spendable`; ordering offers that figure and asks
+  `holdOwnCredit` with `withoutPromo: true`, so the wallet itself takes refund lots only. The flag is part
+  of the request's fingerprint: one key cannot be used with and without it.
+- Identity is asked only when the buyer has promo credit. If it cannot say, the summary shows no credit
+  and Pay with credit is `ordering.check-unavailable`; the card stays open.
+- The page shows only the smaller figure; it does not say why.
+
+**The 24 hour limit, read again.** Two payments at once with two carts could each pass
+`confirmAboveMinor` alone. After the order is stored, checkout reads the 24 hour total again (it now
+holds this order) and asks `creditSpendCheck` again. If the answer is no longer "allowed", the order is
+cancelled (`superseded`) and its stock given back before any credit is held or card charged. Two such
+payments can both be given up; the buyer confirms and pays again.

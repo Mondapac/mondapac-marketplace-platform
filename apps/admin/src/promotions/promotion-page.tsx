@@ -16,6 +16,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { BUYER_REFERRAL_HREF } from '../referrals/types.ts';
 import { formatDay } from '../catalog/product-form/certificate-types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
@@ -35,6 +36,7 @@ import {
   canChangeBudget,
   canPause,
   canResume,
+  isReferralReward,
   duplicatePromotionHref,
   editPromotionHref,
   promotionPath,
@@ -107,6 +109,7 @@ export function PromotionPage({
     openReviewId,
     rejection,
   } = promotion;
+  const reward = isReferralReward(promotion.type, budgetMinor);
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
@@ -196,7 +199,7 @@ export function PromotionPage({
               use={budgetUse}
             />
           )}
-          {canChangeBudget(displayStatus, seller) ? (
+          {canChangeBudget(displayStatus, seller) && !reward ? (
             <div>
               <Button variant="secondary" onClick={() => setDialog('budget')}>
                 {td('change-budget')}
@@ -258,12 +261,12 @@ export function PromotionPage({
                 {td('edit')}
               </LinkButton>
             ) : null}
-            {canPause(displayStatus) ? (
+            {canPause(displayStatus) && !reward ? (
               <Button variant="secondary" onClick={() => setDialog('pause')}>
                 {td('pause')}
               </Button>
             ) : null}
-            {canResume(displayStatus) ? (
+            {canResume(displayStatus) && promotion.type !== 'REFERRAL' ? (
               <Button onClick={() => setDialog('resume')}>{td('resume')}</Button>
             ) : null}
             {openReviewId === null ? null : (
@@ -279,6 +282,16 @@ export function PromotionPage({
           code: promotion.code ?? 'none',
         })}
       </p>
+      {reward ? (
+        <Banner tone="info">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{td('referral-reward')}</span>
+            <LinkButton variant="secondary" href={BUYER_REFERRAL_HREF}>
+              {td('open-referral')}
+            </LinkButton>
+          </div>
+        </Banner>
+      ) : null}
       {stale ? <Banner tone="attention">{td('stale')}</Banner> : null}
       {rejection === null ? null : (
         <Banner

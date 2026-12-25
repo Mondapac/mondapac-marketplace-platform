@@ -1629,6 +1629,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
         orderId,
         amount: amount(300n),
         expiresAt: clock.now().add({ hours: 4 }),
+        withoutPromo: false,
         idempotencyKey: `ordering:${orderId}:credit-hold`,
         ...extra,
       });
@@ -1658,11 +1659,15 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
 
     it('answers what a hold could take: never expired credit, and nothing in a stopped wallet', async () => {
       await open();
-      expect(await spendable()).toEqual(ok({ spendable: amount(0n), held: amount(0n) }));
+      expect(await spendable()).toEqual(
+        ok({ spendable: amount(0n), withoutPromo: amount(0n), held: amount(0n) }),
+      );
       expect((await grant(500n)).ok).toBe(true);
       expect((await grant(200n, 'refund')).ok).toBe(true);
       expect((await holdOwn(customerCtx(), { amount: amount(100n) })).ok).toBe(true);
-      expect(await spendable()).toEqual(ok({ spendable: amount(600n), held: amount(100n) }));
+      expect(await spendable()).toEqual(
+        ok({ spendable: amount(600n), withoutPromo: amount(200n), held: amount(100n) }),
+      );
       clock.advance(Temporal.Duration.from({ hours: 24 * 800 }));
       expect(await spendable()).toMatchObject({ ok: true, value: { spendable: amount(200n) } });
       await open('paused');
@@ -1677,6 +1682,32 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       expect(await balance()).toMatchObject({ available: amount(200n), held: amount(300n) });
       expect(await holdOwn(customerCtx(), {}, ORDER_2)).toEqual(
         err({ code: 'wallet.insufficient-funds' }),
+      );
+    });
+
+    it('takes no promo credit for a hold without it, and gives it back to the same credit (R7)', async () => {
+      await open();
+      expect((await grant(500n)).ok).toBe(true);
+      expect((await grant(200n, 'refund')).ok).toBe(true);
+      const asked = { withoutPromo: true };
+      expect(await holdOwn(customerCtx(), asked)).toEqual(
+        err({ code: 'wallet.insufficient-funds' }),
+      );
+      expect(await balance()).toMatchObject({ available: amount(700n), held: amount(0n) });
+      const request = { ...asked, amount: amount(200n) };
+      expect((await holdOwn(customerCtx(), request)).ok).toBe(true);
+      expect(await spendable()).toMatchObject({
+        value: { spendable: amount(500n), withoutPromo: amount(0n) },
+      });
+      // The same key names one request: with or without promo credit are two.
+      expect((await holdOwn(customerCtx(), request)).ok).toBe(true);
+      expect(await holdOwn(customerCtx(), { amount: amount(200n) })).toEqual(
+        err({ code: 'idempotency.key-reused' }),
+      );
+      expect((await releaseOwn(customerCtx())).ok).toBe(true);
+      expect(await spendable()).toMatchObject({ value: { withoutPromo: amount(200n) } });
+      expect(await holdOwn(customerCtx(), { withoutPromo: 'yes' }, ORDER_2)).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'withoutPromo', code: 'type' }] }),
       );
     });
 

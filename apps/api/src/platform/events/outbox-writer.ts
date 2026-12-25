@@ -12,9 +12,18 @@ import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
  * context was not minted; no unit is open, or the unit is read-only; the context's Market is
  * not the unit's; a type is not this module's or not in the event catalogue; an aggregate type,
  * id or version (1 to 2^31 - 1) is malformed; the payload does not match its definition.
+ *
+ * `repeat: 'skip'` is for an event that says "once per version" by itself, such as an alert whose
+ * version is the day: one whose aggregate and version are in the outbox already is left out, also
+ * when two units write it at once. Everywhere else a repeated version is a fault and throws.
  */
 export interface OutboxWriter {
-  append(context: CallContext, events: readonly PendingEvent[], causedBy?: Id): Promise<void>;
+  append(
+    context: CallContext,
+    events: readonly PendingEvent[],
+    causedBy?: Id,
+    repeat?: 'refuse' | 'skip',
+  ): Promise<void>;
 }
 
 /** Binds an {@link OutboxWriter} to one module's outbox (P 5.2). */

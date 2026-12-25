@@ -1917,6 +1917,7 @@ function useCaseProvider<D, U>(
       grants: true,
       effectiveKeys: true,
       permissions: true,
+      seed: true,
     }),
     useCaseProvider(ConfirmTeamAccessUpdate, {
       unitOfWork: true,
@@ -1928,6 +1929,7 @@ function useCaseProvider<D, U>(
       grants: true,
       effectiveKeys: true,
       permissions: true,
+      seed: true,
       audit: true,
       clock: true,
     }),

@@ -25,6 +25,7 @@ import {
   canChangeBudget,
   canPause,
   canResume,
+  isReferralReward,
   duplicatePromotionHref,
   editPromotionHref,
   promotionHref,
@@ -137,21 +138,23 @@ export function PromotionsList({
             onSelect: () => router.push(duplicatePromotionHref(row.id)),
           });
         }
-        if (canPause(row.status)) {
+        const reward = money !== null && isReferralReward(row.type, money.budgetMinor);
+        if (canPause(row.status) && !reward) {
           items.push({
             id: 'pause',
             label: tl('actions.pause'),
             onSelect: () => onOpen({ kind: 'pause', promotion: targetOfRow(row) }),
           });
         }
-        if (canResume(row.status)) {
+        // A referral reward is only ever turned on on its own page.
+        if (canResume(row.status) && row.type !== 'REFERRAL') {
           items.push({
             id: 'resume',
             label: tl('actions.resume'),
             onSelect: () => onOpen({ kind: 'resume', promotion: targetOfRow(row) }),
           });
         }
-        if (money !== null && canChangeBudget(row.status, seller)) {
+        if (money !== null && !reward && canChangeBudget(row.status, seller)) {
           items.push({
             id: 'budget',
             label: tl('actions.budget'),

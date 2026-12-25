@@ -184,7 +184,7 @@ class CampaignEmailJob {
    */
   async #audienceOf(email: CampaignEmailRecord, reachedSoFar = 0): Promise<EmailCount | null> {
     let audience = reachedSoFar;
-    let groupVersion: number | null = null;
+    let groupVersion: number | null;
     let after = email.cursor;
     do {
       if (this.#outOfTime()) return null;

@@ -138,7 +138,11 @@ describe('the real cart', () => {
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
       url.startsWith('/api/store-hours')
         ? Promise.resolve(
-            Response.json(openingsOf(openingOf(SELLER, { ...CLOSED_NOW, status: 'paused' }))),
+            Response.json(
+              openingsOf(
+                openingOf(SELLER, { ...CLOSED_NOW, status: 'paused', takesOrdersForLater: true }),
+              ),
+            ),
           )
         : fetchMock(url, init),
     );

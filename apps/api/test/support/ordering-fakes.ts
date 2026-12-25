@@ -281,7 +281,25 @@ class EmptyRefunds implements RefundRepository {
   }
 }
 /** Identity's answer to "may this buyer spend store credit now" (marketing 3.1e): yes, unless set. */
-export class FakeCreditGuard implements Pick<IdentityFacade, 'creditSpendCheck'> {
+export class FakeCreditGuard implements Pick<
+  IdentityFacade,
+  'creditSpendCheck' | 'ownAccountTiedToSeller'
+> {
+  /** The shops whose team the buyer belongs to; `down` when identity cannot say. */
+  tiedTo: readonly Id<'Seller'>[] | 'down' = [];
+
+  ownAccountTiedToSeller(
+    _context: CallContext,
+    sellerId: Id<'Seller'>,
+    members: 'active' | 'ever' = 'active',
+  ) {
+    // Checkout must ask for removed members too.
+    if (members !== 'ever') throw new Error('checkout asks with ever');
+    return this.tiedTo === 'down'
+      ? Promise.resolve(err({ code: 'access.unavailable' as const }))
+      : Promise.resolve(ok(this.tiedTo.includes(sellerId)));
+  }
+
   answer: CreditSpendCheck | 'denied' | 'down' = { code: 'allowed' };
   /** What each ask said about the Market's limit. */
   readonly aboveLimit: boolean[] = [];
@@ -310,6 +328,8 @@ export class FakeOrderWallet implements Pick<
 > {
   /** What the buyer may spend (null: no hold is possible); holds and releases move it. */
   spendable: Money | null = null;
+  /** The part of `spendable` that is promo credit. */
+  promo = 0n;
   /** Runs before the next hold answers (another tab spending the credit meanwhile). */
   beforeHold: (() => void) | null = null;
   readonly heldRequests: HoldOwnCreditRequest[] = [];
@@ -321,7 +341,13 @@ export class FakeOrderWallet implements Pick<
     const held = [...this.holds.values()]
       .filter((hold) => hold.status === 'held')
       .reduce((sum, hold) => sum + hold.amount.amount, 0n);
-    return Promise.resolve(ok({ spendable: this.spendable, held: { amount: held, currency } }));
+    return Promise.resolve(
+      ok({
+        spendable: this.spendable,
+        withoutPromo: { amount: this.spendable.amount - this.promo, currency },
+        held: { amount: held, currency },
+      }),
+    );
   }
 
   holdOwnCredit(
@@ -1500,15 +1526,68 @@ export class MemoryOrders implements OrderRepository {
                 s.fulfilment === 'to-ship' &&
                 s.readyAt === null,
             )
-            .map((s) => ({ orderId: order.id, sellerOrderId: s.id, acceptBy: s.acceptBy! })),
+            .map((s) => ({
+              orderId: order.id,
+              sellerOrderId: s.id,
+              sellerId: s.sellerId,
+              acceptBy: s.acceptBy!,
+            })),
     );
     due.sort(
       (a, b) =>
         Temporal.Instant.compare(a.acceptBy, b.acceptBy) ||
         (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
     );
+    return Promise.resolve(due.slice(0, limit));
+  }
+  postponeDeadline(
+    _m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    deadline: 'accept' | 'ready',
+    until: Temporal.Instant,
+  ) {
+    const order = [...this.rows.values()].find((o) =>
+      o.sellerOrders.some((s) => s.id === sellerOrderId),
+    );
+    const part = order?.sellerOrders.find((s) => s.id === sellerOrderId);
+    const field = deadline === 'accept' ? 'acceptBy' : 'readyDeadlineAt';
+    const before = part?.[field] ?? null;
+    if (
+      order === undefined ||
+      part === undefined ||
+      part.cancelledAt !== null ||
+      part.readyAt !== null ||
+      (part.acceptedAt === null) !== (deadline === 'accept') ||
+      (before === null ? deadline === 'accept' : Temporal.Instant.compare(before, until) >= 0)
+    ) {
+      return Promise.resolve('stale' as const);
+    }
+    this.rows.set(order.id, {
+      ...order,
+      sellerOrders: order.sellerOrders.map((s) =>
+        s.id === sellerOrderId ? { ...s, [field]: until } : s,
+      ),
+    });
+    return Promise.resolve('saved' as const);
+  }
+  findPickupsReadyDueBy(_m: MarketContext, until: Temporal.Instant, limit: number) {
     return Promise.resolve(
-      due.slice(0, limit).map(({ orderId, sellerOrderId }) => ({ orderId, sellerOrderId })),
+      [...this.rows.values()]
+        .filter((order) => order.confirmedAt !== null)
+        .flatMap((order) => order.sellerOrders)
+        .filter(
+          (s) =>
+            s.deliveryMethod === 'pickup' &&
+            s.readyDeadlineAt != null &&
+            Temporal.Instant.compare(s.readyDeadlineAt, until) <= 0 &&
+            s.acceptedAt !== null &&
+            s.readyAt === null &&
+            s.cancelledAt === null &&
+            s.fulfilment === 'to-ship',
+        )
+        .sort((a, b) => Temporal.Instant.compare(a.readyDeadlineAt!, b.readyDeadlineAt!))
+        .slice(0, limit)
+        .map((s) => ({ sellerOrderId: s.id, sellerId: s.sellerId })),
     );
   }
   /** Seller orders reminded of their acceptance deadline (not a domain field). */
@@ -1583,7 +1662,15 @@ export class MemoryOrders implements OrderRepository {
               s.readyAt === null &&
               s.cancelledAt === null &&
               s.fulfilment === 'to-ship'
-              ? [{ orderId: order.id, sellerOrderId: s.id, acceptedAt: s.acceptedAt! }]
+              ? [
+                  {
+                    orderId: order.id,
+                    sellerOrderId: s.id,
+                    sellerId: s.sellerId,
+                    pickup: s.deliveryMethod === 'pickup',
+                    acceptedAt: s.acceptedAt!,
+                  },
+                ]
               : [];
           }),
     );
@@ -1592,9 +1679,7 @@ export class MemoryOrders implements OrderRepository {
         Temporal.Instant.compare(a.acceptedAt, b.acceptedAt) ||
         (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
     );
-    return Promise.resolve(
-      due.slice(0, limit).map(({ orderId, sellerOrderId }) => ({ orderId, sellerOrderId })),
-    );
+    return Promise.resolve(due.slice(0, limit));
   }
   findPickupUncollected(
     _m: MarketContext,
@@ -2857,6 +2942,12 @@ export class FakeStoreSchedules implements StoreSchedules {
   down = false;
   constructor(private readonly fallback: StoreSchedule | null = null) {}
   hoursOf(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return this.facade(sellerIds).hoursOf(context, sellerIds);
+  }
+  unreadableOf(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return this.facade(sellerIds).unreadableOf(context, sellerIds);
+  }
+  private facade(sellerIds: readonly Id<'Seller'>[]) {
     this.calls.push(sellerIds);
     return new FacadeStoreSchedules({
       storeSchedulesOf: () =>
@@ -2877,7 +2968,7 @@ export class FakeStoreSchedules implements StoreSchedules {
                 ),
               ),
         ),
-    }).hoursOf(context, sellerIds);
+    });
   }
 }
 

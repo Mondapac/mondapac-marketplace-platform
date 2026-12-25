@@ -735,6 +735,86 @@ export class CouponsSectionBody {
   @ApiProperty({ required: false, type: CouponsKpiBody }) kpis?: CouponsKpiBody;
 }
 
+export class CampaignLinkNameBody {
+  @ApiProperty() id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() campaignId!: string;
+  @ApiProperty() campaignName!: string;
+}
+
+export class LinkSalesRowBody {
+  @ApiProperty({
+    enum: ['link', 'other-links', 'partner-codes', 'friend-invites'],
+    description: '`other-links`: every link that is not named, those of 1 to 4 orders among them.',
+  })
+  source!: string;
+  @ApiProperty({
+    type: CampaignLinkNameBody,
+    nullable: true,
+    description: 'The link of a `link` row; null for the others.',
+  })
+  link!: CampaignLinkNameBody | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null, with `sales`: 1 to 4 orders, or a number that would tell such a one.',
+  })
+  orders!: number | null;
+  @ApiProperty({ type: MoneyBody, nullable: true }) sales!: MoneyBody | null;
+}
+
+export class CampaignLinkSalesKpiBody {
+  @ApiProperty({
+    enum: ['available', 'not-enough-data', 'too-many-orders', 'off'],
+    description: '`off`: the Market has no marketing; show no card.',
+  })
+  status!: string;
+  @ApiProperty({
+    required: false,
+    description: 'False: the Market counts no links now, so only older orders can have one.',
+  })
+  countsLinks?: boolean;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: 'Orders paid in the period with a source, cancelled and refunded ones left out.',
+  })
+  orders?: number;
+  @ApiProperty({
+    required: false,
+    description: 'With `not-enough-data`: no order at all; else there are 1 to 4.',
+  })
+  none?: boolean;
+  @ApiProperty({ required: false, type: Number }) minimum?: number;
+  @ApiProperty({
+    required: false,
+    type: MoneyBody,
+    description: 'Their goods with GST, less refunded goods. The rows add up to it.',
+  })
+  sales?: MoneyBody;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    nullable: true,
+    description: "`sales` of the period's GMV, basis points; null without sales.",
+  })
+  gmvShareBp?: number | null;
+  @ApiProperty({
+    required: false,
+    type: [LinkSalesRowBody],
+    description:
+      'Every order in one row, under its one source: a partner code, then the invite of a friend ' +
+      'for a first order, then the last campaign link. The five links that sold the most come first.',
+  })
+  rows?: LinkSalesRowBody[];
+}
+
+export class CampaignLinkSalesSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: CampaignLinkSalesKpiBody })
+  kpis?: CampaignLinkSalesKpiBody;
+}
+
 export class RunningDiscountSellerBody {
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, nullable: true, description: 'Null: it cannot be read now.' })
@@ -1232,6 +1312,13 @@ export class AdminKpisBody {
   })
   coupons!: CouponsSectionBody | null;
   @ApiProperty({
+    type: CampaignLinkSalesSectionBody,
+    nullable: true,
+    description:
+      'Null without the keys of `discountCost` and `marketing.campaign.view`: leave the card out.',
+  })
+  campaignLinkSales!: CampaignLinkSalesSectionBody | null;
+  @ApiProperty({
     type: DeliveryCostsSectionBody,
     nullable: true,
     description: 'Null without `reporting.delivery-report.view`: leave the card out.',
@@ -1529,6 +1616,34 @@ function newBuyersSection(section: AdminKpisAnswer['newBuyers']): NewBuyersSecti
   };
 }
 
+function campaignLinkSalesSection(
+  section: AdminKpisAnswer['campaignLinkSales'],
+): CampaignLinkSalesSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { linkSales, currency } = section.value;
+  if (linkSales.status !== 'available') {
+    if (linkSales.status !== 'not-enough-data') return { status: 'ok', kpis: { ...linkSales } };
+    const { status, countsLinks, none, minimum } = linkSales;
+    return { status: 'ok', kpis: { status, countsLinks, none, minimum } };
+  }
+  const { links, rows, sales, ...rest } = linkSales;
+  const nameOf = new Map<string, CampaignLinkNameBody>(links.map((link) => [link.id, link]));
+  return {
+    status: 'ok',
+    kpis: {
+      ...rest,
+      sales: money(sales, currency),
+      rows: rows.map((row) => ({
+        source: row.source.kind,
+        link: row.source.kind === 'link' ? (nameOf.get(row.source.id) ?? null) : null,
+        orders: row.orders,
+        sales: row.sales === null ? null : money(row.sales, currency),
+      })),
+    },
+  };
+}
+
 function couponsSection(section: AdminKpisAnswer['coupons']): CouponsSectionBody | null {
   if (section === null) return null;
   if (section.status === 'error') return { status: 'error' };
@@ -1752,6 +1867,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.newBuyers,
     answer.runningDiscounts,
     answer.coupons,
+    answer.campaignLinkSales,
     answer.deliveryCosts,
     answer.netRevenue,
     answer.commission,
@@ -1785,6 +1901,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     newBuyers: newBuyersSection(answer.newBuyers),
     runningDiscounts: runningDiscountsSection(answer.runningDiscounts),
     coupons: couponsSection(answer.coupons),
+    campaignLinkSales: campaignLinkSalesSection(answer.campaignLinkSales),
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
     netRevenue: netRevenueSection(answer.netRevenue),
     commission: commissionSection(answer.commission),

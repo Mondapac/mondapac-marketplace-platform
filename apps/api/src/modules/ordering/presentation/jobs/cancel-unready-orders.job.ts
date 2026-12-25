@@ -25,6 +25,11 @@ export function cancelUnreadyOrdersJob(cancel: CancelUnreadyOrders): JobDefiniti
       for (const problem of result.value.skipped) {
         logger.warn({ msg: 'ordering.ready-deadline.skipped', ...fields, ...problem });
       }
+      // Orders whose seller cannot answer: nothing is cancelled and the admins get an alert.
+      const unreadable = result.value.heldUnreadable ?? 0;
+      if (unreadable > 0) {
+        logger.warn({ msg: 'ordering.ready-deadline.unreadable', ...fields, held: unreadable });
+      }
       const { expired, answered } = result.value;
       if (expired > 0 || answered > 0) {
         logger.log({ msg: CANCEL_UNREADY_ORDERS_JOB, ...fields, cancelled: expired, answered });

@@ -26,6 +26,7 @@ import type {
   MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
   NetRevenueBreakdownAnswer,
+  CampaignLinkSalesAnswer,
   CouponsAnswer,
   NewBuyersAnswer,
   OrdersByStateAnswer,
@@ -64,6 +65,7 @@ const ORDERS = 'ordering.order.view' as PermissionKey;
 const MONEY = 'commission-payouts.settlement.view' as PermissionKey;
 const REVIEWS = 'reviews.settings.view' as PermissionKey;
 const PROMO_MANAGE = 'promotions.promotion.manage' as PermissionKey;
+const CAMPAIGN_VIEW = 'marketing.campaign.view' as PermissionKey;
 const DELIVERY = 'reporting.delivery-report.view' as PermissionKey;
 const TARGET = 'settings.monthly-revenue-target.view' as PermissionKey;
 
@@ -277,6 +279,30 @@ const coupons: CouponsAnswer = {
     apology: { uses: 3, amount: null },
     now: { ready: 410, endingSoon: 52 },
     refundsCounted: true,
+  },
+};
+
+const LINK = {
+  id: '0198aaaa-0000-7000-8000-0000000000c1' as Id<'CampaignLink'>,
+  label: 'Instagram bio',
+  campaignId: '0198aaaa-0000-7000-8000-0000000000c2' as Id<'Campaign'>,
+  campaignName: 'Ramadan 2027',
+};
+const campaignLinkSales: CampaignLinkSalesAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  linkSales: {
+    status: 'available',
+    countsLinks: true,
+    orders: 40,
+    sales: 226_000n,
+    gmvShareBp: 1140,
+    rows: [
+      { source: { kind: 'link', id: LINK.id }, orders: 25, sales: 150_000n },
+      { source: { kind: 'partner-codes' }, orders: null, sales: null },
+    ],
+    links: [LINK],
   },
 };
 
@@ -641,6 +667,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('coupons');
         return Promise.resolve(ok(coupons));
       },
+      marketplaceCampaignLinkSales: () => {
+        asked.push('campaign-link-sales');
+        return Promise.resolve(ok(campaignLinkSales));
+      },
       marketplaceOperations: (_context, input) => {
         asked.push('operations');
         inputs.push(input);
@@ -722,6 +752,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'new-buyers': { at: (a) => a.newBuyers, reads: ['new-buyers'] },
       'running-discounts': { at: (a) => a.runningDiscounts, reads: ['running-discounts'] },
       coupons: { at: (a) => a.coupons, reads: ['coupons'] },
+      'campaign-link-sales': { at: (a) => a.campaignLinkSales, reads: ['campaign-link-sales'] },
       'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
       'net-revenue': { at: (a) => a.netRevenue, reads: ['net-revenue'] },
       commission: { at: (a) => a.commission, reads: ['commission'] },
@@ -1522,6 +1553,50 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     facade.marketplaceCoupons = () => Promise.reject(new TypeError('boom'));
     const failed = await build(both).execute(admin, { period: '7d' });
     expect(failed.ok && adminKpisBody(failed.value).coupons).toEqual({ status: 'error' });
+    expect(failed.ok && failed.value.discountCost?.status).toBe('ok');
+  });
+
+  it('maps the sales by campaign link with the names of the links, and fails alone', async () => {
+    const every = [MONEY, PROMO_MANAGE, CAMPAIGN_VIEW];
+    const full = await build(every).execute(admin, { period: '7d' });
+    if (!full.ok) throw new Error('expected an answer');
+    const bodyOf = (linkSales: CampaignLinkSalesAnswer['linkSales']) =>
+      adminKpisBody({
+        ...full.value,
+        campaignLinkSales: { status: 'ok', value: { ...campaignLinkSales, linkSales } },
+      }).campaignLinkSales;
+    expect(adminKpisBody(full.value).campaignLinkSales).toEqual({
+      status: 'ok',
+      kpis: {
+        status: 'available',
+        countsLinks: true,
+        orders: 40,
+        sales: { amountMinor: '226000', currency: 'AUD' },
+        gmvShareBp: 1140,
+        rows: [
+          {
+            source: 'link',
+            link: LINK,
+            orders: 25,
+            sales: { amountMinor: '150000', currency: 'AUD' },
+          },
+          { source: 'partner-codes', link: null, orders: null, sales: null },
+        ],
+      },
+    });
+    const few = { status: 'not-enough-data', countsLinks: false, none: false, minimum: 5 } as const;
+    expect(bodyOf({ ...few, links: [] })).toEqual({ status: 'ok', kpis: few });
+    const many = { status: 'too-many-orders', countsLinks: true } as const;
+    expect(bodyOf(many)).toEqual({ status: 'ok', kpis: many });
+    expect(bodyOf({ status: 'off' })).toEqual({ status: 'ok', kpis: { status: 'off' } });
+    for (const missing of every) {
+      const keys = every.filter((key) => key !== missing);
+      const none = await build(keys).execute(admin, { period: '7d' });
+      expect(none.ok && none.value.campaignLinkSales).toBeNull();
+    }
+    facade.marketplaceCampaignLinkSales = () => Promise.reject(new TypeError('boom'));
+    const failed = await build(every).execute(admin, { period: '7d' });
+    expect(failed.ok && adminKpisBody(failed.value).campaignLinkSales).toEqual({ status: 'error' });
     expect(failed.ok && failed.value.discountCost?.status).toBe('ok');
   });
 

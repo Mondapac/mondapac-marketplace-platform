@@ -2219,8 +2219,9 @@ const marketSchema = z
      * credit does not cover the whole order, the card pays at least this much, because the payment
      * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
      * hours needs a recent confirmation of the buyer (AU 20000). Absent means off. `enabled: true`
-     * needs `identity.creditConfirmation` switched on, and is refused at start-up until the
-     * linked-shop rule (FE-20261225-wallet-promo-credit-linked-shop) is built.
+     * needs `identity.creditConfirmation` switched on, and is refused at start-up until
+     * everything is deployed and tried in full with Stripe in test mode. That try runs on a branch
+     * that lifts the refusal; the pull request that switches a Market on removes it.
      */
     wallet: z
       .strictObject({
@@ -2234,7 +2235,7 @@ const marketSchema = z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
               message:
-                'Store credit at checkout cannot be switched on before the linked-shop rule is built',
+                'Store credit at checkout cannot be switched on before a full try with Stripe in test mode',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
             confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
@@ -2385,7 +2386,9 @@ const marketSchema = z
      * most rewarded referrals one referrer may have under one promotion, `qualifyWithinDays` the
      * days a new customer has, from applying a code, to get a qualifying order delivered, and
      * `codeLength` and `alphabet` (upper-case letters and digits, each once; at least 60 bits) of
-     * a referral code. `cashback` (absent means the Market has no cashback): `maxBps` the most of
+     * a referral code; its `costCheck` (marketing PR 3.3; absent means the cost check says nothing of
+     * the pay-back) is the example order of the admin's cost check and the card fee on it: a share
+     * and a fixed part. `cashback` (absent means the Market has no cashback): `maxBps` the most of
      * the goods paid that a promotion may credit and `maxCapMinor` the most one order may be
      * credited; `sellerMinBps` (absent means none) the least a seller's own cashback for its
      * exclusive customers may credit (customers phase 4c). `apologyCoupons` (marketing PR 1.4; absent
@@ -2446,6 +2449,13 @@ const marketSchema = z
               .string()
               .regex(/^[A-Z0-9]{16,36}$/, 'upper-case letters and digits, 16 to 36 of them')
               .refine((value) => new Set(value).size === value.length, 'each character once'),
+            costCheck: z
+              .strictObject({
+                exampleOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+                paymentFeeBps: z.number().int().min(0).max(10000),
+                paymentFeeFixedMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+              })
+              .optional(),
           })
           .refine(
             (value) => value.codeLength * Math.log2(value.alphabet.length) >= 60,

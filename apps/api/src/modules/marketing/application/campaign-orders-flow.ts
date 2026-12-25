@@ -2,8 +2,12 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import {
   MAX_CAMPAIGN_ORDERS,
+  MAX_PERIOD_ORDERS,
   type CampaignForReport,
   type CampaignForReportFailure,
+  type OrderSourcesForReport,
+  type OrderSourcesForReportFailure,
+  type OrderSourcesWindow,
 } from '../contracts/marketing-report.facade';
 import { campaignStateOf } from '../domain/campaign';
 import type { CampaignLinkDependencies } from './campaign-link-flow';
@@ -56,6 +60,34 @@ export async function campaignForReport(
         ],
         orders: orders.length > MAX_CAMPAIGN_ORDERS ? null : orders,
       });
+    },
+    { readOnly: true },
+  );
+}
+
+/** The one source of every order placed in the window, over all campaigns (marketing plan PR 4.5). */
+export async function orderSourcesForReport(
+  deps: CampaignLinkDependencies,
+  context: CallContext,
+  window: OrderSourcesWindow,
+): Promise<Result<OrderSourcesForReport, OrderSourcesForReportFailure>> {
+  const open = opened(deps, context);
+  if (!open.ok) {
+    const off = open.error.code === 'marketing.unavailable';
+    return err({ code: off ? 'marketing.unavailable' : 'access.denied' });
+  }
+  const { market } = context;
+  const { campaignLinks: countsLinks } = open.value.settings;
+  return deps.unitOfWork.run<OrderSourcesForReport, OrderSourcesForReportFailure>(
+    market,
+    async () => {
+      const orders = await deps.links.sourcesIn(market, window, MAX_PERIOD_ORDERS + 1);
+      if (orders === null) return ok({ countsLinks, orders: null, links: [] });
+      const linkIds = orders.flatMap(({ source }) =>
+        source?.kind === 'CAMPAIGN_LINK' ? [source.id] : [],
+      );
+      const links = await deps.links.linksForReport(market, [...new Set(linkIds)]);
+      return ok({ countsLinks, orders, links });
     },
     { readOnly: true },
   );

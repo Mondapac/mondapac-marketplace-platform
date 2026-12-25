@@ -616,6 +616,7 @@ const EVERY_KEY = [
   'promotions.promotion.view',
   'promotions.settings.view',
   'customers.customers.view',
+  'marketing.campaign.view',
 ];
 
 // Analytics pages (`?page=sales`, `orders`, `sellers`, `catalogue`, `customers`, `finance`,
