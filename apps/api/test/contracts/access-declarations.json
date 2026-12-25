@@ -632,6 +632,11 @@
   { "name": "identity.contact-email-of", "rule": "system" },
   { "name": "identity.customer-account-exists", "rule": "system" },
   {
+    "name": "identity.customer-account-is-own",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "identity.customer-account-of",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

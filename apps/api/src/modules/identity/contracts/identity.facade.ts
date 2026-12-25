@@ -324,6 +324,18 @@ export interface IdentityFacade {
   ): Promise<Result<CustomerAccountRef | null, CustomerAccountOfFailure>>;
 
   /**
+   * Whether this customer account has the sign-in address of the admin who asks: one person with
+   * both accounts (marketing PR 1.4: nobody gives a coupon to themselves). The admin is the
+   * session's. Rule `own-resources`; an admin session only, any other caller `access.denied`. A
+   * boolean only. An account that cannot be compared and a failed read are `access.unavailable`:
+   * the caller fails closed. Not exposed over HTTP.
+   */
+  customerAccountIsOwn(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<boolean, CustomerAccountOfFailure>>;
+
+  /**
    * Whether the signed-in customer's own sign-in address is also the address of an active member of
    * `sellerId`'s team (reviews: nobody reviews their own shop). The account is the session's.
    * Rule `own-resources`; a customer session only (an acting-as or other caller is `access.denied`).

@@ -135,7 +135,7 @@ export class SaveCodeBody {
 }
 
 const minor = (amount: bigint | null): string | null => (amount === null ? null : String(amount));
-const rewardBody = (reward: MyCoupon['reward']): RewardBody =>
+export const rewardBody = (reward: MyCoupon['reward']): RewardBody =>
   reward.kind === 'PERCENT'
     ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
     : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };

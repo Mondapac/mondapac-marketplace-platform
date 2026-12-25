@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { APOLOGY_DECLINE_REASONS, APOLOGY_LIMITS, APOLOGY_REASONS } from './apology';
 import { COUPON_SOURCES } from './coupon';
 import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
@@ -25,6 +26,7 @@ const codesOf = <const L extends readonly string[]>(
 export const PROMOTIONS_SETTINGS_TARGET = 'promotions.market-settings';
 export const PROMOTION_TARGET = 'promotions.promotion';
 export const COUPON_TARGET = 'promotions.coupon';
+export const APOLOGY_TARGET = 'promotions.apology-coupon';
 export const PROMOTION_REVIEW_TARGET = 'promotions.promotion-review';
 export const FIRST_ORDER_SETTINGS_TARGET = 'promotions.first-order-settings';
 export const SHIPPING_THRESHOLD_TARGET = 'promotions.free-shipping-threshold';
@@ -252,7 +254,10 @@ export const CouponGranted = defineAuditAction({
   },
 });
 
-/** An admin cancelled a personal coupon; `uses` is how many orders hold it, which it keeps. */
+/**
+ * An admin cancelled a personal coupon; `uses` is how many orders hold it, which it keeps. An
+ * apology says its order: cancelled unused, its amount is free again within the limits.
+ */
 export const CouponCancelled = defineAuditAction({
   action: 'promotions.coupon.cancelled',
   targetType: COUPON_TARGET,
@@ -261,6 +266,53 @@ export const CouponCancelled = defineAuditAction({
     promotionId: auditField.id(),
     customerAccountId: auditField.id(),
     uses: auditField.integer(),
+    source: auditField.enumOf(codesOf(COUPON_SOURCES)),
+    orderId: auditField.optional(auditField.id()),
+  },
+});
+
+/** What an audit row says about an apology: never the note, which may name the customer. */
+const apology = {
+  promotionId: auditField.id(),
+  customerAccountId: auditField.id(),
+  orderId: auditField.id(),
+  amount: auditField.money(),
+  reason: auditField.enumOf(codesOf(APOLOGY_REASONS)),
+};
+
+/** An admin gave an apology coupon within the limits. */
+export const ApologyGiven = defineAuditAction({
+  action: 'promotions.apology-coupon.given',
+  targetType: APOLOGY_TARGET,
+  actors: ['authenticated'],
+  after: { ...apology, couponId: auditField.id() },
+});
+
+/** An admin asked for an apology coupon above a limit; no coupon exists yet. */
+export const ApologyRequested = defineAuditAction({
+  action: 'promotions.apology-coupon.requested',
+  targetType: APOLOGY_TARGET,
+  actors: ['authenticated'],
+  after: { ...apology, overLimit: auditField.enumOf(codesOf(APOLOGY_LIMITS)) },
+});
+
+/** A second admin approved it: the coupon was given. */
+export const ApologyApproved = defineAuditAction({
+  action: 'promotions.apology-coupon.approved',
+  targetType: APOLOGY_TARGET,
+  actors: ['authenticated'],
+  after: { ...apology, requestedBy: auditField.id(), couponId: auditField.id(), ...stepUp },
+});
+
+/** A second admin declined it. */
+export const ApologyDeclined = defineAuditAction({
+  action: 'promotions.apology-coupon.declined',
+  targetType: APOLOGY_TARGET,
+  actors: ['authenticated'],
+  after: {
+    ...apology,
+    requestedBy: auditField.id(),
+    declineReason: auditField.enumOf(codesOf(APOLOGY_DECLINE_REASONS)),
   },
 });
 
@@ -275,6 +327,10 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   BatchCodesGenerated,
   CouponGranted,
   CouponCancelled,
+  ApologyGiven,
+  ApologyRequested,
+  ApologyApproved,
+  ApologyDeclined,
   CoFundingOptInChanged,
   PromotionReviewDecided,
   FirstOrderSettingsChanged,

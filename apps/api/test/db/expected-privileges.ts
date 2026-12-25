@@ -1139,6 +1139,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by_account_id'],
     },
+    // Marketing phase 1: an apology is inserted, decided once, and loses its note with the account.
+    'promotions.promotion_apologies': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'coupon_id',
+        'decided_at',
+        'decided_by_account_id',
+        'decline_reason',
+        'note',
+        'status',
+      ],
+    },
+    'promotions.promotion_apology_locks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['locked_at'],
+    },
     // Package T2: a redemption is inserted and then only changes state; it is never deleted.
     'promotions.redemptions': {
       table: ['INSERT', 'SELECT'],
