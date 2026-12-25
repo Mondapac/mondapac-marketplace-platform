@@ -91,7 +91,7 @@ export function TableSkeleton({
                   <th
                     key={index}
                     scope="col"
-                    className={`px-4 py-3 font-medium ${column.kind === 'number' ? 'text-end' : ''}`}
+                    className={`px-4 py-3 font-medium ${column.kind === 'number' ? 'text-end rtl:text-start' : ''}`}
                   >
                     {column.headerHidden ? (
                       <span className="sr-only">{column.header}</span>

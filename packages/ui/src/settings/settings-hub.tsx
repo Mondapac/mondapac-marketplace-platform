@@ -87,7 +87,7 @@ export function SettingsHub({
                         <Badge tone="neutral">{labels.viewOnly}</Badge>
                       </span>
                     ) : null}
-                    <Icon name="chevron-right" className="text-icon-muted rtl:-scale-x-100" />
+                    <Icon name="chevron-right" className="text-icon-muted" />
                   </span>
                 </a>
               </li>

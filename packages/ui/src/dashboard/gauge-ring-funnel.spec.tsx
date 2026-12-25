@@ -143,7 +143,7 @@ describe('FunnelChart', () => {
     expect(html).toContain('aria-label="Funnel"');
     expect(html).toContain('75%');
     expect(html).toContain('40%');
-    expect(html).toContain('From previous step: </span>—');
+    expect(html).toContain('From previous step: </span><bdi>—</bdi>');
     const opacities = [...html.matchAll(/opacity:([\d.]+)/g)].map((m) => Number(m[1]));
     expect(opacities).toHaveLength(3);
     expect(opacities[0]).toBe(1);

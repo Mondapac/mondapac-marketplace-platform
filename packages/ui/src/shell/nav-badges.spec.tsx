@@ -27,10 +27,13 @@ describe('badge text', () => {
   });
 });
 
+/** The figure is isolated inside its pill. */
+const pillOf = (text: string) => screen.getByText(text).closest('[data-nav-badge]')!;
+
 describe('NavBadgePill', () => {
   it('is hidden from screen readers, which get the item label instead', () => {
     render(<NavBadgePill count={120} tone="critical" />);
-    const pill = screen.getByText('99+');
+    const pill = pillOf('99+');
     expect(pill.getAttribute('aria-hidden')).toBe('true');
     expect(pill.className).toContain('text-critical-fg');
   });
@@ -38,10 +41,10 @@ describe('NavBadgePill', () => {
   it('is slimmer from md up when compact, and regular otherwise', () => {
     render(<NavBadgePill count={4} tone="info" compact />);
     render(<NavBadgePill count={5} tone="info" />);
-    expect(screen.getByText('4').className).toContain('md:text-[11px]');
-    expect(screen.getByText('4').className).toContain('text-xs');
-    expect(screen.getByText('5').className).not.toContain('md:text-[11px]');
-    expect(screen.getByText('4').className).toContain('group-data-[rail=true]/rail:hidden');
+    expect(pillOf('4').className).toContain('md:text-[11px]');
+    expect(pillOf('4').className).toContain('text-xs');
+    expect(pillOf('5').className).not.toContain('md:text-[11px]');
+    expect(pillOf('4').className).toContain('group-data-[rail=true]/rail:hidden');
   });
 });
 

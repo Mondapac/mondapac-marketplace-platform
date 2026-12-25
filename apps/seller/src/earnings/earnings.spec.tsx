@@ -155,7 +155,11 @@ describe('Earnings', () => {
     expect(rows).toHaveLength(3);
     expect(within(rows[2] as HTMLElement).getByText('Commission')).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText('−$4.50')).toBeTruthy();
-    expect(within(rows[1] as HTMLElement).getByText('$30.00').className).toContain('text-end');
+    expect(
+      within(rows[1] as HTMLElement)
+        .getByText('$30.00')
+        .closest('td')?.className,
+    ).toContain('text-end');
     expect(screen.getByRole('columnheader', { name: 'Amount' }).className).toContain('text-end');
     expect(table.parentElement?.className).toContain('overflow-x-auto');
   });
