@@ -1155,6 +1155,14 @@ first-order discount are null only when it is off and unused in the period; swit
 past cost still shows. The cost per new buyer leaves friend invite rewards out until marketing 3.3
 (FE-20261224-marketing-new-buyer-cost-invites).
 
+"Came by a friend's invite" (marketing plan PR 3.4, part 2) counts the new buyers whose first order has
+the invite as its source: marketing's order sources of the period (PR 4.5), checked against
+`buyer_first_order`, each checkout once, cancelled ones too, like the new buyers. A partner's code goes
+first. 1 to 4 are held back in the answer, as on the card of the campaign links. Marketing checks its own key
+(`marketing.campaign.view`): without it, without marketing in the Market or with nobody brought, the line
+is absent (`null`); when marketing fails, takes over a second or has too many orders it is `unavailable`
+and the rest stands. No migration; API before panel, and an older API simply shows no line.
+
 **Running discounts.** Promotions says what runs, reporting ranks by GMV of the period. A seller order
 with two discounts counts in both rows, so the rows do not add up. Used in 1 to 4 orders the figures
 are held back; `sales` is the goods with GST as paid, not lowered by refunds, like GMV.

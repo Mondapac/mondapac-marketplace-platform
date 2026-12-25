@@ -248,6 +248,26 @@ describe('the New buyers card', () => {
     expect(text('New buyers')).toContain('41 older orders are not in the bar');
   });
 
+  it('tells how many came by a friend’s invite, and has no line when it is not sent', () => {
+    buyers(BUYERS_ALL);
+    const shown = within(card('New buyers')!);
+    expect(shown.getByText('Came by a friend’s invite')).toBeTruthy();
+    expect(shown.getByText('24 of 186 new buyers')).toBeTruthy();
+    expect(shown.getByText('12.9%')).toBeTruthy();
+    cleanup();
+    buyers(BUYERS);
+    expect(text('New buyers')).not.toContain('invite');
+  });
+
+  it.each([
+    [{ status: 'not-enough-data', minimum: 5 } as const, 'Not enough data yet'],
+    [{ status: 'unavailable' } as const, "Couldn't load"],
+  ])('says %o in words, never as zero', (friendInvites, words) => {
+    buyers({ ...BUYERS, friendInvites });
+    expect(text('New buyers')).toContain(`Came by a friend’s invite${words}`);
+    expect(text('New buyers')).not.toContain('0%');
+  });
+
   it.each([
     [4, 'Not enough data yet', '2.3%'],
     [0, '0%', 'Not enough data yet'],

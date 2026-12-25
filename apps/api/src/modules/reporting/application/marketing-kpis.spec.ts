@@ -24,7 +24,11 @@ import { RegistryMarketZone } from '../infrastructure/registry-market-zone';
 import type { MarketingDependencies } from './marketing-flow';
 import type { MarketingReader, RecordedTotals } from './ports/discount-use-store';
 import type { MarketingSources, MarketingSourceFailure } from './ports/marketing-sources';
-import { ViewMarketplaceNewBuyers } from './use-cases/view-marketplace-new-buyers.use-case';
+import type { CampaignSources } from './ports/campaign-sources';
+import {
+  ViewMarketplaceNewBuyers,
+  type NewBuyersDependencies,
+} from './use-cases/view-marketplace-new-buyers.use-case';
 import { ViewMarketplaceRunningDiscounts } from './use-cases/view-marketplace-running-discounts.use-case';
 
 // "New buyers" and "Running discounts" of Analytics > Marketing (marketing plan PR 0.8) on both
@@ -75,8 +79,15 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
   let firstOrder: { uses: number; amount: bigint };
   let running: Result<RunningDiscounts, MarketingSourceFailure>;
   let again: Result<{ buyers: number; boughtAgain: number }, MarketingSourceFailure>;
-  let asked: { running: unknown[]; again: unknown[]; currencies: string[] };
-  let deps: MarketingDependencies;
+  let asked: {
+    running: unknown[];
+    again: unknown[];
+    origins: unknown[];
+    orders: unknown[];
+    currencies: string[];
+  };
+  let origins: Awaited<ReturnType<CampaignSources['orderSources']>>;
+  let deps: NewBuyersDependencies;
 
   const promotion = (key: string): RunningDiscount => ({
     key,
@@ -93,7 +104,7 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
     checked.length = 0;
     units = new FakeUnitOfWork();
     historyRead = true;
-    asked = { running: [], again: [], currencies: [] };
+    asked = { running: [], again: [], origins: [], orders: [], currencies: [] };
     const counts = { firstOrders: 12, repeatOrders: 7, unknownOrders: 1 };
     buyers = [
       { ...counts, newBuyers: 10 },
@@ -127,8 +138,40 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
       ],
     });
     again = ok({ buyers: 20, boughtAgain: 5 });
+    // Seven first orders by an invite (one of two sellers), a later order, and one of a link alone.
+    origins = ok({
+      countsLinks: false,
+      links: [],
+      orders: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
+        orderId: id<'Order'>(n),
+        source: n === 9 ? { kind: 'CAMPAIGN_LINK' as const, id: id<'CampaignLink'>(0x11) } : null,
+        friendIfFirst: n !== 9,
+      })),
+    });
+    const paid = (n: number, seller: number) => ({
+      orderId: id<'Order'>(n),
+      sellerOrderId: id<'SellerOrder'>(n * 16 + seller),
+      goods: 1_000n,
+      goodsTax: 0n,
+      refundedGoods: 0n,
+      cancelled: n === 2,
+      buyerFirstOrder: n !== 8,
+    });
     let ranges = 0;
     deps = {
+      origins: {
+        orderSources: (context, window) => {
+          asked.origins.push({ context, window });
+          return Promise.resolve(origins);
+        },
+      },
+      orders: {
+        sellerOrdersOf: (_market, _currency, orderIds) => {
+          asked.orders.push(orderIds);
+          const all = [paid(1, 2), ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => paid(n, 1))];
+          return Promise.resolve(all.filter((one) => orderIds.includes(one.orderId)));
+        },
+      },
       unitOfWork: units,
       reader: {
         historyRead: () => Promise.resolve(historyRead),
@@ -200,6 +243,64 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
       boughtAgain: { status: 'available', group, rateBp: 2500 },
       firstOrderDiscount: { costPerNewBuyer: 200n, orders: 5, shareBp: 5000 },
     });
+  });
+
+  it('counts the new buyers a friend’s invite brought, each checkout once', async () => {
+    const out = await newBuyers();
+    expect(out.ok && out.value.buyers.friendInvites).toEqual({
+      status: 'available',
+      buyers: 7,
+      shareBp: 7000,
+    });
+    const { from, to } = windowOf(
+      (out.ok ? out.value.period.current : null) as never,
+      zone.zoneOf(market),
+    );
+    // Placed up to a week before it was paid, and stored up to an hour after.
+    expect(asked.origins).toEqual([
+      {
+        context: admin,
+        window: { from: from.subtract({ hours: 168 }), to: to.add({ hours: 1 }) },
+      },
+    ]);
+    // The order of a link alone is not asked about.
+    expect(asked.orders).toEqual([[1, 2, 3, 4, 5, 6, 7, 8].map((n) => id(n))]);
+  });
+
+  it('holds back a few invited buyers, and has no line for none, no key or no marketing', async () => {
+    const invites = async () => {
+      buyers = [buyers[0]!, buyers[1]!, ...buyers];
+      const out = await newBuyers();
+      return out.ok ? out.value.buyers.friendInvites : out.error;
+    };
+    if (!origins.ok) throw new Error('fixture');
+    const all = origins.value;
+    origins = ok({ ...all, orders: all.orders!.slice(0, 4) });
+    expect(await invites()).toEqual({ status: 'not-enough-data', minimum: 5 });
+    // A later order of an invited buyer, and a link.
+    origins = ok({ ...all, orders: all.orders!.slice(7) });
+    expect(await invites()).toBeNull();
+    origins = err({ code: 'access.denied' });
+    expect(await invites()).toBeNull();
+    origins = err({ code: 'marketing.unavailable' });
+    expect(await invites()).toBeNull();
+  });
+
+  it('says that the invites cannot be read, and keeps the rest', async () => {
+    const unavailable = { newBuyers: 10, friendInvites: { status: 'unavailable' } };
+    const read = async (more: Partial<NewBuyersDependencies>) => {
+      buyers = [buyers[0]!, buyers[1]!, ...buyers];
+      const out = await new ViewMarketplaceNewBuyers(gate, { ...deps, ...more }, 10).execute(
+        admin,
+        PERIOD,
+      );
+      expect(out.ok && out.value.buyers).toMatchObject(unavailable);
+    };
+    await read({ origins: { orderSources: () => new Promise(() => undefined) } });
+    await read({ orders: { sellerOrdersOf: () => Promise.reject(new Error('down')) } });
+    if (!origins.ok) throw new Error('fixture');
+    origins = ok({ ...origins.value, orders: null });
+    await read({});
   });
 
   it('keeps the rest of the section when ordering cannot answer, but not when it refuses', async () => {

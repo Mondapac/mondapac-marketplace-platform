@@ -2,6 +2,7 @@ import {
   boughtAgainGroup,
   boughtAgainOf,
   firstOrderEffectOf,
+  friendInvitesOf,
   newBuyersOf,
   type BuyerCounts,
 } from './new-buyers';
@@ -85,6 +86,20 @@ describe('firstOrderEffectOf', () => {
   });
 });
 
+describe('friendInvitesOf', () => {
+  it('has no line for nobody, holds back 1 to 4, and never tells more than the new buyers', () => {
+    expect(friendInvitesOf(0, 9)).toBeNull();
+    for (const few of [1, 4]) {
+      expect(friendInvitesOf(few, 9)).toEqual({ status: 'not-enough-data', minimum: 5 });
+    }
+    expect(friendInvitesOf(5, 20)).toEqual({ status: 'available', buyers: 5, shareBp: 2500 });
+    // Counted a moment apart.
+    expect(friendInvitesOf(9, 8)).toEqual({ status: 'available', buyers: 8, shareBp: 10_000 });
+    expect(friendInvitesOf(9, 0)).toMatchObject({ status: 'not-enough-data' });
+    expect(friendInvitesOf(null, 9)).toEqual({ status: 'unavailable' });
+  });
+});
+
 describe('newBuyersOf', () => {
   const counts = (newBuyers: number): BuyerCounts => ({
     newBuyers,
@@ -95,15 +110,16 @@ describe('newBuyersOf', () => {
 
   it('keeps the orders of an unknown buyer apart and has no change below five before', () => {
     const again = boughtAgainOf(GROUP, null);
-    expect(newBuyersOf(counts(8), counts(4), again, null)).toEqual({
+    expect(newBuyersOf(counts(8), counts(4), again, null, null)).toEqual({
       newBuyers: 8,
       previousNewBuyers: 4,
       change: expect.objectContaining({ state: 'na' }) as unknown,
       orders: { first: 9, repeat: 4, unknown: 2 },
       boughtAgain: again,
       firstOrderDiscount: null,
+      friendInvites: null,
     });
-    expect(newBuyersOf(counts(8), counts(5), again, null).change).toEqual({
+    expect(newBuyersOf(counts(8), counts(5), again, null, null).change).toEqual({
       value: 6000,
       direction: 'up',
       state: 'ok',
