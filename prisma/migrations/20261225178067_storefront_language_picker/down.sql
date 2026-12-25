@@ -1,4 +1,4 @@
--- Reverses 20261225195500_storefront_language_picker.
+-- Reverses 20261225178067_storefront_language_picker.
 -- Development and CI only: the picker switch and its ticked languages are lost.
 SET lock_timeout = '5s';
 
