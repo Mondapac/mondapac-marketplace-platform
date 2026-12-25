@@ -40,6 +40,10 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
     return page === undefined ? null : `${page.replace(/\/+$/, '')}/${encodeURIComponent(orderId)}`;
   }
 
+  sellerSignInPage(market: MarketContext): string | null {
+    return this.markets.get(market.marketId).identity.links.targets.seller?.['sign-in'] ?? null;
+  }
+
   unsubscribeUrls(market: MarketContext, token: string) {
     const settings = this.markets.get(market.marketId).notifications;
     const page = settings?.unsubscribePage;

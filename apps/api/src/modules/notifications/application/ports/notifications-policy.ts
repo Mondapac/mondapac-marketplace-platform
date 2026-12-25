@@ -35,6 +35,9 @@ export interface NotificationsPolicy {
    */
   customerOrderUrl(market: MarketContext, orderId: string): string | null;
 
+  /** The seller panel's sign-in page a seller's mail links to; null when the Market has none. */
+  sellerSignInPage(market: MarketContext): string | null;
+
   /**
    * The two unsubscribe URLs of a marketing mail for one token: the storefront page of the link
    * in the text, and the API's one-click URL of the `List-Unsubscribe` header. Null when the

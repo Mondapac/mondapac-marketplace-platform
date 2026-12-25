@@ -594,7 +594,7 @@ your seller account. A customer account with the same email is separate." (also 
 | `confirm-email.seller` · `.customer` | Confirm your email for your MondaPac seller account · … customer account | Confirm email |
 | `welcome.seller` | Welcome to Mondapac: your seller account | Continue your application; without approval: View your account |
 | `admin-seller-waiting` | A new seller is waiting for approval | Open seller accounts |
-| `seller-approved` | Your MondaPac seller account is approved | Sign in |
+| `seller-approved` | Your Mondapac store is approved | Get ready to sell |
 | `seller-rejected` (L) | Your MondaPac seller application needs changes | Read the reason |
 | `seller-suspended` (L) | Your MondaPac seller account has been suspended | — |
 | `seller-unsuspended` | Your MondaPac seller account is active again | Sign in |

@@ -101,6 +101,10 @@ export const MAIL_KEYS = [
   'identity.mail.seller-approved.seller.subject',
   'identity.mail.seller-approved.seller.heading',
   'identity.mail.seller-approved.seller.body',
+  'identity.mail.seller-approved.seller.body.product',
+  'identity.mail.seller-approved.seller.body.bank',
+  'identity.mail.seller-approved.seller.body.pickup',
+  'identity.mail.seller-approved.seller.body.offers',
   'identity.mail.seller-approved.seller.action',
   'identity.mail.seller-rejected.seller.subject',
   'identity.mail.seller-rejected.seller.heading',
@@ -313,9 +317,21 @@ export class CatalogueMailComposer implements IdentityMailComposer {
         : mail.template === 'reviewer-notice' || DECISION_MAILS.has(mail.template)
           ? []
           : ['identity.mail.common.ignore'];
+    // E4 lists the three next steps as one block, one per line, then says that an approved product
+    // still waits for its offer (seller sign-up PR 3.4).
+    const nextSteps =
+      mail.template === 'seller-approved'
+        ? [
+            (['body.product', 'body.bank', 'body.pickup'] as const)
+              .map((step) => line(key(step)))
+              .join('\n'),
+            line(key('body.offers')),
+          ]
+        : [];
     const text = [
       line(key('heading')),
       line(key(body)),
+      ...nextSteps,
       ...(creditLock === null ? [] : [line('identity.mail.common.credit-locked')]),
       ...action,
       line(accountLine as MailKey),

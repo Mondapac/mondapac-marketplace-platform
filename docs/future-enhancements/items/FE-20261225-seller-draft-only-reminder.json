@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-draft-only-reminder",
+  "area": "seller",
+  "title": "Reminder to a seller who stopped at a draft product",
+  "desc": "The no-product reminder skips a seller with only a draft product, or an approved product whose offer was never submitted. A second mail could name that unfinished step.",
+  "src": "docs/modules/notifications/seller-first-days.md",
+  "date": "2026-12-25",
+  "trig": "Approved sellers are seen stopping at drafts after launch",
+  "prio": "پایین",
+  "status": "موکول"
+}

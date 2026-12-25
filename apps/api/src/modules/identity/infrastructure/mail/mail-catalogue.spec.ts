@@ -186,6 +186,23 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
   );
 
   it.each([
+    ['AU', 'Get ready to sell', 'submit its offer'],
+    ['ZZ', '販売の準備をする', '出品情報を提出'],
+  ])('tells an approved seller (E4) what to do next: market %s', (code, action, offers) => {
+    const url = 'https://seller.example.test/sign-in';
+    const mail = composer.compose(testMarketContext(code, 'default'), {
+      template: 'seller-approved',
+      population: 'seller',
+      url,
+    });
+
+    const [, , steps, offerNote, button] = mail.text.split('\n\n');
+    expect(steps!.split('\n')).toHaveLength(3);
+    expect(offerNote).toContain(offers);
+    expect(button).toBe(`${action}: ${url}`);
+  });
+
+  it.each([
     [
       'AU',
       'https://admin.au.mondapac.test/sellers/awaiting-review',

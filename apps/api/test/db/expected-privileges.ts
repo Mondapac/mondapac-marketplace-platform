@@ -2415,6 +2415,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['first_taken_at', 'second_taken_at'],
     },
+    // Seller sign-up PR 3.4: one row per approved seller; only what was taken is updated; deleted by
+    // retention (a year after the approval).
+    'notifications.seller_first_days': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['first_live_event_id', 'first_live_taken_at', 'reminder_taken_at'],
+    },
     // Reviews v2 phase 5b: the count each buyer was last told about their review's helpful votes.
     'notifications.review_helpful_notices': {
       table: ['INSERT', 'SELECT'],

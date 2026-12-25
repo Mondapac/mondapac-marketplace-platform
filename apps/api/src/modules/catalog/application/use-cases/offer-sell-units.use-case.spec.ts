@@ -77,6 +77,7 @@ describe.each(TEST_MARKETS)('offerSellUnits in market %s', (code) => {
     productGroupsSystem: undefined as never,
     publishedProductCards: undefined as never,
     offerPostReviewRefer: undefined as never,
+    sellersWithProducts: undefined as never,
   });
   beforeEach(() => {
     units.length = 0;
