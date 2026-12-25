@@ -60,6 +60,8 @@
     "setting": {
       "support-email": "Support email address",
       "support-email-words": "contact, help, customer support, email address",
+      "buyer-sign-in-google": "Google sign-in for buyers",
+      "buyer-sign-in-facebook": "Facebook sign-in for buyers",
       "food-buyer-display": "Diet and allergen data shown to buyers",
       "assistant-enabled": "Assistant switched on",
       "assistant-audience": "Show to",
@@ -71,6 +73,8 @@
       "wallet-state": "Wallet state",
       "wallet-state-words": "store credit, pause, freeze, turn off",
       "two-step": "Two-step sign-in",
+      "buyer-sign-in-google-words": "sign up, log in, social login, buyer accounts, on, off",
+      "buyer-sign-in-facebook-words": "sign up, log in, social login, buyer accounts, Meta, on, off",
       "food-buyer-display-words": "allergens, allergy, diet, food preferences, buyer site, on, off",
       "assistant-enabled-words": "smart assistant, on, off, chat",
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
@@ -201,7 +205,52 @@
     "promotions": "Promotions",
     "coupons": "Coupons",
     "buyer-referral": "Buyer referral",
-    "campaigns": "Campaigns"
+    "campaigns": "Campaigns",
+    "automatic-emails": "Automatic emails"
+  },
+  "automatic-emails": {
+    "title": "Automatic emails",
+    "card": "Emails that go out by themselves",
+    "help": "They go only to customers who agreed to offers by email, at most two marketing emails a week together with your campaigns, and never at night. For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
+    "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent. The setting of the market is not on this page.",
+    "sender": "Nothing is sent until the business name, number and address are filled in under Settings, General, Business details, and there is a support email address.",
+    "mode-test": "Automatic emails are being tried. They go to test accounts only, never to customers.",
+    "view-only": "You can see this page, but not change it.",
+    "no-access": "You do not have access to this page.",
+    "unavailable": "The automatic emails could not be read. Try again.",
+    "weekly-limit": "{count, number} not sent: two emails in that week already",
+    "on": "On",
+    "off": "Off",
+    "changed": "{who}, {when}",
+    "col": {
+      "email": "Email",
+      "state": "State",
+      "sent": "Sent in the last {days, number} days"
+    },
+    "email": {
+      "welcome": {
+        "name": "Welcome",
+        "when": "From one hour after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
+      },
+      "coupon-ending": {
+        "name": "Coupon ends soon",
+        "when": "Up to three days before a coupon the customer can use ends, but not in the last 12 hours."
+      },
+      "win-back": {
+        "name": "It has been a while",
+        "when": "60 to 67 days after the last paid order. It has no coupon."
+      }
+    },
+    "done": {
+      "on": "{name} is on",
+      "off": "{name} is off"
+    },
+    "problem": {
+      "changed": "Another admin changed this first. The page now shows the latest.",
+      "network": "There is no connection. Nothing was changed.",
+      "denied": "You are not allowed to do this.",
+      "generic": "Something went wrong. Check the switch and try again."
+    }
   },
   "analytics": {
     "page-name": "Analytics / {page}",
@@ -9728,6 +9777,7 @@
         "catalogue": "Catalogue",
         "food": "Food & diet",
         "storefront": "Storefront",
+        "buyers": "Buyer accounts",
         "money": "Money & tax",
         "marketing": "Marketing",
         "ai": "AI",
@@ -9756,6 +9806,7 @@
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
+        "buyer-sign-in": "Buyer sign-in",
         "food-data": "Food data",
         "order-acceptance": "Order acceptance",
         "order-alerts": "Order alerts",
@@ -9784,6 +9835,7 @@
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
+        "buyer-sign-in": "sign up,log in,login,register,Google,Facebook,social login,buyer accounts",
         "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready,store hours,opening hours,pause,busy,closed days,special days",
         "order-alerts": "Sound,ring,alert,volume,repeat,silence,mute,new order,notification",
@@ -9821,6 +9873,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
+        "buyer-sign-in": "Which methods buyers can use to sign up and log in",
         "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, how long they have, and the stores' own opening hours",
         "order-alerts": "The sound of a new order in every shop, and how often it rings",
@@ -16203,6 +16256,9 @@
         },
         "content": {
           "change": "change the blocked words list"
+        },
+        "sign-in-methods": {
+          "change": "change the Buyer sign-in settings"
         },
         "food-data": {
           "change": "change the Food data settings"
@@ -30329,6 +30385,22 @@
         ],
         "related": []
       },
+      "settings-buyer-sign-in": {
+        "title": "Buyer sign-in",
+        "about": "Which methods buyers can use to sign up and log in on the buyer site.",
+        "good": [
+          "Email always works, so buyers can still log in when another method is off.",
+          "A method shows to buyers only when it is on and its keys are on the server.",
+          "Buyers who are already logged in stay logged in when you switch a method off.",
+          "Saving asks for a fresh two-step code."
+        ],
+        "related": [
+          {
+            "label": "Account deletion",
+            "href": "/settings/account-deletion"
+          }
+        ]
+      },
       "settings-food-data": {
         "title": "Food data",
         "about": "Whether buyers see diet and allergen data and the Food preferences page, how sellers enter food facts, and the numbers behind the low sugar, low salt and low carb labels.",
@@ -31024,6 +31096,20 @@
             "label": "Promotion rules",
             "href": "/settings/promotions"
           }
+        ]
+      },
+      "automatic-emails": {
+        "title": "Automatic emails",
+        "about": "Three emails that go to a customer by themselves: a welcome, a coupon that ends soon, and a reminder after a while without an order.",
+        "good": [
+          "They go only to customers who agreed to offers by email.",
+          "A customer gets at most two marketing emails a week, campaigns included, and none at night.",
+          "A small part of the customers is left out of each email, so that its effect can be measured later.",
+          "Switching one on asks for a two-step code. Switching one off does not."
+        ],
+        "related": [
+          { "label": "Campaigns", "href": "/campaigns" },
+          { "label": "Coupons", "href": "/coupons" }
         ]
       },
       "campaigns": {
@@ -31836,6 +31922,56 @@
       "unknown": "Something went wrong. Try again."
     },
     "categories-link": "Flagged categories"
+  },
+  "buyer-sign-in": {
+    "title": "Buyer sign-in",
+    "permission-view": "View the Buyer sign-in settings",
+    "load-failed": "The Buyer sign-in settings could not be loaded.",
+    "read-only": "You can see these settings but not change them.",
+    "version-defaults": "Starting values, never changed",
+    "changed-before": "Changed before",
+    "saved": "Buyer sign-in settings saved.",
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "setup-unknown": "We couldn't check the setup. Reload the page to try again.",
+    "setup": {
+      "ready": "Ready",
+      "missing": "Not set up",
+      "unknown": "Setup not known"
+    },
+    "section": {
+      "email": "Email",
+      "providers": "Other sign-in methods"
+    },
+    "email-intro": "Always available, so buyers can still log in if another method is off.",
+    "email": {
+      "label": "Email code or password",
+      "help": "Buyers sign up with a code sent to their email. They log in with a new code or with their password.",
+      "always": "Always on"
+    },
+    "providers-intro": "Let buyers use an account they already have. If you switch a method off, its buyers can log in with an email code.",
+    "google": {
+      "label": "Google",
+      "help": "Shows \"Continue with Google\" on the sign-up and log-in pages.",
+      "missing": "Not set up: the Google keys are missing on the server. Buyers can't use it until they are added."
+    },
+    "facebook": {
+      "label": "Facebook",
+      "help": "Shows \"Continue with Facebook\" on the sign-up and log-in pages. Facebook gives us no email, so the first time, buyers log in or sign up with their email, then connect Facebook.",
+      "missing": "Not set up: the Facebook keys are missing on the server. Buyers can't use it until they are added."
+    },
+    "error": {
+      "invalid": "This change isn't allowed. Reload the page and try again.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
   },
   "food-data-settings": {
     "title": "Food data",

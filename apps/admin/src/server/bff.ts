@@ -351,6 +351,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referrals',
     'promotions/admin/referrals/counts',
     'promotions/admin/referrals/export',
+    // The automatic emails to customers, their switches and counts (notifications, marketing plan
+    // PR 5.4).
+    'notifications/admin/automatic-emails',
     // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
     'promotions/admin/reviews/count',
     'promotions/admin/reviews/list',
@@ -513,6 +516,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
+    'settings/admin/sign-in-methods',
     // The Food data page (settings; keys settings.food-data.view / .manage).
     'settings/admin/food-data',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
@@ -559,6 +564,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
+    // One automatic email to customers switched on (asks a fresh two-step code) or off, with the
+    // version seen (notifications, marketing plan PR 5.4). A closed list, each path spelled out.
+    'notifications/admin/automatic-emails/welcome',
+    'notifications/admin/automatic-emails/coupon-ending',
+    'notifications/admin/automatic-emails/win-back',
     // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
     // storefront.mega-menu.publish). Both act at once.
     'storefront/admin/mega-menu-settings',
@@ -649,6 +659,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
+    // The Buyer sign-in page (settings): every changed switch with its `expectedVersion`;
+    // protected key settings.sign-in-methods.manage, a fresh two-step code each save.
+    'settings/admin/sign-in-methods',
     // The Food data page (settings): every changed setting with its `expectedVersion`,
     // all or nothing; protected key settings.food-data.manage, a fresh two-step code each save.
     'settings/admin/food-data',

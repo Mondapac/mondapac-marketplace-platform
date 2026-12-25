@@ -11,6 +11,7 @@ import type {
   ReferralHoldReason,
   ReferralRejectReason,
   ReferralReward,
+  ReferralRewardState,
   ReferralStatus,
   RateStart,
   SellerReferral,
@@ -93,6 +94,9 @@ const toReferral = (row: ReferralRow): SellerReferral => ({
     row.referrerRewardYear === null || row.referrerRewardSlot === null
       ? null
       : { year: row.referrerRewardYear, slot: row.referrerRewardSlot },
+  rewardState: row.rewardState as ReferralRewardState,
+  givingSince: at(row.givingSince),
+  earlyRateAt: at(row.earlyRateAt),
   decidedAt: at(row.decidedAt),
   decidedByAccountId: row.decidedByAccountId as Id<'Account'> | null,
   version: row.version,
@@ -111,6 +115,9 @@ const stateOf = (referral: SellerReferral) => ({
   rejectReason: referral.rejectReason,
   referrerRewardYear: referral.referrerReward?.year ?? null,
   referrerRewardSlot: referral.referrerReward?.slot ?? null,
+  rewardState: referral.rewardState,
+  givingSince: date(referral.givingSince),
+  earlyRateAt: date(referral.earlyRateAt),
   decidedAt: date(referral.decidedAt),
   decidedByAccountId: referral.decidedByAccountId,
   version: referral.version,
@@ -274,7 +281,12 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
     const rows = await this.prisma.tx(market).marketingSellerReferral.findMany({
       where: {
         marketId: market.marketId,
-        status: { in: ['JOINED', 'RUNNING', 'HELD'] },
+        OR: [
+          { status: { in: ['JOINED', 'RUNNING', 'HELD'] } },
+          { status: 'REACHED', rewardState: 'NONE' },
+          // NONE: closed by the version before the rewards.
+          { status: 'REJECTED', rewardState: { in: ['NONE', 'CANCELLING'] } },
+        ],
         ...(after === null ? {} : { id: { gt: after } }),
       },
       orderBy: { id: 'asc' },

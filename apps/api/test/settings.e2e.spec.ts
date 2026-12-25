@@ -32,6 +32,8 @@ import { RevertAiGatewaySetting } from '../src/modules/settings/application/use-
 import { RevertAiModelsSetting } from '../src/modules/settings/application/use-cases/revert-ai-models-setting.use-case';
 import { ViewAiGatewayHistory } from '../src/modules/settings/application/use-cases/view-ai-gateway-history.use-case';
 import { ViewReviewsSettings } from '../src/modules/settings/application/use-cases/view-reviews-settings.use-case';
+import { ViewSignInMethods } from '../src/modules/settings/application/use-cases/view-sign-in-methods.use-case';
+import { ChangeSignInMethods } from '../src/modules/settings/application/use-cases/change-sign-in-methods.use-case';
 import { ViewFoodDataSettings } from '../src/modules/settings/application/use-cases/view-food-data-settings.use-case';
 import { ChangeFoodDataSettings } from '../src/modules/settings/application/use-cases/change-food-data-settings.use-case';
 import { ChangeReviewsSettings } from '../src/modules/settings/application/use-cases/change-reviews-settings.use-case';
@@ -157,6 +159,10 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
           .useValue(stub('change-stop'))
           .overrideProvider(ViewReviewsSettings)
           .useValue(stub('view-reviews'))
+          .overrideProvider(ViewSignInMethods)
+          .useValue(stub('view-sign-in-methods'))
+          .overrideProvider(ChangeSignInMethods)
+          .useValue(stub('change-sign-in-methods'))
           .overrideProvider(ViewFoodDataSettings)
           .useValue(stub('view-food-data'))
           .overrideProvider(ChangeFoodDataSettings)
@@ -757,6 +763,34 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
       'change-food-data',
     ]);
     expect(calls[1]?.input).toEqual({ changes, note: undefined });
+  });
+
+  it('reads the Buyer sign-in page and switches a provider only with a fresh code', async () => {
+    await boot();
+    const session = sessionOf('admin', 12);
+    const path = '/settings/admin/sign-in-methods';
+    const row = { code: 'buyer-sign-in-google', value: 'on', version: 0, updatedAt: null };
+    const methods = [{ method: 'google', code: 'buyer-sign-in-google', ready: false }];
+    next = ok({ settings: [{ ...row, review: NOT_REVIEWED }], methods });
+    const read = await call('get', path, 'admin', session);
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.body).toEqual({ settings: [{ ...row, review: NOT_REVIEWED }], methods });
+
+    const changes = [{ code: 'buyer-sign-in-google', value: 'off', expectedVersion: 0 }];
+    next = ok([]);
+    const noCode = await call('put', path, 'admin', session, { changes });
+    expect(noCode.status).toBe(403);
+    expect(noCode.body).toEqual({
+      statusCode: 403,
+      code: 'second-factor.required',
+      details: { actionKey: 'settings.sign-in-methods.change' },
+    });
+    prove(12, 'settings.sign-in-methods.change');
+    expect((await call('put', path, 'admin', session, { changes })).status).toBe(200);
+    prove(12, 'settings.sign-in-methods.change');
+    expect((await call('put', path, 'admin', session, { changes, extra: 1 })).status).toBe(400);
+    expect(calls.map((c) => c.name)).toEqual(['view-sign-in-methods', 'change-sign-in-methods']);
   });
 
   it('reads the AI Gateway settings and saves the caps and the AI stop with closed bodies (G4a)', async () => {

@@ -35,6 +35,13 @@ describe('looksLikeOneOwner', () => {
     }
   });
 
+  it('knows a unit written in front of the street or before a slash', () => {
+    const at = (line1: string) => ({ line1, suburb: 'Moorooka', postcode: '4105' });
+    const first = contact({ address: at('Unit 3, 12 King St') });
+    expect(looksLikeOneOwner(first, other({ address: at('3/12 King Street') }))).toBe(true);
+    expect(looksLikeOneOwner(first, other({ address: at('4/12 King Street') }))).toBe(false);
+  });
+
   it('compares the registered address with the operating one too', () => {
     const { address } = contact();
     expect(looksLikeOneOwner(contact(), other({ registeredAddress: address }))).toBe(true);

@@ -982,6 +982,8 @@ of `catalog.product.view`, `catalog.platform-product.edit`, `catalog.category-tr
 `catalog.attribute.edit`; the seller item `s_catalogue` with `catalog.own-product.view`.
 
 ### 8.2 Use cases and their access rules
+*Amended by ADR-0071 decision 2 (2026-12-25): the draft use cases named there are also open before approval.*
+
 `N` = `whenSellerNotApproved` (ID 5.2): **deny for every catalog use case** (brief s5; board 15
 item 5; AC 37); no catalog entry joins the limited allow-list. "AA" = refused in an acting-as
 session (and when the context cannot say, CD M5).

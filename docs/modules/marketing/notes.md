@@ -223,8 +223,8 @@ shop (`SELLER`). `marketing.seller_sources` holds the one source of a shop, anot
 ## A shop that brings a shop (PR 3.5)
 
 An approved shop draws an invite code; a new shop names it while it signs up; when the new shop has
-sold enough, both have earned what the admin's terms say. This PR decides **who has earned what**. It
-gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
+sold enough, both have earned what the admin's terms say. Marketing decides **who has earned what**;
+the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
 
 - **Switch**: Market config `marketing.sellerReferral.enabled`, off when absent (AU is off). It also
   needs the Market's commission rate. Off, every route answers `marketing.unavailable`, but the
@@ -262,9 +262,22 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
   takes a numbered place under a unique key, so two at once never share one. Over the limit the new
   shop still has its reward and the inviting shop has none (`referrerRewarded: false`).
 - **States**: `JOINED` (waits for the approval, at most 365 days), `RUNNING`, then `HELD`, `REACHED`,
-  `EXPIRED` or `REJECTED`. An admin approves only a held one, and closes one that is not over, with a
-  reason; also a `REACHED` one until its reward is given, which frees its place of the year. Viewing
-  and closing work while the switch is off.
+  `EXPIRED` or `REJECTED`. An admin approves only a held one, and closes any other with a reason, which
+  frees its place of the year. Viewing and closing work while the switch is off.
+- **The rewards** (PR 3.6) are commission rewards: commission-payouts keeps and spends them
+  (`COMMISSION_PAYOUTS_REWARDS_FACADE`, ADR-0067), marketing only decides. `reward_state` is `NONE`, then
+  `GIVEN` for a reached one. A run after the one that reached it reads the sales again and compares the two shops again,
+  then gives each side the parts of its terms. An admin's approval stands for what they saw; a bank
+  account changed after that comparison, or a new doubt, holds it again. While the Market's tax answer
+  is open (`promotions.gstRulingConfirmed`) nothing is given or compared, and it waits at `NONE`. `giving_since` is
+  written before the grant and cleared after it: a run that stopped in between is finished by the next
+  one without asking again, and closing it takes back what was given.
+- **An early rate** (`shopRateStart: APPROVAL`) starts for a running one after the same comparison
+  (`early_rate_at`). A doubt only makes it wait. Missing the goal does not take it back; closing does.
+- **Closing takes back** what is left of the rewards of both shops; what orders used or hold stays. The close writes
+  `CANCELLING` and `marketing.seller-referral-rejected.v1` in one unit; `marketing.close-referral-rewards` handles it,
+  and the hourly check does when that did not come through. A closed one never gets a reward again,
+  also when the grant and the close meet. Taking a given reward away needs a fresh two-step code.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)
   and dates. Never the other shop's name or sales. One that is held, or reached but not rewarded yet,
   looks like one on its way.
@@ -272,13 +285,10 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
   loses nothing.
 - **Module cycle**: payments reaches marketing through ordering, so `MarketingPaymentsModule`
   (`payments-binding.module.ts`) binds the bank comparison at start. Not bound, nothing is decided.
-- **For PR 3.6**: read the `REACHED` rows with their terms, and the `RUNNING` ones whose terms say
-  `APPROVAL`; a `REJECTED` or `EXPIRED` one ends that early rate. The two shops are
-  compared at the goal, so compare them before an early rate starts too. Commission is changed by
-  commission-payouts, not here. No event is published yet.
 - **No AI use**: no AI tool may create, approve or change a referral or its terms (ADR-0019 R2).
 - **Deploy**: migration, then API and worker together. Before the switch goes on: every API and worker on
-  the version of 20261225178100 (one before it loses the refunds Mondapac pays for), PR 3.6, the pages,
+  the version of 20261225182150 (one before it loses the refunds Mondapac pays for, and does not take
+  rewards back), the pages,
   and the owner's terms.
 
 ## Occasions

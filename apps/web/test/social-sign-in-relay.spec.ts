@@ -81,8 +81,25 @@ describe('social sign-in relay: start', () => {
         () => Promise.resolve(redirectFrom(location, [flowSet])),
         quiet,
       );
-      expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed`);
+      expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed&via=google`);
       expect(answer.headers.getSetCookie()).toEqual([]);
+    }
+  });
+
+  it("sends Facebook's start to Facebook only, and names it in the landing", async () => {
+    const page = 'https://www.facebook.com/v26.0/dialog/oauth?client_id=1&state=s';
+    for (const [target, landing] of [
+      [page, page],
+      [GOOGLE_PAGE, `${ORIGIN}/account?social=failed&via=facebook`],
+    ] as const) {
+      const answer = await relay(
+        config,
+        nav('identity/customer/social/facebook/start', { 'sec-fetch-site': 'same-origin' }),
+        ['identity', 'customer', 'social', 'facebook', 'start'],
+        () => Promise.resolve(redirectFrom(target, [flowSet])),
+        quiet,
+      );
+      expect(answer.headers.get('location')).toBe(landing);
     }
   });
 
@@ -96,7 +113,7 @@ describe('social sign-in relay: start', () => {
       quiet,
     );
     expect(upstream).not.toHaveBeenCalled();
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed`);
+    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed&via=google`);
   });
 
   it('lands on not-configured when the Market has no Google client', async () => {
@@ -111,7 +128,9 @@ describe('social sign-in relay: start', () => {
       quiet,
     );
     expect(answer.status).toBe(302);
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=not-configured`);
+    expect(answer.headers.get('location')).toBe(
+      `${ORIGIN}/account?social=not-configured&via=google`,
+    );
   });
 
   it('lands on failed when the API cannot be reached', async () => {
@@ -122,7 +141,7 @@ describe('social sign-in relay: start', () => {
       () => Promise.reject(new Error('down')),
       quiet,
     );
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed`);
+    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed&via=google`);
   });
 
   it('relays no other provider, step or method', async () => {
@@ -181,7 +200,7 @@ describe('social sign-in relay: callback', () => {
       `${FLOW}=s${'A'.repeat(43)}`,
     );
     expect(answer.status).toBe(302);
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-in`);
+    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-in&via=google`);
     expect(answer.headers.getSetCookie()).toEqual([flowCleared, sessionSet]);
     expect(answer.headers.get('referrer-policy')).toBe('no-referrer');
   });
@@ -199,7 +218,7 @@ describe('social sign-in relay: callback', () => {
         ),
       quiet,
     );
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=cancelled`);
+    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=cancelled&via=google`);
   });
 
   it('lands on failed for a target that names no outcome we know', async () => {
@@ -210,7 +229,7 @@ describe('social sign-in relay: callback', () => {
       () => Promise.resolve(redirectFrom(back('pwned'), [flowCleared])),
       quiet,
     );
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed`);
+    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=failed&via=google`);
     expect(answer.headers.getSetCookie()).toEqual([flowCleared]);
   });
 
@@ -222,7 +241,9 @@ describe('social sign-in relay: callback', () => {
       () => Promise.resolve(new Response('{"code":"session.invalid"}', { status: 401 })),
       quiet,
     );
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=sign-in-required`);
+    expect(answer.headers.get('location')).toBe(
+      `${ORIGIN}/account?social=sign-in-required&via=google`,
+    );
   });
 
   it('drops badly shaped query values', () => {
@@ -274,7 +295,7 @@ describe('social sign-in relay: callback', () => {
     expect(merge.get('x-csrf-token')).toBe('csrf-9');
     expect(merge.get('sec-fetch-site')).toBe('same-origin');
     expect(merge.get('origin')).toBe(ORIGIN);
-    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-up`);
+    expect(answer.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-up&via=google`);
     expect(answer.headers.getSetCookie()).toEqual([
       flowCleared,
       sessionSet,
@@ -296,7 +317,7 @@ describe('social sign-in relay: callback', () => {
       quiet,
     );
     expect(upstream).toHaveBeenCalledTimes(1);
-    expect(none.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-in`);
+    expect(none.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-in&via=google`);
     const failed = await relay(
       config,
       nav('identity/customer/social/google/callback', { cookie: `${GUEST}=g` }),
@@ -304,7 +325,7 @@ describe('social sign-in relay: callback', () => {
       upstream,
       quiet,
     );
-    expect(failed.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-in`);
+    expect(failed.headers.get('location')).toBe(`${ORIGIN}/account?social=signed-in&via=google`);
     expect(failed.headers.getSetCookie()).toEqual([flowCleared, sessionSet]);
   });
 

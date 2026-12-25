@@ -8197,6 +8197,46 @@ describe('relay of the review queue of seller promotions (marketing plan PR 0.5)
   });
 });
 
+describe('relay of the automatic emails (marketing plan PR 5.4)', () => {
+  const page = 'notifications/admin/automatic-emails';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' || method === 'DELETE' ? {} : { body: '{}' }),
+      }),
+      target.split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    ['GET', page],
+    ['PUT', `${page}/welcome`],
+    ['PUT', `${page}/coupon-ending`],
+    ['PUT', `${page}/win-back`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    ['PUT', page],
+    ['PUT', `${page}/birthday`],
+    ['GET', `${page}/welcome`],
+    ['POST', `${page}/welcome`],
+    ['DELETE', `${page}/welcome`],
+  ])('does not know %s %s', async (method, target) => {
+    expect((await send(method, target)).address).toBeUndefined();
+  });
+});
+
 describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
   const id = '01990000-0000-7000-8000-0000000000a1';
   const list = 'marketing/admin/campaign-list';

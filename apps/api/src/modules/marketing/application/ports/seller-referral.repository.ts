@@ -35,7 +35,7 @@ export interface SellerReferralRepository {
     referringSellerId: Id<'Seller'>,
     limit: number,
   ): Promise<{ readonly items: readonly SellerReferral[]; readonly total: number }>;
-  /** The ones that are not decided, by id. */
+  /** The ones the check still has work with, by id: undecided, or a reward to give or take back. */
   open(
     market: MarketContext,
     after: Id<'SellerReferral'> | null,

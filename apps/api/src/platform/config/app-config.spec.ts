@@ -75,6 +75,7 @@ describe('loadAppConfig', () => {
         testRoutes: [],
       },
       googleSignIn: null,
+      facebookSignIn: null,
       foodBarcodeUserAgent: null,
       mondapacDrive: { apiKeys: {}, webhookSecrets: {} },
       uberDirect: { customerIds: {}, clientIds: {}, clientSecrets: {}, webhookSecrets: {} },
@@ -840,6 +841,35 @@ describe('loadAppConfig', () => {
       } catch (error) {
         expect(String((error as Error).message)).not.toContain(secret);
       }
+    });
+  });
+
+  describe('the Facebook sign-in app', () => {
+    const APP = {
+      FACEBOOK_SIGN_IN_APP_ID: '123456789012345',
+      FACEBOOK_SIGN_IN_APP_SECRET: '0123456789abcdef0123456789abcdef',
+    };
+
+    it('reads the app id and secret together, and is null when unset', () => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU', ...APP }).facebookSignIn).toEqual({
+        clientId: APP.FACEBOOK_SIGN_IN_APP_ID,
+        clientSecret: APP.FACEBOOK_SIGN_IN_APP_SECRET,
+      });
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).facebookSignIn).toBeNull();
+    });
+
+    it('refuses one without the other, and a malformed value without echoing it', () => {
+      expect(() =>
+        loadAppConfig({
+          HOSTED_MARKETS: 'AU',
+          FACEBOOK_SIGN_IN_APP_ID: APP.FACEBOOK_SIGN_IN_APP_ID,
+        }),
+      ).toThrow(/set both or neither/);
+      const secret = 'not-a-facebook-secret-0123456789';
+      const load = () =>
+        loadAppConfig({ HOSTED_MARKETS: 'AU', ...APP, FACEBOOK_SIGN_IN_APP_SECRET: secret });
+      expect(load).toThrow(/FACEBOOK_SIGN_IN_APP_SECRET/);
+      expect(load).not.toThrow(new RegExp(secret));
     });
   });
 

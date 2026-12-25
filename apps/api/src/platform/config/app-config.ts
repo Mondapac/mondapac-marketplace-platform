@@ -462,6 +462,18 @@ const envSchema = z.object({
     .string()
     .regex(/^[\x21-\x7e]{10,200}$/, 'must be 10 to 200 printable ASCII characters')
     .optional(),
+  // Social sign-in: the Facebook app of this stack (developers.facebook.com, Facebook Login). Both
+  // or neither; unset: Facebook sign-in is off in every Market. The secret is a server secret and
+  // is never echoed. Each Market that offers it also names its redirect URI (Market config
+  // identity.socialSignIn.facebook.redirectUri).
+  FACEBOOK_SIGN_IN_APP_ID: z
+    .string()
+    .regex(/^[0-9]{5,30}$/, 'must be a Facebook app id (digits)')
+    .optional(),
+  FACEBOOK_SIGN_IN_APP_SECRET: z
+    .string()
+    .regex(/^[0-9a-f]{32,64}$/, 'must be a Facebook app secret (hexadecimal)')
+    .optional(),
   // Phone notifications for sellers (Web Push, panel sound phase 2): the VAPID key pair that names
   // this platform to the browsers' push services, and the contact they may write to. All three or
   // none; unset: phone notifications are off in every Market. The private key is a server secret and
@@ -786,6 +798,11 @@ export interface AppConfig {
    * then Google sign-in is off. Holds a secret: read by identity's sign-in providers alone.
    */
   readonly googleSignIn: Readonly<{ clientId: string; clientSecret: string }> | null;
+  /**
+   * The Facebook app for social sign-in (`FACEBOOK_SIGN_IN_APP_ID`, `_SECRET`), or null: then
+   * Facebook sign-in is off. Holds a secret: read by identity's sign-in providers alone.
+   */
+  readonly facebookSignIn: Readonly<{ clientId: string; clientSecret: string }> | null;
   /**
    * The VAPID key pair and contact of Web Push (`WEB_PUSH_VAPID_*`), or null: then phone
    * notifications are off. Holds a secret: never log this object; read by notifications' push
@@ -1312,6 +1329,13 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   ) {
     issues.push('GOOGLE_SIGN_IN_CLIENT_ID and GOOGLE_SIGN_IN_CLIENT_SECRET: set both or neither');
   }
+  if (
+    parsed.success &&
+    (parsed.data.FACEBOOK_SIGN_IN_APP_ID === undefined) !==
+      (parsed.data.FACEBOOK_SIGN_IN_APP_SECRET === undefined)
+  ) {
+    issues.push('FACEBOOK_SIGN_IN_APP_ID and FACEBOOK_SIGN_IN_APP_SECRET: set both or neither');
+  }
   const webPush = parsed.success ? webPushOf(parsed.data) : { config: null, issues: [] };
   issues.push(...webPush.issues);
   const clientAddress = parseClientAddressTrust(env.TRUSTED_BFF_CIDRS, env.CLIENT_ADDRESS_KEYS);
@@ -1602,6 +1626,14 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
         : Object.freeze({
             clientId: parsed.data.GOOGLE_SIGN_IN_CLIENT_ID,
             clientSecret: parsed.data.GOOGLE_SIGN_IN_CLIENT_SECRET,
+          }),
+    facebookSignIn:
+      parsed.data.FACEBOOK_SIGN_IN_APP_ID === undefined ||
+      parsed.data.FACEBOOK_SIGN_IN_APP_SECRET === undefined
+        ? null
+        : Object.freeze({
+            clientId: parsed.data.FACEBOOK_SIGN_IN_APP_ID,
+            clientSecret: parsed.data.FACEBOOK_SIGN_IN_APP_SECRET,
           }),
     webPush: webPush.config,
     foodBarcodeUserAgent: parsed.data.FOOD_BARCODE_USER_AGENT ?? null,
