@@ -3,6 +3,7 @@ import {
   addOpenMinutes,
   deliverySpans,
   isStoreOpenAt,
+  isWeekKeptBetween,
   nextOpeningAt,
   nextWorkingDayEnd,
   storeStateAt,
@@ -20,6 +21,7 @@ export const storeHoursOf = (schedule: StoreSchedule): StoreHours => ({
   nextOpeningAt: (at) => nextOpeningAt(schedule, at),
   addOpenMinutes: (from, minutes) => addOpenMinutes(schedule, from, minutes),
   deliverySpans: (from, to) => deliverySpans(schedule, from, to),
+  isWeekKeptBetween: (from, to) => isWeekKeptBetween(schedule, from, to),
   nextWorkingDayEnd: (after) => nextWorkingDayEnd(schedule, after),
   extraMinutesAt: (at) =>
     schedule.shortStatus?.kind === 'busy' && storeStateAt(schedule, at).status === 'busy'

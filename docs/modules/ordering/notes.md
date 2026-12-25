@@ -19,9 +19,9 @@ the domain design in `docs/design/domain/ordering.md`.
   | Scheduled         | The window starts after the acceptance time in open minutes (plus the extra minutes of a busy store), and lies whole inside one stretch of the store's open time. |
   | Pickup            | The next opening is at most `pickupDaysAheadMax` local days ahead and, under Manual acceptance, an acceptance deadline exists.                                    |
 
-- **A store without hours of its own** follows the Market's week and gets exactly the answers of today,
-  except in the time its own special day, closed days or pause covers. A test compares both sides of the
-  switch, with Manual and Automatic acceptance.
+- **A store without hours of its own** follows the Market's week, and checkout judges it exactly as if
+  that week were its own (ADR-0069): no window outside it, and `collectFrom` for a pickup. A test compares
+  both kinds of store, with Manual and Automatic acceptance. Its deadlines are another matter (next section).
 - **Busy** adds its minutes to the frozen preparation time of Instant, Same day and Pickup orders, up to
   2880, and closes nothing.
 - **No guess.** A failed read or one `unreadable` schedule answers `ordering.check-unavailable` for the

@@ -64,7 +64,7 @@ export {
   type StoreStatus,
   type WeeklyPeriod,
 } from '../domain/store-schedule';
-export { deliverySpans, nextWorkingDayEnd } from '../domain/store-order-times';
+export { deliverySpans, isWeekKeptBetween, nextWorkingDayEnd } from '../domain/store-order-times';
 export type { StoreScheduleAnswer } from '../domain/store-schedule-answer';
 export {
   SELLERS_FACADE,

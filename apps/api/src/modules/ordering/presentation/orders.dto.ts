@@ -1620,7 +1620,7 @@ export const deliveryQuotesBody = (
     collectFrom: seller.collectFrom,
     // A method the Market switched off, or a fast method outside the seller's business hours while
     // acceptance is Manual (owner decision of 30 Nov 2026), is not part of the answer; neither is
-    // what the store's own hours or status close (ADR-0064).
+    // what the store's hours or status close (ADR-0064, ADR-0069).
     methods: seller.availability.methods
       .filter(
         (entry) => entry.reason !== 'platform-off' && entry.reason !== 'outside-business-hours',
