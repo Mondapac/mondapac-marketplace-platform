@@ -21,7 +21,6 @@ import {
 } from '../../../platform/mail/mail-transport';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { CustomerGroupAudienceFacade, CustomersReadFacade } from '../../customers';
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import type { LegalFacade } from '../../legal';
