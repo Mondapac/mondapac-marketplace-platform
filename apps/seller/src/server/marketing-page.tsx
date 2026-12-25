@@ -38,10 +38,11 @@ export async function marketingPage({
   // Marketing is for an approved seller; the others finish their file first.
   if (session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
   const title = t(titleKey);
-  const zone = session.timezone ?? (await readSellerZone());
+  const mayView = viewKeys.some((key) => session.permissionKeys.includes(key));
+  const zone = session.timezone ?? (mayView ? await readSellerZone() : null);
   return (
     <SellerShell session={session} activeId={activeId} title={title}>
-      {viewKeys.some((key) => session.permissionKeys.includes(key)) ? (
+      {mayView ? (
         <>
           <PageHeader title={title} className="mb-4" />
           {render(session, zone)}
