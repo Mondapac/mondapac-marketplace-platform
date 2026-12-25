@@ -2,6 +2,7 @@ import type { useTranslations } from 'next-intl';
 import { ltr } from '../i18n/bidi.ts';
 import { intlLocale } from '../i18n/locale.ts';
 import { formatMoney } from '../format/money.ts';
+import { formatBps, formatNumber } from '../format/number.ts';
 import type {
   PlanBenefit,
   PlanCondition,
@@ -15,17 +16,9 @@ import type {
 
 export type PlanWords = ReturnType<typeof useTranslations<'plans'>>;
 
-const numberIn = (locale: string) => (value: number) =>
-  ltr(new Intl.NumberFormat(intlLocale(locale)).format(value), locale);
+const numberIn = (locale: string) => (value: number) => ltr(formatNumber(value, locale), locale);
 
-export const percentOf = (rateBps: number, locale: string): string =>
-  ltr(
-    new Intl.NumberFormat(intlLocale(locale), {
-      style: 'percent',
-      maximumFractionDigits: 2,
-    }).format(rateBps / 10_000),
-    locale,
-  );
+export const percentOf = (rateBps: number, locale: string): string => formatBps(rateBps, locale);
 
 /** One way to get a plan: its price line and what goes with it. */
 export function offerWords(

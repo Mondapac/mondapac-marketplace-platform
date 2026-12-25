@@ -82,6 +82,7 @@ describe('the public surface of the kernel', () => {
       'mintMarketContext',
       'money',
       'netQuantityOf',
+      'numberLocale',
       'ok',
       'parseContentHash',
       'parseCorrelationId',

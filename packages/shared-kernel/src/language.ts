@@ -50,3 +50,20 @@ export function intlLocale(language: string, country: string): string {
     return language;
   }
 }
+
+/**
+ * The tag to write numbers and money in: digits, commas and point are 1,234,567.50 in every language
+ * (owner decision; the buyer site and the panels do the same, `@mondapac/ui/format`). It is English
+ * of the tag's own region, which keeps the region's short currency sign, or plain English when that
+ * region writes numbers another way. Dates and words keep the language ({@link intlLocale}).
+ */
+export function numberLocale(locale: string): string {
+  try {
+    const region = new Intl.Locale(locale).region;
+    const regional = region === undefined ? 'en' : `en-${region}`;
+    const usual = new Intl.NumberFormat(regional).format(1_234_567.5) === '1,234,567.5';
+    return usual ? regional : 'en';
+  } catch {
+    return 'en';
+  }
+}

@@ -1,5 +1,6 @@
 import { formatDate } from '../format/date.ts';
 import { formatMoney } from '../format/money.ts';
+import { formatNumber } from '../format/number.ts';
 import { intlLocale } from '../i18n/locale.ts';
 import { isBrandSlug } from './brands.ts';
 import { categoryTrailOf, type CategoryNode } from './category-path.ts';
@@ -177,9 +178,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function decimalText(value: string, locale: string): string {
   const negative = value.startsWith('-');
   const [whole = '0', fraction] = (negative ? value.slice(1) : value).split('.');
-  const format = new Intl.NumberFormat(intlLocale(locale), { numberingSystem: 'latn' });
-  const point = format.formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
-  const text = format.format(BigInt(whole)) + (fraction === undefined ? '' : point + fraction);
+  const text = formatNumber(BigInt(whole), locale) + (fraction === undefined ? '' : `.${fraction}`);
   // "-0" and "-0.0" are zero, not a negative number.
   const zero = /^0*(\.0*)?$/u.test(value.replace('-', ''));
   return negative && !zero ? `-${text}` : text;

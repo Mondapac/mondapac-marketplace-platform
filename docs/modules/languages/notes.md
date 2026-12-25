@@ -352,6 +352,29 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   event of `languages.outbox` is delivered. Check also that no plan and no slider holds more than ten
   languages: the old code refuses them.
 
+## The buyer site in twelve languages (translation plan 3.1)
+
+- **Fonts** (`apps/web/src/i18n/fonts.ts`, end of `globals.css`): a script font stands first on its page
+  and is held to its own letters by `unicode-range`; Latin letters, digits and prices stay in the brand
+  fonts. It must not stand second: `next/font` puts an Arial stand-in behind each brand font, and Arial
+  has Arabic, Cyrillic and Greek letters, so on a computer with Arial the script font was never used
+  (Persian and Arabic had this fault too). Hindi, Russian and Greek use the panels' files; Chinese,
+  Japanese and Korean the device's own fonts, named per language. None is preloaded.
+- **Numbers and money** (`src/format/number.ts`, `money.ts`): 1,234,567.50 in every language, by
+  `@mondapac/ui/format`; `next.config.ts` brings the same rules to numbers inside translated texts. The
+  site keeps "A$". Do not use `Intl.NumberFormat` or `useFormatter()` for something a buyer reads.
+  Amounts in the emails and in the popup's own English terms use `numberLocale` of the shared kernel.
+  Dates in the identity emails and in the popup terms are always Gregorian with Latin digits.
+- **Line breaks** (end of `globals.css`): Chinese and Japanese break by their strict rules, Korean only
+  between words, and German, Greek and Russian words of ten letters or more are divided by the
+  browser's own rules. A German noun keeps its capital inside a sentence (`lowerInSentence`).
+  A letter-spacing reset for joined scripts leaves drawings (SVG) alone, and Hindi gets taller lines where a
+  card cuts its text.
+- `<html lang>` comes from the registry (`zh-Hans`); the API is still asked with the bare code.
+- **Card fields**: Stripe gets the page's language where it has it, English for Persian and Hindi, and
+  no longer follows the browser's language on an English page.
+- `catalogue-source.ts` keeps two versions of every registry language for each Market in memory.
+
 ## A guest's language (translation plan 3.2)
 
 A guest can choose a language only in the store header's picker, which an admin switches on in Settings >

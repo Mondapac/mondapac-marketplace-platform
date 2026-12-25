@@ -1,9 +1,10 @@
 'use client';
 
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatInstantDay } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
+import { formatBps, formatNumber } from '../format/number.ts';
 import type { CardMoney } from './card-values.ts';
 import {
   orderPath,
@@ -66,7 +67,7 @@ function DeliveryAreaView({
 
 function RatingView({ card }: { readonly card: RatingCardView }) {
   const t = useTranslations('assistant');
-  const format = useFormatter();
+  const locale = useLocale();
   const title =
     card.subject === 'product' ? t('service-rating-product') : t('service-rating-store');
   if (!card.shown || card.averageTimes100 === null) {
@@ -79,7 +80,7 @@ function RatingView({ card }: { readonly card: RatingCardView }) {
       </section>
     );
   }
-  const average = format.number(card.averageTimes100 / 100, {
+  const average = formatNumber(card.averageTimes100 / 100, locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
@@ -108,7 +109,7 @@ function RatingView({ card }: { readonly card: RatingCardView }) {
                 <span className="asrate-bar" aria-hidden="true">
                   <span style={{ inlineSize: `${most === 0 ? 0 : (count / most) * 100}%` }} />
                 </span>
-                <span className="num">{format.number(count)}</span>
+                <span className="num">{formatNumber(count, locale)}</span>
               </li>
             );
           })}
@@ -121,16 +122,12 @@ function RatingView({ card }: { readonly card: RatingCardView }) {
 
 function OfferLine({ offer }: { readonly offer: OfferLineView }) {
   const t = useTranslations('assistant');
-  const format = useFormatter();
   const locale = useLocale();
   const money = useMoney();
   const reward =
     offer.reward.kind === 'percent'
       ? t('service-offer-percent', {
-          percent: format.number(offer.reward.bps / 10_000, {
-            style: 'percent',
-            maximumFractionDigits: 2,
-          }),
+          percent: formatBps(offer.reward.bps, locale),
         })
       : t('service-offer-fixed', { amount: money(offer.reward.amount) });
   const conditions = [
