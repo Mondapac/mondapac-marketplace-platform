@@ -278,7 +278,8 @@ export class AdminTranslationsController {
       'other HTML, control or bidi-control characters, the claim check): a refused text answers ' +
       '422 translations.rejected with details.problems (codes and names, never the text). A ' +
       'passing text is Reviewed at once, or Needs approval when it holds a claim word or belongs to ' +
-      'a legal page, or Draft with asDraft. A stale expectedVersion is 409 translations.conflict.',
+      'a legal page, or Draft with asDraft. A stale expectedVersion is 409 translations.conflict; ' +
+      'the words of an AI draft that nobody approved are 409 translations.ai-draft (approve it).',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: SaveTranslationRequest })
@@ -290,7 +291,10 @@ export class AdminTranslationsController {
     ...ERROR,
     description: 'languages.not-found or translations.key-not-found',
   })
-  @ApiConflictResponse({ ...ERROR, description: 'translations.conflict' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'translations.conflict or translations.ai-draft',
+  })
   @ApiUnprocessableEntityResponse({
     ...ERROR,
     description: 'translations.rejected (details.problems)',
@@ -324,11 +328,12 @@ export class AdminTranslationsController {
   @Post('approve')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Approve a sensitive translation written by someone else (admin)',
+    summary: 'Approve a sensitive translation written by someone else, or an AI draft (admin)',
     description:
-      'Needs languages.translation.approve; refused in an acting-as session. Only a text with ' +
-      'status needs-approval (409 translations.not-awaiting-approval); never the author ' +
-      '(409 translations.own-text). The checks run again. The text reaches buyers within seconds.',
+      'Needs languages.translation.approve; refused in an acting-as session. Only an AI draft or a ' +
+      'text with status needs-approval (409 translations.not-awaiting-approval); never the author ' +
+      '(409 translations.own-text), nor a text only people translate (409 translations.human-only). ' +
+      'The checks run again. The text reaches buyers within seconds.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ApproveTranslationRequest })
@@ -340,7 +345,7 @@ export class AdminTranslationsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'translations.conflict, translations.not-awaiting-approval or translations.own-text',
+      'translations.conflict, translations.not-awaiting-approval, translations.own-text or translations.human-only',
   })
   async approveTranslation(
     @Call() context: CallContext,
@@ -373,7 +378,10 @@ export class AdminTranslationsController {
       'translation is skipped; a row whose English changed since the file was made (column ' +
       'Fingerprint), an unknown or repeated key, or a text that a check refuses is refused and ' +
       'listed; every other row is saved as a save in the list is (Reviewed, Needs approval for a ' +
-      'claim word or a legal page, or Draft with asDraft). With dryRun nothing is written. The ' +
+      'claim word or a legal page, or Draft with asDraft). With ' +
+      'aiDrafts the file is one of the draft tools and every row becomes an AI draft: it goes live ' +
+      'only when a person approves it, and takes the place of no text that a person wrote or ' +
+      'approved. With dryRun nothing is written. The ' +
       'answer holds counts and the first 200 refused rows (key and reason, never a text).',
   })
   @ApiHeader(CSRF)
@@ -406,7 +414,13 @@ export class AdminTranslationsController {
   ) {
     response.setHeader('Cache-Control', 'no-store');
     const sent = jsonOf(body);
-    const invalid = closedBody(request, sent, ['language', 'data', 'asDraft', 'dryRun']);
+    const invalid = closedBody(request, sent, [
+      'language',
+      'data',
+      'asDraft',
+      'aiDrafts',
+      'dryRun',
+    ]);
     if (invalid !== null) throw invalid;
     const result = await this.importFile.execute(context, sent as Record<string, unknown>);
     logRoute(

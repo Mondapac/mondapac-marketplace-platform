@@ -33705,7 +33705,7 @@
     "summary": {
       "done": "Site {percent}% done",
       "left": "{count, plural, one {# unique text left everywhere} other {# unique texts left everywhere}}",
-      "waiting": "{count, plural, one {# needs second approval} other {# need second approval}}"
+      "waiting": "{count, plural, one {# needs approval} other {# need approval}}"
     },
     "status": {
       "missing": "To translate",
@@ -33714,7 +33714,8 @@
       "needs-approval": "Needs second approval",
       "changed": "English changed",
       "obsolete": "No longer used",
-      "new-claim": "New claim word: the English has none"
+      "new-claim": "New claim word: the English has none",
+      "ai-draft": "AI draft"
     },
     "cell": {
       "click": "Click to translate",
@@ -33735,7 +33736,9 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "denied": "Your role cannot do this.",
       "unavailable": "Translations are not available right now. Try again shortly.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "ai-draft": "These are the words of the AI draft. Approve the draft, or change the text.",
+      "human-only": "Only a person writes this text. Type your own translation."
     },
     "problem": {
       "text-empty": "The text is empty.",
@@ -33752,27 +33755,32 @@
       "icu-plural-one": "In this language the form “one” of “{name}” is also used for other numbers. Write # in it, and put words for exactly one in =1.",
       "icu-tags": "The tags do not match the English: “{name}”.",
       "claim-new-claim": "The translation makes a claim that the English does not make.",
-      "claim-check-unavailable": "The claim check is not available. Try again shortly."
+      "claim-check-unavailable": "The claim check is not available. Try again shortly.",
+      "draft-digits": "The text holds digits that are not 0 to 9.",
+      "draft-link-changed": "An address differs from the English.",
+      "draft-invisible": "The text holds an invisible sign."
     },
     "approve": {
       "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",
-      "body": "{count, plural, one {This text} other {These texts}} hold a claim word or legal wording and {count, plural, one {was} other {were}} written by someone else. After you approve, buyers see the {language} text within seconds.",
+      "body": "{count, plural, one {This text needs} other {These texts need}} a second person (a claim word, legal, consent or cookie wording) and {count, plural, one {was} other {were}} written or approved first by someone else. After you approve, buyers see the {language} text within seconds.",
       "body-panel": "{count, plural, one {This panel text needs} other {These panel texts need}} a second person and {count, plural, one {was} other {were}} written by someone else. Approve only if the {language} text says the same as the English.",
       "new-claim": "The translation holds a claim word that the English does not have. Read it with care before you approve.",
-      "left-out": "{count, plural, one {# text with a new claim word was} other {# texts with a new claim word were}} left out. Approve {count, plural, one {it} other {each one}} from its own Actions menu.",
+      "left-out": "{count, plural, one {# text that has to be read by itself was} other {# texts that have to be read one by one were}} left out. Approve {count, plural, one {it} other {each one}} from its own Actions menu.",
       "none": "None of the chosen texts waits for your approval. Texts you wrote yourself need a second person.",
       "confirm": "{count, plural, one {Approve # text} other {Approve # texts}}",
       "working": "Approving…",
       "cancel": "Cancel",
       "close": "Close",
       "refused": "{count, plural, one {# text} other {# texts}} could not be approved (written by you, or changed meanwhile). They stay as they were.",
-      "done": "{count, plural, one {# text approved} other {# texts approved}}"
+      "done": "{count, plural, one {# text approved} other {# texts approved}}",
+      "body-ai": "{count, plural, one {This text is an AI draft} other {These texts are AI drafts}} that no person has approved yet. Read the {language} text and compare it with the English. After you approve, it is used like any other translation; texts about consent, cookies and reviews also need a second person.",
+      "waiting": "{count, plural, one {# text approved. It now needs} other {# texts approved. They now need}} a second person."
     },
     "list": {
       "tabs": "Translation views",
       "tab": {
         "to-translate": "To translate",
-        "needs-approval": "Needs second approval",
+        "needs-approval": "Needs approval",
         "english-changed": "English changed",
         "all": "All",
         "my-edits": "My edits"
@@ -33789,7 +33797,8 @@
           "status": "Status",
           "claim": "Has a claim word or legal text",
           "placeholders": "Has a placeholder, plural or tag",
-          "kind": "Where"
+          "kind": "Where",
+          "doubt": "AI draft with a doubt"
         },
         "kind": {
           "site": "Site",
@@ -33955,7 +33964,8 @@
         "drafts": "Drafts",
         "same": "No change",
         "same-note": "{count, plural, one {# row has no translation} other {# rows have no translation}}",
-        "refused": "Refused"
+        "refused": "Refused",
+        "ai-drafts": "AI drafts"
       },
       "replaces": "{count, plural, one {# text takes} other {# texts take}} the place of a translation that is saved now.",
       "replaced": "{count, plural, one {# text took} other {# texts took}} the place of an earlier translation.",
@@ -33976,7 +33986,8 @@
         "save": "Save",
         "draft": "The texts are saved as drafts. English is shown for them until someone finishes them in the list.",
         "published": "The finished texts are live within seconds. Texts that need a second approval show in English until then, even if a translation is live now.",
-        "unpublished": "{language} is not published, so the texts are not live yet."
+        "unpublished": "{language} is not published, so the texts are not live yet.",
+        "ai": "The texts are saved as AI drafts. Each one waits in Needs approval, and English is shown until a person approves it."
       },
       "refused": {
         "caption": "Refused rows",
@@ -33992,7 +34003,10 @@
           "duplicate-key": "This key is in the file more than once. The first row counts.",
           "incomplete-row": "The key or the fingerprint is missing. Do not change those columns.",
           "rejected": "The text did not pass the checks.",
-          "conflict": "Someone changed this text during the upload. Upload the file again."
+          "conflict": "Someone changed this text during the upload. Upload the file again.",
+          "human-only": "Only a person writes this text: legal, consent or certificate wording.",
+          "ai-draft": "These are the words of an earlier AI draft. Approve or edit the text in the list.",
+          "marks-invalid": "The Check, Model or Run cell is empty or not known. Do not change those columns."
         },
         "showing-first": "The first {shown, number} of {count, number} refused rows. Fix these and upload the file again to see the rest.",
         "download-first": "Download these {shown, number} rows"
@@ -34018,7 +34032,28 @@
         "many-columns": "The file has too many columns. Use the file you downloaded and add no columns.",
         "cell-row": "A cell in row {row} is too long."
       },
-      "new-claims": "{count, plural, one {# panel text has} other {# panel texts have}} a claim word that the English does not have. Check {count, plural, one {it} other {them}} in the list."
+      "new-claims": "{count, plural, one {# panel text has} other {# panel texts have}} a claim word that the English does not have. Check {count, plural, one {it} other {them}} in the list.",
+      "kind": {
+        "legend": "What is in the file?",
+        "translator": "A translator’s work",
+        "translator-help": "The file from Download translator file, filled in by a person.",
+        "ai": "AI drafts",
+        "ai-help": "The file of the draft tools. No text is used until a person approves it."
+      },
+      "doubtful": "{count, plural, one {# draft has} other {# drafts have}} a doubt. The list shows the reason.",
+      "kept": "{count, plural, one {# draft is} other {# drafts are}} left out, because a person wrote or approved the text that is there."
+    },
+    "doubt": {
+      "glossary": "A glossary word is translated in another way.",
+      "english-left": "English words are left in the text.",
+      "length": "Much longer or shorter than the English.",
+      "number": "A plural form does not show the number.",
+      "certificate-name": "The English names a certificate type.",
+      "claim": "The English makes a claim. The translation must claim the same, no more.",
+      "new-claim": "A claim word that the English does not have.",
+      "meaning": "The meaning may differ from the English.",
+      "not-compared": "Nothing compared this text with the English.",
+      "note": "Note of the check:"
     }
   },
   "blocked-words": {

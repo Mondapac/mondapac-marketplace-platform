@@ -31,6 +31,7 @@ import {
 } from '../domain/translation';
 import {
   TRANSLATION_EXPORT_COLUMNS,
+  type AiDraftMarks,
   type TranslationExportColumn as ExportColumn,
   TRANSLATION_FILTER_KEYS,
   TRANSLATION_SORTS,
@@ -120,7 +121,7 @@ export function parseTranslationSelector(
     if (found === undefined) return listQueryInvalid('status', 'value');
     status = found;
   }
-  for (const flag of ['claim', 'placeholders'] as const) {
+  for (const flag of ['claim', 'placeholders', 'doubt'] as const) {
     if (!absent(record[flag]) && record[flag] !== 'yes') return listQueryInvalid(flag, 'value');
   }
   return ok({
@@ -131,6 +132,7 @@ export function parseTranslationSelector(
     status,
     claim: record['claim'] === 'yes',
     placeholders: record['placeholders'] === 'yes',
+    doubt: record['doubt'] === 'yes',
   });
 }
 
@@ -171,6 +173,8 @@ export interface TranslationGroupRowView {
   readonly updatedAtMs: number | null;
   readonly mine: boolean;
   readonly approvableByYou: boolean;
+  /** The marks of an AI draft that waits for its approver; null for every other text. */
+  readonly aiDraft: AiDraftMarks | null;
   /** A panel text with a claim word that its English does not have: shown as a warning. */
   readonly newClaim: boolean;
 }
@@ -201,6 +205,7 @@ function rowView(language: string, group: TranslationGroup): TranslationGroupRow
     updatedAtMs: group.updatedAtMs,
     mine: group.mine,
     approvableByYou: group.approvableByYou,
+    aiDraft: group.aiDraft,
     newClaim: hasNewClaim({ ...group, language }),
   };
 }
@@ -396,7 +401,7 @@ function* exportGroups(
         group.english,
         group.text ?? '',
         group.uses,
-        STATUS_LABEL[group.status],
+        group.aiDraft === null ? STATUS_LABEL[group.status] : 'AI draft',
         ...columns.map((column) =>
           column === 'key'
             ? group.keys.map((k) => k.key).join(' ')

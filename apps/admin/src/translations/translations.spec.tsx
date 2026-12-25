@@ -15,6 +15,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
 import { createRowStore } from './row-store.ts';
+import { TranslationCell } from './translation-cell.tsx';
 import { TranslationsView } from './translations-view.tsx';
 import {
   placeOf,
@@ -57,6 +58,7 @@ const row = (id: string, over: Partial<TranslationRow> = {}): TranslationRow => 
   mine: false,
   approvableByYou: false,
   newClaim: false,
+  aiDraft: null,
   ...over,
 });
 
@@ -112,6 +114,8 @@ const saved = (key: string, version: number, text: string) => ({
       version,
       mine: true,
       approvableByYou: false,
+      newClaim: false,
+      aiDraft: null,
       sensitive: false,
     },
   },
@@ -321,10 +325,10 @@ describe('Translations list', () => {
     expect(screen.getAllByText('Not translated').length).toBeGreaterThan(0);
   });
 
-  it('offers the Needs second approval view only to an approver', async () => {
+  it('offers the Needs approval view only to an approver', async () => {
     const { unmount } = mount([TRANSLATION_EDIT_PERMISSION]);
     await screen.findAllByText('Pay {amount}');
-    expect(screen.queryByRole('button', { name: /Needs second approval/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Needs approval/ })).toBeNull();
     unmount();
     mount([TRANSLATION_EDIT_PERMISSION, TRANSLATION_APPROVE_PERMISSION]);
     expect((await screen.findAllByText(/Needs second approval/)).length).toBeGreaterThan(0);
@@ -385,7 +389,9 @@ describe('Approve dialog', () => {
       </NextIntlClientProvider>,
     );
     click(screen.getByRole('button', { name: 'Approve 2 texts' }));
-    await waitFor(() => expect(finished).toHaveBeenCalledWith({ approved: 1, refused: 1 }));
+    await waitFor(() =>
+      expect(finished).toHaveBeenCalledWith({ approved: 1, refused: 1, waiting: 0 }),
+    );
     expect(call).toHaveBeenNthCalledWith(
       1,
       'POST',
@@ -428,9 +434,95 @@ describe('Approve dialog', () => {
     expect(screen.getByText(/holds a claim word that the English does not have/)).toBeTruthy();
   });
 
+  it('saves the same words on Enter when the English changed, and not when the person only leaves', async () => {
+    call.mockResolvedValue(saved('header.cart', 2, 'سبد خرید'));
+    const changed = row('header.cart', {
+      status: 'changed',
+      text: 'سبد خرید',
+      keys: [{ key: 'header.cart', version: 1 }],
+    });
+    const cell = () =>
+      render(
+        <NextIntlClientProvider locale="en-AU" messages={messages}>
+          <TranslationCell
+            row={changed}
+            language="fa"
+            direction="rtl"
+            store={createRowStore()}
+            csrfToken="csrf-1"
+            canEdit
+          />
+        </NextIntlClientProvider>,
+      );
+    cell();
+    fireEvent.click(screen.getByText('سبد خرید'));
+    fireEvent.blur(screen.getByRole('textbox'));
+    expect(call).not.toHaveBeenCalled();
+    cleanup();
+    cell();
+    fireEvent.click(screen.getByText('سبد خرید'));
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    await waitFor(() =>
+      expect(call.mock.calls[0]?.[2]).toMatchObject({ key: 'header.cart', text: 'سبد خرید' }),
+    );
+  });
+
+  it('shows an AI draft with its doubts before it is approved, and says when a second person is needed', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        row: {
+          key: 'cookies.body',
+          status: 'needs-approval',
+          text: 'سبد شما را به یاد داریم',
+          version: 2,
+          mine: true,
+          approvableByYou: false,
+          newClaim: false,
+          aiDraft: null,
+          sensitive: true,
+        },
+      },
+    } as never);
+    const finished = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ApproveDialog
+          rows={[
+            row('cookies.body', {
+              english: 'We remember your cart',
+              status: 'draft',
+              text: 'سبد شما را به یاد داریم',
+              approvableByYou: true,
+              aiDraft: { doubts: ['meaning'], note: '<b>Cart</b> is a list here' },
+              keys: [{ key: 'cookies.body', version: 1 }],
+            }),
+          ]}
+          leftOut={0}
+          language="fa"
+          languageName="Persian"
+          store={createRowStore()}
+          csrfToken="csrf-1"
+          onClose={vi.fn()}
+          onFinished={finished}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText(/AI draft that no person has approved/)).toBeTruthy();
+    expect(screen.getByText('سبد شما را به یاد داریم')).toBeTruthy();
+    expect(screen.getByText('The meaning may differ from the English.')).toBeTruthy();
+    // The note is a model's: its markup stays text.
+    expect(screen.getByText('<b>Cart</b> is a list here')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve 1 text' }));
+    await waitFor(() =>
+      expect(finished).toHaveBeenCalledWith({ approved: 0, refused: 0, waiting: 1 }),
+    );
+  });
+
   it('says how many chosen texts a bulk approval left out', () => {
     dialog([], 2);
-    expect(screen.getByText(/2 texts with a new claim word were left out/)).toBeTruthy();
+    expect(screen.getByText(/2 texts that have to be read one by one were left out/)).toBeTruthy();
     expect(screen.queryByText(/None of the chosen texts waits/)).toBeNull();
   });
 });
@@ -494,7 +586,9 @@ describe('the texts of the panels in the list', () => {
     const opened = await screen.findByRole('dialog', { name: 'Approve 1 text?' });
     expect(within(opened).getByText('Save rate')).toBeTruthy();
     expect(within(opened).queryByText('Your bank account')).toBeNull();
-    expect(within(opened).getByText(/1 text with a new claim word was left out/)).toBeTruthy();
+    expect(
+      within(opened).getByText(/1 text that has to be read by itself was left out/),
+    ).toBeTruthy();
   });
 });
 

@@ -2,7 +2,7 @@
 
 **Status:** Accepted, 2026-12-25. The project owner approved the translation plan and its build on
 25 December 2026. The owner's own decisions are: the languages and Simplified Chinese (1), mail to
-sellers and admins in English (4), one approver for an AI draft (5), who checks what in the panels
+sellers and admins in English (4), one approver for an AI draft (5, apart from the exception written there), who checks what in the panels
 (6), legal pages in English (7) and the picker (8). Reviewed on 2026-12-25 by Mohammad
 (software-architect) and Ali (cto): approved with changes, all applied here.
 **Amends:** ADR-0057 decisions 2, 8, 9 (new claim words in panel texts), 10 (caching for guests),
@@ -65,6 +65,10 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
    - An unedited draft needs one person with `languages.translation.approve`, on every surface, also
      when the text is sensitive. A person who edits a draft becomes its author; if the text is
      sensitive, somebody else approves it.
+   - Exception (coordinator, 25 December 2026; the owner is told and may change it): site texts under
+     `consent.`, `cookies.` and `review-policy.` need two different people. The first approval of an AI
+     draft makes that person its author and leaves it in Needs approval; somebody else then approves
+     it. A person's own translation of these texts is sensitive, so somebody else approves it too.
    - Texts of the kinds `site`, `page` and `email` are approved one by one. Panel texts that are not
      sensitive may be approved in bulk, and the audit row says how many.
    - R7: product code calls a model only through `platform/ai`, with its route, budget and off

@@ -4981,11 +4981,11 @@ describe('relay of the wallet and step-up routes', () => {
   it('passes the Translations super list, its counts, languages and export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',
-      'languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50&x=1',
+      'languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&doubt=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50&x=1',
       readHeaders,
     );
     expect(list.upstream.mock.calls[0]?.[0]).toBe(
-      'http://api.test/languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50',
+      'http://api.test/languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&doubt=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50',
     );
     const dropped = await run(
       'GET',
@@ -5006,7 +5006,7 @@ describe('relay of the wallet and step-up routes', () => {
     // The panels are places too, and some of their areas have capitals.
     for (const path of ['', '/counts', '/export']) {
       for (const kind of ['admin', 'seller']) {
-        const query = `language=fa&area=serviceAreas&kind=${kind}`;
+        const query = `language=fa&area=serviceAreas&kind=${kind}&doubt=yes`;
         const passed = await run(
           'GET',
           `languages/admin/translation-list${path}?${query}`,

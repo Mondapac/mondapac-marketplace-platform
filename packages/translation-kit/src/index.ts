@@ -24,10 +24,15 @@ export type {
   GlossaryTerm,
 } from './draft-checks';
 export {
+  AI_DRAFT_COLUMNS,
+  AI_SOURCE_NAME,
+  aiDraftColumn,
   glossaryFor,
   judgeDraft,
+  MAX_DETAILS,
   planJob,
   readingId,
+  recheckDraft,
   splitByWords,
   type DraftAnswer,
   type DraftProblem,
@@ -39,7 +44,7 @@ export {
   type Reading,
   type Verdict,
 } from './draft-job';
-export { HUMAN_ONLY_KEYS, isHumanOnlyKey } from './human-only';
+export { CERTIFICATE_NAMES, HUMAN_ONLY_KEYS, isHumanOnlyKey, isHumanOnlyText } from './human-only';
 export { checkTranslation, describePlaceholders, shapeOf } from './icu';
 export { translatorNote } from './notes';
 export type {

@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
 import {
+  certificateNamesIn,
   draftFindings,
   isCopiedText,
   termsIn,
   type DraftDoubt,
+  type DraftFindings,
   type Glossary,
   type GlossaryEntry,
+  type GlossaryTerm,
 } from './draft-checks';
-import { isHumanOnlyKey } from './human-only';
-import { checkTranslation } from './icu';
+import { CERTIFICATE_NAMES, isHumanOnlyText } from './human-only';
+import { checkTranslation, MessageSyntaxError, shapeOf } from './icu';
 import type { ManifestKey } from './manifest';
 import { translatorNote } from './notes';
 
@@ -40,11 +43,9 @@ export interface Job {
 
 export function planJob(keys: readonly ManifestKey[], glossary: Glossary): Job {
   const humanOnly: string[] = [];
-  const names = new Set(glossary.certificateNames.map((name) => name.toLowerCase()));
   const byText = new Map<string, { english: string; keys: string[] }>();
   for (const { key, english, fingerprint } of keys) {
-    // A text that is nothing but the name of a certificate type is one too, whatever its key.
-    if (isHumanOnlyKey(key) || names.has(english.trim().toLowerCase())) {
+    if (isHumanOnlyText({ key, english })) {
       humanOnly.push(key);
       continue;
     }
@@ -61,7 +62,12 @@ export function planJob(keys: readonly ManifestKey[], glossary: Glossary): Job {
       english,
       keys: places,
       note: copy ? '' : translatorNote(english),
-      terms: copy ? [] : termsIn(english, glossary.terms).map(({ term }) => term),
+      terms: copy
+        ? []
+        : [
+            ...termsIn(english, glossary.terms).map(({ term }) => term),
+            ...certificateNamesIn(english, glossary).filter((name) => name in glossary.entries),
+          ],
     });
   }
   return { texts, copied, humanOnly };
@@ -91,7 +97,12 @@ export function glossaryFor(
   glossary: Glossary,
 ): readonly { readonly term: string; readonly note?: string; readonly use: string }[] {
   const wanted = new Set(texts.flatMap(({ terms }) => terms));
-  return glossary.terms.flatMap(({ term, note }) => {
+  const names: readonly GlossaryTerm[] = glossary.certificateNames.map((term) => ({
+    term,
+    group: 'Certificates',
+    note: 'The name of a certificate type. People chose this word: use no other.',
+  }));
+  return [...glossary.terms, ...names].flatMap(({ term, note }) => {
     const use: GlossaryEntry | undefined = glossary.entries[term];
     if (!wanted.has(term) || use === undefined) return [];
     return [{ term, ...(note === undefined ? {} : { note }), use: use[0] }];
@@ -161,8 +172,48 @@ export interface JudgedDraft {
   readonly readings: readonly Reading[];
 }
 
+/**
+ * The columns of the import file beside the text's own one. That one is not named like the column of a
+ * translator's file, so the ordinary import, which makes the person who uploads the author, refuses it.
+ */
+export const AI_DRAFT_COLUMNS = ['Key', 'Fingerprint', 'Check', 'Details', 'Model', 'Run'] as const;
+export const aiDraftColumn = (languageName: string): string => `AI draft: ${languageName}`;
+
+/** The name of a model or a run: shown in the panel and kept in the history. */
+export const AI_SOURCE_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u;
+
+/**
+ * What the import checks again in a draft, whatever its file says: the errors, and the doubts that need no
+ * glossary. The file is untrusted, so a doubt that it left out is found here.
+ */
+export function recheckDraft(draft: {
+  readonly language: string;
+  readonly english: string;
+  readonly text: string;
+}): { readonly errors: DraftFindings['errors']; readonly doubts: readonly DraftDoubt[] } {
+  const bare: Glossary = { terms: [], entries: {}, keep: [], certificateNames: CERTIFICATE_NAMES };
+  // A text whose braces do not match has no shape to compare: `checkTranslation` refuses it by name.
+  if (![draft.english, draft.text].every(isMessage)) return { errors: [], doubts: [] };
+  const { errors, doubts } = draftFindings({ ...draft, glossary: bare });
+  // Without the names that stay in English, "words left in English" would be a guess.
+  return {
+    errors,
+    doubts: doubts.map(({ code }) => code).filter((code) => code !== 'english-left'),
+  };
+}
+
+function isMessage(text: string): boolean {
+  try {
+    shapeOf(text);
+    return true;
+  } catch (error) {
+    if (error instanceof MessageSyntaxError) return false;
+    throw error;
+  }
+}
+
 /** The longest details of one row in the file. */
-const MAX_DETAILS = 500;
+export const MAX_DETAILS = 500;
 
 const NOTHING: JudgedDraft = { rows: [], problems: [], doubts: [], readings: [] };
 

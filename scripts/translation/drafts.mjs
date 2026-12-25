@@ -31,8 +31,6 @@ const REGISTRY = path.join(ROOT, 'apps/api/src/modules/languages/domain/supporte
 const PART_WORDS = 3000;
 /** The most rows one import file may hold (IMPORT_LIMITS). */
 const FILE_ROWS = 5000;
-/** The model and the run are shown in the panel and kept in the history: plain short names. */
-const NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u;
 
 const requireOfApi = createRequire(path.join(ROOT, 'apps/api/package.json'));
 
@@ -207,10 +205,12 @@ async function compare(dir) {
 }
 
 async function packageFiles(dir, { model, run }) {
+  const kit = requireOfApi('@mondapac/translation-kit');
   for (const [name, value] of Object.entries({ model, run })) {
-    if (!NAME.test(value ?? '')) throw new UsageError(`--${name}: a plain name of up to 64 signs`);
+    if (!kit.AI_SOURCE_NAME.test(value ?? ''))
+      throw new UsageError(`--${name}: a plain name of up to 64 signs`);
   }
-  const { kit, language, rows, problems } = await judge(dir);
+  const { language, rows, problems } = await judge(dir);
   if (problems.length > 0) {
     throw new UsageError(`${problems.length} texts to repair first: run check`);
   }
@@ -223,10 +223,8 @@ async function packageFiles(dir, { model, run }) {
   for (let index = 0; index < files; index += 1) {
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet(language.englishName);
-    // The name of the text column is not the one a translator's file has, so that the ordinary import,
-    // which records the person who uploads as the author, refuses this file.
-    const texts = `AI draft: ${language.englishName}`;
-    sheet.addRow(['Key', 'Fingerprint', texts, 'Check', 'Details', 'Model', 'Run']);
+    const [key, fingerprint, ...marks] = kit.AI_DRAFT_COLUMNS;
+    sheet.addRow([key, fingerprint, kit.aiDraftColumn(language.englishName), ...marks]);
     for (const row of rows.slice(index * FILE_ROWS, (index + 1) * FILE_ROWS)) {
       sheet.addRow([
         row.key,

@@ -29,6 +29,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'translations.rejected': 'rejected',
   'translations.conflict': 'conflict',
   'translations.own-text': 'own-text',
+  'translations.ai-draft': 'ai-draft',
+  'translations.human-only': 'human-only',
   'translations.not-awaiting-approval': 'not-awaiting',
   'translations.key-not-found': 'key-not-found',
   'languages.not-found': 'language-gone',
@@ -80,6 +82,7 @@ async function writeKeys(
       approvableByYou: rows.some((each) => each.approvableByYou),
       mine: rows.some((each) => each.mine),
       newClaim: rows.some((each) => each.newClaim),
+      aiDraft: rows.find((each) => each.aiDraft !== null)?.aiDraft ?? null,
     };
   };
   for (const key of keysOf) {

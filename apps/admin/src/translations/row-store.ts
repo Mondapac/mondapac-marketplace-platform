@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { TranslationKey, TranslationRow, TranslationStatus } from './types.ts';
+import type { AiDraftMarks, TranslationKey, TranslationRow, TranslationStatus } from './types.ts';
 
 // The cells of one row (translation, status, Actions) show what was just saved without reading
 // the list again: the list keeps its page (so Enter can move to the next row), and a changed row
@@ -13,6 +13,7 @@ export interface RowChange {
   readonly approvableByYou: boolean;
   readonly mine: boolean;
   readonly newClaim: boolean;
+  readonly aiDraft: AiDraftMarks | null;
 }
 
 export interface RowStore {

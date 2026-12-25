@@ -63,6 +63,8 @@ export interface UploadReport {
   readonly language: string;
   readonly dryRun: boolean;
   readonly asDraft: boolean;
+  /** The file holds AI drafts: each text waits for a person. */
+  readonly aiDrafts: boolean;
   readonly rowsRead: number;
   readonly reviewed: number;
   readonly needsApproval: number;
@@ -72,6 +74,10 @@ export interface UploadReport {
   readonly confirmed: number;
   /** Panel texts with a claim word that the English does not have: saved, with a warning. */
   readonly newClaims: number;
+  /** AI drafts left out, because a person wrote or approved the text that is there. */
+  readonly kept: number;
+  /** AI drafts saved with a doubt. */
+  readonly doubtful: number;
   readonly empty: number;
   readonly refused: number;
   /** The first refused rows (the API lists at most 200). */
