@@ -22,6 +22,7 @@ import { CostCard } from './cost-card.tsx';
 import { HistoryPanel } from './history-panel.tsx';
 import { NameCard } from './name-card.tsx';
 import {
+  inOrder,
   isSameForm,
   pointsFormOf,
   problemsOf,
@@ -298,14 +299,14 @@ function ProgramEditor({
 
   const api = { ...found, ...refused };
   /** A field of a range by the range's key: its place changes when others come and go. */
-  const placeOf = (path: string) =>
-    path.replace(/^rates\.(\d+)\./, (_, at) => `range ${form.ranges[Number(at)]?.key}.`);
+  const placeOf = (path: string, ranges = form.ranges) =>
+    path.replace(/^rates\.(\d+)\./, (_, at) => `range ${ranges[Number(at)]?.key}.`);
   const errorOf = (path: string): string | undefined => {
     const code = (touched.has(placeOf(path)) ? local[path] : undefined) ?? api[path];
     return code === undefined ? undefined : textOf(path, code);
   };
   const touch = (...paths: string[]) =>
-    setTouched((now) => new Set([...now, ...paths.map(placeOf)]));
+    setTouched((now) => new Set([...now, ...paths.map((path) => placeOf(path))]));
   function change(patch: Partial<PointsForm>, ...parts: string[]) {
     setForm((now) => ({ ...now, ...patch }));
     setProblem(null);
@@ -320,17 +321,21 @@ function ProgramEditor({
   };
 
   /** Goes to the part that is wrong. */
-  function point(problems: Problems) {
+  function point(problems: Problems, ranges = form.ranges) {
     const paths = Object.keys(problems);
     if (paths.length > 0) {
       show(paths.every((path) => path.startsWith('rewards')) ? 'rewards' : 'earning');
     }
-    touch(...paths);
+    setTouched((now) => new Set([...now, ...paths.map((path) => placeOf(path, ranges))]));
     setProblem('check');
     setAttempts((count) => count + 1);
   }
   function review() {
-    if (!answer.ok) return point(local);
+    // The click that asks for the review can come before the table has put its rows in order.
+    const ranges = inOrder(form.ranges, currency);
+    const ordered = readPointsForm({ ...form, ranges }, currency);
+    if (ranges !== form.ranges) change({ ranges }, 'rates');
+    if (!ordered.ok) return point(ordered.problems, ranges);
     if (Object.keys(api).length > 0) return point(api);
     if (name === null) return setProblem('name-missing');
     setProblem(null);

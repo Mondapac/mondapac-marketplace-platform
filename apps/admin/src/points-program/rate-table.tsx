@@ -73,7 +73,7 @@ export function RateTable({
       if (sorted !== now) put(sorted, 'rates');
     };
     if (pressed.current) {
-      window.addEventListener('pointerup', () => setTimeout(sort, 0), { once: true });
+      window.addEventListener('mouseup', () => setTimeout(sort, 0), { once: true });
     } else sort();
   };
   useEffect(() => {
@@ -83,13 +83,12 @@ export function RateTable({
     const release = () => {
       pressed.current = false;
     };
-    window.addEventListener('pointerdown', press, true);
-    window.addEventListener('pointerup', release, true);
-    window.addEventListener('pointercancel', release, true);
+    // Mouse events: a tap sends them after its pointer events, and only then the focus moves.
+    window.addEventListener('mousedown', press, true);
+    window.addEventListener('mouseup', release, true);
     return () => {
-      window.removeEventListener('pointerdown', press, true);
-      window.removeEventListener('pointerup', release, true);
-      window.removeEventListener('pointercancel', release, true);
+      window.removeEventListener('mousedown', press, true);
+      window.removeEventListener('mouseup', release, true);
     };
   }, []);
   // Two clubs can have a plan of the same name.

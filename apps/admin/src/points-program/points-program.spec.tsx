@@ -159,11 +159,23 @@ describe('the points program', () => {
     press('Add an amount range');
     const amounts = () => screen.getAllByLabelText<HTMLInputElement>('Orders from (AUD)');
     fireEvent.change(amounts()[1]!, { target: { value: '80' } });
-    fireEvent.pointerDown(document.body);
+    fireEvent.mouseDown(document.body);
     fireEvent.blur(amounts()[1]!);
     expect(amounts().map(({ value }) => value)).toEqual(['150', '80']);
-    fireEvent.pointerUp(document.body);
+    fireEvent.mouseUp(document.body);
     await waitFor(() => expect(amounts().map(({ value }) => value)).toEqual(['80', '150']));
+  });
+
+  it('puts the ranges in order for a review that is asked from the last field', async () => {
+    page();
+    press('Add an amount range');
+    type('Orders from (AUD)', '150');
+    press('Add an amount range');
+    const amounts = () => screen.getAllByLabelText<HTMLInputElement>('Orders from (AUD)');
+    fireEvent.change(amounts()[1]!, { target: { value: '80' } });
+    press('Review and publish');
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(amounts().map(({ value }) => value)).toEqual(['80', '150']);
   });
 
   it('gives a new range none of the marks of a removed one', async () => {
