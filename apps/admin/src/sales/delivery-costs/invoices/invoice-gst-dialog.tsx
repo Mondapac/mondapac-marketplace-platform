@@ -8,8 +8,8 @@ import { isStepUpCancelled, useGuardedCall } from '../../../step-up/step-up.tsx'
 import { totalMinorOf } from './add-model.ts';
 import {
   API_INVOICES,
-  GST_STEP_UP,
   gstFits,
+  gstProofFor,
   problemOf,
   type InvoiceDetail,
 } from './invoice-types.ts';
@@ -73,7 +73,7 @@ export function InvoiceGstDialog({
       `${API_INVOICES}/${encodeURIComponent(invoice.id)}/gst`,
       { version: invoice.version, gstMinor, reason: reason.trim() },
       csrfToken,
-      { actionKey: GST_STEP_UP, subject: `${invoice.id}:${String(invoice.version)}` },
+      gstProofFor(invoice),
     );
     busy.current = false;
     setPending(false);

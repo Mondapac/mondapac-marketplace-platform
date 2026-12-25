@@ -165,8 +165,11 @@ export function statusOf(invoice: Invoice): {
   return { key: 'ready', tone: 'info' };
 }
 
-/** The step-up action of the GST of a confirmed invoice; its code is for one invoice and version. */
-export const GST_STEP_UP = 'shipping.courier-invoice.enter-gst';
+/** The code for the GST of a confirmed invoice: for this invoice at this version only. */
+export const gstProofFor = ({ id, version }: Pick<InvoiceDetail, 'id' | 'version'>) => ({
+  actionKey: 'shipping.courier-invoice.enter-gst',
+  subject: `${id}:${String(version)}`,
+});
 
 /** What the lines state, or between that and all that the other lines bill, as the API judges it. */
 export const gstFits = (
