@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
+  AiSource,
   KeyFacts,
   KeyKind,
   KeySyncPlan,
@@ -41,7 +42,10 @@ export interface TranslationRecord {
   readonly englishFingerprint: string;
   readonly sensitive: boolean;
   readonly version: number;
-  readonly authorAccountId: Id<'Account'>;
+  /** The person who wrote the text; null when a model did. */
+  readonly authorAccountId: Id<'Account'> | null;
+  /** Set exactly when no person is the author. */
+  readonly ai: AiSource | null;
   readonly approvedByAccountId: Id<'Account'> | null;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
@@ -59,7 +63,9 @@ export interface TranslationRevision {
   readonly status: TranslationStatus;
   readonly englishFingerprint: string;
   readonly changedAt: Temporal.Instant;
-  readonly changedBy: Id<'Account'>;
+  /** Null for an AI draft: then `ai` names its source. */
+  readonly changedBy: Id<'Account'> | null;
+  readonly ai: Pick<AiSource, 'model' | 'run'> | null;
 }
 
 /** A change of an existing translation, applied only while its version is `expectedVersion`. */
@@ -70,7 +76,8 @@ export interface TranslationChange {
   readonly status: TranslationStatus;
   readonly englishFingerprint: string;
   readonly sensitive: boolean;
-  readonly authorAccountId: Id<'Account'>;
+  readonly authorAccountId: Id<'Account'> | null;
+  readonly ai: AiSource | null;
   readonly approvedByAccountId: Id<'Account'> | null;
   readonly at: Temporal.Instant;
 }
@@ -112,6 +119,8 @@ export interface TranslationRowQuery {
   readonly kinds: readonly KeyKind[];
   /** Null: every status. */
   readonly statuses: readonly TranslationListStatus[] | null;
+  /** The AI drafts too, beside the rows of `statuses`. */
+  readonly aiDrafts?: boolean;
   readonly area: string | null;
   readonly mine: boolean;
   readonly search: string | null;
@@ -147,7 +156,11 @@ export interface CatalogueChange {
 /** One active key with the language's translation of it, if there is one. */
 export interface TranslationFileRow {
   readonly key: TranslationKeyRecord;
-  readonly translation: { readonly text: string; readonly status: TranslationStatus } | null;
+  readonly translation: {
+    readonly text: string;
+    readonly status: TranslationStatus;
+    readonly aiDraft: boolean;
+  } | null;
 }
 
 /**
@@ -220,6 +233,12 @@ export interface TranslationRepository {
     language: string,
     keys: readonly string[],
   ): Promise<readonly TranslationRecord[]>;
+  /** The words that AI drafts of these keys had, also those that another text replaced. */
+  earlierAiTexts(
+    market: MarketContext,
+    language: string,
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>>;
   /** The active keys of these kinds counted per kind and area. */
   fileParts(
     market: MarketContext,

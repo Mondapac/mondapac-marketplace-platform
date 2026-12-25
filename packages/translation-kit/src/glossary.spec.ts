@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Glossary, GlossaryTerm } from './draft-checks';
+import { CERTIFICATE_NAMES } from './human-only';
 
 // The glossary files (docs/modules/languages/drafts.md): complete, and free of what a translation may
 // not hold. The claim words of the entries are checked by the API's test, which has the word lists.
@@ -19,6 +20,7 @@ it('holds each term once', () => {
 });
 
 it('leaves the names of certificate types to people', () => {
+  expect(certificateNames).toEqual(CERTIFICATE_NAMES);
   expect(terms.filter(({ term }) => certificateNames.includes(term))).toEqual([]);
 });
 

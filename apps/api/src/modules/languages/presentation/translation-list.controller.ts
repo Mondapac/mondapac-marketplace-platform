@@ -29,6 +29,7 @@ import {
   TRANSLATION_VIEWS,
 } from '../domain/translation-list';
 import { fail, refusal } from './http-answers';
+import { marksBody } from './translations.dto';
 import {
   TranslatableLanguagesBody,
   TranslationGroupCountsBody,
@@ -65,7 +66,8 @@ export class AdminTranslationListController {
       'Needs languages.translation.edit. `language` is required (an added language, not the default). Keys with the same English text and the same ' +
       'translation are one row (`uses` counts them; `keys` holds each key with its version). ' +
       'Views (`view`: to-translate, the default, needs-approval, english-changed, all, ' +
-      'my-edits) with counts; filters `area`, `kind`, `status`, `claim=yes`, `placeholders=yes`; `q` ' +
+      'my-edits) with counts; filters `area`, `kind`, `status`, `claim=yes`, `placeholders=yes`, ' +
+      '`doubt=yes` (AI drafts with a doubt); `q` ' +
       'searches keys, English and translation; sort area (default), uses, updated or english; ' +
       'page numbers (`paging=pages`) or Previous and Next.',
   })
@@ -82,6 +84,7 @@ export class AdminTranslationListController {
   @ApiQuery({ name: 'status', required: false, enum: TRANSLATION_LIST_STATUSES })
   @ApiQuery({ name: 'claim', required: false, enum: ['yes'] })
   @ApiQuery({ name: 'placeholders', required: false, enum: ['yes'] })
+  @ApiQuery({ name: 'doubt', required: false, enum: ['yes'] })
   @ApiQuery({ name: 'sort', required: false, enum: TRANSLATION_SORTS })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiQuery({ name: 'paging', required: false, enum: ['pages', 'prev-next'] })
@@ -116,6 +119,7 @@ export class AdminTranslationListController {
         updatedAt: row.updatedAtMs === null ? null : new Date(row.updatedAtMs).toISOString(),
         mine: row.mine,
         approvableByYou: row.approvableByYou,
+        aiDraft: marksBody(row.aiDraft),
         newClaim: row.newClaim,
       })),
       total: page.total,
@@ -155,7 +159,7 @@ export class AdminTranslationListController {
   @ApiOperation({
     summary: 'The counts of the list views for the filters on show (admin)',
     description:
-      'Needs languages.translation.edit. Query: `q`, `area`, `kind`, `status`, `claim`, `placeholders` ' +
+      'Needs languages.translation.edit. Query: `q`, `area`, `kind`, `status`, `claim`, `placeholders`, `doubt` ' +
       '(the view, sort and page do not change the counts).',
   })
   @ApiQuery({ name: 'language', required: true, example: 'fa' })

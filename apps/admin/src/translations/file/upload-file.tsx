@@ -60,6 +60,8 @@ export function UploadTranslatorFile({
   const locale = useLocale();
   const number = (value: number) => formatNumber(value, locale);
   const [file, setFile] = useState<Chosen | null>(null);
+  /** The drafts that AI wrote have a file of their own: a wrong choice is refused by its columns. */
+  const [aiDrafts, setAiDrafts] = useState(false);
   const [asDraft, setAsDraft] = useState(false);
   const [report, setReport] = useState<UploadReport | null>(null);
   const [busy, setBusy] = useState<'checking' | 'saving' | null>(null);
@@ -88,7 +90,7 @@ export function UploadTranslatorFile({
     const answer = await callApi<UploadReport>(
       'POST',
       FILE_IMPORT_PATH,
-      { language: language.code, data: chosen.data, asDraft: draft, dryRun },
+      { language: language.code, data: chosen.data, asDraft: draft, aiDrafts, dryRun },
       csrfToken,
     );
     working.current = false;
@@ -189,6 +191,26 @@ export function UploadTranslatorFile({
           title={t('choose.title', { language: language.englishName })}
           sub={t('choose.sub')}
         >
+          <RadioGroup
+            legend={t('kind.legend')}
+            name="translator-file-kind"
+            value={aiDrafts ? 'ai' : 'translator'}
+            disabled={busy !== null}
+            options={[
+              {
+                value: 'translator',
+                label: t('kind.translator'),
+                help: t('kind.translator-help'),
+              },
+              { value: 'ai', label: t('kind.ai'), help: t('kind.ai-help') },
+            ]}
+            onChange={(value) => {
+              setAiDrafts(value === 'ai');
+              // The other kind of file has other columns: the last file and its refusal are over.
+              setFile(null);
+              setProblem(null);
+            }}
+          />
           <div>{picker(t('choose.button'))}</div>
           <p className="text-sm text-fg-muted">
             {busy === 'checking' && file !== null
@@ -209,7 +231,8 @@ export function UploadTranslatorFile({
             {outcome}
           </Banner>
           <ImportTiles tiles={tilesOf(report, number, t)} />
-          {report.replaced + report.confirmed + report.newClaims === 0 ? null : (
+          {report.replaced + report.confirmed + report.newClaims + report.kept + report.doubtful ===
+          0 ? null : (
             <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-fg-secondary">
               {report.replaced === 0 ? null : (
                 <li>{t(report.dryRun ? 'replaces' : 'replaced', { count: report.replaced })}</li>
@@ -220,9 +243,11 @@ export function UploadTranslatorFile({
               {report.newClaims === 0 ? null : (
                 <li>{t('new-claims', { count: report.newClaims })}</li>
               )}
+              {report.doubtful === 0 ? null : <li>{t('doubtful', { count: report.doubtful })}</li>}
+              {report.kept === 0 ? null : <li>{t('kept', { count: report.kept })}</li>}
             </ul>
           )}
-          {report.dryRun ? (
+          {report.dryRun && !report.aiDrafts ? (
             <RadioGroup
               legend={t('mode.legend')}
               name="translator-file-mode"
@@ -279,11 +304,13 @@ export function UploadTranslatorFile({
             }
           >
             <p>
-              {asDraft
-                ? t('confirm.draft')
-                : language.state === 'published'
-                  ? t('confirm.published')
-                  : t('confirm.unpublished', { language: language.englishName })}
+              {aiDrafts
+                ? t('confirm.ai')
+                : asDraft
+                  ? t('confirm.draft')
+                  : language.state === 'published'
+                    ? t('confirm.published')
+                    : t('confirm.unpublished', { language: language.englishName })}
             </p>
             {report.replaced === 0 ? null : (
               <p className="mt-2">{t('replaces', { count: report.replaced })}</p>
@@ -313,7 +340,12 @@ function tilesOf(
 ): readonly Tile[] {
   return [
     ...(report.asDraft
-      ? [{ label: t('tile.drafts'), value: number(report.drafts) }]
+      ? [
+          {
+            label: t(report.aiDrafts ? 'tile.ai-drafts' : 'tile.drafts'),
+            value: number(report.drafts),
+          },
+        ]
       : [
           { label: t('tile.done'), value: number(report.reviewed), tone: 'success' as const },
           {

@@ -124,16 +124,23 @@ function holds(text: string, wanted: string): boolean {
 }
 
 const ADDRESS =
-  /https?:\/\/\w[\w./?#&=%:~+-]*|[\w.+-]+@[\w-]+\.[\w.]+|(?<![A-Za-z0-9/<])\/[a-z][\w/-]*/gu;
+  /(?:https?:)?\/\/[!-;=?-z|~]*|www\.[!-;=?-z|~]+|(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.]+|(?<![A-Za-z0-9/<])\/[a-z][\w/-]*(?:\.\w+)*/giu;
 
 /** The addresses of a text without the sign that ends the sentence: both languages hold the same ones. */
-const addressesOf = (words: string): ReadonlySet<string> =>
-  new Set([...words.matchAll(ADDRESS)].map(([found]) => found.replace(/[.,;:?]+$/u, '')));
+export const addressesOf = (words: string): ReadonlySet<string> =>
+  new Set([...words.matchAll(ADDRESS)].map(([found]) => withoutEnd(found)));
+
+/** Cut by hand: `[…]+$` reads a long run of signs again from each of them. */
+function withoutEnd(address: string): string {
+  let end = address.length;
+  while (end > 0 && `.,;:?!)'"`.includes(address.charAt(end - 1))) end -= 1;
+  return address.slice(0, end);
+}
 
 // Soft hyphens, direction marks, zero-width spaces, blank letters, the byte order mark and tag characters. The
 // zero-width joiners stay: Persian and Hindi are written with them.
 const INVISIBLE =
-  /[\u00ad\u061c\u115f\u1160\u180e\u3164\uffa0\u200b\u200e\u200f\u2060-\u2065\ufeff\u{e0000}-\u{e007f}]/u;
+  /[\u00ad\u061c\u115f\u1160\u180e\u2800\u3164\uffa0\u200b\u200e\u200f\u2060-\u2065\ufeff\u{e0000}-\u{e007f}]/u;
 
 /** A text with nothing to translate: an address, or only placeholders, digits and signs. */
 export function isCopiedText(english: string): boolean {
@@ -242,8 +249,13 @@ export function draftFindings({ language, english, text, glossary }: DraftText):
   const target = visible(text);
   const errors: DraftErrorCode[] = [];
   if (/(?![0-9])\p{Nd}/u.test(target)) errors.push('digits');
-  const [wanted, found] = [addressesOf(source), addressesOf(target)];
-  if (wanted.size !== found.size || [...wanted].some((address) => !found.has(address))) {
+  const wanted = addressesOf(source);
+  const found = addressesOf(target);
+  // "Price/kg": a slash after a word is no address, also when the translation's word is not Latin.
+  const added = [...found].some(
+    (address) => !wanted.has(address) && !(address.startsWith('/') && source.includes(address)),
+  );
+  if (added || [...wanted].some((address) => !found.has(address))) {
     errors.push('link-changed');
   }
   if (INVISIBLE.test(text)) errors.push('invisible');

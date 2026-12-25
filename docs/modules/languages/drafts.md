@@ -16,8 +16,8 @@ database. This tool cannot prepare them; slice 2.2s needs a way to export them f
 
 `HUMAN_ONLY_KEYS` (`packages/translation-kit/src/human-only.ts`) lists the texts that people write (ADR-0019 R10):
 legal pages, what a user agrees to or declares, badge texts and the texts that name a certificate type or say its
-state. `prepare` leaves them out, and the import of AI drafts will refuse them. The cookie choice (`consent.`,
-`cookies.`) and the review policy (`review-policy.`) are ordinary site texts: drafted, then approved one by one. A text that only mentions a certificate type in a sentence is drafted and marked
+state. `prepare` leaves them out, and the import of AI drafts refuses them. The cookie choice (`consent.`,
+`cookies.`) and the review policy (`review-policy.`) are drafted, and two different people approve each one. A text that only mentions a certificate type in a sentence is drafted and marked
 `certificate-name`; the reader puts the word that people chose.
 
 ## The glossary
@@ -54,8 +54,9 @@ Give the translator and the second reader **only their own files**, never the fo
    columns Key, Fingerprint, `AI draft: <language>`, Check (the doubts, or `ok`), Details, Model and Run. It
    refuses while a problem is left.
 
-Only the AI-draft mode of the import (the second part of plan 2.1) reads these files. The ordinary import records
-the person who uploads as the author, so the text column has a name that it refuses.
+Upload the files in the admin panel: Content › Translations › Translator file › Upload, and choose "AI drafts". Only
+that mode reads them. The ordinary import records the person who uploads as the author, so the text column has a
+name that it refuses. What happens then: "AI drafts" in [notes.md](notes.md).
 
 `pnpm build` runs the whole path once on the cart texts (`scripts/check-draft-tools.mjs`).
 

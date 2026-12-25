@@ -16,6 +16,7 @@ import {
   keyFacts,
   SITE_KINDS,
   TRANSLATION_LIST_STATUSES,
+  type AiSource,
   type KeyKind,
   type TranslationStatus,
 } from '../../src/modules/languages/domain/translation';
@@ -170,6 +171,7 @@ export function describeTranslationListAtSize(): void {
           updatedAtMs: group.updatedAtMs,
           mine: group.mine,
           approvableByYou: group.approvableByYou,
+          aiDraft: group.aiDraft,
         }));
       const same = async (
         selector: TranslationSelector,
@@ -203,6 +205,7 @@ export function describeTranslationListAtSize(): void {
         status: null,
         claim: false,
         placeholders: false,
+        doubt: false,
       };
 
       beforeAll(async () => {
@@ -231,6 +234,16 @@ export function describeTranslationListAtSize(): void {
             ]);
             const sensitive = random.chance(0.3);
             const author = random.pick([me, other]);
+            // Every third text is an AI draft, or was one before a person approved it.
+            const ai: AiSource | null =
+              status !== 'needs-approval' && random.chance(0.3)
+                ? {
+                    model: 'model-1',
+                    run: 'run-1',
+                    doubts: random.pick([[], ['claim'], ['length', 'meaning']]),
+                    note: random.pick([null, 'meaning: other words']),
+                  }
+                : null;
             rows.set(`${language}\u0000${key}`, {
               id: ids.next<'Translation'>(),
               language,
@@ -240,9 +253,14 @@ export function describeTranslationListAtSize(): void {
               englishFingerprint: fingerprintOf(english),
               sensitive,
               version: random.pick([1, 2, 3]),
-              authorAccountId: author,
+              authorAccountId: ai === null ? author : null,
+              ai,
               approvedByAccountId:
-                status === 'reviewed' && sensitive ? (author === me ? other : me) : null,
+                status === 'reviewed' && (sensitive || ai !== null)
+                  ? author === me
+                    ? other
+                    : me
+                  : null,
               createdAt: T0,
               updatedAt: T0.add({ seconds: random.pick([0, 1, 60, 3600]) }),
             });
@@ -269,15 +287,24 @@ export function describeTranslationListAtSize(): void {
         await owner.query(
           `INSERT INTO languages.translations
              (id, market_id, tenant_id, language, key, text, status, english_fingerprint, sensitive,
-              version, author_account_id, approved_by_account_id, created_at, updated_at)
+              version, author_account_id, approved_by_account_id, created_at, updated_at,
+              author_kind, ai_model, ai_run, ai_doubts, ai_note)
            SELECT r.id, $1, $2, r.language, r.key, r.text, r.status, r."englishFingerprint",
                   r.sensitive, r.version, r."authorAccountId", r."approvedByAccountId",
-                  r."createdAt", r."updatedAt"
+                  r."createdAt", r."updatedAt", CASE WHEN r.ai IS NULL THEN 'person' ELSE 'ai' END,
+                  r.ai->>'model', r.ai->>'run',
+                  ARRAY(SELECT jsonb_array_elements_text(r.ai->'doubts')), r.ai->>'note'
              FROM jsonb_to_recordset($3::jsonb) AS r(id uuid, language text, key text, text text,
                status text, "englishFingerprint" text, sensitive boolean, version int,
                "authorAccountId" uuid, "approvedByAccountId" uuid, "createdAt" timestamptz,
-               "updatedAt" timestamptz)`,
-          [market.marketId, market.tenantId, JSON.stringify([...rows.values()])],
+               "updatedAt" timestamptz, ai jsonb)`,
+          [
+            market.marketId,
+            market.tenantId,
+            JSON.stringify(
+              [...rows.values()].map(({ ai, ...row }) => (ai === null ? row : { ...row, ai })),
+            ),
+          ],
         );
       });
 
@@ -299,6 +326,9 @@ export function describeTranslationListAtSize(): void {
         for (const status of TRANSLATION_LIST_STATUSES) await same({ ...ALL, status }, 'area:asc');
         await same({ ...ALL, claim: true }, 'area:asc');
         await same({ ...ALL, placeholders: true, area: 'checkout' }, 'english:asc');
+        await same({ ...ALL, doubt: true }, 'area:asc');
+        await same({ ...ALL, doubt: true, view: 'to-translate' }, 'area:asc');
+        await same({ ...ALL, doubt: true, view: 'needs-approval', claim: true }, 'uses:desc');
       });
 
       it("agree on a translator's surfaces: no text outside them is listed or counted", async () => {
@@ -420,6 +450,7 @@ export function describeTranslationListAtSize(): void {
           { ...ALL_KEYS, kinds: [] },
           { ...ALL_KEYS, search: 'SEARCH' },
           { ...ALL_KEYS, search: '100%' },
+          { ...ALL_KEYS, statuses: ['needs-approval' as const], aiDrafts: true },
           { ...ALL_KEYS, offset: Number.MAX_SAFE_INTEGER },
         ]) {
           expect({ query, ...(await read(() => store.listRows(market, query))) }).toEqual({

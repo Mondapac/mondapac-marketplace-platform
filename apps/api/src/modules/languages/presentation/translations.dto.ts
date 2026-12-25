@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
+import { DRAFT_DOUBTS } from '@mondapac/translation-kit';
 import type {
   ListTranslationsInput,
   TranslationListView,
@@ -7,6 +8,7 @@ import type {
 } from '../application/use-cases/list-translations.use-case';
 import type { TranslationFileParts } from '../application/use-cases/list-translation-file-parts.use-case';
 import type { LanguageCoverageView } from '../application/use-cases/view-translation-coverage.use-case';
+import type { AiDraftMarks } from '../domain/translation-list';
 import {
   KEY_KINDS,
   TRANSLATION_LIST_STATUSES,
@@ -15,6 +17,25 @@ import {
 
 const iso = (instant: Temporal.Instant | null): string | null =>
   instant === null ? null : instant.toString();
+
+/** The marks of an AI draft that waits for one person to approve it. */
+export class AiDraftMarksBody {
+  @ApiProperty({
+    enum: DRAFT_DOUBTS,
+    isArray: true,
+    description: 'Why the draft is doubtful; empty when neither check found a doubt',
+  })
+  doubts!: string[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The doubts in words, partly written by a model: show it as plain text',
+  })
+  note!: string | null;
+}
+
+export const marksBody = (marks: AiDraftMarks | null): AiDraftMarksBody | null =>
+  marks === null ? null : { doubts: [...marks.doubts], note: marks.note };
 
 export class TranslationRowBody {
   @ApiProperty({ example: 'header.cart' }) key!: string;
@@ -41,8 +62,17 @@ export class TranslationRowBody {
   version!: number;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) updatedAt!: string | null;
   @ApiProperty({ description: 'Saved by the asking admin' }) mine!: boolean;
-  @ApiProperty({ description: 'Waits for a second person and the asking admin did not write it' })
+  @ApiProperty({
+    description:
+      'Waits for a second person and the asking admin did not write it, or is an AI draft',
+  })
   approvableByYou!: boolean;
+  @ApiProperty({
+    type: AiDraftMarksBody,
+    nullable: true,
+    description: 'Set while the text is an AI draft that nobody approved or edited',
+  })
+  aiDraft!: AiDraftMarksBody | null;
   @ApiProperty({
     description:
       'A panel text with a claim word that its English does not have: a warning for the reader; never approve such a row in bulk',
@@ -134,6 +164,7 @@ export class CatalogueVersionBody {
 export const rowBody = (row: TranslationRowView): TranslationRowBody => ({
   ...row,
   updatedAt: iso(row.updatedAt),
+  aiDraft: marksBody(row.aiDraft),
 });
 
 export const rowResultBody = (value: {
@@ -234,6 +265,12 @@ export class ImportTranslationsRequest {
   asDraft?: boolean;
   @ApiProperty({
     required: false,
+    description:
+      'The file holds AI drafts (columns Key, Fingerprint, AI draft: <Language>, Check, Details, Model, Run). Every row is saved as an AI draft, whatever asDraft says',
+  })
+  aiDrafts?: boolean;
+  @ApiProperty({
+    required: false,
     description: 'Read and check only: the answer says what would happen, nothing is written',
   })
   dryRun?: boolean;
@@ -250,6 +287,8 @@ export class ImportRefusedRowBody {
       'incomplete-row',
       'rejected',
       'conflict',
+      'human-only',
+      'marks-invalid',
     ],
   })
   code!: string;
@@ -266,6 +305,7 @@ export class TranslationImportReportBody {
   @ApiProperty() language!: string;
   @ApiProperty() dryRun!: boolean;
   @ApiProperty() asDraft!: boolean;
+  @ApiProperty() aiDrafts!: boolean;
   @ApiProperty({ description: 'Data rows of the sheet that were not blank' }) rowsRead!: number;
   @ApiProperty({ description: 'Saved as Reviewed: buyers see them' }) reviewed!: number;
   @ApiProperty({ description: 'Saved as Needs approval: a second person approves them' })
@@ -282,6 +322,11 @@ export class TranslationImportReportBody {
     description: 'Of the texts saved: panel texts with a claim word that the English does not have',
   })
   newClaims!: number;
+  @ApiProperty({
+    description: 'AI drafts left out: a person wrote or approved the text that is there',
+  })
+  kept!: number;
+  @ApiProperty({ description: 'AI drafts saved with a doubt' }) doubtful!: number;
   @ApiProperty({ description: 'Rows with no translation written in them' }) empty!: number;
   @ApiProperty() refused!: number;
   @ApiProperty({ type: [ImportRefusedRowBody], description: 'The first 200 refused rows' })
