@@ -199,12 +199,13 @@ const slotsOf = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/gu)].map(([, name]) => name!);
 
 describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
-  it('have one subject and one heading, and ids of their own', () => {
+  it('have one subject, at most one heading, and ids of their own', () => {
     const ids = texts.parts.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const type of ['subject', 'heading']) {
-      expect(texts.parts.filter((entry) => entry.type === type)).toHaveLength(1);
-    }
+    const count = (type: string) => texts.parts.filter((entry) => entry.type === type).length;
+    expect(count('subject')).toBe(1);
+    // Without a heading the layout shows the subject: a mail whose text opens with a sentence.
+    expect(count('heading')).toBeLessThanOrEqual(1);
   });
 
   it('use only slots they declare, keep the required ones, and have a sample for each', () => {
