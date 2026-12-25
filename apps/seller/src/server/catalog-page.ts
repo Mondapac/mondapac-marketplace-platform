@@ -21,6 +21,11 @@ interface CatalogGateOptions {
   readonly whileWaiting?: boolean;
 }
 
+/** Sellers who are not approved go to the account setup. */
+function approvedOnly(session: SellerSession): void {
+  if (session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
+}
+
 /**
  * The session of a seller catalog page, before any read: sellers who are not approved go to the
  * account setup, and a session without the permission gets the no-access state. A page that opens
@@ -42,7 +47,7 @@ export async function catalogGate(
     options.whileWaiting === true &&
     session.sellerAccessState === 'pending' &&
     session.permissionKeys.includes(EDIT_PERMISSION);
-  if (session.sellerAccessState !== 'approved' && !waiting) redirect(SETUP_ROOT);
+  if (!waiting) approvedOnly(session);
   if (!session.permissionKeys.includes(permission)) return { kind: 'no-access', session };
   return { kind: 'ok', session };
 }
@@ -74,8 +79,10 @@ export function beforeApprovalOf(
   session: SellerSession,
   options: ProductOptions,
 ): BeforeApproval | null {
-  if (session.sellerAccessState === 'approved') return null;
-  return options.beforeApproval ?? redirect(SETUP_ROOT);
+  const own = session.sellerAccessState === 'approved' ? null : (options.beforeApproval ?? null);
+  if (own !== null) return own;
+  approvedOnly(session);
+  return null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
