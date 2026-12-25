@@ -55,6 +55,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Customers phase 2b, part 4: legal's outbox (consent changed).
   'languages.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON languages.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Legal: who agreed to marketing in a time (the welcome email).
+  'legal.marketing_consents_granted_changed_at_idx':
+    'CREATE INDEX marketing_consents_granted_changed_at_idx ON legal.marketing_consents USING btree (market_id, channel, changed_at) WHERE granted',
   'legal.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON legal.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'reviews.outbox_market_id_event_id_unpublished_idx':
@@ -292,6 +295,14 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX dispute_decisions_first_key ON commission_payouts.dispute_decisions USING btree (market_id, dispute_id, seller_order_id) WHERE (supersedes IS NULL)',
   'commission_payouts.dispute_decisions_reversal_key':
     'CREATE UNIQUE INDEX dispute_decisions_reversal_key ON commission_payouts.dispute_decisions USING btree (market_id, supersedes) WHERE (supersedes IS NOT NULL)',
+  // Marketing 3.6: a shop's live commission rewards, its lower rates one after the other, and the
+  // holds the sweep still has to settle.
+  'commission_payouts.commission_reward_holds_open_idx':
+    "CREATE INDEX commission_reward_holds_open_idx ON commission_payouts.commission_reward_holds USING btree (market_id, order_id, held_at) WHERE (status = 'HELD'::text)",
+  'commission_payouts.commission_rewards_live_idx':
+    'CREATE INDEX commission_rewards_live_idx ON commission_payouts.commission_rewards USING btree (market_id, seller_id, ends_at) WHERE (cancelled_at IS NULL)',
+  'commission_payouts.commission_rewards_rate_period_excl':
+    "CREATE INDEX commission_rewards_rate_period_excl ON commission_payouts.commission_rewards USING gist (market_id, seller_id, tstzrange(starts_at, ends_at, '[)'::text)) WHERE ((kind = 'RATE'::text) AND (cancelled_at IS NULL))",
   // Customers 4b follow-up: the seller's savings by month read only the rows with a saving.
   'commission_payouts.ledger_entries_market_id_seller_id_occurred_at_saving_idx':
     'CREATE INDEX ledger_entries_market_id_seller_id_occurred_at_saving_idx ON commission_payouts.ledger_entries USING btree (market_id, seller_id, occurred_at) WHERE (saved_amount IS NOT NULL)',
@@ -744,6 +755,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: the uses of one generated code that an account holds (its limit per account).
   'promotions.promotion_code_uses_account_live_idx':
     "CREATE INDEX promotion_code_uses_account_live_idx ON promotions.promotion_code_uses USING btree (market_id, code_hash, customer_account_id) WHERE (status <> 'RELEASED'::text)",
+  // Promotions: the coupons of customers that end soon.
+  'promotions.promotion_coupon_grants_open_ends_at_idx':
+    'CREATE INDEX promotion_coupon_grants_open_ends_at_idx ON promotions.promotion_coupon_grants USING btree (market_id, ends_at) WHERE ((cancelled_at IS NULL) AND (NOT test_mode) AND (ends_at IS NOT NULL))',
   // Promotions: a single-use code added to an account is that account's alone.
   'promotions.promotion_saved_codes_exclusive_key':
     'CREATE UNIQUE INDEX promotion_saved_codes_exclusive_key ON promotions.promotion_saved_codes USING btree (market_id, code_hash) WHERE exclusive',
@@ -856,6 +870,8 @@ describe('outbox tables and partial indexes (database catalog)', () => {
     // ADR-0060 decision 5: no postcode in two ServiceAreas of a Market (the length keeps "0800"
     // apart from "800").
     expect(Object.fromEntries(rows.map((row) => [row.name, row.definition]))).toEqual({
+      'commission_payouts.commission_rewards_rate_period_excl':
+        "EXCLUDE USING gist (market_id WITH =, seller_id WITH =, tstzrange(starts_at, ends_at, '[)'::text) WITH &&) WHERE (((kind = 'RATE'::text) AND (cancelled_at IS NULL)))",
       'platform.service_area_postcodes_no_overlap_excl':
         "EXCLUDE USING gist (market_id WITH =, tenant_id WITH =, length WITH =, int8range(low, high, '[]'::text) WITH &&) WHERE ((exact IS NULL))",
       'pricing.regular_price_records_effective_period_excl':

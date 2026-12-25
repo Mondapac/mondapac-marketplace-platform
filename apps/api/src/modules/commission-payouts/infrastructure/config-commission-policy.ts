@@ -16,6 +16,7 @@ export class ConfigCommissionPolicy implements CommissionPolicy {
       currency: config.defaultCurrency,
       timeZone: config.timezone,
       exclusiveCustomer: settings.exclusiveCustomer ?? null,
+      rewardsAllowed: config.promotions?.gstRulingConfirmed === true,
       sellerDisputeLeadDays: settings.sellerDisputeLeadDays,
     };
   }

@@ -96,6 +96,13 @@ class LedgerEntryBody {
   })
   baseAmount!: string | null;
   @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Commission and refund-commission only: the part of the commission a reward took off, or a refund gave back to it, in minor units. The amount is already without it.',
+  })
+  rewardAmount!: string | null;
+  @ApiProperty({
     format: 'uuid',
     nullable: true,
     type: String,
@@ -158,6 +165,7 @@ export const ledgerBody = (view: LedgerView): LedgerBody => ({
     amount: entry.amount.toString(),
     rateBps: entry.rateBps,
     baseAmount: entry.baseAmount === null ? null : entry.baseAmount.toString(),
+    rewardAmount: entry.rewardAmount === null ? null : entry.rewardAmount.toString(),
     sourceId: entry.sourceId,
     occurredAt: entry.occurredAt.toString(),
     recordedAt: entry.recordedAt.toString(),

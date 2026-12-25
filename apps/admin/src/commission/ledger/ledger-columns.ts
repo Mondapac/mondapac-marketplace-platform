@@ -11,6 +11,7 @@ export const OPTIONAL_COLUMNS = [
   'order-line',
   'rate',
   'base',
+  'reward',
   'source',
   'entry',
 ] as const;
@@ -26,7 +27,7 @@ export const cleanColumns = (saved: readonly unknown[] | undefined): readonly Op
   cleanColumnIds(saved, OPTIONAL_COLUMNS, DEFAULT_COLUMNS);
 
 /** The optional columns of the API's export; the file always has the seller order. */
-type ExportColumn = 'occurred' | 'order-line' | 'rate' | 'base' | 'source' | 'entry-id';
+type ExportColumn = 'occurred' | 'order-line' | 'rate' | 'base' | 'reward' | 'source' | 'entry-id';
 
 const EXPORT_OF: Readonly<Record<OptionalColumn, ExportColumn | null>> = {
   occurred: 'occurred',
@@ -34,6 +35,7 @@ const EXPORT_OF: Readonly<Record<OptionalColumn, ExportColumn | null>> = {
   'order-line': 'order-line',
   rate: 'rate',
   base: 'base',
+  reward: 'reward',
   source: 'source',
   entry: 'entry-id',
 };

@@ -121,6 +121,17 @@ import { PAYOUT_TERMS_REPOSITORY } from './application/ports/payout-terms.reposi
 import { LEDGER_REPOSITORY } from './application/ports/ledger.repository';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { SELLER_RATE_REPOSITORY } from './application/ports/seller-rate.repository';
+import { GrantCommissionRewards } from './application/use-cases/grant-commission-rewards.use-case';
+import { CloseCommissionRewards } from './application/use-cases/close-commission-rewards.use-case';
+import { HoldCommissionRewards } from './application/use-cases/hold-commission-rewards.use-case';
+import { StaleRewardHolds } from './application/use-cases/stale-reward-holds.use-case';
+import { SettleRewardHolds } from './application/use-cases/settle-reward-holds.use-case';
+import { ReleaseCancelledRewards } from './application/use-cases/release-cancelled-rewards.use-case';
+import { COMMISSION_REWARD_REPOSITORY } from './application/ports/commission-reward.repository';
+import {
+  COMMISSION_PAYOUTS_REWARDS_FACADE,
+  type CommissionPayoutsRewardsFacade,
+} from './contracts/commission-payouts-rewards.facade';
 import { ClearCommissionRate } from './application/use-cases/clear-commission-rate.use-case';
 import { ClearSellerPayoutTerms } from './application/use-cases/clear-seller-payout-terms.use-case';
 import { CommissionRates } from './application/use-cases/commission-rates.use-case';
@@ -183,6 +194,7 @@ const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = 
   ['unitOfWork', UNIT_OF_WORK],
   ['rates', SELLER_RATE_REPOSITORY],
   ['ledger', LEDGER_REPOSITORY],
+  ['rewards', COMMISSION_REWARD_REPOSITORY],
   ['policy', COMMISSION_POLICY],
   ['termsOverrides', PAYOUT_TERMS_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
@@ -569,6 +581,29 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       }),
     },
     {
+      provide: COMMISSION_PAYOUTS_REWARDS_FACADE,
+      inject: [
+        GrantCommissionRewards,
+        CloseCommissionRewards,
+        HoldCommissionRewards,
+        StaleRewardHolds,
+        SettleRewardHolds,
+      ],
+      useFactory: (
+        grant: GrantCommissionRewards,
+        close: CloseCommissionRewards,
+        hold: HoldCommissionRewards,
+        stale: StaleRewardHolds,
+        settle: SettleRewardHolds,
+      ): CommissionPayoutsRewardsFacade => ({
+        grantCommissionRewards: (context, request) => grant.execute(context, request),
+        closeCommissionRewards: (context, request) => close.execute(context, request),
+        holdCommissionRewards: (context, request) => hold.execute(context, request),
+        staleRewardHolds: (context, query) => stale.execute(context, query),
+        settleRewardHolds: (context, request) => settle.execute(context, request),
+      }),
+    },
+    {
       provide: COMMISSION_PAYOUTS_REPORTING_FACADE,
       inject: [
         LedgerReportEntriesQuery,
@@ -647,6 +682,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReleasePayoutHold,
       ViewOwnLedger,
       ViewOwnExclusiveCommission,
+      GrantCommissionRewards,
+      CloseCommissionRewards,
+      HoldCommissionRewards,
+      StaleRewardHolds,
+      SettleRewardHolds,
+      ReleaseCancelledRewards,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[SyncDispute, ViewDispute, DecideDispute, ListOwnDisputes, SellerLostDisputes].map((type) =>
       disputeUseCaseProvider(type as DisputeUseCaseClass<unknown>),
@@ -734,9 +775,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   exports: [
     COMMISSION_PAYOUTS_FACADE,
     COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+    COMMISSION_PAYOUTS_REWARDS_FACADE,
     COMMISSION_PAYOUTS_REPORTING_FACADE,
     COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
     SyncDispute,
+    ReleaseCancelledRewards,
     DISPUTE_SOURCE,
     ORDER_PAYMENT_LOOKUP,
     ApplyTransferChange,

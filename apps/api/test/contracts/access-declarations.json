@@ -268,11 +268,7 @@
   { "name": "catalog.sweep-orphan-image-files", "rule": "system" },
   { "name": "catalog.sweep-orphan-images", "rule": "system" },
   { "name": "catalog.upgrade-core-groups", "rule": "system" },
-  {
-    "name": "catalog.view-photo-cutout",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "catalog.view-photo-cutout", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "catalog.warn-offer-owners-of-expiry", "rule": "system" },
   { "name": "certification.assert-categories-retirable", "rule": "anonymous" },
   { "name": "certification.assert-categories-retirable-system", "rule": "system" },
@@ -361,6 +357,7 @@
   { "name": "certification.send-issuer-request-mail", "rule": "system" },
   { "name": "certification.sweep-orphan-document-files", "rule": "system" },
   { "name": "commission-payouts.apply-transfer-change", "rule": "system" },
+  { "name": "commission-payouts.close-commission-rewards", "rule": "system" },
   {
     "name": "commission-payouts.commission-rates",
     "rule": "own-resources",
@@ -381,6 +378,12 @@
     "name": "commission-payouts.export-own-payouts",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
+  },
+  { "name": "commission-payouts.grant-commission-rewards", "rule": "system" },
+  {
+    "name": "commission-payouts.hold-commission-rewards",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
   },
   { "name": "commission-payouts.ledger-entries-recorded", "rule": "system" },
   { "name": "commission-payouts.ledger-net-revenue-entries", "rule": "system" },
@@ -413,10 +416,13 @@
   { "name": "commission-payouts.record-seller-cashback-return", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-delivered", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-paid", "rule": "system" },
+  { "name": "commission-payouts.release-cancelled-rewards", "rule": "system" },
   { "name": "commission-payouts.released-sales", "rule": "system" },
   { "name": "commission-payouts.run-payouts", "rule": "system" },
   { "name": "commission-payouts.seller-lost-disputes", "rule": "system" },
   { "name": "commission-payouts.seller-order-payout-anchor", "rule": "system" },
+  { "name": "commission-payouts.settle-reward-holds", "rule": "system" },
+  { "name": "commission-payouts.stale-reward-holds", "rule": "system" },
   { "name": "commission-payouts.sync-dispute", "rule": "system" },
   {
     "name": "commission-payouts.view-next-payout",
@@ -532,11 +538,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
-  {
-    "name": "dashboard.view-admin-kpis",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "dashboard.view-admin-kpis", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "dashboard.view-admin-work-queue",
     "rule": "own-resources",
@@ -999,11 +1001,7 @@
   { "name": "memberships.run-plan-schedules", "rule": "system" },
   { "name": "memberships.seed-buyer-club", "rule": "system" },
   { "name": "memberships.seed-seller-plans", "rule": "system" },
-  {
-    "name": "memberships.view-own-club",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "memberships.view-own-club", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "notifications.count-own-unread-notices",
     "rule": "own-resources",
@@ -1250,11 +1248,7 @@
   { "name": "promotions.referral-credits", "rule": "system" },
   { "name": "promotions.referral-credits-given", "rule": "system" },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
-  {
-    "name": "promotions.save-code",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "promotions.save-code", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
   { "name": "promotions.view-automatic-discount", "rule": "anonymous" },
@@ -1300,16 +1294,8 @@
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
-  {
-    "name": "reviews.add-review-photo",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
-  {
-    "name": "reviews.cast-helpful-vote",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "reviews.add-review-photo", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "reviews.cast-helpful-vote", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "reviews.count-seller-reviews", "rule": "system" },
   {
     "name": "reviews.delete-product-review",
@@ -1382,11 +1368,7 @@
   { "name": "search.list-recently-viewed-guest", "rule": "anonymous" },
   { "name": "search.list-showcases", "rule": "anonymous" },
   { "name": "search.list-specials", "rule": "anonymous" },
-  {
-    "name": "search.my-store-directory",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "search.my-store-directory", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "search.purge-zero-result-queries", "rule": "system" },
   { "name": "search.rebuild-offer-index", "rule": "system" },
   { "name": "search.reindex-offer-attributes", "rule": "system" },
@@ -1480,11 +1462,7 @@
   { "name": "sellers.offer-review-flags-system", "rule": "system" },
   { "name": "sellers.operating-zones", "rule": "anonymous" },
   { "name": "sellers.operating-zones-system", "rule": "system" },
-  {
-    "name": "sellers.order-alerts-read",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "sellers.order-alerts-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.own-zone-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "sellers.phone-notifications-on",
@@ -1551,11 +1529,7 @@
   { "name": "sellers.store-openings", "rule": "anonymous" },
   { "name": "sellers.store-schedules", "rule": "anonymous" },
   { "name": "sellers.store-schedules-system", "rule": "system" },
-  {
-    "name": "sellers.store-status-read",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "sellers.store-status-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
   {
     "name": "settings.read-admin-alerts",
@@ -1625,11 +1599,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "shipping.poll-fleet-status", "rule": "system" },
-  {
-    "name": "shipping.price-delivery",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "shipping.price-delivery", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "shipping.quote-deliveries", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "shipping.receive-carrier-webhook", "rule": "anonymous" },
   { "name": "shipping.receive-fake-test-webhook", "rule": "anonymous" },

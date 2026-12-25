@@ -263,3 +263,28 @@ Only seller orders whose hold time is over and that no hold covers count; one a 
 left out, also when a later decision gave it back. A refund the platform paid for has no ledger row,
 so its sale still counts. `waiting` says that something delivered in that time may still be added. Delivery fees and
 commission are never part of it.
+
+## Commission rewards (marketing plan PR 3.6, ADR-0067, 2026-12-25)
+
+A shop that brought another shop, or was brought, pays less commission: a lower rate for some months
+(with or without a limit), or an amount off. `domain/commission-reward.ts` has the one rule, used by the
+quote and by the hold. Nothing grants a reward yet; marketing's second pull request of 3.6 does.
+
+- `COMMISSION_PAYOUTS_REWARDS_FACADE`, no route: `grantCommissionRewards` and `closeCommissionRewards` (rule
+  `system`, audited), `holdCommissionRewards` (the signed-in customer at checkout only, never acting-as),
+  `staleRewardHolds` and `settleRewardHolds` (rule `system`, ordering's sweep).
+- `commissionRates` answers what a shop may use now (`rewards`). It is for checkout's sums, never for the
+  buyer.
+- **The tax key.** `promotions.gstRulingConfirmed` of the Market: false or missing means nothing is given,
+  quoted or held. It is not asked when a held reward is used, released or returned, nor to close a source.
+- **Paid.** The hold becomes `USED` in the ledger's own unit. If the line's commission is less than what was
+  held, the rest goes back, so a reward never stops a seller order from reaching the ledger.
+- **Cancelled.** `ordering.order-cancelled.v1` gives the hold back once; ordering's 15-minute sweep is the
+  net, also for a hold that came after the ledger.
+- **Refunded.** A refund the seller bears returns the same cumulative share as the ledger's rows, the last
+  used reward first. A platform refund and a lost dispute return nothing.
+- **The lower rates of one shop follow each other.** A second one starts when the first ends, by date, also
+  when the first ran out of its limit earlier. Two grants from different sources at the same moment: the
+  database refuses one, which is tried again in a new unit and starts after the other.
+- The seller ledger answers and exports `rewardAmount` ("Reward"); the admin ledger list has it as an
+  optional column.

@@ -732,6 +732,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['rate_bps', 'updated_at', 'updated_by'],
     },
     'commission_payouts.ledger_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
+    // moves with the movements, which are insert-only; a source closes and a hold settles once.
+    'commission_payouts.commission_reward_sources': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['close_reason', 'closed_at', 'version'],
+    },
+    'commission_payouts.commission_rewards': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancelled_at', 'taken_minor'],
+    },
+    'commission_payouts.commission_reward_holds': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['settled_at', 'status', 'version'],
+    },
+    'commission_payouts.commission_reward_entries': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Package 6b: the inbox is appended to; a seller's payout terms override is set, changed and
     // removed (back to the Market's terms); an eligibility anchor is written once (a trigger
     // refuses UPDATE and DELETE); a payout hold is inserted and released (a trigger allows only the

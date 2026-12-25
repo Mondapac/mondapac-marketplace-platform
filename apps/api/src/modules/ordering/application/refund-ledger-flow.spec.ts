@@ -1,7 +1,7 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
-import { FakeCommission } from '../../../../test/support/ordering-fakes';
+import { FakeCommission, FakeCommissionRewards } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import type { Refund } from '../domain/refund';
 import type { OrderingDependencies } from './checkout-flow';
@@ -74,6 +74,7 @@ describe.each([['AU'], ['ZZ']] as const)('the refund ledger step in market %s', 
       unitOfWork: new FakeUnitOfWork(),
       refunds,
       commission,
+      commissionRewards: new FakeCommissionRewards(),
       clock: new FixedClock(T0),
       ids: { next: () => id<'LedgerMark'>(0x51) },
       outbox: {
