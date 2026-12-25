@@ -25,7 +25,9 @@ export function loadDotEnv() {
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const found = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
-    if (found && !(found[1] in process.env)) process.env[found[1]] = found[2];
+    if (found && !(found[1] in process.env))
+      // Quotes around a value are not part of it, as for the API's own reader of this file.
+      process.env[found[1]] = found[2].replace(/^(["'])(.*)\1$/, '$2');
   }
 }
 
