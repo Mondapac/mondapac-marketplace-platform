@@ -7,8 +7,8 @@
  * cart rate counters, lock-stock-items, 17 to 19 Nov 2026). A line from here names the test
  * and tells the two causes apart: high CPU means this process ran synchronous work; low CPU
  * means it was not scheduled (a busy runner) or waited on something outside JavaScript.
- * 55P03 without a line from here points at the database: a commit that waits
- * for a slow disk keeps its locks (25 Dec 2026; commitWithoutDiskWait in global-setup.ts).
+ * 55P03 without a line from here: look for a real lock holder first. Two cases of 25 Dec 2026 fit
+ * a commit held by a slow disk, which commitWithoutDiskWait (global-setup.ts) has since removed.
  *
  * Quiet unless a pause reaches REPORT_MS; it never fails a test.
  */

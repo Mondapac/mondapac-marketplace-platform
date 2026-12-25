@@ -107,13 +107,15 @@ export default async function globalSetup(): Promise<void> {
 }
 
 /**
- * Every commit in the test databases returns without waiting for the disk. A race test has units
- * that wait for a row another unit holds until its commit ends, under the role's 3 s lock_timeout.
- * On a CI runner one flush of the disk can take longer (5.0 s in a checkpoint of 25 Dec 2026), and
- * the whole cluster shares one WAL: then every commit stops, and waiters of unrelated spec files
- * end with 55P03 together (two files within 85 ms, two minutes after that checkpoint). Locks, isolation and visibility are the same as with the default; only a
- * crash of the server could lose the last commits, and no test crashes it. A database's settings
- * are not copied from its template, so each copy sets it too.
+ * An ordinary commit in the databases of this run returns without waiting for the disk. A race test
+ * has units that wait for a row another unit holds until its commit ends, under the role's 3 s
+ * lock_timeout. The whole cluster shares one WAL, so when a flush takes longer than that, waiters of
+ * unrelated spec files end with 55P03 together. That is the likely cause of two such failures within
+ * 85 ms on CI (25 Dec 2026): no worker had paused, and a held flush gives the same errors.
+ *
+ * Locks, isolation and visibility are the same as with the default; only a crash of the server
+ * could lose the last commits, and no test crashes it. A database's settings are not copied from
+ * its template, so each copy sets it too. A database a spec creates itself keeps the default.
  */
 async function commitWithoutDiskWait(admin: Client, name: string): Promise<void> {
   await admin.query(`ALTER DATABASE "${name}" SET synchronous_commit = off`);
