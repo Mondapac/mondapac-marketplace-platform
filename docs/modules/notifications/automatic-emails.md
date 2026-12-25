@@ -17,8 +17,20 @@ mail, or a mail without the promise.
 
 - Market config `notifications.automaticMails`: `mode` (`off` for AU, `test` only for `testAccountIds`,
   `live`), the two pages the mails link to and `holdOutBps`. Without the section there is no mail.
-- A switch for each message, in `notifications.automatic_mail_switches`; no row is off. The admin page
-  comes in a later part.
+- A switch for each message, in `notifications.automatic_mail_switches`; no row is off.
+
+## For admins
+
+Marketing › Automatic emails (`/automatic-emails` in the admin panel): each message with its switch, who
+changed it last and what became of its mails in the last 30 days. Numbers only, never an account.
+
+- `GET notifications/admin/automatic-emails`, key `notifications.automatic-mail.view`.
+- `PUT notifications/admin/automatic-emails/<message>` with `isOn` and `expectedVersion`, key
+  `notifications.automatic-mail.manage`. Both keys are protected. On spends the two-step code
+  `notifications.automatic-mail.switch-on`, bound to `<message>:<version>`; off needs none. A change is
+  audited (`notifications.automatic-mail.switched`) in the same unit.
+- The switches can be set while the Market's `mode` is `off`; nothing is sent then. So look at them
+  before `mode` becomes `live`.
 
 ## The job
 
@@ -66,4 +78,5 @@ Migration `20261225182100_notifications_automatic_mails`. The log holds counts a
 - No email to a customer who asked for deletion (`FE-20261225-marketing-mail-pending-deletion`).
 - Decide how the held-out customers are compared: rows are deleted after 30 days
   (`FE-20261225-automatic-mail-hold-out-report`).
+- Deploy the API before the admin panel; roll the panel back first.
 - Rollback: `mode: off`, the code, then the migration.

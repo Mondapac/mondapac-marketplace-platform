@@ -327,6 +327,15 @@ export const adminNav: NavConfig = {
       anyOf: ['marketing.campaign.view'],
     },
     {
+      // Marketing plan PR 5.4: the emails to customers that go out by themselves.
+      id: 'automatic-emails',
+      icon: 'tag',
+      labelKey: 'nav.automatic-emails',
+      href: '/automatic-emails',
+      group: 'marketing',
+      anyOf: ['notifications.automatic-mail.view'],
+    },
+    {
       id: 'payouts',
       icon: 'receipt',
       labelKey: 'nav.payouts',
