@@ -94,7 +94,7 @@
     "apologyCoupons": { "perOrderMinor": 1500, "monthlyPerStaffMinor": 5000 },
     "giftCoupons": { "perCustomerMonthlyMinor": 3000 }
   },
-  "loyalty": { "enabled": true },
+  "loyalty": { "enabled": true, "maxRewardMinor": 2000, "maxReturnBps": 1000 },
   "marketing": {
     "budgetStepUpMinor": 300000,
     "campaignLinks": { "enabled": true },

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-notice-late-alert",
+  "area": "users",
+  "title": "Alert when the notices of a points change are not all sent",
+  "desc": "Tell the admins when a change that takes something away starts soon and some members were not told yet, and offer to cancel it.",
+  "src": "marketing PR 6.2",
+  "date": "2026-12-25",
+  "trig": "before the first change that takes something away",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -2522,9 +2522,18 @@ const marketSchema = z
     /**
      * The points program (marketing plan section 10), owned by `loyalty`. `enabled` (PR 6.1): a paid
      * order earns points; off (false or absent) it earns none, also not later. It needs
-     * `promotions.gstRulingConfirmed` as well. The program's name is never here: an admin sets it.
+     * `promotions.gstRulingConfirmed` as well. Rates, rewards and the program's name are never here: an
+     * admin sets them (PR 6.2), within `maxRewardMinor`, the most money one reward gives (AU A$20),
+     * and `maxReturnBps`, the most of a purchase the points give back (AU 10%). Without this section
+     * the admin side is unavailable.
      */
-    loyalty: z.strictObject({ enabled: z.boolean() }).optional(),
+    loyalty: z
+      .strictObject({
+        enabled: z.boolean(),
+        maxRewardMinor: z.number().int().positive().max(100_000_000),
+        maxReturnBps: z.number().int().min(1).max(5000),
+      })
+      .optional(),
     /**
      * Marketing campaigns (marketing plan PR 4.1), owned by `marketing`; without this section
      * campaigns are unavailable (fail closed). `budgetStepUpMinor`: planning a campaign with a

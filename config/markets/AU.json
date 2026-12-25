@@ -180,7 +180,7 @@
       "monthlyBudgetMinor": 100000
     }
   },
-  "loyalty": { "enabled": false },
+  "loyalty": { "enabled": false, "maxRewardMinor": 2000, "maxReturnBps": 1000 },
   "marketing": {
     "budgetStepUpMinor": 200000,
     "campaignEmails": {

@@ -53,7 +53,8 @@ const SNAPSHOT = path.join(__dirname, 'audit-action-catalogue.snapshot.json');
  * the review requests and the review policy, Admin Inbox › System requests; lists: the sharing,
  * changing and deleting of a saved filter shared with everyone, super list B0-1b; reporting: the
  * daily exports of the dashboards, dashboards v2 PR 5; marketing: the campaign changes and the
- * confirmed occasion dates, marketing plan PR 4.1).
+ * confirmed occasion dates, marketing plan PR 4.1; loyalty: the published points program and its
+ * name, marketing plan PR 6.2).
  */
 const AUDITING_MODULES = [
   'AgentsModule',
@@ -66,6 +67,7 @@ const AUDITING_MODULES = [
   'IdentityModule',
   'LanguagesModule',
   'ListsModule',
+  'LoyaltyModule',
   'MarketingModule',
   'MembershipsModule',
   'NotificationsModule',
@@ -597,6 +599,7 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       ['IdentityModule', 'identity'],
       ['LanguagesModule', 'languages'],
       ['ListsModule', 'lists'],
+      ['LoyaltyModule', 'loyalty'],
       ['MarketingModule', 'marketing'],
       ['MembershipsModule', 'memberships'],
       ['NotificationsModule', 'notifications'],
@@ -655,6 +658,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       ['LanguagesModule', 'writer'],
       ['ListsModule', 'actions'],
       ['ListsModule', 'writer'],
+      ['LoyaltyModule', 'actions'],
+      ['LoyaltyModule', 'writer'],
       ['MarketingModule', 'actions'],
       ['MarketingModule', 'writer'],
       ['MembershipsModule', 'actions'],
@@ -788,6 +793,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       `${path.join('modules', 'languages', 'languages.module.ts')}: registerAuditActions('languages')`,
       `${path.join('modules', 'lists', 'lists.module.ts')}: auditWriterFor('lists')`,
       `${path.join('modules', 'lists', 'lists.module.ts')}: registerAuditActions('lists')`,
+      `${path.join('modules', 'loyalty', 'loyalty.module.ts')}: auditWriterFor('loyalty')`,
+      `${path.join('modules', 'loyalty', 'loyalty.module.ts')}: registerAuditActions('loyalty')`,
       `${path.join('modules', 'marketing', 'marketing.module.ts')}: auditWriterFor('marketing')`,
       `${path.join('modules', 'marketing', 'marketing.module.ts')}: registerAuditActions('marketing')`,
       `${path.join('modules', 'memberships', 'memberships.module.ts')}: auditWriterFor('memberships')`,
