@@ -126,17 +126,17 @@ Brands v2. 13 PRs; the last code reached main on 24 Dec 2026 (`b1b91763`). The A
 `docs/design/domain/catalog.md` («Admin Brands upgrade, PR …»); the sections below hold what the code
 does not say by itself.
 
-| Subject                                                       | PRs                                   | Where                                                                                  |
-| ------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
-| Brand page with tabs, list logos and quick chips              | 1.1 (#2175)                           | «admin brand page and list» below                                                      |
-| Merge records, impact, 30-day Undo, held seller notice        | 2.1 (#2184), 2.5 (#2201)              | domain doc; «merge preview, Undo…» below                                               |
-| Sliders, showcases and mega menus follow a merge              | 2.2 (#2190)                           | domain doc; `docs/modules/storefront/storefront.md`, «Brand references follow a merge» |
-| Archive with products, Restore, orphan release                | 2.3 (#2204), 2.5 (#2201)              | domain doc; two sections below                                                         |
-| Address of a merged brand on the site                         | 2.4 (#2191)                           | «the address of a merged brand» below                                                  |
-| Description per language, search texts, focus point, one save | 3.1 (#2196), 3.2 (#2203), 3.3 (#2200) | domain doc; three sections below                                                       |
-| Similar brands of a proposal                                  | 4.1 (#2207), 4.2 (#2211)              | domain doc; two sections below                                                         |
-| Products by brand, or without one                             | 4.1 (#2207), 4.3 (#2213)              | domain doc; «products without a brand in the admin» below                              |
-| Merge of an archived brand, counts of spellings and proposals | #2225                                 | domain doc; «what the design left» below                                               |
+| Subject | PRs | Where |
+| --- | --- | --- |
+| Brand page with tabs, list logos and quick chips | 1.1 (#2175) | «admin brand page and list» below |
+| Merge records, impact, 30-day Undo, held seller notice | 2.1 (#2184), 2.5 (#2201) | domain doc; «merge preview, Undo…» below |
+| Sliders, showcases and mega menus follow a merge | 2.2 (#2190) | domain doc; `docs/modules/storefront/storefront.md`, «Brand references follow a merge» |
+| Archive with products, Restore, orphan release | 2.3 (#2204), 2.5 (#2201) | domain doc; two sections below |
+| Address of a merged brand on the site | 2.4 (#2191) | «the address of a merged brand» below |
+| Description per language, search texts, focus point, one save | 3.1 (#2196), 3.2 (#2203), 3.3 (#2200) | domain doc; three sections below |
+| Similar brands of a proposal | 4.1 (#2207), 4.2 (#2211) | domain doc; two sections below |
+| Products by brand, or without one | 4.1 (#2207), 4.3 (#2213) | domain doc; «products without a brand in the admin» below |
+| Merge of an archived brand, counts of spellings and proposals | #2225 | domain doc; «what the design left» below |
 
 Owner decisions (23 Dec 2026): the admin chooses what happens to the products of an archived brand;
 the brand name stays one text and only the short description is per language; the languages come from
@@ -347,7 +347,7 @@ this PR is admin only, no API change.
   holds at a time, as the API asks. A session without `catalog.brand.read` gets the fixed choices
   only.
 - Unlinked names has View products in the row menu: `/catalog/products?brandTextKey=<nameKey>&
-brandName=<name>`, opened on the All tab. Its total can be higher than the row's Products count,
+  brandName=<name>`, opened on the All tab. Its total can be higher than the row's Products count,
   which counts published products only. A saved filter keeps the key, not the name, so its chip
   shows the key (`FE-20261224-products-saved-unlinked-name-label`); a saved brand's name is looked up.
 - The bulk selector and the export now carry every filter of the list (`definedFilters`). Before,
@@ -594,13 +594,13 @@ reasons that send the Offer to the queue, empty meaning publish at once.
 
 | Reason code          | Rule       | Source today                                                                                                              |
 | -------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `emergency-stop`     | R0         | the Market switch `offer-review-emergency-stop` (slice 2b), the seller's stop and the category stop (slice 4)             |
+| `emergency-stop`     | R0         | the Market switch `offer-review-emergency-stop` (slice 2b), the seller's stop and the category stop (slice 4) |
 | `probation`          | R1         | the seller's standing (slice 4): fewer approved products than N in the current epoch, and not Trusted                     |
 | `certificate-badge`  | R2         | kept and requested badge types, while `catalog.offer-review.certificate-badges` is `review`                               |
 | `handling`           | R3         | handling other than `SEALED_ORIGINAL`                                                                                     |
 | `contact-text`       | R5         | a link, domain, e-mail, phone number (dates excluded), `@handle` or a messaging app name in any locale of the description |
 | `full-review`        | R6         | the seller's full-review flag (sellers, SEL-25; slice 4)                                                                  |
-| `sensitive-category` | R7         | "always review" on a category of the product or an ancestor (slice 4)                                                     |
+| `sensitive-category` | R7         | "always review" on a category of the product or an ancestor (slice 4)                                                    |
 | `review-all`         | mode `all` | the Market's mode is `all` and no other reason applies                                                                    |
 
 Mode `off` publishes everything except during an emergency stop. The settings are read through
@@ -687,7 +687,7 @@ settings (mode `all`).
   step-up `sellers.offer-review-trust.change`), full review (`sellers.offer-review-full.manage`,
   no step-up, no default role) and the seller stop (`sellers.offer-review-stop.manage`, protected,
   step-up `sellers.offer-review-stop.change`). Routes `GET` and `PUT
-sellers/admin/:sellerId/offer-review[/trusted|/full-review|/stop]`; catalog reads them through
+  sellers/admin/:sellerId/offer-review[/trusted|/full-review|/stop]`; catalog reads them through
   `SellersFacade.offerReviewFlagsOf`.
 - **Category flags** (`category_offer_review_flags`, `category_offer_review_changes`): "always
   review" (R7, `catalog.category-review.manage`, step-up `catalog.category-review.change`) and the
@@ -695,7 +695,7 @@ sellers/admin/:sellerId/offer-review[/trusted|/full-review|/stop]`; catalog read
   `catalog.offer-review-stop.change`), both inherited by sub-categories through the live category
   paths. Routes `PUT catalog/admin/categories/:categoryId/offer-review[-stop]`,
   `GET catalog/admin/offer-review/category-flags` and `GET
-catalog/admin/sellers/:sellerId/review-standing`.
+  catalog/admin/sellers/:sellerId/review-standing`.
 - Every change takes `{ on, reason, expectedVersion }` (reason 1 to 500 characters, kept in the
   change log, never logged or audited; a stale version is 409 `conflict.stale`), is refused in an
   acting-as session, and spends the step-up proof in its own unit only when it changes something.
@@ -734,7 +734,7 @@ catalog/admin/sellers/:sellerId/review-standing`.
   `storeName` and the caller's `actions`. Export at `offer-changes/export` (CSV, XLSX; codes and
   labels only, never the proposed description); one change by id at `offer-changes/:changeId`.
   No new index: the filters run on the few pending rows the `(market_id, status, submitted_at,
-id)` index picks.
+  id)` index picks.
 - **First publications**: review queue Offer rows carry `reasons` (the latest first-publication
   referral) and `tagTypes` (open tags), for the chips and the bulk check.
 - **Bulk approval of Offers** (Hadi's decision 3) is enforced in `review-queue.bulk-decide`: only
@@ -887,7 +887,7 @@ Built from `/mnt/project-files/handoffs/offer-approval-7b-preview-handoff.md` (d
 - **Route.** `POST catalog/seller/offers/:id/submit-preview` (`catalog.own-offer-submit-preview`,
   key `catalog.own-product.edit`, seller population, a seller who may sell). The same optional
   closed body as submit (`requestedTags`). No-store. Answer `{ outcome: 'publish' | 'review',
-reasons }`, reasons empty for `publish`.
+  reasons }`, reasons empty for `publish`.
 - **Same rules, one function.** Submit and preview both judge through
   `application/first-publication-review.ts` (`judgeFirstPublication`): the same settings and facts
   readers, the same safe-settings rule for degraded facts, then `offerReviewReasons`. The guards are
@@ -973,7 +973,6 @@ revision-history-*`): compare any two revisions, restore for attributes and cate
 type history, a "who" filter on the Changes view.
 
 ### Attribute History tab (revision history design, phase 1, UI)
-
 - The History tab of an attribute (`apps/admin/src/attributes/attribute-revisions.tsx`) replaces the old 100-line list. It reads the four routes above through the admin BFF (`attributes/:id/revisions`, `/changes`, `/changes/export`).
 - The BFF relay cannot pass a numeric path segment, so the per-revision changes of a card are read with `changes?revision=&group=`; the `revisions/:revisionNo/changes` route stays for other callers.
 - Shared pieces for the next phases live in `packages/ui/src/revision-history` (RevisionCard, ChangeGroup, RevisionTimeline, changesColumns). A page maps its API onto them and brings its own wording.
@@ -1113,6 +1112,7 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   at the Offer's next version, so search re-indexes it: the shop-level "may contain" follows the
   handling. A draft, or a save with the same handling, raises nothing.
 
+
 ## Last verified date of food facts (diet and allergen plan, DA2 part 4, 2026-12-20)
 
 - **Record.** `catalog.product_food_verifications` (migration 20261220060000), one row per product:
@@ -1229,8 +1229,8 @@ marked "Read from label" and it is kept only when the seller saves the form.
   off, `ai-capability-catalog-label-read` is on, and the gateway answers on for the seller.
 - `POST catalog/seller/food-facts/label-read` `{data}` (base64 JPEG, PNG or WebP, at most 4 MiB,
   at least 400 px; photo body parser, seller cookie and CSRF only): `{contains, mayContain,
-ingredients, basis, nutrition: {energy, protein, fatTotal, fatSaturated, carbohydrate, sugars,
-sodium}, servingSize, promptVersion}`. Codes are the Market's `food-contains` options in their
+  ingredients, basis, nutrition: {energy, protein, fatTotal, fatSaturated, carbohydrate, sugars,
+  sodium}, servingSize, promptVersion}`. Codes are the Market's `food-contains` options in their
   order; an allergen is never in both lists; every nutrient is null without a basis. No diet and
   no "statement complete" is ever read.
 - Refusals: `food-label.read-off` 409 (enter by hand), `food-label.paused` 409 (spend cap),

@@ -71,7 +71,7 @@ while the assistant is off.
   (`{ "open": true | false }`; closed for AU) is whether seller sign-up starts open (seller sign-up
   journey PR 0.4), in force until an admin first changes the switch in Settings, Seller sign-up; from then
   on the stored switch wins. Only `open: true` opens it, so a Market without it starts closed and `POST
-identity/seller/sign-up` answers `seller-sign-up.closed` (403). It stops new accounts only:
+  identity/seller/sign-up` answers `seller-sign-up.closed` (403). It stops new accounts only:
   sign-in, email confirmation and an admin's "Add seller" invitation work either way.
   `scripts/dev-panels-market.mjs` opens it in the local copy. Slice 4
   adds `links.lifetimeMinutes.reset-password` (required, and exactly 60 in every Market: SEL-05

@@ -304,9 +304,9 @@ describe.each(TEST_MARKETS)('product drafts before approval in market %s (databa
           await sellUnits.save(
             market,
             {
-              id: product.offerId as Id<'Offer'>,
+              id: product.offerId,
               sellerId: seller,
-              productId: product.productId as Id<'Product'>,
+              productId: product.productId,
             },
             [
               {
