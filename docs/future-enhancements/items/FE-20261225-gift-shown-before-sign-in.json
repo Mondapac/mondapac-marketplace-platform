@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gift-shown-before-sign-in",
+  "area": "admin",
+  "title": "Show gifts on store pages and to guests",
+  "desc": "The offers of a store and the guest's cart do not name a gift with purchase; only a signed-in buyer's cart says what is missing for it. Add it to the store offers and the guest cart.",
+  "src": "marketing plan PR 2.3",
+  "date": "2026-12-25",
+  "trig": "after the first gifts run",
+  "prio": "پایین",
+  "status": "موکول"
+}

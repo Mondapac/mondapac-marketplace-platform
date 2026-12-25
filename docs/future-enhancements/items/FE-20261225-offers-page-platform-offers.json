@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-offers-page-platform-offers",
+  "area": "storefront",
+  "title": "Show the platform's own offers on the Offers page",
+  "desc": "The Offers page shows products that cost less and the stores' own offers. Automatic discounts paid by the platform (for example on every order) are not listed: they stay blocked until the Market's GST ruling is confirmed, and the popups and sliders tell them today.",
+  "src": "docs/modules/search/search.md (Offers page)",
+  "date": "2026-12-25",
+  "trig": "When the GST ruling of the Market is confirmed",
+  "prio": "متوسط",
+  "status": "موکول"
+}

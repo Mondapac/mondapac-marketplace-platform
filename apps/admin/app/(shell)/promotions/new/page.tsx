@@ -68,6 +68,9 @@ export default async function NewPromotionPage({
   if (saved !== null && !canDuplicate(saved)) {
     return shell(<p className="text-fg-muted">{t('promotions.form.cannot-duplicate')}</p>);
   }
+  if ((saved?.type ?? type) === 'GIFT_WITH_PURCHASE' && !options.body.gifts) {
+    return shell(<p className="text-fg-muted">{t('promotions.form.gift.off')}</p>);
+  }
   const initial =
     saved !== null
       ? duplicateOf(saved, options.body, now, t('promotions.form.copy-name', { name: saved.name }))

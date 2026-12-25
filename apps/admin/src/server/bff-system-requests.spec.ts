@@ -51,6 +51,8 @@ describe('relay of the System requests routes', () => {
     ['PUT', 'system-requests/admin/review-policy/areas/money'],
     ['PUT', 'system-requests/admin/review-policy/areas/certification'],
     ['PUT', 'system-requests/admin/review-policy/review-due-days'],
+    ['GET', 'certification/admin/type-approval-rule'],
+    ['PUT', 'certification/admin/type-approval-rule'],
   ])('relays %s %s', async (method, path) => {
     const { response, upstream } = await send(method, path);
     expect(response.status).toBe(200);
@@ -66,6 +68,8 @@ describe('relay of the System requests routes', () => {
     ['PUT', 'system-requests/admin/review-policy/areas/review-policy'],
     ['PUT', 'system-requests/admin/review-policy/areas/unknown'],
     ['PUT', 'system-requests/admin/review-policy'],
+    ['POST', 'certification/admin/type-approval-rule'],
+    ['DELETE', 'certification/admin/type-approval-rule'],
     ['GET', 'system-requests/admin/requests/bulk-approve'],
   ])('refuses %s %s', async (method, path) => {
     const { response, upstream } = await send(method, path);

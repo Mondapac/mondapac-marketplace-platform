@@ -13,6 +13,7 @@ import {
 import { SELLERS_VIEW } from '../../../../src/promotions-settings/types.ts';
 import { PROMOTIONS_MANAGE } from '../../../../src/promotions/types.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
+import { panelConfig } from '../../../../src/server/config.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { localZone } from '../../../../src/shared/format.ts';
@@ -63,6 +64,7 @@ export default async function CampaignDetailPage({
           content: readableContent(permissionKeys),
         }}
         csrfToken={csrfToken}
+        siteOrigin={panelConfig().storefrontOrigin ?? null}
         zone={localZone(timezone, marketTimezone)}
       />
     </AdminShell>

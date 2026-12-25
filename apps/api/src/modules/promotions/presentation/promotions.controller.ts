@@ -176,6 +176,7 @@ const PROMOTION_FIELDS = [
   'tiers',
   'buyQty',
   'getQty',
+  'giftProductId',
   'groupQty',
   'groupPriceMinor',
   'bundleItems',

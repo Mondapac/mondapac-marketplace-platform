@@ -15,6 +15,7 @@ import {
   minutesBetween,
 } from './kpi-format.ts';
 import type { AdminKpis, KpiDelta, KpiResult, OrdersByStatusKpis } from './kpi-types.ts';
+import { NET, okSection } from './net-revenue.fixture.ts';
 
 // A failed phase 2 card offers "Try again" (router.refresh).
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -60,7 +61,6 @@ const finance = {
       netSalesWithTax: ok(),
       averageOrderWithTax: na(),
     },
-    net: null,
     series: [
       { day: '2026-11-21', gmvWithTax: '50000', gmvWithoutTax: '45000', refundedWithTax: '0' },
       { day: '2026-11-22', gmvWithTax: '73456', gmvWithoutTax: '67233', refundedWithTax: '5000' },
@@ -144,24 +144,6 @@ const orderStatus: { status: 'ok'; kpis: OrdersByStatusKpis } = {
     sameDayShare: { status: 'available', sameDay: 12, paid: 40, rateBp: 3000 },
   },
 };
-const readyNet = (total: object, rate: object = { status: 'complete', rateBp: 1320 }) => ({
-  readiness: { ready: true, reason: 'ready' as const },
-  current: {
-    currency: 'AUD',
-    commissionCharged: money('250000'),
-    commissionRefunded: money('0'),
-    components: {},
-    total,
-  },
-  previous: null,
-  takeRate: { current: rate, previous: null },
-  deltas: { total: ok() },
-});
-const withNet = (net: unknown) =>
-  ({
-    ...finance,
-    kpis: { ...finance.kpis, net },
-  }) as unknown as NonNullable<AdminKpis['finance']>;
 const answer = (parts: Partial<AdminKpis>): KpiResult => ({
   kind: 'ok',
   value: {
@@ -182,7 +164,8 @@ const answer = (parts: Partial<AdminKpis>): KpiResult => ({
   },
 });
 const FULL = answer({
-  finance: withNet(readyNet({ status: 'complete', amount: money('221180') })),
+  finance,
+  netRevenue: okSection(NET),
   operations,
   ordersByStatus: orderStatus,
   topSellers,
@@ -193,6 +176,8 @@ const ALL = [
   'commission-payouts.settlement.view',
   'sellers.seller.view',
   'catalog.product.view',
+  'reporting.delivery-report.view',
+  'promotions.promotion.manage',
 ];
 const page = (result: KpiResult | null, keys: readonly string[] = ALL) =>
   render(
@@ -215,8 +200,8 @@ describe('the admin KPI cards', () => {
     expect(within(highlighted[0] as HTMLElement).getByText('GMV (incl. GST)')).toBeTruthy();
     expect(screen.getByText('$1,234.56')).toBeTruthy();
     expect(screen.getByText(/\$1,122\.33 excl\. GST/)).toBeTruthy();
-    expect(within(card('Mondapac net revenue')).getByText('$2,211.80')).toBeTruthy();
-    expect(within(card('Mondapac net revenue')).getByText(/Take rate 13\.2%/)).toBeTruthy();
+    expect(within(card('Mondapac net revenue')).getByText('$11,240.00')).toBeTruthy();
+    expect(within(card('Mondapac net revenue')).getByText(/Take rate 9\.5%/)).toBeTruthy();
     expect(screen.getAllByText('+12.5%').length).toBeGreaterThan(0);
     // A change that is n/a never reads as zero.
     expect(within(card('Average order (incl. GST)')).getByText('n/a')).toBeTruthy();
@@ -310,66 +295,6 @@ describe('the admin KPI cards', () => {
       const gmv = card('GMV (incl. GST)');
       expect(within(gmv).getByText('n/a')).toBeTruthy();
       expect(within(gmv).queryByText('+12.5%')).toBeNull();
-    });
-  });
-
-  describe('net revenue', () => {
-    const net = (finance: unknown) => page(answer({ finance: finance as AdminKpis['finance'] }));
-
-    it('says when a week of matching ledger is not in yet, with no figure', () => {
-      net(
-        withNet({
-          ...readyNet({ status: 'complete', amount: money('1') }),
-          readiness: { ready: false, reason: 'days-not-matching' },
-          current: null,
-        }),
-      );
-      expect(
-        within(card('Mondapac net revenue')).getByText(/Shown after a week of matching ledger/),
-      ).toBeTruthy();
-      expect(card('Mondapac net revenue').textContent).not.toMatch(/\$/);
-    });
-
-    it('never shows a partial total as a number: it names what is missing', () => {
-      net(withNet(readyNet({ status: 'partial', missing: ['fleetFees', 'deliveryMargin'] })));
-      const text = card('Mondapac net revenue').textContent;
-      expect(text).toContain('fleet fees, delivery margin not recorded');
-      expect(text).not.toMatch(/\$\d/);
-    });
-
-    it('shows a failed net read as an error while GMV still shows', () => {
-      net(withNet(null));
-      expect(card('Mondapac net revenue').textContent).toContain('Net revenue could not be loaded');
-      expect(within(card('GMV (incl. GST)')).getByText('$1,234.56')).toBeTruthy();
-    });
-
-    it('labels a partial take rate with its basis and says when nothing sold', () => {
-      const partial = net(
-        withNet(
-          readyNet(
-            { status: 'complete', amount: money('1000') },
-            { status: 'partial', rateBp: 800, basis: ['commission'] },
-          ),
-        ),
-      );
-      expect(screen.getByText('Take rate 8%, from commission only')).toBeTruthy();
-      partial.unmount();
-      net(withNet(readyNet({ status: 'complete', amount: money('0') }, { status: 'no-sales' })));
-      expect(screen.getByText('Take rate: no sales in the period')).toBeTruthy();
-    });
-
-    it('formats in the currency of the Market (a second market fixture)', () => {
-      const jpy = { amountMinor: '480000', currency: 'JPY' };
-      const nz = withNet(readyNet({ status: 'complete', amount: jpy }));
-      page(
-        answer({
-          finance: {
-            ...nz,
-            kpis: { ...(nz as { kpis: object }).kpis, currency: 'JPY' },
-          } as AdminKpis['finance'],
-        }),
-      );
-      expect(within(card('Mondapac net revenue')).getByText(/480,000/)).toBeTruthy();
     });
   });
 

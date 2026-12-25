@@ -14,6 +14,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { DiscountPage } from './discount-page.tsx';
+import { NewDiscount } from './form/new-discount.tsx';
 import { DiscountsView } from './discounts-view.tsx';
 import {
   DISCOUNT_STATUSES,
@@ -254,6 +255,15 @@ describe('the Discounts list', () => {
     expect(links[0]?.getAttribute('href')).toBe('/discounts/new?type=SELLER_SALE');
     expect(screen.queryByText(/at least 80%/)).toBeNull();
   });
+
+  it('offers a gift with purchase only where the Market has them on', async () => {
+    call.mockResolvedValue(ok({ gifts: true }));
+    wrap(<NewDiscount />);
+    fireEvent.click(screen.getByRole('button', { name: 'New discount' }));
+    const link = await screen.findByRole('link', { name: /^Gift with purchase/ });
+    expect(link.getAttribute('href')).toBe('/discounts/new?type=GIFT_WITH_PURCHASE');
+    expect(call).toHaveBeenCalledWith('GET', 'promotions/seller/form-options');
+  });
 });
 
 const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
@@ -284,6 +294,7 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,

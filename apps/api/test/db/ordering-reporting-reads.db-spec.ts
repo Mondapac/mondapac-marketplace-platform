@@ -1,5 +1,5 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance } from '../support/ordering-policy';
+import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -66,6 +66,7 @@ import {
   FakeTaxCategories,
   FakeReferences,
   testReference,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { expectSystemOnly, nonSystemCallers } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -132,7 +133,12 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       refunds: new PrismaRefundRepository(db.service),
       gateway,
       wallet: new FakeOrderWallet(),
-      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      policy: new RefundsOn(
+        markets,
+        new FixedServiceAreaReader(testAreas),
+        testAcceptance,
+        testPickupDays(markets),
+      ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),
@@ -142,6 +148,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },
       audit,

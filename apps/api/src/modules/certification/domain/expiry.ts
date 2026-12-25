@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { TimeZoneId } from './claim-types';
 import { expiryBoundary, isUsableZone, type SellerCertificationStatus } from './validity';
+import { MAX_WARNING_THRESHOLD_DAYS } from './warning-days';
 
 // The decision of the expiry and warning job for one seller certificate (certification design
 // 3.1, 8.6; AC 8, AC 9; CERT-14, CERT-15). Pure: time and the seller's zones come in as
@@ -49,14 +50,22 @@ export interface ExpiryPolicy {
   readonly renewalSubmitByDays: number;
 }
 
-export const MAX_WARNING_THRESHOLD_DAYS = 366;
-
 /**
  * The selection window's margin (data design A9): the largest gap between the zone at approval
  * and any current zone (UTC-12 to UTC+14), so a record whose exact boundary in a current zone is
  * earlier than the stored one is still selected; the exact boundary is computed per record.
  */
 export const ZONE_MARGIN_HOURS = 26;
+
+/**
+ * The Market's policy with the reminder days of a certificate's own type revision, when it has
+ * any (build brief 1.1b): they replace the Market's thresholds, never add to them.
+ */
+export const policyWithReminders = (
+  market: ExpiryPolicy,
+  reminderDays: readonly number[],
+): ExpiryPolicy =>
+  reminderDays.length === 0 ? market : { ...market, warningThresholdsDays: reminderDays };
 
 /** A policy that cannot be used: the start-up stops. */
 export class ExpiryPolicyError extends Error {

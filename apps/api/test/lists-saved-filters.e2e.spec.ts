@@ -261,6 +261,19 @@ const PHASE4_LISTS = [
     },
   },
   {
+    listKey: 'admin.promotions.coupons',
+    viewKey: 'promotions.promotion.view',
+    shareKey: 'promotions.promotion.manage',
+    payload: {
+      v: 1,
+      view: 'used-up',
+      q: 'late',
+      filters: { kind: 'PERSONAL', source: 'APOLOGY' },
+      sort: 'uses',
+      direction: 'asc',
+    },
+  },
+  {
     listKey: 'admin.marketing.campaigns',
     viewKey: 'marketing.campaign.view',
     shareKey: 'marketing.campaign.manage',

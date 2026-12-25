@@ -53,6 +53,7 @@ export default async function globalTeardown(): Promise<void> {
     process.env.TEST_ABANDONED_CARTS_DATABASE_NAME,
     process.env.TEST_FEATURE_SET_CREATE_DATABASE_NAME,
     process.env.TEST_PRODUCT_PAIRS_DATABASE_NAME,
+    process.env.TEST_NET_REVENUE_SYNC_DATABASE_NAME,
     process.env.TEST_PROMOTIONS_CORE_DATABASE_NAME,
     process.env.TEST_PROMOTIONS_REDEMPTIONS_DATABASE_NAME,
     process.env.TEST_DATABASE_NAME,

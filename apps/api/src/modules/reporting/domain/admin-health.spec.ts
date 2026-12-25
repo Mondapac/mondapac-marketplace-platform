@@ -1,6 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { orderStatusOf, orderStatusOfDrifted, sameDayShareOf, takeRateOf } from './admin-health';
-import { EMPTY_LEDGER_SUMS, netRevenueOf, netRevenueTotalOf, type NetRevenue } from './ledger';
+import { orderStatusOf, orderStatusOfDrifted, sameDayShareOf } from './admin-health';
 import { windowOf, type DayRange } from './period';
 import type { MarketDay } from './facts';
 
@@ -169,46 +168,6 @@ describe('sameDayShareOf (seller orders paid in the period by a same-day method)
   it('refuses counts that cannot be one range', () => {
     expect(() => sameDayShareOf({ sameDay: 6, paid: 5, unknownMethod: 0 })).toThrow(RangeError);
     expect(() => sameDayShareOf({ sameDay: 1, paid: 5, unknownMethod: -1 })).toThrow(RangeError);
-  });
-});
-
-describe('takeRateOf (net revenue ÷ GMV without GST)', () => {
-  const sums = (commission: bigint, refunded: bigint) => ({
-    ...EMPTY_LEDGER_SUMS,
-    commission: { amount: commission, baseAmount: 0n },
-    'refund-commission': { amount: refunded, baseAmount: 0n },
-  });
-
-  it('is partial while a component is missing: from the available ones only, labelled', () => {
-    const net = netRevenueOf(sums(13_500n, 300n), 'AUD');
-    expect(takeRateOf(net, 100_000n)).toEqual({
-      status: 'partial',
-      rateBp: 1320,
-      basis: ['commission'],
-      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
-    });
-  });
-
-  it('is complete when net revenue is complete (every component signed)', () => {
-    const components: NetRevenue['components'] = {
-      commission: { status: 'available', amount: 1_000n },
-      deliveryMargin: { status: 'available', amount: 200n },
-      platformFundedDiscounts: { status: 'available', amount: 100n },
-      platformFundedCashback: { status: 'available', amount: 50n },
-      fleetFees: { status: 'available', amount: 50n },
-    };
-    const net: NetRevenue = {
-      currency: 'JPY',
-      commissionCharged: 1_000n,
-      commissionRefunded: 0n,
-      components,
-      total: netRevenueTotalOf(components),
-    };
-    expect(takeRateOf(net, 10_000n)).toEqual({ status: 'complete', rateBp: 1000 });
-  });
-
-  it('is no-sales with no GMV', () => {
-    expect(takeRateOf(netRevenueOf(sums(0n, 0n), 'AUD'), 0n)).toEqual({ status: 'no-sales' });
   });
 });
 

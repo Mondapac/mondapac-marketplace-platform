@@ -62,8 +62,8 @@ It follows the seller step-up (seller OTP policy, 2026-10-16) and reuses its par
 
 A proof covers an action for five minutes. Where the code must open one record at one version only
 (review condition R17 of the certificate structure: an admin activating a certificate type alone),
-the action declares `subjectBound: true`. No action does yet; the first comes with certificates PR
-0.1. Every other action behaves as before.
+the action declares `subjectBound: true`. The first is `certification.type.self-approve` (certificates
+PR 0.1). Every other action behaves as before.
 
 - **Subject.** An opaque string the caller chooses, `<record id>:<version>` by convention:
   lower-case letters, digits and `. _ : -`, at most 128 characters (`STEP_UP_SUBJECT`, and the same

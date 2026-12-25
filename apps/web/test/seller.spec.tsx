@@ -4,12 +4,15 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
+import { openingOf, openingsOf } from './fixtures/store-hours.ts';
+import { storeHoursAnswerOf } from '../src/store-hours/store-hours.ts';
 import { heat } from '../src/seller/rings.tsx';
 import { SellerPage } from '../src/seller/seller-page.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { SELLER_RATINGS_SHOWN } from '../src/storefront/features.ts';
 import { loadSeller } from '../src/storefront/source.ts';
-import type { CompleteSellerShop } from '../src/storefront/types.ts';
+import { storeOfferLinesOf } from '../src/storefront/store-offers.ts';
+import type { CompleteSellerShop, SellerShop } from '../src/storefront/types.ts';
 
 // The store read asks in the request's language.
 vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
@@ -238,6 +241,56 @@ describe('seller page tabs', () => {
     expect(screen.getByRole('tabpanel', { name: 'Products (6)' })).toBeTruthy();
   });
 
+  it('has an Offers tab only for a store with offers: its lines, then the products on offer', async () => {
+    const shop = await seller('kedron');
+    const line = storeOfferLinesOf({
+      timeZone: 'Etc/UTC',
+      storeOffers: [
+        {
+          store: 'kedron',
+          storeName: 'Kedron Halal Butchers',
+          kind: 'multi-buy',
+          reward: { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } },
+          cap: null,
+          minSpend: null,
+          buyQty: null,
+          getQty: null,
+          groupQty: 3,
+          maxShareBps: null,
+          limitedUnits: false,
+          usesPerCustomer: null,
+          timesPerOrder: 2,
+          combinable: true,
+          endsAt: null,
+          productCount: 0,
+          products: [],
+        },
+      ],
+    });
+    const items = shop.products.slice(0, 1).map((product) => ({ ...product, onSpecial: true }));
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider>
+          <SellerPage
+            shop={{ ...shop, offers: { lines: line, items, hasMore: true } }}
+            ratingsShown={false}
+          />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Offers' }));
+    const panel = within(screen.getByRole('tabpanel', { name: 'Offers' }));
+    expect(panel.getByRole('heading', { name: 'Any 3 for A$10' })).toBeTruthy();
+    expect(panel.getByText('Any product from this store')).toBeTruthy();
+    expect(panel.getByText('Up to 2 times per order')).toBeTruthy();
+    // On its own page the store is not named in each line.
+    expect(panel.queryByText('Store:', { exact: false })).toBeNull();
+    expect(panel.getAllByRole('article')).toHaveLength(1);
+    expect(
+      panel.getByRole('link', { name: 'See all offers of this store' }).getAttribute('href'),
+    ).toBe('/offers?store=kedron');
+  });
+
   it('says that a seller has no certificates, and makes no claim about its products', async () => {
     await renderPage('paddington');
     fireEvent.click(screen.getByRole('tab', { name: 'Certificates' }));
@@ -291,5 +344,48 @@ describe('seller products', () => {
     await renderPage('coorparoo');
     expect(screen.getByRole('heading', { name: 'No products yet' })).toBeTruthy();
     expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+});
+
+describe('opening hours', () => {
+  const SELLER = '0198a2c4-7d1e-7b3a-9c55-2f6e8a1b4d90';
+  const show = async (hours: SellerShop['hours']) => {
+    const shop: SellerShop = { ...(await seller('kedron')), sellerId: SELLER, hours };
+    return render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider>
+          <SellerPage shop={shop} ratingsShown={false} />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+  };
+
+  it('says in the header whether the store is open, and lists its hours under About', async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => undefined));
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-05T02:00:01Z'));
+    await show(storeHoursAnswerOf(openingsOf(openingOf(SELLER))));
+    expect(screen.getByText('Open now until 7:00 pm').closest('header')).not.toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Opening hours' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    const box = screen.getByRole('heading', { name: 'Opening hours' }).closest('section')!;
+    expect(within(box).getAllByText('10:00 am to 7:00 pm')).toHaveLength(7);
+    vi.restoreAllMocks();
+  });
+
+  it('asks for the hours itself when the server could not read them in time', async () => {
+    const fetch = vi.fn(() => Promise.resolve(Response.json(openingsOf(openingOf(SELLER)))));
+    vi.stubGlobal('fetch', fetch);
+    await show('failed');
+    expect(await screen.findByText('Open now until 7:00 pm')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(`/api/store-hours?ids=${SELLER}`, expect.anything());
+  });
+
+  it('shows and asks nothing while the Market does not use store hours', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await show(undefined);
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(document.querySelector('.sh-now, .sh-box')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

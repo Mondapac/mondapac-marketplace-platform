@@ -61,9 +61,26 @@ const views = [
   ['schedule', 'draft', 'Goal and time', press('Schedule…'), false],
   ['end', 'page', 'Goal and time', press('End now…'), false],
   ['promotions', 'page', 'Goal and time', press('Choose promotions…'), false],
+  ['link-menu', 'page', 'Instagram bio', press('Actions for Instagram bio'), false],
+  ['link-add', 'page', 'Instagram bio', press('Add link…'), false],
+  [
+    'link-error',
+    'page',
+    'Instagram bio',
+    async (page) => {
+      await press('Add link…')(page);
+      await page.getByRole('button', { name: 'Create link' }).click();
+      await page.getByText('Use 3 to 40').waitFor();
+    },
+    false,
+  ],
+  ['partner-add', 'page', 'Instagram bio', press('Add partner…'), false],
   ['local', 'local', 'Goal and time', still, true],
   ['content', 'page', 'Goal and time', press('Choose site content…'), false],
   ['content-refused', 'refused', 'Goal and time', refusedContent, false],
+  ['by-dates', 'dates', 'Goal and time', press('Choose site content…'), false],
+  ['dates-ended', 'dates-ended', 'Goal and time', still, true],
+  ['take-out', 'dates-ended', 'Goal and time', press('Take all content out…'), false],
   ['content-local', 'local', 'Goal and time', press('Choose site content…'), false],
   ['form', 'form', 'Suggested text', still, true],
   ['form-errors', 'form', 'Suggested text', press('Create draft'), true],

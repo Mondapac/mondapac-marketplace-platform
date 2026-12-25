@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isKnownStatus } from '../content/popups/popup-types.ts';
 import {
@@ -89,9 +89,9 @@ export function CampaignContentDialog({
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [problem, setProblem] = useState<CampaignProblem | null>(null);
   // The dialog scrolls and its buttons stay over its end, where the problem stands: `nearest` would
-  // leave it under them.
+  // leave it under them. A layout effect: the message is never drawn out of view first.
   const problemRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (problem !== null) problemRef.current?.scrollIntoView?.({ block: 'center' });
   }, [problem]);
   const stale = problem === 'changed';
@@ -154,6 +154,9 @@ export function CampaignContentDialog({
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <p className="text-fg-muted">{t('dialog-help')}</p>
+          {campaign.content.byCampaignDates ? (
+            <p className="text-fg-muted">{t('dialog-dates')}</p>
+          ) : null}
           <p className="font-medium">{t('total', { count: total, max: MAX_CONTENT })}</p>
         </div>
         {readable.PAGE ? <LandingPages {...field('PAGE')} /> : null}

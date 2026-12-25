@@ -1,7 +1,11 @@
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
-import { ConfigOrderingPolicy, type AcceptanceRulesReader } from './config-ordering-policy';
+import {
+  ConfigOrderingPolicy,
+  type AcceptanceRulesReader,
+  type PickupDaysAheadReader,
+} from './config-ordering-policy';
 
 describe('ConfigOrderingPolicy.storeCredit', () => {
   const read = (config: object) =>
@@ -9,6 +13,7 @@ describe('ConfigOrderingPolicy.storeCredit', () => {
       { get: () => config } as unknown as MarketRegistry,
       {} as ServiceAreaReader,
       {} as AcceptanceRulesReader,
+      {} as PickupDaysAheadReader,
     ).storeCredit(testMarketContext('AU', 'default'));
   const wallet = (enabled: boolean) => ({ spendAtCheckout: { enabled, minimumCardMinor: 50 } });
   const refunds = (enabled: boolean) => ({ refundCredit: { enabled } });

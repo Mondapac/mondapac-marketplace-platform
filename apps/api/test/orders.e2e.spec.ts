@@ -123,10 +123,13 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 /** The Market's stored settings by code; one without a row has its default. Only the read. */
-class StoredSettings implements Pick<MarketSettingRepository, 'find'> {
+class StoredSettings implements Pick<MarketSettingRepository, 'find' | 'list'> {
   readonly rows = new Map<string, MarketSettingRecord>();
   find(_market: MarketContext, code: string) {
     return Promise.resolve(this.rows.get(code) ?? null);
+  }
+  list() {
+    return Promise.resolve([...this.rows.values()]);
   }
 }
 
@@ -1080,6 +1083,53 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(orders.rows.size).toBe(0);
       expect(gateway.cardPayments).toEqual([]);
       expect(promotions.redeems).toEqual([]);
+    });
+
+    it("answers the customer's coupons with the saving, or the reason, of each", async () => {
+      const terms = { cap: null, timeZone: 'Australia/Brisbane', limitedItems: false };
+      promotions.coupons = [
+        {
+          ...terms,
+          use: 'COUPON-A',
+          code: null,
+          reward: { kind: 'percent', bps: 1000 },
+          endsAt: Temporal.Instant.from('2027-01-31T13:59:59Z'),
+          outcome: { usable: true, saving: money(350n, currency) },
+        },
+        {
+          ...terms,
+          use: 'COUPON-B',
+          code: null,
+          reward: { kind: 'fixed', amount: money(500n, currency) },
+          endsAt: null,
+          outcome: { usable: false, reason: 'minimum-spend', remaining: money(1500n, currency) },
+        },
+      ];
+
+      const res = await summary(customer());
+
+      expect((res.body as { coupons: unknown }).coupons).toEqual([
+        {
+          ...terms,
+          use: 'COUPON-A',
+          code: null,
+          reward: { kind: 'percent', bps: 1000, amount: null },
+          endsAt: '2027-01-31T13:59:59Z',
+          saving: { amount: '350', currency },
+          reason: null,
+          remaining: null,
+        },
+        {
+          ...terms,
+          use: 'COUPON-B',
+          code: null,
+          reward: { kind: 'fixed', bps: null, amount: { amount: '500', currency } },
+          endsAt: null,
+          saving: null,
+          reason: 'minimum-spend',
+          remaining: { amount: '1500', currency },
+        },
+      ]);
     });
 
     it('says what became of a code, and names each discount and nothing of who pays for it', async () => {

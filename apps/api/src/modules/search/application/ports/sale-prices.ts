@@ -15,6 +15,22 @@ export interface UnitSale {
   readonly endsAt: Temporal.Instant | null;
 }
 
+/** The sellers (null: any) and the goods, by one of the three lists (all empty: any product). */
+export interface SaleScopeRef {
+  readonly sellerIds: readonly Id<'Seller'>[] | null;
+  readonly productIds: readonly Id<'Product'>[];
+  /** Each stands for every category below it too. */
+  readonly categoryIds: readonly Id<'Category'>[];
+  readonly brandIds: readonly Id<'Brand'>[];
+  /** False when its goods could not be read: it lists none, which is not "any product". */
+  readonly goodsKnown: boolean;
+}
+
+export interface ToldSales {
+  readonly sales: ReadonlyMap<string, UnitSale>;
+  readonly known: boolean;
+}
+
 export const saleKeyOf = (unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>): string =>
   `${unit.offerId}/${unit.variantId}`;
 
@@ -25,6 +41,16 @@ export const saleKeyOf = (unit: Pick<SaleUnitRef, 'offerId' | 'variantId'>): str
  */
 export interface SalePrices {
   of(context: CallContext, units: readonly SaleUnitRef[]): Promise<ReadonlyMap<string, UnitSale>>;
+  /**
+   * As `of`, for a list of the sales themselves: `known` is false when promotions could not answer
+   * for every unit, so "no sale" is not mistaken for "not told". Promotions off is known.
+   */
+  told(context: CallContext, units: readonly SaleUnitRef[]): Promise<ToldSales>;
+  /**
+   * Where such a sale may apply now, to find a list's candidates; `of` decides for each unit. None
+   * while promotions are off. `null`: promotions could not answer.
+   */
+  scopes(context: CallContext): Promise<readonly SaleScopeRef[] | null>;
 }
 
 export const SALE_PRICES = Symbol('SALE_PRICES');

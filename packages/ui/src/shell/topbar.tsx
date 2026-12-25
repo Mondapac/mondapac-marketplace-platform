@@ -26,6 +26,11 @@ export interface TopbarProps {
   readonly titleAction?: ReactNode;
   /** Right-hand slot: Market chip, notifications, user menu. */
   readonly actions?: ReactNode;
+  /**
+   * What the whole shop is doing now (the seller's store status): beside the actions, and on phones,
+   * where the icons leave no room, a row of its own under the bar.
+   */
+  readonly status?: ReactNode;
 }
 
 export function Topbar({
@@ -36,13 +41,20 @@ export function Topbar({
   hidePhoneTitle = false,
   titleAction,
   actions,
+  status,
 }: TopbarProps) {
+  const row = status !== undefined && status !== null;
   return (
-    <header className="flex h-(--mp-size-topbar-phone) items-center justify-between gap-3 bg-surface pe-4 md:h-(--mp-size-topbar) md:px-6">
+    <header
+      data-status-row={row ? '' : undefined}
+      className={`flex items-center justify-between gap-x-3 bg-surface pe-4 md:h-(--mp-size-topbar) md:px-6 ${row ? 'max-md:flex-wrap' : 'h-(--mp-size-topbar-phone)'}`}
+    >
       {/* The page name, not a heading: each page has its own h1, so a page has one h1. On phones
        * the bar names the page; from 768 px the bar shows the parent and the page (the current crumb is the page's title), and
        * from 1024 px the whole path; it truncates before it can reach the actions. */}
-      <div className="flex min-w-0 flex-1 items-center">
+      <div
+        className={`flex min-w-0 flex-1 items-center ${row ? 'max-md:h-(--mp-size-topbar-phone)' : ''}`}
+      >
         {hidePhoneTitle ? null : (
           <p className="min-w-0 truncate text-lg font-semibold text-fg md:hidden">
             {phoneTitle ?? pageTitle}
@@ -78,6 +90,13 @@ export function Topbar({
           </ol>
         </nav>
       </div>
+      {/* Before the actions in reading order. On phones the row starts under the menu button, which
+       * the shell draws left of this bar. */}
+      {row ? (
+        <div className="shrink-0 max-md:order-last max-md:-ms-12 max-md:-me-4 max-md:basis-[calc(100%+4rem)] max-md:border-t max-md:border-line max-md:px-4 max-md:py-1">
+          {status}
+        </div>
+      ) : null}
       <div className="flex shrink-0 items-center gap-1">{actions}</div>
     </header>
   );

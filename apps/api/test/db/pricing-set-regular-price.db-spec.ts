@@ -450,6 +450,7 @@ describe.each(TEST_MARKETS)(
       // insert, until the handler's unit has committed (the interleaving of design 5.1).
       const racing: PriceSeriesRepository = {
         findByKey: (m, key) => inner.findByKey(m, key),
+        findByKeys: (m, keys) => inner.findByKeys(m, keys),
         findByOffer: (m, offerId) => inner.findByOffer(m, offerId),
         findByOffers: (m, sellerId, offerIds) => inner.findByOffers(m, sellerId, offerIds),
         findByRecordId: (m, recordId) => inner.findByRecordId(m, recordId),

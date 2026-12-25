@@ -111,11 +111,95 @@ Deviations:
 - The badge artwork list is configuration, not a domain constant, so artwork names are not literals
   in core code.
 
+## One admin creates or reactivates a type (certificates build PR 0.1, 2026-12-24)
+
+Owner decision of 24 December 2026: with one admin in the team nobody could approve a new type. A
+Market can now let the proposer approve alone, for a new type and for the reactivation of a type,
+and for nothing else.
+
+- **The rule.** `GET` and `PUT certification/admin/type-approval-rule`:
+  `{ secondAdminRequired, version, updatedAt, updatedBy }`. On (version 0, no row) until an admin
+  changes it. Reading needs `certification.type.view`, changing `certification.type.edit`, the version
+  read and a two-step code (`certification.type-approval-rule.change`), in both directions. Audited as
+  `certification.type-approval-rule.changed`. A save that changes nothing needs no code. It is not
+  the `certification` area of Approval rules, which reviews an edit after it is published.
+- **The approval.** Same routes as a second admin's: `POST types/:typeId/creations/:proposalId/approve`
+  and `.../reactivations/:proposalId/approve`, body `{ version, reason }`. For the proposer the
+  reason is required (400 `reason`/`required`); for a second admin it is refused
+  (`reason`/`not-expected`), so nobody believes it was stored.
+- **The code.** Action `certification.type.self-approve`, `subjectBound`. The subject is
+  `<type id>:<proposal id>:<proposal version>`. The proposal id is there because an edited proposal
+  is a new row that starts at version 1 again: with the type and version alone, a code given for the
+  first text would open the edited one. The panel does not build it: the type read returns
+  `selfApproval: { actionKey, subject }` on the pending proposal when the reader may approve alone,
+  otherwise null.
+- **Order in the unit** (`approve-type-proposal.ts`): rule, version and base revision, reason, type
+  row, proposal row, then the code, whose subject is built from the stored proposal. Any refusal
+  rolls the unit back, so a stale version never costs a code.
+- **Every other subject** (type relaxation, claim policy, issuer reactivation) still goes through
+  `closeProposal`, and product certificates through their own rule: the proposer is refused
+  whatever the setting says. The CHECK `relaxation_proposals_single_admin_check` says the same.
+- **Audit.** `certification.type.created` and `.reactivation-approved` now name the type (target), the
+  proposal id and version, `decisionMode`, whether a reason was given, and the session and time of
+  the code (null for a second admin).
+- **A race that is accepted.** An approval reads the rule without locking it: if an admin turns the
+  rule back on at that moment, an approval already running may be stored just after it.
+- **Release.** An API node of the release before ignores the rule and keeps refusing the proposer.
+- Postponed: showing the decision and its reason on the type page
+  (`FE-20261224-type-decision-history`); telling the other admins when the rule is changed
+  (`FE-20261224-type-rule-change-notice`).
+
+## Issuer readiness (certificate structure upgrade, PR 0.4)
+
+An active type that needs a registry issuer and has no `active` one accepts no submission
+(`issuer.not-active`). Both panels now say so before anyone fills in a form.
+
+- API: `GET certification/admin/types` (each row) and `GET certification/admin/types/:typeId` carry
+  `activeIssuers`: the number of issuers in state `active`, 0 when a certificate of the type cannot
+  be sent, null when the published revision needs no registry issuer. Proposed, closed-to-new and
+  derecognised issuers do not count. The rule stays the key `certification.type.view`: the answer is
+  a number, never an issuer's name. No migration, no new permission, no new route.
+- Admin: the types list has the column "Active issuers"; an active type with 0 reads "Active, no
+  issuer" (`readinessOf`, derived in the panel; the stored status stays `active`). The count and the
+  type page link to `/certificates/issuers?type=<typeId>`, only for an admin who may view issuers.
+  That page keeps the type through the state filter and paging, and New issuer opens with it chosen.
+- Seller: a type without an issuer (`lacksIssuer`) offers no start: its requirements page (below) says
+  "No issuer yet" and has "Suggest an issuer". The button keeps the rule that a request belongs to a
+  draft: it creates the draft of the type, then opens its form with `?suggest-issuer=1`, which opens
+  "My issuer isn't listed" once and leaves the address.
+- `form.issuer.empty` no longer promises an email: nothing is sent when a type gets its first
+  issuer. Only a seller who sent an issuer request is mailed (FE-20261224-first-issuer-seller-mail).
+- Not built here: the "Approved sellers" column of sample 1 (FE-20261224-type-approved-sellers-count);
+  Purpose, Who can apply and Requirements arrive with phases 1 and 3.
+- Screenshots: `apps/admin/test/cert-type-new-shots`, `apps/seller/test/certificate-start-shots`.
+
+## Panel: one admin activates a type (certificates build PR 0.2, 2026-12-24)
+
+- **The switch** "New certificate types need a second admin" is a section of its own on Settings,
+  Approval rules (`system-requests/type-rule-section.tsx` in `review-policy.tsx`; palette id
+  `type-approval-rule`). It shows with `certification.type.view` and changes with
+  `certification.type.edit`, so an admin without `system-requests.policy.manage` can still save it. It
+  is a draft in the page's Save bar like the rest, but takes no note: it opens no review request.
+- **Activation.** When the pending creation or reactivation carries `selfApproval`, the type page offers
+  "Activate type" and `self-approve-dialog.tsx` asks for the reason. The count of products and Offers
+  that use the words shows for a new type only; the words of an inactive type are checked already.
+  The dialogs that approve or activate a type also warn, without blocking, when it needs an issuer
+  and none is active.
+- **The code** comes from the shared dialog. `useGuardedCall` and `useStepUpProof` take an optional
+  `ProofSubject`; the subject goes with the code only when the refused request asks for that same
+  `actionKey`. Every other caller sends what it sent before. Closing the code dialog keeps the reason.
+- **One admin only (FE-161).** `type-editors.ts` counts the active admins who hold
+  `certification.type.edit`, from the team list and the role catalogue. One: the proposer reads why
+  nobody can approve, with a link to the switch. Two or more while the switch is off: the settings page
+  reminds to turn it on. Without permission to read the team or the roles nothing is claimed.
+- Not built: the "See them" link of mock 11 (`FE-20261224-type-activation-product-links`).
+- Screenshots: `apps/admin/test/type-activation-shots`.
+
 ## Panel: New type screens (FE-091 PR 4)
 
 - `apps/admin/src/certificates/type-registry/type-fields.tsx` holds the shared Rules and Wording fieldsets, the artwork Select (fed by `GET certification/admin/types/new-options`) and the focus-taking `ErrorSummary`; the New type form and the change form both use them.
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
-- The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
+- The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message comes from the panel's own count since PR 0.2 (below).
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
 
 ## Organic in the seed (certificate structure, PR 0.5)
@@ -194,7 +278,125 @@ no requirement before the release is settled.
 Difference order: the kind and required line of every requirement comes right after the settings,
 before all wording, because a review request keeps only the first 100 changed paths.
 
-Until PR 1.2 the admin panel shows a requirement line of the difference by its path.
+The admin panel shows every line of the difference in words: see "Conditions in the admin panel".
+
+## Limits of a type (certificate structure PR 1.1b)
+
+Part of the type revision, in the same save, review and history. No new route. Five optional fields
+of `content`, on the same routes as the requirements above:
+
+| Field | Values | Cleared by |
+|---|---|---|
+| `eligibleActivityIds` | Up to 100 ids of catalog's business activities; empty is every seller | `[]` |
+| `maxValidityMonths` | 1 to 120 | `null` |
+| `minDaysLeft` | 1 to 365 | `null` |
+| `reminderDays` | Up to 6 different days, 1 to 366; answered largest first; empty is the days of the Market | `[]` |
+| `reviewChecks` | Up to 6 of `{ key, text }` in the order shown; `text` 1 to 200 characters, one language | `[]` |
+
+- A field left out of a save keeps the published value. When the save turns `requiresExpiry` off,
+  the validity, days left and reminders that were left out are cleared: they need an expiry date.
+- `GET certification/admin/types/new-options` gives the limits of the fields.
+- Refusals are `type.revision-invalid` with `issues`: `type.eligible-activities-invalid`,
+  `type.eligible-activity-unknown` (`activity`: position in the list sent, from 0),
+  `type.max-validity-invalid`, `type.min-days-left-invalid`, `type.min-days-left-exceeds-validity`,
+  `type.reminder-days-invalid`, `type.limits-need-expiry`, `type.review-checks-too-many`,
+  `type.review-check-key-invalid`, `-key-duplicate` and `-text-invalid` (`check`: position).
+- Only an activity the save adds must be active in catalog. One already listed stays when catalog
+  retires it, so it never blocks a later save. `access.unavailable` when catalog does not answer.
+- Relaxations: `eligible-activities-widened`, `max-validity-eased`, `min-days-left-eased`,
+  `review-check-removed` (a renamed key is a removal). Reminder days, and new words or a new order
+  of the checks, are not relaxations.
+- Paths in the difference: `eligibleActivities` (`all` or `listed`), `eligibleActivities.<id>`,
+  `maxValidityMonths`, `minDaysLeft`, `reminderDays` (numbers as text), `reviewChecks.<key>` and
+  `review-check-order`. The activity ids come last, so they never push another limit out of the
+  100 paths a review request names.
+
+The seller's side:
+
+- `own-certificate.submit` answers 422 with `certificate.validity-too-long` (`details.max`, months),
+  `certificate.too-few-days-left` (`details.min`, days) or `certificate.activity-not-eligible`. The
+  validity counts from the issue date, which is then required; a self-declaration has none and counts
+  from today. The same day of the last month still passes. When the store and its address are on
+  different days, the stricter day counts.
+- The limits are checked when the seller submits, not again when a reviewer approves.
+- The activity is checked for a record that was never approved. Starting a draft is not refused.
+- The form options give each type its limits, the reminder days in force, and `eligibility`
+  (`eligible`, `not-eligible`, `unknown` when the activities could not be read).
+- The warning job, the "expires soon" status and the banner use the reminder days of the approved
+  submission's own type revision, else the Market's. The day to renew by stays the Market's.
+- Review checks are in the admin answers only. How a reviewer records them is in "Answers and extra
+  checks on the review page".
+
+- Set no limit until every API and worker node runs this version, and clear the limits before a
+  rollback: an older API node saves a type without them and does not ask for a second admin.
+
+Not changed, on the future list: manufacturer certificates keep the reminder days of the Market
+(FE-20261224-manufacturer-certificate-reminder-days), and retiring or merging a business activity
+does not tell the admin which types list it (FE-20261224-retired-activity-certificate-types).
+
+## Conditions in the admin panel (certificate structure PR 1.2)
+
+The New type page, the change page and the page of a type edit and show the guide, the requirements
+and the limits of the two sections above. Code: `apps/admin/src/certificates/type-registry`.
+
+- Order of the form: rules, who can apply, what the seller must provide, validity, extra review
+  checks, wording. "Needs an expiry date" is in Validity, since the limits there need it.
+- `conditions.ts` holds the draft, what it sends, its problems and its changes. The panel always
+  sends every condition, so a save never depends on "omitted keeps the published value".
+- `conditionChanges` repeats the API's relaxation rules (`classifyRequirements`, `classifyLimits`),
+  only to say before the save which changes need a second admin. The API decides; a new rule there
+  must be added here too. A save with one such change waits as a whole.
+- The key of a requirement, a choice or a check never follows its text, and a key of the published
+  revision is not given to a new requirement: a changed key is a removal for the API.
+- `diff-words.ts` puts the paths of the difference in words. A new path shows as it is until added.
+- `Preview as seller` shows the draft on the screen. The seller's own page is PR 1.4 and must read
+  the same. The review checks are never in it.
+- A refused save shows at the end of the confirm dialog and is scrolled to (`SaveProblem`): the
+  list of changes above it can be longer than the screen.
+- Activity names need `catalog.business-activity.read`. Without it, or when catalog does not answer,
+  the saved activities stay and cannot be changed.
+- A save of a type can be up to 60 KB through the panel's relay (it was 16 KB, too little for the
+  requirements in several languages).
+- Not shown, because `new-options` does not give them: the Market's own reminder days and its
+  standard review checks (`FE-20261224-certificate-type-market-defaults`).
+
+## Available to you and the requirements page (certificate structure PR 1.4)
+
+Seller panel only: no API change, route, permission or migration. Everything comes from
+`GET certification/seller/certificate-options`; an API without the conditions reads as a type
+without any.
+
+- **Settings › Certificates** has two sections. "Your certificates" is the list as before.
+  "Available to you" (`available-certificates.tsx`) lists the active types without an open
+  certificate, except those whose `eligibility` is `not-eligible`; types without an issuer come last
+  with "No issuer yet". The search shows from 8 types (`SEARCH_THRESHOLD` of `packages/ui`).
+- **"Add a certificate"** moves the focus to that section, and so does `?add=1`. The start dialog of
+  before is gone: its choice is the list, and its start is on the requirements page.
+- **`/settings/certificates/requirements/<type code>`** (`certificate-requirements.tsx`) reads like
+  the admin's "Preview as seller": guide, who can apply, what you need, accepted issuers.
+  `fixedRowsOf` is a copy of the admin's `fixedRows`; change both. The review checks are never sent
+  to a seller. "Start application" creates the draft and opens its form; only then is anything
+  written. A code that is not an active type shows "We couldn't find this".
+- **No start** when the seller has an open certificate of the type (the page links to it), when the
+  type is for other activities (with "Ask to change your business activity" for a member who may), or
+  without an issuer. `unknown` eligibility lets the seller start and says the submit checks it.
+- **Names of activities** (`readCertificateActivities`) are read only when a type is limited: the
+  names need `catalog.own-product.edit`, the seller's own set `sellers.business-identity.edit` (or,
+  before approval, the seller's file). Without them, or after 2 seconds, the page uses general words;
+  who can apply is always the API's answer.
+- **Submit refusals** of the limits have their own words with the number of the type
+  (`certification.error.limit-of-type.*`).
+- **Offer page:** the Badges card links each badge whose certificate the seller does not have to that
+  type's requirements; self-declared types have their own line, since no certificate is needed.
+- **Dates:** the list and the page name the issue date only when the type has a longest validity; the
+  form still shows the field for every type, and there the API doesn't need it.
+- **A refused start** moves the focus to its message at the top. So does the Review page's
+  submit since PR 1.5 (FE-20261225-certificate-review-refusal-focus).
+- Texts of the Market keep their language (`marketText` gives the locale for `lang`).
+- Not built: Covers (phase 4), business licences and the badge or licence filter (phase 3), "My
+  certificate isn't listed" (PR 2.1). The requirements inside the form came with PR 1.5 (below). Later:
+  FE-20261224-claim-word-refusal-requirements-link.
+- Screenshots: `apps/seller/test/certificate-start-shots`.
 
 ## Starting list of issuers (certificates build PR 0.3, 2026-12-24)
 
@@ -217,3 +419,127 @@ Until PR 1.2 the admin panel shows a requirement line of the difference by its p
 - Postponed: showing the list's source and date in the panel
   (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page
   (FE-20261224-issuer-official-list-check).
+
+## Answers to the requirements of a type (certificate structure PR 1.3)
+
+No new route; the routes under the seller's `certificates` and the review page carry more.
+
+- `PUT certificates/:id` takes `typeRevisionId` and `answers`, both or neither. `answers` is a map
+  from the requirement's key to `true` (confirmation), a text, a date `YYYY-MM-DD` or a choice key;
+  `null` or a missing key is "not answered". It replaces all answers. Without the pair the stored
+  answers stay, so a client that does not know them never erases them.
+- `typeRevisionId` is the revision whose requirements the form showed. Any revision that was ever
+  published is accepted, so typing is not lost when an admin publishes in between; a revision that
+  waits for a second admin is not.
+- `POST certificates/:id/documents` takes an optional `requirementKey`: the file then answers that
+  requirement of the published revision instead of being the certificate. At most 3 files per
+  requirement (`document.requirement-limit-reached`), 10 per certificate in all, today's quota.
+- `GET certificates/:id` has `requirements`: the published revision's `items`, `answers` (those that
+  still fit), `seenRevisionId`, `publishedRevisionId`, `changed` and `changes` (`added`, `changed`,
+  `removed` per key). Each document has `requirementKey`.
+- `POST certificates/:id/submit`: 409 `certificate.requirements-changed` when the revision seen is
+  not the published one, checked again inside the write; 422 `certificate.incomplete` with
+  `answers.<key>` and `required`, or `not-asked` for a file whose requirement is gone (the seller
+  removes it). A draft that never saw a revision is sent only while the type asks nothing.
+- Review page: `submission.requirements`, what the submission's own revision asked, each with
+  `answered` and `answer`. An answered text that cannot be opened (the seller's key is gone) is
+  `answered: true, answer: null`. The page's existing audit entry covers the reading.
+- An approval that needs a document counts files of the certificate only, not files that answer a
+  requirement.
+- While a submission waits, a save with the same answers writes nothing; a changed answer withdraws
+  it, like any other edit. A save that sends no answers never counts as a changed answer.
+- `content_schema_version` is 2; submissions of version 1 are still read and verified.
+
+Release: publish no type with requirements until every API node runs this version. An older node
+submits without checking the requirements and without the answers.
+
+Limits, on purpose:
+
+- With no malware scanner configured, a file that answers a requirement is accepted unscanned, as
+  the certificate file is today. It takes the same upload path, so a scanner covers both.
+- A reviewer's opening of a file is recorded. A seller opening their own file is not, as today.
+- A date is stored in clear and stays after the seller's key is destroyed, so an admin should not
+  ask for a personal date such as a date of birth. The admin form (PR 1.2) says so in its help.
+- A type can ask for more required files than the 10 per certificate allow, because the certificate
+  takes one itself. Nothing stops an admin yet: FE item `certificate-required-files-over-limit`.
+
+## Answers and extra checks on the review page (certificate structure PR 1.6, 2026-12-24)
+
+The server:
+
+- The review page shows the form for an issuer's confirmation only when the issuer has a registered
+  contact. No route or screen adds one yet (FE-20261225-issuer-contacts-in-panel).
+- The checks of a review are the Market's (`reviewChecks` in the Market config) and then the extra
+  checks of the type. The extra checks come from the submission's own revision: one that an admin
+  publishes later does not change a review that is waiting.
+- An extra check is recorded as `type-check-<key>` in `submission_review_checks.check_code`. The
+  Market's policy may not use a code that starts with `type-check-`; the API refuses to start with
+  one. So the two kinds never share a code, and no migration was needed.
+- Every extra check is required. As with the Market's, the latest record must be `done` or
+  `not-applicable`. A missing check or a `problem` refuses the approval with 422
+  `review.checks-incomplete` and the check's code as the path, inside the decision's own unit.
+  Request changes and Decline never wait for a check.
+- `checks[]` of the review page has `text`: the words the admin wrote for an extra check, `null` for
+  a check of the Market, whose words come from the panel's catalogue. No seller answer has it.
+
+The admin panel (`apps/admin/src/certificates/review`):
+
+- "Seller's answers" shows each question of the submission's revision with its answer, and is hidden
+  when nothing was asked. Files that answer a question stand under it, the certificate's own files
+  under Documents. Opening one takes the recorded download route, as before.
+- Checks are in two groups, with the number settled, only when the type has extra checks.
+- Approve follows the checks, scope and confirmation as they are saved. The page is not read again
+  for that, because each reading decrypts the seller's data and writes an audit entry. The server
+  decides either way.
+- Two faults of the page were repaired on the way: the download buttons never showed, because the
+  page dropped the document's id, and files were numbered from 2.
+
+Release: set no extra checks until every API node runs this version. An older node approves without
+asking for them. Files can be opened only with `CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED=true`; while
+it is off the download button is shown, answers that downloads are off, and the reviewer cannot see
+the files of the answers.
+
+Tried on the real API, 2026-12-25 (local PostgreSQL, API, worker and the built admin panel in a
+browser, the loader's `ci` data): a new revision of `halal` with six questions and two extra checks,
+a seller's answers and file, then the review page. The answers showed, both files downloaded and
+each download was in the audit log. Approve was refused by the server with nothing recorded, with
+the Market's checks only, and with an extra check marked Problem; it went through once both were
+settled, without a reload. The malware scanner was a stand-in that answers clean.
+
+Not changed, on the future list: manufacturer certificates still ask for the Market's checks only
+(FE-20261224-manufacturer-certificate-type-checks), and after a save the location and scope card still
+says "Not recorded yet" until the page is opened again (FE-20261225-certificate-scope-text-after-save).
+
+## The form with the type's requirements (certificate structure PR 1.5)
+
+Seller panel only: no API change, route, permission or migration. It uses the API of PR 1.3.
+
+- **The form** (`certificate-form.tsx`) has a "Requirements" card between "Certificate details" and
+  "Certificate file" when the type asks for something. `requirement-fields.tsx` draws one field per
+  requirement by its kind; a choice is radio buttons up to 5 choices and a select from 6. Files sit
+  under their own requirement, with the limit per requirement and the shared limit of the
+  certificate. The rules without UI are in `requirements.ts`.
+- **Saving** sends `answers` with the published `typeRevisionId`. "Draft saved at {time}" shows after
+  a save and when a saved draft is opened. A file goes to the server when it is chosen.
+- **Review** saves first when something changed, then lists every missing item in the summary at the
+  top, each with a link to its field, and stays on the form. It opens the review page only when
+  nothing is missing. The server still decides at the submit.
+- **The requirements changed** (`requirements.changed`): a banner lists the new and changed items,
+  which carry a "New" or "Changed" badge, and how many are gone. A save records that the seller saw
+  them. Files of a requirement that is gone are in "Files no longer needed" and must be removed. The
+  review page blocks the submit until then and sends the seller back to the form.
+- **Changed during a review:** a submission under review keeps its own requirements, so the form says
+  nothing. When an edit or a file withdraws it, the banner appears and takes the focus; only the
+  next save counts as seen in the panel. The API counts the withdrawing save already, so after a
+  reload the banner is gone
+  (FE-20261225-certificate-withdrawing-save-not-seen).
+- **A renewal** opens with the earlier answers that still fit; the banner names what is new.
+- The review page and the status page list the answers with the other details.
+- Not built, on purpose: the banner has no date (FE-20261224-certificate-requirements-changed-date);
+  the status page of a waiting submission reads the titles of the published revision
+  (FE-20261224-certificate-status-own-revision); a stored file has no name, only "File n".
+- Tried in a browser on the real API on 25 Dec 2026: start, answers, files, submit, requirements that
+  change during a draft and during a review (withdrawn by a save and by a file), and a renewal. Not
+  tried there: a view-only member and a self-declared type. Screenshots use fixtures.
+- Screenshots: `apps/seller/test/certificate-start-shots`, the `apply*`, `review-*` and
+  `status-answers` views.

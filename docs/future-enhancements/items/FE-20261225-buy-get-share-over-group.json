@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-buy-get-share-over-group",
+  "area": "storefront",
+  "title": "Hold the seller's largest share over the whole group of a buy X get Y offer",
+  "desc": "The check at creation reads 'buy 2 get 1 free' as 33% of the group, but the cart holds each line to the seller's largest share (70% in AU). When the free item is a different, cheaper product on its own line it is discounted 70%, not 100%. The Offers page says so; the seller form and the product page do not. Decide whether the limit is held over the group (the free item is then really free) or the seller is told while making the offer.",
+  "src": "apps/api/src/modules/promotions/domain/calculation/engine.ts",
+  "date": "2026-12-25",
+  "trig": "Before sellers use buy X get Y offers over several products",
+  "prio": "بالا",
+  "status": "موکول"
+}

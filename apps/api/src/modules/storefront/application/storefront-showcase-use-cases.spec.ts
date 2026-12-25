@@ -24,6 +24,8 @@ import {
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, storedConfig } from '../domain/showcases';
 import { UNREADABLE_RECURRENCE } from '../domain/showcase-recurrence';
+import { showcaseRef } from './campaign-display';
+import { MemoryCampaignDisplay } from './memory-campaign-display';
 import type { ShowcaseDetailView } from './showcase-flow';
 import type { ShowcaseCounts, ShowcaseListPage } from './showcase-list-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -645,6 +647,30 @@ describe.each([
       expect((await liveOf([ending.id, first.id])).map((showcase) => showcase.id)).toEqual([
         first.id,
       ]);
+    });
+
+    it('answers one of a campaign only while the campaign runs, until its end at the latest', async () => {
+      const campaigns = new MemoryCampaignDisplay();
+      deps = { ...deps, campaignDisplay: campaigns };
+      const at = (hours: number) => T0.add({ hours });
+      const free = await published(await made('product', 'Free'));
+      const held = await published(await made('product', 'Held'));
+      const both = async () =>
+        (await liveOf([held.id, free.id])).map(({ id, endsAt }) => [id, endsAt && String(endsAt)]);
+      campaigns.hold(showcaseRef(held.id), { start: at(1), end: at(3) });
+      expect(await both()).toEqual([[free.id, null]]);
+      // The health job looks at it before it shows.
+      const checked = await value<readonly LiveShowcase[]>(
+        run(LiveShowcasesToCheck, testCallContext(market, 'system', 'sc-sys-campaigns'), {}),
+      );
+      expect(checked.map(({ id }) => id)).toContain(held.id);
+      clock.set(at(1));
+      expect(await both()).toEqual([
+        [held.id, String(at(3))],
+        [free.id, null],
+      ]);
+      campaigns.down = true;
+      expect(await both()).toEqual([]);
     });
 
     describe('a weekly recurrence (phase 5)', () => {

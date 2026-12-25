@@ -1942,6 +1942,22 @@ describe('relay of the customers list and customer page', () => {
     expect(other.status).toBe(413);
   });
 
+  it('takes a certificate type with its guide and requirements, and only on the two saves', async () => {
+    const body = JSON.stringify({ content: { guide: 'x'.repeat(40 * 1024) } });
+    const types = 'certification/admin/types';
+    for (const target of [types, `${types}/${ID}/revisions`]) {
+      const upstream = upstreamOk();
+      const ok = await relay(config, post(target, sameOrigin, body), pathOf(target), upstream);
+      expect(ok.status, target).toBe(200);
+      const big = 'x'.repeat(60 * 1024 + 1);
+      const refused = await relay(config, post(target, sameOrigin, big), pathOf(target), upstream);
+      expect(refused.status, target).toBe(413);
+    }
+    const other = `${types}/${ID}/deactivate`;
+    const small = await relay(config, post(other, sameOrigin, body), pathOf(other), upstreamOk());
+    expect(small.status).toBe(413);
+  });
+
   describe('customers phase 2b, part A: payments, disputes, refunds and promotion usages', () => {
     const send = (method: string, target: string, body = '{}') =>
       new Request(`http://admin.localhost:3002/api/${target}`, {
@@ -7888,6 +7904,71 @@ describe('relay of the Promotions list and page (marketing plan PR 0.3)', () => 
   });
 });
 
+describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
+  const id = '01990000-0000-7000-8000-0000000000a1';
+  const list = 'promotions/admin/coupons/list';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    [
+      'GET',
+      `${list}?view=used-up&q=late&kind=PERSONAL%2CCODES&source=GIFT%2CAPOLOGY&status=ACTIVE&mode=test&customer=${id}&sort=uses&direction=asc&page=2&pageSize=25&paging=pages`,
+    ],
+    ['GET', `${list}/counts?kind=CODE&customer=${id}`],
+    ['GET', `${list}/export?format=xlsx&columns=kind%2Ccost&ids=${id}%2C${id}`],
+    ['GET', 'promotions/admin/coupon-options'],
+    ['GET', 'promotions/admin/apology-coupons/options'],
+    ['GET', 'promotions/admin/apology-coupons/pending'],
+    ['GET', `promotions/admin/customers/${id}/coupons?limit=5&after=${id}`],
+    ['POST', 'promotions/admin/apology-coupons'],
+    ['POST', `promotions/admin/apology-coupons/${id}/approve`],
+    ['POST', `promotions/admin/apology-coupons/${id}/decline`],
+    ['POST', `promotions/admin/promotions/${id}/coupons`],
+    ['POST', `promotions/admin/coupons/${id}/cancel`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    `${list}?customer=someone`,
+    `${list}/counts?customer=`,
+    `${list}/export?format=csv&customer=all`,
+    `${list}?kind=SECRET`,
+    `${list}?mode=live`,
+    `${list}/export?format=csv&columns=email`,
+    `${list}/export?format=csv&ids=all`,
+  ])('refuses %s instead of answering more than was asked', async (target) => {
+    expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
+  });
+
+  it.each([
+    ['POST', list],
+    ['DELETE', `promotions/admin/coupons/${id}`],
+    ['POST', 'promotions/admin/coupons/all/cancel'],
+    ['GET', `promotions/admin/apology-coupons/${id}`],
+    ['PUT', `promotions/admin/apology-coupons/${id}/approve`],
+    ['POST', 'promotions/admin/apology-coupons/all/approve'],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});
+
 describe('relay of the review queue of seller promotions (marketing plan PR 0.5)', () => {
   const id = '01990000-0000-7000-8000-0000000000a1';
   const list = 'promotions/admin/reviews/list';
@@ -7982,6 +8063,13 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', `${one}/content`],
     ['PUT', occasion],
     ['DELETE', `${one}?expectedVersion=3`],
+    ['GET', `${one}/links`],
+    ['POST', `${one}/links`],
+    ['POST', `${one}/partners`],
+    ['PATCH', `marketing/admin/campaign-links/${id}`],
+    ['DELETE', `marketing/admin/campaign-links/${id}?expectedVersion=1`],
+    ['PATCH', `marketing/admin/campaign-partners/${id}`],
+    ['DELETE', `marketing/admin/campaign-partners/${id}?expectedVersion=1`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8004,6 +8092,10 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
   it.each([
     ['PUT', one],
     ['POST', `${one}/pause`],
+    ['GET', `${one}/partners`],
+    ['GET', `marketing/admin/campaign-links/${id}`],
+    // The buyer site's own server calls this one, never the panel.
+    ['POST', 'marketing/campaign-links/open'],
     ['POST', 'marketing/admin/campaigns/all/end'],
     ['PATCH', 'marketing/admin/campaigns/form-options'],
     ['PUT', 'marketing/admin/occasions/Eid/2027'],

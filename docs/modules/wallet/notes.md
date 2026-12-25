@@ -574,6 +574,6 @@ Behind the same switch, off. No card, no Stripe call, no ConfirmationToken.
 - Reports: totals, commission and seller share do not change, so credit spent counts as money in. The
   Stripe fee of such an order is known to be none: its `payments.fee_reads` row is `read` without a
   reference (`withoutCard` of `orderPaymentRef` and `capturedPayments`), not `failed` (unknown).
-- Migrations 20261225166200 and 166210 (CHECKs, NOT VALID), 166250 and 166260 (validate them). Their
+- Migrations 20261225170000 and 170010 (CHECKs, NOT VALID), 170050 and 170060 (validate them). Their
   downs refuse while such an order exists.
 - Deploy the API and the worker together before the switch: an older worker does not know the event.

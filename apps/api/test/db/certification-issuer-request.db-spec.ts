@@ -284,6 +284,7 @@ describe.each(TEST_MARKETS)('certification issuer requests in market %s (databas
           id: certificateId,
           sellerId: seller,
           typeId: typeId as Id<'CertificationType'>,
+          typeRevisionId: null,
           now: T0,
         }),
       );

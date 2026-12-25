@@ -17,6 +17,7 @@ import {
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeSellerActivity,
   FakeStepUp,
@@ -29,6 +30,7 @@ import {
   MemoryThresholds,
   MemoryFreeShipping,
   phase3Fakes,
+  withGifts,
 } from '../../../../test/support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -191,6 +193,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3Fakes(),
       stepUp,
       audit,
@@ -310,6 +313,69 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
     created(make(CreatePromotion).execute(admin(), body));
   const sellerCreate = (body: Record<string, unknown>, who = seller()) =>
     created(make(CreateOwnPromotion).execute(who, body));
+
+  describe('a gift with purchase', () => {
+    const DATES = product(9);
+    const gift = (extra: Record<string, unknown> = {}) => ({
+      type: 'GIFT_WITH_PURCHASE',
+      name: 'Free dates',
+      funding: 'SELLER',
+      startsAt: startsAt(),
+      giftProductId: DATES,
+      getQty: 1,
+      minSpendMinor: '5000',
+      reward: { kind: 'FIXED', amountMinor: '1000' },
+      ...extra,
+    });
+    const ofPlatform = () => gift(platform({ type: 'GIFT_WITH_PURCHASE', sellerIds: [SELLER] }));
+    const fieldsOf = (result: { ok: boolean; error?: unknown }) =>
+      result.ok ? [] : ((result.error as { fields?: unknown[] }).fields ?? []);
+    let catalogue: FakeSellerCatalogue;
+    beforeEach(() => {
+      catalogue = new FakeSellerCatalogue();
+      catalogue.sells = new Set([DATES]);
+      deps = { ...deps, policy: withGifts(policy), sellerCatalogue: catalogue };
+    });
+
+    it('cannot be made while the Market has gifts off', async () => {
+      deps = { ...deps, policy };
+      const refused = { path: 'type', code: 'unavailable' };
+      expect(fieldsOf(await make(CreateOwnPromotion).execute(seller(), gift()))).toContainEqual(
+        refused,
+      );
+      expect(fieldsOf(await make(CreatePromotion).execute(admin(), ofPlatform()))).toContainEqual(
+        refused,
+      );
+    });
+
+    it('is of a product that its store sells, at create and at edit', async () => {
+      const made = await sellerCreate(gift());
+      await adminCreate(ofPlatform());
+      catalogue.sells = new Set();
+      const notSold = [{ path: 'giftProductId', code: 'not-sold' }];
+      expect(fieldsOf(await make(CreateOwnPromotion).execute(seller(), gift()))).toEqual(notSold);
+      expect(fieldsOf(await make(CreatePromotion).execute(admin(), ofPlatform()))).toEqual(notSold);
+      const edit = { ...gift(), promotionId: made.id };
+      expect(fieldsOf(await make(EditOwnPromotion).execute(seller(), edit))).toEqual(notSold);
+      catalogue.sells = null;
+      expect(await make(CreateOwnPromotion).execute(seller(), gift())).toMatchObject({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+    });
+
+    it('audits the product, the units and the minimum, before and after an edit', async () => {
+      const made = await sellerCreate(gift());
+      catalogue.sells = new Set([product(8)]);
+      const edit = gift({ promotionId: made.id, giftProductId: product(8), getQty: 2 });
+      await created(make(EditOwnPromotion).execute(seller(), edit));
+      expect(audit.entries.at(-1)).toMatchObject({
+        action: 'promotions.promotion.edited',
+        before: { giftProductId: DATES, giftUnits: 1, giftMinSpend: money(5000n, currency) },
+        after: { giftProductId: product(8), giftUnits: 2, giftMinSpend: money(5000n, currency) },
+      });
+    });
+  });
 
   describe('who may make which type', () => {
     it('keeps the seller types to sellers and the platform types to admins', async () => {

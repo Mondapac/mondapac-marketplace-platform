@@ -3,6 +3,7 @@ import type { MarketRegistry } from '../../src/platform/market-config/market-reg
 import {
   ConfigOrderingPolicy,
   type AcceptanceRulesReader,
+  type PickupDaysAheadReader,
 } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import { TEST_MARKET_IDS, TEST_SERVICE_AREA_CONFIG_DIRS } from './test-config';
@@ -10,9 +11,20 @@ import { FixedServiceAreaReader } from '../../src/platform/market-config/service
 
 export const testAreas = loadServiceAreas(TEST_SERVICE_AREA_CONFIG_DIRS, TEST_MARKET_IDS);
 
+/** How far ahead a closed store takes Pickup: the setting's initial value, the Market's config. */
+export const testPickupDays = (markets: MarketRegistry): PickupDaysAheadReader => ({
+  read: ({ market }) =>
+    Promise.resolve(markets.get(market.marketId).sellers?.storeHours.pickupDaysAheadMax ?? null),
+});
+
 /** Ordering's Market settings over the test Markets and their ServiceAreas. */
 export const testOrderingPolicy = (markets: MarketRegistry): ConfigOrderingPolicy =>
-  new ConfigOrderingPolicy(markets, new FixedServiceAreaReader(testAreas), testAcceptance);
+  new ConfigOrderingPolicy(
+    markets,
+    new FixedServiceAreaReader(testAreas),
+    testAcceptance,
+    testPickupDays(markets),
+  );
 
 /**
  * The Order acceptance settings the tests run with: automatic (the platform accepts at payment),

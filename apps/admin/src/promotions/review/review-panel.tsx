@@ -305,6 +305,9 @@ function ReviewBody({
                         ) : (
                           name
                         )}
+                        {product.id === promotion.giftProductId ? (
+                          <span className="text-fg-muted"> {tp('product-gift')}</span>
+                        ) : null}
                       </li>
                     );
                   })}

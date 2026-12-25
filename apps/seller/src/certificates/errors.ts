@@ -10,6 +10,8 @@ export interface CertificateProblem {
   readonly then?: 'reload' | 'list';
   /** Field path (`issuerId`, `certificateNumber`, ...) to a message key. */
   readonly fields: Readonly<Record<string, string>>;
+  /** The number the message names (a limit of the type). */
+  readonly values?: Readonly<Record<string, number>>;
 }
 
 const CODE_KEYS: Readonly<Record<string, string>> = {
@@ -21,6 +23,7 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   'certificate.incomplete': 'certification.error.validation',
   'draft-quota.exceeded': 'certification.error.file.draft-quota',
   'document.limit-reached': 'certification.error.upload.limit',
+  'document.requirement-limit-reached': 'certification.error.upload.requirement-limit',
   'file.too-large': 'certification.error.file.too-large',
   'file.unsupported-type': 'certification.error.file.type-not-allowed',
   'file.encrypted': 'certification.error.file.encrypted-pdf',
@@ -72,21 +75,61 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
   'not-applicable': 'certification.error.type.no-issuer-registry',
 };
 
+/** The codes that mean something else on an answer to a requirement (`answers.<key>`). */
+const ANSWER_KEYS: Readonly<Record<string, string>> = {
+  unknown: 'certification.form.error.choice-gone',
+  'unknown-field': 'certification.form.error.unknown-answer',
+  'not-asked': 'certification.form.error.not-asked',
+  'not-applicable': 'certification.form.error.invalid',
+};
+
+const keyOf = (path: string, code: string): string | undefined =>
+  (path.startsWith('answers') ? ANSWER_KEYS[code] : undefined) ?? FIELD_KEYS[code];
+
 function fieldsOf(failure: ApiFailure): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const problem of [...(failure.details?.fields ?? []), ...(failure.details?.issues ?? [])]) {
     if (problem.path in fields) continue;
-    fields[problem.path] = FIELD_KEYS[problem.code] ?? 'certification.form.error.invalid';
+    fields[problem.path] = keyOf(problem.path, problem.code) ?? 'certification.form.error.invalid';
   }
   return fields;
 }
 
+/** The limits of a type a submit is checked against, each with the number its message names. */
+function limitProblemOf(failure: ApiFailure): CertificateProblem | null {
+  const { max, min } = failure.details ?? {};
+  switch (failure.code) {
+    case 'certificate.validity-too-long':
+      return max === undefined
+        ? { key: 'certification.error.limit-of-type.validity-plain', fields: {} }
+        : { key: 'certification.error.limit-of-type.validity', fields: {}, values: { max } };
+    case 'certificate.too-few-days-left':
+      return min === undefined
+        ? { key: 'certification.error.limit-of-type.days-left-plain', fields: {} }
+        : { key: 'certification.error.limit-of-type.days-left', fields: {}, values: { min } };
+    case 'certificate.activity-not-eligible':
+      return { key: 'certification.error.limit-of-type.activity', fields: {} };
+    default:
+      return null;
+  }
+}
+
 export function certificateProblemOf(failure: ApiFailure): CertificateProblem {
+  const limit = limitProblemOf(failure);
+  if (limit !== null) return limit;
   if (failure.code === 'validation.failed' || failure.code === 'certificate.incomplete') {
-    return { key: 'certification.error.validation', fields: fieldsOf(failure) };
+    const fields = fieldsOf(failure);
+    // The file answers a requirement the published revision no longer has: the page is behind it.
+    if ('requirementKey' in fields) {
+      return { key: 'certification.error.upload.not-asked', then: 'reload', fields: {} };
+    }
+    return { key: 'certification.error.validation', fields };
   }
   if (failure.code === 'request.throttled' && failure.details?.rule === 'daily') {
     return { key: 'certification.error.limit.daily', fields: {} };
+  }
+  if (failure.code === 'certificate.requirements-changed') {
+    return { key: 'certification.error.requirements-changed', then: 'reload', fields: {} };
   }
   if (STALE_CODES.has(failure.code)) {
     return { key: 'certification.error.stale', then: 'reload', fields: {} };

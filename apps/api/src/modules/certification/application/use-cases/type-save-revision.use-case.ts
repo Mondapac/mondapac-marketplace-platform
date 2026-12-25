@@ -38,6 +38,7 @@ import {
   TYPE_REVISION_SUBJECT_KIND,
   type CertificationRequestRef,
 } from '../registry/certification-review';
+import { checkAddedActivities } from '../registry/eligible-activities';
 import { typeRevisionContentIn } from '../registry/type-content';
 
 export interface TypeSaveRevisionInput {
@@ -112,7 +113,7 @@ const logger = new Logger('CertificationTypeRevision');
  * never an edit. The content passes `validateTypeRevision` against the Market's supported locales
  * and the published revision (`verificationMode` never changes). A revision that relaxes nothing
  * is published in the same unit (`certification-type-revised.v1`, audit `.type.revised`). One
- * that relaxes a setting, removes a claim term, drops a locale or eases a requirement is saved and a `type-revision`
+ * that relaxes a setting, removes a claim term, drops a locale, eases a requirement or a limit is saved and a `type-revision`
  * proposal is written `pending` (audit `.type.relaxation-requested`, `relaxation-proposed.v1`):
  * it is published only when a second admin approves it. While one is pending, every save is
  * refused (`review.proposal-pending`, design 7.6), as is every save while a `type-reactivation`
@@ -195,6 +196,8 @@ export class TypeSaveRevision extends UseCase<
     );
     if (!checked.ok) return err({ code: 'type.revision-invalid', issues: checked.error });
     const content = checked.value;
+    const activities = await checkAddedActivities(deps, context, content, published.content);
+    if (!activities.ok) return activities;
     const diff = typeRevisionDiff(published.content, content);
     if (diff.length === 0) return err({ code: 'type.revision-unchanged' });
     if (type.status === 'proposed') {

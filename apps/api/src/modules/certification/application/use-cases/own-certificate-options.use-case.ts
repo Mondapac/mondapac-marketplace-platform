@@ -1,8 +1,11 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_OWN_CERTIFICATE_VIEW } from '../../contracts/permissions';
+import { policyWithReminders } from '../../domain/expiry';
+import { isEligible } from '../../domain/type-limits';
 import type { TypeRequirement } from '../../domain/type-requirement';
+import { MAX_DOCUMENTS_PER_REQUIREMENT } from '../../domain/requirement-answer';
 import { MAX_DOCUMENTS_PER_CERTIFICATE } from '../../domain/seller-certificate';
 import {
   DOCUMENT_MEDIA_TYPES,
@@ -15,6 +18,8 @@ import {
   storeFailure,
   type OwnCertificateDependencies,
 } from '../own/own-certificate.shared';
+
+export type SellerEligibility = 'eligible' | 'not-eligible' | 'unknown';
 
 export interface OwnCertificateOptionsType {
   readonly code: string;
@@ -30,6 +35,19 @@ export interface OwnCertificateOptionsType {
   readonly requiresIssuerRegistry: boolean;
   readonly requiresDocument: boolean;
   readonly requiresExpiry: boolean;
+  /** The longest a certificate may run, in months; null is no limit. */
+  readonly maxValidityMonths: number | null;
+  /** The fewest days a certificate must have left when it is submitted; null is no limit. */
+  readonly minDaysLeft: number | null;
+  /** Days before the expiry the seller is reminded, largest first (the type's or the Market's). */
+  readonly reminderDays: readonly number[];
+  /** The business activities that can apply; empty is every seller. */
+  readonly eligibleActivityIds: readonly Id<'BusinessActivity'>[];
+  /**
+   * Whether this seller's activities can apply for a first certificate of the type; `unknown` when
+   * they could not be read. An approved certificate can be renewed whatever this says.
+   */
+  readonly eligibility: SellerEligibility;
   /** The active issuers of the type, for the picker (empty when the type needs no registry). */
   readonly issuers: readonly { readonly issuerId: string; readonly displayName: string }[];
 }
@@ -44,6 +62,8 @@ export interface DocumentLimits {
   readonly maxBytes: number;
   /** Files on one certificate. */
   readonly maxFiles: number;
+  /** Files on one `file` requirement of the type, within `maxFiles`. */
+  readonly maxFilesPerRequirement: number;
   /** Pages of one PDF. */
   readonly maxPdfPages: number;
   /** Bytes of draft files one seller may hold, across certificates. */
@@ -63,7 +83,7 @@ export type OwnCertificateOptionsFailure =
 /**
  * `certification-types.read-for-seller` (certification design 7.2): the active types of the
  * Market with their form settings and, for a registry type, the issuers a seller may pick, and the
- * limits of a certificate's files. Rule:
+ * limits of a certificate's files, with whether the seller's business activities can apply. Rule:
  * key `certification.own-certificate.view`; the answer holds nothing personal.
  */
 export class OwnCertificateOptions extends UseCase<
@@ -91,6 +111,7 @@ export class OwnCertificateOptions extends UseCase<
     if (owner === null) return err({ code: 'access.denied' });
     const { deps } = this;
     const { market } = context;
+    const marketPolicy = deps.expiryPolicies.policyFor(market);
     const read = await deps.unitOfWork
       .run(
         market,
@@ -111,6 +132,16 @@ export class OwnCertificateOptions extends UseCase<
               requiresIssuerRegistry: view.requiresIssuerRegistry,
               requiresDocument: view.requiresDocument,
               requiresExpiry: view.requiresExpiry,
+              maxValidityMonths: view.limits.maxValidityMonths,
+              minDaysLeft: view.limits.minDaysLeft,
+              reminderDays: view.requiresExpiry
+                ? [
+                    ...policyWithReminders(marketPolicy, view.limits.reminderDays)
+                      .warningThresholdsDays,
+                  ].sort((a, b) => b - a)
+                : [],
+              eligibleActivityIds: view.limits.eligibleActivityIds,
+              eligibility: 'eligible',
               issuers: issuers.map((issuer) => ({
                 issuerId: issuer.id,
                 displayName: issuer.displayName,
@@ -123,6 +154,7 @@ export class OwnCertificateOptions extends UseCase<
               mediaTypes: DOCUMENT_MEDIA_TYPES,
               maxBytes: MAX_DOCUMENT_BYTES,
               maxFiles: MAX_DOCUMENTS_PER_CERTIFICATE,
+              maxFilesPerRequirement: MAX_DOCUMENTS_PER_REQUIREMENT,
               maxPdfPages: MAX_PDF_PAGES,
               draftQuotaBytes: deps.draftQuotaBytes,
             },
@@ -133,6 +165,26 @@ export class OwnCertificateOptions extends UseCase<
       .catch((error: unknown) =>
         storeFailure(context, 'certification.own-certificate-options', error),
       );
-    return read;
+    if (!read.ok || read.value.types.every((type) => type.eligibleActivityIds.length === 0)) {
+      return read;
+    }
+    // Outside the unit, and only when a type asks for it.
+    const held = await deps.activities.activityIdsOf(context, owner.sellerId);
+    return ok({
+      ...read.value,
+      types: read.value.types.map((type) => ({
+        ...type,
+        eligibility: eligibilityOf(type.eligibleActivityIds, held),
+      })),
+    });
   }
+}
+
+function eligibilityOf(
+  eligibleActivityIds: readonly Id<'BusinessActivity'>[],
+  held: readonly Id<'BusinessActivity'>[] | null,
+): SellerEligibility {
+  if (eligibleActivityIds.length === 0) return 'eligible';
+  if (held === null) return 'unknown';
+  return isEligible({ eligibleActivityIds }, held) ? 'eligible' : 'not-eligible';
 }

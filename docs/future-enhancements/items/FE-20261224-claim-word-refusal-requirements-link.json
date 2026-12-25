@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-claim-word-refusal-requirements-link",
+  "area": "seller",
+  "title": "Link a refused claim word to the certificate's requirements",
+  "desc": "When a product or offer text is refused because it holds a claim word (for example a certificate name), the message links to /settings/certificates/requirements/<type> of that type, so the seller sees what to provide instead of only that the word is not allowed. The refusal must name the type for this.",
+  "src": "Certificates build PR 1.4 (docs/modules/certification/notes.md, Available to you and the requirements page)",
+  "date": "2026-12-24",
+  "trig": "Sellers ask support why a certificate word is refused, or the claim-text refusal is next changed",
+  "prio": "پایین",
+  "status": "موکول"
+}

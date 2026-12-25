@@ -3,16 +3,8 @@ import { useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
 import { FileDownload } from '../file-download.tsx';
 import { AnswerForm } from './answer-form.tsx';
+import { sizeText } from '../file-size.ts';
 import type { RequestDetail } from './types.ts';
-
-const MB = 1024 * 1024;
-
-/** Sizes under 1 MB in KB, so a small file never reads "0.0 MB". */
-function sizeText(bytes: number): string {
-  return bytes < MB
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / MB).toFixed(1)} MB`;
-}
 
 function Row({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
   return (

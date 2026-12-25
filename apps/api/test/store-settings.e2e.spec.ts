@@ -486,6 +486,7 @@ describe('the seller store settings over HTTP (integration)', () => {
           message: 'Back soon',
         };
         const view = {
+          enabled: true,
           zone: 'Asia/Tokyo',
           state: { status: 'paused', openNow: false, changesAt: at('02:30') },
           shortStatus: {
@@ -502,9 +503,11 @@ describe('the seller store settings over HTTP (integration)', () => {
             startsAt: null,
           },
           latestShortEnd: at('23:00'),
+          openTimes: [{ start: at('00:00'), end: at('08:00') }],
           limits,
         };
         const body = {
+          enabled: true,
           zone: 'Asia/Tokyo',
           status: 'paused',
           openNow: false,
@@ -519,6 +522,7 @@ describe('the seller store settings over HTTP (integration)', () => {
           },
           closedDays,
           latestShortEnd: '2027-01-04T23:00:00Z',
+          openTimes: [{ start: '2027-01-04T00:00:00Z', end: '2027-01-04T08:00:00Z' }],
           limits,
         };
         const dates = { firstDate: '2027-01-08', lastDate: '2027-01-09' };

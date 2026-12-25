@@ -13,6 +13,7 @@ import type {
   StoredIssuer,
   StoredProposal,
   StoredType,
+  StoredTypeApprovalRule,
   StoredTypeRevision,
   TypeListRow,
 } from '../application/ports/registry.repository';
@@ -30,7 +31,15 @@ import type {
   TypeLocaleContent,
   VerificationMode,
 } from '../domain/type-revision';
+import { limitsOf } from '../domain/type-limits';
 import { requirementsOf } from '../domain/type-requirement';
+import {
+  ELIGIBLE_ACTIVITIES_INCLUDE,
+  insertLimitRows,
+  limitColumns,
+  REVIEW_CHECKS_INCLUDE,
+  toLimits,
+} from './type-limit-rows';
 import { insertRequirements, REQUIREMENTS_INCLUDE, toRequirements } from './type-requirement-rows';
 
 /** The bound of the type list (a Market has a handful of types). */
@@ -196,7 +205,11 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         select: {
           ...TYPE_SELECT,
           publishedRevision: {
-            select: { revisionNo: true, texts: { select: { locale: true, name: true } } },
+            select: {
+              revisionNo: true,
+              requiresIssuerRegistry: true,
+              texts: { select: { locale: true, name: true } },
+            },
           },
         },
         orderBy: { code: 'asc' },
@@ -225,6 +238,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       return {
         type: toType(row),
         publishedRevisionNo: row.publishedRevision.revisionNo,
+        requiresIssuerRegistry: row.publishedRevision.requiresIssuerRegistry,
         names,
         pendingSubjects: pending
           .filter((p) => p.subjectId === row.id)
@@ -303,6 +317,8 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       include: {
         texts: { include: { terms: { orderBy: { phrase: 'asc' } } } },
         requirements: REQUIREMENTS_INCLUDE,
+        eligibleActivities: ELIGIBLE_ACTIVITIES_INCLUDE,
+        reviewChecks: REVIEW_CHECKS_INCLUDE,
       },
     });
     if (row === null) return null;
@@ -329,6 +345,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         badgeIconKey: row.badgeIconKey,
         locales,
         requirements: toRequirements(row.requirements),
+        ...toLimits(row),
       },
       authorAccountId: row.authorAccountId,
       changeReasonCiphertext: row.changeReasonCiphertext,
@@ -360,6 +377,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
           defaultBasis: content.defaultBasis,
           autoApproveSelfDeclaration: content.autoApproveSelfDeclaration,
           badgeIconKey: content.badgeIconKey,
+          ...limitColumns(limitsOf(content)),
           changeReasonCiphertext: revision.changeReasonCiphertext,
           authorAccountId: revision.authorAccountId,
           createdAt: toDate(revision.createdAt),
@@ -399,6 +417,7 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
       }
     }
     await insertRequirements(this.prisma, market, revision.id, requirementsOf(content));
+    await insertLimitRows(this.prisma, market, revision.id, limitsOf(content));
     return revisionNo;
   }
 
@@ -511,9 +530,66 @@ export class PrismaCertificationRegistryRepository implements CertificationRegis
         decidedByAccountId: write.decidedByAccountId,
         decidedAt: toDate(write.decidedAt),
         version: write.expectedVersion + 1,
+        ...(write.singleAdmin === undefined
+          ? {}
+          : {
+              decisionMode: 'single-admin',
+              decisionReasonCiphertext: write.singleAdmin.reasonCiphertext,
+            }),
       },
     });
     if (count !== 1) throw new StaleAggregateError('relaxation-proposal', write.id);
+  }
+
+  async typeApprovalRule(market: MarketContext): Promise<StoredTypeApprovalRule | null> {
+    const row = await this.prisma
+      .tx(market)
+      .certificationTypeApprovalRule.findFirst({ where: { marketId: market.marketId } });
+    return row === null
+      ? null
+      : {
+          secondAdminRequired: row.secondAdminRequired,
+          version: row.version,
+          updatedAt: toInstant(row.updatedAt),
+          updatedByAccountId: row.updatedByAccountId,
+        };
+  }
+
+  async setTypeApprovalRule(
+    market: MarketContext,
+    write: Parameters<CertificationRegistryRepository['setTypeApprovalRule']>[1],
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const data = {
+      secondAdminRequired: write.secondAdminRequired,
+      version: write.expectedVersion + 1,
+      updatedAt: toDate(write.updatedAt),
+      updatedByAccountId: write.updatedByAccountId,
+    };
+    const { count } =
+      write.expectedVersion === 0
+        ? await tx.certificationTypeApprovalRule.createMany({
+            data: [{ marketId: market.marketId, tenantId: market.tenantId, ...data }],
+            skipDuplicates: true,
+          })
+        : await tx.certificationTypeApprovalRule.updateMany({
+            where: { marketId: market.marketId, version: write.expectedVersion },
+            data,
+          });
+    if (count !== 1) throw new StaleAggregateError('type-approval-rule', market.marketId);
+  }
+
+  async activeIssuerCounts(
+    market: MarketContext,
+    typeIds: readonly Id<'CertificationType'>[],
+  ): Promise<ReadonlyMap<string, number>> {
+    if (typeIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).certificationIssuer.groupBy({
+      by: ['typeId'],
+      where: { marketId: market.marketId, typeId: { in: [...typeIds] }, state: 'active' },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.typeId, row._count._all]));
   }
 
   async listIssuers(

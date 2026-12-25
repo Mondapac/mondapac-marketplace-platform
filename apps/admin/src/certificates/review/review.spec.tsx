@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -10,6 +10,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
 import { reviewProblemOf } from './errors.ts';
+import { pickReviewPage } from './pick.ts';
 import { ReviewView } from './review-view.tsx';
 import type { ReviewPage } from './types.ts';
 
@@ -180,11 +181,13 @@ describe('review page', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     call.mockResolvedValueOnce({ ok: true, status: 201, body: {} });
-    view(withChannels());
+    // Through the copy the page makes: without the contacts there the form never shows.
+    view(pickReviewPage(withChannels()));
     const save = () => fireEvent.click(screen.getByRole('button', { name: 'Record confirmation' }));
     save();
     expect(call).not.toHaveBeenCalled();
     expect(screen.getByText(/Tick both/)).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Phone: +61 7 0000 0000' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Channel used/), { target: { value: CHANNEL } });
     fireEvent.change(screen.getByLabelText(/Date of the confirmation/), {
       target: { value: '2026-11-10' },
@@ -206,6 +209,32 @@ describe('review page', () => {
       confirmsHolder: true,
     });
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  it('copies the contacts of the issuer but not the other data of the answer', () => {
+    const full = withChannels({
+      confirmation: { confirmedOn: '2026-11-10', recordedAt: '2026-11-10T01:00:00.000Z' },
+    });
+    const answer = {
+      ...full,
+      submissions: [{ certificateNumber: 'SECRET-OTHER' }],
+      confirmation: { ...full.confirmation, reference: 'SECRET-REF' },
+      business: { ...full.business, operatingAddress: 'SECRET-ADDRESS' },
+      submission: {
+        ...full.submission,
+        issuer: {
+          ...full.submission.issuer,
+          channels: [
+            { channelId: CHANNEL, kind: 'phone', value: '+61 7 0000 0000', note: 'SECRET-NOTE' },
+          ],
+        },
+      },
+    } as unknown as ReviewPage;
+    const picked = pickReviewPage(answer);
+    expect(picked.submission.issuer?.channels).toEqual([
+      { channelId: CHANNEL, kind: 'phone', value: '+61 7 0000 0000' },
+    ]);
+    expect(JSON.stringify(picked)).not.toContain('SECRET');
   });
 
   it('words the refusals of a confirmation and does not reload', async () => {
@@ -501,6 +530,162 @@ describe('review page: what blocks Approve, decline, and the dialog rules', () =
     expect(
       screen.getByRole('link', { name: "Same document file as another seller's certificate." }),
     ).toBeTruthy();
+  });
+});
+
+const file = (n: number, requirementKey: string | null) => ({
+  documentId: `0190a000-0000-7000-8000-0000000000e${n}`,
+  // The API counts from 1.
+  position: n,
+  mediaType: 'application/pdf',
+  byteSize: 1048576,
+  pageCount: 1,
+  requirementKey,
+});
+const ask = (
+  key: string,
+  kind: string,
+  title: string,
+  answer: string | boolean | null = null,
+  over = {},
+) => ({
+  key,
+  kind,
+  required: true,
+  locales: { fa: { title: 'x' }, en: { title } },
+  choices: [],
+  answered: answer !== null,
+  answer,
+  ...over,
+});
+const answered = page({
+  submission: {
+    ...page().submission,
+    requirements: [
+      ask('non-halal', 'choice', 'Do you also handle non-halal meat?', 'no', {
+        choices: [
+          { key: 'yes', labels: { en: 'Yes' } },
+          { key: 'no', labels: { en: 'No, never' } },
+        ],
+      }),
+      ask('site', 'short-text', 'Main site', 'North kitchen'),
+      ask('hygiene', 'confirmation', 'We follow the hygiene plan', true),
+      ask('audit', 'date', 'Last audit', '2026-05-31'),
+      ask('lost', 'short-text', 'Supervisor', null, { answered: true }),
+      ask('extra', 'short-text', 'Anything else', null, { required: false }),
+      ask('suppliers', 'file', 'Supplier list', null, { answered: true }),
+    ],
+  },
+  documents: [file(1, null), file(2, 'suppliers')],
+});
+const row = (title: string) => screen.getByText(title).parentElement!;
+
+describe("the seller's answers", () => {
+  it('shows each answer under its question, as the API sent them', () => {
+    // Through the same copy the page makes, so a field it drops fails here.
+    view(pickReviewPage(answered));
+    expect(row('Do you also handle non-halal meat?').textContent).toContain('No, never');
+    expect(row('Main site').textContent).toContain('North kitchen');
+    expect(row('We follow the hygiene plan').textContent).toContain('Confirmed');
+    expect(row('Last audit').textContent).toContain('2026-05-31');
+    expect(row('Supervisor').textContent).toContain("This answer can't be opened any more.");
+    expect(row('Anything else (optional)').textContent).toContain('Not answered');
+  });
+
+  it('lists a file with the answer it belongs to, and the certificate alone under Documents', () => {
+    view(pickReviewPage(answered));
+    expect(within(row('Supplier list')).getByRole('button').textContent).toBe('Download file 1');
+    const documents = screen.getByRole('region', { name: 'Documents' });
+    expect(
+      within(documents)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Download file 2']);
+  });
+
+  it('shows a small picture by its type and size, without a page count', () => {
+    const picture = { mediaType: 'image/png', byteSize: 49_444, pageCount: null };
+    view(pickReviewPage(page({ documents: [{ ...file(1, null), ...picture }] })));
+    expect(screen.getByText('File 1 · PNG · 48 KB')).toBeTruthy();
+  });
+
+  it("shows the API's in-review status in words", () => {
+    view(pickReviewPage(page({ certificate: { ...page().certificate, status: 'in-review' } })));
+    expect(screen.queryByText('in-review')).toBeNull();
+    expect(screen.getAllByText('Awaiting review').length).toBeGreaterThan(0);
+  });
+
+  it('has no section when the type asked nothing', () => {
+    view(pickReviewPage(page()));
+    expect(screen.queryByRole('region', { name: "Seller's answers" })).toBeNull();
+  });
+
+  it('shows an answer as text, never as markup', () => {
+    const text = '<img src=x onerror=alert(1)>';
+    view(
+      page({
+        submission: {
+          ...page().submission,
+          requirements: [ask('site', 'short-text', 'Main site', text)],
+        },
+      }),
+    );
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(document.querySelector('img')).toBeNull();
+  });
+});
+
+describe('the extra checks of the type', () => {
+  const extra = {
+    code: 'type-check-premises',
+    required: true,
+    text: 'The certificate names the premises it covers',
+    result: null,
+    recordedAt: null,
+  };
+  const approve = () => screen.getByRole('button', { name: 'Approve' });
+
+  it('are listed after the standard ones and hold Approve until saved here', async () => {
+    call.mockResolvedValue({ ok: true, status: 201, body: {} });
+    view(pickReviewPage(page({ ...ready, checks: [...ready.checks!, extra] })));
+    expect(screen.getByText('Standard checks, 1 of 1 required checks settled')).toBeTruthy();
+    expect(
+      screen.getByText('Checks for this certificate type, 0 of 1 required checks settled'),
+    ).toBeTruthy();
+    expect(screen.getByText('Record 1 required check first.')).toBeTruthy();
+    expect(approve().getAttribute('aria-disabled')).toBe('true');
+
+    const group = within(screen.getByRole('group', { name: /names the premises it covers/ }));
+    fireEvent.click(group.getByLabelText('Problem'));
+    expect(
+      await screen.findByText('1 required check has a problem. Request changes or decline.'),
+    ).toBeTruthy();
+    expect(approve().getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(group.getByLabelText('Done'));
+    await waitFor(() => expect(approve().getAttribute('aria-disabled')).toBeNull());
+    expect(call.mock.calls.at(-1)?.[2]).toEqual({
+      submissionId: SUB,
+      checkCode: 'type-check-premises',
+      result: 'done',
+    });
+    expect(
+      screen.getByText('Checks for this certificate type, 1 of 1 required checks settled'),
+    ).toBeTruthy();
+  });
+
+  it('are not headed apart when the type has none', () => {
+    view(page(ready));
+    expect(screen.queryByText(/Standard checks/)).toBeNull();
+  });
+
+  it('allow Approve once the location and scope are saved here', async () => {
+    call.mockResolvedValue({ ok: true, status: 201, body: {} });
+    view(page({ ...ready, scope: null }));
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Brisbane' } });
+    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'Beef' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save location and scope' }));
+    await waitFor(() => expect(approve().getAttribute('aria-disabled')).toBeNull());
   });
 });
 

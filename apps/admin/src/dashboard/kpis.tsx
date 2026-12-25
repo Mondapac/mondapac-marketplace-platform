@@ -49,7 +49,7 @@ import { ordersHref, type OrdersLink } from '../orders/orders-link.ts';
 /** The four headline cards: four across on desktop, two by two on a tablet and wide phone. */
 export const KPI_LAYOUT: GridLayout = { span: 3, tabletSpan: 6, phoneSpan: 6, mobileOrder: 'kpi' };
 /** A headline card: its place in the grid is the page's to give. */
-type HeadlineProps = CardProps & { readonly layout?: GridLayout };
+export type HeadlineProps = CardProps & { readonly layout?: GridLayout };
 const CHART_LAYOUT: GridLayout = { span: 8, tabletSpan: 12 };
 const WIDE_LAYOUT: GridLayout = { span: 12 };
 
@@ -67,7 +67,7 @@ const periodOrders = (value: { readonly period: AdminKpis['period'] }): string =
  * The link to the Orders list, only with that list's own key: figures of money show to an admin who
  * may not open the orders, and must not lead them to a refusal.
  */
-const ordersLink = (
+export const ordersLink = (
   allowed: KpiAllowed,
   href: string = ordersHref(),
 ): { readonly href?: string } => (allowed.orders ? { href } : {});
@@ -78,7 +78,7 @@ export const operationsOf = (result: KpiAnswer, allowed: KpiAllowed) =>
   part<OperationsKpis>(result, allowed.orders, (v) => v.operations);
 
 export function useCommon(
-  id: 'gmv' | 'orders' | 'net' | 'aov' | 'refunded' | 'take' | 'holds' | 'disputes',
+  id: 'gmv' | 'orders' | 'net' | 'commission' | 'aov' | 'refunded' | 'take' | 'holds' | 'disputes',
 ) {
   const t = useTranslations('dashboard.kpis');
   const label = t(`${id}.label`);
@@ -178,84 +178,6 @@ export function OrdersCard({ source, allowed, period, layout = KPI_LAYOUT }: Hea
             value={formatCount(current.ordersPaid, false, locale)}
             {...(change === undefined ? {} : { delta: change })}
             sparkline={series.map((point) => point.ordersPaid)}
-          />
-        );
-      }}
-    </Slot>
-  );
-}
-
-/**
- * Mondapac net revenue. Until the Market has a week of matching ledger the API sends no figure and
- * the card says so; a total with a part not recorded is never drawn as a number (the card names
- * what is missing); a failed net read is an error in place while the GMV card still shows.
- */
-export function NetCard({ source, allowed, period, layout = KPI_LAYOUT }: HeadlineProps) {
-  const t = useTranslations('dashboard.kpis');
-  const locale = useLocale();
-  const delta = useDelta(period);
-  const common = useCommon('net');
-  const base = {
-    ...common,
-    icon: 'receipt' as const,
-    tile: 'violet' as const,
-    ...ordersLink(allowed),
-  };
-  return (
-    <Slot
-      source={source}
-      layout={layout}
-      fallback={<Skeleton icon="receipt" label={common.label} />}
-    >
-      {(result) => {
-        const finance = financeOf(result, allowed);
-        if (finance.kind === 'hidden') return null;
-        const scope = t('net.scope-empty');
-        if (finance.kind === 'failed') {
-          return <KpiCard {...base} scope={scope} error={t('net.failed')} />;
-        }
-        const { net } = finance.kpis;
-        if (net === null) return <KpiCard {...base} scope={scope} error={t('net.failed')} />;
-        const { current } = net;
-        if (!net.readiness.ready || current === null) {
-          return <KpiCard {...base} scope={scope} note={t('net.not-ready')} />;
-        }
-        if (current.total.status === 'partial') {
-          const missing = current.total.missing
-            .map((name) =>
-              t.has(`component.${name}`) ? t(`component.${name}` as 'component.commission') : name,
-            )
-            .join(', ');
-          return <KpiCard {...base} scope={scope} note={t('net.partial', { missing })} />;
-        }
-        const rate = net.takeRate.current;
-        const rateScope =
-          rate === null || rate.status === 'no-sales' || rate.rateBp === undefined
-            ? t('net.scope-none')
-            : rate.status === 'complete'
-              ? t('net.scope', { rate: kpiRate(rate.rateBp, locale) })
-              : t('net.scope-partial', {
-                  rate: kpiRate(rate.rateBp, locale),
-                  basis: (rate.basis ?? [])
-                    .map((name) =>
-                      t.has(`component.${name}`)
-                        ? t(`component.${name}` as 'component.commission')
-                        : name,
-                    )
-                    .join(', '),
-                });
-        const before = net.previous?.total.status === 'complete' ? net.previous.total.amount : null;
-        const change = delta(
-          guardDelta(net.deltas.total, current.total.amount, before),
-          'percent',
-          'better',
-        );
-        return (
-          <KpiCard
-            {...base}
-            value={kpiMoney(current.total.amount, locale)}
-            scope={rateScope}
-            {...(change === undefined ? {} : { delta: change })}
           />
         );
       }}

@@ -49,6 +49,10 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/order-alerts', slug: 'settings-order-alerts' },
     { route: '/settings/certificates', slug: 'settings-certificates' },
     {
+      route: '/settings/certificates/requirements/[typeCode]',
+      slug: 'settings-certificates-requirements-typeCode',
+    },
+    {
       route: '/settings/certificates/[certificateId]',
       slug: 'settings-certificates-certificateId',
     },

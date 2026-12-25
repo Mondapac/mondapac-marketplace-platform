@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { CERTIFICATION_OWN_CERTIFICATE_MANAGE } from '../../contracts/permissions';
 import { SellerCertificationSubmitted } from '../../domain/events';
 import { SUBMIT_LIMITS } from '../../domain/rate-limits';
+import { incompleteRequirements, submissionContentForm } from '../../domain/requirement-answer';
 import { normaliseCertificateNumber } from '../../domain/review';
 import {
   expiryBoundaryIn,
@@ -13,8 +14,8 @@ import {
   SUBMISSION_CONTENT_SCHEMA_VERSION,
   type DraftContent,
   type SubmissionKind,
-  type TypeSettings,
 } from '../../domain/seller-certificate';
+import { isEligible, limitRefusalOf, type LimitRefusal } from '../../domain/type-limits';
 import { isUsableZone } from '../../domain/validity';
 import {
   invalid,
@@ -26,8 +27,13 @@ import {
   type RateFailure,
   type ValidationFailure,
 } from '../own/own-certificate.shared';
-import type { IssuerChoice } from '../ports/certificate-type-catalog';
-import type { StoredCertificate, StoredDocument } from '../ports/seller-certificate.repository';
+import { openAnswers, sealAnswers } from '../own/requirement-answers';
+import type { IssuerChoice, TypeWithRequirements } from '../ports/certificate-type-catalog';
+import type {
+  StoredAnswer,
+  StoredCertificate,
+  StoredDocument,
+} from '../ports/seller-certificate.repository';
 
 export interface OwnCertificateSubmitInput {
   readonly certificateId: unknown;
@@ -46,6 +52,8 @@ export type OwnCertificateSubmitFailure =
   | { readonly code: 'certificate.not-found' }
   | { readonly code: 'certificate.has-pending-submission' }
   | { readonly code: 'certificate.not-submittable' }
+  /** The published revision is not the one the draft has seen (R8): the read tells what is new. */
+  | { readonly code: 'certificate.requirements-changed' }
   | {
       readonly code: 'certificate.incomplete';
       readonly fields: readonly { path: string; code: string }[];
@@ -53,6 +61,8 @@ export type OwnCertificateSubmitFailure =
   | { readonly code: 'issuer.not-active' }
   | { readonly code: 'type.inactive' }
   | { readonly code: 'certificate.expired' }
+  | { readonly code: 'certificate.activity-not-eligible' }
+  | LimitRefusal
   | { readonly code: 'seller.zone-missing' }
   | { readonly code: 'conflict.stale' }
   | RateFailure
@@ -61,7 +71,8 @@ export type OwnCertificateSubmitFailure =
 interface Snapshot {
   readonly stored: StoredCertificate;
   readonly documents: readonly StoredDocument[];
-  readonly type: TypeSettings | null;
+  readonly answers: readonly StoredAnswer[];
+  readonly type: TypeWithRequirements | null;
   readonly issuer: IssuerChoice | null;
 }
 
@@ -70,10 +81,14 @@ interface Snapshot {
  * submission for review. Guards: the record has no pending submission and is `draft`,
  * `changes-needed`, `approved` or `expired` (kind `initial`, `resubmission`, `renewal`); the draft
  * is complete for the type revision in force (issuer from the registry when required, number,
- * expiry date, at least one file when required, the tick for a self-declaration); every file is
+ * expiry date, at least one file when required, the tick for a self-declaration, an answer or a
+ * file for every required requirement); that revision is the one the draft has seen, else
+ * `certificate.requirements-changed` and nothing is written (R8); every file is
  * clean and the seller's own (by construction of the draft links); the issuer is `active` and of
- * the same type; the expiry boundary in the seller's zone is after now. The submission keeps the
- * content, the files in order and a keyed content hash; the record goes `in-review` (a renewal
+ * the same type; the expiry boundary in the seller's zone is after now; the dates keep to the type's
+ * longest validity and fewest days left; a first certificate's seller holds one of the type's
+ * eligible business activities, when it lists any. The submission keeps the content, the answers, the
+ * files in order and a keyed content hash over all of them; the record goes `in-review` (a renewal
  * keeps its `approved` or `expired` status with the pending pointer), one history row and the
  * event `seller-certification-submitted.v1` are written in the same unit. Files that join a
  * submission for the first time leave the draft quota. Five submissions per certificate a day.
@@ -124,12 +139,13 @@ export class OwnCertificateSubmit extends UseCase<
           const stored = await deps.certificates.findOwn(market, owner.sellerId, certificateId);
           if (stored === null) return ok(null);
           const documents = await deps.certificates.listDocuments(market, certificateId);
+          const answers = await deps.certificates.listAnswers(market, certificateId);
           const type = await deps.types.typeById(market, stored.typeId);
           const issuer =
             stored.draft.issuerId === null
               ? null
               : await deps.types.issuer(market, stored.draft.issuerId);
-          return ok({ stored, documents, type, issuer });
+          return ok({ stored, documents, answers, type, issuer });
         },
         { readOnly: true },
       )
@@ -152,6 +168,12 @@ export class OwnCertificateSubmit extends UseCase<
     // deactivation may still be renewed or corrected. The approval checks it again under a lock.
     if (type.status !== 'active' && stored.approvedSubmissionId === null) {
       return err({ code: 'type.inactive' });
+    }
+    // The seller answers what they have seen (R8). A draft older than the requirements has seen
+    // none, which is right only while the type asks none.
+    const seen = stored.draft.typeRevisionId;
+    if (seen === null ? type.requirements.length > 0 : seen !== type.revisionId) {
+      return err({ code: 'certificate.requirements-changed' });
     }
 
     // 2. The draft in clear, and whether it is complete for the type revision in force.
@@ -183,7 +205,20 @@ export class OwnCertificateSubmit extends UseCase<
       selfDeclared: stored.draft.selfDeclared,
       selfDeclarationNote: note.value,
     };
-    const missing = incompleteFields(type, draft, documents.length);
+    const opened = await openAnswers(
+      deps.cipher,
+      market,
+      owner.sellerId,
+      'draft-answer-text',
+      read.value.answers,
+    );
+    if (!opened.ok) return err({ code: 'access.denied' });
+    const answers = opened.value;
+    const fileKeys = documents.map((document) => document.requirementKey);
+    const missing = [
+      ...incompleteFields(type, draft, fileKeys.filter((key) => key === null).length),
+      ...incompleteRequirements(type.requirements, answers, fileKeys),
+    ];
     if (missing.length > 0) return err({ code: 'certificate.incomplete', fields: missing });
     const content = submissionContentOf(type, draft);
 
@@ -219,6 +254,25 @@ export class OwnCertificateSubmit extends UseCase<
         expiryBoundaryIn(content.expiryDate, addressZone),
       ].reduce((a, b) => (Temporal.Instant.compare(a, b) <= 0 ? a : b));
       if (Temporal.Instant.compare(boundary, now) <= 0) return err({ code: 'certificate.expired' });
+      const refused = limitRefusalOf(
+        type.limits,
+        { issueDate: content.issueDate, expiryDate: content.expiryDate },
+        [
+          now.toZonedDateTimeISO(sellerZone).toPlainDate(),
+          now.toZonedDateTimeISO(addressZone).toPlainDate(),
+        ],
+      );
+      if (refused !== null) return err(refused);
+    }
+
+    // A type only some business activities can apply for (build brief 1.1b). A certificate that was
+    // approved is renewed or corrected whatever the seller does now, as with an inactive type.
+    if (type.limits.eligibleActivityIds.length > 0 && stored.approvedSubmissionId === null) {
+      const held = await deps.activities.activityIdsOf(context, owner.sellerId);
+      if (held === null) return err({ code: 'access.unavailable' });
+      if (!isEligible(type.limits, held)) {
+        return err({ code: 'certificate.activity-not-eligible' });
+      }
     }
 
     // 5. Seal the submission's text and hash the content (outside the unit: no crypto inside).
@@ -242,17 +296,25 @@ export class OwnCertificateSubmit extends UseCase<
             content.selfDeclarationNote,
           );
     if (!sealedNote.ok) return err({ code: 'access.denied' });
-    const canonical = canonicalJson({
-      schemaVersion: SUBMISSION_CONTENT_SCHEMA_VERSION,
-      typeRevisionId: type.revisionId,
-      issuerId: content.issuerId,
-      certificateNumber: content.certificateNumber,
-      issueDate: content.issueDate === null ? null : content.issueDate.toString(),
-      expiryDate: content.expiryDate === null ? null : content.expiryDate.toString(),
-      selfDeclared: content.selfDeclared,
-      selfDeclarationNote: content.selfDeclarationNote,
-      documents: documents.map((document) => document.cleanSha256.toString('hex')),
-    });
+    const sealedAnswers = await sealAnswers(
+      deps.cipher,
+      market,
+      owner.sellerId,
+      'submission-answer-text',
+      answers,
+    );
+    if (!sealedAnswers.ok) return err({ code: 'access.denied' });
+    const canonical = canonicalJson(
+      submissionContentForm(SUBMISSION_CONTENT_SCHEMA_VERSION, {
+        typeRevisionId: type.revisionId,
+        content,
+        answers,
+        documents: documents.map((document) => ({
+          sha256: document.cleanSha256.toString('hex'),
+          requirementKey: document.requirementKey,
+        })),
+      }),
+    );
     if (!canonical.ok) return err({ code: 'access.unavailable' });
     const hashed = await deps.cipher.hash(market, owner.sellerId, canonical.value);
     if (!hashed.ok) return err({ code: 'access.denied' });
@@ -281,6 +343,11 @@ export class OwnCertificateSubmit extends UseCase<
         const current = await deps.certificates.findOwn(market, owner.sellerId, certificateId);
         if (current === null) return err({ code: 'certificate.not-found' } as const);
         if (current.version !== stored.version) return err({ code: 'conflict.stale' } as const);
+        // A revision published since the snapshot: the seller has not seen it.
+        const published = await deps.types.typeById(market, stored.typeId);
+        if (published?.revisionId !== type.revisionId) {
+          return err({ code: 'certificate.requirements-changed' } as const);
+        }
         await deps.certificates.submit(market, {
           certificateId,
           expectedVersion: stored.version,
@@ -302,7 +369,8 @@ export class OwnCertificateSubmit extends UseCase<
           submittedZone: sellerZone,
           submittedAt: now,
           submittedByAccountId: owner.accountId,
-          documentIds: documents.map((document) => document.id),
+          documents: documents.map(({ id, requirementKey }) => ({ id, requirementKey })),
+          answers: sealedAnswers.value,
           fromStatus: stored.status,
           toStatus,
           historyId,

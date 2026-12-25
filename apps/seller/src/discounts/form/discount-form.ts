@@ -26,7 +26,7 @@ import type {
 export const FORM_GROUPS = [
   { goal: 'products', types: ['SELLER_SALE', 'FLASH_SALE'] },
   { goal: 'more', types: ['BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE'] },
-  { goal: 'cart', types: ['CART_DISCOUNT', 'CART_CODE'] },
+  { goal: 'cart', types: ['CART_DISCOUNT', 'CART_CODE', 'GIFT_WITH_PURCHASE'] },
   { goal: 'followers', types: ['STORE_FOLLOWER'] },
 ] as const;
 export type FormType = (typeof FORM_GROUPS)[number]['types'][number];
@@ -39,6 +39,8 @@ export const MAX_BUNDLE_ITEMS = 20;
 export const MAX_NAME = 120;
 /** The most units one count of a rule may hold (buy, get, a set, a bundle's product, repeats). */
 const MAX_UNITS = 1000;
+/** The most free units of a gift in one order. */
+const MAX_GIFT_UNITS = 10;
 const MAX_COUNT = 2_000_000_000;
 const CODE = /^[A-Z0-9][A-Z0-9-]{3,31}$/;
 
@@ -49,11 +51,14 @@ export interface DiscountForm {
   readonly code: string;
   readonly kind: Reward['kind'];
   readonly percent: string;
+  /** Off the price; for a gift with purchase the highest price of one gift. */
   readonly amount: string;
   readonly buyQty: string;
   readonly getQty: string;
   readonly groupQty: string;
   readonly groupPrice: string;
+  /** A gift with purchase: the free product (`getQty` units of it). */
+  readonly giftProductId: string;
   readonly productIds: readonly string[];
   readonly bundle: readonly { readonly productId: string; readonly quantity: string }[];
   readonly minSpend: string;
@@ -78,7 +83,7 @@ export type FormField =
 /** The fields that hold one text. */
 export type TextFieldName = Exclude<
   FormField,
-  'productIds' | 'bundle' | 'bundleQuantity' | 'hours'
+  'giftProductId' | 'productIds' | 'bundle' | 'bundleQuantity' | 'hours'
 >;
 /** What is wrong, by field: a message id of `discounts.form.error`. */
 export type FormProblems = Readonly<Partial<Record<FormField, string>>>;
@@ -87,10 +92,17 @@ const oneOf =
   (...types: readonly FormType[]) =>
   (type: FormType): boolean =>
     types.includes(type);
+/** "Spend this much in the store, get this product free". */
+export const isGift = oneOf('GIFT_WITH_PURCHASE');
 /** The discount is on chosen products, so it needs at least one. */
 export const needsProducts = oneOf('SELLER_SALE', 'FLASH_SALE', 'BUY_X_GET_Y', 'MULTI_BUY');
 export const hasHours = (type: FormType): boolean => type !== 'FLASH_SALE';
-export const hasMinSpend = oneOf('CART_DISCOUNT', 'CART_CODE', 'STORE_FOLLOWER');
+export const hasMinSpend = oneOf(
+  'CART_DISCOUNT',
+  'CART_CODE',
+  'STORE_FOLLOWER',
+  'GIFT_WITH_PURCHASE',
+);
 export const hasRepeats = oneOf('BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE');
 /** The seller chooses between a percentage and an amount. */
 export const choosesKind = oneOf(
@@ -116,14 +128,15 @@ export function emptyForm(type: FormType, zone: string, now: string): DiscountFo
     type,
     name: '',
     code: '',
-    kind: type === 'BUNDLE' ? 'FIXED' : 'PERCENT',
+    kind: type === 'BUNDLE' || isGift(type) ? 'FIXED' : 'PERCENT',
     // "Get" is free unless the seller says otherwise.
     percent: type === 'BUY_X_GET_Y' ? '100' : '',
     amount: '',
     buyQty: '',
-    getQty: type === 'BUY_X_GET_Y' ? '1' : '',
+    getQty: type === 'BUY_X_GET_Y' || isGift(type) ? '1' : '',
     groupQty: '',
     groupPrice: '',
+    giftProductId: '',
     productIds: [],
     bundle: [],
     minSpend: '',
@@ -181,6 +194,7 @@ export function formOf(saved: DiscountDetail, zone: string): DiscountForm {
     getQty: count(saved.getQty),
     groupQty: count(saved.groupQty),
     groupPrice: multi ? money(saved.reward.amountMinor) : '',
+    giftProductId: saved.giftProductId ?? '',
     productIds: saved.productIds,
     bundle: saved.bundleItems.map(({ productId, quantity }) => ({
       productId,
@@ -226,9 +240,19 @@ export const isBundleQuantity = (text: string): boolean => wholeNumber(text, MAX
 
 /**
  * The share of the price the discount takes, as the approval rule reads it: "buy 2, get 1 free" is
- * a third. Null for an amount, which has no share until there is a price.
+ * a third, and a gift is its highest price in the smallest cart that earns it (rounded up). Null for
+ * an amount, which has no share until there is a price.
  */
-export function headlineBps(form: DiscountForm): number | null {
+export function headlineBps(form: DiscountForm, currency: string): number | null {
+  if (isGift(form.type)) {
+    const price = minorOf(form.amount, currency);
+    const spend = minorOf(form.minSpend, currency);
+    const units = wholeNumber(form.getQty, MAX_GIFT_UNITS);
+    if (price === null || spend === null || units === null) return null;
+    const value = BigInt(price) * BigInt(units);
+    const cart = BigInt(spend) + value;
+    return cart === 0n ? null : Number((value * 10_000n + cart - 1n) / cart);
+  }
   if (form.type === 'MULTI_BUY' || form.type === 'BUNDLE' || form.kind === 'FIXED') return null;
   const bps = bpsOf(form.percent);
   if (bps === null || form.type !== 'BUY_X_GET_Y') return bps;
@@ -243,7 +267,9 @@ export function approvalOf(
   options: FormOptions,
 ): 'NEW_SELLER' | 'HIGH_DISCOUNT' | null {
   if (options.newSeller) return 'NEW_SELLER';
-  return (headlineBps(form) ?? 0) > options.approvalAboveBps ? 'HIGH_DISCOUNT' : null;
+  return (headlineBps(form, options.currency) ?? 0) > options.approvalAboveBps
+    ? 'HIGH_DISCOUNT'
+    : null;
 }
 
 /** What fails now, by field, before anything is sent. */
@@ -300,10 +326,18 @@ export function problemsOf(
   } else if (form.kind === 'FIXED') amount('amount', true);
   else if (form.percent.trim() === '') problems.percent = 'required';
   else if (bpsOf(form.percent) === null) problems.percent = 'percent';
-  else if ((headlineBps(form) ?? 0) > options.sellerMaxDiscountBps) {
+  else if ((headlineBps(form, options.currency) ?? 0) > options.sellerMaxDiscountBps) {
     problems[type === 'BUY_X_GET_Y' ? 'getQty' : 'percent'] = 'exceeds-seller-maximum';
   }
 
+  if (isGift(type)) {
+    if (form.giftProductId === '') problems.giftProductId = 'gift';
+    if (form.getQty.trim() === '') problems.getQty = 'required';
+    else if (wholeNumber(form.getQty, MAX_GIFT_UNITS) === null) problems.getQty = 'gift-units';
+    if ((headlineBps(form, options.currency) ?? 0) > options.sellerMaxDiscountBps) {
+      problems.amount = 'gift-share';
+    }
+  }
   if (type === 'BUNDLE') {
     if (form.bundle.length < 2) problems.bundle = 'bundle';
     if (form.bundle.some((item) => !isBundleQuantity(item.quantity))) {
@@ -312,11 +346,18 @@ export function problemsOf(
   } else if (needsProducts(type) && form.productIds.length === 0) problems.productIds = 'products';
   if (type === 'FLASH_SALE') count('unitLimit', true);
 
-  amount('minSpend', false);
+  amount('minSpend', isGift(type));
   amount('maxPerOrder', false);
   if (form.kind === 'PERCENT') amount('cap', false);
   const budget = amount('budget', false);
   if (budget !== null && BigInt(budget) < BigInt(spentMinor)) problems.budget = 'below-spent';
+  else if (budget !== null && isGift(type)) {
+    const price = minorOf(form.amount, options.currency);
+    const units = wholeNumber(form.getQty, MAX_GIFT_UNITS);
+    if (price !== null && units !== null && BigInt(budget) < BigInt(price) * BigInt(units)) {
+      problems.budget = 'below-one-gift';
+    }
+  }
   if (hasRepeats(type)) units('repeats', false);
   count('totalUses', false);
   count('usesPerCustomer', false);
@@ -362,6 +403,10 @@ export function requestOf(
     },
     CART_CODE: { code: form.code.trim().toUpperCase() },
     FLASH_SALE: { flash: { unitLimit: count(form.unitLimit), timeZone: zone } },
+    GIFT_WITH_PURCHASE: {
+      giftProductId: form.giftProductId === '' ? undefined : form.giftProductId,
+      getQty: count(form.getQty),
+    },
     SELLER_SALE: {},
     CART_DISCOUNT: {},
     STORE_FOLLOWER: {},
@@ -382,7 +427,7 @@ export function requestOf(
     ...(type === 'BUNDLE' ? {} : { productIds: form.productIds }),
     minSpendMinor: minor(form.minSpend),
     ...(form.kind === 'PERCENT' && type !== 'MULTI_BUY' ? { capMinor: minor(form.cap) } : {}),
-    maxPerOrderMinor: minor(form.maxPerOrder),
+    ...(isGift(type) ? {} : { maxPerOrderMinor: minor(form.maxPerOrder) }),
     ...(hasRepeats(type) ? { maxRepeatsPerOrder: count(form.repeats) } : {}),
     budgetMinor: minor(form.budget),
     maxTotalUses: count(form.totalUses),
@@ -399,6 +444,7 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
   code: 'code',
   buyQty: 'buyQty',
   getQty: 'getQty',
+  giftProductId: 'giftProductId',
   groupQty: 'groupQty',
   groupPriceMinor: 'groupPrice',
   bundleItems: 'bundle',
@@ -417,7 +463,14 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
 };
 
 /** The messages the form has for a refusal; anything else is "Check this value". */
-const KNOWN = new Set(['required', 'too-long', 'before-start', 'exceeds-seller-maximum']);
+const KNOWN = new Set([
+  'required',
+  'too-long',
+  'before-start',
+  'exceeds-seller-maximum',
+  'below-one-gift',
+  'not-sold',
+]);
 
 /** The fields an answer of the API names; `unplaced` when it names one the form does not show. */
 export function problemsFromApi(
@@ -431,6 +484,9 @@ export function problemsFromApi(
     const field = root === 'reward' ? (kind === 'PERCENT' ? 'percent' : 'amount') : FIELD_OF[root];
     if (field === undefined) unplaced = true;
     else if (field === 'hours') problems.hours ??= weeklyHoursProblemOf(path, code);
+    // Only a gift has a share of the cart to answer an amount with.
+    else if (field === 'amount' && code === 'exceeds-seller-maximum')
+      problems.amount ??= 'gift-share';
     else problems[field] ??= KNOWN.has(code) ? code : 'value';
   }
   return { problems, unplaced };
@@ -457,7 +513,8 @@ export function previewTerms(
   zone: string,
 ): DiscountTerms | null {
   const problems = problemsOf(form, options, zone);
-  if (RULE_FIELDS.some((field) => problems[field] !== undefined)) return null;
+  const needed = isGift(form.type) ? [...RULE_FIELDS, 'minSpend' as const] : RULE_FIELDS;
+  if (needed.some((field) => problems[field] !== undefined)) return null;
   const body = requestOf(form, options, zone, null) as Partial<
     Omit<DiscountTerms, 'reward' | 'bundleItems' | 'hours'>
   > & {
@@ -487,6 +544,7 @@ export function previewTerms(
     brandIds: [],
     buyQty: body.buyQty ?? null,
     getQty: body.getQty ?? null,
+    giftProductId: body.giftProductId ?? null,
     groupQty: body.groupQty ?? null,
     bundleItems: body.bundleItems ?? [],
     maxRepeatsPerOrder: body.maxRepeatsPerOrder ?? null,

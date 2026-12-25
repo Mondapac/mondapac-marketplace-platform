@@ -53,6 +53,7 @@ import {
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeSellerActivity,
   FakeStepUp,
@@ -94,6 +95,8 @@ const TABLES = [
   'promotion_bundle_items',
   'promotion_batch_codes',
   'promotion_code_uses',
+  'promotion_coupon_grants',
+  'promotion_saved_codes',
 ] as const;
 
 /**
@@ -182,6 +185,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3Fakes(),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),

@@ -11,16 +11,16 @@ import {
 } from '@mondapac/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
+import { AvailableCertificates } from './available-certificates.tsx';
 import { zonePlace } from './certificate-form.tsx';
 import { formatDay, formatInstantDay } from './format.ts';
 import { SellerAccountLine } from './seller-account-line.tsx';
-import { StartCertificateDialog } from './start-dialog.tsx';
 import {
-  blocksNewOfType,
   expiryToneOf,
   formPathOf,
   mostUrgentExpiry,
+  openByType,
   rowActionKey,
   sortForList,
 } from './status.ts';
@@ -28,6 +28,7 @@ import { CertificateStatusBadge } from './status-badge.tsx';
 import {
   certificatePath,
   typeName,
+  type CertificateActivities,
   type CertificateList,
   type CertificateOptions,
   type CertificateSummary,
@@ -40,35 +41,37 @@ const ROW_BUTTON_CELL =
 
 /**
  * Settings › Certificates (design section 5, CS1): the header (title and Add on one row, no
- * subtitle), the seller account's own state on a line of its own (CERT-12), and one row per
- * certificate, the ones that need work first. The type name links to the certificate; the row's
- * button is separate, the row itself is not a button.
+ * subtitle), the seller account's own state on a line of its own (CERT-12), then two sections. "Your
+ * certificates" has one row per certificate, the ones that need work first; the type name links to
+ * the certificate, the row's button is separate and the row itself is not a button. "Available to
+ * you" has the types the seller can apply for, each leading to its requirements.
  */
 export function CertificatesList({
   list,
   options,
+  activities,
   account,
   canManage,
   zone,
-  csrfToken,
   startOpen = false,
 }: {
   readonly list: CertificateList;
   readonly options: CertificateOptions;
+  /** The business activities in words, for "Available to you". */
+  readonly activities: CertificateActivities;
   readonly account: SellerAccountState;
   readonly canManage: boolean;
   /** The seller's working zone, for "Last changed"; null when it could not be read. */
   readonly zone: string | null;
-  readonly csrfToken: string;
-  /** Open the start dialog at once ("Add a certificate" from a declined or revoked one). */
+  /** Go to "Available to you" at once ("Add a certificate" from a declined or revoked one). */
   readonly startOpen?: boolean;
 }) {
   const t = useTranslations();
   const locale = useLocale();
   const format = useFormatter();
-  const [starting, setStarting] = useState(startOpen);
   const viewOnlyId = useId();
   const noTypesId = useId();
+  const yoursId = useId();
   const rows = useMemo(() => sortForList(list.certificates), [list.certificates]);
   const names = useMemo(
     () =>
@@ -76,13 +79,16 @@ export function CertificatesList({
     [options.types, locale],
   );
   const nameOf = (code: string) => names.get(code) ?? code;
-  const blocking = useMemo(() => {
-    const open = new Map<string, CertificateSummary>();
-    for (const row of list.certificates) {
-      if (blocksNewOfType(row) && !open.has(row.typeCode)) open.set(row.typeCode, row);
-    }
-    return open;
-  }, [list.certificates]);
+  const blocking = useMemo(() => openByType(list.certificates), [list.certificates]);
+  // "Add a certificate" goes to the list of what can be added, on this same page.
+  const availableRef = useRef<HTMLHeadingElement>(null);
+  const showAvailable = useCallback(() => {
+    availableRef.current?.focus({ preventScroll: true });
+    availableRef.current?.scrollIntoView({ block: 'start' });
+  }, []);
+  useEffect(() => {
+    if (startOpen) showAvailable();
+  }, [startOpen, showAvailable]);
   const noTypes = options.types.length === 0;
   const addBlocked = !canManage || noTypes;
   const expiring = mostUrgentExpiry(list.certificates);
@@ -94,7 +100,7 @@ export function CertificatesList({
       // One name at every width: the phone shows the short word to keep the header on one row.
       aria-label={t('certification.action.add')}
       aria-describedby={addReason}
-      onClick={addBlocked ? undefined : () => setStarting(true)}
+      onClick={addBlocked ? undefined : showAvailable}
     >
       <span className="max-sm:hidden">{t('certification.action.add')}</span>
       <span className="sm:hidden">{t('certification.action.add-short')}</span>
@@ -119,11 +125,6 @@ export function CertificatesList({
         day={(value) => formatDay((date, o) => format.dateTime(date, o), value)}
       />
     ),
-    canManage && noTypes ? (
-      <p key="no-types" id={noTypesId} className="text-sm text-fg-muted">
-        {t('certification.add.none')}
-      </p>
-    ) : null,
   ].filter((node) => node !== null);
 
   return (
@@ -136,11 +137,18 @@ export function CertificatesList({
     >
       <SellerAccountLine account={account} />
       <section
-        aria-label={t('certification.seller.title')}
+        aria-labelledby={yoursId}
         className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface"
       >
+        <h2
+          id={yoursId}
+          className="border-b border-line-row px-4 py-4 text-base font-semibold text-fg"
+        >
+          {t('certification.yours.title')}
+        </h2>
         {rows.length === 0 ? (
           <EmptyState
+            size="compact"
             icon="shield-check"
             title={t('certification.seller.empty')}
             body={t('certification.empty.hint')}
@@ -149,15 +157,13 @@ export function CertificatesList({
           <CertificateRows rows={rows} nameOf={nameOf} zone={zone} />
         )}
       </section>
-      {starting && !addBlocked ? (
-        <StartCertificateDialog
-          open
-          types={options.types}
-          blocking={blocking}
-          csrfToken={csrfToken}
-          onClose={() => setStarting(false)}
-        />
-      ) : null}
+      <AvailableCertificates
+        types={options.types}
+        blocking={blocking}
+        activities={activities}
+        headingRef={availableRef}
+        emptyId={noTypesId}
+      />
     </SettingsPage>
   );
 }
