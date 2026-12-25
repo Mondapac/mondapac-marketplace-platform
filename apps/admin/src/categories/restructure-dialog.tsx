@@ -19,13 +19,17 @@ import {
   type RestructureKind,
   type TargetReason,
 } from './restructure-model.ts';
+import { useTaxValueLabel } from '../shared/tax-category-options.ts';
 import { directionOf, nameOf } from './tree-model.ts';
 import { useCategoryCall } from './use-category-call.ts';
 import {
   API_CATEGORIES,
+  TAX_STEP_UP_ACTION,
   type CategoryRow,
   type DetailBody,
   type ImpactBody,
+  type TaxDraftBody,
+  type TaxEffect,
   type WriteWrap,
 } from './types.ts';
 
@@ -87,6 +91,49 @@ function WhatWillChange({ state }: { readonly state: ImpactState }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** How many of the changed categories are named; the rest are counted. */
+const TAX_ROWS = 5;
+
+/** What a move changes of inherited tax: products keep theirs, new products start with another. */
+function TaxWillChange({
+  effect,
+  allowed,
+  nameOfId,
+}: {
+  readonly effect: TaxEffect;
+  readonly allowed: boolean;
+  readonly nameOfId: (id: string) => string | undefined;
+}) {
+  const t = useTranslations('categories.restructure.tax');
+  const label = useTaxValueLabel(t('seller-chooses'));
+  const shown = effect.changes.slice(0, TAX_ROWS);
+  const rest = effect.categoriesChanged - shown.length;
+  return (
+    <Banner tone={allowed ? 'attention' : 'critical'}>
+      <div className="flex flex-col gap-2" data-testid="restructure-tax">
+        <p className="m-0 font-medium">{t('title', { n: effect.categoriesChanged })}</p>
+        <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
+          {shown.map((change) => (
+            <li key={change.categoryId} className="break-words">
+              {t('change', {
+                name: nameOfId(change.categoryId) ?? t('unnamed'),
+                from: label(change.from),
+                to: label(change.to),
+              })}
+            </li>
+          ))}
+          {rest > 0 ? <li>{t('more', { n: rest })}</li> : null}
+        </ul>
+        <p className="m-0">
+          {t('products-keep')}{' '}
+          {effect.productsDiffer === 0 ? null : t('will-differ', { n: effect.productsDiffer })}
+        </p>
+        <p className="m-0">{allowed ? t('needs-code') : t('not-allowed')}</p>
+      </div>
+    </Banner>
   );
 }
 
@@ -235,6 +282,7 @@ export function RestructureDialog({
   rows,
   locale,
   maxDepth,
+  canManageTax = false,
   csrfToken,
   onClose,
   onDone,
@@ -249,6 +297,8 @@ export function RestructureDialog({
   readonly locale: string;
   /** The Market's deepest level, to switch off a target that is too deep; absent: the API decides. */
   readonly maxDepth?: number | undefined;
+  /** `catalog.category-tax.manage`: a move that changes inherited tax needs it. */
+  readonly canManageTax?: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
   /**
@@ -268,7 +318,13 @@ export function RestructureDialog({
   const impact = useImpact(body.category.id, kind, picks ? target : null);
   const state = checkReason(reason);
   // A server-only rule that already says no is shown before the reason is written.
-  const blocked = impact.kind === 'ready' && (impact.body.blockers ?? []).length > 0;
+  const tax =
+    kind === 'move' && impact.kind === 'ready' && (impact.body.tax?.categoriesChanged ?? 0) > 0
+      ? impact.body.tax
+      : undefined;
+  const blocked =
+    (impact.kind === 'ready' && (impact.body.blockers ?? []).length > 0) ||
+    (tax !== undefined && !canManageTax);
   const ready = state === 'ok' && (!picks || target !== null) && !blocked;
   const source = rows.find((row) => row.id === body.category.id);
   const reasonWords = useMemo(() => {
@@ -318,11 +374,26 @@ export function RestructureDialog({
         : kind === 'merge'
           ? { treeVersion: body.treeVersion, targetId: target, reason: reasonText }
           : { treeVersion: body.treeVersion, reason: reasonText };
-    const answer = await call.run<WriteWrap>(
-      'POST',
-      `${API_CATEGORIES}/${body.category.id}/${kind}`,
-      payload,
-    );
+    const path = `${API_CATEGORIES}/${body.category.id}/${kind}`;
+    let answer;
+    if (tax === undefined) {
+      answer = await call.run<WriteWrap>('POST', path, payload);
+    } else {
+      // The move is stored first; the two-step code then covers this move only.
+      const draft = await call.run<TaxDraftBody>(
+        'POST',
+        `${API_CATEGORIES}/${body.category.id}/move/tax-draft`,
+        { treeVersion: body.treeVersion, parentId: target === TOP ? null : target },
+      );
+      if (!draft.ok) return;
+      const { draftId, subject } = draft.body;
+      answer = await call.run<WriteWrap>(
+        'POST',
+        path,
+        { ...payload, taxDraftId: draftId },
+        { proofFor: { actionKey: TAX_STEP_UP_ACTION, subject } },
+      );
+    }
     if (!answer.ok) return;
     // Sent for approval: nothing changed yet, so the category stays as it is.
     if (sentForApproval(answer.body)) {
@@ -435,6 +506,16 @@ export function RestructureDialog({
               {t('impact-title')}
             </h3>
             <WhatWillChange state={impact} />
+            {tax === undefined ? null : (
+              <TaxWillChange
+                effect={tax}
+                allowed={canManageTax}
+                nameOfId={(changed) => {
+                  const found = rows.find((entry) => entry.id === changed);
+                  return found === undefined ? undefined : nameOf(found, locale);
+                }}
+              />
+            )}
           </section>
           <TextAreaField
             label={t('reason')}

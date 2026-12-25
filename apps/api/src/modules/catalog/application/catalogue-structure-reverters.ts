@@ -2,6 +2,8 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { ok } from '@mondapac/shared-kernel';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type { RevertOutcome, RevertRequest, SystemChangeReverter } from '../../system-requests';
+import { restructureTaxChanges } from '../domain/category-tax-rule';
+import { planMove } from '../domain/category-restructure';
 import { canDiscard, planReorder, type EditableCategory } from '../domain/category-edit';
 import { attributeIdOf, editorAccountOf as attributeEditorOf } from './attributes/attribute-editor';
 import {
@@ -28,6 +30,8 @@ import { AttributeDefinitionCreate } from './use-cases/attribute-definition-crea
 import { discardAttributeInUnit } from './use-cases/attribute-definition-discard.use-case';
 import { CategoryCreate } from './use-cases/category-create.use-case';
 import { CategoryMove, moveSpec } from './use-cases/category-move.use-case';
+import { CategoryTaxManageProbe } from './use-cases/category-tax-manage-probe.use-case';
+import { readTaxTree } from './categories/category-tax-rules';
 import { CategoryReorder } from './use-cases/category-reorder.use-case';
 
 // The reverters of the creates and moves of area catalogue (Admin Inbox › System requests, owner
@@ -116,6 +120,10 @@ export class CategoryMoveReverter implements SystemChangeReverter {
       reason: MOVE_UNDONE_REASON,
       maxDepth: this.deps.policy.maxCategoryDepth(context.market),
       requestId: request.requestId,
+      // Undoing a move gives back the tax rules its categories inherited before it. The move itself
+      // spent a code when it changed them; the undo is the decision of the review, audited with the
+      // number of categories that change back.
+      confirmTax: () => Promise.resolve(ok(null)),
       opened: () => Promise.resolve(ok(null)),
     });
   }
@@ -140,6 +148,12 @@ export class CategoryMoveReverter implements SystemChangeReverter {
       if (seen === undefined || seen.parentId !== now) return 'ok';
       const spec = this.#spec(context, request, back);
       if (spec === null) return 'ok';
+      if (
+        (await this.#changesTax(context, id.value, back)) &&
+        !(await mayRun(this.deps, context, CategoryTaxManageProbe.access))
+      ) {
+        return 'not-permitted';
+      }
       const cleared = await clearRestructure(this.deps, context, spec);
       if (!cleared.ok) return 'not-permitted';
       this.#cleared.put(context, request.requestId, cleared.value);
@@ -147,6 +161,36 @@ export class CategoryMoveReverter implements SystemChangeReverter {
     } catch {
       return 'not-permitted';
     }
+  }
+
+  /** Whether moving back changes the tax rule a live category inherits (ADR-0073 decision 10.1). */
+  async #changesTax(
+    context: CallContext,
+    id: Id<'Category'>,
+    parentId: Id<'Category'> | null,
+  ): Promise<boolean> {
+    const { market } = context;
+    const { deps } = this;
+    const read = await deps.unitOfWork.run<boolean, never>(
+      market,
+      async () => {
+        const tree = await readTaxTree(deps, market);
+        const node = tree?.nodes.find((entry) => entry.id === id);
+        if (tree === null || node === undefined) return ok(false); // the revert answers that
+        const plan = planMove(
+          tree.nodes,
+          node,
+          parentId,
+          deps.policy.maxCategoryDepth(market),
+          new Map(),
+        );
+        if (!plan.ok) return ok(false);
+        const offered = deps.policy.taxCategoryCodes(market);
+        return ok(restructureTaxChanges(tree.nodes, tree.rules, offered, plan.value).length > 0);
+      },
+      { readOnly: true },
+    );
+    return !read.ok || read.value;
   }
 
   async revert(context: CallContext, request: RevertRequest): Promise<RevertOutcome> {

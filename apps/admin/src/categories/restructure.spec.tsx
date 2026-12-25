@@ -873,3 +873,71 @@ describe('refusals', () => {
     expect(writes()).toHaveLength(0);
   });
 });
+
+describe('a move that changes inherited tax (tax section PR 1.3)', () => {
+  const DRAFT = id(90);
+  const tax = {
+    categoriesChanged: 7,
+    changes: [
+      { categoryId: id(2), from: 'gst-free', to: 'taxable' },
+      { categoryId: id(5), from: 'gst-free', to: null },
+    ],
+    productsDiffer: 4,
+  };
+  const impact = (query: URLSearchParams) =>
+    impactBody(query.get('targetId') === id(4) ? { tax } : {});
+  async function toDrinks(canManageTax: boolean) {
+    view(<CategoriesView canEdit canRestructure canManageTax={canManageTax} csrfToken="tok" />);
+    const dialog = await startDialog('Rice', 'Move…');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
+    await within(dialog).findByTestId('restructure-tax');
+    typeReason(dialog, REASON);
+    return dialog;
+  }
+
+  it('shows the effect, stores the move and sends it with its draft', async () => {
+    serve({ impact });
+    const reads = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      path.endsWith('/move/tax-draft')
+        ? Promise.resolve(ok({ ...tax, draftId: DRAFT, subject: `${DRAFT}:7` }))
+        : reads(method, path, ...rest),
+    );
+    const dialog = await toDrinks(true);
+    const effect = within(dialog).getByTestId('restructure-tax').textContent;
+    expect(effect).toMatch(/changes the tax for new products in 7 categories/);
+    expect(effect).toMatch(/Rice: GST-free → Taxable/);
+    expect(effect).toMatch(/Basmati: GST-free → Seller must choose/);
+    expect(effect).toMatch(/5 more categories.*4 published products will differ/);
+    fireEvent.click(submitButton(dialog, 'Move'));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes().map(([, path, body]) => [path, body])).toEqual([
+      [`catalog/admin/categories/${id(2)}/move/tax-draft`, { treeVersion: 7, parentId: id(4) }],
+      [
+        `catalog/admin/categories/${id(2)}/move`,
+        { treeVersion: 7, parentId: id(4), reason: REASON, taxDraftId: DRAFT },
+      ],
+    ]);
+  });
+
+  it('is off for an admin who may not change category tax', async () => {
+    serve({ impact });
+    const dialog = await toDrinks(false);
+    expect(submitButton(dialog, 'Move').disabled).toBe(true);
+    expect(within(dialog).getByText(/Your role can't change category tax/)).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it('says why a merge that changes inherited tax is refused', async () => {
+    serve({
+      impact: () =>
+        impactBody({ blockers: [{ code: 'category.tax-changes', details: { total: 1 } }] }),
+    });
+    open();
+    const dialog = await startDialog('Rice', 'Merge…');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Oils' }));
+    expect(
+      await within(dialog).findByText(/would change the tax for new products in 1 category/),
+    ).toBeTruthy();
+  });
+});

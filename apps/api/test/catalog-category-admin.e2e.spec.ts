@@ -28,6 +28,7 @@ import {
   type CategoryProductMoveStore,
 } from '../src/modules/catalog/application/ports/category-product-move.store';
 import type { CategoryRetirementCheck } from '../src/modules/catalog/application/ports/category-retirement-check';
+import { CATEGORY_TAX_RULE_STORE } from '../src/modules/catalog/application/ports/category-tax-rule.store';
 import { CATEGORY_IMAGE_STORE } from '../src/modules/catalog/application/ports/category-image.store';
 import { IMAGE_PROCESSOR } from '../src/modules/catalog/application/ports/image-processor';
 import { CLAIM_TERM_LOCALES } from '../src/modules/catalog/application/ports/claim-term-locales';
@@ -48,6 +49,7 @@ import {
   MemoryCategoryRestructureStore,
   MemoryTreeVersion,
 } from './support/catalog-category-editor-fakes';
+import { MemoryCategoryTaxRuleStore } from './support/catalog-category-tax-fakes';
 import { MemoryCategoryImages } from './support/catalog-category-image-fakes';
 import {
   featureSetRecord,
@@ -77,6 +79,8 @@ const MODERATOR = id<'Account'>(0xca03);
 const NOKEY_ROLE = id<'Role'>(0xcf11);
 const RESTRUCTURER = id<'Account'>(0xca04);
 const RESTRUCTURE_ROLE = id<'Role'>(0xcf12);
+const TAX_ADMIN = id<'Account'>(0xca05);
+const TAX_ROLE = id<'Role'>(0xcf13);
 const ROOT = id<'Category'>(0xcc01);
 const LEAF = id<'Category'>(0xcc02);
 const MISSING = id<'Category'>(0xccff);
@@ -95,6 +99,7 @@ const tokens = new RandomSessionTokens();
 
 const editStore = new MemoryCategoryEditStore();
 const categoryImages = new MemoryCategoryImages();
+let taxRules = new MemoryCategoryTaxRuleStore();
 let imageFiles = new MemoryObjectStore();
 /** Decodes nothing: three fixed renditions for any upload. */
 const imageProcessor = {
@@ -263,6 +268,7 @@ describe.each(TEST_MARKETS)(
       retirementChecked.length = 0;
       retirementAnswer = { ok: true, value: undefined };
       treeVersion.version = 1;
+      taxRules = new MemoryCategoryTaxRuleStore(code);
       linkFacts = new Map([[code, [{ categoryId: ROOT, familyId: SET_PANTRY, filters: [] }]]]);
       categoriesOverride = null;
       featureSets.reset();
@@ -294,6 +300,8 @@ describe.each(TEST_MARKETS)(
             .useValue(editStore)
             .overrideProvider(CATEGORY_RESTRUCTURE_STORE)
             .useValue(restructureStore)
+            .overrideProvider(CATEGORY_TAX_RULE_STORE)
+            .useValue(current(() => taxRules))
             .overrideProvider(CATEGORY_RETIREMENT_CHECK)
             .useValue(retirement)
             .overrideProvider(CATEGORY_PRODUCT_MOVE_STORE)
@@ -351,10 +359,29 @@ describe.each(TEST_MARKETS)(
         version: 1,
         createdAt: START,
       });
+      fakes.seedRole({
+        id: TAX_ROLE,
+        marketId,
+        scope: 'platform',
+        kind: 'custom',
+        seedCode: null,
+        seedVersion: null,
+        sellerId: null,
+        name: 'Tax admin',
+        permissionKeys: [
+          'catalog.category-tree.view',
+          'catalog.category-tree.edit',
+          'catalog.category-tree.restructure',
+          'catalog.category-tax.manage',
+        ],
+        version: 1,
+        createdAt: START,
+      });
       let n = 0;
       for (const [accountId, label, roleId] of [
         [NOKEY, 'nokey', NOKEY_ROLE],
         [RESTRUCTURER, 'restructurer', RESTRUCTURE_ROLE],
+        [TAX_ADMIN, 'tax', TAX_ROLE],
         [VIEWER, 'viewer', roleOf('viewer')],
         [MODERATOR, 'moderator', roleOf('catalogue-moderator')],
       ] as const) {
@@ -1179,6 +1206,177 @@ describe.each(TEST_MARKETS)(
       });
     });
 
+    describe('the tax rule routes (tax section PR 1.3)', () => {
+      const REASON = 'Pantry staples follow the food guide';
+      const stored = (categoryId: Id<'Category'>, parentId: Id<'Category'> | null, n: number) => ({
+        id: categoryId,
+        parentId,
+        slug: `c${n}`,
+        status: 'active' as const,
+        hiddenById: null,
+        position: n,
+        version: 1,
+        revisionNo: 1,
+        createdByKind: 'admin' as const,
+        showInMenu: true,
+        imageId: null,
+        seo: { title: null, description: null, noindex: false },
+        texts: [
+          { locale: 'en', name: `Category ${n}`, shortDescription: null, keywords: [] as string[] },
+        ],
+      });
+      const OTHER = id<'Category'>(0xcc05);
+      const seedTree = () => {
+        editStore.put(stored(ROOT, null, 0));
+        editStore.put(stored(LEAF, ROOT, 0));
+        editStore.put(stored(OTHER, null, 1));
+      };
+      const taxPath = (categoryId: string, rest = '') => `${BASE}/${categoryId}/tax-rule${rest}`;
+      const proofFor = (n: number, subject: string) => {
+        const key = `${code}|${id<'Session'>(0xfa00 + n)}|catalog.category-tax.change`;
+        fakes.stepUpProofs.set(key, clock.now());
+        fakes.stepUpSubjects.set(key, subject);
+      };
+      const enrolFactor = () =>
+        fakes.factors.set(TAX_ADMIN, {
+          id: id<'SecondFactor'>(0xf301),
+          marketId: code as AccountState['marketId'],
+          accountId: TAX_ADMIN,
+          state: 'active',
+          secretCiphertext: 'sealed',
+          pendingSecretCiphertext: null,
+          lastAcceptedStep: null,
+          activatedAt: START,
+          lockedAt: null,
+          createdAt: START,
+          recoveryCodes: Array.from({ length: 10 }, (_, index) => ({
+            position: index + 1,
+            codeHash: new Uint8Array(32).fill(index + 1),
+            usedAt: null,
+          })),
+          version: 1,
+        });
+      const offeredCode = async (session: ReturnType<typeof adminSession>) => {
+        const view = await http().get(taxPath(ROOT)).set(session).expect(200);
+        return (view.body as { offered: { code: string }[] }).offered[0]!.code;
+      };
+
+      it('needs a session and the view key to read, and the tax key to change', async () => {
+        seedTree();
+        await http().get(taxPath(ROOT)).set('x-market-id', code).expect(401);
+        await http().get(taxPath(ROOT)).set(adminSession(NOKEY, 50)).expect(403);
+        const viewed = await http().get(taxPath(LEAF)).set(adminSession(VIEWER, 51)).expect(200);
+        // No rule anywhere: not set, so the seller must choose.
+        expect(viewed.headers['cache-control']).toBe('no-store');
+        expect(viewed.body).toMatchObject({
+          categoryId: LEAF,
+          own: { choice: 'parent', taxCategoryCode: null, version: 0 },
+          parent: { taxCategoryCode: null, sourceCategoryId: null },
+          effective: { taxCategoryCode: null },
+        });
+        await http().get(taxPath(MISSING)).set(adminSession(VIEWER, 52)).expect(404);
+        // Even a holder of the restructure key cannot prepare or set a rule.
+        const other = adminSession(RESTRUCTURER, 53);
+        const body = { treeVersion: 1, choice: 'seller-chooses', reason: REASON };
+        await http().post(taxPath(ROOT, '/drafts')).set(other).send(body).expect(403);
+        await http().post(taxPath(ROOT)).set(other).send({ draftId: ROOT }).expect(403);
+        await http()
+          .post(`${BASE}/${LEAF}/move/tax-draft`)
+          .set(other)
+          .send({ treeVersion: 1, parentId: OTHER })
+          .expect(403);
+        expect(taxRules.drafts.size).toBe(0);
+        expect(taxRules.rules.size).toBe(0);
+      });
+
+      it('sets a rule only with a code given for its draft, and shows it in the history', async () => {
+        seedTree();
+        enrolFactor();
+        const session = adminSession(TAX_ADMIN, 54);
+        const taxCategoryCode = await offeredCode(session);
+        const { 'x-csrf-token': _csrf, ...withoutCsrf } = session;
+        const body = { treeVersion: 1, choice: 'tax-category', taxCategoryCode, reason: REASON };
+        await http().post(taxPath(ROOT, '/drafts')).set(withoutCsrf).send(body).expect(403);
+        await http()
+          .post(taxPath(ROOT, '/drafts'))
+          .set(session)
+          .send({ ...body, extra: true })
+          .expect(400);
+        const drafted = await http()
+          .post(taxPath(ROOT, '/drafts'))
+          .set(session)
+          .send(body)
+          .expect(200);
+        const draft = drafted.body as { draftId: string; subject: string };
+        // The unit of the fakes does not roll back a refusal; the database one does (its db-spec).
+        const rollBack = taxRules.snapshot();
+        const refused = await http()
+          .post(taxPath(ROOT))
+          .set(session)
+          .send({ draftId: draft.draftId })
+          .expect(403);
+        expect(refused.body).toMatchObject({ code: 'second-factor.required' });
+        rollBack();
+        treeVersion.version = 1;
+        proofFor(54, `${draft.draftId}:99`);
+        await http().post(taxPath(ROOT)).set(session).send({ draftId: draft.draftId }).expect(403);
+        rollBack();
+        treeVersion.version = 1;
+
+        proofFor(54, draft.subject);
+        const set = await http()
+          .post(taxPath(ROOT))
+          .set(session)
+          .send({ draftId: draft.draftId })
+          .expect(200);
+        expect(set.body).toMatchObject({
+          own: { choice: 'tax-category', taxCategoryCode, version: 1 },
+          parent: null,
+          treeVersion: 2,
+        });
+        const history = await http()
+          .get(taxPath(ROOT, '/history?limit=5'))
+          .set(session)
+          .expect(200);
+        expect(history.body).toMatchObject({
+          items: [{ version: 1, choice: 'tax-category', taxCategoryCode, reason: REASON }],
+          next: null,
+        });
+        await http().get(taxPath(ROOT, '/history?limit=x')).set(session).expect(400);
+        await http().get(taxPath(ROOT, '/history?page=2')).set(session).expect(400);
+      });
+
+      it('refuses a move that changes inherited tax until its draft and code are given', async () => {
+        seedTree();
+        enrolFactor();
+        const session = adminSession(TAX_ADMIN, 55);
+        taxRules.put(ROOT, await offeredCode(session));
+        const move = { treeVersion: 1, parentId: OTHER, reason: REASON };
+        const blocked = await http()
+          .post(`${BASE}/${LEAF}/move`)
+          .set(session)
+          .send(move)
+          .expect(409);
+        expect(blocked.body).toMatchObject({ code: 'category.tax-changes', details: { total: 1 } });
+        // The unit of the fakes does not roll back; the database one does (its db-spec proves it).
+        treeVersion.version = 1;
+        const drafted = await http()
+          .post(`${BASE}/${LEAF}/move/tax-draft`)
+          .set(session)
+          .send({ treeVersion: 1, parentId: OTHER })
+          .expect(200);
+        const draft = drafted.body as { draftId: string; subject: string };
+        proofFor(55, draft.subject);
+        const moved = await http()
+          .post(`${BASE}/${LEAF}/move`)
+          .set(session)
+          .send({ ...move, taxDraftId: draft.draftId })
+          .expect(200);
+        expect(moved.body).toMatchObject({ category: { id: LEAF, treeVersion: 2 } });
+        expect(taxRules.drafts.size).toBe(0);
+      });
+    });
+
     it('documents the routes in OpenAPI', async () => {
       const document = (await http().get('/docs-json').expect(200)).body as {
         paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
@@ -1208,7 +1406,7 @@ describe.each(TEST_MARKETS)(
       );
       expect(document.paths[`${BASE}/{categoryId}`]?.get?.responses).toHaveProperty('404');
       expect(document.paths[`${BASE}/{categoryId}/impact`]?.get?.responses).toHaveProperty('400');
-      for (const path of ['revisions', 'changes', 'changes/export']) {
+      for (const path of ['revisions', 'changes', 'changes/export', 'tax-rule/history']) {
         expect(document.paths[`${BASE}/{categoryId}/${path}`]).toHaveProperty('get');
       }
       expect(document.paths[BASE]).toHaveProperty('post');
@@ -1223,6 +1421,9 @@ describe.each(TEST_MARKETS)(
         'merge',
         'archive',
         'image/remove',
+        'tax-rule',
+        'tax-rule/drafts',
+        'move/tax-draft',
       ]) {
         expect(document.paths[`${BASE}/{categoryId}/${action}`]).toHaveProperty('post');
       }

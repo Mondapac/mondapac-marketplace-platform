@@ -1423,3 +1423,15 @@ FE-20261222-related-products-picked-follow-match.
 - `GET search/product-detail/:productId` answers the same list as `variantTypes`, cut to the options of the Variants on sale, and each unit has `axes: {typeCode, optionCode}[]`. When the options do not name every sold Variant exactly once, the list is empty and the page keeps the picker of labels.
 - The page rule is in docs/modules/storefront/storefront.md, "Variant choice of the product page". The one help sentence for sellers (`sellerHelp`) stays in the panel.
 - Future items: FE-20261224-variant-type-display-language, FE-20261224-variant-structured-data-axes.
+
+## Category tax rule (tax section PR 1.3, ADR-0073 decisions 8 and 10, 2026-12-25)
+
+- What a new product in a category starts with: a tax category code of the Market, "seller must choose", or the parent's value. The nearest category up the chain with its own choice wins (like the allergen preset, not the age rule); no choice anywhere is "not set" and means the seller must choose. `catalog` knows codes, never a rate. A code the Market no longer offers reads as "seller must choose".
+- It is a starting value. No product, revision or order changes when a rule changes; the page only counts the published products (by primary category) that carry another tax. Products read the rule from PR 1.4 on; until then the rule is stored and shown only.
+- Keys: read `catalog.category-tree.view`, change `catalog.category-tax.manage` (protected). Refused in an acting-as session.
+- A change is a draft, a code, then the change. `POST .../tax-rule/drafts` stores the choice and reason (30 minutes, own account, one per category and kind) and answers a `subject` (`<draft id>:<tree version>`); the code (action `catalog.category-tax.change`) is given for that subject; `POST .../tax-rule {draftId}` spends it inside the unit. Every rule change raises the tree version, so any change of the tree or of a rule voids every open draft and code.
+- "Use parent category" keeps the row with choice `parent`, so versions never go back. `category_tax_rule_revisions` is insert-only and holds the reason; the audit entry says only that one was given, with the version that leads to the revision.
+- Moving a category so that a live category in it inherits another tax is refused with `category.tax-changes` until the move brings a draft of `POST .../move/tax-draft` and its code. The impact read shows the effect. A merge that would do the same is always refused: give the categories their own choice first. "Not set" and "seller must choose" count as equal.
+- Undoing a move (Admin Inbox > System requests) asks for no second code; the admin who decides must hold the tax key when the undo changes inherited tax, and the effect is audited.
+- Panel: `category-tax-rule.tsx` on the Product rules tab, `category-tax-history.tsx`, and the tax part of `restructure-dialog.tsx`. Pictures: `apps/admin/test/category-tax-shots`.
+- No starting values are seeded. A proposal waits for the owner and the tax adviser: FE-20261225-category-tax-starting-values.

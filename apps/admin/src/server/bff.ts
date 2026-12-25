@@ -1285,6 +1285,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Move, merge and archive a platform category (catalog, categories C4a: protected key
     // `catalog.category-tree.restructure`), each with the tree version and a reason note.
     'catalog/admin/categories/:id/move',
+    // The tax rule of a category (catalog, tax section 1.3: protected key
+    // `catalog.category-tax.manage`): a stored draft, then the change with a two-step code for it;
+    // and the draft of a move that changes inherited tax.
+    'catalog/admin/categories/:id/tax-rule/drafts',
+    'catalog/admin/categories/:id/tax-rule',
+    'catalog/admin/categories/:id/move/tax-draft',
     'catalog/admin/categories/:id/merge',
     'catalog/admin/categories/:id/archive',
     // Move all the products of a category to another one (catalog, categories C5a: protected key
@@ -1659,6 +1665,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/age-rules',
     // The allergen preset of one category, its own and inherited (diet and allergen plan, DA3 5b).
     'catalog/admin/categories/:id/allergen-preset',
+    // The tax rule of one category and its versions (catalog, tax section 1.3).
+    'catalog/admin/categories/:id/tax-rule',
+    'catalog/admin/categories/:id/tax-rule/history',
     // The state and counts of the jobs that move a category's products (catalog, categories C5a).
     'catalog/admin/categories/:id/move-products',
     // One seller's shelves, every status (catalog, categories C9a), read-only.
@@ -5429,6 +5438,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/platform-imports/:id/report': ['kind'],
   'catalog/admin/business-activities/:id/revisions': ['after', 'limit'],
+  'catalog/admin/categories/:id/tax-rule/history': ['after', 'limit'],
   'catalog/admin/categories/:id/impact': ['action', 'targetId'],
   'wallet/admin/customers/:id/history': ['cursor', 'limit'],
   'promotions/admin/customers/:id/credits': ['limit', 'cursor'],

@@ -345,6 +345,17 @@ its preset whole (no merge, no recursive SQL). No revisions: the audit log
 (`catalog.platform-category.allergen-preset-changed`) records that a preset changed and the counts
 before and after (audit vocabulary has no code list), not which allergens. Sets run serializable.
 
+`category_tax_rules`, `category_tax_rule_revisions` and `category_tax_drafts` (tax section PR 1.3,
+ADR-0073 decision 8, migration `20261225200700_catalog_category_tax_rules`): the tax a new product of
+a category starts with. The rule is one row per `(market_id, category_id)` with `choice`
+(`tax-category`, `seller-chooses`, `parent`), `tax_category_code` (present exactly with
+`tax-category`; a code of the Market's list, checked by the use case) and `version`; it is never
+deleted ("use the parent" is a choice). Every write inserts a revision with the reason and the
+author (insert-only). A draft holds a rule change or a move until its two-step code is given; it is
+deleted when it is used, replaced or expired (by the next draft of the Market). The counts of
+published products per tax category are one `GROUP BY` over the published revisions of the primary
+categories asked for. Test `catalog-category-tax-rules.db-spec.ts`.
+
 `product_links` (related products phase 5, migration `20261222165000_catalog_product_links`): the
 related products an admin picked for a PLATFORM product's page. `(market_id, product_id,
 linked_product_id)` is the key; `(market_id, product_id, position)` is unique and `position` is 0

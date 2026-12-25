@@ -442,6 +442,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   EffectiveAllergenPreset: {
     noCustomerText: 'a category id and allergen codes of the Market list',
   },
+  TaxRuleValue: { noCustomerText: 'a choice and a tax category code of the Market' },
+  CategoryTaxRule: { noCustomerText: 'a category id, a choice, a code and a version' },
+  EffectiveTaxRule: { noCustomerText: 'a tax category code and a category id' },
+  TaxRuleRefusal: {
+    noCustomerText: 'a refusal code and the path and code of each refused field',
+  },
+  InheritedTaxChange: { noCustomerText: 'a category id and two tax category codes' },
   // Risk-based Offer approval slice 6: the post-publication review row. Ids, codes, counts and
   // instants; the decision note is an admin's text, shown to admins only, never to a customer.
   OfferPostReviewState: {
