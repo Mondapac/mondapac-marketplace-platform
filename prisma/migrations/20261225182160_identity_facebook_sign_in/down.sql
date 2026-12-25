@@ -1,4 +1,4 @@
--- Reverses 20261225182140_identity_facebook_sign_in. Facebook connections go first, or the old
+-- Reverses 20261225182160_identity_facebook_sign_in. Facebook connections go first, or the old
 -- check would refuse them: those buyers keep their accounts and log in with an emailed code.
 SET lock_timeout = '5s';
 
