@@ -136,17 +136,6 @@ export function shortDateInZone(
   }
 }
 
-/** The zone a page shows times in: the holder's own, else UTC. */
-export function displayZone(zone: string | null): string {
-  if (zone === null) return 'UTC';
-  try {
-    dateFormat('en', { timeZone: zone });
-    return zone;
-  } catch {
-    return 'UTC';
-  }
-}
-
 /**
  * The zone for local days and times (ADR-0005): the holder's own when this runtime knows it,
  * otherwise the Market's, and UTC only when neither can be used.

@@ -97,6 +97,7 @@ function mount(tab: 'offer' | 'revision' = 'offer') {
         products
         promotions={null}
         canOpenSellers={false}
+        ruleNames={{ products: true, brands: true, collections: true, customers: true }}
       />
     </NextIntlClientProvider>,
   );

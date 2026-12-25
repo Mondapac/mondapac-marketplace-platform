@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-offers-mark-without-offers",
+  "area": "storefront",
+  "title": "Do not mark a store whose offers list is empty",
+  "desc": "A store whose only offer is a limited near-expiry sale carries the offers mark, but its offers list is empty.",
+  "src": "marketing plan PR 2.4, review",
+  "date": "2026-12-25",
+  "trig": "before promotions.nearExpirySale is switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

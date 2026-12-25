@@ -5,7 +5,7 @@ import { isView, type View } from '../../../../src/wallet/list/credit-requests-l
 import { panelHostFor } from '../../../../src/server/bff.ts';
 import { panelConfig } from '../../../../src/server/config.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
-import { displayZone } from '../../../../src/shared/format.ts';
+import { localZone } from '../../../../src/shared/format.ts';
 import { CREDIT_VIEW } from '../../../../src/wallet/types.ts';
 import { WalletPage } from '../../../../src/wallet/wallet-page.tsx';
 
@@ -64,7 +64,7 @@ export default async function CreditRequestsPage({
           accountId={session.accountId}
           csrfToken={session.csrfToken}
           marketId={marketId}
-          zone={displayZone(session.timezone)}
+          zone={localZone(session.timezone, session.marketTimezone)}
         />
       )}
     />

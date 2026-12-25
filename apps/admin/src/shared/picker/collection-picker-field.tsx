@@ -27,7 +27,7 @@ export interface PickedCollection {
 const LIBRARY_ROWS = 100;
 const isPublished = (status: ShowcaseStatus) => status !== 'draft' && status !== 'archived';
 
-const COLLECTIONS: PickerCalls<PickedCollection> = {
+export const COLLECTIONS: PickerCalls<PickedCollection> = {
   idOf: (collection) => collection.id,
   // The library has no read by ids; a promotion holds at most ten.
   lookup: async (ids) => {

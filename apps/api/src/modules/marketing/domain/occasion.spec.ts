@@ -10,6 +10,7 @@ const occasion = (key: string, leadWeeks: number): Occasion => ({
   leadWeeks,
   suggestedText: 'Sweets.',
 });
+const TODAY = day('2026-06-01');
 const NEW_YEAR = occasion('new-year', 4);
 const FEAST = occasion('feast', 6);
 const shown = (list: ReturnType<typeof calendarOccasions>) =>
@@ -25,7 +26,7 @@ describe('the occasions of a calendar page', () => {
 
   it('shows a confirmed one from its preparation to its last day, and never a guessed date', () => {
     const page = (from: string, to: string) =>
-      shown(calendarOccasions([FEAST, NEW_YEAR], confirmed, day(from), day(to)));
+      shown(calendarOccasions([FEAST, NEW_YEAR], confirmed, day(from), day(to), TODAY));
     // Preparing for February starts in December: the page of December already shows it.
     expect(page('2026-12-01', '2026-12-31')).toEqual([
       'feast 2027 2026-12-28',
@@ -47,10 +48,30 @@ describe('the occasions of a calendar page', () => {
     const late = [
       { key: 'feast', year: 2026, startsOn: day('2026-12-20'), endsOn: day('2027-01-05') },
     ];
-    expect(shown(calendarOccasions([FEAST], late, day('2027-01-01'), day('2027-01-31')))).toEqual([
-      'feast 2026 2026-11-08',
-      'feast 2027 waiting',
-    ]);
+    expect(
+      shown(calendarOccasions([FEAST], late, day('2027-01-01'), day('2027-01-31'), TODAY)),
+    ).toEqual(['feast 2026 2026-11-08', 'feast 2027 waiting']);
+  });
+
+  it('stops asking for the dates of an occasion that cannot be ahead any more', () => {
+    const spring: Occasion = { ...occasion('spring', 4), overBy: '05-10' };
+    const waiting = (today: string, year = 2026) =>
+      shown(
+        calendarOccasions(
+          [spring, FEAST],
+          [],
+          day(`${year}-01-01`),
+          day(`${year}-12-31`),
+          day(today),
+        ),
+      ).filter((line) => line.includes(String(year)));
+    expect(waiting('2026-05-10')).toEqual(['spring 2026 waiting', 'feast 2026 waiting']);
+    expect(waiting('2026-05-11')).toEqual(['feast 2026 waiting']);
+    // It moves through the whole year: asked for while there is time to prepare it.
+    expect(waiting('2026-11-19')).toEqual(['feast 2026 waiting']);
+    expect(waiting('2026-11-20')).toEqual([]);
+    expect(waiting('2026-12-25', 2027)).toEqual(['spring 2027 waiting', 'feast 2027 waiting']);
+    expect(waiting('2027-01-02')).toEqual([]);
   });
 });
 

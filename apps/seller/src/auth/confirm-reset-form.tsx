@@ -10,7 +10,7 @@ import { formErrorKey, type ErrorKey } from './messages-for-errors.ts';
 import { useThrottle } from './use-throttle.ts';
 
 /**
- * The Seller Owner confirms a reset of two-step sign-in that MondaPac support started (identity
+ * The Seller Owner confirms a reset of two-step sign-in that Mondapac support started (identity
  * slice 12, A11). The one-time token comes from the link's fragment and stays in memory. Nothing
  * changes until the owner presses the button; then the factor and its recovery codes are removed
  * and every session ends, so the page sends the owner to sign in again.

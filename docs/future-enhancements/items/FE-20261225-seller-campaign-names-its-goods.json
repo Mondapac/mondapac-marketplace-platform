@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-campaign-names-its-goods",
+  "area": "seller",
+  "title": "Name the category or brand of a shared campaign in the seller panel",
+  "desc": "The terms of a campaign say 'your products in 1 chosen category' without its name. The admin panel names it; the seller panel needs the names in the campaign's answer.",
+  "src": "small faults of the browser try, 25 December 2026",
+  "date": "2026-12-25",
+  "trig": "before shared category or brand campaigns open to sellers",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -11,6 +11,7 @@ import {
 } from './promotion-dialogs.tsx';
 import { PromotionsList, type PromotionDialog } from './promotions-list.tsx';
 import { PromotionReviewPanel } from './review/review-panel.tsx';
+import type { RuleNameGates } from './rule-name-gates.ts';
 import type { PromotionCounts } from './types.ts';
 
 /**
@@ -20,7 +21,7 @@ import type { PromotionCounts } from './types.ts';
 export function PromotionsView({
   manager,
   canOpenSellers,
-  canOpenProducts,
+  ruleNames,
   csrfToken,
   paging,
   accountId,
@@ -29,8 +30,8 @@ export function PromotionsView({
 }: {
   readonly manager: boolean;
   readonly canOpenSellers: boolean;
-  /** Holds `catalog.product.view`. */
-  readonly canOpenProducts: boolean;
+  /** Which names of goods and groups the rule in words may read. */
+  readonly ruleNames: RuleNameGates;
   readonly csrfToken: string;
   readonly paging: ListPagingMode;
   readonly accountId: string;
@@ -105,7 +106,7 @@ export function PromotionsView({
         reviewId={dialog?.kind === 'review' ? dialog.reviewId : null}
         csrfToken={csrfToken}
         zone={zone}
-        gates={{ sellers: canOpenSellers, products: canOpenProducts }}
+        gates={{ ...ruleNames, sellers: canOpenSellers }}
         onClose={close}
         onChanged={reload}
       />

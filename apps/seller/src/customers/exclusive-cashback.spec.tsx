@@ -150,7 +150,7 @@ describe('cashback card', () => {
     expect(screen.queryByRole('button', { name: 'Pause…' })).toBeNull();
   });
 
-  it('offers no Resume when MondaPac paused it', async () => {
+  it('offers no Resume when Mondapac paused it', async () => {
     servePerks(call, {
       cashback: [ok({ items: [cashback({ status: 'PAUSED', pausedBy: 'ADMIN' })] })],
     });

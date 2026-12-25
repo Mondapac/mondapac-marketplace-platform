@@ -10,7 +10,7 @@ import { panelHostFor } from '../../../src/server/bff.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../src/server/session.ts';
-import { displayZone } from '../../../src/shared/format.ts';
+import { localZone } from '../../../src/shared/format.ts';
 
 /** Without a view in the link the list opens on the cases that wait for evidence. */
 const START_VIEW: View = 'needs-response';
@@ -88,7 +88,7 @@ export default async function DisputesPage({
           paging={paging}
           accountId={session.accountId}
           marketId={marketId}
-          zone={displayZone(session.timezone)}
+          zone={localZone(session.timezone, session.marketTimezone)}
         />
         <p className="text-sm text-fg-muted">{t('disputes.footnote')}</p>
       </div>

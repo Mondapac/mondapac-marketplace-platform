@@ -3,7 +3,6 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PROMOTIONS_SETTINGS_VIEW, SELLERS_VIEW } from '../../../src/promotions-settings/types.ts';
-import { VIEW_PERMISSION } from '../../../src/catalog/types.ts';
 import { NewPromotion } from '../../../src/promotions/form/new-promotion.tsx';
 import { PromotionsView } from '../../../src/promotions/promotions-view.tsx';
 import {
@@ -12,6 +11,7 @@ import {
   PROMOTIONS_SETTINGS_HREF,
   PROMOTIONS_VIEW,
 } from '../../../src/promotions/types.ts';
+import { ruleNameGates } from '../../../src/promotions/rule-name-gates.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
 import { panelConfig } from '../../../src/server/config.ts';
@@ -69,7 +69,7 @@ export default async function PromotionsPage() {
     <PromotionsView
       manager={permissionKeys.includes(PROMOTIONS_MANAGE)}
       canOpenSellers={permissionKeys.includes(SELLERS_VIEW)}
-      canOpenProducts={permissionKeys.includes(VIEW_PERMISSION)}
+      ruleNames={ruleNameGates(permissionKeys)}
       csrfToken={csrfToken}
       paging={mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next'}
       accountId={accountId}

@@ -223,6 +223,9 @@ export function CampaignCalendar({
 
       <Card title={tc('occasions')}>
         <p className="text-fg-muted">{tc('occasions-help')}</p>
+        {calendar.occasions.length === 0 ? (
+          <EmptyState size="compact" icon="tag" title={tc('no-occasions')} />
+        ) : null}
         {confirmed.length === 0 ? null : (
           <div>
             {scale}

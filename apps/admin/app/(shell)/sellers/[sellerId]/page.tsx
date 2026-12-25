@@ -134,7 +134,7 @@ import {
   sellerReadPath,
   type RefundLimits,
 } from '../../../../src/refund-limits/types.ts';
-import { displayZone, localZone } from '../../../../src/shared/format.ts';
+import { localZone } from '../../../../src/shared/format.ts';
 import { SellerMethodsCard } from '../../../../src/delivery-settings/seller-methods-card.tsx';
 import {
   DELIVERY_MANAGE_PERMISSION,
@@ -550,7 +550,7 @@ export default async function SellerReviewPage({
                 initial={refundLimits}
                 canManage={permissionKeys.includes(REFUND_LIMITS_MANAGE_PERMISSION)}
                 csrfToken={csrfToken}
-                zone={displayZone(gate.session.timezone)}
+                zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
               />
             )}
           </SaveGroup>
@@ -622,7 +622,7 @@ export default async function SellerReviewPage({
               photoStudioLimits={membership.photoStudioLimits}
               canManage={permissionKeys.includes(MEMBERSHIPS_MANAGE_PERMISSION)}
               csrfToken={csrfToken}
-              zone={displayZone(gate.session.timezone)}
+              zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
             />
           )}
           {canViewPhotoStudio ? (
@@ -630,7 +630,7 @@ export default async function SellerReviewPage({
               studio={photoStudio}
               grant={membership?.membership.entitlements.photoStudio ?? null}
               showGrant={membership !== null}
-              zone={displayZone(gate.session.timezone)}
+              zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
             />
           ) : null}
           {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (

@@ -2485,7 +2485,9 @@ const marketSchema = z
      * budget above this, or with no limit, needs a fresh two-step code (AU A$2,000). `occasions`:
      * the ready templates of the occasion calendar. `when` says in words when the occasion usually
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
-     * long before the first day the work should start. `categories` and `suggestedText` only fill
+     * long before the first day the work should start. `overBy` (optional): the last day of a year
+     * (`MM-DD`) the occasion can still be on; after it the calendar stops asking for the dates of
+     * that year. Leave it out for one that moves through the whole year. `categories` and `suggestedText` only fill
      * in a new campaign, for the admin to change; a text here never makes a certification claim.
      * `campaignDisplay`: a popup, slide or showcase of a planned campaign shows to buyers only while
      * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
@@ -2507,6 +2509,10 @@ const marketSchema = z
               when: z.string().min(1).max(120),
               categories: z.array(z.string().min(1).max(60)).min(1).max(12),
               leadWeeks: z.number().int().min(0).max(26),
+              overBy: z
+                .string()
+                .regex(/^(0[1-9]|1[0-2])-(0[1-9]|1\d|2[0-8])$/, 'MM-DD, day 01 to 28')
+                .optional(),
               suggestedText: z.string().min(1).max(200),
             }),
           )

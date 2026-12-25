@@ -86,7 +86,13 @@ export async function readCalendar(
           .slice(0, MAX_CALENDAR_CAMPAIGNS)
           .map((campaign) => ({ campaign, state: campaignStateOf(campaign, now) })),
         truncated: found.length > MAX_CALENDAR_CAMPAIGNS,
-        occasions: calendarOccasions(occasions, confirmed, from, to),
+        occasions: calendarOccasions(
+          occasions,
+          confirmed,
+          from,
+          to,
+          now.toZonedDateTimeISO(timeZone).toPlainDate(),
+        ),
       });
     },
     { readOnly: true },
