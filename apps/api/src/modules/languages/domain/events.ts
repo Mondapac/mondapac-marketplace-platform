@@ -1,5 +1,6 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { PANEL_SURFACES } from './surfaces';
 import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
 
 // The events languages publishes (ADR-0057 decision 7): one per transition of a Market language,
@@ -41,10 +42,35 @@ export const LanguageRemoved = defineEvent({
   payload,
 });
 
+// A language on a panel (ADR-0068 decision 4): its own aggregate and its own types, so nobody who
+// listens for the buyers' languages takes a panel's change for one (the turn-off notice speaks of
+// buyers).
+const PANEL_AGGREGATE_TYPE = 'panel-language';
+const panelPayload = {
+  language: eventField.enumOf(SUPPORTED_LANGUAGE_CODES),
+  surface: eventField.enumOf(PANEL_SURFACES),
+};
+
+/** An admin published a language on a panel: its users may now choose it. */
+export const PanelLanguagePublished = defineEvent({
+  type: 'languages.panel-language-published.v1',
+  aggregateType: PANEL_AGGREGATE_TYPE,
+  payload: panelPayload,
+});
+
+/** An admin turned a language off on a panel: its users read English and keep their choice. */
+export const PanelLanguageTurnedOff = defineEvent({
+  type: 'languages.panel-language-turned-off.v1',
+  aggregateType: PANEL_AGGREGATE_TYPE,
+  payload: panelPayload,
+});
+
 /** Every event type languages publishes, registered with the event catalogue at boot. */
 export const LANGUAGES_EVENTS: readonly EventDefinition[] = [
   LanguageAdded,
   LanguagePublished,
   LanguageTurnedOff,
   LanguageRemoved,
+  PanelLanguagePublished,
+  PanelLanguageTurnedOff,
 ];

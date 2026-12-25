@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-panel-language-of-market-default",
+  "area": "content",
+  "title": "Offer the Market's default language in the panels when it is not English",
+  "desc": "The default language of a Market has no row in market_languages and is not translated, so the seller and admin panels of a Market that starts in Malay could show every added language except Malay. Fix: let the default language have panel texts and a panel state of its own (needs a schema change: panel_languages refers to market_languages).",
+  "src": "Translation plan 1.2",
+  "date": "2026-12-25",
+  "trig": "before the first Market whose default language is not English",
+  "prio": "متوسط",
+  "status": "موکول"
+}

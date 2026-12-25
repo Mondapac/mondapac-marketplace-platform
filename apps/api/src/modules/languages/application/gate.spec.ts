@@ -25,6 +25,7 @@ import { StorePublishGate, type GateDependencies } from './gate-flow';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemorySignOffFiles, InMemorySignOffs } from './testing/in-memory-sign-offs';
 import { InMemoryTranslations } from './testing/in-memory-translations';
+import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import type { TranslationsDependencies } from './translations-dependencies';
 import { AddLegalSignOff } from './use-cases/add-legal-sign-off.use-case';
 import { ReadLegalSignOffFile } from './use-cases/read-legal-sign-off-file.use-case';
@@ -215,9 +216,11 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       clock,
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
+      translators: fullTranslatorAccess,
     };
     buyers = 12;
     deps = {
+      translators: fullTranslatorAccess,
       unitOfWork,
       languages,
       translations,

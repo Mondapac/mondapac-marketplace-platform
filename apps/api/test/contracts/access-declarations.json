@@ -854,6 +854,18 @@
   { "name": "languages.read-mail-catalogue", "rule": "system" },
   { "name": "languages.read-market-languages", "rule": "anonymous" },
   { "name": "languages.read-page-texts", "rule": "anonymous" },
+  { "name": "languages.read-panel-languages", "rule": "anonymous" },
+  { "name": "languages.read-panel-sign-in-texts", "rule": "anonymous" },
+  {
+    "name": "languages.read-panel-texts",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "languages.read-panel-texts-version",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
   { "name": "languages.read-reviewed-page-keys", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },

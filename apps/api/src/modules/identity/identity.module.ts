@@ -329,7 +329,12 @@ import { TeamMemberLabels } from './application/use-cases/team-member-labels.use
 import { TeamMembershipOf } from './application/use-cases/team-membership-of.use-case';
 import { IDENTITY_FACADE } from './contracts/identity.facade';
 import { BUYER_LANGUAGES, type BuyerLanguages } from './application/ports/buyer-languages';
+import {
+  PANEL_LANGUAGE_CHOICES,
+  type PanelLanguageChoices,
+} from './application/ports/panel-language-choices';
 import { MARKET_LANGUAGES, type MarketLanguages } from '../../platform/languages/market-languages';
+import { PANEL_LANGUAGES, type PanelLanguages } from '../../platform/languages/panel-languages';
 import { IDENTITY_PERMISSIONS, PLATFORM_ROLE_DELETE } from './contracts/permissions';
 import { SELLER_ACCESS_CONTRACT } from './contracts/seller-access.contract';
 import { IDENTITY_AUDIT_ACTIONS } from './domain/audit';
@@ -457,6 +462,7 @@ const PORT = {
   creditConfirmations: CREDIT_CONFIRMATION_REPOSITORY,
   creditCodes: CREDIT_CONFIRMATION_CODES,
   languages: BUYER_LANGUAGES,
+  panelLanguages: PANEL_LANGUAGE_CHOICES,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -1534,7 +1540,15 @@ function useCaseProvider<D, U>(
     useCaseProvider(ChangePanelPreferences, {
       unitOfWork: true,
       accounts: true,
+      panelLanguages: true,
     }),
+    {
+      provide: PANEL_LANGUAGE_CHOICES,
+      inject: [PANEL_LANGUAGES],
+      useFactory: (languages: PanelLanguages): PanelLanguageChoices => ({
+        published: (context, panel) => languages.publishedOn(context, panel),
+      }),
+    },
     // Buyer account backend: a customer keeps the own storefront look on the account.
     useCaseProvider(ChangeStorefrontAppearance, {
       unitOfWork: true,

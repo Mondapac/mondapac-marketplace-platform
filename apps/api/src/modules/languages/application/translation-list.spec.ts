@@ -16,6 +16,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemoryTranslations } from './testing/in-memory-translations';
+import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import { ExceljsSheetWriter } from '../../../platform/list-export';
 import { createXlsxParser } from '../../../platform/xlsx-import/xlsx-import-parser';
 import { ExceljsTranslationWorkbook } from '../infrastructure/exceljs-translation-workbook';
@@ -124,6 +125,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
       sheetWriter: new ExceljsSheetWriter(),
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
+      translators: fullTranslatorAccess,
     };
     ok(await new SyncTranslationKeys(gate, deps).execute(testCallContext(market, 'system'), {}));
   });

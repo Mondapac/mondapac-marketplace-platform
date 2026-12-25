@@ -64,6 +64,24 @@ import { BuildTranslationManifestSource } from './build-translation-manifest-sou
 import { PrismaTranslationRepository } from './prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from './config-market-default-language';
 import { PrismaMarketLanguageRepository } from './prisma-market-language.repository';
+import {
+  PANEL_LANGUAGE_REPOSITORY,
+  type PanelLanguageRepository,
+} from '../application/ports/panel-language.repository';
+import {
+  TRANSLATOR_ACCESS,
+  type TranslatorAccessReader,
+} from '../application/ports/translator-access';
+import {
+  TRANSLATOR_SCOPE_REPOSITORY,
+  type TranslatorScopeRepository,
+} from '../application/ports/translator-scope.repository';
+import { StoreTranslatorAccess } from '../application/translator-scope-flow';
+import { ListTranslatorScopes } from '../application/use-cases/list-translator-scopes.use-case';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { LiveLanguageManagerCheck } from './live-language-manager-check';
+import { PrismaPanelLanguageRepository } from './prisma-panel-language.repository';
+import { PrismaTranslatorScopeRepository } from './prisma-translator-scope.repository';
 
 /** Binds the ports of languages. Only this layer may reach `PrismaService`. */
 export const languagesProviders: readonly FactoryProvider[] = [
@@ -117,6 +135,33 @@ export const languagesProviders: readonly FactoryProvider[] = [
     inject: [LIVE_ADMIN_CHECK],
     useFactory: (live: LiveAdminCheck): PreviewStaffCheck =>
       new LiveAdminPreviewStaffCheck(live, StartLanguagePreview.access),
+  },
+  {
+    provide: PANEL_LANGUAGE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PanelLanguageRepository =>
+      new PrismaPanelLanguageRepository(prisma),
+  },
+  {
+    provide: TRANSLATOR_SCOPE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TranslatorScopeRepository =>
+      new PrismaTranslatorScopeRepository(prisma),
+  },
+  {
+    // Without a scope, only an account that may see the Market's languages translates everything.
+    provide: TRANSLATOR_ACCESS,
+    inject: [UNIT_OF_WORK, TRANSLATOR_SCOPE_REPOSITORY, LIVE_ADMIN_CHECK],
+    useFactory: (
+      unitOfWork: UnitOfWork,
+      scopes: TranslatorScopeRepository,
+      live: LiveAdminCheck,
+    ): TranslatorAccessReader =>
+      new StoreTranslatorAccess(
+        unitOfWork,
+        scopes,
+        new LiveLanguageManagerCheck(live, ListTranslatorScopes.access),
+      ),
   },
   {
     provide: SIGN_OFF_REPOSITORY,
