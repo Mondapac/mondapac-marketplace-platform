@@ -354,7 +354,7 @@ later opt-out as an aggregate.
 
 ## Counts of the guest sign-up popup (guest sign-up PR 1.2, 2026-12-25)
 
-- Table `engagement.sign_up_counts` (migration `20261225210200_guest_sign_up_measurement`): one row per Market,
+- Table `engagement.sign_up_counts` (migration `20261225186750_guest_sign_up_measurement`): one row per Market,
   UTC day, comparison group (`arm`, `A` or `B`) and screen class (`phone`, `desktop`), with six counters: `reached`,
   `shown`, `closed`, `code_requested`, `code_confirmed`, `account_created`. No person, address, session, cookie or
   popup is in it. Kept 13 months (job `engagement.purge-expired-sign-up-counts`).

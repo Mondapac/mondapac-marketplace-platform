@@ -3,7 +3,7 @@ import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ALL_INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
-import { SIGN_UP_SOURCE_KEPT_DAYS } from '../../domain/sign-up-source';
+import { lastPurgedSignUpDay } from '../../domain/sign-up-source';
 import type { EmailMarks } from '../accounts/email-marks';
 import type { EmailChangeStore } from '../ports/account.repository';
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
@@ -118,6 +118,15 @@ export class PurgeExpired extends UseCase<
     const { unitOfWork, sessions, throttles, records, links, clock } = this.deps;
     const now = clock.now();
 
+    // First: a later step that keeps throwing must not keep these rows past their 35 days.
+    const signUpSources = this.deps.signUpSources;
+    const purgedSources =
+      signUpSources === undefined
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(await signUpSources.purgeUntil(market, lastPurgedSignUpDay(signUpDayOf(now)))),
+          );
+
     const purgedSessions = await unitOfWork.run(market, async () =>
       ok(
         await sessions.purgeExpired(
@@ -214,18 +223,6 @@ export class PurgeExpired extends UseCase<
         ? null
         : await unitOfWork.run(market, async () =>
             ok(await creditConfirmations.purgeExpired(market, now)),
-          );
-    const signUpSources = this.deps.signUpSources;
-    const purgedSources =
-      signUpSources === undefined
-        ? null
-        : await unitOfWork.run(market, async () =>
-            ok(
-              await signUpSources.purgeUntil(
-                market,
-                signUpDayOf(now).subtract({ days: SIGN_UP_SOURCE_KEPT_DAYS }),
-              ),
-            ),
           );
     return ok({
       ...(purgedSources === null

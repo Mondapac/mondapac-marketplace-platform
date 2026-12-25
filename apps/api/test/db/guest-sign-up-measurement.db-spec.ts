@@ -180,6 +180,14 @@ describe.each(TEST_MARKETS)('guest sign-up measurement in market %s (database)',
     expect(await facade().forgetDay(system, { day })).toEqual(refused);
     expect(await rowsOf(three)).toHaveLength(3);
 
+    // On the day the purge deletes it, the day is no longer read: never half a count.
+    clock.set(NOW.add({ hours: 24 * 3 }));
+    expect(await facade().daysToCount(system)).toEqual(ok([DUE]));
+    clock.set(NOW.add({ hours: 24 * 4 }));
+    expect(await facade().daysToCount(system)).toEqual(ok([]));
+    expect(await facade().signUpsOf(system, { day: DUE, after: null })).toEqual(refused);
+    clock.set(NOW);
+
     await expectSystemOnly(code, (context) => facade().daysToCount(context));
     await expectSystemOnly(code, (context) =>
       facade().signUpsOf(context, { day: DUE, after: null }),

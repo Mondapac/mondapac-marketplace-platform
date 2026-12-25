@@ -24,6 +24,10 @@ export const SIGN_UP_SOURCE_KEPT_DAYS = 34;
 export const lastCountedSignUpDay = (today: Temporal.PlainDate): Temporal.PlainDate =>
   today.subtract({ days: SIGN_UP_SOURCE_COUNTED_AFTER_DAYS });
 
+/** The latest day the purge deletes on the UTC day `today`; the roll-up no longer reads it. */
+export const lastPurgedSignUpDay = (today: Temporal.PlainDate): Temporal.PlainDate =>
+  today.subtract({ days: SIGN_UP_SOURCE_KEPT_DAYS });
+
 const isArm = (value: unknown): value is SignUpArm =>
   (SIGN_UP_ARMS as readonly unknown[]).includes(value);
 

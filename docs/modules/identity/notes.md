@@ -520,6 +520,9 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - That contract is for reporting's roll-up only. dependency-cruiser and
   `test/contracts/guest-sign-up-handoff.contract.spec.ts` refuse another reader: a place or a group must never feed
   a reward, a price or targeting. It is not `marketing.account_sources`, which decides rewards.
+- For PR 1.3: the provider start is a GET, so `source` and `arm` are in its address. The site leaves both out under
+  `Sec-GPC`, the relay's `socialQuery` drops them then too and passes only the listed values, and access logs in front
+  of the site and the API must not keep the query.
 - Before a site sends the fields: every API node runs this version. An older one refuses the unknown body fields, and a
   flow cookie with a part that reaches an older node ends in "expired". So: migration, all API nodes and the worker, then the site.
 - Before the popup is switched on: the privacy policy names the place and the group (lawyer's text), and the cookie page

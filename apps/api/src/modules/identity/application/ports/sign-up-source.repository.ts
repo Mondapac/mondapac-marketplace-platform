@@ -21,9 +21,10 @@ export interface SignUpSourceRepository {
     source: SignUpSource | null,
     day: Temporal.PlainDate,
   ): Promise<void>;
-  /** The days up to `until` (included) that have rows, oldest first, at most `limit`. */
+  /** The days after `after` and up to `until` (included) that have rows, oldest first, at most `limit`. */
   days(
     market: MarketContext,
+    after: Temporal.PlainDate,
     until: Temporal.PlainDate,
     limit: number,
   ): Promise<Temporal.PlainDate[]>;

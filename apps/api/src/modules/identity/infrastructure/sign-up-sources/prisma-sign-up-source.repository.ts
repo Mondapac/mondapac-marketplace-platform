@@ -43,12 +43,13 @@ export class PrismaSignUpSourceRepository implements SignUpSourceRepository {
 
   async days(
     market: MarketContext,
+    after: Temporal.PlainDate,
     until: Temporal.PlainDate,
     limit: number,
   ): Promise<Temporal.PlainDate[]> {
     const rows = await this.prisma.tx(market).identitySignUpSource.groupBy({
       by: ['createdDay'],
-      where: { marketId: market.marketId, createdDay: { lte: toDate(until) } },
+      where: { marketId: market.marketId, createdDay: { gt: toDate(after), lte: toDate(until) } },
       orderBy: { createdDay: 'asc' },
       take: limit,
     });

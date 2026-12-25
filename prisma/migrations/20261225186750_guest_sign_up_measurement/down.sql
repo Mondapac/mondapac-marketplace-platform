@@ -1,4 +1,4 @@
--- Reverses 20261225210200_guest_sign_up_measurement: the grants first, then the tables. The numbers
+-- Reverses 20261225186750_guest_sign_up_measurement: the grants first, then the tables. The numbers
 -- of the sign-up test and the source rows not yet rolled up are lost; nothing else depends on them.
 SET lock_timeout = '5s';
 

@@ -1834,10 +1834,10 @@ export class IdentityFakes {
       else this.signUpSources.set(key, { ...source, day: day.toString() });
       return Promise.resolve();
     },
-    days: (market, until, limit) =>
+    days: (market, after, until, limit) =>
       Promise.resolve(
         [...new Set(this.#sourcesOf(market).map(([, row]) => row.day))]
-          .filter((day) => day <= until.toString())
+          .filter((day) => day > after.toString() && day <= until.toString())
           .sort()
           .slice(0, limit)
           .map((day) => Temporal.PlainDate.from(day)),

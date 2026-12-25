@@ -77,6 +77,17 @@ export class RollUpGuestSignUps extends UseCase<Record<string, never>, GuestSign
 
   /** Null when the day is done; else why not. */
   async #rollUp(context: CallContext, day: Temporal.PlainDate): Promise<string | null> {
+    try {
+      return await this.#countAndForget(context, day);
+    } catch (error) {
+      // One day that throws (a lock timeout) never stops the later days or the purge. Its class only.
+      return error instanceof Error && /^[A-Za-z0-9_]{1,64}$/.test(error.constructor.name)
+        ? `threw:${error.constructor.name}`
+        : 'threw';
+    }
+  }
+
+  async #countAndForget(context: CallContext, day: Temporal.PlainDate): Promise<string | null> {
     const { market } = context;
     // The owners are read before the unit (their own units).
     const totals = await this.deps.sources.totalsOf(context, day);

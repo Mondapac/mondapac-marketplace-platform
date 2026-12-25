@@ -154,6 +154,19 @@ describe.each([['AU'], ['ZZ']] as const)('guest sign-up roll-up in market %s', (
     expect(JSON.stringify(warnings.mock.calls)).not.toContain(account(1));
   });
 
+  it('goes on with the later days and the purge when one day throws', async () => {
+    const insert = store.insertDay.bind(store);
+    store.insertDay = (at, day, groups) => {
+      if (day.equals(D1)) throw new TypeError('secret detail');
+      return insert(at, day, groups);
+    };
+    expect(await rollUp.execute(system, {})).toEqual(ok({ days: 1, failedDays: 1, purged: 3 }));
+    expect([...store.days.keys()]).toEqual([`${code}|2026-11-25`]);
+    expect([...rows.keys()]).toEqual(['2026-11-24']);
+    expect(JSON.stringify(warnings.mock.calls)).toContain('threw:TypeError');
+    expect(JSON.stringify(warnings.mock.calls)).not.toContain('secret detail');
+  });
+
   it('deletes a day with no confirmed account without totals', async () => {
     rows = new Map([[D1.toString(), []]]);
     expect(await rollUp.execute(system, {})).toEqual(ok({ days: 1, failedDays: 0, purged: 3 }));

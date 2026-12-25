@@ -162,7 +162,7 @@ the goals (no backfill brings them back).
   elapsed is exact: early in a day it reads slightly low (L4).
 - Growth: about one row per seller per month a goal is set; past months are never deleted (L5).
 
-`guest_sign_up_days` (migration `20261225210200_guest_sign_up_measurement`, guest sign-up PR 1.2): primary
+`guest_sign_up_days` (migration `20261225186750_guest_sign_up_measurement`, guest sign-up PR 1.2): primary
 key `(market_id, created_day, source, arm)`, `accounts` (above zero), `ordered` (0 to `accounts`), `recorded_at`. At most
 15 rows a day. Written once per day by the roll-up; the application role has SELECT, INSERT and DELETE, no UPDATE.
 Read by ranges of the primary key.

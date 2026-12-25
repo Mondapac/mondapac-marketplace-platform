@@ -1386,10 +1386,13 @@ without that key gets `null` from the server for that half; one that fails leave
 - Job `reporting.roll-up-guest-sign-ups`, hourly. For each day that is due it asks identity for the accounts page by page,
   asks ordering which of them paid a first order in time (`OrderingReportingFacade.firstOrdersPaidBefore`), writes the
   day once, then has identity delete the rows. A stop between the last two repeats the deletion only. A day an owner
-  cannot answer stays for the next hour, and the job fails so that the alert on failed jobs sees it; from the 34th
-  day identity deletes it uncounted.
+  cannot answer stays for the next hour, and the job fails so that the alert on failed jobs sees it; on the 34th
+  day identity deletes it uncounted, never half counted. In normal running the purge finds nothing: the warning
+  `identity.sign-up-sources-lost` means that a day of measurement was lost.
 - A sign-up with `Sec-GPC`, an account erased before its day is counted, and an account not confirmed by then are not in the totals.
 - **Rules for the card (PR 3.1), the first reader.** Add the days of the period up first, then hide every group of
   fewer than `MIN_SIGN_UP_GROUP` (5) accounts; hide the complement too when it can be worked out from a shown total. Compare
   groups `A` and `B` only, never places: people at the checkout are a different crowd from people at a popup. No
   automatic winner, and no price, reward or targeting from it. Say that shoppers who ask not to be tracked are not counted.
+  The threshold is applied in the use case, with a test, never only on the page: a stored row can be of one account, and
+  with the account's sign-up day somebody with database access could link it back (Hassan L1, accepted here).
