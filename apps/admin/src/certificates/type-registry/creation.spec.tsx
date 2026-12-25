@@ -525,6 +525,19 @@ describe('One admin activates a type', () => {
     expect(within(box).getByRole('button', { name: 'Reload the page' })).toBeTruthy();
   });
 
+  it.each(['activated', 'type-approved'])(
+    'does not say sellers can add certificates while no issuer is active (%s)',
+    (done) => {
+      view(proposed(null, 'active'), { done });
+      expect(screen.getByText(/Sellers can now add certificates of this type/)).toBeTruthy();
+      cleanup();
+      view(proposed(null, 'active'), { done, activeIssuers: 0 });
+      expect(screen.queryByText(/Sellers can now add certificates of this type/)).toBeNull();
+      expect(screen.getByText(/^Type (activated|approved)\.$/)).toBeTruthy();
+      expect(screen.getByText(/No issuer is active for this type/)).toBeTruthy();
+    },
+  );
+
   it('activates an inactive type on its own path, without the line about words', async () => {
     answer([ok]);
     view(

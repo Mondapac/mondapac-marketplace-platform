@@ -3425,7 +3425,7 @@
         "inactive-note": "No new certificates of this type can be added. Existing certificates and badges stay.",
         "no-issuer-note": "No issuer is active for this type, so sellers can't send a certificate of it yet.",
         "revision-waiting": "A change to this type is waiting for a second admin.",
-        "reactivation-waiting": "A reactivation is waiting for a second admin.",
+        "reactivation-waiting": "A reactivation is waiting for approval.",
         "view-only": "Your role can't change certificate types.",
         "done": {
           "deactivated": "Type deactivated.",
@@ -3439,6 +3439,8 @@
           "proposal-changed": "Proposal changed. Another admin has to approve it.",
           "type-approved": "Type approved. Sellers can now add certificates of this type.",
           "activated": "Type activated. Sellers can now add certificates of this type.",
+          "type-approved-no-issuer": "Type approved.",
+          "activated-no-issuer": "Type activated.",
           "sent-self": "Saved. Sellers can't use this type until you activate it below.",
           "type-rejected": "Type rejected.",
           "type-withdrawn": "Proposal withdrawn."
@@ -3447,7 +3449,7 @@
           "rejected": "This proposal was rejected. The type is read-only.",
           "withdrawn": "This proposal was withdrawn. The type is read-only."
         },
-        "proposed-waiting": "This type is waiting for a second admin. Sellers and customers don't see it yet."
+        "proposed-waiting": "This type is waiting for approval. Sellers and customers don't see it yet."
       },
       "revise": {
         "title": "Change a certificate type",
@@ -3462,7 +3464,7 @@
         "terms-help": "One term per line, up to {term} characters each and {terms} terms. Removing a term needs a second admin.",
         "reason": "Reason",
         "optional": "optional",
-        "reason-help": "Up to {max} characters. A second admin sees it.",
+        "reason-help": "Up to {max} characters. Whoever approves it sees it.",
         "review": "Review changes",
         "problem": {
           "icon": "Use lowercase letters, digits and hyphens, starting with a letter.",
@@ -3518,10 +3520,10 @@
           "proposed": "This type has to be approved, with these changes, before sellers see it. Another admin approves it, unless your approval rules let you do it yourself.",
           "waits": "Needs a second admin"
         },
-        "blocked": "A change or a reactivation of this type is waiting for a second admin. You can't save another change until it is answered.",
+        "blocked": "A change or a reactivation of this type is waiting for approval. You can't save another change until it is answered.",
         "issue-at": "{where}: {issue}",
         "issue-check": "Check {n}",
-        "blocked-short": "waiting for a second admin"
+        "blocked-short": "waiting for approval"
       },
       "actions": {
         "deactivate": "Deactivate",
@@ -28544,9 +28546,7 @@
       "certificates-types-typeId-policy": {
         "title": "Review policy",
         "about": "How certificates of this type are reviewed and how long an approval lasts.",
-        "good": [
-          "A new type needs a second admin to approve it, unless Approval rules turn that off."
-        ],
+        "good": ["A change that eases a rule needs a second admin."],
         "related": [
           {
             "label": "Review queue",

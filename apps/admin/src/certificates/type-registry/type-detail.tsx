@@ -95,7 +95,10 @@ export function TypeDetailView({
     ownToActivate &&
     (done === 'proposed' || done === 'proposal-changed' || done === 'reactivation-asked')
       ? 'sent-self'
-      : done;
+      : readiness === 'active-no-issuer' && (done === 'activated' || done === 'type-approved')
+        ? // Not usable yet: the banner below says why.
+          `${done}-no-issuer`
+        : done;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
