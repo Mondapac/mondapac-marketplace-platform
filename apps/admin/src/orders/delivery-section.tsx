@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '../pricing/format.ts';
 import { known } from '../sellers/format.ts';
-import { formatInstant, shortInstant } from '../shared/format.ts';
+import { useInstant, useShortInstant } from '../shared/panel-zone.tsx';
 import {
   courierSteps,
   deliveryKindOf,
@@ -51,6 +51,7 @@ export function DeliverySection({
 }) {
   const t = useTranslations('orders.delivery');
   const locale = useLocale();
+  const shortInstant = useShortInstant();
   const available = delivery !== null && delivery.available;
   const detail = delivery?.parts.find((each) => each.sellerOrderId === part.sellerOrderId) ?? null;
   const kind = deliveryKindOf(part, paid, available, detail);
@@ -84,7 +85,7 @@ export function DeliverySection({
         : t('line.no-booking')
       : t('line.booked', {
           fleet: fleetName(detail.fleet, t),
-          when: `${shortInstant(detail.updatedAt, locale)} UTC`,
+          when: shortInstant(detail.updatedAt),
         });
 
   return (
@@ -108,8 +109,8 @@ export function DeliverySection({
           </p>
         ) : (
           <>
-            <CourierSteps detail={detail} locale={locale} />
-            <CourierCard detail={detail} locale={locale} />
+            <CourierSteps detail={detail} />
+            <CourierCard detail={detail} />
             {detail.fleetCost === null && detail.feesPaid === null ? null : (
               <FleetCostCard detail={detail} cost={detail.fleetCost} locale={locale} />
             )}
@@ -124,13 +125,8 @@ function fleetName(code: string, t: ReturnType<typeof useTranslations>): string 
   return FLEETS.some((fleet) => fleet === code) ? t(`fleet.${known(code, FLEETS)}`) : code;
 }
 
-function CourierSteps({
-  detail,
-  locale,
-}: {
-  readonly detail: PartDelivery;
-  readonly locale: string;
-}) {
+function CourierSteps({ detail }: { readonly detail: PartDelivery }) {
+  const shortInstant = useShortInstant();
   const t = useTranslations('orders.delivery');
   return (
     <ol
@@ -145,7 +141,7 @@ function CourierSteps({
           </span>
           <span className="sr-only">{t(`steps.state.${step.state}`)}</span>
           {step.at === null ? null : (
-            <span className="text-sm text-fg-muted">{`${shortInstant(step.at, locale)} UTC`}</span>
+            <span className="text-sm text-fg-muted">{shortInstant(step.at)}</span>
           )}
         </li>
       ))}
@@ -162,13 +158,8 @@ const stepDot = (step: CourierStep): string =>
         : 'bg-success-fg'
   }`;
 
-function CourierCard({
-  detail,
-  locale,
-}: {
-  readonly detail: PartDelivery;
-  readonly locale: string;
-}) {
+function CourierCard({ detail }: { readonly detail: PartDelivery }) {
+  const instant = useInstant();
   const t = useTranslations('orders.delivery');
   const tracking = safeTrackingUrl(detail.trackingUrl);
   const rows: readonly DataListRow[] = [
@@ -178,10 +169,10 @@ function CourierCard({
       value: <span className="break-all">{detail.carrierReference}</span>,
     },
     { label: t('courier.status'), value: detail.carrierStatus },
-    { label: t('courier.updated'), value: formatInstant(detail.updatedAt, locale) },
+    { label: t('courier.updated'), value: instant(detail.updatedAt) },
     ...(detail.lastPolledAt === null
       ? []
-      : [{ label: t('courier.polled'), value: formatInstant(detail.lastPolledAt, locale) }]),
+      : [{ label: t('courier.polled'), value: instant(detail.lastPolledAt) }]),
     {
       label: t('courier.proof'),
       value: detail.proofOfDelivery ? t('courier.proof-yes') : t('courier.proof-none'),

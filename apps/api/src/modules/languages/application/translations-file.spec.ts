@@ -18,6 +18,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { createXlsxParser } from '../../../platform/xlsx-import/xlsx-import-parser';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
+import { SUPPORTED_LANGUAGES } from '../domain/supported-languages';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { ExceljsTranslationWorkbook } from '../infrastructure/exceljs-translation-workbook';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
@@ -137,10 +138,11 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
     bytes: Uint8Array,
     texts: Readonly<Record<string, string>>,
     edit?: (sheet: ExcelJS.Worksheet) => void,
+    sheetName = 'Persian',
   ): Promise<Uint8Array> => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(Buffer.from(bytes) as never);
-    const sheet = workbook.getWorksheet('Persian');
+    const sheet = workbook.getWorksheet(sheetName);
     if (sheet === undefined) throw new Error('no sheet');
     sheet.eachRow((row, number) => {
       if (number === 1) return;
@@ -246,6 +248,37 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
       const later = await tableOf(await exported(), 'Persian');
       expect(later.rows.map((row) => row.cells[2])).toEqual(['header.cart']);
+    });
+
+    it('goes out and comes back in every language, with exactly its plural forms', async () => {
+      const defaultLanguage = markets.get(market.marketId).defaultLocale;
+      for (const { code, englishName, pluralCategories } of SUPPORTED_LANGUAGES) {
+        // English is the source column of the file, so its own sheet has no second "English" column.
+        if (code === defaultLanguage || code === 'en') continue;
+        languages.rows.set(market.marketId, []);
+        addLanguage(code);
+        const bytes = ok(await exportFile({ language: code })).bytes;
+        const cart = (forms: readonly string[]) =>
+          `{count, plural, ${forms.map((form) => `${form} {#}`).join(' ')}}`;
+        const send = async (text: string) =>
+          ok(
+            await importFile({
+              language: code,
+              data: asBase64(await filled(bytes, { 'header.cart': text }, undefined, englishName)),
+            }),
+          );
+        // Without one of the language's own forms the row is refused; "other" is always needed.
+        for (const missing of pluralCategories.filter((form) => form !== 'other')) {
+          expect(
+            await send(cart(pluralCategories.filter((form) => form !== missing))),
+          ).toMatchObject({ language: code, refused: 1, reviewed: 0 });
+        }
+        expect(await send(cart(pluralCategories))).toMatchObject({
+          language: code,
+          refused: 0,
+          reviewed: 1,
+        });
+      }
     });
 
     it('is refused for the default language, an unknown or unadded one, a non-admin and acting-as', async () => {

@@ -41,6 +41,7 @@ const row = (n = 1, over: Partial<LedgerListRow> = {}): LedgerListRow => ({
   amount: '3000',
   rateBps: null,
   baseAmount: null,
+  rewardAmount: null,
   sourceId: null,
   occurredAt: '2026-10-14T10:00:00.000Z',
   recordedAt: '2026-10-14T10:05:00.000Z',
@@ -292,7 +293,7 @@ describe('Ledger list: page numbers', () => {
   it('shows the optional columns the admin chooses, with their values', async () => {
     window.localStorage.setItem(
       'mp:admin:AU:' + ME + ':seller-ledger-columns',
-      JSON.stringify(['rate', 'base', 'source', 'order-line', 'entry']),
+      JSON.stringify(['rate', 'base', 'reward', 'source', 'order-line', 'entry']),
     );
     serve(() =>
       pageOf([
@@ -301,6 +302,7 @@ describe('Ledger list: page numbers', () => {
           direction: 'debit',
           rateBps: 1250,
           baseAmount: '3000',
+          rewardAmount: '77',
           sourceId: id(900),
           orderLineId: id(901),
         }),
@@ -312,6 +314,7 @@ describe('Ledger list: page numbers', () => {
     for (const header of [
       'Commission rate',
       'Amount before GST',
+      'Taken off by a reward',
       'Refund or dispute',
       'Order line',
       'Row ID',
@@ -319,6 +322,7 @@ describe('Ledger list: page numbers', () => {
       expect(within(table).getByRole('columnheader', { name: header })).toBeTruthy();
     }
     expect(within(table).getByText('12.5%')).toBeTruthy();
+    expect(within(table).getByText(/77$/)).toBeTruthy();
     expect(within(table).getByText('00000900')).toBeTruthy();
   });
 
@@ -605,10 +609,10 @@ describe('Ledger list: queries and export', () => {
   });
 
   it('maps the columns on screen to the columns of the export', () => {
-    expect(exportColumns(['occurred', 'seller-order', 'entry', 'rate', 'occurred'])).toEqual([
+    expect(exportColumns(['occurred', 'seller-order', 'entry', 'reward', 'occurred'])).toEqual([
       'occurred',
       'entry-id',
-      'rate',
+      'reward',
     ]);
     expect(exportColumns([])).toEqual([]);
   });

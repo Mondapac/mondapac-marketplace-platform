@@ -1,6 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { BudgetLevel, LinkSpend } from '../../domain/budget';
-import type { ContentRef } from '../../domain/content';
+import type { ContentKind, ContentRef } from '../../domain/content';
 import type {
   CampaignGoal,
   CampaignKind,
@@ -47,6 +47,9 @@ export interface WatchedCampaign {
   readonly links: readonly CampaignLink[];
 }
 
+/** A planned campaign that holds a piece of site content. */
+export type PlannedHolder = Pick<CampaignRecord, 'id' | 'name' | 'startsAt' | 'endsAt'>;
+
 /** The time of a planned campaign. */
 export interface PlannedTime {
   readonly start: Temporal.Instant;
@@ -64,8 +67,15 @@ export interface CampaignRepository {
   update(market: MarketContext, campaign: CampaignRecord): Promise<boolean>;
   /** Whether an order came from one of its links or partner codes. */
   hasOrders(market: MarketContext, id: Id<'Campaign'>): Promise<boolean>;
+  /** Whether an email was written for it; a campaign with one is not deleted. */
+  hasEmails(market: MarketContext, id: Id<'Campaign'>): Promise<boolean>;
   /** Deletes the draft with its promotions, links and partner codes; never one with orders. */
-  deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean>;
+  /** `in-use`: an email was written for it at the same moment; the unit must end. */
+  deleteDraft(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+    version: number,
+  ): Promise<'removed' | 'in-use' | 'none'>;
 
   search(
     market: MarketContext,
@@ -125,6 +135,16 @@ export interface CampaignRepository {
     market: MarketContext,
     refs: readonly ContentRef[],
   ): Promise<ReadonlyMap<string, readonly PlannedTime[]>>;
+
+  /**
+   * The planned campaigns that hold each piece of one kind, over or not, the earliest start first,
+   * by the piece's own id (of the slide for a SLIDE). A piece none holds is absent.
+   */
+  plannedHoldersOf(
+    market: MarketContext,
+    kind: ContentKind,
+    ids: readonly ContentRef['id'][],
+  ): Promise<ReadonlyMap<string, readonly PlannedHolder[]>>;
 
   /** Planned campaigns that started and end after `endsAfter`, by id, after the id `after`. */
   watched(

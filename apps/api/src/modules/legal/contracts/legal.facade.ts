@@ -19,6 +19,25 @@ export interface LegalFacade {
   ): Promise<Result<{ readonly granted: boolean }, AccessDenied>>;
 
   /**
+   * A page of the customer accounts that agree now to marketing email of this kind, by account id,
+   * at most 500 read. Rule `system`: a campaign email is sent by a job, which still asks
+   * {@link marketingEmailConsentOf} for each account at its send.
+   */
+  marketingEmailAudience(
+    context: CallContext,
+    page: {
+      readonly kind: EmailKind;
+      readonly after: Id<'Account'> | null;
+      readonly limit: number;
+    },
+  ): Promise<
+    Result<
+      { readonly accountIds: readonly Id<'Account'>[]; readonly nextAfter: Id<'Account'> | null },
+      AccessDenied
+    >
+  >;
+
+  /**
    * Withdraws the account's marketing email consent for a one-click unsubscribe link. Rule
    * `anonymous`; the caller must have verified the link's signature first. Can only withdraw;
    * `withdrawn` is false when there was nothing to withdraw (a second click).
@@ -27,6 +46,33 @@ export interface LegalFacade {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Result<{ readonly withdrawn: boolean }, AccessDenied>>;
+
+  /**
+   * Whether the signed-in customer agreed to marketing notifications on their devices (channel
+   * `push`, marketing plan PR 5.5). Rule `own-resources`: the account is the session's.
+   */
+  ownPushConsent(
+    context: CallContext,
+  ): Promise<Result<{ readonly granted: boolean }, AccessDenied>>;
+
+  /**
+   * The signed-in customer agrees to marketing notifications on their devices, with the version of
+   * the words that were shown (`validation.failed` for any other), or takes that back. Rule
+   * `own-resources`. Notifications calls it from the switch of a device, never on its own.
+   */
+  setOwnPushConsent(
+    context: CallContext,
+    consent: { readonly granted: true; readonly wording: unknown } | { readonly granted: false },
+  ): Promise<
+    Result<
+      { readonly granted: boolean },
+      | AccessDenied
+      | {
+          readonly code: 'validation.failed';
+          readonly fields: readonly { readonly path: string; readonly code: string }[];
+        }
+    >
+  >;
 }
 
 export const LEGAL_FACADE = Symbol('LEGAL_FACADE');

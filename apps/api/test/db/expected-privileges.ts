@@ -732,6 +732,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['rate_bps', 'updated_at', 'updated_by'],
     },
     'commission_payouts.ledger_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
+    // moves with the movements, which are insert-only; a source closes and a hold settles once.
+    'commission_payouts.commission_reward_sources': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['close_reason', 'closed_at', 'version'],
+    },
+    'commission_payouts.commission_rewards': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancelled_at', 'taken_minor'],
+    },
+    'commission_payouts.commission_reward_holds': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['settled_at', 'status', 'version'],
+    },
+    'commission_payouts.commission_reward_entries': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Package 6b: the inbox is appended to; a seller's payout terms override is set, changed and
     // removed (back to the Market's terms); an eligibility anchor is written once (a trigger
     // refuses UPDATE and DELETE); a payout hold is inserted and released (a trigger allows only the
@@ -2014,6 +2032,45 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['name', 'updated_at', 'version'],
     },
+    // Marketing PR 5.3: an email stays in its campaign; of a recipient only the state changes.
+    'marketing.campaign_emails': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_by_account_id',
+        'audience_limit',
+        'content_version',
+        'counted_at',
+        'counted_audience',
+        'counted_content_version',
+        'counted_group_version',
+        'counted_mode',
+        'cursor_account_id',
+        'finished_at',
+        'group_id',
+        'halt_reason',
+        'kind',
+        'last_edited_by_account_id',
+        'link_id',
+        'next_work_at',
+        'progress_at',
+        'results',
+        'sample_at',
+        'sample_content_version',
+        'sample_link_path',
+        'scheduled_by_account_id',
+        'send_at',
+        'send_by',
+        'started_at',
+        'status',
+        'texts',
+        'updated_at',
+        'version',
+      ],
+    },
+    'marketing.campaign_email_recipients': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['state'],
+    },
     'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
@@ -2230,6 +2287,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // 200 per seller); a read is insert-only and leaves with its notice by the cascade.
     'notifications.in_app_notices': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'notifications.in_app_notice_reads': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 5.5: a customer's phone or computer with marketing notifications on; renewed
+    // when the site opens on it, deleted when turned off and by retention (90 days).
+    'notifications.customer_push_devices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['device', 'renewed_at', 'session_id', 'subscription_cipher'],
+    },
     // Web Push (panel sound phase 2): a member's phone; renewed when the panel opens on it, stamped
     // after a send, deleted at sign-out, on loss of access, when gone and by retention (30 days).
     'notifications.push_devices': {

@@ -1,6 +1,7 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { CAMPAIGN_VIEW_PERMISSION } from '../../../../../src/content/campaign-dates/content-campaigns.ts';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
 import { PAGE_EDIT_PERMISSION } from '../../../../../src/content/pages/page-types.ts';
 import { ShowcaseEditor } from '../../../../../src/content/showcases/showcase-editor.tsx';
@@ -59,6 +60,7 @@ export default async function ShowcasePage({
         gates={gatesOf(permissionKeys)}
         canAddToPage={permissionKeys.includes(PAGE_EDIT_PERMISSION)}
         canTranslate={permissionKeys.includes(SHOWCASE_TRANSLATE_PERMISSION)}
+        canOpenCampaigns={permissionKeys.includes(CAMPAIGN_VIEW_PERMISSION)}
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}
       />

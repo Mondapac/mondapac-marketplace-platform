@@ -15,6 +15,11 @@ export interface CommissionSettings {
   readonly timeZone: string;
   /** The lower commission for a seller's exclusive customer; null: none in this Market. */
   readonly exclusiveCustomer: ExclusiveCommissionRule | null;
+  /**
+   * Whether the tax adviser's answer on Mondapac-funded reductions is in (`promotions.
+   * gstRulingConfirmed`, the build brief's R12); while it is not, no commission reward is given or used.
+   */
+  readonly rewardsAllowed: boolean;
   /** How many days before the bank's date a seller's own dispute deadline falls (AU 3). */
   readonly sellerDisputeLeadDays: number;
 }

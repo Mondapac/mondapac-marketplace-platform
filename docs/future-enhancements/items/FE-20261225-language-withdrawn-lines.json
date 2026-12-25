@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-language-withdrawn-lines",
+  "area": "storefront",
+  "title": "Withdrawn-language line of the ten new languages",
+  "desc": "When a language is turned off, the account page tells the buyer in that language. Only Persian and Arabic have the line (apps/web/src/i18n/supported-languages.ts); the other ten show the English text alone. A native reader writes or approves each line, for example with the site texts of translation plan 2.2.",
+  "src": "Translation plan 0.1 (ADR-0068)",
+  "date": "2026-12-25",
+  "trig": "before each new language is published on the site",
+  "prio": "متوسط",
+  "status": "موکول"
+}

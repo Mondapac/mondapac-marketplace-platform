@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { UsableReward } from '../domain/commission-reward';
 
 export type CommissionPayoutsFailure =
   | AccessDenied
@@ -38,6 +39,11 @@ export interface CommissionRate {
   readonly standardRateBps: number;
   readonly source: 'seller' | 'market';
   readonly reason: CommissionRateReason;
+  /**
+   * What the seller may use now of its commission rewards (marketing plan PR 3.6), in the order they
+   * are used; absent when it has none. For checkout's own sums only: it never reaches the buyer.
+   */
+  readonly rewards?: readonly UsableReward[];
 }
 
 /** The buyer's exclusive seller, as checkout read it from customers (customers phase 4b). */

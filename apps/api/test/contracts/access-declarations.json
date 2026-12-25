@@ -268,11 +268,7 @@
   { "name": "catalog.sweep-orphan-image-files", "rule": "system" },
   { "name": "catalog.sweep-orphan-images", "rule": "system" },
   { "name": "catalog.upgrade-core-groups", "rule": "system" },
-  {
-    "name": "catalog.view-photo-cutout",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "catalog.view-photo-cutout", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "catalog.warn-offer-owners-of-expiry", "rule": "system" },
   { "name": "certification.assert-categories-retirable", "rule": "anonymous" },
   { "name": "certification.assert-categories-retirable-system", "rule": "system" },
@@ -361,6 +357,7 @@
   { "name": "certification.send-issuer-request-mail", "rule": "system" },
   { "name": "certification.sweep-orphan-document-files", "rule": "system" },
   { "name": "commission-payouts.apply-transfer-change", "rule": "system" },
+  { "name": "commission-payouts.close-commission-rewards", "rule": "system" },
   {
     "name": "commission-payouts.commission-rates",
     "rule": "own-resources",
@@ -381,6 +378,12 @@
     "name": "commission-payouts.export-own-payouts",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
+  },
+  { "name": "commission-payouts.grant-commission-rewards", "rule": "system" },
+  {
+    "name": "commission-payouts.hold-commission-rewards",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
   },
   { "name": "commission-payouts.ledger-entries-recorded", "rule": "system" },
   { "name": "commission-payouts.ledger-net-revenue-entries", "rule": "system" },
@@ -413,10 +416,13 @@
   { "name": "commission-payouts.record-seller-cashback-return", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-delivered", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-paid", "rule": "system" },
+  { "name": "commission-payouts.release-cancelled-rewards", "rule": "system" },
   { "name": "commission-payouts.released-sales", "rule": "system" },
   { "name": "commission-payouts.run-payouts", "rule": "system" },
   { "name": "commission-payouts.seller-lost-disputes", "rule": "system" },
   { "name": "commission-payouts.seller-order-payout-anchor", "rule": "system" },
+  { "name": "commission-payouts.settle-reward-holds", "rule": "system" },
+  { "name": "commission-payouts.stale-reward-holds", "rule": "system" },
   { "name": "commission-payouts.sync-dispute", "rule": "system" },
   {
     "name": "commission-payouts.view-next-payout",
@@ -449,6 +455,7 @@
   },
   { "name": "customers.list-addresses", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "customers.list-invited-customers", "rule": "system" },
+  { "name": "customers.read-customer-group-members-among", "rule": "system" },
   { "name": "customers.read-customer-group-membership", "rule": "system" },
   { "name": "customers.read-customer-last-order", "rule": "system" },
   { "name": "customers.read-customer-seller-last-orders", "rule": "system" },
@@ -530,11 +537,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
-  {
-    "name": "dashboard.view-admin-kpis",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "dashboard.view-admin-kpis", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "dashboard.view-admin-work-queue",
     "rule": "own-resources",
@@ -707,6 +710,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "identity.own-admin-email", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "identity.own-owner-email", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "identity.purge-expired", "rule": "system" },
   { "name": "identity.purge-unverified-accounts", "rule": "system" },
@@ -843,13 +847,24 @@
   { "name": "languages.sync-page-texts", "rule": "system" },
   { "name": "languages.sync-translation-keys", "rule": "system" },
   { "name": "legal.marketing-email-consent-of", "rule": "system" },
+  { "name": "legal.read-marketing-email-audience", "rule": "system" },
   {
     "name": "legal.set-email-preferences",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "legal.set-push-consent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "legal.view-email-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "legal.view-push-consent",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -950,6 +965,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "marketing.send-campaign-emails", "rule": "system" },
   { "name": "marketing.view-content-times", "rule": "anonymous" },
   { "name": "marketing.view-content-times-system", "rule": "system" },
   { "name": "marketing.view-link-counting", "rule": "anonymous" },
@@ -992,8 +1008,9 @@
   { "name": "memberships.run-plan-schedules", "rule": "system" },
   { "name": "memberships.seed-buyer-club", "rule": "system" },
   { "name": "memberships.seed-seller-plans", "rule": "system" },
+  { "name": "memberships.view-own-club", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
-    "name": "memberships.view-own-club",
+    "name": "notifications.confirm-customer-push-device",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1003,6 +1020,11 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.drop-push-devices-without-access", "rule": "system" },
+  {
+    "name": "notifications.list-own-customer-push-devices",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "notifications.list-own-notices",
     "rule": "own-resources",
@@ -1023,6 +1045,7 @@
   { "name": "notifications.record-review-request", "rule": "system" },
   { "name": "notifications.record-seller-notice", "rule": "system" },
   { "name": "notifications.record-seller-order-notices", "rule": "system" },
+  { "name": "notifications.send-campaign-mail", "rule": "system" },
   { "name": "notifications.send-cart-reminders", "rule": "system" },
   { "name": "notifications.send-item-unavailable-refund-mail", "rule": "system" },
   { "name": "notifications.send-order-accepted-mail", "rule": "system" },
@@ -1037,11 +1060,27 @@
   { "name": "notifications.send-seo-indexing-changed-mail", "rule": "system" },
   { "name": "notifications.send-support-message", "rule": "anonymous" },
   {
+    "name": "notifications.stop-own-customer-push",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "notifications.turn-off-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "notifications.turn-off-push-device",
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  {
+    "name": "notifications.turn-on-customer-push-device",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "notifications.unsubscribe-marketing-email", "rule": "anonymous" },
+  { "name": "notifications.view-campaign-mail-readiness-system", "rule": "system" },
   { "name": "notifications.view-public-support-contact", "rule": "anonymous" },
   { "name": "notifications.view-unsubscribe-link", "rule": "anonymous" },
   { "name": "ordering.best-selling-offers", "rule": "anonymous" },
@@ -1135,6 +1174,11 @@
   { "name": "ordering.view-order", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "ordering.view-order-document",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "ordering.view-own-savings",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1239,11 +1283,7 @@
   { "name": "promotions.referral-credits", "rule": "system" },
   { "name": "promotions.referral-credits-given", "rule": "system" },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
-  {
-    "name": "promotions.save-code",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "promotions.save-code", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
   { "name": "promotions.view-automatic-discount", "rule": "anonymous" },
@@ -1264,6 +1304,11 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "promotions.view-referral-offer", "rule": "anonymous" },
+  {
+    "name": "promotions.view-reward-history",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.view-store-follow-gift", "rule": "anonymous" },
   { "name": "reporting.backfill-delivery-costs", "rule": "system" },
   { "name": "reporting.backfill-discount-uses", "rule": "system" },
@@ -1288,16 +1333,8 @@
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
-  {
-    "name": "reviews.add-review-photo",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
-  {
-    "name": "reviews.cast-helpful-vote",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "reviews.add-review-photo", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "reviews.cast-helpful-vote", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "reviews.count-seller-reviews", "rule": "system" },
   {
     "name": "reviews.delete-product-review",
@@ -1370,11 +1407,7 @@
   { "name": "search.list-recently-viewed-guest", "rule": "anonymous" },
   { "name": "search.list-showcases", "rule": "anonymous" },
   { "name": "search.list-specials", "rule": "anonymous" },
-  {
-    "name": "search.my-store-directory",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "search.my-store-directory", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "search.purge-zero-result-queries", "rule": "system" },
   { "name": "search.rebuild-offer-index", "rule": "system" },
   { "name": "search.reindex-offer-attributes", "rule": "system" },
@@ -1468,11 +1501,7 @@
   { "name": "sellers.offer-review-flags-system", "rule": "system" },
   { "name": "sellers.operating-zones", "rule": "anonymous" },
   { "name": "sellers.operating-zones-system", "rule": "system" },
-  {
-    "name": "sellers.order-alerts-read",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "sellers.order-alerts-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.own-zone-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "sellers.phone-notifications-on",
@@ -1539,11 +1568,7 @@
   { "name": "sellers.store-openings", "rule": "anonymous" },
   { "name": "sellers.store-schedules", "rule": "anonymous" },
   { "name": "sellers.store-schedules-system", "rule": "system" },
-  {
-    "name": "sellers.store-status-read",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "sellers.store-status-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
   {
     "name": "settings.read-admin-alerts",
@@ -1613,11 +1638,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "shipping.poll-fleet-status", "rule": "system" },
-  {
-    "name": "shipping.price-delivery",
-    "rule": "own-resources",
-    "whenSellerNotApproved": "deny"
-  },
+  { "name": "shipping.price-delivery", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "shipping.quote-deliveries", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "shipping.receive-carrier-webhook", "rule": "anonymous" },
   { "name": "shipping.receive-fake-test-webhook", "rule": "anonymous" },
@@ -1678,6 +1699,16 @@
   { "name": "wallet.grant-credit", "rule": "system" },
   { "name": "wallet.hold-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  {
+    "name": "wallet.own-credit-movements",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "wallet.own-promo-credit-spent",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "wallet.own-spendable-credit",
     "rule": "own-resources",

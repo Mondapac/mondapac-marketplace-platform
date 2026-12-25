@@ -359,6 +359,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'marketing/admin/campaign-list/counts',
     'marketing/admin/campaign-list/export',
     'marketing/admin/campaigns/form-options',
+    // The campaigns that decide when popups, slides or showcases show, for their lists and editors
+    // (marketing plan PR 4.2; query: `kind`, `ids`; the read key of the kind).
+    'marketing/admin/content-campaigns',
     'marketing/admin/calendar',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
@@ -974,6 +977,15 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'marketing/admin/campaigns/:id/end',
     'marketing/admin/campaigns/:id/links',
     'marketing/admin/campaigns/:id/partners',
+    // The emails of a campaign: written, counted, tried on the admin's own address, scheduled and
+    // approved with a fresh two-step code, taken back or stopped (marketing plan PR 5.3).
+    'marketing/admin/campaigns/:id/emails',
+    'marketing/admin/campaign-emails/:id/count',
+    'marketing/admin/campaign-emails/:id/sample',
+    'marketing/admin/campaign-emails/:id/schedule',
+    'marketing/admin/campaign-emails/:id/unschedule',
+    'marketing/admin/campaign-emails/:id/approve',
+    'marketing/admin/campaign-emails/:id/stop',
     // Categories opened for one seller outside its business activities, with a reason and an
     // optional end date (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions',
@@ -1485,6 +1497,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaign-links/:id',
     'marketing/admin/campaign-partners/:id',
+    'marketing/admin/campaign-emails/:id',
     // A platform promotion, its whole definition with the version seen (marketing plan PR 0.4).
     'promotions/admin/promotions/:id',
   ],
@@ -1493,6 +1506,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaign-links/:id',
     'marketing/admin/campaign-partners/:id',
+    'marketing/admin/campaign-emails/:id',
     // One seller's extra category removed (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions/:id',
     // A business activity no seller carries (catalog; two-step code).
@@ -1715,6 +1729,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // The page of one campaign (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaigns/:id/links',
+    'marketing/admin/campaigns/:id/emails',
     // What one campaign brought and cost (reporting, marketing plan PR 4.4).
     'reporting/admin/campaigns/:id',
     'promotions/admin/promotions/:id/batch-codes',
@@ -2273,6 +2288,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'engagement/admin/slider-stats': ['ids', 'from', 'to'],
   'engagement/admin/popup-stats': ['ids', 'from', 'to'],
+  'marketing/admin/content-campaigns': ['kind', 'ids'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
   // The post editor's tag picker: the text typed and the tags already on the post.
@@ -3642,6 +3658,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
+  // One kind and at most 100 ids (strict: a malformed value refuses).
+  'marketing/admin/content-campaigns': {
+    kind: /^(POPUP|SLIDE|SHOWCASE)$/,
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
   },
   // One page and a span of UTC days (strict: a malformed value refuses).
   'engagement/admin/block-stats': {
@@ -5266,6 +5287,7 @@ const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string,
   'marketing/admin/campaigns/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'marketing/admin/campaign-links/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'marketing/admin/campaign-partners/:id': { expectedVersion: /^[0-9]{1,9}$/ },
+  'marketing/admin/campaign-emails/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'ordering/admin/refund-limits/sellers/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   // The note for the reviewers (System requests), 1 to 500 characters; the API checks it too.
   'commission-payouts/admin/sellers/:id/commission-rate': { note: NOTE_SHAPE },
@@ -5340,6 +5362,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'engagement/admin/slider-stats:ids': 3700,
   // 100 popup ids of 36 characters and 99 commas.
   'engagement/admin/popup-stats:ids': 3700,
+  // 100 ids of 36 characters and 99 commas.
+  'marketing/admin/content-campaigns:ids': 3700,
 };
 
 /**
@@ -5413,6 +5437,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'marketing/admin/campaign-list/counts',
   'marketing/admin/campaign-list/export',
   'marketing/admin/calendar',
+  // A bad id or kind refuses: a hidden popup never reads as shown because it was not asked about.
+  'marketing/admin/content-campaigns',
   'promotions/admin/reviews/list',
   'promotions/admin/reviews/list/counts',
   'promotions/admin/reviews/list/export',

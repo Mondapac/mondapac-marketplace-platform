@@ -45,6 +45,7 @@ export const LEDGER_EXPORT_COLUMNS = [
   'order-line',
   'rate',
   'base',
+  'reward',
   'source',
   'entry-id',
 ] as const;

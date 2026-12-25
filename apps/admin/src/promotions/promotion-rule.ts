@@ -7,6 +7,8 @@ export interface RuleNames {
   readonly goods: readonly string[] | null;
   /** The customer group the promotion is for. */
   readonly group: string | null;
+  /** The free product of a gift with purchase. */
+  readonly gift?: string | null;
 }
 
 /** What the words need: the translator of `promotions.rule`, and how money and percents read. */
@@ -153,6 +155,8 @@ export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly 
   if (packDate !== null) add(packDate.kind, words.day(packDate.date));
   if (promotion.hours !== null) add('hours', words.hours(promotion.hours));
   if (promotion.type === 'GIFT_WITH_PURCHASE') {
+    const gift = words.names?.gift ?? null;
+    if (gift !== null) add('gift', gift);
     add('gift-price', money(promotion.reward.amountMinor ?? '0'));
   }
   if (promotion.minSpendMinor !== null) add('min-spend', money(promotion.minSpendMinor));

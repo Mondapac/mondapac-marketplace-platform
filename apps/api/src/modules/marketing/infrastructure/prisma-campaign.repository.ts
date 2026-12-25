@@ -7,6 +7,7 @@ import type {
   CampaignRepository,
   CampaignRow,
   CampaignWindow,
+  PlannedHolder,
   PlannedTime,
   WatchedCampaign,
 } from '../application/ports/campaign.repository';
@@ -19,6 +20,7 @@ import type {
   CampaignStatus,
 } from '../domain/campaign';
 import { contentKey, type ContentKind, type ContentRef } from '../domain/content';
+import { removedUnused } from './prisma-campaign-link.repository';
 import { fromDate, toDate } from './instants';
 
 type Row = Prisma.MarketingCampaignGetPayload<object>;
@@ -176,11 +178,20 @@ export class PrismaCampaignRepository implements CampaignRepository {
     return row !== null;
   }
 
-  async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean> {
-    const { count } = await this.prisma.tx(market).marketingCampaign.deleteMany({
-      where: { marketId: market.marketId, id, version, status: 'DRAFT' },
+  async hasEmails(market: MarketContext, id: Id<'Campaign'>): Promise<boolean> {
+    const row = await this.prisma.tx(market).marketingCampaignEmail.findFirst({
+      where: { marketId: market.marketId, campaignId: id },
+      select: { id: true },
     });
-    return count === 1;
+    return row !== null;
+  }
+
+  async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number) {
+    return removedUnused(() =>
+      this.prisma.tx(market).marketingCampaign.deleteMany({
+        where: { marketId: market.marketId, id, version, status: 'DRAFT' },
+      }),
+    );
   }
 
   async search(
@@ -319,6 +330,37 @@ export class PrismaCampaignRepository implements CampaignRepository {
       times.set(key, [...(times.get(key) ?? []), time]);
     }
     return times;
+  }
+
+  async plannedHoldersOf(
+    market: MarketContext,
+    kind: ContentKind,
+    ids: readonly ContentRef['id'][],
+  ): Promise<ReadonlyMap<string, readonly PlannedHolder[]>> {
+    const rows = await this.prisma.tx(market).marketingCampaignContent.findMany({
+      where: {
+        marketId: market.marketId,
+        kind,
+        contentId: { in: [...ids] },
+        campaign: { status: 'PLANNED' },
+      },
+      select: {
+        contentId: true,
+        campaign: { select: { id: true, name: true, startsAt: true, endsAt: true } },
+      },
+      orderBy: [{ campaign: { startsAt: 'asc' } }, { campaignId: 'asc' }],
+    });
+    const holders = new Map<string, PlannedHolder[]>();
+    for (const { contentId, campaign } of rows) {
+      const holder = {
+        id: campaign.id as Id<'Campaign'>,
+        name: campaign.name,
+        startsAt: fromDate(campaign.startsAt),
+        endsAt: fromDate(campaign.endsAt),
+      };
+      holders.set(contentId, [...(holders.get(contentId) ?? []), holder]);
+    }
+    return holders;
   }
 
   async changeContent(

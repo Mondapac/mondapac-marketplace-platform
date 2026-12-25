@@ -24,6 +24,8 @@ import { SellerOrderReferencesQuery } from '../../src/modules/ordering/applicati
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
 import { OrderNetRevenueFactsQuery } from '../../src/modules/ordering/application/use-cases/order-net-revenue-facts.use-case';
 import { CountRepeatBuyers } from '../../src/modules/ordering/application/use-cases/count-repeat-buyers.use-case';
+import { ViewOwnSavings } from '../../src/modules/ordering/application/use-cases/view-own-savings.use-case';
+import { PrismaOwnSavingsReader } from '../../src/modules/ordering/infrastructure/prisma-own-savings.reader';
 import { OrderDiscountFactsQuery } from '../../src/modules/ordering/application/use-cases/order-discount-facts.use-case';
 import { PrismaOrderDiscountsReader } from '../../src/modules/ordering/infrastructure/prisma-order-discounts.reader';
 import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructure/prisma-net-revenue.reader';
@@ -54,6 +56,7 @@ import {
   FakeAttemptLimits,
   FakeCart,
   FakeCommission,
+  FakeCommissionRewards,
   FakeCustomers,
   FakeGateway,
   FakeInventory,
@@ -147,6 +150,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       inventory: new FakeInventory(),
       shipping: new FakeShipping(),
       commission: new FakeCommission(),
+      commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
       products: new FakeOrderProducts(),
@@ -1003,6 +1007,61 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       const many = Array.from({ length: 101 }, () => ids.next<'Order'>());
       expect(await read(many)).toEqual(err({ code: 'validation.failed' }));
       await expectSystemOnly(code, (context) => read(asked, context));
+    });
+
+    it('tells a buyer what they saved this year, on what they bought and kept (marketing plan PR 3.9)', async () => {
+      const [accountId, sellerId] = [ids.next<'Account'>(), ids.next<'Seller'>()];
+      const as = (account: Id<'Account'>, population: 'customer' | 'seller' = 'customer') =>
+        testCallContext(
+          market,
+          testAuthenticatedActor(market, {
+            population,
+            accountId: account,
+            sessionId: ids.next<'Session'>(),
+            sellerId: population === 'seller' ? sellerId : null,
+          }),
+        );
+      const saved = (context = as(accountId), now: Temporal.Instant = clock.now()) =>
+        new ViewOwnSavings(gate, {
+          unitOfWork: db.unitOfWork,
+          savings: new PrismaOwnSavingsReader(db.service),
+          wallet: { ownPromoCreditSpent: () => Promise.resolve(ok(money(70n, currency))) },
+          policy: deps.policy,
+          zones: { zoneOf: () => markets.get(market.marketId).timezone },
+          clock: new FixedClock(now),
+        }).execute(context, {});
+      const is = (goodsMinor: bigint, deliveryMinor: bigint, creditMinor = 70n) =>
+        ok({ year: 2026, currency, goodsMinor, deliveryMinor, creditMinor });
+      expect(await saved()).toEqual(is(0n, 0n));
+
+      const first = await paidOrder(sellerId, accountId, { alter: discounted });
+      const delivered = await paidOrder(sellerId, accountId, { shippingDiscount: 100n });
+      // Neither an unpaid order nor somebody else's is a saving of this buyer.
+      await paidOrder(sellerId, accountId, { alter: discounted, pay: false });
+      await paidOrder(sellerId, ids.next<'Account'>(), { alter: discounted });
+      expect(await saved()).toEqual(is(500n, 100n));
+      expect(await saved(as(ids.next<'Account'>()))).toEqual(is(0n, 0n));
+
+      // One unit of three goes back, still on its way: its part of the discount is no saving.
+      await refund(first, 1, { answer: 'pending' });
+      expect(await saved()).toEqual(is(333n, 100n));
+      // All of it gone: the seller order counts for nothing.
+      const whole = await paidOrder(sellerId, accountId, { alter: discounted });
+      expect(await saved()).toEqual(is(833n, 100n));
+      await refund(whole, 3);
+      expect(await saved()).toEqual(is(333n, 100n));
+      // Some of the delivery paid for goes back: its part of the delivery discount goes too.
+      await refund(delivered, 0, { shippingAmount: '100' });
+      const { value } = (await saved()) as { value: { deliveryMinor: bigint } };
+      expect(value.deliveryMinor).toBeGreaterThan(0n);
+      expect(value.deliveryMinor).toBeLessThan(100n);
+
+      // The next calendar year starts at nothing.
+      expect(await saved(undefined, Temporal.Instant.from('2027-02-01T00:00:00Z'))).toEqual(
+        ok({ year: 2027, currency, goodsMinor: 0n, deliveryMinor: 0n, creditMinor: 70n }),
+      );
+      expect(await saved(as(accountId, 'seller'))).toEqual(err({ code: 'access.denied' }));
+      expect(await saved(system)).toMatchObject({ ok: false });
     });
 
     it("leaves out an unpaid, an unknown and another Market's order", async () => {

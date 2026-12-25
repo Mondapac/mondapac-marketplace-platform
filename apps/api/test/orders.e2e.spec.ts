@@ -75,6 +75,7 @@ import {
   FakeOrderWallet,
   FakeInventory,
   FakeCommission,
+  FakeCommissionRewards,
   FakeTax,
   FakeTaxCategories,
   FakePickupAddresses,
@@ -102,6 +103,7 @@ import {
   RecordingOrderingOutbox,
 } from './support/ordering-promotions-fakes';
 import { PROMOTIONS_FACADE } from '../src/modules/promotions';
+import { OWN_SAVINGS_READER } from '../src/modules/ordering/application/ports/own-savings.reader';
 import { WALLET_FACADE } from '../src/modules/wallet';
 import { ORDER_PRODUCTS } from '../src/modules/ordering/application/ports/order-products';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
@@ -277,6 +279,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     tax: new FakeTax(),
     taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
     commission: new FakeCommission(),
+    commissionRewards: new FakeCommissionRewards(),
     orderProducts: new FakeOrderProducts(),
     marketSettings: new StoredSettings(),
     // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.
@@ -430,6 +433,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => promotions))
           .overrideProvider(WALLET_FACADE)
           .useValue(current(() => wallet))
+          .overrideProvider(OWN_SAVINGS_READER)
+          .useValue({
+            savingsOf: () => Promise.resolve({ goodsMinor: 4200n, deliveryMinor: 1500n }),
+          })
           .overrideProvider(ORDER_PRODUCTS)
           .useValue(current(() => ports.orderProducts))
           // No stored Order acceptance settings: the defaults (checkout reads them).
@@ -625,6 +632,36 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(pickupCode).toMatch(/^[0-9]{4}$/);
       const stranger = await at().set(customer(OTHER_CUSTOMER, 2)).send({});
       expect(stranger.status).toBe(404);
+    });
+
+    it('answers what the buyer saved this year, no-store, and nothing without the credit part', async () => {
+      const savings = (headers: Record<string, string>) =>
+        http()
+          .get('/orders/savings')
+          .set({ 'x-market-id': code, ...headers });
+      expect((await savings({})).status).toBe(401);
+      const { cookie } = customer();
+      wallet.promoSpent = { amount: 720n, currency };
+      const res = await savings({ cookie });
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({
+        year: START.toZonedDateTimeISO('UTC').year,
+        currency,
+        discountMinor: '4200',
+        deliveryMinor: '1500',
+        creditMinor: '720',
+        totalMinor: '6420',
+      });
+      wallet.promoSpent = null;
+      expect((await savings({ cookie })).body).toMatchObject({
+        creditMinor: '0',
+        totalMinor: '5700',
+      });
+      wallet.refuses = { code: 'wallet.unavailable' };
+      const failed = await savings({ cookie });
+      expect(failed.status).toBe(503);
+      expect(body(failed).code).toBe('ordering.check-unavailable');
     });
 
     it("cancels one shop's part only for its own buyer, with a session, CSRF and an empty body", async () => {

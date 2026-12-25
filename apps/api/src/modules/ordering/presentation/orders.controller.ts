@@ -48,6 +48,7 @@ import { PayByCard } from '../application/use-cases/pay-by-card.use-case';
 import { CheckoutSummaryOf } from '../application/use-cases/checkout-summary.use-case';
 import { ViewOrder } from '../application/use-cases/view-order.use-case';
 import { ViewPickupAddresses } from '../application/use-cases/view-pickup-addresses.use-case';
+import { ViewOwnSavings } from '../application/use-cases/view-own-savings.use-case';
 import { ViewOrderDocument } from '../application/use-cases/view-order-document.use-case';
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
@@ -79,6 +80,8 @@ import {
   ownPickupCodeBody,
   pageBody,
   OwnOrderTabCountsBody,
+  OwnSavingsBody,
+  ownSavingsBody,
 } from './orders.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -111,6 +114,7 @@ export class OrdersController {
     private readonly view: ViewOrder,
     private readonly list: ListOrders,
     private readonly countOwn: CountOwnOrders,
+    private readonly viewSavings: ViewOwnSavings,
     private readonly documentOf: ViewOrderDocument,
     private readonly regenerate: RegeneratePickupCode,
     private readonly cancelPart: CustomerCancelSellerOrder,
@@ -495,6 +499,29 @@ export class OrdersController {
     this.log('ordering.count-own-orders-route', context, result.ok ? 'counted' : result.error.code);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return result.value;
+  }
+
+  @Get('savings')
+  @ApiOperation({
+    summary: 'What the customer saved this calendar year',
+    description:
+      "Since 1 January in the Market's time zone, on paid orders: discounts on goods, discounts on " +
+      'delivery and promo store credit spent. Cancelled orders and refunded items are left out, and ' +
+      'so is store credit from refunds. A part that cannot be read fails the whole answer (503).',
+  })
+  @ApiOkResponse({ type: OwnSavingsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'access.unavailable or ordering.check-unavailable',
+  })
+  async savings(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewSavings.execute(context, {});
+    this.log('ordering.view-own-savings-route', context, result.ok ? 'read' : result.error.code);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return ownSavingsBody(result.value);
   }
 
   @Get(':orderId')

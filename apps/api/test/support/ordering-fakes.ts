@@ -54,6 +54,9 @@ import type {
   ExclusiveSellerFailure,
 } from '../../src/modules/customers';
 import type {
+  CommissionPayoutsRewardsFacade,
+  CommissionRewardsRequest,
+  UsableReward,
   CommissionPayoutsFacade,
   CommissionPayoutsFailure,
   CommissionRateMap,
@@ -325,7 +328,18 @@ export class FakeOrderWallet implements Pick<
   | 'ownSpendableCredit'
   | 'holdOwnCredit'
   | 'releaseOwnCredit'
+  | 'ownPromoCreditSpent'
 > {
+  /** What the buyer's orders took of promo credit; null: the wallet is off. */
+  promoSpent: Money | null = null;
+
+  ownPromoCreditSpent(): Promise<Result<Money, WalletFailure>> {
+    if (this.refuses !== null) return Promise.resolve(err(this.refuses));
+    return Promise.resolve(
+      this.promoSpent === null ? err({ code: 'wallet.disabled' }) : ok(this.promoSpent),
+    );
+  }
+
   /** What the buyer may spend (null: no hold is possible); holds and releases move it. */
   spendable: Money | null = null;
   /** The part of `spendable` that is promo credit. */
@@ -2046,6 +2060,50 @@ export class FakeShipping implements ShippingFacade {
   }
 }
 
+/** The commission rewards orders hold: what checkout asked for and what the sweep settled. */
+export class FakeCommissionRewards implements Pick<
+  CommissionPayoutsRewardsFacade,
+  'holdCommissionRewards' | 'staleRewardHolds' | 'settleRewardHolds'
+> {
+  readonly held: CommissionRewardsRequest[] = [];
+  /** `refused` and `down`: nothing is held; checkout goes on. */
+  mode: 'ok' | 'refused' | 'down' = 'ok';
+  stale: Id<'Order'>[] = [];
+  staleRefused = false;
+  readonly settled: { orderId: Id<'Order'>; outcome: 'cancelled' | 'confirmed' }[] = [];
+  holdCommissionRewards(
+    _c: CallContext,
+    request: CommissionRewardsRequest,
+  ): ReturnType<CommissionPayoutsRewardsFacade['holdCommissionRewards']> {
+    if (this.mode === 'down') return Promise.reject(new Error('down'));
+    if (this.mode === 'refused') return Promise.resolve(err({ code: 'access.denied' as const }));
+    this.held.push(request);
+    const heldMinor = request.sellerOrders
+      .flatMap((one) => one.lines)
+      .reduce((sum, line) => sum + line.quotedReward, 0n);
+    return Promise.resolve(ok({ heldMinor }));
+  }
+  staleRewardHolds(
+    _c: CallContext,
+    query: { readonly limit: number; readonly after?: string },
+  ): ReturnType<CommissionPayoutsRewardsFacade['staleRewardHolds']> {
+    if (this.staleRefused) return Promise.resolve(err({ code: 'validation.failed' as const }));
+    const { after, limit } = query;
+    return Promise.resolve(
+      ok(this.stale.filter((id) => after === undefined || id > after).slice(0, limit)),
+    );
+  }
+  settleRewardHolds(
+    _c: CallContext,
+    request: { readonly orderId: Id<'Order'>; readonly outcome: 'cancelled' | 'confirmed' },
+  ): ReturnType<CommissionPayoutsRewardsFacade['settleRewardHolds']> {
+    this.settled.push(request);
+    return Promise.resolve(
+      ok(request.outcome === 'cancelled' ? ('released' as const) : ('nothing' as const)),
+    );
+  }
+}
+
 /**
  * The commission rates `ordering` freezes at checkout (a seller without an entry is on
  * `marketRateBps`) and the paid seller orders its worker sends to the ledger.
@@ -2058,6 +2116,8 @@ export class FakeCommission implements CommissionPayoutsFacade {
   recorded: PaidSellerOrder[] = [];
   /** The lower rate the exclusive seller's lines get (by seller), as commission-payouts decides. */
   exclusiveRates = new Map<string, number>();
+  /** What a seller may use now of its commission rewards. */
+  rewards = new Map<string, readonly UsableReward[]>();
   readonly exclusiveAsked: (ExclusiveBuyer | null)[] = [];
   commissionRates(
     _c: CallContext,
@@ -2080,6 +2140,7 @@ export class FakeCommission implements CommissionPayoutsFacade {
                 standardRateBps: own ?? this.marketRateBps,
                 source: own === undefined ? ('market' as const) : ('seller' as const),
                 reason: lowered === undefined ? ('standard' as const) : ('exclusive' as const),
+                ...(this.rewards.has(sellerId) ? { rewards: this.rewards.get(sellerId)! } : {}),
               },
             ] as const;
           }),

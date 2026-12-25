@@ -19,6 +19,11 @@ import { PrismaLedgerReportReader } from './prisma-ledger-report.reader';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { COMMISSION_POLICY, type CommissionPolicy } from '../application/ports/commission-policy';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
+import {
+  COMMISSION_REWARD_REPOSITORY,
+  type CommissionRewardRepository,
+} from '../application/ports/commission-reward.repository';
+import { PrismaCommissionRewardRepository } from './prisma-commission-reward.repository';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import {
   SELLER_RATE_REPOSITORY,
@@ -123,6 +128,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: LEDGER_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): LedgerRepository => new PrismaLedgerRepository(prisma),
+  },
+  {
+    provide: COMMISSION_REWARD_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionRewardRepository =>
+      new PrismaCommissionRewardRepository(prisma),
   },
   {
     provide: COMMISSION_POLICY,

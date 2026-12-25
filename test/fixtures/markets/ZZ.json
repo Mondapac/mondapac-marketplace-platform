@@ -96,6 +96,12 @@
   "marketing": {
     "budgetStepUpMinor": 300000,
     "campaignLinks": { "enabled": true },
+    "campaignEmails": {
+      "mode": "live",
+      "approvalAbove": 40,
+      "holdOutBps": 1000,
+      "linkOrigin": "https://storefront.zz.test"
+    },
     "sellerReferral": { "enabled": true },
     "occasions": [
       {
@@ -143,6 +149,7 @@
     "unsubscribePage": "https://storefront.zz.test/email/unsubscribe",
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
     "emailKinds": { "enabled": true },
+    "customerPush": { "enabled": true },
     "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },
     "cartReminders": {
       "mode": "test",

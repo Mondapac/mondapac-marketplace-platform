@@ -24,7 +24,13 @@ import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identit
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
+import { CAMPAIGN_MAIL_REGISTRY, type CampaignMailRegistry, MarketingModule } from '../marketing';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
+import { SendCampaignMail } from './application/use-cases/send-campaign-mail.use-case';
+import { SendCampaignMailSample } from './application/use-cases/send-campaign-mail-sample.use-case';
+import { ViewCampaignMailReadiness } from './application/use-cases/view-campaign-mail-readiness.use-case';
+import { ViewCampaignMailReadinessSystem } from './application/use-cases/view-campaign-mail-readiness-system.use-case';
+import { NotificationsCampaignMailSender } from './presentation/campaign-mail-sender';
 import {
   MARKETING_MAIL_SLOT_REPOSITORY,
   type MarketingMailSlotRepository,
@@ -33,6 +39,8 @@ import { PurgeMarketingMailSlots } from './application/use-cases/purge-marketing
 import { purgeMarketingMailSlotsJob } from './presentation/jobs/purge-marketing-mail-slots.job';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
+import type { CustomerPushDependencies } from './application/customer-push-flow';
+import { CUSTOMER_PUSH_DEVICE_REPOSITORY } from './application/ports/customer-push-devices';
 import type { PushDeviceDependencies } from './application/push-device-flow';
 import type { OrderMailDependencies } from './application/order-mail-flow';
 import type { NotificationsDependencies } from './application/notifications-dependencies';
@@ -59,6 +67,11 @@ import { PurgeExpiredPushDevices } from './application/use-cases/purge-expired-p
 import { RaisePushDeliveryAlert } from './application/use-cases/raise-push-delivery-alert.use-case';
 import { ViewPushDelivery } from './application/use-cases/view-push-delivery.use-case';
 import { DropPushDevicesWithoutAccess } from './application/use-cases/drop-push-devices-without-access.use-case';
+import { ConfirmCustomerPushDevice } from './application/use-cases/confirm-customer-push-device.use-case';
+import { ListOwnCustomerPushDevices } from './application/use-cases/list-own-customer-push-devices.use-case';
+import { StopOwnCustomerPush } from './application/use-cases/stop-own-customer-push.use-case';
+import { TurnOffCustomerPushDevice } from './application/use-cases/turn-off-customer-push-device.use-case';
+import { TurnOnCustomerPushDevice } from './application/use-cases/turn-on-customer-push-device.use-case';
 import { ListOwnPushDevices } from './application/use-cases/list-own-push-devices.use-case';
 import { SendOrderPush } from './application/use-cases/send-order-push.use-case';
 import { TurnOffPushDevice } from './application/use-cases/turn-off-push-device.use-case';
@@ -128,6 +141,7 @@ import {
 import { REVIEW_REQUEST_REPOSITORY } from './application/ports/review-request.repository';
 import { REVIEWS_FACADE, ReviewsModule } from '../reviews';
 import { AdminPushDeliveryController } from './presentation/admin-push-delivery.controller';
+import { CustomerPushController } from './presentation/customer-push.controller';
 import { SellerPushController } from './presentation/seller-push.controller';
 import {
   orderPushSubscriptions,
@@ -215,7 +229,10 @@ const MARKETING_PORTS: readonly [keyof MarketingDependencies, InjectionToken][] 
   ['sender', MAIL_SENDER_IDENTITY],
 ];
 
-/** The marketing use cases (unsubscribe link) share one dependency object. */
+/** Marks that notifications registered itself as the sender of marketing's campaign mail. */
+const CAMPAIGN_MAIL_REGISTRATION = Symbol('NOTIFICATIONS_CAMPAIGN_MAIL_REGISTRATION');
+
+/** The use cases of marketing mail share one dependency object. */
 function marketingProvider<U>(
   type: new (gate: UseCaseGate, deps: MarketingDependencies) => U,
 ): FactoryProvider<U> {
@@ -346,6 +363,7 @@ function inAppNoticeProvider<U>(
 const PUSH_DEVICE_PORTS: readonly [keyof PushDeviceDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['devices', PUSH_DEVICE_REPOSITORY],
+  ['customerDevices', CUSTOMER_PUSH_DEVICE_REPOSITORY],
   ['delivery', PUSH_DELIVERY_REPOSITORY],
   ['notices', IN_APP_NOTICE_REPOSITORY],
   ['sealer', PUSH_SUBSCRIPTION_SEALER],
@@ -370,6 +388,34 @@ function pushDeviceProvider<U>(
         Object.fromEntries(
           PUSH_DEVICE_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PushDeviceDependencies,
+      ),
+  };
+}
+
+const CUSTOMER_PUSH_PORTS: readonly [keyof CustomerPushDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['customerDevices', CUSTOMER_PUSH_DEVICE_REPOSITORY],
+  ['sealer', PUSH_SUBSCRIPTION_SEALER],
+  ['transport', PUSH_TRANSPORT],
+  ['legal', LEGAL_FACADE],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** The customer's marketing notifications (marketing plan PR 5.5) share one dependency object. */
+function customerPushProvider<U>(
+  type: new (gate: UseCaseGate, deps: CustomerPushDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...CUSTOMER_PUSH_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          CUSTOMER_PUSH_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as CustomerPushDependencies,
       ),
   };
 }
@@ -437,6 +483,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * Panel sound phase 2: the sellers' phone notifications (Web Push) for a new order and a near
  * deadline, per device and only while the member may see orders; the admins are alerted when a push
  * service refuses our key or does not answer.
+ * Marketing plan PR 5.5: the devices a customer turned marketing notifications on for.
  */
 @Module({
   imports: [
@@ -444,6 +491,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     CatalogModule,
     IdentityModule,
     LegalModule,
+    MarketingModule,
     CartModule,
     SellersModule,
     SettingsModule,
@@ -456,6 +504,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     PublicSupportContactController,
     SellerNoticesController,
     SellerPushController,
+    CustomerPushController,
     AdminPushDeliveryController,
     SupportMessageController,
     UnsubscribeController,
@@ -491,6 +540,30 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     orderMailProvider(SendSellerOrderDisputedMail),
     marketingProvider(ViewUnsubscribeLink),
     marketingProvider(UnsubscribeMarketingEmail),
+    marketingProvider(ViewCampaignMailReadiness),
+    marketingProvider(ViewCampaignMailReadinessSystem),
+    marketingProvider(SendCampaignMailSample),
+    marketingProvider(SendCampaignMail),
+    {
+      provide: CAMPAIGN_MAIL_REGISTRATION,
+      inject: [
+        CAMPAIGN_MAIL_REGISTRY,
+        ViewCampaignMailReadiness,
+        ViewCampaignMailReadinessSystem,
+        SendCampaignMailSample,
+        SendCampaignMail,
+      ],
+      useFactory: (
+        registry: CampaignMailRegistry,
+        view: ViewCampaignMailReadiness,
+        viewSystem: ViewCampaignMailReadinessSystem,
+        sample: SendCampaignMailSample,
+        send: SendCampaignMail,
+      ) => {
+        registry.register(new NotificationsCampaignMailSender(view, viewSystem, sample, send));
+        return true;
+      },
+    },
     cartReminderProvider,
     {
       provide: PurgeMarketingMailSlots,
@@ -532,6 +605,17 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       ViewPushDelivery,
     ].map((type) =>
       pushDeviceProvider(type as new (gate: UseCaseGate, deps: PushDeviceDependencies) => unknown),
+    ),
+    ...[
+      ListOwnCustomerPushDevices,
+      TurnOnCustomerPushDevice,
+      ConfirmCustomerPushDevice,
+      TurnOffCustomerPushDevice,
+      StopOwnCustomerPush,
+    ].map((type) =>
+      customerPushProvider(
+        type as new (gate: UseCaseGate, deps: CustomerPushDependencies) => unknown,
+      ),
     ),
     registerSubscriptionsFrom('notifications', [SendOrderPush], (push: SendOrderPush) =>
       orderPushSubscriptions(push),

@@ -19,7 +19,9 @@ import { InMemoryMarketingConsents } from './testing/in-memory-marketing-consent
 import { RecordingLegalOutbox } from './testing/recording-legal-outbox';
 import { MarketingEmailConsentOf } from './use-cases/marketing-email-consent-of.use-case';
 import { SetEmailPreferences } from './use-cases/set-email-preferences.use-case';
+import { SetPushConsent } from './use-cases/set-push-consent.use-case';
 import { ViewEmailPreferences } from './use-cases/view-email-preferences.use-case';
+import { ViewPushConsent } from './use-cases/view-push-consent.use-case';
 import { WithdrawMarketingEmailByLink } from './use-cases/withdraw-marketing-email-by-link.use-case';
 
 // Marketing email consent in memory on both Market fixtures: express opt-in (nothing until the
@@ -65,6 +67,8 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     set: SetEmailPreferences;
     consentOf: MarketingEmailConsentOf;
     withdraw: WithdrawMarketingEmailByLink;
+    viewPush: ViewPushConsent;
+    setPush: SetPushConsent;
   };
 
   beforeEach(() => {
@@ -86,6 +90,8 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
       set: new SetEmailPreferences(gate, deps),
       consentOf: new MarketingEmailConsentOf(gate, deps),
       withdraw: new WithdrawMarketingEmailByLink(gate, deps),
+      viewPush: new ViewPushConsent(gate, deps),
+      setPush: new SetPushConsent(gate, deps),
     };
   });
 
@@ -237,6 +243,9 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     const facade = new LegalFacadeImplementation({
       marketingEmailConsentOf: uc.consentOf,
       withdrawMarketingEmailByLink: uc.withdraw,
+      readMarketingEmailAudience: undefined as never,
+      viewPushConsent: uc.viewPush,
+      setPushConsent: uc.setPush,
     });
     await uc.set.execute(alice, { marketing: true });
     expect(await facade.marketingEmailConsentOf(system, ALICE, 'offers')).toEqual({
@@ -249,6 +258,68 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     expect(await facade.withdrawMarketingEmailByLink(anonymous, ALICE)).toEqual({
       ok: true,
       value: { withdrawn: true },
+    });
+    const phone = { granted: true, wording: 'phone-1' } as const;
+    expect(await facade.setOwnPushConsent(bob, phone)).toMatchObject({ ok: true });
+    expect(await facade.ownPushConsent(bob)).toEqual({ ok: true, value: { granted: true } });
+    expect(await facade.ownPushConsent(alice)).toEqual({ ok: true, value: { granted: false } });
+  });
+
+  describe('notifications on a phone or computer', () => {
+    const agree = { granted: true, wording: 'phone-1' } as const;
+    const mayMail = async () => {
+      const answer = await uc.consentOf.execute(system, { accountId: ALICE, kind: 'offers' });
+      return answer.ok && answer.value.granted;
+    };
+
+    it('is a consent of its own: neither channel gives or takes back the other', async () => {
+      await uc.setPush.execute(alice, agree);
+      expect(await mayMail()).toBe(false);
+      await uc.set.execute(alice, { marketing: true });
+      await uc.setPush.execute(alice, { granted: false });
+      expect(await mayMail()).toBe(true);
+      await uc.setPush.execute(alice, agree);
+      await uc.withdraw.execute(anonymous, { accountId: ALICE });
+      expect(await uc.viewPush.execute(alice, {})).toEqual({ ok: true, value: { granted: true } });
+      expect(await mayMail()).toBe(false);
+    });
+
+    it('keeps the words agreed to, and records only real changes', async () => {
+      await uc.setPush.execute(alice, { granted: false });
+      await uc.setPush.execute(alice, agree);
+      await uc.setPush.execute(alice, agree);
+      const changes = store.changes;
+      expect(changes).toHaveLength(1);
+      expect(changes[0]).toMatchObject({
+        channel: 'push',
+        granted: true,
+        source: 'account',
+        kinds: ['offers', 'news'],
+        wording: 'phone-1',
+      });
+      expect(outbox.events).toHaveLength(1);
+      expect(outbox.events[0]).toMatchObject({ payload: { accountId: ALICE, channel: 'push' } });
+      await uc.setPush.execute(alice, { granted: false });
+      expect(store.changes).toHaveLength(2);
+    });
+
+    it.each([undefined, null, '', 'kinds-1', 'phone-2', ['phone-1']])(
+      'refuses to agree to the words %j',
+      async (wording) => {
+        expect(await uc.setPush.execute(alice, { granted: true, wording })).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'wording', code: 'one-of' }] },
+        });
+        expect(store.changes).toHaveLength(0);
+      },
+    );
+
+    it('serves the customer only', async () => {
+      for (const context of [system, anonymous, as('seller', ALICE), as('admin', ALICE)]) {
+        expect(await uc.viewPush.execute(context, {})).toMatchObject({ ok: false });
+        expect(await uc.setPush.execute(context, agree)).toMatchObject({ ok: false });
+      }
+      expect(store.changes).toHaveLength(0);
     });
   });
 

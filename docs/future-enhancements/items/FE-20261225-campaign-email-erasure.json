@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-email-erasure",
+  "area": "admin",
+  "title": "Delete a closed account's campaign email rows at once",
+  "desc": "A row holds an account id and what became of one email, no address. It leaves 90 days after the email ended. Deleting it with the account needs a hook from identity's erasure to marketing.",
+  "src": "docs/modules/marketing/campaign-emails.md (marketing plan PR 5.3)",
+  "date": "2026-12-25",
+  "trig": "with the next change of account erasure",
+  "prio": "پایین",
+  "status": "موکول"
+}

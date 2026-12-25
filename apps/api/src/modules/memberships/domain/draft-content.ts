@@ -33,7 +33,8 @@ import {
 export const MAX_CONDITIONS = 10;
 export const MAX_BENEFITS = 20;
 export const MAX_OFFERS = 10;
-export const MAX_LANGUAGES = 10;
+/** Room for every language of the supported-language registry; draft-content.spec checks it. */
+export const MAX_LANGUAGES = 20;
 export const NAME_MAX = 60;
 export const DESCRIPTION_MAX = 500;
 

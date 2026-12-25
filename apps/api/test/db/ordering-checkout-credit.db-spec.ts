@@ -1,11 +1,22 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id, PendingEvent } from '@mondapac/shared-kernel';
+import type { MarketContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import type { CommissionPayoutsDependencies } from '../../src/modules/commission-payouts/application/commission-payouts-dependencies';
+import { CommissionRates } from '../../src/modules/commission-payouts/application/use-cases/commission-rates.use-case';
+import { GrantCommissionRewards } from '../../src/modules/commission-payouts/application/use-cases/grant-commission-rewards.use-case';
+import { HoldCommissionRewards } from '../../src/modules/commission-payouts/application/use-cases/hold-commission-rewards.use-case';
+import { RecordSellerOrderPaid } from '../../src/modules/commission-payouts/application/use-cases/record-seller-order-paid.use-case';
+import { SettleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/settle-reward-holds.use-case';
+import { StaleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/stale-reward-holds.use-case';
+import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
+import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
+import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
+import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
 import { CheckoutSummaryOf } from '../../src/modules/ordering/application/use-cases/checkout-summary.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
@@ -42,6 +53,7 @@ import {
   FakeAttemptLimits,
   FakeCart,
   FakeCommission,
+  FakeCommissionRewards,
   FakeCreditGuard,
   FakeCustomers,
   FakeGateway,
@@ -147,7 +159,11 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
 
   /** A buyer with this much credit and a cart of two sellers for 40.00 (or 4,000 yen). */
   const TOTAL = 4000n;
-  const buyerWith = async (credit: bigint, fromRefund = 0n) => {
+  const buyerWith = async (
+    credit: bigint,
+    fromRefund = 0n,
+    real: Partial<OrderingDependencies> = {},
+  ) => {
     const accountId = ids.next<'Account'>();
     for (const [source, minor] of [
       ['promo', credit],
@@ -217,6 +233,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       inventory,
       shipping,
       commission: new FakeCommission(),
+      commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
@@ -238,15 +255,16 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       storeSchedules: new FakeStoreSchedules(),
       references: { next: testReference },
       attempts: new FakeAttemptLimits(),
+      ...real,
     };
     const context = as('customer', accountId);
     return {
       deps,
+      sellers,
       gateway,
       inventory,
       events,
       guard,
-      sellers,
       cart,
       policy,
       /** What is left of the buyer's promo credit and of their credit from refunds. */
@@ -341,6 +359,57 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     expect(await buyer.confirm(paid.value.orderId, TOTAL - 1001n)).toEqual(ok('confirmed'));
     expect(await buyer.balance()).toEqual([0n, 0n]);
     expect((await buyer.stored())[0]!.status).toBe('confirmed');
+  });
+
+  it('holds a shop’s commission reward as commission-payouts keeps it, down to the ledger', async () => {
+    const ledger = new PrismaLedgerRepository(db.service);
+    const policy = new ConfigCommissionPolicy(markets);
+    const cp = {
+      unitOfWork: db.unitOfWork,
+      rates: new PrismaSellerRateRepository(db.service),
+      ledger,
+      rewards: new PrismaCommissionRewardRepository(db.service),
+      policy: {
+        settings: (at: MarketContext) => ({ ...policy.settings(at)!, rewardsAllowed: true }),
+      },
+      audit: { record: () => Promise.resolve() },
+      outbox: { append: () => Promise.resolve() },
+      ids,
+      clock,
+    } as unknown as CommissionPayoutsDependencies;
+    const commission = new FakeCommission();
+    commission.commissionRates = (c, sellerIds) =>
+      new CommissionRates(gate, cp).execute(c, { sellerIds });
+    commission.recordSellerOrderPaid = (c, paid) =>
+      new RecordSellerOrderPaid(gate, cp).execute(c, paid);
+    const buyer = await buyerWith(1n, 0n, {
+      commission,
+      commissionRewards: {
+        holdCommissionRewards: (c, r) => new HoldCommissionRewards(gate, cp).execute(c, r),
+        staleRewardHolds: (c, q) => new StaleRewardHolds(gate, cp).execute(c, q),
+        settleRewardHolds: (c, r) => new SettleRewardHolds(gate, cp).execute(c, r),
+      },
+    });
+    const [sellerId] = buyer.sellers;
+    const given = await new GrantCommissionRewards(gate, cp).execute(system, {
+      source: { kind: 'SELLER_REFERRAL', id: ids.next() },
+      grants: [{ part: 'SHOP_AMOUNT', sellerId, amountMinor: 70n, months: 1 }],
+    });
+    expect(given).toEqual(ok('granted'));
+
+    const paid = await buyer.payByCardAlone();
+    if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+    expect(await buyer.confirm(paid.value.orderId, TOTAL)).toEqual(ok('confirmed'));
+    await new RecordLedger(gate, buyer.deps).execute(system, {});
+    const { rows } = await sql.query<{ seller_id: string; full: string; reward: string | null }>(
+      `SELECT seller_id, (amount + COALESCE(reward_amount, 0))::text AS full, reward_amount::text AS reward
+         FROM commission_payouts.ledger_entries WHERE order_id = $1 AND kind = 'commission'`,
+      [paid.value.orderId],
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.seller_id === sellerId)!.reward).toBe('70');
+    expect(rows.find((row) => row.seller_id !== sellerId)!.reward).toBeNull();
+    expect(rows.every((row) => BigInt(row.full) > 70n)).toBe(true);
   });
 
   it('counts the credit of the orders of a day, without cancelled and foreign ones', async () => {

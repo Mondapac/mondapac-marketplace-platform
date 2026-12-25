@@ -28,7 +28,7 @@ export interface RedemptionSweep {
 
 /**
  * `ordering.settle-stale-redemptions` (package T2): the safety net under the payment events and
- * promotions' event subscriptions. Two passes, each idempotent, so two runs at once are safe:
+ * promotions' event subscriptions. Three passes, each idempotent, so two runs at once are safe:
  *
  * 1. Ordering's own orders still waiting for payment, with no money moved, whose payment window
  *    ended more than {@link SWEEP_GRACE} ago are cancelled as `expired` (stock released,
@@ -41,6 +41,9 @@ export interface RedemptionSweep {
  *    redemptions written before the payment window plus the grace; ordering reads each: a
  *    confirmed order confirms them, a cancelled or unknown order releases them. One still
  *    waiting is counted and passed over, so it never blocks the orders after it.
+ * 3. The same for the commission rewards commission-payouts still holds (marketing 3.6): a
+ *    cancelled or unknown order gives them back; for a confirmed one only a hold that came too
+ *    late for the ledger is given back.
  *
  * The sweep lives in ordering, not promotions, because ordering already depends on promotions:
  * promotions cannot read ordering without a module cycle.
@@ -67,10 +70,49 @@ export async function settleStaleRedemptions(
   const before = now
     .subtract({ milliseconds: deps.policy.paymentWindowMs() })
     .subtract(SWEEP_GRACE);
+  await settleStale(deps, context, counts, {
+    page: (query) => deps.promotions.staleRedemptions(context, { ...query, before }),
+    settle: async (orderId, paid) => {
+      const settled = await deps.promotions.settleRedemptions(context, {
+        orderId,
+        outcome: paid ? 'paid' : 'cancelled',
+      });
+      return settled.ok ? settled.value.outcome : 'failed';
+    },
+  });
+  await settleStale(deps, context, counts, {
+    page: (query) => deps.commissionRewards.staleRewardHolds(context, { ...query, before }),
+    settle: async (orderId, paid) => {
+      const settled = await deps.commissionRewards.settleRewardHolds(context, {
+        orderId,
+        outcome: paid ? 'confirmed' : 'cancelled',
+      });
+      return settled.ok ? settled.value : 'failed';
+    },
+  });
+  return ok(counts);
+}
+
+/** What another module still holds for orders, and how it is told what became of one. */
+interface StaleHolds {
+  readonly page: (query: {
+    readonly limit: number;
+    readonly after?: Id<'Order'>;
+  }) => Promise<Result<readonly Id<'Order'>[], unknown>>;
+  /** `confirmed` and `released` are counted, `failed` is tried again next run, the rest is nothing. */
+  readonly settle: (orderId: Id<'Order'>, paid: boolean) => Promise<string>;
+}
+
+/** Page by page in order id order: each order's own state decides, one still waiting is passed over. */
+async function settleStale(
+  deps: OrderingDependencies,
+  context: CallContext,
+  counts: { confirmed: number; released: number; waiting: number; failed: number },
+  holds: StaleHolds,
+): Promise<void> {
   let after: Id<'Order'> | undefined;
   for (let page = 0; page < SWEEP_PAGES; page += 1) {
-    const stale = await deps.promotions.staleRedemptions(context, {
-      before,
+    const stale = await holds.page({
       limit: SWEEP_BATCH,
       ...(after === undefined ? {} : { after }),
     });
@@ -88,16 +130,14 @@ export async function settleStaleRedemptions(
         counts.waiting += 1;
         continue;
       }
-      const outcome = order?.status === 'confirmed' ? 'paid' : 'cancelled';
-      const settled = await deps.promotions.settleRedemptions(context, { orderId, outcome });
-      if (!settled.ok) counts.failed += 1;
-      else if (settled.value.outcome === 'confirmed') counts.confirmed += 1;
-      else if (settled.value.outcome === 'released') counts.released += 1;
+      const outcome = await holds.settle(orderId, order?.status === 'confirmed');
+      if (outcome === 'failed' || outcome === 'confirmed' || outcome === 'released') {
+        counts[outcome] += 1;
+      }
     }
     if (stale.value.length < SWEEP_BATCH) break;
     after = stale.value[stale.value.length - 1];
   }
-  return ok(counts);
 }
 
 /** A read in its own read-only unit; undefined when it could not be read. */

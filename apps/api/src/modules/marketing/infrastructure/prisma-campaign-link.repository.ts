@@ -404,7 +404,7 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
  * A delete of a row nobody used. An opening or an order stored after the statement looked makes the
  * foreign key (23503) refuse it; that aborts the unit, which the caller ends with an `err`.
  */
-async function removedUnused(
+export async function removedUnused(
   remove: () => Promise<{ readonly count: number }>,
 ): Promise<'removed' | 'in-use' | 'none'> {
   try {
