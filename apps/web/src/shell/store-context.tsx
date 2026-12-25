@@ -49,6 +49,7 @@ import { withAnswer } from '../cart/discount-code.ts';
 import { clearInvite } from '../invite/invite-cookie.ts';
 import { TEXT_SIZE_COOKIE, savePreference } from '../preferences/preferences.ts';
 import { applyPalette } from '../preferences/appearance-client.tsx';
+import { confirmHere, forgetAtSignOut } from '../push/this-device.ts';
 import { checkReachable, reachable } from './connection.ts';
 import { coversPage, type OpenLayers } from './open-layers.ts';
 
@@ -689,10 +690,27 @@ export function StoreProvider({
     setDiscount(null);
     setCustomer(null);
   }, [live, readCart]);
+  // Each time the site opens signed in, a browser with notifications on tells the API so; without a
+  // subscription this asks nothing. Not answered, it asks again when the buyer comes back to the
+  // tab: until then the subscription may still be of another customer of this browser.
+  useEffect(() => {
+    if (!live || signedInAs === null) return;
+    let answered = false;
+    const tell = () => {
+      if (answered || document.visibilityState !== 'visible') return;
+      void confirmHere().then(({ kind }) => {
+        answered = kind !== 'unanswered';
+      });
+    };
+    tell();
+    document.addEventListener('visibilitychange', tell);
+    return () => document.removeEventListener('visibilitychange', tell);
+  }, [live, signedInAs]);
   const signOut = useCallback(async (): Promise<boolean> => {
     if (live) {
       const result = await api.signOut();
       if (result.kind !== 'ok' && result.kind !== 'signed-out') return false;
+      await forgetAtSignOut();
     }
     clearSignedIn();
     return true;

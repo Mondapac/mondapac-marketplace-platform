@@ -75,14 +75,16 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Key sync is a release step: the `sync-translation-keys` job (system actor) takes an advisory lock
   (named statement), runs only for a release newer than the one stored, inserts new keys, marks changed
   English (translations become `changed`), revives returned keys and marks gone keys `obsolete`. Nothing is deleted.
+  It works in batches; see "Ready for 37,000 texts" below.
 - Tables (`languages` schema): `translation_keys`, `translation_release`, `translations` (one row per
   Market, language and key; no row = Missing), insert-only `translation_revisions`, `catalogue_versions`.
 - Statuses: `draft`, `reviewed`, `needs-approval`, `changed`, `obsolete`; only `reviewed` reaches buyers.
 - Saving checks the ICU message against the English (same placeholders and types, same select branches,
   every plural form of the language, exactly the English rich tags, no other HTML, no control or bidi
-  characters U+202A–202E and U+2066–2069). A claim word (`hasClaimWord`, fails closed) in the English or
-  the text, or a key under `legal.`, makes the row sensitive: it waits as `needs-approval` until someone
-  other than its author approves it (a CHECK also keeps approver different from author).
+  characters U+202A–202E and U+2066–2069). A claim word in the English (`hasClaimWord`) or in the text
+  (`hasClaimWordIn` with its language, `claim-words.md`; both fail closed), or a key under `legal.`,
+  makes the row sensitive: it waits as `needs-approval` until someone other than its author approves it
+  (a CHECK also keeps approver different from author).
 - `expectedVersion` is the version the user saw; 0 means nothing is saved yet (first save races end as `translations.conflict`).
 - Catalogue API: `GET languages/catalogue/version` and `GET languages/catalogue` (anonymous, published
   languages only, Reviewed texts). A save marks the language `pending`; changes inside a 5 second window
@@ -98,7 +100,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `GET languages/admin/translation-list/languages`, not from the language keys' route). The chosen language
   is in the address (`?language=`) and in the `translations-language` cookie.
 - API (`AdminTranslationListController`, path `languages/admin/translation-list`, `language` is a query
-  key): the list on the platform list contract (`view`, `q`, `area`, `status`, `claim=yes`,
+  key): the list on the platform list contract (`view`, `q`, `area`, `kind`, `status`, `claim=yes`,
   `placeholders=yes`, `sort` area|uses|updated|english, `direction`, `paging`, `page`, `pageSize` ≤ 100),
   `/counts` (views for the filters on show), `/languages` and `/export` (CSV or XLSX; the chosen row ids
   or the list's query; at most 10,000 rows).
@@ -115,13 +117,14 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   Shift+Enter is a new line, blur saves; the field takes the language's direction; the API's checks
   (placeholders, plural forms, tags, claim words) answer under the field. Bulk action: Approve (a second
   person, one confirmation), Export.
-- Grouping and paging run in memory per request (about 1,800 keys per language);
-  FE-20261206-language-list-sql-pagination keeps the SQL move.
+- The filter Where (`kind`) is the place a text is shown: `site`, `email` or `page`.
+- Grouping, counts, order and paging run in the database; see "Ready for 37,000 texts" below.
 - Not in phase 7 (registered in docs/future-enhancements): Glossary, Translate separately, Show on site,
   History, Edit in drawer, Clear translation, filters Longer than space / Edited by / date. The header ⋯
   menu (Export XLSX translator file, Import) comes with phase 6.
 
 ## Storefront reads the Market's languages (build phase 8, part 1)
+
 - `apps/web/src/i18n/catalogue-source.ts`: the published list (`GET languages/catalogue`) and a language's
   catalogue version are each reused at most 5 s (a failure 2 s); the body is read only when the version moves
   and is kept by (Market, language, version), 8 bodies per process. Any failure shows English.
@@ -129,13 +132,16 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   are dropped). `proxy.ts` sets `Cache-Control: private, no-store` on documents once a second language is published.
 - Needs the API routes of PR 1697; without them the site stays English. Staff preview (Draft languages) is the
   next PR.
+
 ## Public catalogue hardening (before build phase 8)
+
 - `GET languages/catalogue` (new): the default language first, then the Published ones; never cached.
 - `GET languages/catalogue/:language` and `/:language/version` carry the strong ETag `"<language>.<version>"`,
   `Cache-Control: no-cache` and `Vary: X-Market-Id`; `If-None-Match` of the current version answers 304, and
   the body route decides that from the cheap version read, without loading the texts.
 - Own rate-limit class `public-catalogue` (Market `requestLimits.publicCataloguePerMinute`, AU 120, Redis
   store; migration 20261206030000 widens the counter key CHECK).
+
 ## Translator XLSX file (language module build phase 6)
 
 - Export: `GET languages/admin/translations/export?language=fa` (needs `languages.translation.edit`) answers an
@@ -147,7 +153,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Notes column: `translatorNote()` in `packages/translation-kit` (from the full ICU parse: real placeholders,
   plural forms, select words, tags; never words inside a branch).
 - Import: `POST languages/admin/translations/import` with JSON `{language, data (base64 XLSX, at most 10 MiB),
-  asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cookie and the CSRF header
+asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cookie and the CSRF header
   (`isTranslationImportUploadRequest`). The file is read by the shared hardened reader `platform/xlsx-import`
   (zip-bomb and container checks, no macro, no formula, isolated worker, one parse at a time, 5,000 rows) and
   only the sheet named after the language (`ParseOptions.sheet`; `file.sheet-not-found` otherwise). Required
@@ -172,6 +178,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   (FE-20261206-language-translation-export-csv).
 
 ## Staff preview of a language (build phase 8, part 2)
+
 - Permission: `languages.language.view` (design 6.5: "preview" is in the view key), checked when the preview
   starts and again on every read of it. Refused in an acting-as session.
 - `POST languages/admin/preview {language}` (admin, CSRF): an added Draft or Published language, never the
@@ -219,8 +226,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   (certification), counted by `FixedListCoverageSource`s (platform/languages/fixed-list-coverage.ts)
   that `LanguagesGateBindingModule` binds at start. A list with no source, or a count that fails,
   makes the check not done (fail closed). Counts only; the gate's use case checks access.
-- Claim words: the registry flag `claimWordsCovered` (the shared `hasClaimWord` reads the
-  language's script and spellings): en, fa and ar are covered.
+- Claim words: the registry flag `claimWordsCovered` (the shared check reads the language's script
+  and spellings, and a native reader confirmed it): en, fa and ar are covered.
 - Legal pages: `terms`, `privacy`, `cookies`; their texts are the keys `legal.<page>.*`. The page's
   English fingerprint is the fingerprint of all its active keys. A lawyer sign-off
   (`languages.legal_sign_offs`, insert-only; newest per page counts) holds the lawyer's name, the
@@ -298,7 +305,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   fingerprint, ICU and claim checks and gets the module's review state. A language that already has texts,
   or is not a Draft, is left alone. Nothing publishes a language: buyers see no change.
 - Texts: `scripts/ops-data/translations/draft-fa-ar.json` (the 5 Dec workbook, rows `[key, fingerprint,
-  text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
+text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
   `second-approval` (the translator marked a claim the claim check does not find: 1 Arabic row) and
   `reworded` (2 per language, see below). The 14 identity-mail rows whose English changed only from
   "MondaPac" to "Mondapac" carry the new fingerprint (their text already said Mondapac).
@@ -312,7 +319,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   panel has no button and the BFF does not relay the routes yet): FE-20261206-language-translations-file-menu.
 - Showcase texts (showcases phase 2, 22 Dec 2026): page keys also take the prefix
   `showcase.<lowercase uuid>.`; storefront syncs them through `syncPageTexts`. `pageTextsOf(context,
-  language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
+language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
   Reviewed texts of several showcases in one query; a fault answers `null`.
 - Popup texts (popup upgrade PR 4.3, 24 Dec 2026): page keys `page.p-<popup id>.<part>`, synced by
   storefront through `syncPageTexts`. `reviewedPageKeys(context, keys)` (at most 3,000 keys,
@@ -325,8 +332,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `node scripts/generate-language-registry.mjs`, and commit both files. `pnpm boundaries` fails while
   they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
 - `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
-  It becomes `true` per language together with its claim words, after a native reader's check, and
-  only in a change that judges every stored row of that language again: claim words are looked at
+  Their claim words are in the check (`claim-words.md`); the flag becomes `true` per language after
+  a native reader's check of that list, and only in a change that judges every stored row of that language again: claim words are looked at
   when a row is saved, so rows saved before stay `reviewed` although they hold one.
 - `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
   (Chinese, Japanese, Korean). The files arrive with the panel and site work.
@@ -350,3 +357,56 @@ A guest can choose a language only in the store header's picker, which an admin 
 Storefront > Appearance and fills from the published languages. Turning a language off here needs no step
 there: the picker and the guest's cookie follow the published list. See
 `docs/modules/storefront/appearance.md`, "Store header".
+
+## Ready for 37,000 texts (translation plan 0.3)
+
+- **The list reads one statement.** `languages.translation-groups` (raw read port, ADR-0030) joins the
+  keys with one language's translations, groups, filters, counts every view and returns one page.
+  `languages.translation-rows` does the same per key for `GET languages/admin/translations` and
+  `.../to-approve`. Coverage and the areas are Prisma `groupBy` reads. No list request loads a
+  whole language. The publish gate and the translator's file still do; plan 1.2 and 0.6 change those files.
+- **The rules exist twice on purpose.** `application/testing/translation-list-reference.ts` holds them in
+  TypeScript for the in-memory store, and `test/db/languages-translation-list.db-suite.ts` compares the SQL
+  with it on random rows of both Markets. Change both sides together.
+- **Two facts are stored on a key**, because only code can work them out: `area` (`areaOf`) and
+  `claim_word` (`hasClaimWord`, or a legal page's key). `keyFacts` answers them, every sync writes them,
+  and the job repairs them when the code's answer moved, in every worker start and daily run. NULL means not
+  worked out yet: the claim filter then keeps the key, the area filter does not. The list shows the area
+  that the code answers now, so a changed `areaOf` needs only the next sync to filter by it.
+- **A new kind of key** needs all of these: `KEY_KINDS` (`domain/translation.ts`; the API's enums follow
+  it), the CHECK of `translation_keys.kind`, `TRANSLATION_KINDS` and `translations.list.filter.kind` in
+  the admin, and the shape of `kind` in the admin relay (`apps/admin/src/server/bff.ts`, three routes).
+  Decide also: `CATALOGUE_KINDS` lists the kinds the public catalogue and the preview serve, so a new
+  one stays private until it is added there; `coverage` counts every kind, but the publish gate
+  (`evaluateGate`) counts only `site` and `email`, so a new kind needs its own check there or a language
+  can be published without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
+  `packages/translation-kit/src/manifest.ts`, and one that does not must be left out of `planKeySync`,
+  as `page` is, or the next release turns it obsolete, and needs a sync of its own (`planPageSync` handles
+  only `page`);
+  and the relay's shape of `area` takes no capital letter, which some panel areas have.
+- **A save holds its key** (`holdKey`): it locks the key's row and checks that the English is still the one
+  the text was judged against. A sync waits for it, and a save that comes after a sync answers
+  `translations.conflict`, so no text stays Reviewed for English that is gone.
+- **The key sync works in batches** of 500 keys, one unit each, under the Market's lock. Each batch
+  reads its keys again and plans them again, so a run that stopped is finished by the next one and
+  nothing is done twice. `translation_release.syncing_release` names the release under way: a worker of
+  an older release that finds a newer one there stops. The release is recorded in the last unit; until
+  then the row says release 0 with hash `000000000000` when the Market never had one. While a sync runs
+  (seconds), some keys are of the new release and some of the old one; texts whose English changed
+  show English as soon as their batch is in.
+- **Two workers of one release share the work.** The first to end reports `synced` with the keys it
+  wrote itself, so the log's counts can be below the release's; the other reports `up-to-date`.
+- **Measured** (PostgreSQL 16, 4 cores, 37,000 keys, 12 languages, about 400,000 translations): one page
+  with its counts 0.11 to 0.17 s, an export of 10,000 rows 0.33 s, the areas 0.03 s, coverage of all
+  languages 0.09 s. First sync of all keys 15 s, longest unit 0.4 s; 500 changed texts 5 s, longest
+  unit 1.0 s; 6,400 changed texts 15 s; the daily run with nothing to do 4 s, nearly all of it the claim
+  check, in steps of a tenth of a second. No new index: a page reads all keys of one language by design.
+- **Deploy**: migration `20261225178065`, then API and worker, then the job runs at the worker's start and
+  fills `claim_word`. Until it has run, the claim filter keeps every row. An old node that syncs a page
+  leaves a new key without facts, and a changed text with its old `claim_word`: the claim filter may then
+  miss that key until the next worker start or daily run (saving and approving check the words
+  again, so nothing unsafe is published). An old worker does not know `syncing_release`. So when the
+  last old node is gone, restart one worker and check that `translation_release.release` is the release that runs.
+- **Rollback**: old code runs on the new columns; run `down.sql` only after every node is old. If a release
+  is withdrawn while its sync is half done, the texts it already moved stay Changed (buyers read
+  English) and the release before cannot move them back: go forward with a newer release.

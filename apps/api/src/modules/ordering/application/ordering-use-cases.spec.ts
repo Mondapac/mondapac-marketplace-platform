@@ -2608,26 +2608,41 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     describe.each([
       ['Manual', true],
       ['Automatic', false],
-    ] as const)('a seller without hours, acceptance %s', (_name, enabled) => {
+    ] as const)('a seller without hours, acceptance %s (ADR-0069)', (_name, enabled) => {
       it.each([
-        ['in the open time', '2026-10-14T10:00:00Z'],
-        ['at the closing', '2026-10-14T18:00:00Z'],
-        ['in the night', '2026-10-14T02:00:00Z'],
-        ['on Saturday evening', '2026-10-17T20:00:00Z'],
-      ])('gets exactly the answers of today %s', async (_when, instant) => {
-        const now = new FixedClock(Temporal.Instant.from(instant));
-        deps = { ...deps, clock: now };
-        atWork(deps.sellerZones);
-        use(onMarketWeek(), onMarketWeek(), { enabled, storeHoursEnabled: false });
-        const today = await everyAnswer();
+        ['in the open time', '2026-10-14T10:00:00Z', true],
+        ['at the closing', '2026-10-14T18:00:00Z', false],
+        ['in the night', '2026-10-14T02:00:00Z', false],
+        ['on Saturday evening', '2026-10-17T20:00:00Z', false],
+      ])(
+        "gets the answers of a store whose own week is the Market's %s",
+        async (_when, at, open) => {
+          const now = new FixedClock(Temporal.Instant.from(at));
+          deps = { ...deps, clock: now };
+          const own = onMarketWeek({ weekOf: 'store', version: 1 });
+          use(own, own, { enabled });
+          const expected = await everyAnswer();
+          use(onMarketWeek(), onMarketWeek(), { enabled });
+          expect(await everyAnswer()).toEqual(expected);
+          const seller = (await options())[0]!;
+          expect(openMethods(seller).includes('instant')).toBe(open);
+          expect(seller.scheduledOpenTimes!.length).toBeGreaterThan(1);
+          expect(seller.collectFrom).not.toBeNull();
+        },
+      );
+
+      it('sells no window on the closed Sunday, or partly or whole after the closing', async () => {
         use(onMarketWeek(), onMarketWeek(), { enabled });
-        const next = await everyAnswer();
-        expect(next).toEqual(today);
-        expect(today.quotes.map((q) => q.news)).toEqual([
-          [null, null],
-          [null, null],
-        ]);
-        expect((deps.storeSchedules as FakeStoreSchedules).calls.length).toBeGreaterThan(0);
+        expect(await order(windowAt('2026-10-18T10:00:00Z', '2026-10-18T12:00:00Z'))).toEqual(
+          refusal(SELLER_A),
+        );
+        expect(await order(windowAt('2026-10-15T22:00:00Z', '2026-10-16T00:00:00Z'))).toEqual(
+          refusal(SELLER_A),
+        );
+        expect(await order(windowAt('2026-10-15T17:00:00Z', '2026-10-15T19:00:00Z'))).toEqual(
+          refusal(SELLER_A),
+        );
+        expect((await order(TOMORROW)).ok).toBe(true);
       });
     });
 

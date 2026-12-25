@@ -151,7 +151,11 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
       onClick={() => scrollRow(side === 'left' ? -1 : 1)}
       className={`absolute bottom-2 ${(side === 'left') !== fade.rtl ? 'start-0' : 'end-0'} z-10 inline-flex size-8 items-center justify-center rounded-full border border-line bg-surface text-fg-muted shadow-sm hover:bg-muted hover:text-fg`}
     >
-      <Icon name={side === 'left' ? 'chevron-left' : 'chevron-right'} className="size-4" />
+      <Icon
+        name={side === 'left' ? 'chevron-left' : 'chevron-right'}
+        className="size-4"
+        mirror={false}
+      />
     </button>
   );
   const arrows = (

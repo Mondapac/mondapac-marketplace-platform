@@ -6,14 +6,18 @@ import type {
   TranslationRowView,
 } from '../application/use-cases/list-translations.use-case';
 import type { LanguageCoverageView } from '../application/use-cases/view-translation-coverage.use-case';
-import { TRANSLATION_LIST_STATUSES, type TranslationListStatus } from '../domain/translation';
+import {
+  KEY_KINDS,
+  TRANSLATION_LIST_STATUSES,
+  type TranslationListStatus,
+} from '../domain/translation';
 
 const iso = (instant: Temporal.Instant | null): string | null =>
   instant === null ? null : instant.toString();
 
 export class TranslationRowBody {
   @ApiProperty({ example: 'header.cart' }) key!: string;
-  @ApiProperty({ enum: ['site', 'email', 'page'] }) kind!: string;
+  @ApiProperty({ enum: KEY_KINDS }) kind!: string;
   @ApiProperty({
     example: 'header',
     description: 'The first segment of the key; mail keys are `emails`',

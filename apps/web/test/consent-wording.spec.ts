@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import messages from '../messages/en.json';
 import { EMAIL_KINDS_WORDING } from '../src/account/customer-api.ts';
+import { PUSH_WORDING } from '../src/push/push-api.ts';
 
 // The words a buyer agrees to are part of the proof of consent: each recorded change names their
 // version (`CONSENT_WORDINGS` in apps/api/src/modules/legal/domain/marketing-consent.ts). When a
@@ -36,5 +37,15 @@ describe('the words of the marketing consent, by version', () => {
       'review-requests-body': 'An invitation to review what you bought.',
       none: 'Turn off all marketing emails',
     });
+  });
+
+  it('phone-1: the switch for notifications on this device', () => {
+    expect(PUSH_WORDING).toBe('phone-1');
+    const { title, offers, body } = settings.phone;
+    expect([title, offers, body]).toEqual([
+      'Notifications on this device',
+      'Offers and news',
+      'Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most two marketing messages a week, emails included, and none at night. Turn it off here at any time.',
+    ]);
   });
 });

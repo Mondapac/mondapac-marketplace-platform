@@ -1,3 +1,5 @@
+import { formatDateTime, relativeTimeFormat } from '../format/index.ts';
+
 /** Who made a change, as the API words it (`byKind` of the settings API's `lastChanged`). */
 export type ChangeByKind = 'member' | 'platform' | 'system';
 
@@ -24,7 +26,7 @@ export function relativeTime(iso: string, locale: string, now: Date = new Date()
   if (Number.isNaN(at.getTime())) return '';
   const seconds = Math.round((at.getTime() - now.getTime()) / 1000);
   const absolute = Math.abs(seconds);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const format = relativeTimeFormat(locale, { numeric: 'auto' });
   if (absolute < MINUTE) return format.format(0, 'second');
   if (absolute < HOUR) return format.format(Math.trunc(seconds / MINUTE), 'minute');
   if (absolute < DAY) return format.format(Math.trunc(seconds / HOUR), 'hour');
@@ -38,13 +40,7 @@ export function relativeTime(iso: string, locale: string, now: Date = new Date()
  * {@link relativeTime} as its hint. A bad value is an empty string.
  */
 export function absoluteTime(iso: string, locale: string, timeZone?: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  }).format(at);
+  return formatDateTime(iso, locale, timeZone);
 }
 
 /** The one string of the three ways to say who: a name, Mondapac staff, or nobody known. */

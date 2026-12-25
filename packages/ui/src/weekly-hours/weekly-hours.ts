@@ -1,3 +1,5 @@
+import { dateFormat, listFormat } from '../format/index.ts';
+
 // The hours and weekdays a discount runs in (marketing plan PR 2.2), for the forms and pages of both
 // panels: what the fields hold as typed, what is wrong with it, the body the API takes and the rule
 // in words. Plain functions, so a server component can call them.
@@ -84,11 +86,11 @@ export const weeklyHoursBody = (
 const inWeek = (day: number, minutes = 0) => new Date(Date.UTC(2024, 0, day, 0, minutes));
 
 export const weekdayName = (day: number, locale: string, style: 'long' | 'short'): string =>
-  new Intl.DateTimeFormat(locale, { weekday: style, timeZone: 'UTC' }).format(inWeek(day));
+  dateFormat(locale, { weekday: style, timeZone: 'UTC' }).format(inWeek(day));
 
 const clock = (text: string, locale: string): string => {
   const [hour = 0, minute = 0] = text.split(':').map(Number);
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'UTC',
@@ -100,7 +102,7 @@ export function weeklyHoursText(hours: WeeklyHours, locale: string): string {
   const days =
     hours.weekdays.length === ISO_WEEKDAYS.length
       ? 'Every day'
-      : new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+      : listFormat(locale, { type: 'conjunction' }).format(
           hours.weekdays.map((day) => weekdayName(day, locale, 'short')),
         );
   return `${days}, ${timesText(hours, locale)} (${hours.timeZone} time)`;
