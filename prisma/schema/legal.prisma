@@ -23,6 +23,7 @@ model LegalMarketingConsent {
   changedAt DateTime @map("changed_at") @db.Timestamptz(6)
   createdAt DateTime @map("created_at") @db.Timestamptz(6)
 
+  /// Partial (granted) over (market, channel, changed_at) in the migration: who agreed lately.
   @@unique([marketId, accountId, channel])
   @@map("marketing_consents")
   @@schema("legal")

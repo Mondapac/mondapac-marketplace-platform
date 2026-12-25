@@ -210,6 +210,43 @@ export class PrismaCustomerReadModelRepository implements CustomerReadModelRepos
     });
   }
 
+  async lastOrderedPage(
+    ...[market, window, after, limit]: Parameters<CustomerReadModelRepository['lastOrderedPage']>
+  ): ReturnType<CustomerReadModelRepository['lastOrderedPage']> {
+    const tx = this.prisma.tx(market);
+    const { marketId } = market;
+    // Through customer_stats_market_id_last_order_at_idx.
+    const rows = await tx.customersCustomerStats.findMany({
+      where: {
+        marketId,
+        lastOrderAt: { gte: toDate(window.from), lt: toDate(window.to) },
+        directory: { is: { status: 'active' } },
+        ...(after === null ? {} : { accountId: { gt: after } }),
+      },
+      select: { accountId: true, lastOrderAt: true },
+      orderBy: { accountId: 'asc' },
+      take: limit,
+    });
+    if (rows.length === 0) return [];
+    const leaving = new Set(
+      (
+        await tx.customersAccountDeletionRequest.findMany({
+          where: {
+            marketId,
+            accountId: { in: rows.map((row) => row.accountId) },
+            status: { in: ['pending', 'executing'] },
+          },
+          select: { accountId: true },
+        })
+      ).map((row) => row.accountId),
+    );
+    return rows.map((row) => ({
+      accountId: row.accountId as Id<'Account'>,
+      lastOrderAt: toInstant(row.lastOrderAt!),
+      leaving: leaving.has(row.accountId),
+    }));
+  }
+
   async findStats(
     market: MarketContext,
     accountId: Id<'Account'>,

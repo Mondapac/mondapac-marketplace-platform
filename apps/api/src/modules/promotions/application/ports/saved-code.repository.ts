@@ -36,6 +36,13 @@ export interface SavedCodeRepository {
     customerAccountId: Id<'Account'>,
     limit: number,
   ): Promise<readonly SavedCodeRecord[]>;
+  /** The customers who added a code of one of the promotions, by account id, after `after`. */
+  ownersOf(
+    market: MarketContext,
+    promotionIds: readonly Id<'Promotion'>[],
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly Id<'Account'>[]>;
   /**
    * Account deletion: removes the account's rows; how many. A code tied to the account stays tied,
    * so it ends with the account.
