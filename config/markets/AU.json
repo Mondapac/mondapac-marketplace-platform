@@ -37,7 +37,8 @@
     "adminIssueCapMinor": 5000,
     "adminDailyCapMinor": 50000,
     "adminRequestExpiryDays": 7,
-    "expiringSoonDays": 30
+    "expiringSoonDays": 30,
+    "spendAtCheckout": { "enabled": false, "minimumCardMinor": 50 }
   },
   "blog": {
     "sellerPostsPerMonth": 4,

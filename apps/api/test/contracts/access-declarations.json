@@ -1548,6 +1548,7 @@
   { "name": "wallet.expire-admin-credit-requests", "rule": "system" },
   { "name": "wallet.expire-wallet-credit", "rule": "system" },
   { "name": "wallet.grant-credit", "rule": "system" },
+  { "name": "wallet.hold-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.own-balance-of", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "wallet.place-hold", "rule": "system" },
   { "name": "wallet.reconcile-wallet", "rule": "system" },

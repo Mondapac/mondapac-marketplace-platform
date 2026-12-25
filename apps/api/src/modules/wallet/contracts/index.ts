@@ -18,6 +18,7 @@ export {
   type ClawBackCreditResult,
   type GrantCreditRequest,
   type GrantCreditResult,
+  type HoldOwnCreditRequest,
   type HoldResult,
   type PlaceHoldRequest,
   type ReturnCreditRequest,

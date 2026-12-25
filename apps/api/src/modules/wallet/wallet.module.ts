@@ -45,6 +45,7 @@ import { ExpireAdminCreditRequests } from './application/use-cases/expire-admin-
 import { ExpireWalletCredit } from './application/use-cases/expire-wallet-credit.use-case';
 import { ClawBackCredit } from './application/use-cases/claw-back-credit.use-case';
 import { GrantCredit } from './application/use-cases/grant-credit.use-case';
+import { HoldOwnCredit } from './application/use-cases/hold-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
@@ -192,6 +193,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       GrantCredit,
       ClawBackCredit,
       PlaceHold,
+      HoldOwnCredit,
       CaptureHold,
       ReleaseHold,
       ReturnCredit,
@@ -236,6 +238,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         AdminCustomerCreditsOf,
         AdminCustomersWithCreditOf,
         ReturnCredit,
+        HoldOwnCredit,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -249,6 +252,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         customerCredits: AdminCustomerCreditsOf,
         withCredit: AdminCustomersWithCreditOf,
         giveBack: ReturnCredit,
+        holdOwn: HoldOwnCredit,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -262,6 +266,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           customerCredits,
           withCredit,
           giveBack,
+          holdOwn,
         ),
     },
     // Net revenue PR 1.2: reporting's system reads of the credits admins gave.

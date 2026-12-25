@@ -2069,6 +2069,11 @@ const marketSchema = z
      * within this many days is shown as expiring soon. Without this section the Market has no wallet
      * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
      * it at runtime (`wallet.market_settings`), off by default.
+     * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
+     * credit does not cover the whole order, the card pays at least this much, because the payment
+     * provider refuses a smaller charge (AU 50). Absent means off. `enabled: true` is refused at
+     * start-up until the buyer's fresh confirmation (3.1e) and the linked-shop rule
+     * (FE-20261225-wallet-promo-credit-linked-shop) are built.
      */
     wallet: z
       .strictObject({
@@ -2078,6 +2083,15 @@ const marketSchema = z
         adminDailyCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         adminRequestExpiryDays: z.number().int().min(1).max(90),
         expiringSoonDays: z.number().int().min(1).max(365),
+        spendAtCheckout: z
+          .strictObject({
+            enabled: z.boolean().refine((enabled) => !enabled, {
+              message:
+                'Store credit at checkout cannot be switched on before the buyer confirmation and the linked-shop rule are built',
+            }),
+            minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+          })
+          .optional(),
       })
       .optional(),
     /**

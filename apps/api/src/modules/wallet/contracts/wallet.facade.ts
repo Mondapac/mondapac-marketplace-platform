@@ -95,6 +95,9 @@ export interface PlaceHoldRequest {
   readonly idempotencyKey: string;
 }
 
+/** As {@link PlaceHoldRequest}, for the calling customer's own wallet. */
+export type HoldOwnCreditRequest = Omit<PlaceHoldRequest, 'customerAccountId'>;
+
 export interface HoldResult {
   readonly holdId: Id<'WalletHold'>;
   readonly journalId: Id<'WalletJournal'>;
@@ -160,6 +163,15 @@ export interface WalletFacade {
   placeHold(
     context: CallContext,
     request: PlaceHoldRequest,
+  ): Promise<Result<HoldResult, WalletFailure>>;
+
+  /**
+   * Sets the calling customer's own credit aside for the order they are placing (rule
+   * `own-resources`, customers only; the account is the session's). Refused in an acting-as session.
+   */
+  holdOwnCredit(
+    context: CallContext,
+    request: HoldOwnCreditRequest,
   ): Promise<Result<HoldResult, WalletFailure>>;
 
   captureHold(
