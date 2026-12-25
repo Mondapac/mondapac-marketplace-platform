@@ -35,7 +35,7 @@ const campaign = (patch: Partial<SellerCampaign> = {}): SellerCampaign => ({
   optedIn: false,
   optedInAt: null,
   leftAt: null,
-  eligible: { scope: 'ALL', count: null, productIds: [] },
+  eligible: { scope: 'ALL', count: null, productIds: [], groupIds: [] },
   ...patch,
 });
 const SALE: PayoutPreview = {
@@ -127,7 +127,12 @@ describe('the campaigns list', () => {
               platformShareBps: 5000,
               sellerPaysBps: null,
               platformPaysBps: null,
-              eligible: { scope: 'LISTED', count: 2, productIds: [id('01'), id('02')] },
+              eligible: {
+                scope: 'LISTED',
+                count: 2,
+                productIds: [id('01'), id('02')],
+                groupIds: [],
+              },
             }),
           ],
         }}
@@ -242,11 +247,30 @@ describe('the terms', () => {
     expect(orderLimitOf({ capMinor: null, maxPerOrderMinor: null })).toBeNull();
   });
 
-  it('says when it is a test and when the store sells none of the products', () => {
-    page(campaign({ testMode: true, eligible: { scope: 'LISTED', count: 0, productIds: [] } }), {
-      products: true,
-      prices: true,
+  it.each([
+    ['CATEGORIES', 'Your products in 1 chosen category, with the categories under it'],
+    ['BRANDS', 'Your products of 1 chosen brand'],
+  ] as const)('says that a campaign is for whole %s, and names no product', (scope, words) => {
+    page(campaign({ eligible: { scope, count: null, productIds: [], groupIds: [id('d1')] } }), {
+      products: false,
+      prices: false,
     });
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(screen.queryByText('Your products in this campaign')).toBeNull();
+  });
+
+  it('says when it is a test and when the store sells none of the products', () => {
+    page(
+      campaign({
+        testMode: true,
+        eligible: { scope: 'LISTED', count: 0, productIds: [], groupIds: [] },
+      }),
+      {
+        products: true,
+        prices: true,
+      },
+    );
     expect(screen.getByText(/This campaign is a test/)).toBeTruthy();
     expect(screen.getByText(/You do not sell any of the products/)).toBeTruthy();
     expect(button('Join campaign…')).toBeTruthy();
@@ -330,10 +354,13 @@ describe('what the store receives', () => {
       }),
       'promotions/seller/payout-preview': ok({ ...SALE, taxRateEstimated: false }),
     });
-    page(campaign({ eligible: { scope: 'LISTED', count: 1, productIds: [id('01')] } }), {
-      products: true,
-      prices: true,
-    });
+    page(
+      campaign({ eligible: { scope: 'LISTED', count: 1, productIds: [id('01')], groupIds: [] } }),
+      {
+        products: true,
+        prices: true,
+      },
+    );
     fireEvent.click(screen.getByRole('combobox', { name: /^Product/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Raw honey/ }));
     const size = await screen.findByRole('combobox', { name: 'Size' });

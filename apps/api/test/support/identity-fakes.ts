@@ -241,6 +241,8 @@ export class IdentityFakes {
   /** Seller step-up rules by "market|seller|action", and proofs by "market|session|action". */
   readonly stepUpPolicies = new Map<string, { required: boolean; updatedAt: Temporal.Instant }>();
   readonly stepUpProofs = new Map<string, Temporal.Instant>();
+  /** The subject of a proof that was given for one, by the proof's key. */
+  readonly stepUpSubjects = new Map<string, string>();
   /**
    * Access decisions by id (slice 9), as stored: the reason only as the fake ciphertext, under
    * the seller's key; the clear reason is never kept here.
@@ -315,6 +317,7 @@ export class IdentityFakes {
     this.invitations.clear();
     this.stepUpPolicies.clear();
     this.stepUpProofs.clear();
+    this.stepUpSubjects.clear();
     this.decisions.clear();
     this.credentialLocks.length = 0;
     this.sellerLocks.length = 0;
@@ -1374,16 +1377,23 @@ export class IdentityFakes {
     },
     proofOf: (market, sessionId, actionKey) =>
       Promise.resolve(
-        this.stepUpProofs.get(`${market.marketId}|${sessionId}|${actionKey}`) ?? null,
+        this.stepUpSubjects.has(`${market.marketId}|${sessionId}|${actionKey}`)
+          ? null
+          : (this.stepUpProofs.get(`${market.marketId}|${sessionId}|${actionKey}`) ?? null),
       ),
-    takeProof: (market, sessionId, actionKey) => {
+    takeProof: (market, sessionId, actionKey, subject) => {
       const key = `${market.marketId}|${sessionId}|${actionKey}`;
+      if (this.stepUpSubjects.get(key) !== subject) return Promise.resolve(null);
+      this.stepUpSubjects.delete(key);
       const verifiedAt = this.stepUpProofs.get(key) ?? null;
       this.stepUpProofs.delete(key);
       return Promise.resolve(verifiedAt);
     },
-    recordProof: (market, sessionId, actionKey, now) => {
-      this.stepUpProofs.set(`${market.marketId}|${sessionId}|${actionKey}`, now);
+    recordProof: (market, sessionId, actionKey, now, subject) => {
+      const key = `${market.marketId}|${sessionId}|${actionKey}`;
+      this.stepUpProofs.set(key, now);
+      if (subject === undefined) this.stepUpSubjects.delete(key);
+      else this.stepUpSubjects.set(key, subject);
       return Promise.resolve();
     },
   };

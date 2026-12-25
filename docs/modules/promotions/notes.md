@@ -72,6 +72,14 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
+- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+  asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
+  seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
+  2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
+  hold, so no seller saw the two cards. `apps/seller/test/permission-keys.spec.ts` now fails when the
+  seller panel names a key that is not a seller key of the API.
+  Later (FE-20261224-seller-perks-intro-by-card): the page's intro speaks of the discount and the
+  cashback also to a member who sees only the commission card.
 - A Viewer reads usage counts only (`promotions.promotion.view`); budget, caps and spend need
   `promotions.promotion.manage`.
 
@@ -140,7 +148,8 @@ Six types on top of the core (migration `20261031090000_promotions_phase2_types`
   come from Market config `promotions.batchCodes` (absent means unavailable, fail closed; entropy at least
   60 bits). Step-up is needed for each generating call when the platform budget is above the Market
   threshold; the audit action records the count and batch id, never a code. One code per order still holds;
-  a used code quotes as `NOT_APPLIED`, an unknown one as `UNKNOWN`.
+  a code with no use left quotes as `NOT_APPLIED`, an unknown one as `UNKNOWN`. How often a code may be
+  used: "Codes used several times and codes for a group" below.
 - Multi-unit offers are worked out over the whole pool of qualifying units and become per-line candidates;
   a line is then covered by one offer or none (best for the buyer). One item discount per line, the line
   cap, the caps and the GST test-mode rule are unchanged. A stored row without the terms its type needs
@@ -150,8 +159,8 @@ Six types on top of the core (migration `20261031090000_promotions_phase2_types`
   item-level offer wins does not count toward a buy X get Y, multi-buy or bundle: the pools are rebuilt
   without such lines and the per-line competition is run again until no pooled line is won by another
   offer. The batch-code hash is HMAC-SHA256 keyed by `PROMOTIONS_CODE_PEPPER` (without it no code is
-  generated or matched); a public code and a single-use code cannot share text (checked on both
-  sides; the single-use code wins a quote); a malformed stored row is skipped in a quote and logged.
+  generated or matched); a public code and a generated code cannot share text (checked on both
+  sides; the generated code wins a quote); a malformed stored row is skipped in a quote and logged.
 
 Package T2 (below) marks a code used on redemption and counts flash units sold. Still open: checking a
 flash limit lowered below the units already sold. There is no re-download of generated codes.
@@ -356,7 +365,7 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
 
 - **`promotions.redemptions`**: one row per order and promotion (unique `(market, order, promotion_key)`). The
   key is the promotion's id, `first-order` or `free-shipping:<zone>` (`kind` PROMOTION, FIRST_ORDER,
-  FREE_SHIPPING). Amount with its seller and platform shares, the customer, the hash of a redeemed single-use
+  FREE_SHIPPING). Amount with its seller and platform shares, the customer, the hash of a redeemed generated
   code, the units of a flash sale, and for first-order rows the budget month (`YYYY-MM` in the Market zone,
   Market config `timezone`). Status RESERVED, then CONFIRMED (paid) or RELEASED (`ORDER_CANCELLED`, or
   `ORDER_REFUNDED` per the owner's refund rule). Never deleted; a trigger allows only RESERVED to CONFIRMED,
@@ -364,21 +373,21 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   inserted RESERVED (trigger). Each redeemed order also has a **head row** (`kind` ORDER, key `order`, zero
   amounts). A cancellation writes that row RELEASED when the order has none, so a cancellation and a redemption
   of one order always meet on the same unique key: whichever comes second sees the first, in either order.
-  Backstop unique indexes: one live first-order row per customer, one live row per single-use code hash.
+  Backstop unique indexes: one live first-order row per customer.
   Every cancelled order leaves one RELEASED head row, even without a discount (small, accepted growth); a
   reader of a customer's redemptions (the customer page) filters out `kind = 'ORDER'`. A repeat is compared
   with the stored rows per promotion (amount and shares); the per-line and per-shipping split is not stored
   here, it is ordering's.
-- **`promotion_batch_codes.redeemed_order_id`**: set with `used_at` (CHECK both or neither); a trigger allows
-  only claim (unused to used) and give back (used to unused). The app may now UPDATE those two columns and the
-  `promotion_usage` counters (the core CHECK keeps them at zero or above).
+- **The use of a generated code**: a row of `promotion_code_uses` and one on the code's counter, see "Codes
+  used several times and codes for a group". The app may now UPDATE the `promotion_usage` counters (the core
+  CHECK keeps them at zero or above).
 - **Facade `redeem`** (rule `system`, use case `promotions.redeem-discounts`): ordering stores the order with the
   discounts of a `quote`, then asks to redeem them, sending the quote request and `discountSummaryOf(quote)`.
   In one unit: the order's rows are looked up (a repeat with the same discounts answers `already-redeemed`,
   with other discounts `validation.failed`; a released order `promotions.redemption-released`); the usage rows of the promotions the order took are locked in id order (and
   the Market's switch row when it took the first-order discount); everything is read again under the locks and
   the same calculation runs (`loadCart` + `priceCart`, shared with the quote). Equal to what the order holds: the
-  code is claimed in one conditional update, the rows are written RESERVED and the counters move. Not equal (a
+  use of the code is taken under the code's lock, the rows are written RESERVED and the counters move. Not equal (a
   budget, a total or per-customer use limit, the flash units or the code was taken meanwhile): nothing is
   written and the answer is `promotions.quote-changed` with the fresh quote, so the buyer confirms the new total.
   A lock that cannot be taken in time is `conflict.retry`. Off since the order was priced: `quote-changed` with
@@ -718,8 +727,6 @@ a reward, a budget or a funding split.
   edit keeps it.
 - Codes tab: "Generate more" posts to `:id/batch-codes` and saves the CSV answer. The codes exist in
   the clear only in that answer.
-- The form says that buyers see the discount in the cart only, until prices on the product page
-  follow promotions (PR 2.5). Take the line out there.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
 ## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
@@ -761,6 +768,88 @@ a reward, a budget or a funding split.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
 
+## Codes used several times and codes for a group (marketing phase 1, PR 1.1, 2026-12-24)
+
+Migration `20261225130200_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
+platform's money, so no Market pays them before `gstRulingConfirmed`. There is no panel page yet.
+
+- **How often a generated code may be used.** `POST .../batch-codes` takes `maxUses` (1 to 1000) and
+  `maxUsesPerAccount` (1 to `maxUses`); both are 1 when left out, which is what every earlier code
+  means. They belong to the generating call: each of its codes has the same limits, and they never
+  change afterwards (trigger). The summary adds `uses` and `maxUses` over all codes; `used` counts the
+  codes that at least one order holds.
+- **One row per use.** `promotion_code_uses` holds the Market, tenant, code hash, order, account and
+  state, with the redemptions' words: RESERVED (held: the order is placed), CONFIRMED (final: it is
+  paid), RELEASED (it was cancelled). Its key is the order, because an order takes one code. It
+  replaces `used_at` and `redeemed_order_id` of the code and the index `redemptions_code_live_idx`.
+- **The last use.** `claimCode` locks the code's row, then checks the counter (`uses < max_uses`) and
+  the account's live uses, and only then adds the row and one to the counter. The CHECK
+  `uses <= max_uses` is the backstop. The order that finds no use left gets
+  `promotions.quote-changed` with the price without the code. A release gives one use back, once.
+- **Codes for one group.** A platform CART_CODE or BATCH_CODE may carry
+  `segment: {kind: 'MANUAL_GROUP', groupId}`. Only a member of that group gets the discount, also when
+  the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
+  unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
+  Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+- **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
+  reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
+  and the worker up together and leave no older node running.
+- **Older nodes and rollback.** The earlier version does not know a group on a code, so it would give a
+  group code's discount to everybody. Create no group code and no code for several uses until every
+  API and worker node runs this version. Before going back to the earlier version, pause those codes
+  first. `down.sql` refuses while any of them exists.
+- **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
+  codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
+
+## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
+
+- A promotion is for any product, or for one kind of goods: products, categories (50 at most),
+  brands (50) or collections (10). `sellerIds` stays a second condition on top. The kinds live in
+  `domain/goods-target.ts`; they are stored as rows of `promotion_targets` (`CATEGORY`, `BRAND`,
+  `COLLECTION`), and two kinds on one promotion answer `one-kind-only`.
+- A category covers everything under it. A merged category or brand keeps working: its products
+  are found under the one that took it. A product added later is covered by itself.
+- A collection is a published product showcase whose products are picked by hand (source `chosen`),
+  not archived. The published version counts, not a newer draft. The showcase's own dates and pause
+  do not: the promotion has its own. Publishing another list changes the promotion too.
+- Not allowed (`not-allowed`): any group on a bundle, free delivery, referral or cashback; a
+  collection on a seller's promotion or on a campaign that sellers join.
+- Facts are read through facades: `CatalogFacade.productGroups` and
+  `StorefrontFacade.handPickedProducts`, each with an anonymous and a `system` use case, because
+  checkout quotes under the buyer's context and jobs under the system's. They are read outside the
+  unit, and only when a live promotion names a group (`application/goods-facts.ts`).
+- Fail closed: a fact that cannot be read means the product is not covered, so the cart is priced
+  without that promotion. The redemption reads the facts again; a product that left the group
+  answers `promotions.quote-changed`.
+- Category and brand ids are not checked when a promotion is saved, like product ids: an unknown one
+  covers nothing. Collections are checked at create, edit and preview (`collectionIds.N`,
+  `not-hand-picked`), and `promotions.unavailable` when storefront cannot answer.
+- `POST promotions/admin/preview-quote` takes `insideProductIds`: the products of the test cart that
+  stand for the chosen group. The admin form sends one.
+- A change of the goods of a joint campaign asks its sellers to join again. A seller sees
+  `eligible.scope` `CATEGORIES` or `BRANDS` with `groupIds`; `count` is null then.
+  The seller's campaign page says so in words with the number of them, not their names:
+  `FE-20261224-seller-campaign-group-names`. `payout-preview` with a sell unit gives the discount
+  only when the campaign is for that unit's product.
+- The sellers page says nothing about an offer on a group ("has an offer" would need the products of
+  every store): `FE-20261224-store-offers-goods-groups`.
+- The audit log keeps the kind of goods (`goodsTarget`), never which ones.
+- The seller API takes `categoryIds` and `brandIds`; the seller form does not offer them yet. The
+  seller panel shows such a discount but does not edit or duplicate it: saved from that form it
+  would cover every product of the shop. The approval queue names the goods of one too.
+- **Deploy and roll back.** Older code ignores a target kind it does not know, so it reads a group
+  discount as a discount on every product. Create no group discount until every API and worker node
+  runs this version. Before going back to an older version, pause every promotion that names a
+  category, a brand or a collection.
+- Merging a category or a brand into another takes its discounts along: they then cover every
+  product of the one that took it, also when a seller pays. The merge window does not say so yet:
+  `FE-20261224-merge-window-promotion-warning`.
+- Who may edit a showcase can change what a collection discount covers, without
+  `promotions.promotion.manage`. The showcase does not show it yet:
+  `FE-20261224-showcase-used-by-promotions`.
+- One category replaced by another leaves no change in the audit log, because only the kind is kept:
+  `FE-20261224-promotion-goods-changed-audit`.
+
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
 - Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
@@ -782,8 +871,6 @@ a reward, a budget or a funding split.
   PR an edit above the approval threshold and a second one below it put it on sale again.
 - `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
   form can name the products of a saved discount.
-- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
-  (`discounts.form.summary.cart-only` and the help text of `discounts`).
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
@@ -810,8 +897,8 @@ a reward, a budget or a funding split.
   picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
 - A running campaign cannot be left by the seller; the dialog says so before joining.
 - `minSpend` is not shown: the engine ignores it for these campaigns.
-- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
-  `campaigns-campaignId`.
+- Where buyers see it: in the cart for most campaigns, because the discount depends on the order's
+  commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
 
@@ -827,3 +914,37 @@ For the campaign budget check, two more methods answer the system actor only: `p
 platform paid through each promotion) and `stopForBudget`, which pauses the live platform promotions of a
 campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
 only an admin starts them again). Nothing else here changes a promotion.
+
+## Sale prices on the site (marketing plan PR 2.5, 2026-12-24)
+
+- **What.** Search results, product cards (shelves, showcases, store and brand pages) and the product
+  page show a seller's sale as the price. `PromotionsFacade.salePrices(context, units)` answers it for
+  at most 200 units; `search` is the only caller (`FacadeSalePrices`). Rule `anonymous`: the answer is
+  a price and an end, never a promotion id, name, budget or who pays.
+- **No second engine.** Each unit is priced by `calculateDiscounts`, as a cart of one line with one
+  unit (`application/sale-prices-flow.ts`), from the same live records, switch, opt-ins and flash
+  quota as the cart. Everything stays behind the Market switch; off means no sale anywhere.
+- **A price is a promise**, so only what every buyer gets on every unit is shown: SELLER_SALE,
+  FLASH_SALE and CO_FUNDED_CAMPAIGN with no code, that combine with other offers. A sale stays in the
+  cart only when it has a limit per customer, a maximum discount or a maximum per order; when its
+  budget cannot pay for one more unit; when it does not combine; and when a campaign's discount
+  depends on the order's commission (FE-20261224-campaign-price-on-product-cards). If an offer that is
+  not a promise would win over the sale in the cart, no sale price is shown for that unit.
+- **Codes, several items, minimum spend, groups and followers** are never a price.
+- **Unknown is no sale.** A failed or late read (1.5 s), a flash quota that cannot be read or another
+  currency shows the price without a sale; the page never fails for it.
+- **Struck-through price:** promotions' was-price rule (`wasPriceEligible`) decides, as for specials.
+  `pricing` knows its own prices only, so the days a sale may have run on the product are taken off
+  its days (`daysOnSaleAtMost`, `application/was-price-flow.ts`): a product on sale for the whole
+  window has no struck-through price. A record is exact only since its last change (`updatedAt`);
+  before that it counts as running for every product of the seller, a part day counts as a whole
+  one, and more than 500 sales or a failed read is "no". So a price nobody paid is never struck
+  through, and after an edit or a pause a true one may be missing for a while.
+- **Guest cart.** `PromotionsFacade.automaticDiscount(context, lines)` quotes a cart without a code
+  and without a customer; `GET /cart` carries it as `discount`, so a guest's cart agrees with the
+  cards. Before, only a signed-in buyer saw a discount in the cart. Pay prices the order itself.
+- The line "buyers see the discount in the cart only" is gone from the admin form, the seller form,
+  the seller's discount page and the help text; the help says which discounts show in the cart.
+- **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
+  now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
+  price such a sale counts for every product of the seller: what was in the group earlier is not kept.

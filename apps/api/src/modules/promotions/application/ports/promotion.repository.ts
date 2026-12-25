@@ -6,6 +6,7 @@ import type {
   PromotionRecord,
   PromotionStatus,
 } from '../../domain/promotion';
+import type { SaleRun } from '../../domain/was-price';
 
 /** How much a promotion has been used (written by package T2; read here). */
 export interface UsageRecord {
@@ -141,6 +142,21 @@ export interface PromotionRepository {
     now: Temporal.Instant,
     ownerSellerId?: Id<'Seller'>,
   ): Promise<readonly RunningBudget[]>;
+  /**
+   * The sales that may have lowered the price of one unit of this seller inside `[from, to)`,
+   * whatever their status and products now: its own and the platform's sales of the types in
+   * `UNIT_SALE_TYPES`, a shared campaign only when the seller ever joined it. Left out is what was
+   * neither running nor changed in that time. At most `limit`.
+   */
+  listSaleRuns(
+    market: MarketContext,
+    scope: {
+      readonly sellerId: Id<'Seller'>;
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+    },
+    limit: number,
+  ): Promise<readonly SaleRun[]>;
   /**
    * ACTIVE promotions that have started and not ended at `now` and that can apply to a cart with
    * these sellers and products: the platform's promotions and the promotions of a seller in the

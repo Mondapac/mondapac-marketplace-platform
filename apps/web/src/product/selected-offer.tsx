@@ -183,7 +183,7 @@ export function SelectedGallery() {
       sets={sets}
       zooms={zooms}
       certifications={offer.certifications.filter((badge) => badge.sellerClaim !== true)}
-      special={offer.onSpecial === true || offer.wasPrice !== undefined}
+      special={isSpecial(offer)}
     />
   );
 }
@@ -225,6 +225,10 @@ export function SelectedCertificates() {
   return unavailable ? null : <CertificatesOf offer={offer} />;
 }
 
+/** A special or a sale in force, with or without an earlier price the rule allows to show. */
+const isSpecial = (offer: ProductOffer): boolean =>
+  offer.onSpecial === true || offer.wasPrice !== undefined;
+
 export function SelectedOtherSellers() {
   const t = useTranslations('product');
   const locale = useLocale();
@@ -250,7 +254,16 @@ export function SelectedOtherSellers() {
               </div>
             )}
             <div className="opr num">
-              <b>{formatMoney(o.price, locale)}</b>
+              <b className={isSpecial(o) ? 'sp' : undefined}>
+                {isSpecial(o) ? <span className="sr-only">{t('special-price')}</span> : null}
+                {formatMoney(o.price, locale)}
+              </b>
+              {o.wasPrice === undefined ? null : (
+                <s>
+                  <span className="sr-only">{t('regular-price')}</span>
+                  {formatMoney(o.wasPrice, locale)}
+                </s>
+              )}
               <small>{t('including-gst')}</small>
             </div>
             <BuyControl offer={o} variant="small" />
@@ -279,7 +292,10 @@ export function SelectedBuyBar() {
   return (
     <div className="buybar">
       <div className="num">
-        <b>{formatMoney(offer.price, locale)}</b>
+        <b className={isSpecial(offer) ? 'sp' : undefined}>
+          {isSpecial(offer) ? <span className="sr-only">{t('special-price')}</span> : null}
+          {formatMoney(offer.price, locale)}
+        </b>
         <small>
           {variant === undefined
             ? t('including-gst')
@@ -305,7 +321,7 @@ function BuyBoxOf({
 }) {
   const t = useTranslations('product');
   const locale = useLocale();
-  const special = offer.onSpecial === true || offer.wasPrice !== undefined;
+  const special = isSpecial(offer);
   const lowest = others.reduce<ProductOffer | undefined>(
     (low, o) => (low === undefined || o.price.amount < low.price.amount ? o : low),
     undefined,

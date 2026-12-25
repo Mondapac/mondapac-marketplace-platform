@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-promotion-collections",
+  "area": "seller",
+  "title": "Collections for a seller's own discount",
+  "desc": "Collections are showcases of the platform, so a seller's promotion cannot use them. Needs seller-made collections first.",
+  "src": "Marketing plan PR 2.1",
+  "date": "2026-12-24",
+  "trig": "When sellers can make their own collections",
+  "prio": "پایین",
+  "status": "موکول"
+}

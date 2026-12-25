@@ -35,11 +35,14 @@ export interface SellerCampaign {
   /** When the store was last taken out: it left, or the terms changed. */
   readonly leftAt: string | null;
   readonly eligible: {
-    readonly scope: 'ALL' | 'LISTED';
+    /** Everything the store sells, chosen products, or whole categories or brands. */
+    readonly scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
     /** How many of the campaign's products the store sells; null when unknown. */
     readonly count: number | null;
     /** At most 100 of them. */
     readonly productIds: readonly string[];
+    /** The categories or brands of those two scopes. */
+    readonly groupIds: readonly string[];
   };
 }
 

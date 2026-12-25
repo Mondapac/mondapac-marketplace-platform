@@ -15,6 +15,7 @@ import type {
   CustomerOrderHistory,
   StoreFollows,
 } from './ports/customer-facts';
+import type { GoodsGroups } from './ports/goods-groups';
 import type { DeliveredOrderFacts } from './ports/order-facts';
 import type { ReferralSignals } from './ports/referral-signals';
 import type { WalletCredit } from './ports/wallet-credit';
@@ -62,6 +63,8 @@ export interface PromotionsDependencies {
   /** Seller campaigns (package PB2): the commission rate and the seller's catalogue. */
   readonly sellerCommission: SellerCommission;
   readonly sellerCatalogue: SellerCatalogue;
+  /** Which goods a category, a brand or a collection stands for (marketing plan PR 2.1). */
+  readonly goodsGroups: GoodsGroups;
   // Phase 3.
   /** When a customer last ordered (customer-group segment; "new customer" of a referral). */
   readonly orderHistory: CustomerOrderHistory;
