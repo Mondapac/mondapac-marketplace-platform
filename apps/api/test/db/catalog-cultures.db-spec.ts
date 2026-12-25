@@ -261,6 +261,8 @@ describe.each(TEST_MARKETS)('catalog cultures in market %s (database integration
         );
         // Sent before the save, so nothing of this process has to run while the save waits.
         released = holder.query(COMMIT_ONCE_WAITED_FOR);
+        // Awaited below; this only keeps a save that throws from hiding behind it.
+        released.catch(() => undefined);
         return repository.save(market, { ...second, isDefault: true, version: 2 }, 1);
       });
       await released;
