@@ -559,7 +559,7 @@ export async function cashbackOnDelivery(
 // Refer a friend
 // ---------------------------------------------------------------------------------------------
 
-type Qualification =
+export type Qualification =
   | {
       readonly kind: 'credits';
       readonly credits: readonly CreditRecord[];
@@ -569,20 +569,22 @@ type Qualification =
   | { readonly kind: 'nothing' };
 
 /**
- * Decides a pending referral inside the caller's unit: a refusal when one card paid for both or a cap
+ * Decides an open referral inside the caller's unit (`from`: the status the caller read it in): a refusal when one card paid for both or a cap
  * is reached, a hold for a person when the abuse check was not clear or a promised reward cannot be
  * paid now, else the rewards of the referrer and of the new customer, given together.
  * In test mode (RECORD) the intended credits are only noted and the referral is left PENDING: it
  * is not counted toward the referrer's cap, and a real program may still reward it.
  */
-async function qualifyInUnit(
+export async function qualifyInUnit(
   deps: PromotionsDependencies,
   context: CallContext,
   settings: PromotionsSettings,
   referral: ReferralRecord,
+  from: 'PENDING' | 'WAITING',
   facts: DeliveredSellerOrderFacts,
   check: ReturnType<typeof checkReferral>,
-  causedBy: Id<'event'>,
+  /** The delivery that decides it; none for the job that decides a WAITING one. */
+  causedBy?: Id<'event'>,
 ): Promise<Result<Qualification, CreditFlowFailure>> {
   const { market } = context;
   const now = deps.clock.now();
@@ -598,7 +600,7 @@ async function qualifyInUnit(
   // A test-mode run decides nothing about the referral, so it neither rejects nor qualifies it.
   const reject = async (reason: ReferralRejectReason) => {
     if (record) return ok({ kind: 'nothing' } as const);
-    await deps.referrals.decide(market, referral.id, { status: 'REJECTED', reason }, now);
+    await deps.referrals.decide(market, referral.id, { status: 'REJECTED', reason }, now, from);
     return ok({ kind: 'decided', outcome: 'rejected' } as const);
   };
   if (check === 'same-card') return reject('SAME_PAYMENT');
@@ -619,6 +621,7 @@ async function qualifyInUnit(
       referral.id,
       { status: 'HELD', ...order, reasons },
       now,
+      from,
     );
     return ok(held ? { kind: 'decided', outcome: 'held' } : { kind: 'nothing' });
   }
@@ -628,6 +631,7 @@ async function qualifyInUnit(
       referral.id,
       { status: 'QUALIFIED', ...order, costMinor: pay.costMinor },
       now,
+      from,
     );
     if (!decided) return ok({ kind: 'nothing' });
   }
@@ -673,8 +677,9 @@ export async function broughtByReferrer(
 
 /**
  * `qualify-referral-on-delivery`, for `ordering.seller-order-delivered.v1`: when the delivered
- * seller order is a pending-referral customer's qualifying order, checks the abuse signals and
- * the promotion's limits and credits both the referrer and the new customer. Once per referral.
+ * seller order is a pending-referral customer's qualifying order, the referral waits for the end of
+ * the order's return period; when that is over already, checks the abuse signals and the promotion's
+ * limits and credits both the referrer and the new customer. Once per referral.
  */
 export async function qualifyReferralOnDelivery(
   deps: PromotionsDependencies,
@@ -781,7 +786,7 @@ export async function qualifyReferralOnDelivery(
   const now = deps.clock.now();
   if (now.epochMilliseconds >= referral.expiresAt.epochMilliseconds) {
     const marked = await deps.unitOfWork.runOnce(market, input.delivery, async () => {
-      await deps.referrals.decide(market, referral.id, { status: 'EXPIRED' }, now);
+      await deps.referrals.decide(market, referral.id, { status: 'EXPIRED' }, now, 'PENDING');
       return ok(undefined);
     });
     if (!marked.ok) return tryAgain();
@@ -789,7 +794,13 @@ export async function qualifyReferralOnDelivery(
   }
   const rejectReferral = async (reason: ReferralRejectReason) => {
     const marked = await deps.unitOfWork.runOnce(market, input.delivery, async () => {
-      await deps.referrals.decide(market, referral.id, { status: 'REJECTED', reason }, now);
+      await deps.referrals.decide(
+        market,
+        referral.id,
+        { status: 'REJECTED', reason },
+        now,
+        'PENDING',
+      );
       return ok(undefined);
     });
     if (!marked.ok) return tryAgain();
@@ -807,12 +818,37 @@ export async function qualifyReferralOnDelivery(
 
   // An order the program would not pay for is not compared (it costs reads of Stripe).
   const { program } = read.value;
-  if (
-    program === null ||
-    order.goodsPaid.amount < minFirstOrderOf(program) ||
-    payFor(program, settings, order, now) === null
-  ) {
+  const pay = program === null ? null : payFor(program, settings, order, now);
+  if (program === null || pay === null || order.goodsPaid.amount < minFirstOrderOf(program)) {
     return handled(deps, context, input.delivery, 'pending');
+  }
+
+  // A real reward waits for the end of the order's return period, as a cashback does: an order that
+  // is returned afterwards would have paid both already. `decideDueReferrals` looks at everything
+  // then. A test only notes the credits, so it does not wait.
+  if (pay.mode === 'REAL') {
+    const anchor = await deps.payoutAnchors.anchorOf(context, order.sellerOrderId);
+    if (!anchor.known) {
+      logger.warn({
+        msg: 'promotions.referral.anchor-unknown',
+        sellerOrderId: order.sellerOrderId,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+      return tryAgain();
+    }
+    const { sellerId, eligibleAt, onHold, disputeLost } = anchor.value;
+    // Not an order a reward is given for; the friend may still place another one.
+    if (sellerId !== order.sellerId || disputeLost) {
+      return handled(deps, context, input.delivery, 'pending');
+    }
+    const isOver = eligibleAt.epochMilliseconds <= now.epochMilliseconds;
+    if (!isOver || onHold) {
+      const waits = await deps.unitOfWork.run(market, async () =>
+        ok(await deps.referrals.startWaiting(market, referral.id, ids, isOver ? now : eligibleAt)),
+      );
+      return waits.ok ? handled(deps, context, input.delivery, 'pending') : tryAgain();
+    }
   }
 
   // The abuse check (R16): one card for both is refused; a shared address or phone may be a family,
@@ -826,7 +862,16 @@ export async function qualifyReferralOnDelivery(
   );
 
   const decided = await deps.unitOfWork.run(market, () =>
-    qualifyInUnit(deps, context, settings, referral, order, check, input.delivery.eventId),
+    qualifyInUnit(
+      deps,
+      context,
+      settings,
+      referral,
+      'PENDING',
+      order,
+      check,
+      input.delivery.eventId,
+    ),
   );
   if (!decided.ok) return decided;
   const result = decided.value;
@@ -863,7 +908,7 @@ export interface GrantDueReport {
 }
 
 /** Settles credits in their own unit (no inbox: the grant job is not an event handler). */
-async function settleOnly(
+export async function settleOnly(
   deps: PromotionsDependencies,
   context: CallContext,
   settlements: Awaited<ReturnType<typeof grantPending>> & object,

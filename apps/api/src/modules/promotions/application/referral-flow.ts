@@ -215,8 +215,9 @@ export async function viewMyReferral(
       qualifyWithinDays: program.qualifyWithinDays,
       testMode: program.testMode,
       maxRewarded: program.maxRewarded,
-      // A referral a person looks at still shows as pending: the buyer is not told of the check.
-      pending: (await mine('PENDING', now)) + (await mine('HELD')),
+      // The buyer is told neither of the return period of the friend's order nor of a check: both
+      // still show as pending.
+      pending: (await mine('PENDING', now)) + (await mine('WAITING')) + (await mine('HELD')),
       qualified: await mine('QUALIFIED'),
       earnedMinor:
         (await deps.credits.referrerCreditTotal(
@@ -269,7 +270,8 @@ export async function viewReferralOffer(
 }
 
 /**
- * How a customer's own invite stands. `waiting` also while a person looks at it, and `ended` for
+ * How a customer's own invite stands. `waiting` also while the order can still be returned and while
+ * a person looks at it, and `ended` for
  * whatever reason: the customer is never told of the check or of what it found.
  */
 export type ReceivedInviteState = 'waiting' | 'rewarded' | 'ended';
@@ -297,7 +299,7 @@ export interface ReceivedInviteView {
 
 const stateOf = (referral: ReferralRecord, now: Temporal.Instant): ReceivedInviteState => {
   if (referral.status === 'QUALIFIED') return 'rewarded';
-  if (referral.status === 'HELD') return 'waiting';
+  if (referral.status === 'WAITING' || referral.status === 'HELD') return 'waiting';
   // A PENDING one past its window is only waiting to be marked EXPIRED.
   return referral.status === 'PENDING' &&
     referral.expiresAt.epochMilliseconds > now.epochMilliseconds
@@ -496,16 +498,14 @@ async function applyCode(
     if (owner.accountId === customer.accountId) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
-    const rewarded = await deps.referrals.countByReferrer(
-      context.market,
-      owner.accountId,
-      program.promotionId,
-      'QUALIFIED',
-    );
+    const count = (status: ReferralRecord['status']) =>
+      deps.referrals.countByReferrer(context.market, owner.accountId, program.promotionId, status);
+    // Friends whose order can still be returned have a place too: they come before this one.
+    const placed = (await count('QUALIFIED')) + (await count('WAITING'));
     return ok({
       program,
       referrer: owner.accountId,
-      isFull: rewarded >= program.maxRewarded,
+      isFull: placed >= program.maxRewarded,
     });
   };
   const refusalOf = (refusal: PromotionsFailure | 'unknown-code') =>
@@ -555,6 +555,7 @@ async function applyCode(
       costMinor: null,
       releaseRequest: null,
       lastCheck: null,
+      dueAt: null,
       qualifyingOrderId: null,
       qualifyingSellerOrderId: null,
     };

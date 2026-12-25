@@ -43,6 +43,7 @@ import {
   refuseReferral,
   requestReferralRelease,
 } from './referral-check-flow';
+import { decideDueReferrals } from './referral-due-flow';
 import {
   applyReferralCode,
   viewMyReferral,
@@ -672,6 +673,192 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(wallet()).toEqual([[REFERRER, 700n]]);
     });
 
+    describe('while the order can still be returned', () => {
+      const DAY = 24;
+      const sellerOrderOf = (friend: Id<'Account'>) =>
+        id<'SellerOrder'>(0x2100 + FRIENDS.indexOf(friend));
+      const orderOf = (friend: Id<'Account'>) => id<'Order'>(0x1100 + FRIENDS.indexOf(friend));
+      const pass = (hours: number) => clock.advance(Temporal.Duration.from({ hours }));
+      /** The friend's order is delivered and can be returned for seven days. */
+      const deliverWithReturns = async (friend: Id<'Account'>, goods = 8000n) => {
+        p3.payoutAnchors.anchors.set(sellerOrderOf(friend), {
+          sellerId: SELLER,
+          eligibleAt: clock.now().add({ hours: 7 * DAY }),
+        });
+        return deliver(friend, goods);
+      };
+      /** What refunds left of the goods. */
+      const keeps = async (friend: Id<'Account'>, goods: bigint) => {
+        const order = { orderId: orderOf(friend), sellerOrderId: sellerOrderOf(friend) };
+        const read = await p3.orderFacts.read(system, order);
+        if (!read.known) throw new Error('no order');
+        p3.orderFacts.add({ ...read.value, goodsPaid: money(goods, currency) });
+      };
+      const decide = async () => {
+        const result = await decideDueReferrals(deps, system);
+        if (!result.ok) throw new Error(result.error.code);
+        return Object.fromEntries(Object.entries(result.value).filter(([, count]) => count > 0));
+      };
+
+      beforeEach(async () => {
+        await publish();
+        await joined(FRIEND);
+      });
+
+      it('gives nothing at the delivery and pays both once the return period is over', async () => {
+        const dueAt = clock.now().add({ hours: 7 * DAY });
+        expect(await deliverWithReturns(FRIEND)).toBe('pending');
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'WAITING',
+          dueAt,
+          decidedAt: null,
+          qualifyingOrderId: orderOf(FRIEND),
+          qualifyingSellerOrderId: sellerOrderOf(FRIEND),
+        });
+        // The buyers and the card providers are compared only when it is decided.
+        expect(p3.referralSignals.calls).toBe(0);
+        expect(await decide()).toEqual({});
+        pass(7 * DAY);
+        expect(await decide()).toEqual({ rewarded: 1 });
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'QUALIFIED',
+          dueAt: null,
+          costMinor: 1300n,
+          qualifyingSellerOrderId: sellerOrderOf(FRIEND),
+        });
+        expect(wallet()).toEqual([[REFERRER, 700n]]);
+        expect(couponsGiven()).toEqual([[FRIEND, 600n]]);
+        expect(await decide()).toEqual({});
+        expect(wallet()).toHaveLength(1);
+      });
+
+      it('pays nothing for an order that was returned, and lets the next one count', async () => {
+        await deliverWithReturns(FRIEND);
+        await keeps(FRIEND, 4999n);
+        pass(7 * DAY);
+        expect(await decide()).toEqual({ returned: 1 });
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'PENDING',
+          dueAt: null,
+          qualifyingOrderId: null,
+          qualifyingSellerOrderId: null,
+        });
+        expect(wallet()).toEqual([]);
+        expect(await deliverWithReturns(FRIEND)).toBe('pending');
+        pass(7 * DAY);
+        expect(await decide()).toEqual({ rewarded: 1 });
+      });
+
+      it('expires when the order was returned and the window to order has ended', async () => {
+        await deliverWithReturns(FRIEND, 0n + 5000n);
+        await keeps(FRIEND, 0n);
+        pass(10 * DAY);
+        expect(await decide()).toEqual({ returned: 1 });
+        expect(referralOf(FRIEND)).toMatchObject({ status: 'EXPIRED', qualifyingOrderId: null });
+      });
+
+      it('still pays an order delivered in time whose return period ends after the window', async () => {
+        pass(8 * DAY);
+        await deliverWithReturns(FRIEND);
+        pass(7 * DAY);
+        expect(clock.now().epochMilliseconds).toBeGreaterThan(
+          referralOf(FRIEND).expiresAt.epochMilliseconds,
+        );
+        expect(await decide()).toEqual({ rewarded: 1 });
+      });
+
+      it('compares the buyers at the end: a person looks, or one card refuses it', async () => {
+        await joined(FRIEND_2);
+        await deliverWithReturns(FRIEND);
+        await deliverWithReturns(FRIEND_2);
+        pass(7 * DAY);
+        // The first of the two is due first.
+        const looks = [
+          { ...CLEAR, address: 'same' as const },
+          { ...CLEAR, card: 'same' as const },
+        ];
+        const compare = jest
+          .spyOn(p3.referralSignals, 'compare')
+          .mockImplementation(() => Promise.resolve(looks.shift()!));
+        expect(await decide()).toEqual({ held: 1, rejected: 1 });
+        compare.mockRestore();
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'HELD',
+          holdReasons: ['SAME_ADDRESS'],
+          dueAt: null,
+          qualifyingOrderId: orderOf(FRIEND),
+        });
+        expect(referralOf(FRIEND_2)).toMatchObject({
+          status: 'REJECTED',
+          rejectReason: 'SAME_PAYMENT',
+          qualifyingOrderId: orderOf(FRIEND_2),
+        });
+        expect(wallet()).toEqual([]);
+      });
+
+      it('waits on while the payout is held or a fact is missing, and ends with a lost dispute', async () => {
+        await deliverWithReturns(FRIEND);
+        pass(7 * DAY);
+        const order = sellerOrderOf(FRIEND);
+        p3.payoutAnchors.held.add(order);
+        expect(await decide()).toEqual({ postponed: 1 });
+        expect(await decide()).toEqual({});
+        p3.payoutAnchors.held.delete(order);
+        pass(6);
+        p3.payoutAnchors.broken = true;
+        expect(await decide()).toEqual({ postponed: 1 });
+        p3.payoutAnchors.broken = false;
+        pass(1);
+        gstRulingConfirmed = false;
+        expect(await decide()).toEqual({ postponed: 1 });
+        gstRulingConfirmed = true;
+        pass(6);
+        p3.payoutAnchors.disputesLost.add(order);
+        expect(await decide()).toEqual({ rejected: 1 });
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'REJECTED',
+          rejectReason: 'ORDER_RETURNED',
+        });
+        expect(wallet()).toEqual([]);
+      });
+
+      it('decides nothing while promotions are off', async () => {
+        await deliverWithReturns(FRIEND);
+        pass(7 * DAY);
+        const on = setting.row;
+        setting.row = { ...on!, status: 'off' };
+        expect(await decide()).toEqual({});
+        setting.row = on;
+        expect(await decide()).toEqual({ rewarded: 1 });
+      });
+
+      it('retries a delivery whose payout release is not known yet', async () => {
+        p3.payoutAnchors.broken = true;
+        expect(await deliver(FRIEND)).toBe('promotions.try-again');
+        expect(referralOf(FRIEND).status).toBe('PENDING');
+      });
+
+      it('gives a waiting friend one of the places, and shows both buyers no more than before', async () => {
+        await joined(FRIEND_2);
+        await deliverWithReturns(FRIEND);
+        await deliverWithReturns(FRIEND_2);
+        expect(await viewMyReferral(deps, as('customer', REFERRER))).toMatchObject({
+          value: { pending: 2, qualified: 0, earnedMinor: 0n },
+        });
+        expect(await viewReceivedInvite(deps, as('customer', FRIEND))).toMatchObject({
+          value: { invite: { state: 'waiting' } },
+        });
+        expect(await join(FRIEND_3)).toEqual({
+          ok: false,
+          error: { code: 'promotions.referral-not-eligible' },
+        });
+        const page = await listReferralPage(deps, admin, { query: { view: 'return-period' } });
+        expect(page).toMatchObject({
+          value: { items: [{ status: 'WAITING' }, { status: 'WAITING' }] },
+        });
+      });
+    });
+
     it('shows a buyer what the program gives now', async () => {
       await publish();
       expect(await viewMyReferral(deps, as('customer', REFERRER))).toMatchObject({
@@ -1188,7 +1375,15 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       ]);
       expect(await countReferralList(deps, admin, { query: {} })).toEqual({
         ok: true,
-        value: { all: 3, waiting: 1, review: 1, rewarded: 1, refused: 0, expired: 0 },
+        value: {
+          all: 3,
+          waiting: 1,
+          'return-period': 0,
+          review: 1,
+          rewarded: 1,
+          refused: 0,
+          expired: 0,
+        },
       });
       clock.advance(Temporal.Duration.from({ hours: 241 }));
       expect((await list({ view: 'expired' })).items).toMatchObject([{ status: 'EXPIRED' }]);
