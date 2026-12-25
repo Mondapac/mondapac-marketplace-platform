@@ -16,7 +16,7 @@ const toInstant = (date: Date): Temporal.Instant =>
 
 /**
  * {@link CategoryTaxRuleStore} on `catalog.category_tax_rules`, `category_tax_rule_revisions` and
- * `category_tax_drafts` (migration `20261225200700_catalog_category_tax_rules`). Every statement
+ * `category_tax_drafts` (migration `20261225185998_catalog_category_tax_rules`). Every statement
  * goes through `PrismaService.tx(market)` with `marketId` at the top level of `where`.
  */
 export class PrismaCategoryTaxRuleStore implements CategoryTaxRuleStore {

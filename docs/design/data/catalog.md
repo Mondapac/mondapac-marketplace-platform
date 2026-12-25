@@ -346,7 +346,7 @@ its preset whole (no merge, no recursive SQL). No revisions: the audit log
 before and after (audit vocabulary has no code list), not which allergens. Sets run serializable.
 
 `category_tax_rules`, `category_tax_rule_revisions` and `category_tax_drafts` (tax section PR 1.3,
-ADR-0073 decision 8, migration `20261225200700_catalog_category_tax_rules`): the tax a new product of
+ADR-0073 decision 8, migration `20261225185998_catalog_category_tax_rules`): the tax a new product of
 a category starts with. The rule is one row per `(market_id, category_id)` with `choice`
 (`tax-category`, `seller-chooses`, `parent`), `tax_category_code` (present exactly with
 `tax-category`; a code of the Market's list, checked by the use case) and `version`; it is never
