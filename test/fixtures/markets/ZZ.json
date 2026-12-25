@@ -158,6 +158,7 @@
     "customerOrderPage": "https://storefront.zz.test/account/orders",
     "unsubscribePage": "https://storefront.zz.test/email/unsubscribe",
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
+    "pointsPage": "https://storefront.zz.test/account/rewards",
     "emailKinds": { "enabled": true },
     "customerPush": { "enabled": true },
     "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },

@@ -21,6 +21,11 @@ import {
   type ReviewRequestRepository,
 } from '../application/ports/review-request.repository';
 import {
+  POINTS_CHANGE_NOTICE_REPOSITORY,
+  type PointsChangeNoticeRepository,
+} from '../application/ports/points-change-notice.repository';
+import { PrismaPointsChangeNoticeRepository } from './prisma-points-change-notice.repository';
+import {
   AUTOMATIC_MAIL_REPOSITORY,
   type AutomaticMailRepository,
 } from '../application/ports/automatic-mail.repository';
@@ -109,6 +114,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AutomaticMailRepository =>
       new PrismaAutomaticMailRepository(prisma),
+  },
+  {
+    provide: POINTS_CHANGE_NOTICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PointsChangeNoticeRepository =>
+      new PrismaPointsChangeNoticeRepository(prisma),
   },
   {
     provide: REVIEW_REQUEST_REPOSITORY,

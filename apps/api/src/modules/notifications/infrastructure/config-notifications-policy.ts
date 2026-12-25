@@ -62,6 +62,10 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
     return this.markets.get(market.marketId).notifications?.customerPush?.enabled === true;
   }
 
+  pointsPage(market: MarketContext): string | null {
+    return this.markets.get(market.marketId).notifications?.pointsPage ?? null;
+  }
+
   cartReminders(market: MarketContext): CartReminderSettings | null {
     const settings = this.markets.get(market.marketId).notifications?.cartReminders;
     if (settings === undefined) return null;

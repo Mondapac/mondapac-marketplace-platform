@@ -103,6 +103,7 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
         plans: () =>
           Promise.resolve([{ id: GOLD, name: 'Gold', programName: 'Club', published: true }]),
         salesOfLastMonth: () => Promise.resolve(null),
+        planNames: () => Promise.resolve(new Map()),
         adminNames: () => Promise.resolve(new Map()),
       },
       policy: { program: () => ({ ...settings, lossNoticeOn: true }) },
