@@ -7,9 +7,10 @@ export interface RewardsGiven {
   readonly amount: bigint | null;
 }
 
-const rewardsGiven = (count: number, amount: bigint): RewardsGiven => ({
+/** `orders`: the paid orders behind the rewards, where one can bring several. */
+const rewardsGiven = (count: number, amount: bigint, orders = count): RewardsGiven => ({
   count,
-  amount: count > 0 && count < MIN_COUNT_BASE ? null : amount,
+  amount: count > 0 && orders < MIN_COUNT_BASE ? null : amount,
 });
 
 /** What promotions tells of the invites of friends, with the coupons after refunds. */
@@ -17,7 +18,8 @@ export interface FriendCounts {
   readonly open: boolean;
   readonly invites: number;
   readonly firstOrders: number;
-  readonly held: number;
+  /** Null while promotions are off. */
+  readonly held: number | null;
   readonly credits: { readonly count: number; readonly amount: bigint };
   readonly coupons: { readonly uses: number; readonly amount: bigint };
 }
@@ -32,7 +34,7 @@ export type FriendReferrals =
       readonly status: 'available';
       /** Friends who joined by an invite in the period. */
       readonly invites: number;
-      /** Of them, those with a delivered first order by now. */
+      /** Of them, those with a delivered first order large enough for the reward by now. */
       readonly firstOrders: number;
       /** Basis points; null below five invites. */
       readonly firstOrdersBp: number | null;
@@ -41,7 +43,8 @@ export type FriendReferrals =
        * Null while no program runs and none was given.
        */
       readonly rewards: RewardsGiven | null;
-      readonly held: number;
+      /** Now; null while promotions are off. */
+      readonly held: number | null;
       /** False while the older uses are being read: a refunded coupon is then still in `rewards`. */
       readonly refundsCounted: boolean;
     };
@@ -51,7 +54,7 @@ export function friendReferralsOf(
   refundsCounted: boolean,
 ): FriendReferrals {
   const given = credits.count + coupons.uses;
-  if (!open && invites === 0 && held === 0 && given === 0) return { status: 'off' };
+  if (!open && invites === 0 && (held ?? 0) === 0 && given === 0) return { status: 'off' };
   return {
     status: 'available',
     invites,
@@ -100,6 +103,8 @@ export function shopReferralsOf(
     status: 'available',
     ...counts,
     rewards:
-      !rewards.allowed && rewards.uses === 0 ? null : rewardsGiven(rewards.uses, rewards.amount),
+      !rewards.allowed && rewards.uses === 0
+        ? null
+        : rewardsGiven(rewards.uses, rewards.amount, rewards.orders),
   };
 }

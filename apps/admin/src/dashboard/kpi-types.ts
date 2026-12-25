@@ -709,14 +709,14 @@ export type FriendReferralsKpis =
       readonly status: 'available';
       /** Friends who joined by an invite in the period. */
       readonly invites: number;
-      /** Of them, those whose first order is delivered by now. */
+      /** Of them, those with a delivered first order large enough for the reward by now. */
       readonly firstOrders: number;
       /** Null below five invites. */
       readonly firstOrdersBp: number | null;
       /** Null: none, and none can be given now. */
       readonly rewards: RewardsGiven | null;
-      /** Now, whatever the period. */
-      readonly held: number;
+      /** Now, whatever the period; null while promotions are off. */
+      readonly held: number | null;
       /** False while refunded coupons are still in `rewards`. */
       readonly refundsCounted: boolean;
     };

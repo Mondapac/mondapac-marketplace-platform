@@ -35,13 +35,13 @@ export async function referralFigures(
     const unit = await deps.unitOfWork.run<ReferralFigures, never>(
       market,
       async () => {
-        const [open, invited, credits, couponUses, held] = await Promise.all([
-          switched.ok ? invitesOpen(deps, context, switched.value) : false,
-          reader.countInvites(market, input.window),
-          reader.sumCredits(market, input),
-          reader.inviteCouponUses(market, input),
-          switched.ok ? reader.countHeld(market) : 0,
-        ]);
+        // One after the other: a read-only unit has no transaction, so reads at once would each take a
+        // connection of their own.
+        const open = switched.ok && (await invitesOpen(deps, context, switched.value));
+        const invited = await reader.countInvites(market, input.window);
+        const credits = await reader.sumCredits(market, input);
+        const couponUses = await reader.inviteCouponUses(market, input);
+        const held = switched.ok ? await reader.countHeld(market) : null;
         return ok({ open, ...invited, credits, couponUses, held });
       },
       { readOnly: true },

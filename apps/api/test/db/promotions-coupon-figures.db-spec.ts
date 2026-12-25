@@ -14,7 +14,12 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
-import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
@@ -258,13 +263,18 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
       );
     // The coupons of friends' invites are read the same way, and are never among the apologies.
     const invited = await paid(sorry, { source: 'INVITE' }, INSIDE);
-    const invites = await run(() =>
-      new PrismaReferralFiguresReader(db.service).inviteCouponUses(market, {
-        window: { from: FROM, to: TO },
-        currency,
-      }),
-    );
-    expect(invites).toEqual([{ orderId: invited, key: sorry, amount: 500n }]);
+    const invites = (target = market) =>
+      db.unitOfWork.run(target, async () =>
+        ok(
+          await new PrismaReferralFiguresReader(db.service).inviteCouponUses(target, {
+            window: { from: FROM, to: TO },
+            currency,
+          }),
+        ),
+      );
+    expect(await invites()).toEqual(ok([{ orderId: invited, key: sorry, amount: 500n }]));
+    const elsewhere = await invites(marketOf(otherMarketOf(marketCode)));
+    expect(elsewhere).toEqual(ok([]));
     const found = await uses(currency);
     expect(new Map(found.map((use) => [use.orderId, use]))).toEqual(
       new Map([first, second].map((orderId) => [orderId, { orderId, key: sorry, amount: 500n }])),

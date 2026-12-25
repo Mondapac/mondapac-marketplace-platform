@@ -6,7 +6,7 @@ import type {
 
 /** The reads of the Referrals card (marketing plan PR 3.10): counts in the database, never the rows. */
 export interface ReferralFiguresReader {
-  /** The friends who joined in the window, and how many of them have a delivered first order. */
+  /** The friends who joined in the window, and how many of them have a qualifying order. */
   countInvites(
     market: MarketContext,
     window: DiscountCostRequest['window'],

@@ -676,38 +676,11 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
         ...deps,
         referralFigures: new PrismaReferralFiguresReader(db.service),
       }).execute(context, {
-        window: { from, to: clock.now().add({ seconds: 1 }) },
+        window: { from, to: from.add({ hours: 1 }) },
         currency,
         ...over,
       });
     await publish();
-    const heldBefore = (await valueOf(figures())).held;
-    await friend();
-    await deliver(await friend());
-    await held();
-    const now = { open: true, credits: { count: 1, amount: 700n }, couponUses: [] };
-    // The held one's order is not counted before a person let it go on.
-    const all = await valueOf(figures());
-    expect(all).toEqual({ ...now, invites: 3, firstOrders: all.firstOrders, held: heldBefore + 1 });
-    const [{ count }] = (await rows(
-      `SELECT count(*)::int AS count FROM promotions.referrals
-       WHERE market_id = $1 AND created_at >= $2 AND qualifying_order_id IS NOT NULL`,
-      [mk, from.toString()],
-    )) as [{ count: number }];
-    expect(all.firstOrders).toBe(count);
-    expect(await valueOf(figures({ currency: 'XTS' }))).toMatchObject({
-      invites: 3,
-      credits: { count: 0, amount: 0n },
-    });
-    const earlier = { from: from.subtract({ seconds: 1 }), to: from };
-    expect(await valueOf(figures({ window: earlier }))).toMatchObject({ invites: 0 });
-
-    // What joins a trial never counts; what came before it does.
-    await publish({ testMode: true });
-    await friend();
-    expect(await valueOf(figures())).toMatchObject({ open: false, invites: 3 });
-    await publish();
-
     const other = marketOf(otherMarketOf(code));
     const elsewhere = testCallContext(
       other,
@@ -719,9 +692,48 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       }),
       'referral-db-person-2',
     );
-    expect(await valueOf(figures({}, elsewhere))).toMatchObject({
+    const heldBefore = (await valueOf(figures())).held;
+    const theirs = await valueOf(figures({}, elsewhere));
+    await friend();
+    await deliver(await friend());
+    await held();
+    const now = { open: true, credits: { count: 1, amount: 700n }, couponUses: [] };
+    // Of three friends one got the reward and one is held: both have a qualifying order.
+    const all = { ...now, invites: 3, firstOrders: 2, held: heldBefore! + 1 };
+    expect(await valueOf(figures())).toEqual(all);
+    expect(await valueOf(figures({ currency: 'XTS' }))).toMatchObject({
+      invites: 3,
       credits: { count: 0, amount: 0n },
-      couponUses: [],
+    });
+    const earlier = { from: from.subtract({ seconds: 1 }), to: from };
+    expect(await valueOf(figures({ window: earlier }))).toMatchObject({ invites: 0 });
+
+    // What joins a trial never counts, nor the credits it only records.
+    await publish({ testMode: true });
+    await deliver(await friend());
+    expect(await valueOf(figures())).toEqual({ ...all, open: false });
+    await publish();
+
+    // Switched off, the past stays and nobody can decide what is held.
+    await valueOf(make(SetPromotionsStatus).execute(as('admin'), { status: 'off' }));
+    expect(await valueOf(figures())).toEqual({ ...all, open: false, held: null });
+    await valueOf(make(SetPromotionsStatus).execute(as('admin'), { status: 'active' }));
+
+    // Nothing made here shows in the other Market.
+    expect(await valueOf(figures({}, elsewhere))).toEqual(theirs);
+    const admin = as('admin');
+    const loginAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { adminAccountId: ids.next() } },
+    } as unknown as CallContext;
+    expect(await figures({}, loginAs)).toEqual(err({ code: 'access.denied' }));
+    expect(ViewReferralFigures.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [
+        'commission-payouts.settlement.view',
+        'promotions.promotion.manage',
+        'promotions.referral.view',
+      ],
     });
     expect(await figures({}, as('customer'))).toEqual(err({ code: 'access.denied' }));
     expect(await figures({ currency: 'dollars' })).toEqual(err({ code: 'validation.failed' }));

@@ -1361,8 +1361,8 @@ without that key gets `null` from the server for that half; one that fails leave
 (`promotions.referralFigures`, `marketing.shopReferralFigures`); no buyer or shop is named.
 
 - **Friends.** Invites: friends who joined in the period. First orders: how many **of those friends** have
-  a first order that qualified by now, so the share is of one group and grows later. The day a first order
-  qualified is not stored. The New buyers card counts first orders **paid** in the period: another number.
+  a delivered first order large enough for the reward by now; one held or refused after that is among them.
+  The share is of one group and grows later. The day a first order qualified is not stored. The New buyers card counts first orders **paid** in the period: another number.
   Referrals of a trial never count.
 - **Friends' rewards.** Store credits given in the period (waiting or granted, both sides) and invite
   coupons used in its paid orders, those after refunds from `discount_uses` (`couponUseTotals`, shared
@@ -1371,7 +1371,9 @@ without that key gets `null` from the server for that half; one that fails leave
 - **Shops.** Joined and goal reached, each by its own day; a rejected one does not count as reached, a held
   one does. The goal shown is of the terms in force. Rewards are the row `seller-referral` of the
   marketing cost, by the same read, so the two cannot differ.
-- **Hold-back.** Money of 1 to 4 rewards is null, the share under five invites too. Counts stay counts.
+- **Hold-back.** Money of 1 to 4 rewards is null (for shops also of 1 to 4 paid orders, as the cost card does),
+  the share under five invites too. Counts stay counts. As under Shop referrals above, a viewer of the cost card can work a
+  single held row out from its total, and five orders can be of one shop; the same key opens the seller ledger.
 - **`off`** when a program is closed and has nothing to tell: nothing in the period, no reward, nothing
   held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
-- **Held** is as of now, the same rows as the queue on Needs action.
+- **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.

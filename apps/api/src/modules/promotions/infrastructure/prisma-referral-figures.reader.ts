@@ -25,8 +25,6 @@ export class PrismaReferralFiguresReader implements ReferralFiguresReader {
         { termsId: null, promotion: { is: { testMode: false } } },
       ],
     };
-    // One after the other: a read-only unit has no transaction, so each count at once would take a
-    // connection of its own.
     const invites = await table.count({ where });
     const firstOrders =
       invites === 0

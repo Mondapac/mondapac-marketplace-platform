@@ -1485,6 +1485,8 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       });
     clock.set(start);
     const heldBefore = valueOf(await read(0, 1)).held;
+    const elsewhere = as('admin', null, marketOf(otherMarketOf(code)));
+    const theirs = valueOf(await read(0, 48, elsewhere));
     const referrer = shop();
     const one = await running(referrer, 1000n);
     const refused = await running(referrer, 1000n);
@@ -1523,8 +1525,17 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     await publish({ open: false });
     expect(valueOf(await read(0, 48))).toEqual({ ...figures, open: false });
 
-    const elsewhere = as('admin', null, marketOf(otherMarketOf(code)));
-    expect(valueOf(await read(0, 48, elsewhere))).toMatchObject({ joined: 0, reached: 0 });
+    // Nothing made here shows in the other Market.
+    expect(valueOf(await read(0, 48, elsewhere))).toEqual(theirs);
+    const loginAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { adminAccountId: ids.next() } },
+    } as unknown as CallContext;
+    expect(await read(0, 48, loginAs)).toEqual(refusal('access.denied'));
+    expect(ViewShopReferralFigures.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: ['marketing.seller-referral.view'],
+    });
     expect(await read(0, 48, as('seller', referrer))).toEqual(refusal('access.denied'));
   });
 

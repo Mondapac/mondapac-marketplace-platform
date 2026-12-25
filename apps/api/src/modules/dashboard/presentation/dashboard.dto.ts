@@ -880,7 +880,8 @@ export class FriendReferralsKpiBody {
   @ApiProperty({
     required: false,
     type: Number,
-    description: 'Of `invites`, those whose first order is delivered by now.',
+    description:
+      'Of `invites`, those with a delivered first order large enough for the reward by now.',
   })
   firstOrders?: number;
   @ApiProperty({
@@ -899,7 +900,13 @@ export class FriendReferralsKpiBody {
       'sides. Null: none, and none can be given now.',
   })
   rewards?: RewardsGivenBody | null;
-  @ApiProperty({ required: false, type: Number, description: HELD }) held?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    nullable: true,
+    description: `${HELD} Null while promotions are off.`,
+  })
+  held?: number | null;
   @ApiProperty({
     required: false,
     description: 'False: older uses are still being read, so refunded coupons are in `rewards`.',

@@ -5,6 +5,7 @@ import { kpiMoney, kpiRate } from '../dashboard/kpi-format.ts';
 import { CardSkeleton, Slot, part, useRange, type CardProps } from '../dashboard/kpi-parts.tsx';
 import { FIGURE, Hint, MUTED, Tile, failedCard } from '../dashboard/kpi-phase2.tsx';
 import { RetryError } from '../dashboard/retry-error.tsx';
+import { MIN_ORDERS } from '../dashboard/kpis.tsx';
 import type {
   FriendReferralsKpis,
   RewardsGiven,
@@ -22,17 +23,22 @@ const LINK = 'text-link underline';
 /** One half of the card: a title with the way to its page, then its figures. */
 function Half({
   title,
+  definition,
   link,
   children,
 }: {
   readonly title: string;
+  readonly definition: string;
   readonly link: { readonly href: string; readonly label: string };
   readonly children: ReactNode;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
-        <h3 className={SMALL_TITLE}>{title}</h3>
+        <div className="flex min-w-0 items-center gap-1">
+          <h3 className={SMALL_TITLE}>{title}</h3>
+          <Hint name={title} definition={definition} />
+        </div>
         <a
           className={`inline-flex min-h-11 shrink-0 items-center text-xs font-medium lg:min-h-0 ${LINK}`}
           href={link.href}
@@ -50,11 +56,14 @@ function Rows({
   rewards,
   about,
   held,
+  of,
   href,
 }: {
   readonly rewards: RewardsGiven | null;
   readonly about: string;
-  readonly held: number;
+  readonly held: number | null;
+  /** The half's title, to tell the two links to held ones apart. */
+  readonly of: string;
   readonly href: string;
 }) {
   const t = useTranslations('analytics.marketing.referrals');
@@ -62,7 +71,10 @@ function Rows({
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {rewards === null ? null : (
-        <FigureRow label={t('rewards.label')} about={about}>
+        <FigureRow
+          label={t('rewards.label')}
+          about={rewards.amount === null ? t('rewards.few', { minimum: MIN_ORDERS }) : about}
+        >
           {rewards.count === 0 ? (
             <span className="shrink-0 font-medium text-fg-secondary">{t('rewards.none')}</span>
           ) : (
@@ -70,22 +82,28 @@ function Rows({
           )}
         </FigureRow>
       )}
-      <FigureRow
-        label={
-          held === 0 ? (
-            t('held.label')
-          ) : (
-            <a className={LINK} href={`${href}?tab=review`}>
-              {t('held.label')}
-            </a>
-          )
-        }
-        about={t('held.about')}
-      >
-        <span className="shrink-0 font-semibold tabular-nums text-fg">
-          {formatCount(held, false, locale)}
-        </span>
-      </FigureRow>
+      {held === null ? null : (
+        <FigureRow
+          label={
+            held === 0 ? (
+              t('held.label')
+            ) : (
+              <a
+                className={`-my-3 inline-flex min-h-11 items-center lg:my-0 lg:min-h-0 ${LINK}`}
+                href={`${href}?tab=review`}
+                aria-label={t('held.of', { of })}
+              >
+                {t('held.label')}
+              </a>
+            )
+          }
+          about={t('held.about')}
+        >
+          <span className="shrink-0 font-semibold tabular-nums text-fg">
+            {formatCount(held, false, locale)}
+          </span>
+        </FigureRow>
+      )}
     </ul>
   );
 }
@@ -113,6 +131,7 @@ function FriendsHalf({ k }: { readonly k: Friends }) {
       <Rows
         rewards={k.rewards}
         about={t('friends.rewards')}
+        of={t('friends.title')}
         held={k.held}
         href={BUYER_REFERRAL_HREF}
       />
@@ -144,6 +163,7 @@ function ShopsHalf({ k }: { readonly k: Shops }) {
       <Rows
         rewards={k.rewards}
         about={t('shops.rewards')}
+        of={t('shops.title')}
         held={k.held}
         href={SELLER_REFERRAL_HREF}
       />
@@ -178,20 +198,18 @@ export function ReferralsCard({ source, allowed }: Pick<CardProps, 'source' | 'a
         if (halves.every(({ body }) => body === null)) return failedCard(frame);
         const answer = friends.kind === 'ok' ? friends : shops.kind === 'ok' ? shops : null;
         const scope = answer === null ? null : range(answer.value);
-        const definition = [t('definition'), ...halves.map(({ id }) => t(`${id}.definition`))].join(
-          ' ',
-        );
         return (
           <DashboardCard
             {...frame}
             {...(scope === null ? {} : { scope })}
-            titleAdornment={<Hint name={frame.title} definition={definition} />}
+            titleAdornment={<Hint name={frame.title} definition={t('definition')} />}
           >
             <div className={`grid gap-x-8 gap-y-6 ${halves.length === 2 ? 'lg:grid-cols-2' : ''}`}>
               {halves.map(({ id, body }) => (
                 <Half
                   key={id}
                   title={t(`${id}.title`)}
+                  definition={t(`${id}.definition`)}
                   link={{
                     href: id === 'friends' ? BUYER_REFERRAL_HREF : SELLER_REFERRAL_HREF,
                     label: t(`${id}.action`),

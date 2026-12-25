@@ -217,14 +217,17 @@ export interface ReferralFigures {
   readonly open: boolean;
   /** Friends who joined by a buyer's invite in the window. */
   readonly invites: number;
-  /** Of {@link invites}, those whose first order has been delivered by now. */
+  /**
+   * Of {@link invites}, those with a delivered first order large enough for the reward recorded by
+   * now; one held or refused after that is among them.
+   */
   readonly firstOrders: number;
   /** Store credits given in the window to either side, those on their way to the wallet included. */
   readonly credits: { readonly count: number; readonly amount: bigint };
   /** The uses of coupons given for an invite, whenever they were given. */
   readonly couponUses: readonly CouponOrderUse[];
-  /** Waiting for a person now, as on the admin work queue; none while promotions are off. */
-  readonly held: number;
+  /** Waiting for an admin now; null while promotions are off, when nobody can decide them. */
+  readonly held: number | null;
 }
 
 /**

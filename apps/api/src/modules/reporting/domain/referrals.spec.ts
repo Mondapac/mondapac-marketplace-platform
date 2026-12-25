@@ -61,6 +61,9 @@ describe('the invites of friends', () => {
     expect(friends({ ...quiet, open: true })).toMatchObject({ rewards: none, invites: 0 });
     expect(friends({ ...quiet, invites: 6 })).toMatchObject({ invites: 6, rewards: null });
     expect(friends({ ...quiet, held: 1 })).toMatchObject({ held: 1, rewards: null });
+    // Promotions off: what is held is not known, and is no reason for a card.
+    expect(friends({ ...quiet, held: null })).toEqual({ status: 'off' });
+    expect(friends({ ...quiet, held: null, invites: 6 })).toMatchObject({ held: null });
     expect(friends({ ...quiet, credits: { count: 9, amount: 900n } })).toMatchObject({
       rewards: { count: 9, amount: 900n },
     });
@@ -93,14 +96,16 @@ describe('the shops that shops brought', () => {
       held: 1,
       rewards: { count: 12, amount: 34_000n },
     });
-    expect(shops({}, { uses: 4 })).toMatchObject({ rewards: { count: 4, amount: null } });
+    const few = { rewards: { count: 6, amount: null } };
+    // Six seller orders of four paid orders: the cost card would not show them either.
+    expect(shops({}, { orders: 4, uses: 6 })).toMatchObject(few);
   });
 
   it('is off only while nothing is open, past or waiting', () => {
     expect(shops(still, noRewards)).toEqual({ status: 'off' });
     expect(shops({ ...still, reached: 1 }, noRewards)).toMatchObject({ reached: 1, rewards: null });
     // Lower commission of earlier rewards still costs after the program is closed.
-    expect(shops(still, { allowed: false, uses: 8, amount: 900n })).toMatchObject({
+    expect(shops(still, { allowed: false, orders: 7, uses: 8, amount: 900n })).toMatchObject({
       rewards: { count: 8, amount: 900n },
     });
     expect(shops({ open: true }, { uses: 0, amount: 0n })).toMatchObject({ rewards: none });

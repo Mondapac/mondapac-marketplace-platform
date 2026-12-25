@@ -24,7 +24,8 @@ export const MARKETING_SECTIONS = [
 
 /**
  * The cards of Analytics > Marketing. They all have the page's two keys, the sales by campaign link
- * also the campaigns key, and each half of Referrals the key of its page; a link shows only with the key of the page it opens.
+ * also the campaigns key, and each half of Referrals the key of its page; a link shows only with the
+ * key of the page it opens.
  */
 export function MarketingCards({
   permissionKeys,

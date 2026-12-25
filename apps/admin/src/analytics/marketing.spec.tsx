@@ -618,8 +618,8 @@ describe('the Referrals card', () => {
       'Joined7',
       'Reached the goal3$1,000.00 in 90 days',
       'Rewards givenCommission not charged, part of Marketing cost$450.00',
-      'Held for a check nowWaiting for an admin to decide2',
-      'Held for a check nowWaiting for an admin to decide1',
+      'Held for a check nowNeeds review by an admin2',
+      'Held for a check nowNeeds review by an admin1',
     ]) {
       expect(words()).toContain(part);
     }
@@ -632,6 +632,10 @@ describe('the Referrals card', () => {
       '/seller-referral?tab=review',
     ]);
     expect(within(region()!).queryByRole('button', { name: 'Export' })).toBeNull();
+    // Two links with the same words are told apart by name.
+    for (const half of halves()) {
+      expect(screen.getByRole('link', { name: `Held for a check now: ${half}` })).toBeTruthy();
+    }
   });
 
   it.each([
@@ -668,7 +672,7 @@ describe('the Referrals card', () => {
 
   it('says few and none in words, never as an amount', () => {
     page(answer({ ...ALL_ON, ...FEW_REFERRALS }), KEYS);
-    expect(words()).toContain('to both sidesNot enough data yet');
+    expect(words()).toContain('Rewards givenShown once 5 or more were givenNot enough data yet');
     expect(words()).toContain('part of Marketing costNone in this period');
     expect(words()).toContain('coupons given back by refunds are still in the rewards');
     expect(words()).not.toContain('of invites');
@@ -688,6 +692,12 @@ describe('the Referrals card', () => {
     expect(words()).not.toContain('Rewards given');
     expect(words()).not.toContain(' days');
     expect(words()).toContain('Held for a check now');
+  });
+
+  it('has no row of what is held while promotions are off', () => {
+    page(answer({ friendReferrals: { status: 'ok', kpis: { ...FRIENDS, held: null } } }), KEYS);
+    expect(words()).toContain('Invites124');
+    expect(words()).not.toContain('Held for a check');
   });
 
   it('fails in one half and keeps the other, or as a whole', () => {
