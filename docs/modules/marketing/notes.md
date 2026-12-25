@@ -287,7 +287,7 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   (`payments-binding.module.ts`) binds the bank comparison at start. Not bound, nothing is decided.
 - **No AI use**: no AI tool may create, approve or change a referral or its terms (ADR-0019 R2).
 - **Deploy**: migration, then API and worker together. Before the switch goes on: every API and worker on
-  the version of 20261225178200 (one before it loses the refunds Mondapac pays for, and does not take
+  the version of 20261225180100 (one before it loses the refunds Mondapac pays for, and does not take
   rewards back), the pages,
   and the owner's terms.
 
