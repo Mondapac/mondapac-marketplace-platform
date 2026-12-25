@@ -370,6 +370,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       // A text written for exactly the new English stays as it is.
       const stale = live.filter((row) => row.englishFingerprint !== fingerprints.get(row.key));
       for (const row of stale) if (row.status === 'reviewed') taken.add(row.language);
+      const moved = await this.notBeforeTexts(market, [...fingerprints.keys()], when);
       for (const ids of chunks(stale.map((row) => row.id))) {
         await db.languagesTranslation.updateMany({
           where: {
@@ -377,7 +378,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
             id: { in: ids },
             status: { in: [...LIVE_STATUSES] },
           },
-          data: { status: 'changed', updatedAt: when, version: { increment: 1 } },
+          data: { status: 'changed', updatedAt: moved, version: { increment: 1 } },
         });
       }
     }
@@ -396,13 +397,11 @@ export class PrismaTranslationRepository implements TranslationRepository {
           },
         });
       }
+      const keys = part.map((entry) => entry.key);
+      const moved = await this.notBeforeTexts(market, keys, when);
       await db.languagesTranslation.updateMany({
-        where: {
-          marketId: market.marketId,
-          key: { in: part.map((entry) => entry.key) },
-          status: 'obsolete',
-        },
-        data: { status: 'changed', updatedAt: when, version: { increment: 1 } },
+        where: { marketId: market.marketId, key: { in: keys }, status: 'obsolete' },
+        data: { status: 'changed', updatedAt: moved, version: { increment: 1 } },
       });
     }
 
@@ -417,17 +416,34 @@ export class PrismaTranslationRepository implements TranslationRepository {
         select: { language: true },
       });
       for (const row of losing) taken.add(row.language);
+      const moved = await this.notBeforeTexts(market, part, when);
       await db.languagesTranslation.updateMany({
         where: {
           marketId: market.marketId,
           key: { in: part },
           status: { in: [...LIVE_STATUSES, 'changed'] },
         },
-        data: { status: 'obsolete', updatedAt: when, version: { increment: 1 } },
+        data: { status: 'obsolete', updatedAt: moved, version: { increment: 1 } },
       });
     }
 
     return [...taken].sort();
+  }
+
+  /**
+   * The time to write on the texts of these keys, which this unit holds: `when`, or the time of the
+   * newest text when one was saved after `when` was read (a text never changes before it was made).
+   */
+  private async notBeforeTexts(
+    market: MarketContext,
+    keys: readonly string[],
+    when: Date,
+  ): Promise<Date> {
+    const { _max } = await this.prisma.tx(market).languagesTranslation.aggregate({
+      where: { marketId: market.marketId, key: { in: [...keys] } },
+      _max: { createdAt: true },
+    });
+    return _max.createdAt !== null && _max.createdAt > when ? _max.createdAt : when;
   }
 
   async findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null> {

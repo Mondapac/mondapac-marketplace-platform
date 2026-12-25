@@ -364,7 +364,10 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   it), the CHECK of `translation_keys.kind`, `TRANSLATION_KINDS` and `translations.list.filter.kind` in
   the admin, and the shape of `kind` in the admin relay (`apps/admin/src/server/bff.ts`, three routes).
   Decide also: `CATALOGUE_KINDS` lists the kinds the public catalogue and the preview serve, so a new
-  one stays private until it is added there; `coverage` counts every kind, and so does the publish gate;
+  one stays private until it is added there; `coverage` counts every kind, but the publish gate
+  (`evaluateGate`) counts only `site` and `email`, so a new kind needs its own check there or a language
+  can be published without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
+  `packages/translation-kit/src/manifest.ts`;
   and the relay's shape of `area` takes no capital letter, which some panel areas have.
 - **A save holds its key** (`holdKey`): it locks the key's row and checks that the English is still the one
   the text was judged against. A sync waits for it, and a save that comes after a sync answers

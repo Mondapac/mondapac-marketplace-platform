@@ -564,7 +564,7 @@ export function describeTranslationListAtSize(): void {
 
       it('moves a text that was saved while the run was under way', async () => {
         manifest = manifestOf(BASE + 3, (index) => `Third text ${index}`);
-        const during = storeThatWaits('catalogueKeys', async () => {
+        const during = storeThatWaits('applySync', async () => {
           clock.advance(Temporal.Duration.from({ seconds: 5 }));
           await owner.query(
             `INSERT INTO languages.translations
