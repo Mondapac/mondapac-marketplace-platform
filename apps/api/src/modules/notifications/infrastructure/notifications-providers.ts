@@ -80,6 +80,11 @@ import { PrismaCartReminderRepository } from './prisma-cart-reminder.repository'
 import { PrismaInAppNoticeRepository } from './prisma-in-app-notice.repository';
 import { PrismaMarketingMailSlotRepository } from './prisma-marketing-mail-slot.repository';
 import { PrismaReviewRequestRepository } from './prisma-review-request.repository';
+import {
+  SELLER_FIRST_DAYS_REPOSITORY,
+  type SellerFirstDaysRepository,
+} from '../application/ports/seller-first-days.repository';
+import { PrismaSellerFirstDaysRepository } from './prisma-seller-first-days.repository';
 import { PrismaOfferQueueBacklogRepository } from './prisma-offer-queue-backlog.repository';
 import { PrismaSupportContactRepository } from './prisma-support-contact.repository';
 
@@ -126,6 +131,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ReviewRequestRepository =>
       new PrismaReviewRequestRepository(prisma),
+  },
+  {
+    provide: SELLER_FIRST_DAYS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerFirstDaysRepository =>
+      new PrismaSellerFirstDaysRepository(prisma),
   },
   {
     provide: REVIEW_HELPFUL_NOTICE_REPOSITORY,

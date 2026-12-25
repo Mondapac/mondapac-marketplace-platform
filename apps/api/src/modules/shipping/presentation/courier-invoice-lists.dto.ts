@@ -1,6 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { CourierInvoiceDetail } from '../application/use-cases/view-courier-invoice.use-case';
-import type { CourierInvoice, CourierInvoiceLine } from '../domain/courier-invoice';
+import {
+  gstRangeOf,
+  type CourierInvoice,
+  type CourierInvoiceLine,
+} from '../domain/courier-invoice';
 
 const MINOR = "Minor units of `currency` as a string, GST included; '-' in front when negative";
 const nullable = (description: string) => ({ type: String, nullable: true, description }) as const;
@@ -68,7 +72,8 @@ export class CourierInvoiceLineBody {
   @ApiProperty({ enum: ['delivery', 'waiting', 'return', 'cancel', 'adjustment', 'other'] })
   kind!: string;
   @ApiProperty({ description: MINOR }) billedMinor!: string;
-  @ApiProperty(nullable('The GST in it, when the file had it')) gstMinor!: string | null;
+  @ApiProperty(nullable('The GST in it; null when the file did not state it, never worked out'))
+  gstMinor!: string | null;
   @ApiProperty(nullable('YYYY-MM-DD')) chargedOn!: string | null;
   @ApiProperty({
     enum: ['matched', 'price-different', 'extra-charge', 'not-found', 'already-billed'],
@@ -129,7 +134,32 @@ export class CourierInvoiceLineListBody extends ListPageBody {
   @ApiProperty(COUNTS) counts!: Readonly<Record<string, number>>;
 }
 
+export class CourierInvoiceEnteredGstBody {
+  @ApiProperty({ description: 'Minor units of `currency` as a string' }) minor!: string;
+  @ApiProperty() at!: string;
+  @ApiProperty({ description: 'The admin who entered it' }) by!: string;
+  @ApiProperty({ description: 'What the admin wrote' }) reason!: string;
+}
+
+export class CourierInvoiceGstBody {
+  @ApiProperty({ description: 'The courier charged no GST, as an admin said when adding it' })
+  none!: boolean;
+  @ApiProperty({ description: 'The sum of the lines that state it, minor units as a string' })
+  knownMinor!: string;
+  @ApiProperty({ description: 'Lines whose GST the file did not state: never counted as zero' })
+  unknownCount!: number;
+  @ApiProperty({ description: 'An entered GST is knownMinor, or above this' }) fromMinor!: string;
+  @ApiProperty({ description: 'An entered GST is knownMinor, or below this' }) toMinor!: string;
+  @ApiProperty({
+    type: CourierInvoiceEnteredGstBody,
+    nullable: true,
+    description: 'The GST of the whole invoice, entered from the paper',
+  })
+  entered!: CourierInvoiceEnteredGstBody | null;
+}
+
 export class CourierInvoiceDetailBody extends CourierInvoiceBody {
+  @ApiProperty({ type: CourierInvoiceGstBody }) gst!: CourierInvoiceGstBody;
   @ApiProperty({ type: Object, description: 'The lines of each tab' })
   counts!: Readonly<Record<string, number>>;
   @ApiProperty({ description: 'Problem lines with a decision' }) decidedCount!: number;
@@ -145,8 +175,26 @@ export class CourierInvoiceDetailBody extends CourierInvoiceBody {
   notOnInvoiceCount!: number | null;
 }
 
+const gstBody = ({ invoice, lineGst }: CourierInvoiceDetail): CourierInvoiceGstBody => ({
+  none: invoice.noGst,
+  knownMinor: lineGst.knownMinor.toString(),
+  unknownCount: lineGst.unknownCount,
+  fromMinor: gstRangeOf(lineGst).fromMinor.toString(),
+  toMinor: gstRangeOf(lineGst).toMinor.toString(),
+  entered:
+    invoice.enteredGst === null
+      ? null
+      : {
+          minor: invoice.enteredGst.minor.toString(),
+          at: invoice.enteredGst.at.toString(),
+          by: invoice.enteredGst.by,
+          reason: invoice.enteredGst.reason,
+        },
+});
+
 export const detailBody = (detail: CourierInvoiceDetail): CourierInvoiceDetailBody => ({
   ...invoiceBody(detail.invoice),
+  gst: gstBody(detail),
   counts: detail.counts,
   decidedCount: detail.decidedCount,
   disputedCount: detail.disputedCount,

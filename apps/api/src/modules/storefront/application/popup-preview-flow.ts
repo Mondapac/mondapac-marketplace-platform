@@ -352,7 +352,14 @@ export async function redeemPopupPreview(
       format: value.format,
       content,
       // The preview shows the popup at once, whatever its own rules of timing say.
-      timing: { trigger: 'delay', delaySeconds: 0, restDays: null, maxViews: 1 },
+      timing: {
+        trigger: 'delay',
+        delaySeconds: 0,
+        pageNumber: null,
+        restDays: null,
+        maxViews: 1,
+      },
+      holdoutPercent: null,
       offer: facts,
       library: value.library,
     }),

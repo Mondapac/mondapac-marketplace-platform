@@ -83,11 +83,31 @@ export interface InvoiceListAnswer extends PagedAnswer<Invoice> {
   readonly fleets: readonly string[];
 }
 
+/** What is known about the GST of an invoice. */
+export interface InvoiceGst {
+  /** The courier charged none, as an admin said when adding it. */
+  readonly none: boolean;
+  /** The sum of the lines that state it. */
+  readonly knownMinor: string;
+  /** Lines whose GST the file did not state: said apart, never counted as zero. */
+  readonly unknownCount: number;
+  /** A GST to enter is `knownMinor`, or lies between these two. */
+  readonly fromMinor: string;
+  readonly toMinor: string;
+  /** The GST of the whole invoice, entered from the paper. */
+  readonly entered: {
+    readonly minor: string;
+    readonly at: string;
+    readonly reason: string;
+  } | null;
+}
+
 export interface InvoiceDetail extends Invoice {
   readonly counts: Readonly<Record<string, number>>;
   readonly decidedCount: number;
   readonly disputedCount: number;
   readonly voidReason: string | null;
+  readonly gst: InvoiceGst;
   /** Deliveries of the courier in the days of the invoice that no invoice bills; null: not known. */
   readonly notOnInvoiceCount: number | null;
 }
@@ -102,6 +122,7 @@ export interface InvoiceLine {
   readonly orderReference: string | null;
   readonly kind: ChargeKind;
   readonly billedMinor: string;
+  /** Null: the file did not state it. */
   readonly gstMinor: string | null;
   readonly chargedOn: string | null;
   readonly result: LineResult;
@@ -143,6 +164,20 @@ export function statusOf(invoice: Invoice): {
   if (invoice.undecidedCount > 0) return { key: 'to-decide', tone: 'attention' };
   return { key: 'ready', tone: 'info' };
 }
+
+/** The code for the GST of a confirmed invoice: for this invoice at this version only. */
+export const gstProofFor = ({ id, version }: Pick<InvoiceDetail, 'id' | 'version'>) => ({
+  actionKey: 'shipping.courier-invoice.enter-gst',
+  subject: `${id}:${String(version)}`,
+});
+
+/** What the lines state, or between that and all that the other lines bill, as the API judges it. */
+export const gstFits = (
+  gstMinor: string,
+  gst: Pick<InvoiceGst, 'knownMinor' | 'fromMinor' | 'toMinor'>,
+): boolean =>
+  gstMinor === gst.knownMinor ||
+  (BigInt(gstMinor) > BigInt(gst.fromMinor) && BigInt(gstMinor) < BigInt(gst.toMinor));
 
 /** Billed less our estimate; a charge nobody expected is all difference, an unknown one has none. */
 export function lineDifference(line: InvoiceLine): string | null {
@@ -187,6 +222,7 @@ const CHANGED = new Set([
   'shipping.courier-invoice-voided',
   'shipping.courier-invoice-undecided',
   'shipping.courier-invoice-not-found',
+  'shipping.courier-invoice-gst-known',
   'shipping.courier-invoice-line-not-found',
 ]);
 

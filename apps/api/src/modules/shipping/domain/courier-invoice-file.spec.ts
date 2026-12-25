@@ -28,11 +28,13 @@ const mapping = (
     columns?: Partial<CourierInvoiceMapping['columns']>;
     dateFormat?: CourierInvoiceMapping['dateFormat'];
     amountsIncludeGst?: boolean;
+    noGst?: boolean;
     kindWords?: CourierInvoiceMapping['kindWords'];
   } = {},
 ): CourierInvoiceMapping => ({
   dateFormat: null,
   amountsIncludeGst: true,
+  noGst: false,
   kindWords: [],
   ...fields,
   columns: {
@@ -216,6 +218,7 @@ describe('a mapping', () => {
         },
         dateFormat: 'dmy',
         amountsIncludeGst: true,
+        noGst: false,
         kindWords: [{ word: 'wait fee', kind: 'waiting' }],
       },
     });
@@ -239,7 +242,17 @@ describe('a mapping', () => {
     [{ ...valid, dateFormat: 'iso' }, 'mapping.dateFormat:invalid'],
     [{ ...valid, amountsIncludeGst: 'yes' }, 'mapping.amountsIncludeGst:type'],
     [{ ...valid, amountsIncludeGst: false }, 'mapping.columns.gst:required'],
-    [{ ...valid, columns: { ...valid.columns, gst: 4 } }, 'mapping.columns.gst:unexpected'],
+    [{ ...valid, noGst: 'yes' }, 'mapping.noGst:type'],
+    [{ ...valid, noGst: true }, 'mapping.noGst:unexpected'],
+    [
+      {
+        ...valid,
+        amountsIncludeGst: false,
+        noGst: true,
+        columns: { ...valid.columns, gst: 4 },
+      },
+      'mapping.columns.gst:unexpected',
+    ],
     [{ ...valid, kindWords: [{ word: 'x', kind: 'tip' }] }, 'mapping.kindWords.0:invalid'],
     [
       {
@@ -254,6 +267,15 @@ describe('a mapping', () => {
     [{ ...valid, columns: { ...valid.columns, kind: null } }, 'mapping.kindWords:unexpected'],
   ])('is refused when wrong (%#)', (input, expected) => {
     expect(codes(input)).toEqual([expected]);
+  });
+
+  it('may have a GST column beside amounts that include GST, or say that there is no GST', () => {
+    const read = (fields: object) => {
+      const result = parseInvoiceMapping({ ...valid, ...fields }, 5);
+      return result.ok ? [result.value.columns.gst, result.value.noGst] : result.error;
+    };
+    expect(read({ columns: { ...valid.columns, gst: 4 } })).toEqual([4, false]);
+    expect(read({ amountsIncludeGst: false, noGst: true })).toEqual([null, true]);
   });
 });
 
@@ -318,6 +340,43 @@ describe.each([
       '3:gst-invalid',
       '4:gst-invalid',
     ]);
+  });
+
+  it('keeps the GST a file states inside its amounts, and a blank one is not known', () => {
+    const inside = mapping({ columns: { gst: 2 } });
+    const read = readInvoiceLines(
+      table(['Id', 'Fee', 'GST'], ['a', first, second], ['b', first, ''], ['c', first, '0']),
+      inside,
+      currency,
+    );
+    expect(read.ok && read.value.lines.map((line) => [line.billedMinor, line.gstMinor])).toEqual([
+      [firstMinor, secondMinor],
+      [firstMinor, null],
+      [firstMinor, 0n],
+    ]);
+    const bad = table(
+      ['Id', 'Fee', 'GST'],
+      ['a', first, first],
+      ['b', second, first],
+      ['c', first, `-${second}`],
+      ['d', `-${second}`, `-${first}`],
+      ['e', first, 'n/a'],
+      ['f', '0', second],
+      ['g', '0', `-${second}`],
+    );
+    expect(refusedRows(readInvoiceLines(bad, inside, currency))).toEqual(
+      [2, 3, 4, 5, 6, 7, 8].map((row) => `${String(row)}:gst-invalid`),
+    );
+  });
+
+  it('gives no GST only when the admin said the courier charged none', () => {
+    const file = table(['Id', 'Fee'], ['a', first]);
+    const gst = (choice: CourierInvoiceMapping) => {
+      const read = readInvoiceLines(file, choice, currency);
+      return read.ok ? read.value.lines.map((line) => [line.billedMinor, line.gstMinor]) : read;
+    };
+    expect(gst(mapping({ amountsIncludeGst: false, noGst: true }))).toEqual([[firstMinor, 0n]]);
+    expect(gst(mapping())).toEqual([[firstMinor, null]]);
   });
 
   it('gives each line its kind, and a credit is always an adjustment', () => {

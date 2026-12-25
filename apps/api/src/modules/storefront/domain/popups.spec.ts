@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
+  NO_END,
   copyName,
   copyWindow,
   ctaPathAllowed,
@@ -11,14 +12,22 @@ import {
   picturesOf,
   prioritiesBeside,
   readContent,
+  readTargeting,
+  readTiming,
   servedOrder,
   showNow,
   storedContent,
+  storedTargeting,
+  storedTiming,
   targetingMatches,
+  unservedParts,
   unservedTargets,
   waitsForArea,
   type PopupAsk,
   type PopupTargeting,
+  isStoredSignUp,
+  partsFit,
+  draftOfVersion,
 } from './popups';
 
 const T0 = Temporal.Instant.from('2026-12-01T00:00:00Z');
@@ -57,6 +66,7 @@ describe('popup draft', () => {
     expect(parsed.value.timing).toEqual({
       trigger: 'delay',
       delaySeconds: 8,
+      pageNumber: null,
       restDays: 7,
       maxViews: 3,
     });
@@ -431,6 +441,7 @@ describe('popup targeting', () => {
     devices: 'all',
     areas: [],
     pages: [{ scope: 'home', scopeId: null, includeSubcategories: false }],
+    holdoutPercent: null,
     ...overrides,
   });
   const ask = (overrides: Partial<PopupAsk> = {}): PopupAsk => ({
@@ -586,8 +597,151 @@ describe('a copy', () => {
 
   it('runs seven calendar days from the next local midnight, over a clock change too', () => {
     // Sydney leaves daylight saving on 4 April 2027: its seven days are 169 hours.
-    const window = copyWindow(Temporal.Instant.from('2027-04-01T14:00:00Z'), 'Australia/Sydney');
+    const window = copyWindow(Temporal.Instant.from('2027-04-01T14:00:00Z'), 'Australia/Sydney', {
+      endsAt: T0,
+    });
     expect(window.startsAt.toString()).toBe('2027-04-02T13:00:00Z');
     expect(window.endsAt.toString()).toBe('2027-04-09T14:00:00Z');
+  });
+});
+
+describe('a sign-up form (guest sign-up PR 1.1)', () => {
+  const signUp = {
+    layout: 'sign-up',
+    headline: 'Make your next shop easier',
+    benefits: ['Keep your cart on all your devices', 'Follow the stores you like'],
+  };
+  const guests = { audience: 'guests', pages: [{ scope: 'home' }] };
+  const form = ({ content, targeting, timing, ...rest }: Record<string, object> = {}) => {
+    // Undefined is left out by JSON, so the body has no `endsAt`.
+    return {
+      ...draft(),
+      endsAt: undefined,
+      noEnd: true,
+      content: { ...signUp, ...content },
+      targeting: { ...guests, ...targeting },
+      timing: { trigger: 'page-number', ...timing },
+      ...rest,
+    };
+  };
+
+  it('is for guests, from page 3 after 5 seconds, beside a group that never sees it, without an end', () => {
+    const parsed = parseNewPopup(form());
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+    const { content, targeting, timing, endsAt } = parsed.value;
+    expect(content).toMatchObject({ ...signUp, body: null, ctaLabel: null, ctaPath: null });
+    expect(targeting).toMatchObject({ audience: 'guests', holdoutPercent: 50 });
+    expect(timing).toMatchObject({ trigger: 'page-number', pageNumber: 3, delaySeconds: 5 });
+    expect(endsAt).toEqual(NO_END);
+    // Stored and read back the same.
+    expect(readContent(storedContent(content))).toEqual(content);
+    expect(readTargeting(storedTargeting(targeting))).toEqual(targeting);
+    expect(readTiming(storedTiming(timing))).toEqual(timing);
+  });
+
+  it.each([
+    ['a button', { content: { ctaLabel: 'Go' } }, 'content.ctaLabel:not-allowed-here'],
+    ['a button path', { content: { ctaPath: '/' } }, 'content.ctaPath:not-allowed-here'],
+    ['an offer', { content: { offer: { kind: 'first-order' } } }, 'content.offer:not-allowed-here'],
+    ['a picture', { content: { image: { ref: 'x' } } }, 'content.image:not-allowed-here'],
+    ['no title', { content: { headline: undefined } }, 'content.headline:required'],
+    ['four benefits', { content: { benefits: ['a', 'b', 'c', 'd'] } }, 'content.benefits:count'],
+    ['a long benefit', { content: { benefits: ['a'.repeat(61)] } }, 'content.benefits[0]:length'],
+    ['a benefit twice', { content: { benefits: ['a', 'a'] } }, 'content.benefits[1]:duplicate'],
+    ['page 1', { timing: { pageNumber: 1 } }, 'timing.pageNumber:range'],
+    ['page 11', { timing: { pageNumber: 11 } }, 'timing.pageNumber:range'],
+    ['over a minute', { timing: { delaySeconds: 61 } }, 'timing.delaySeconds:range'],
+    ['a top bar', { format: 'top-bar' }, 'content.layout:not-allowed-here'],
+    ['members', { targeting: { audience: 'everyone' } }, 'targeting.audience:not-allowed-here'],
+    ['another trigger', { timing: { trigger: 'scroll' } }, 'timing.trigger:not-allowed-here'],
+    [
+      'a comparison group over half',
+      { targeting: { holdoutPercent: 51 } },
+      'targeting.holdoutPercent:range',
+    ],
+    ['both ends', { endsAt: T0.add({ hours: 5 }).toString() }, 'endsAt:not-allowed'],
+  ])('refuses %s', (_what, patch, problem) => {
+    expect(problemsOf(form(patch as never))).toEqual([problem]);
+  });
+
+  it('takes an end date, and keeps it within 90 days', () => {
+    const until = (endsAt: string) => problemsOf(form({ noEnd: false, endsAt } as never));
+    expect(until(T0.add({ hours: 48 }).toString())).toEqual([]);
+    expect(until(T0.add({ hours: 2161 }).toString())).toEqual(['endsAt:too-long']);
+    // The stored moment of "no end" is ours alone.
+    expect(until(NO_END.toString())).toEqual(['endsAt:too-long']);
+  });
+
+  it('leaves what is its own out of every other popup', () => {
+    expect(problemsOf(draft({ noEnd: true, endsAt: undefined }))).toEqual([
+      'noEnd:not-allowed-here',
+    ]);
+    expect(problemsOf(draft({ targeting: guests }))).toEqual([
+      'targeting.audience:not-allowed-here',
+    ]);
+    expect(problemsOf(draft({ timing: { trigger: 'page-number' } }))).toEqual([
+      'timing.trigger:not-allowed-here',
+    ]);
+    expect(problemsOf(draft({ timing: { trigger: 'scroll', pageNumber: 3 } }))).toEqual([
+      'timing.pageNumber:not-allowed',
+    ]);
+    // The read of a card answers an empty list, so it may be sent back.
+    expect(problemsOf(draft({ content: { ...draft().content, benefits: [] } }))).toEqual([]);
+    expect(problemsOf(draft({ content: { ...draft().content, benefits: ['a'] } }))).toEqual([
+      'content.benefits:not-allowed-here',
+    ]);
+  });
+
+  it('wants a change to name what it could put back unseen', () => {
+    expect(problemsOf(form({ content: { benefits: undefined, offer: null } }), 'modal')).toEqual([
+      'content.benefits:required',
+      'targeting.holdoutPercent:required',
+      'timing.pageNumber:required',
+      'timing.delaySeconds:required',
+    ]);
+  });
+
+  it('is read back only whole, and only with the parts that belong to it', () => {
+    const parsed = parseNewPopup(form());
+    if (!parsed.ok) throw new Error('not a form');
+    const { content, targeting, timing } = parsed.value;
+    const stored = {
+      ...parsed.value,
+      content: storedContent(content),
+      targeting: storedTargeting(targeting),
+      timing: storedTiming(timing),
+    };
+    expect(draftOfVersion(stored)).toEqual(parsed.value);
+    expect(partsFit(content, targeting, timing)).toBe(true);
+    const lost = (part: object, key: string) =>
+      Object.fromEntries(Object.entries(part).filter(([name]) => name !== key));
+    expect(readTargeting(lost(stored.targeting, 'holdoutPercent'))).toBeNull();
+    expect(readTiming(lost(stored.timing, 'pageNumber'))).toBeNull();
+    expect(readTiming(lost(stored.timing, 'delaySeconds'))).toBeNull();
+    for (const mixed of [
+      { targeting: { pages: [{ scope: 'home' }] } },
+      { timing: { trigger: 'delay' } },
+      { content: { headline: 'Card' } },
+    ]) {
+      expect(draftOfVersion({ ...stored, ...mixed })).toBeNull();
+    }
+  });
+
+  it('never turns into another popup, and is not served yet', () => {
+    expect(isStoredSignUp(form().content)).toBe(true);
+    expect(isStoredSignUp({ layout: 'sign-up', look: 'newer' })).toBe(true);
+    for (const other of [draft().content, { layout: 'picture' }, null, 'sign-up']) {
+      expect(isStoredSignUp(other)).toBe(false);
+    }
+    const parsed = parseNewPopup(form());
+    if (!parsed.ok) throw new Error('not a form');
+    expect(unservedParts(parsed.value.content, parsed.value.targeting)).toEqual([
+      { path: 'content.layout', code: 'not-served' },
+    ]);
+  });
+
+  it('has no next change at "no end", and a copy has no end either', () => {
+    expect(nextChange([{ startsAt: T0, endsAt: NO_END }], T0.add({ hours: 1 }))).toBeNull();
+    expect(copyWindow(T0, 'UTC', { endsAt: NO_END }).endsAt).toEqual(NO_END);
   });
 });

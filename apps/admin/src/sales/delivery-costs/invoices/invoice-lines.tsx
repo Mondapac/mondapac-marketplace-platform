@@ -313,7 +313,11 @@ export function InvoiceLines({
             header,
             numeric: true,
             cell: (line) =>
-              line.gstMinor === null ? NONE : formatMinor(line.gstMinor, currency, locale),
+              line.gstMinor === null ? (
+                <span className="text-fg-muted">{t('unknown')}</span>
+              ) : (
+                formatMinor(line.gstMinor, currency, locale)
+              ),
           };
         case 'courier-reference':
           return text((line) => line.courierReference);

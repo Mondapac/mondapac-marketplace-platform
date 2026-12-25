@@ -120,6 +120,27 @@ const invoices = [
     },
   ],
   ['invoices-check', '?invoices=check', lineShown],
+  ['invoices-gst-some', '?invoices=check&check=gst-some', lineShown],
+  ['invoices-gst-none', '?invoices=check&check=gst-none', lineShown],
+  ['invoices-gst-known', '?invoices=check&check=gst-known', lineShown],
+  ['invoices-gst-entered', '?invoices=check&check=gst-entered', lineShown],
+  [
+    'invoices-gst-dialog',
+    '?invoices=check',
+    async (page) => {
+      await lineShown(page);
+      await button(page, 'Enter GST').click();
+      await button(page, 'Save GST').click();
+    },
+  ],
+  [
+    'invoices-gst-change',
+    '?invoices=check&check=gst-entered',
+    async (page) => {
+      await lineShown(page);
+      await button(page, 'Change GST').click();
+    },
+  ],
   ['invoices-check-mismatch', '?invoices=check&check=mismatch', lineShown],
   ['invoices-check-confirmed', '?invoices=check&check=confirmed', lineShown],
   ['invoices-check-stale', '?invoices=check&check=stale', lineShown],

@@ -145,6 +145,20 @@ const DETAILS: Record<string, InvoiceDetail> = {
   open: DETAIL,
   ready: { ...DETAIL, undecidedCount: 0, decidedCount: 12 },
   mismatch: { ...DETAIL, fileTotalMinor: '192000' },
+  'gst-some': { ...DETAIL, gst: { ...DETAIL.gst, knownMinor: '9040', unknownCount: 70 } },
+  'gst-none': { ...DETAIL, gst: { ...DETAIL.gst, none: true, unknownCount: 0 } },
+  'gst-known': { ...DETAIL, gst: { ...DETAIL.gst, knownMinor: '17511', unknownCount: 0 } },
+  'gst-entered': {
+    ...DETAIL,
+    gst: {
+      ...DETAIL.gst,
+      entered: {
+        minor: '17511',
+        at: '2026-12-23T05:00:00Z',
+        reason: 'The GST total on page 2 of the paper invoice.',
+      },
+    },
+  },
   confirmed: {
     ...DETAIL,
     status: 'confirmed',

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { NextRequest } from 'next/server';
 import type { ComponentProps } from 'react';
@@ -49,6 +49,7 @@ vi.mock('../app/p/[id]/page.tsx', () => ({ default: () => <p>product page</p> })
 
 import PopupPreviewRoute from '../app/popup-preview/page.tsx';
 import { PopupPreviewStage } from '../src/popup/popup-preview-stage.tsx';
+import { popupAnswerOf } from '../src/popup/popup-answer.ts';
 import { popupPreviewFrom, popupPreviewToken, previewBackdrop } from '../src/popup/preview-read.ts';
 import { carriesModulePictures } from '../src/storefront/picture-market.ts';
 import { privacyControlOn } from '../src/storefront/showcase-stats.ts';
@@ -154,6 +155,142 @@ describe('the popup preview on the page', () => {
     expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(
       'The picture takes buyers to /offers.',
     );
+  });
+
+  describe('of a sign-up form (guest sign-up PR 1.1)', () => {
+    const form = {
+      ...popup,
+      layout: 'sign-up',
+      eyebrow: null,
+      headline: 'Make your next shop easier',
+      body: null,
+      ctaLabel: null,
+      href: null,
+      dismissLabel: null,
+      image: null,
+      offerText: null,
+      terms: null,
+      signUp: {
+        benefits: ['Keep your cart', 'Follow the stores you like'],
+        pageNumber: 3,
+        holdoutPercent: 50,
+      },
+    };
+    const read = (raw: object) =>
+      popupPreviewFrom({ popup: raw, offer: 'none' }, 'https://media.example');
+    const open = () => {
+      const answer = read(form);
+      if (answer.kind !== 'popup') throw new Error('not a popup');
+      stage({ popup: answer.popup, offer: 'none' });
+    };
+    const type = (digits: string) =>
+      fireEvent.paste(screen.getByRole('textbox', { name: 'Digit 1 of 6' }), {
+        clipboardData: { getData: () => digits },
+      });
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+    it('goes through every step and sends nothing', () => {
+      open();
+      const first = screen.getByRole('dialog', { name: 'Make your next shop easier' });
+      expect(document.activeElement).toBe(within(first).getByRole('heading'));
+      expect(
+        within(first)
+          .getAllByRole('listitem')
+          .map((row) => row.textContent),
+      ).toEqual(['Keep your cart', 'Follow the stores you like']);
+      expect(screen.getByRole('link', { name: 'Terms of use' }).getAttribute('target')).toBe(
+        '_blank',
+      );
+      fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+        target: { value: 'nobody' },
+      });
+      press('Email me a code');
+      expect(screen.getByText('Enter an email address like name@example.com.')).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Email' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), { target: { value: '' } });
+      press('Email me a code');
+
+      const second = screen.getByRole('dialog', { name: 'Enter your code' });
+      expect(document.activeElement).toBe(within(second).getByRole('heading'));
+      expect(second.textContent).toContain(
+        'If a code can be sent to name@example.com, it will arrive shortly.',
+      );
+      // A press beside the window does not close it any more.
+      fireEvent.click(second.parentElement!);
+      expect(screen.getByRole('dialog')).toBe(second);
+      type('000000');
+      expect(screen.getByRole('alert').textContent).toBe(
+        'That code is not right. You have 4 tries left.',
+      );
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Digit 1 of 6' }));
+      type('482110');
+
+      expect(screen.getByRole('dialog', { name: 'Welcome to Mondapac' })).toBeTruthy();
+      expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false);
+      press('Create account');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(
+        'The preview made none.',
+      );
+      press('Show again');
+      expect(screen.getByRole('dialog', { name: 'Make your next shop easier' })).toBeTruthy();
+      expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('goes on without submitting a form, which the frame of the admin does not allow', () => {
+      open();
+      const submits = vi.fn();
+      document.addEventListener('submit', submits);
+      press('Email me a code');
+      type('12345');
+      press('Continue');
+      expect(screen.getByRole('alert').textContent).toBe('Enter the 6 digits from the email.');
+      type('123456');
+      press('Create account');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      document.removeEventListener('submit', submits);
+      expect(submits).not.toHaveBeenCalled();
+    });
+
+    it('closes by its label, by Esc on every step, and says where the password goes', () => {
+      open();
+      press('Keep browsing');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      press('Show again');
+      press('Email me a code');
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      press('Show again');
+      press('Email me a code');
+      type('123');
+      press('Change email');
+      press('Email me a code');
+      // What was typed for the first address is gone.
+      for (const box of screen.getAllByRole('textbox')) {
+        expect((box as HTMLInputElement).value).toBe('');
+      }
+      press('Use password instead');
+      expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(
+        'The log-in window opens here',
+      );
+    });
+
+    it('is checked like any popup, and never reaches a buyer yet', () => {
+      for (const raw of [
+        { ...form, headline: null },
+        { ...form, format: 'top-bar' },
+        { ...form, signUp: undefined },
+        { ...form, signUp: { benefits: ['a', 'b', 'c', 'd'] } },
+        { ...form, signUp: { benefits: ['<b>a</b>'] } },
+      ]) {
+        expect(read(raw).kind).toBe('failed');
+      }
+      const promos = ['1', '2', '3', '4'].map((n) => ({ ...popup, id: ID.slice(0, -1) + n }));
+      const answer = popupAnswerOf({ popups: [form, ...promos] }, 'https://media.example');
+      // It takes no place of another popup either.
+      expect(answer.popups.map((each) => each.id.at(-1))).toEqual(['1', '2', '3']);
+    });
   });
 
   it('takes the token out of the address', () => {

@@ -46,7 +46,8 @@ async function sourceOf(
 
 /**
  * An editor copies a popup: a new popup named "<name> (copy)" whose draft holds everything of the
- * source but its window, which is seven days from the next midnight in the Market. Numbers,
+ * source but its window, which is seven days from the next midnight in the Market (without an end
+ * when the source has none). Numbers,
  * versions and approval stay with the source, which is only read.
  */
 export async function duplicatePopup(
@@ -71,7 +72,7 @@ export async function duplicatePopup(
     const made = await insertNewPopup(
       deps,
       context,
-      { ...copy, internalName: copyName(copy.internalName), ...copyWindow(stamp.at, zone) },
+      { ...copy, internalName: copyName(copy.internalName), ...copyWindow(stamp.at, zone, copy) },
       stamp,
     );
     if (!made.ok) return err(made.error);

@@ -164,6 +164,8 @@ describe('what a draft changes', () => {
     decorative: 'decoration',
     alignment: (alignment) => alignment,
     offer: (ref) => ref.kind,
+    holdout: (percent) => `${percent}%`,
+    noEnd: 'no end',
     devices: (devices) => devices,
     area: (id) => id,
     everyArea: 'every area',

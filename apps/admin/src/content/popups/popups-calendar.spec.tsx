@@ -95,6 +95,22 @@ describe('the calendar of the popups', () => {
     );
   });
 
+  it('never writes a far date for a popup without an end', async () => {
+    const endless = { endsAt: '9999-12-31T00:00:00Z', noEnd: true };
+    const [form, other] = [row(1, 'Guest sign-up', endless), row(2, 'Second form', endless)];
+    answer({
+      ...CALENDAR,
+      popups: [form, other],
+      overlaps: [
+        { first: form, second: other, startsAt: form.startsAt, ...endless, pages: [HOME] },
+      ],
+    });
+    mount();
+    expect((await screen.findAllByText(/^Home, from 1 Dec on: “Guest sign-up”/u)).length).toBe(2);
+    expect(screen.getAllByText(/^1 Dec.* – no end date$/u)).toHaveLength(2);
+    expect(document.body.textContent).not.toContain('9999');
+  });
+
   it('lists on a phone the days on which something changes, today with what is live', async () => {
     mount();
     await screen.findAllByText('Welcome');

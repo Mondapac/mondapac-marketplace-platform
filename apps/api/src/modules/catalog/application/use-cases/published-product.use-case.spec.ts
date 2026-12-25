@@ -107,6 +107,7 @@ describe.each(TEST_MARKETS)('publishedProduct in market %s', (code) => {
     productGroupsSystem: undefined as never,
     publishedProductCards: undefined as never,
     offerPostReviewRefer: undefined as never,
+    sellersWithProducts: undefined as never,
   });
   const anonymous = testCallContext(market, 'anonymous');
   beforeEach(() => {
