@@ -6,6 +6,7 @@ import type {
   CodeRefusal,
   DiscountSummary,
   FreeDeliveryReason,
+  GiftOffer,
   PromotionsFacade,
   QuoteRequest,
   QuoteResult,
@@ -88,6 +89,8 @@ export interface OrderDiscounts {
   readonly codeRefusal: CodeRefusal | null;
   /** The discounts as the buyer's summary names them; they add up to every discount above. */
   readonly named: readonly BuyerDiscount[];
+  /** The gifts with purchase of the stores in the cart, as the buyer is told. */
+  readonly gifts: readonly GiftOffer[];
   /** Whether the Market's promotions are on, so whether a code can give anything at all. */
   readonly codesOn: boolean;
 }
@@ -186,6 +189,7 @@ export async function quoteDiscounts(
       0n,
     );
   let commission = commissionOf(new Map());
+  let covered: OrderDiscounts | null = null;
   for (let attempt = 0; attempt < QUOTE_ATTEMPTS; attempt += 1) {
     const request: QuoteRequest = {
       lines,
@@ -208,22 +212,25 @@ export async function quoteDiscounts(
     const read = readQuote(quoted.value, plan.currency, lineIds, shippingIds);
     if (read === null) return unavailable();
     const next = commissionOf(read.sellerShares);
-    if (next === commission || quoted.value.totals.platformShare === 0n) {
-      return ok({
-        request,
-        summary: discountSummaryOf(quoted.value),
-        lines: read.lines,
-        shipping: read.shipping,
-        shippingReasons: read.shippingReasons,
-        codeApplied: quoted.value.code === 'APPLIED',
-        codeRefusal: quoted.value.codeRefusal,
-        named: quoted.value.discounts,
-        codesOn: quoted.value.enabled,
-      });
-    }
+    const discounts: OrderDiscounts = {
+      request,
+      summary: discountSummaryOf(quoted.value),
+      lines: read.lines,
+      shipping: read.shipping,
+      shippingReasons: read.shippingReasons,
+      codeApplied: quoted.value.code === 'APPLIED',
+      codeRefusal: quoted.value.codeRefusal,
+      named: quoted.value.discounts,
+      gifts: quoted.value.giftOffers,
+      codesOn: quoted.value.enabled,
+    };
+    if (next === commission || quoted.value.totals.platformShare === 0n) return ok(discounts);
+    if (next > commission) covered = discounts;
     commission = next;
   }
-  return unavailable();
+  // A discount that is given whole or not at all can make the shares go back and forth. The platform's
+  // share of a quote is within the commission it was given, so one whose order earns more is right.
+  return covered === null ? unavailable() : ok(covered);
 }
 
 /** The quote's discounts by line key and seller, or null when the answer does not add up. */

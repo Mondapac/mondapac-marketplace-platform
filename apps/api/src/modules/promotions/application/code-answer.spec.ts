@@ -14,6 +14,7 @@ import {
   FakePriceHistory,
   FakeSellerActivity,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeStepUp,
   MemoryBatchCodes,
@@ -104,6 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3,
       stepUp: new FakeStepUp(() => clock.now()),
       audit: { record: () => Promise.resolve() },
@@ -150,6 +152,7 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
       tiers: [],
       buyQty: null,
       getQty: null,
+      giftProductId: null,
       groupQty: null,
       bundleItems: [],
       maxRepeatsPerOrder: null,
@@ -312,6 +315,75 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
     });
     // Adding exactly that is enough.
     expect((await ask({ lines: [line(1, 5500n), line(3, 300n)] })).code).toBe('APPLIED');
+  });
+
+  describe('with a gift with purchase (marketing phase 2, PR 2.3)', () => {
+    const gift = (extra: Partial<PromotionRecord> = {}) =>
+      stored(7, {
+        type: 'GIFT_WITH_PURCHASE',
+        code: null,
+        giftProductId: product(9),
+        getQty: 1,
+        reward: { kind: 'FIXED', amount: 1000n },
+        minSpendMinor: 5000n,
+        ...extra,
+      });
+
+    it('names the gift apart from the code, and tells what is given', async () => {
+      await gift();
+      await stored(1);
+      const answer = await ask({ lines: [line(1, 5000n), line(9, 1000n)] });
+      expect(answer.discounts).toEqual([
+        { kind: 'code', sellerId: null, amount: 500n },
+        { kind: 'gift', sellerId: SELLER, amount: 1000n },
+      ]);
+      expect(answer.giftOffers).toEqual([
+        {
+          sellerId: SELLER,
+          productId: product(9),
+          productName: `Product ${product(9).slice(-4)}`,
+          state: 'given',
+          units: 1,
+          remaining: null,
+        },
+      ]);
+    });
+
+    it('says a gift is earned, or how much more to spend, before it is in the cart', async () => {
+      await gift();
+      const offer = async (price: bigint) =>
+        (await ask({ code: null, lines: [line(1, price)] })).giftOffers;
+      expect(await offer(5000n)).toMatchObject([{ state: 'earned', units: 1, remaining: null }]);
+      expect(await offer(4400n)).toMatchObject([{ state: 'spend-more', remaining: 600n }]);
+    });
+
+    it('tells nothing of a gift without a page, or while names cannot be read', async () => {
+      await gift();
+      const names = new FakeProductNames();
+      names.unknown.add(product(9));
+      deps = { ...deps, productNames: names };
+      const lines = [line(1, 5000n), line(9, 1000n)];
+      const answer = await ask({ code: null, lines });
+      expect(answer.giftOffers).toEqual([]);
+      expect(answer.totals.goodsDiscount).toBe(1000n);
+      deps = {
+        ...deps,
+        productNames: { productNames: () => Promise.resolve('unavailable' as const) },
+      };
+      expect((await ask({ code: null, lines })).giftOffers).toEqual([]);
+    });
+
+    it('keeps its promise of what is still to add: the gift does not count for the code', async () => {
+      await gift();
+      await stored(1, { minSpendMinor: 6000n });
+      // 50.00 of goods and a free 10.00: 10.00 short, not reached.
+      expect(await refusal({ lines: [line(1, 5000n), line(9, 1000n)] })).toEqual({
+        reason: 'minimum-spend',
+        remaining: 1000n,
+      });
+      const enough = [line(1, 5000n), line(9, 1000n), line(2, 1000n)];
+      expect((await ask({ lines: enough })).code).toBe('APPLIED');
+    });
   });
 
   it('says a public code saves nothing on a cart without its goods, or when a better offer wins', async () => {

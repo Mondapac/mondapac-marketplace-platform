@@ -8269,6 +8269,7 @@
       "BUNDLE": "Bundle",
       "CART_DISCOUNT": "Cart discount",
       "CART_CODE": "Discount code",
+      "GIFT_WITH_PURCHASE": "Gift with purchase",
       "STORE_FOLLOWER": "Store followers",
       "CUSTOMER_GROUP": "Exclusive discount",
       "CASHBACK": "Cashback"
@@ -8481,6 +8482,7 @@
       "combines-no": "No",
       "cart": "{discount} the products from your store in a cart.",
       "code": "{discount} the products from your store with the code {code}.",
+      "gift": "Spend {spend} in your store, get {count, plural, one {the gift} other {# units of the gift}} free.",
       "exclusive": "{discount} for customers who joined through your invite link.",
       "products": "{count, plural, =0 {All your products} one {# chosen product} other {# chosen products}}",
       "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
@@ -8488,6 +8490,7 @@
       "label": {
         "hours": "Runs only on",
         "products": "Products",
+        "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
         "max-per-order": "Most off one order",
@@ -8535,6 +8538,7 @@
       "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
+      "product-gift": "(the gift)",
       "more-products": "{count, plural, one {and # more product} other {and # more products}}"
     },
     "new": {
@@ -8555,6 +8559,7 @@
         "BUNDLE": "Money off when different products are bought together.",
         "CART_DISCOUNT": "Money off your products in the cart, from a minimum spend if you like. No code needed.",
         "CART_CODE": "One code that buyers type in the cart, such as WELCOME10.",
+        "GIFT_WITH_PURCHASE": "Buyers who spend a set amount in your store get one of your products free.",
         "STORE_FOLLOWER": "Only customers who follow your store get it."
       }
     },
@@ -8572,7 +8577,8 @@
         "title": "This discount waits for approval",
         "new-seller": "Mondapac checks every discount of a store in its first {days, plural, one {# day} other {# days}}. Buyers get it once it is approved.",
         "live": "If you save, buyers stop getting this discount until it is approved.",
-        "high-discount": "A discount of more than {percent} is checked by Mondapac first. Buyers get it once it is approved."
+        "high-discount": "A discount of more than {percent} is checked by Mondapac first. Buyers get it once it is approved.",
+        "high-gift": "A gift worth more than {percent} of the whole cart is checked by Mondapac first. Buyers get it once it is approved."
       },
       "stays-paused": "Mondapac paused this discount. You can save changes, but it stays paused until Mondapac resumes it.",
       "full": "You already have {max, plural, one {# active discount} other {# active discounts}}, as many as your market allows. Pause one before you create another.",
@@ -8605,6 +8611,20 @@
       "percent-get-help": "100 means free.",
       "amount": "Amount off ({currency})",
       "amount-bundle": "Amount off the set ({currency})",
+      "gift": {
+        "title": "Gift",
+        "body": "The buyer adds the gift to the cart and pays nothing for it once the rest of your products in the cart reach the minimum spend.",
+        "product": "Gift product",
+        "product-help": "Choose one of your products. The buyer picks the size or type.",
+        "no-access": "You need access to offers to choose the gift.",
+        "units": "Free units in one order",
+        "units-help": "From 1 to 10.",
+        "price": "Highest price of one gift ({currency})",
+        "price-help": "If you sell the gift for more, nobody gets it free.",
+        "min-spend-help": "What the buyer must spend, without the gift and after other discounts on the products.",
+        "products": "Products that count",
+        "products-help": "Leave empty to count everything the buyer takes from your store."
+      },
       "held": "If this takes more than {percent} off the price of a product, buyers get {percent} off until Mondapac has checked the discount.",
       "followers": "Customers follow your store on its store page. They must be signed in to get this discount.",
       "limits": "Limits",
@@ -8638,6 +8658,7 @@
       "summary": {
         "title": "Summary",
         "empty": "Fill in the discount to see it in plain words.",
+        "empty-gift": "Fill in the gift and the minimum spend to see it in plain words.",
         "pays": "You pay for this discount: it comes out of what you receive."
       },
       "new-orders": "Changes apply to new orders only.",
@@ -8662,7 +8683,11 @@
         "products": "Choose at least one product.",
         "bundle": "Choose at least 2 products.",
         "units": "Enter a whole number from 1 to 1,000.",
-        "exceeds-seller-maximum": "The discount cannot be more than {max} of the price."
+        "exceeds-seller-maximum": "The discount cannot be more than {max} of the price.",
+        "gift": "Choose the gift.",
+        "gift-units": "Enter a whole number from 1 to 10.",
+        "gift-share": "The gift can be at most {max} of the whole cart. Choose a cheaper gift or a higher minimum spend.",
+        "below-one-gift": "The budget must cover at least one order: the highest price times the free units."
       },
       "problem": {
         "fields": "Check the marked fields. Nothing was saved.",
@@ -8705,8 +8730,10 @@
       "title": "You receive",
       "body": "Try the discount on a sale. Nothing is saved.",
       "body-bundle": "Type the price of each product to try the discount. Nothing is saved.",
+      "body-gift": "Try the gift on a sale. The gift counts at its highest price. Nothing is saved.",
       "choose-first": "Choose the products of the bundle first.",
       "price": "Price of one unit ({currency})",
+      "price-gift": "Other products in the cart ({currency})",
       "price-of": "Price of {name} ({currency})",
       "quantity": "Units",
       "action": "Show what I receive",

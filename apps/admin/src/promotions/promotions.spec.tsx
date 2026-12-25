@@ -340,6 +340,7 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   tiers: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,

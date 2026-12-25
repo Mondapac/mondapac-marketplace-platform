@@ -160,6 +160,7 @@ const base: PromotionDetail = {
   tiers: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,

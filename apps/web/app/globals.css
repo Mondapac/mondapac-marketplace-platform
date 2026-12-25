@@ -14504,6 +14504,40 @@ button.login {
 .sfb.on i::after {
   background: var(--sf-teal);
 }
+/* One seller's gift with purchase under its name: given, earned, or for a bigger cart. */
+.sgift {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 8px 0 4px;
+  font-size: calc(13px * var(--fs));
+  color: var(--sf-warn-ink-strong);
+}
+.cg > .sgift {
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.sgift.on {
+  color: var(--sf-teal);
+}
+.sgift .ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+}
+.sgift p {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sgift small {
+  font-size: inherit;
+  color: var(--sf-slate);
+}
 /* A delivery the seller's own threshold made free: the fee struck through, then "Free". */
 .sgf dd s {
   margin-inline-end: 6px;

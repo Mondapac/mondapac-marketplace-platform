@@ -475,6 +475,22 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       expect(result).toMatchObject({ goods: 10000n, discount: 1000n });
     });
 
+    it('prices a gift with purchase: the goods that earn it and the gift', async () => {
+      const gift = sale({
+        type: 'GIFT_WITH_PURCHASE',
+        productIds: undefined,
+        giftProductId: product(3),
+        getQty: 2,
+        minSpendMinor: '10000',
+        reward: { kind: 'FIXED', amountMinor: '1000' },
+      });
+      const dates = { productId: product(3), unitPriceMinor: '900', quantity: 2 };
+      const result = await sample(gift, [...one, dates]);
+      expect(result).toMatchObject({ goods: 11800n, discount: 1800n, buyerPays: 10000n });
+      expect(result.sellerReceives).toBe(result.buyerPays - result.commission);
+      expect(await sample(gift, one)).toMatchObject({ discount: 0n });
+    });
+
     it('says when the promotion waits for approval, and why', async () => {
       const high = { kind: 'PERCENT', bps: rules.priorApprovalDiscountBps + 100 };
       const result = await sample(sale({ reward: high }), one);

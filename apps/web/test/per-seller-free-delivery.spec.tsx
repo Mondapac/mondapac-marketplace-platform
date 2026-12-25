@@ -129,6 +129,7 @@ describe('per-seller card and bars in the checkout summary', () => {
     const view = withSummary(base, {
       freeDelivery: null,
       discountLines: [],
+      gifts: [],
       code: null,
       codesOn: false,
       sellerFreeDelivery: [entry(kedron, 6000, 1310), entry(paddington, 2000, 0)],
@@ -181,6 +182,7 @@ describe('per-seller card and bars in the checkout summary', () => {
     const view = withSummary(base, {
       freeDelivery: null,
       discountLines: [],
+      gifts: [],
       code: null,
       codesOn: false,
       sellerFreeDelivery: [entry(kedron, 3000, 700), entry('someone-else', 2000, 0)],

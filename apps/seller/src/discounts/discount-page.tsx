@@ -78,10 +78,15 @@ export function DiscountPage({
   };
 
   const forGroups = isForGroups(discount);
-  const items =
+  const goods =
     discount.type === 'BUNDLE'
       ? discount.bundleItems
       : discount.productIds.map((productId) => ({ productId, quantity: 1 }));
+  const gift = discount.giftProductId;
+  const items = [
+    ...(gift === null ? [] : [{ productId: gift, quantity: discount.getQty ?? 1, free: true }]),
+    ...goods.map((item) => ({ ...item, free: false })),
+  ];
   const shown = items.slice(0, SHOWN_PRODUCTS);
   const names = useOwnProductNames(
     shown.map((item) => item.productId),
@@ -246,10 +251,13 @@ export function DiscountPage({
       {items.length === 0 || !canReadProducts ? null : (
         <Card title={td('products')}>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map(({ productId, quantity }) => {
+            {shown.map(({ productId, quantity, free }) => {
               const product = names.known.get(productId);
               return (
-                <li key={productId} className="flex min-w-0 items-center gap-3">
+                <li
+                  key={`${productId}${free ? '-gift' : ''}`}
+                  className="flex min-w-0 items-center gap-3"
+                >
                   <ListThumb src={product?.image ?? null} />
                   <span className="min-w-0 wrap-anywhere">
                     {product?.label ??
@@ -263,6 +271,7 @@ export function DiscountPage({
                     {quantity === 1 ? null : (
                       <span className="text-fg-muted"> × {number(quantity)}</span>
                     )}
+                    {free ? <span className="text-fg-muted"> {td('product-gift')}</span> : null}
                   </span>
                 </li>
               );

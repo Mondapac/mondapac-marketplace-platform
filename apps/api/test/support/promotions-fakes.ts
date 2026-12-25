@@ -59,6 +59,7 @@ import type {
   OptInRepository,
 } from '../../src/modules/promotions/application/ports/opt-in.repository';
 import type { PriceHistory } from '../../src/modules/promotions/application/ports/price-history';
+import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
 import { LockContendedError } from '../../src/modules/promotions/application/ports/promotion.repository';
@@ -712,6 +713,20 @@ export class FakeSellerCommission implements SellerCommission {
       commission,
       sellerReceives: amount - commission,
     });
+  }
+}
+
+/** Names every product but the ones in `unknown`, which have no page. */
+export class FakeProductNames implements ProductNames {
+  readonly unknown = new Set<string>();
+  productNames(_context: CallContext, productIds: readonly Id<'Product'>[]) {
+    return Promise.resolve(
+      new Map(
+        productIds
+          .filter((id) => !this.unknown.has(id))
+          .map((id) => [id, `Product ${id.slice(-4)}`]),
+      ),
+    );
   }
 }
 

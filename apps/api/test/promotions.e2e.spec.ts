@@ -295,6 +295,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     tiers: [],
     buyQty: null,
     getQty: null,
+    giftProductId: null,
     groupQty: null,
     bundleItems: [],
     maxRepeatsPerOrder: null,

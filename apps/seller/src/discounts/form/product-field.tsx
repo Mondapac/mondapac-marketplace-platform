@@ -14,6 +14,7 @@ export function ProductField({
   label,
   help,
   error,
+  noAccess,
   ids,
   max,
   allowed,
@@ -25,6 +26,8 @@ export function ProductField({
   readonly label: string;
   readonly help: string;
   readonly error: string | undefined;
+  /** What it says without the right to read products, in place of the count of the picks. */
+  readonly noAccess?: string | undefined;
   readonly ids: readonly string[];
   readonly max: number;
   readonly allowed: boolean;
@@ -42,7 +45,9 @@ export function ProductField({
     onNames(Object.fromEntries([...known].map(([id, option]) => [id, option.label])));
   }, [known, onNames]);
   if (!allowed) {
-    return <p className="text-sm text-fg-muted">{t('no-access', { count: ids.length })}</p>;
+    return (
+      <p className="text-sm text-fg-muted">{noAccess ?? t('no-access', { count: ids.length })}</p>
+    );
   }
   const optionOf = (id: string): SearchSelectOption =>
     names.known.get(id) ?? {

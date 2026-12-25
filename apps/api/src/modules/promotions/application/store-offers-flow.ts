@@ -15,7 +15,8 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 // sellers (or a campaign the seller opted in to) counts. The caller says "has offers", never which:
 // a seller's own promotion is not advertised by the platform (see offer-flow). An offer on a
 // category, a brand or a collection is left out: whether the store sells such goods is not asked
-// here, and a store must never be shown with an offer it does not have.
+// here, and a store must never be shown with an offer it does not have. A gift with purchase is left
+// out for the same reason: the buyer has to add the gift, and whether it is in stock is not asked.
 
 const STORE_OFFER_TYPES: readonly PromotionRecord['type'][] = [
   'SELLER_SALE',

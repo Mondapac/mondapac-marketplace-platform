@@ -1,6 +1,6 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
-import type { BuyerDiscountKind } from '../../promotions';
+import type { BuyerDiscountKind, GiftOffer } from '../../promotions';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   placeOrder,
@@ -96,6 +96,8 @@ export interface CheckoutSummary {
    * the amounts add up to `itemDiscount` plus `deliveryDiscount`.
    */
   readonly discounts: readonly SummaryDiscount[];
+  /** The gifts with purchase of the stores in the cart: given, earned, or how much more to spend. */
+  readonly gifts: readonly SummaryGift[];
   /** What became of the code that was asked with; null without one. */
   readonly code: CodeAnswer | null;
   /** Whether codes can work in this Market now (promotions are on): the page's code box. */
@@ -105,9 +107,15 @@ export interface CheckoutSummary {
 /** One line of the discounts; never the promotion, its group or who pays for it. */
 export interface SummaryDiscount {
   readonly kind: BuyerDiscountKind;
-  /** `offer` only: the seller whose offer it is; null for one of the platform. */
+  /** `offer` and `gift`: the seller whose offer it is; null for one of the platform. */
   readonly sellerId: Id<'Seller'> | null;
   readonly amount: Money;
+}
+
+/** A gift with purchase as the cart shows it; whether it is in stock is on its product page. */
+export interface SummaryGift extends Omit<GiftOffer, 'remaining'> {
+  /** `spend-more` only: what is still to add to the goods that count. */
+  readonly remaining: Money | null;
 }
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
@@ -141,6 +149,10 @@ export function summaryOf(
       kind: discount.kind,
       sellerId: discount.sellerId as Id<'Seller'> | null,
       amount: amount(discount.amount),
+    })),
+    gifts: prices.discounts.gifts.map((gift) => ({
+      ...gift,
+      remaining: gift.remaining === null ? null : amount(gift.remaining),
     })),
     code,
     discountCodes: prices.discounts.codesOn,

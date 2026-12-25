@@ -65,6 +65,8 @@ export interface PromotionsDependencies {
   readonly sellerCatalogue: SellerCatalogue;
   /** Which goods a category, a brand or a collection stands for (marketing plan PR 2.1). */
   readonly goodsGroups: GoodsGroups;
+  /** The published names of products: those a promotion under review covers, and a buyer's gift. */
+  readonly productNames: ProductNames;
   // Phase 3.
   /** When a customer last ordered (customer-group segment; "new customer" of a referral). */
   readonly orderHistory: CustomerOrderHistory;
@@ -99,8 +101,6 @@ export interface PromotionsDependencies {
 export interface PromotionListDependencies extends PromotionsDependencies {
   /** The store names of the sellers that own a promotion. */
   readonly sellerNames: SellerNames;
-  /** The names of the products a promotion under review covers. */
-  readonly productNames: ProductNames;
   /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
   readonly manageProbe: PermissionProbe;
   readonly sheetWriter: SheetWriter;

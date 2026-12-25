@@ -122,6 +122,7 @@ const saved: PromotionDetail = {
   tiers: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
@@ -152,7 +153,7 @@ describe('New promotion', () => {
     press('New promotion');
     const dialog = screen.getByRole('dialog', { name: 'New promotion' });
     const cart = within(dialog).getByRole('region', { name: 'Get bigger or more orders' });
-    expect(within(cart).getAllByRole('link')).toHaveLength(4);
+    expect(within(cart).getAllByRole('link')).toHaveLength(5);
     expect(
       within(dialog)
         .getByRole('link', { name: /^Free delivery/ })
@@ -518,5 +519,54 @@ describe('Generate codes', () => {
     press('Generate and download');
     expect(await screen.findByText(/Check the number of codes made on this tab/)).toBeTruthy();
     expect(onMade).not.toHaveBeenCalled();
+  });
+});
+
+describe('a gift with purchase', () => {
+  it('says it in plain words, warns about the commission and tries it with and without the gift', async () => {
+    answer(ok(quote));
+    wrap(
+      <PromotionFormPage
+        initial={{
+          ...emptyForm('GIFT_WITH_PURCHASE', OPTIONS, NOW),
+          giftProductId: 'gift-1',
+          sellerIds: ['store-1'],
+        }}
+        saved={null}
+        options={OPTIONS}
+        gates={{
+          products: false,
+          brands: false,
+          collections: false,
+          sellers: false,
+          customers: false,
+        }}
+        csrfToken="csrf-1"
+      />,
+    );
+    fill('Highest price of one gift (AUD)', '10');
+    fill('Minimum spend (AUD)', '50');
+    fill('Total budget (AUD)', '500');
+    expect(screen.getByText('Spend $50.00 at the store, get the gift free.')).toBeTruthy();
+    expect(screen.getByText(/only when its commission on the order covers/)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /^Most off one order/ })).toBeNull();
+    press('Try this cart');
+    expect(await screen.findByText(/does not cover the gift/)).toBeTruthy();
+    expect(sent()[0]?.[2]).toMatchObject({
+      lines: [
+        { id: 'goods', sellerId: 'store-1' },
+        {
+          id: 'gift',
+          productId: 'gift-1',
+          sellerId: 'store-1',
+          unitPriceMinor: '1000',
+          quantity: 1,
+        },
+      ],
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'The gift is in the cart' }));
+    press('Try this cart');
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect((sent()[1]?.[2] as { lines: unknown[] }).lines).toHaveLength(1);
   });
 });

@@ -4388,7 +4388,7 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     }
   },
   {
@@ -4415,7 +4415,7 @@
       "startsAt": "instant",
       "status": "enumOf(pending-approval|active|paused|rejected)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     },
     "after": {
       "budget": "optional(money)",
@@ -4438,7 +4438,7 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     }
   },
   {

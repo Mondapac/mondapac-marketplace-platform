@@ -53,6 +53,8 @@ const views = [
   ['form-hours', 'form&type=CART_DISCOUNT', 'You receive', hours, true],
   ['form-hours-errors', 'form&type=CART_DISCOUNT', 'You receive', hoursErrors, true],
   ['form-flash', 'form&type=FLASH_SALE', 'You receive', async () => undefined, true],
+  ['form-gift', 'form&type=GIFT_WITH_PURCHASE', 'You receive', async () => undefined, true],
+  ['form-gift-errors', 'form&type=GIFT_WITH_PURCHASE', 'You receive', create, true],
   ['form-bundle', 'edit', 'Units of Raw honey 500 g', async () => undefined, true],
 ];
 async function newDialog(page) {

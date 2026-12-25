@@ -220,6 +220,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['sellerCommission', SELLER_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
   ['goodsGroups', GOODS_GROUPS],
+  ['productNames', PRODUCT_NAMES],
   ['orderHistory', CUSTOMER_ORDER_HISTORY],
   ['storeFollows', STORE_FOLLOWS],
   ['groupMembership', CUSTOMER_GROUP_MEMBERSHIP],
@@ -264,7 +265,6 @@ function listUseCaseProvider<U>(
     inject: [
       USE_CASE_GATE,
       SELLER_NAMES,
-      PRODUCT_NAMES,
       PromotionManageProbe,
       SHEET_WRITER,
       ...PORTS.map(([, token]) => token),
@@ -272,7 +272,6 @@ function listUseCaseProvider<U>(
     useFactory: (
       gate: UseCaseGate,
       sellerNames: PromotionListDependencies['sellerNames'],
-      productNames: PromotionListDependencies['productNames'],
       manageProbe: PromotionManageProbe,
       sheetWriter: PromotionListDependencies['sheetWriter'],
       ...values: unknown[]
@@ -282,7 +281,6 @@ function listUseCaseProvider<U>(
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PromotionsDependencies),
         sellerNames,
-        productNames,
         manageProbe,
         sheetWriter,
       }),

@@ -4,10 +4,12 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type {
   CartQuote,
   CodeRefusal,
+  GiftOffer,
   QuoteRequest,
   QuoteResult,
 } from '../contracts/promotions.facade';
 import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
+import { giftOffersOf } from '../domain/calculation/gift-offers';
 import { wholeDaysBetween } from '../domain/credit';
 import type {
   Audience,
@@ -166,6 +168,17 @@ export function calculationPromotionOf(
           }
         : null,
     unitLimit: extra.unitLimit ?? null,
+    gift:
+      record.type === 'GIFT_WITH_PURCHASE' &&
+      record.giftProductId !== null &&
+      record.getQty !== null &&
+      record.reward.kind === 'FIXED'
+        ? {
+            productId: record.giftProductId,
+            quantity: record.getQty,
+            maxUnitPrice: record.reward.amount,
+          }
+        : null,
     // A seller's promotion is held to the Market's seller maximum, and, until an admin has
     // approved or reviewed it, to the approval threshold too (a fixed amount cannot be compared
     // with a price when it is written).
@@ -250,6 +263,12 @@ export function promotionsForCart(args: {
     if (record.type === 'BUY_X_GET_Y' && (record.buyQty === null || record.getQty === null))
       continue;
     if (record.type === 'MULTI_BUY' && record.groupQty === null) continue;
+    if (
+      record.type === 'GIFT_WITH_PURCHASE' &&
+      (record.giftProductId === null || record.getQty === null || record.minSpendMinor === null)
+    ) {
+      continue;
+    }
     if (needsAudience(record) && audienceOf(record) === null) {
       continue;
     }
@@ -568,11 +587,8 @@ export async function loadCart(
   };
 }
 
-/**
- * The calculation of a loaded cart: the quote and the redemption run this same function, so what
- * checkout shows and what the redemption writes cannot differ for the same facts.
- */
-export function priceCart(
+/** What the calculation is given for a loaded cart. */
+function cartInputOf(
   request: QuoteRequest,
   settings: PromotionsSettings,
   loaded: LoadedCart,
@@ -581,7 +597,7 @@ export function priceCart(
   customer: CustomerFacts | null,
   goods: GoodsFacts,
   code: string | null,
-): Result<QuoteResult, PromotionsFailure> {
+): CalculationInput {
   const zones = [...new Set(request.shipping.map((charge) => charge.zoneCode))].sort();
   // Units left of each flash sale: its limit less the units sold. A count that cannot be read is
   // unknown: the sale is left out of a real order (fail closed) and counts as sold 0 in a test
@@ -618,15 +634,23 @@ export function priceCart(
               loaded.foundAccountUses >= loaded.found.maxUsesPerAccount,
           },
   });
-  const result = calculateDiscounts(
-    toInput(
-      { ...request, code },
-      settings.currency,
-      promotions,
-      settings.lineDiscountCapBps,
-      customer,
-    ),
+  return toInput(
+    { ...request, code },
+    settings.currency,
+    promotions,
+    settings.lineDiscountCapBps,
+    customer,
   );
+}
+
+/**
+ * The calculation of a loaded cart: the quote and the redemption run this same function, so what
+ * checkout shows and what the redemption writes cannot differ for the same facts.
+ */
+export function priceCart(
+  ...cart: Parameters<typeof cartInputOf>
+): Result<QuoteResult, PromotionsFailure> {
+  const result = calculateDiscounts(cartInputOf(...cart));
   if (!result.ok) {
     return err({ code: 'validation.failed', fields: [{ path: result.error.path, code: 'value' }] });
   }
@@ -701,6 +725,7 @@ export async function quote(
           ...bare.value,
           codeRefusal: request.code === null ? null : NOT_USABLE,
           discounts: [],
+          giftOffers: [],
         })
       : bare;
   }
@@ -779,6 +804,36 @@ export async function quote(
       codePromotionId,
       new Map(cart.records.map((record) => [record.id, record.ownerSellerId])),
     ),
+    giftOffers: await namedGifts(
+      deps,
+      context,
+      giftOffersOf(
+        cartInputOf(request, settings, cart, sold, customer, goods, code),
+        priced.value,
+        calculateDiscounts,
+      ),
+    ),
+  });
+}
+
+/**
+ * The gifts with their names. One that has no page now is left out, and so are all when the names
+ * cannot be read: the hint helps the buyer and never fails a cart.
+ */
+async function namedGifts(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  offers: ReturnType<typeof giftOffersOf>,
+): Promise<GiftOffer[]> {
+  if (offers.length === 0) return [];
+  const names = await deps.productNames.productNames(
+    context,
+    offers.map((offer) => offer.productId as Id<'Product'>),
+  );
+  if (names === 'unavailable') return [];
+  return offers.flatMap((offer) => {
+    const productName = names.get(offer.productId as Id<'Product'>);
+    return productName === undefined ? [] : [{ ...offer, productName }];
   });
 }
 

@@ -27,6 +27,7 @@ import {
   LineStepper,
   RemoveLine,
   SellerFreeBar,
+  SellerGift,
   SummaryTotals,
   TrustLines,
   groupAnchor,
@@ -122,6 +123,7 @@ export function CartPage() {
           {view.groups.map((group) => (
             <SellerGroup
               key={group.seller.id}
+              view={view}
               group={group}
               notice={notice}
               food={food}
@@ -199,11 +201,13 @@ function CheckoutAction({
 }
 
 function SellerGroup({
+  view,
   group,
   notice,
   food,
   free,
 }: {
+  readonly view: CartView;
   readonly group: CartGroup;
   readonly notice: boolean;
   /** The lines against the buyer's food preferences (DA4). */
@@ -245,6 +249,7 @@ function SellerGroup({
           />
         </div>
       ) : null}
+      <SellerGift view={view} sellerId={seller.id} />
       <ul className="cli">
         {group.lines.map((line) => (
           <li className="ci" key={line.id}>

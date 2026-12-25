@@ -41,6 +41,7 @@ export const PROMOTION_TYPES = [
   'STORE_FOLLOWER',
   'REFERRAL',
   'CASHBACK',
+  'GIFT_WITH_PURCHASE',
 ] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];
 
@@ -167,6 +168,8 @@ export interface PromotionDetail {
   readonly tiers: readonly { readonly thresholdMinor: string; readonly reward: Reward }[];
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  /** The free product of a gift with purchase: `getQty` units; `reward` is their highest price. */
+  readonly giftProductId: string | null;
   readonly groupQty: number | null;
   readonly bundleItems: readonly { readonly productId: string; readonly quantity: number }[];
   readonly maxRepeatsPerOrder: number | null;

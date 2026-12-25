@@ -109,6 +109,7 @@ const base: DiscountDetail = {
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,

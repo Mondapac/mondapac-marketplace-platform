@@ -51,6 +51,8 @@ export {
   type CodeRefusalReason,
   type PromotionsFacade,
   type FreeDeliveryTerms,
+  type GiftOffer,
+  type GiftState,
   type OfferAudience,
   type OfferRef,
   type PublicOffer,

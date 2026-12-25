@@ -480,13 +480,13 @@ const PRESET_CATEGORY_IDS =
 // Any seller list key (dotted, lower case); the API owns the registered keys and answers an unknown
 // one with its own 400. A closed list here silently dropped the key of every other list (BUG-008).
 const GENERIC_LIST_KEY = /^seller(\.[a-z][a-z0-9-]*){2,3}$/;
-/** The Discounts list's filters: the ten types a seller has, a display status, the budget warning. */
+/** The Discounts list's filters: the types a seller has, a display status, the budget warning. */
 const OWN_DISCOUNT_TYPE =
-  '(SELLER_SALE|FLASH_SALE|BUY_X_GET_Y|MULTI_BUY|BUNDLE|CART_DISCOUNT|CART_CODE|STORE_FOLLOWER|CUSTOMER_GROUP|CASHBACK)';
+  '(SELLER_SALE|FLASH_SALE|BUY_X_GET_Y|MULTI_BUY|BUNDLE|CART_DISCOUNT|CART_CODE|STORE_FOLLOWER|CUSTOMER_GROUP|CASHBACK|GIFT_WITH_PURCHASE)';
 const OWN_DISCOUNT_FILTERS: Readonly<Record<string, RegExp | null>> = {
   // Free text up to the API's 100 characters (it refuses control characters itself).
   q: null,
-  type: new RegExp(`^${OWN_DISCOUNT_TYPE}(,${OWN_DISCOUNT_TYPE}){0,9}$`),
+  type: new RegExp(`^${OWN_DISCOUNT_TYPE}(,${OWN_DISCOUNT_TYPE}){0,10}$`),
   status: /^(ACTIVE|SCHEDULED|PAUSED|PENDING_APPROVAL|REJECTED|ENDED|BUDGET_USED_UP)$/,
   budget: /^warning$/,
 };

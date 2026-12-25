@@ -76,6 +76,7 @@ const saved = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
@@ -264,5 +265,75 @@ describe('the hours it runs in', () => {
     expect(
       problemsFromApi([{ path: 'promotion.hours.until', code: 'same-time' }], 'PERCENT'),
     ).toEqual({ problems: { hours: 'same-time' }, unplaced: false });
+  });
+});
+
+describe('a gift with purchase', () => {
+  const GIFT = id(9);
+  const gift = (patch: Partial<DiscountForm> = {}, options = AU) =>
+    form(
+      'GIFT_WITH_PURCHASE',
+      { giftProductId: GIFT, amount: '10', minSpend: '50', ...patch },
+      options,
+    );
+
+  it('asks for the gift, its units, its highest price and the minimum spend', () => {
+    expect(problems(gift())).toEqual({});
+    expect(problems(gift({ giftProductId: '', getQty: '', amount: '', minSpend: '' }))).toEqual({
+      giftProductId: 'gift',
+      getQty: 'required',
+      amount: 'required',
+      minSpend: 'required',
+    });
+    expect(problems(gift({ getQty: '11' })).getQty).toBe('gift-units');
+    expect(problems(gift({ getQty: '2', budget: '19.99' })).budget).toBe('below-one-gift');
+  });
+
+  it('sends the gift and never a limit per order', () => {
+    const body = requestOf(gift({ getQty: '2', maxPerOrder: '5' }), AU, AU.timeZone, null);
+    expect(body).toMatchObject({
+      giftProductId: GIFT,
+      getQty: 2,
+      minSpendMinor: '5000',
+      reward: { kind: 'FIXED', amountMinor: '1000' },
+      productIds: [],
+    });
+    expect(body).not.toHaveProperty('maxPerOrderMinor');
+  });
+
+  it('reads its share of the smallest cart as the API does, per Market', () => {
+    // 10 of 60 is 16.67%; 60 of 110 is 54.55%; 130 of 180 is 72.23%, rounded up.
+    expect(approvalOf(gift(), AU)).toBeNull();
+    expect(approvalOf(gift({ amount: '60' }), AU)).toBe('HIGH_DISCOUNT');
+    expect(problems(gift({ amount: '130' })).amount).toBe('gift-share');
+    expect(approvalOf(gift({ amount: '1000', minSpend: '3000' }, ZZ), ZZ)).toBe('HIGH_DISCOUNT');
+    expect(problems(gift({ amount: '2001', minSpend: '3000' }, ZZ), ZZ).amount).toBe('gift-share');
+  });
+
+  it('opens a saved gift as it was, and puts an API error on its field', () => {
+    const stored = saved({
+      type: 'GIFT_WITH_PURCHASE',
+      code: null,
+      giftProductId: GIFT,
+      getQty: 2,
+      reward: { kind: 'FIXED', bps: null, amountMinor: '1000' },
+      minSpendMinor: '5000',
+    });
+    expect(formOf(stored, AU.timeZone)).toMatchObject({
+      giftProductId: GIFT,
+      getQty: '2',
+      kind: 'FIXED',
+      amount: '10.00',
+      minSpend: '50.00',
+    });
+    const fields = [
+      { path: 'giftProductId', code: 'required' },
+      { path: 'reward.amountMinor', code: 'exceeds-seller-maximum' },
+      { path: 'budgetMinor', code: 'below-one-gift' },
+    ];
+    expect(problemsFromApi(fields, 'FIXED')).toEqual({
+      problems: { giftProductId: 'required', amount: 'gift-share', budget: 'below-one-gift' },
+      unplaced: false,
+    });
   });
 });

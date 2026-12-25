@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import * as api from '../account/customer-api.ts';
 import { formatMoney } from '../format/money.ts';
@@ -8,6 +9,7 @@ import { CategoryArt } from '../icons/category-icon.tsx';
 import { isolate, ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { productHref, productQuery } from '../storefront/links.ts';
 import type {
   AppliedDiscount,
   CartItem,
@@ -127,6 +129,10 @@ export function SummaryTotals({
     if (line.kind === 'first-order') return t('summary-discount-first-order');
     if (line.kind === 'delivery') return t('summary-discount-delivery');
     const seller = view.groups.find((group) => group.seller.id === line.sellerId)?.seller.name;
+    if (line.kind === 'gift')
+      return seller
+        ? t('summary-discount-gift-seller', { seller: isolate(seller, locale) })
+        : t('summary-discount-gift');
     return seller
       ? t('summary-discount-seller', { seller: isolate(seller, locale) })
       : t('summary-discount-offer');
@@ -510,6 +516,44 @@ export function SellerFreeBar({ free }: { readonly free: FreeDelivery }) {
           : t('free-delivery-left', { amount: formatMoney(free.remaining, locale) })}
       </p>
       <i aria-hidden="true" style={{ ['--v' as string]: `${shareOf(free)}%` }} />
+    </div>
+  );
+}
+
+/**
+ * One seller's gift with purchase under its name: it is free in this cart, it is earned and only has
+ * to be added (from its product page, where the buyer picks the size and sees the stock), or how much
+ * more to spend for it. Everything is the server's answer.
+ */
+export function SellerGift({
+  view,
+  sellerId,
+}: {
+  readonly view: CartView;
+  readonly sellerId: string;
+}) {
+  const t = useTranslations('cart');
+  const locale = useLocale();
+  const gift = view.gifts.find((entry) => entry.sellerId === sellerId);
+  if (gift === undefined) return null;
+  const { state, units, productId } = gift;
+  const name = isolate(gift.productName, locale);
+  const amount = gift.remaining === null ? '' : ltr(formatMoney(gift.remaining, locale), locale);
+  return (
+    <div className={state === 'spend-more' ? 'sgift' : 'sgift on'} role="status">
+      <Icon name={state === 'given' ? 'check' : 'gift'} />
+      <p>
+        <b>{t(`gift-${state}`, { name, units, amount })}</b>
+        {state === 'given' ? <small>{t('gift-given-note')}</small> : null}
+        {state === 'earned' ? (
+          <Link
+            className="lnk"
+            href={`${productHref(productId, gift.productName)}${productQuery({ sellerId })}`}
+          >
+            {t('gift-add')}
+          </Link>
+        ) : null}
+      </p>
     </div>
   );
 }

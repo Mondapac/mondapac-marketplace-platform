@@ -15,7 +15,7 @@ model PromotionsPromotion {
   tenantId           String                     @map("tenant_id")
   /// SELLER_SALE, CART_DISCOUNT, CART_CODE, FREE_SHIPPING, CO_FUNDED_CAMPAIGN, TIERED_CART,
   /// BUY_X_GET_Y, MULTI_BUY, BUNDLE, FLASH_SALE, BATCH_CODE, CUSTOMER_GROUP, STORE_FOLLOWER,
-  /// REFERRAL or CASHBACK (CHECK). REFERRAL and CASHBACK give wallet credit, not a discount.
+  /// REFERRAL, CASHBACK or GIFT_WITH_PURCHASE (CHECK). REFERRAL and CASHBACK give wallet credit, not a discount.
   type               String
   /// PENDING_APPROVAL, ACTIVE, PAUSED or REJECTED (CHECK).
   status             String
@@ -54,8 +54,13 @@ model PromotionsPromotion {
   minSpendMinor      BigInt?                    @map("min_spend_minor")
   /// BUY_X_GET_Y: units to buy; set if and only if the type is BUY_X_GET_Y (CHECK).
   buyQty             Int?                       @map("buy_qty") @db.SmallInt
-  /// BUY_X_GET_Y: the cheapest units that get the reward per group.
+  /// BUY_X_GET_Y: the cheapest units that get the reward per group. GIFT_WITH_PURCHASE: the free
+  /// units of one order, 1 to 10.
   getQty             Int?                       @map("get_qty") @db.SmallInt
+  /// GIFT_WITH_PURCHASE: the free product (catalog; no foreign key across modules), set if and only
+  /// if that is the type (CHECK). `minSpendMinor` earns it; `rewardAmountMinor` (FIXED) is the
+  /// highest list price one gift unit may have.
+  giftProductId      String?                    @map("gift_product_id") @db.Uuid
   /// MULTI_BUY: units in one group, 2 or more; its price is `rewardAmountMinor` (FIXED).
   groupQty           Int?                       @map("group_qty") @db.SmallInt
   /// BUY_X_GET_Y, MULTI_BUY or BUNDLE: the most groups or sets in one order; null for no limit.

@@ -4985,6 +4985,30 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(order.lines.find((l) => lineKey(l) === OFFER_1)!.discountAmount).toBe(1010n);
     });
 
+    it('keeps the last quote its order can pay for when a gift comes and goes with the commission', async () => {
+      // Given whole or not at all: with the first commission the platform's gift fits and the seller's
+      // discount applies too; with the commission that is left it does not, and the seller's goes too.
+      let first: bigint | null = null;
+      const calculate = promotions.calculate.bind(promotions);
+      promotions.calculate = (request) => {
+        first ??= request.orderCommission.amount;
+        const fits = request.orderCommission.amount >= first;
+        promotions.lineDiscount = (l) =>
+          l.productId === (OFFER_1 as string)
+            ? fits
+              ? { sellerShare: 1000n, platformShare: 10n }
+              : { sellerShare: 0n, platformShare: 5n }
+            : null;
+        return calculate(request);
+      };
+      const order = await placed();
+
+      expect(promotions.quotes).toHaveLength(3);
+      // The second quote: its own order earns more commission than it was given.
+      expect(order.lines.find((l) => lineKey(l) === OFFER_1)!.discountAmount).toBe(5n);
+      expect(promotions.redeems[0]!.request.request).toBe(promotions.quotes[1]!.request);
+    });
+
     it('takes the discount off the delivery price and charges no zero-priced delivery', async () => {
       promotions.shippingDiscount = () => 500n;
       const order = await placed();

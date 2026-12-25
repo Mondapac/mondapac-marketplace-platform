@@ -34,6 +34,7 @@ import {
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeSellerActivity,
   FakeStepUp,
@@ -115,6 +116,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3Fakes(),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
@@ -301,6 +303,38 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       expect(await attempt(promotionSql({ get_qty: 1 }))).toBe(CHECK);
       expect(await attempt(promotionSql({ group_qty: 2 }))).toBe(CHECK);
       expect(await attempt(promotionSql({ max_repeats_per_order: 1 }))).toBe(CHECK);
+    });
+
+    it('holds a gift with purchase to its product, units, spend and highest price', async () => {
+      const terms = {
+        type: 'GIFT_WITH_PURCHASE',
+        gift_product_id: ids.next<'Product'>(),
+        get_qty: 1,
+        min_spend_minor: 5000,
+        reward_kind: 'FIXED',
+        reward_bps: null,
+        reward_amount_minor: 1000,
+      };
+      const gift = seller(terms);
+      expect(await attempt(promotionSql(gift))).toBe('allowed');
+      expect(await attempt(promotionSql(terms))).toBe('allowed');
+      for (const refused of [
+        { gift_product_id: null },
+        { get_qty: null },
+        { get_qty: 0 },
+        { get_qty: 11 },
+        { buy_qty: 1 },
+        { group_qty: 2 },
+        { max_repeats_per_order: 1 },
+        { min_spend_minor: null },
+        { min_spend_minor: 0 },
+        { max_per_order_minor: 500 },
+        { reward_kind: 'PERCENT', reward_bps: 500, reward_amount_minor: null },
+        { funding: 'CO_FUNDED', platform_split_bps: 4000, budget_minor: 100000 },
+      ]) {
+        expect(await attempt(promotionSql({ ...gift, ...refused }))).toBe(CHECK);
+      }
+      expect(await attempt(promotionSql({ gift_product_id: ids.next<'Product'>() }))).toBe(CHECK);
     });
 
     it('holds a flash sale to a limit, a zone and an end, and no other type to them', async () => {

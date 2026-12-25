@@ -293,6 +293,8 @@ export class FakePromotions implements PromotionsFacade {
         shippingNet: shippingGross - shippingDiscount,
         payable: goodsGross - goodsDiscount + shippingGross - shippingDiscount,
       },
+      gifts: [],
+      giftOffers: [],
       enabled: this.enabled,
       codeRefusal:
         request.code === null || codeApplies

@@ -31,6 +31,7 @@ const output = (lines: { id: string; promo: string; amount: bigint }[]): Calcula
   })),
   shipping: [],
   applied: [],
+  gifts: [],
   code: 'NONE',
   totals: {
     goodsGross: 0n,

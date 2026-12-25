@@ -11,7 +11,7 @@ import { productDetailOf, type ProductDetailBody } from '../../src/storefront/pr
 import { searchCardsOf } from '../../src/storefront/home-source.ts';
 
 // Marketing PR 2.5 for review: ?v=cards (a search answer), product (the product page) and cart (a
-// guest's cart), each from a body as the API sends it; ?dir=rtl turns the page. Mock data only.
+// guest's cart), PR 2.3: gift-spend-more, gift-earned, gift-given (a signed-in buyer), each from a body as the API sends it; ?dir=rtl turns the page. Mock data only.
 const query = new URLSearchParams(location.search);
 const view = query.get('v') ?? 'cards';
 const rtl = query.get('dir') === 'rtl';
@@ -101,6 +101,24 @@ const detail: ProductDetailBody = {
   ],
 };
 
+const giftLine = {
+  lineId: id(0x602),
+  offerId: id(0x109),
+  variantId: id(0x509),
+  quantity: 1,
+  state: 'buyable',
+  reason: null,
+  unitPrice: aud('990'),
+  previousPrice: null,
+  availability: stock,
+  display: {
+    productId: id(0x209),
+    productName: 'Medjool dates 500 g',
+    variantLabel: null,
+    imageId: null,
+    categoryId: id(0x400),
+  },
+};
 const cart = liveCartOf(
   {
     groups: [
@@ -127,10 +145,11 @@ const cart = liveCartOf(
               categoryId: id(0x400),
             },
           },
+          ...(view === 'gift-given' ? [giftLine] : []),
         ],
       },
     ],
-    lineCount: 1,
+    lineCount: view === 'gift-given' ? 2 : 1,
     includedTax: aud('227'),
     discount: aud('500'),
   },
@@ -138,14 +157,52 @@ const cart = liveCartOf(
   { [id(0x400)]: 'meat' },
 );
 
-globalThis.fetch = () =>
-  Promise.resolve(
-    new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } }),
+const giftState = view.startsWith('gift-') ? view.slice('gift-'.length) : null;
+const given = giftState === 'given';
+const summary = {
+  items: aud(given ? '3490' : '2500'),
+  itemDiscount: aud(given ? '990' : '0'),
+  delivery: aud('0'),
+  deliveryDiscount: aud('0'),
+  tax: aud('227'),
+  total: aud('2500'),
+  lines: [],
+  discounts: given ? [{ kind: 'gift', sellerId: id(0x301), amount: aud('990') }] : [],
+  gifts: [
+    {
+      sellerId: id(0x301),
+      productId: id(0x209),
+      productName: 'Medjool dates 500 g',
+      state: giftState,
+      units: 1,
+      remaining: giftState === 'spend-more' ? aud('1500') : null,
+    },
+  ],
+};
+const signedIn: Record<string, unknown> = {
+  'identity/customer/session': { email: 'jo@example.com', displayName: 'Jo', csrfToken: 't' },
+  'customers/me/addresses': { addresses: [], limit: 10 },
+};
+globalThis.fetch = (input) => {
+  const path = new URL(
+    input instanceof Request ? input.url : input,
+    location.href,
+  ).pathname.replace(/^\/api\//, '');
+  const body =
+    giftState === null
+      ? undefined
+      : (signedIn[path] ?? (path.includes('summary') ? summary : undefined));
+  return Promise.resolve(
+    new Response(JSON.stringify(body ?? {}), {
+      status: body === undefined ? 401 : 200,
+      headers: { 'content-type': 'application/json' },
+    }),
   );
+};
 sessionStorage.clear();
 
 const page = () => {
-  if (view === 'cart') return <CartPage />;
+  if (view === 'cart' || giftState !== null) return <CartPage />;
   if (view === 'product')
     return (
       <ProductPage
@@ -166,7 +223,7 @@ const page = () => {
 };
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
-    <StoreProvider live initialLiveCart={view === 'cart' ? cart : null}>
+    <StoreProvider live initialLiveCart={view === 'cart' || giftState !== null ? cart : null}>
       <main style={{ maxWidth: 1180, margin: '0 auto', padding: 16 }}>{page()}</main>
     </StoreProvider>
   </NextIntlClientProvider>,

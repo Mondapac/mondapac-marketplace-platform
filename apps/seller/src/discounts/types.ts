@@ -27,7 +27,7 @@ export const EXCLUSIVE_PERKS_HREF = '/settings/exclusive-perks';
 export const discountPath = (id: string): string =>
   `${DISCOUNTS_WRITE_PATH}/${encodeURIComponent(id)}`;
 
-/** What a seller owns; the last two are made on Settings, Exclusive perks. */
+/** What a seller owns; CUSTOMER_GROUP and CASHBACK are made on Settings, Exclusive perks. */
 export const DISCOUNT_TYPES = [
   'SELLER_SALE',
   'FLASH_SALE',
@@ -36,6 +36,7 @@ export const DISCOUNT_TYPES = [
   'BUNDLE',
   'CART_DISCOUNT',
   'CART_CODE',
+  'GIFT_WITH_PURCHASE',
   'STORE_FOLLOWER',
   'CUSTOMER_GROUP',
   'CASHBACK',
@@ -118,6 +119,8 @@ export interface DiscountTerms {
   readonly brandIds: readonly string[];
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  /** The free product of a gift with purchase: `getQty` units; `reward` is their highest price. */
+  readonly giftProductId: string | null;
   readonly groupQty: number | null;
   readonly bundleItems: readonly BundleItem[];
   readonly maxRepeatsPerOrder: number | null;

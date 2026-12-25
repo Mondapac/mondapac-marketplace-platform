@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gift-kept-when-goods-unavailable",
+  "area": "admin",
+  "title": "Refund the gift's share when the store cannot supply the goods that earned it",
+  "desc": "The gift's value is spread over the goods and the gift. When the store marks the goods unavailable and still sends the gift, the buyer has paid the gift's share for it through no fault of their own.",
+  "src": "marketing plan PR 2.3",
+  "date": "2026-12-25",
+  "trig": "before gifts are switched on for real sellers",
+  "prio": "پایین",
+  "status": "موکول"
+}

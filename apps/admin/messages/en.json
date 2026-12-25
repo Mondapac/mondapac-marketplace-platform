@@ -34355,7 +34355,8 @@
       "CUSTOMER_GROUP": "Customer group",
       "STORE_FOLLOWER": "Store followers",
       "REFERRAL": "Referral",
-      "CASHBACK": "Cashback"
+      "CASHBACK": "Cashback",
+      "GIFT_WITH_PURCHASE": "Gift with purchase"
     },
     "funding": {
       "PLATFORM": "Platform",
@@ -34654,6 +34655,7 @@
       "follower": "{discount} for customers who follow the store.",
       "referral": "{referrer} store credit for the person who refers, and {friend} for the new customer.",
       "cashback": "{percent} of the goods paid comes back as store credit after delivery.",
+      "gift": "Spend {spend} at the store, get {count, plural, one {the gift} other {# units of the gift}} free.",
       "goods": {
         "ALL": "Any product",
         "PRODUCT": "{count, plural, one {# chosen product} other {# chosen products}}",
@@ -34672,6 +34674,7 @@
       "pays-shared": "Platform {platform}, sellers {sellers}",
       "label": {
         "hours": "Runs only on",
+        "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
         "max-per-order": "Most off one order",
@@ -34826,6 +34829,7 @@
         "CART_CODE": "One code that buyers type in the cart, such as WELCOME10.",
         "CART_DISCOUNT": "Money off the cart on its own, with no code.",
         "TIERED_CART": "A bigger discount as the cart grows, up to 10 steps.",
+        "GIFT_WITH_PURCHASE": "Spend a set amount at one store and get one of its products free.",
         "BATCH_CODE": "Many unique codes, each good for one order.",
         "CO_FUNDED_CAMPAIGN": "Sellers who join share the cost with Mondapac.",
         "FLASH_SALE": "A short sale of chosen products with a limited number of units.",
@@ -34866,6 +34870,21 @@
       },
       "percent": "Percentage off (%)",
       "amount": "Amount off ({currency})",
+      "gift": {
+        "title": "Gift",
+        "body": "The buyer adds the gift to the cart and pays nothing for it once the rest of the cart reaches the minimum spend.",
+        "product": "Gift product",
+        "product-help": "A product that the store sells. The buyer picks the size or type.",
+        "units": "Free units in one order",
+        "units-help": "From 1 to 10.",
+        "price": "Highest price of one gift ({currency})",
+        "price-help": "If the store sells the gift for more, nobody gets it free.",
+        "min-spend-help": "What the buyer must spend at the store, without the gift and after other discounts on the items.",
+        "store": "Store",
+        "store-add": "Add a store…",
+        "store-help": "The gift and the goods that earn it come from this store.",
+        "commission": "Mondapac gives the gift only when its commission on the order covers the whole price of the gift. Many small orders get nothing. Try a cart to check your minimum spend."
+      },
       "tier": {
         "title": "Step {number}",
         "threshold": "Cart from ({currency})",
@@ -34952,6 +34971,7 @@
       "pays": {
         "title": "Who pays",
         "platform": "Mondapac pays the whole discount. Sellers are paid as if there were no discount.",
+        "platform-gift": "Mondapac pays for the gift. The seller is paid the full price of it.",
         "split": "Mondapac’s share (%)",
         "split-help": "Less than 100%. The sellers who join pay the rest.",
         "split-example": "Of a discount of {ten}, Mondapac pays {platform} and the seller {sellers}.",
@@ -34969,7 +34989,8 @@
       "ends-required": "A flash sale needs an end.",
       "summary": {
         "title": "Summary",
-        "empty": "Fill in the discount to see it in plain words."
+        "empty": "Fill in the discount to see it in plain words.",
+        "empty-gift": "Fill in the gift and the minimum spend to see it in plain words."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create promotion",
@@ -34990,6 +35011,9 @@
         "goods-BRAND": "Choose at least one brand.",
         "goods-COLLECTION": "Choose at least one collection.",
         "not-hand-picked": "Use only published collections whose products are picked by hand.",
+        "one-store": "Choose one store.",
+        "gift-units": "Enter a whole number from 1 to 10.",
+        "below-one-gift": "The budget must cover at least one order: the highest price times the free units.",
         "zones": "Choose at least one zone.",
         "group": "Choose a customer group.",
         "date": "Enter a date and time.",
@@ -35027,10 +35051,12 @@
       "zone-in": "In a chosen zone",
       "zone-out": "Outside the chosen zones",
       "in-group": "The customer belongs to the group",
+      "gift-in": "The gift is in the cart",
       "action": "Try this cart",
       "old": "The promotion or the cart changed. Try it again.",
       "none": "This cart gets nothing from this promotion.",
       "commission": "The discount is limited to Mondapac’s commission, taken here as the market’s standard {rate}. Real carts use each seller’s own rate.",
+      "commission-gift": "Mondapac’s commission on this cart does not cover the gift, so the buyer gets nothing. The commission is taken here as the market’s standard {rate}.",
       "error": {
         "amount": "Enter an amount such as {example}.",
         "delivery": "Enter a delivery fee to try this promotion, such as {example}.",
@@ -35130,6 +35156,7 @@
         "products-all": "The discount covers every product of this store.",
         "products-more": "Show all {count, number}",
         "product-unnamed": "Product {id} (no published name)",
+        "product-gift": "(the gift)",
         "seller": "Seller",
         "store": "Store",
         "sells-since": "Sells here since",

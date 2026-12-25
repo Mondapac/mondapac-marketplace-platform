@@ -1799,6 +1799,29 @@
       ["cart.summary-discounts", "bbf45efe4f37", "تخفیف‌ها"],
       ["cart.summary-discount-code", "af3e779f9e86", "کد تخفیف"],
       ["cart.summary-discount-first-order", "ea23f52cf1ed", "تخفیف اولین سفارش"],
+      ["cart.summary-discount-gift", "a75551ba653c", "هدیهٔ رایگان"],
+      ["cart.summary-discount-gift-seller", "f7ed99c5899e", "هدیهٔ رایگان از {seller}"],
+      [
+        "cart.gift-given",
+        "2fd63186a131",
+        "{units, plural, one {{name} با این سفارش رایگان است} other {# × {name} با این سفارش رایگان است}}"
+      ],
+      [
+        "cart.gift-given-note",
+        "ac867c039735",
+        "قیمت هدیه از همهٔ کالاهایی که آن را به دست آورده‌اند کم می‌شود. اگر یکی را پس بدهید، همان مبلغی را که برایش پرداخته‌اید پس می‌گیرید."
+      ],
+      [
+        "cart.gift-earned",
+        "526d2c954a19",
+        "{units, plural, one {می‌توانید {name} را رایگان بگیرید} other {می‌توانید # × {name} را رایگان بگیرید}}"
+      ],
+      ["cart.gift-add", "bfa5d691e920", "به سبد خرید اضافه کنید"],
+      [
+        "cart.gift-spend-more",
+        "f2fcb89ecd27",
+        "{units, plural, one {{amount} دیگر از این فروشنده بخرید تا {name} رایگان شود} other {{amount} دیگر از این فروشنده بخرید تا # × {name} رایگان شود}}"
+      ],
       ["cart.summary-discount-delivery", "ca4c44ba7a01", "تخفیف ارسال"],
       ["cart.summary-discount-seller", "722d03e979c4", "پیشنهاد {seller}"],
       ["cart.summary-discount-offer", "63f656fd8a1b", "پیشنهاد ویژه"],
@@ -5738,6 +5761,29 @@
       ["cart.summary-discounts", "bbf45efe4f37", "الخصومات"],
       ["cart.summary-discount-code", "af3e779f9e86", "رمز الخصم"],
       ["cart.summary-discount-first-order", "ea23f52cf1ed", "خصم الطلب الأول"],
+      ["cart.summary-discount-gift", "a75551ba653c", "هدية مجانية"],
+      ["cart.summary-discount-gift-seller", "f7ed99c5899e", "هدية مجانية من {seller}"],
+      [
+        "cart.gift-given",
+        "2fd63186a131",
+        "{units, plural, one {{name} مجانًا مع هذا الطلب} two {# × {name} مجانًا مع هذا الطلب} few {# × {name} مجانًا مع هذا الطلب} many {# × {name} مجانًا مع هذا الطلب} other {# × {name} مجانًا مع هذا الطلب}}"
+      ],
+      [
+        "cart.gift-given-note",
+        "ac867c039735",
+        "نخصم سعر الهدية من جميع المنتجات التي منحتك إياها. إذا أرجعت أحدها، تسترد المبلغ الذي دفعته مقابله."
+      ],
+      [
+        "cart.gift-earned",
+        "526d2c954a19",
+        "{units, plural, one {يمكنك الحصول على {name} مجانًا} two {يمكنك الحصول على # × {name} مجانًا} few {يمكنك الحصول على # × {name} مجانًا} many {يمكنك الحصول على # × {name} مجانًا} other {يمكنك الحصول على # × {name} مجانًا}}"
+      ],
+      ["cart.gift-add", "bfa5d691e920", "أضفها إلى سلة التسوق"],
+      [
+        "cart.gift-spend-more",
+        "f2fcb89ecd27",
+        "{units, plural, one {أضف {amount} من هذا البائع لتحصل على {name} مجانًا} two {أضف {amount} من هذا البائع لتحصل على # × {name} مجانًا} few {أضف {amount} من هذا البائع لتحصل على # × {name} مجانًا} many {أضف {amount} من هذا البائع لتحصل على # × {name} مجانًا} other {أضف {amount} من هذا البائع لتحصل على # × {name} مجانًا}}"
+      ],
       ["cart.summary-discount-delivery", "ca4c44ba7a01", "خصم التوصيل"],
       ["cart.summary-discount-seller", "722d03e979c4", "عرض من {seller}"],
       ["cart.summary-discount-offer", "63f656fd8a1b", "عرض خاص"],

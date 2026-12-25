@@ -250,7 +250,7 @@ describe('the Discounts list', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'New discount' }));
     const dialog = screen.getByRole('dialog', { name: 'New discount' });
     const links = within(dialog).getAllByRole('link');
-    expect(links).toHaveLength(8);
+    expect(links).toHaveLength(9);
     expect(links[0]?.getAttribute('href')).toBe('/discounts/new?type=SELLER_SALE');
     expect(screen.queryByText(/at least 80%/)).toBeNull();
   });
@@ -284,6 +284,7 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
