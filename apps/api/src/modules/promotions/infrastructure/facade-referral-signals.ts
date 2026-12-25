@@ -1,25 +1,9 @@
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { OrderingFacade } from '../../ordering';
 import type { PaymentsFacade } from '../../payments';
-import { NOTHING_KNOWN, type ReferralSignals } from '../application/ports/referral-signals';
+import type { ReferralSignals } from '../application/ports/referral-signals';
 import type { ReferralMatches } from '../domain/credit';
-
-/**
- * The {@link ReferralSignals} promotions holds: `ordering` imports `promotions`, so promotions
- * cannot import the two facades. `PromotionsOrderEventsModule` binds the reader at start-up; until
- * then, and for any failure, nothing is known.
- */
-export class BoundReferralSignals implements ReferralSignals {
-  #reader: ReferralSignals | null = null;
-
-  bind(reader: ReferralSignals): void {
-    this.#reader = reader;
-  }
-
-  async compare(...args: Parameters<ReferralSignals['compare']>): Promise<ReferralMatches> {
-    if (this.#reader === null) return NOTHING_KNOWN;
-    return this.#reader.compare(...args).catch(() => NOTHING_KNOWN);
-  }
-}
+import { logFailedComparison } from './bound-referral-signals';
 
 /** {@link ReferralSignals} on the facades of the modules that own the data (R16). */
 export class FacadeReferralSignals implements ReferralSignals {
@@ -33,13 +17,31 @@ export class FacadeReferralSignals implements ReferralSignals {
   ): Promise<ReferralMatches> {
     const request = { orderId, otherAccountId: referrerAccountId };
     const [contact, card] = await Promise.all([
-      this.ordering.compareOrderContact(context, request).catch(() => null),
-      this.payments.compareOrderCard(context, request).catch(() => null),
+      answered('ordering', context, this.ordering.compareOrderContact(context, request)),
+      answered('payments', context, this.payments.compareOrderCard(context, request)),
     ]);
     return {
-      address: contact?.ok ? contact.value.address : 'unknown',
-      phone: contact?.ok ? contact.value.phone : 'unknown',
-      card: card?.ok ? card.value : 'unknown',
+      address: contact?.address ?? 'unknown',
+      phone: contact?.phone ?? 'unknown',
+      card: card ?? 'unknown',
     };
   }
+}
+
+/** What a module compared, or null when it refused or failed, which is logged as a code only. */
+async function answered<T>(
+  module: string,
+  context: CallContext,
+  comparison: Promise<Result<T, { readonly code: string }>>,
+): Promise<T | null> {
+  let code: string;
+  try {
+    const result = await comparison;
+    if (result.ok) return result.value;
+    ({ code } = result.error);
+  } catch {
+    code = 'threw';
+  }
+  logFailedComparison(module, code, context);
+  return null;
 }

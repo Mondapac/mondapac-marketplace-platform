@@ -14,6 +14,23 @@ export interface ContactMatches {
 /** The last digits that tell two numbers apart, without a country code or a trunk zero. */
 const PHONE_COMPARED_DIGITS = 8;
 
+/**
+ * Words that only say what the number beside them is. "Apartment 2" and "Unit 2" are one home, so
+ * they are left out of the comparison; their numbers are not.
+ */
+const UNIT_WORDS: ReadonlySet<string> = new Set([
+  'unit',
+  'apartment',
+  'apt',
+  'flat',
+  'suite',
+  'level',
+  'lvl',
+  'floor',
+  'u',
+  'l',
+]);
+
 const fold = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 const letterOrDigit = (value: string) => fold(value).replace(/[^\p{L}\p{N}]/gu, '');
 
@@ -43,9 +60,11 @@ function sameAddress(a: ShipTo, b: ShipTo): boolean {
   if (!contains(letterOrDigit(a.postcode), letterOrDigit(b.postcode))) return false;
   const parts = ({ line1, line2 }: ShipTo) => {
     const street = fold(`${line1} ${line2 ?? ''}`);
+    const words = street.match(/\p{L}+/gu) ?? [];
+    const named = words.filter((word) => !UNIT_WORDS.has(word));
     return {
       numbers: new Set(street.match(/\p{N}+/gu) ?? []),
-      words: street.match(/\p{L}+/gu) ?? [],
+      words: named.length > 0 ? named : words,
     };
   };
   const [left, right] = [parts(a), parts(b)];

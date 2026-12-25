@@ -29,11 +29,18 @@ export async function compareOrderCard(
   const refs = await deps.ordering.comparablePayments(context, request);
   if (!refs.ok) return refs;
   let timer: NodeJS.Timeout | undefined;
+  // Set at the deadline, so that nobody goes on reading for an answer nobody waits for.
+  const check = { expired: false };
   const deadline = new Promise<CardMatch>((resolve) => {
-    timer = setTimeout(() => resolve('unknown'), COMPARISON_DEADLINE_MS);
+    timer = setTimeout(() => {
+      check.expired = true;
+      resolve('unknown');
+    }, COMPARISON_DEADLINE_MS);
   });
   try {
-    return ok(await Promise.race([matchCards(deps, context, request, refs.value), deadline]));
+    return ok(
+      await Promise.race([matchCards(deps, context, request, refs.value, check), deadline]),
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -44,6 +51,7 @@ async function matchCards(
   context: CallContext,
   request: CardComparisonRequest,
   { order, otherAccount }: ComparablePayments,
+  check: { readonly expired: boolean },
 ): Promise<CardMatch> {
   const others = [...new Set(otherAccount)].slice(0, MAX_COMPARED_PAYMENTS);
   if (order === null || others.length === 0) return 'unknown';
@@ -60,6 +68,7 @@ async function matchCards(
     card !== null && card.cardFingerprint !== null && !card.cardIsWallet;
   let allPlain = plain(one);
   for (let from = 0; from < others.length; from += READ_TOGETHER) {
+    if (check.expired) return 'unknown';
     const cards = await Promise.all(others.slice(from, from + READ_TOGETHER).map(cardOf));
     if (cards.some((card) => card?.cardFingerprint === one.cardFingerprint)) return 'same';
     allPlain &&= cards.every(plain);

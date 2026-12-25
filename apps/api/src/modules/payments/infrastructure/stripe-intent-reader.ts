@@ -38,8 +38,9 @@ export const isNoAnswer = (status: number): boolean =>
 /**
  * Reads a PaymentIntent, with its payment method expanded, over Stripe's REST API with `fetch`
  * (no SDK), or with its charge's balance transaction for the fee. One request, never retried here.
- * Only the fields payments needs are kept; card details are never read. The secret key and Stripe's answer bodies never reach a log or an
- * error: a failure is a code only.
+ * Only the fields payments needs are kept. Of a card that is its brand, Stripe's fingerprint and
+ * whether a wallet paid; its number, expiry and holder are never read. The secret key and Stripe's
+ * answer bodies never reach a log or an error: a failure is a code only.
  */
 export class StripePaymentIntentReader implements StripeIntentReader {
   constructor(

@@ -107,7 +107,7 @@ import { FacadeWalletCredit } from './facade-wallet-credit';
 import { PrismaCreditRepository } from './prisma-credit.repository';
 import { PrismaCreditReportReader } from './prisma-credit-report.reader';
 import { PrismaReferralRepository } from './prisma-referral.repository';
-import { BoundReferralSignals } from './facade-referral-signals';
+import { BoundReferralSignals } from './bound-referral-signals';
 import { BoundDeliveredOrderFacts } from './bound-delivered-order-facts';
 import { FacadeSellerCashbackLedger } from './facade-seller-cashback-ledger';
 import { FacadePayoutAnchors } from './facade-payout-anchors';

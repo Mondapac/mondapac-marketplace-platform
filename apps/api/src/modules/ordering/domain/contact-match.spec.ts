@@ -30,6 +30,25 @@ describe('matchContacts', () => {
     expect(address({}, { line1, line2 })).toBe('same');
   });
 
+  it.each([
+    ['Apartment 2, 14 Sample Street', 'Unit 2, 14 Sample Street'],
+    ['Flat 2/14 Sample St', 'Unit 2/14 Sample St'],
+    ['Unit 1, 14 Sample', '14 Sample Street'],
+    ['Unit 1, 14 Sample St', '14 Sample Street Rear'],
+    ['U2 14 Sample St', 'Apt 2, 14 Sample Street'],
+  ])('reads one home from "%s" and "%s"', (one, other) => {
+    expect(address({ line1: one }, { line1: other })).toBe('same');
+    expect(address({ line1: other }, { line1: one })).toBe('same');
+  });
+
+  it('still tells two homes apart by the number beside another unit word', () => {
+    expect(address({ line1: 'Flat 2/14 Sample St' }, { line1: 'Unit 3/14 Sample St' })).toBe(
+      'different',
+    );
+    // Nothing but unit words on one side: they are compared as written.
+    expect(address({ line1: '14 Flat' }, { line1: '14 Sample Street' })).toBe('different');
+  });
+
   it('tells two units of one building apart, and reads a unit written on either line', () => {
     expect(address({ line1: '2/14 Sample St' }, { line1: '3/14 Sample St' })).toBe('different');
     expect(address({ postcode: '94105' }, { postcode: '94105-1234' })).toBe('same');

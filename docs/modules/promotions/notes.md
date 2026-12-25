@@ -250,8 +250,11 @@ handled without reading anything.
 - `HELD` keeps the seller order, the instant and the reasons (`SAME_ADDRESS`, `SAME_PHONE`, `ADDRESS_UNKNOWN`,
   `PHONE_UNKNOWN`, `CARD_UNKNOWN`). It does not expire and no later order decides it: a person releases or
   refuses it (marketing 3.3, which checks the caps and the budget again: a hold reserves nothing). The referrer
-  sees it as pending. A referral that would not be paid anyway (program paused, under the minimum spend, test
-  mode, cap or budget reached) is never held, refused for its card, or compared at all where that is known first.
+  sees it as pending. A referral whose program is paused or whose order is under the minimum spend is not
+  compared. In test mode it is compared, but never held or refused. One whose cap or budget is reached is never
+  held; one card for both is still recorded as `SAME_PAYMENT` first.
+- A comparison that fails is logged as `promotions.referral-comparison-failed` with a code, the Market and the
+  correlation id only. Many of them at once mean a fault of ours, not of the buyers.
 - **Before a program goes live:** marketing 3.3 is merged (without it nobody can decide a held referral), and
   FE-20261225-referral-compare-referred-accounts is decided (several new accounts that share a card or address
   with each other, not with the referrer, are not noticed).

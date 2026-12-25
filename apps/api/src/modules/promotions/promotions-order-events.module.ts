@@ -12,12 +12,10 @@ import { REFERRAL_SIGNALS } from './application/ports/referral-signals';
 import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { BoundApologyOrders } from './infrastructure/bound-apology-orders';
 import { BoundDeliveredOrderFacts } from './infrastructure/bound-delivered-order-facts';
+import { BoundReferralSignals } from './infrastructure/bound-referral-signals';
 import { FacadeApologyOrders } from './infrastructure/facade-apology-orders';
 import { FacadeDeliveredOrderFacts } from './infrastructure/facade-delivered-order-facts';
-import {
-  FacadeReferralSignals,
-  type BoundReferralSignals,
-} from './infrastructure/facade-referral-signals';
+import { FacadeReferralSignals } from './infrastructure/facade-referral-signals';
 import { PromotionsModule } from './promotions.module';
 import {
   deliveryCreditSubscriptions,

@@ -1,5 +1,5 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type {
   AccountComparisonFailure,
   AccountComparisonRequest,
@@ -63,11 +63,7 @@ export async function compareOrderContact(
   if (!read.ok) return read;
   const open = async (order: OrderState): Promise<ShipTo | null> => {
     if (order.shipToSealed === null) return null;
-    const opened = await deps.shipTo.open(
-      context.market,
-      order.accountId as Id<'Account'>,
-      order.shipToSealed,
-    );
+    const opened = await deps.shipTo.open(context.market, order.accountId, order.shipToSealed);
     return opened.ok ? opened.value : null;
   };
   const one = await open(read.value.order);

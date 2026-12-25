@@ -92,10 +92,39 @@ describe.each(['AU', 'ZZ'])('compareOrderCard in market %s', (code) => {
     }
   });
 
+  it('stops reading once the deadline has passed', async () => {
+    jest.useFakeTimers();
+    try {
+      let answerFirst = () => undefined as void;
+      const read = jest.spyOn(reader, 'readPaymentIntent').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answerFirst = () =>
+              resolve(
+                ok({
+                  metadataOrderId: ORDER,
+                  metadataMarketId: code,
+                  cardFingerprint: 'fp_a',
+                } as unknown as PaymentIntentSnapshot),
+              );
+          }),
+      );
+      const answer = compare('pi_order', 'pi_1');
+      await jest.advanceTimersByTimeAsync(COMPARISON_DEADLINE_MS);
+      expect(await answer).toEqual(ok('unknown'));
+      answerFirst();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('reads a bounded number of payments, and passes on what ordering refuses', async () => {
     cards.set('pi_order', { cardFingerprint: 'fp_a' });
+    const read = jest.spyOn(reader, 'readPaymentIntent');
     await compare('pi_order', ...Array.from({ length: 20 }, (_, n) => `pi_${n}`));
-    expect(reader.readPaymentIntent).toHaveBeenCalledTimes(1 + MAX_COMPARED_PAYMENTS);
+    expect(read).toHaveBeenCalledTimes(1 + MAX_COMPARED_PAYMENTS);
     ordering.comparable.clear();
     expect(
       await compareOrderCard({ ordering, reader }, context, {

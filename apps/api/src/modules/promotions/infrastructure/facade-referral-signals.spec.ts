@@ -1,7 +1,9 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, type Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { checkReferral } from '../domain/credit';
-import { BoundReferralSignals, FacadeReferralSignals } from './facade-referral-signals';
+import { BoundReferralSignals } from './bound-referral-signals';
+import { FacadeReferralSignals } from './facade-referral-signals';
 
 const context = testCallContext(testMarketContext('ZZ', 'default'), 'system', 'signals-0001');
 const request = {
@@ -31,11 +33,25 @@ describe('the referral check on the facades of ordering and payments', () => {
   });
 
   it('knows nothing of what a module refuses or fails to compare', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const signals = new FacadeReferralSignals(
       { compareOrderContact: () => Promise.resolve(err({ code: 'ordering.order-not-found' })) },
       { compareOrderCard: () => Promise.reject(new Error('down')) },
     );
     expect(await signals.compare(context, request)).toEqual(nothing);
+    // A fault of ours shows in the log, as codes: nobody and nothing that was compared is named.
+    const logged = (module: string, code: string) => ({
+      msg: 'promotions.referral-comparison-failed',
+      module,
+      code,
+      marketId: 'ZZ',
+      correlationId: 'signals-0001',
+    });
+    expect(warn.mock.calls).toEqual([
+      [logged('ordering', 'ordering.order-not-found')],
+      [logged('payments', 'threw')],
+    ]);
+    warn.mockRestore();
   });
 
   it('refuses one card, holds what is shared or unknown, and clears only three differences', () => {
