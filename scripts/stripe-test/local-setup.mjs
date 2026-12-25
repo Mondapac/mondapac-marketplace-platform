@@ -99,7 +99,8 @@ function sayOn() {
 }
 
 async function main() {
-  loadDotEnv();
+  // A codespace's keys come from its secrets, never from .env, so --check looks only there.
+  if (!checkOnly) loadDotEnv();
   const key = keyOf(process.env.STRIPE_SECRET_KEY);
   const publishable = keyOf(process.env.STRIPE_TEST_PUBLISHABLE_KEY);
   const keys = judgeKeys(key, publishable);
@@ -110,7 +111,7 @@ async function main() {
     return;
   }
   if (keys.kind === 'off') {
-    off(`Missing in .env: ${keys.missing.join(', ')}`);
+    off(`Missing in .env (in a codespace: in its secrets): ${keys.missing.join(', ')}`);
     return;
   }
 
