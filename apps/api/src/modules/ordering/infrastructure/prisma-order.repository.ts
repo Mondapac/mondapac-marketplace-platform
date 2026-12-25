@@ -1307,6 +1307,8 @@ export class PrismaOrderRepository implements OrderRepository {
         acceptedAt: true,
         readyAt: true,
         readyPrepMinutes: true,
+        readyDeadlineAt: true,
+        collectDeadlineAt: true,
         order: { select: { reference: true } },
       },
       orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
@@ -1328,6 +1330,8 @@ export class PrismaOrderRepository implements OrderRepository {
       acceptedAt: at(row.acceptedAt),
       readyAt: at(row.readyAt),
       readyPrepMinutes: row.readyPrepMinutes,
+      readyDeadlineAt: at(row.readyDeadlineAt),
+      collectDeadlineAt: at(row.collectDeadlineAt),
     }));
   }
 

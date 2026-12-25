@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { OwnOpenOrders, OwnOpenOrdersFailure } from '../../contracts';
 import { mayBeOpenBetween } from '../../domain/open-between';
 import type { OrderingDependencies } from '../checkout-flow';
+import { readStepDeadlines } from '../store-deadlines-flow';
 
 export interface OwnOpenOrdersBetweenInput {
   readonly from: Temporal.Instant;
@@ -50,6 +51,11 @@ export class OwnOpenOrdersBetween extends UseCase<
     if (Temporal.Instant.compare(from, to) >= 0) return err({ code: 'validation.failed' });
     const rules = await this.deps.policy.acceptanceRules(context);
     if (rules === null) return err({ code: 'ordering.check-unavailable' });
+    // The grace of a deadline not stored yet, as the next step of the seller would store it.
+    const deadlines = await readStepDeadlines(this.deps, context, sellerId);
+    if (deadlines === null) return err({ code: 'ordering.check-unavailable' });
+    const graceEnd = (start: Temporal.Instant) =>
+      deadlines.collectDeadline(start) ?? start.add({ hours: rules.readyGraceHours });
     const now = this.deps.clock.now();
     return this.deps.unitOfWork.run<OwnOpenOrders, OwnOpenOrdersFailure>(
       market,
@@ -62,7 +68,7 @@ export class OwnOpenOrdersBetween extends UseCase<
         return ok({
           orders: open
             .slice(0, OPEN_ORDERS_READ_MAX)
-            .filter((order) => mayBeOpenBetween(order, { from, to }, now, rules.readyGraceHours))
+            .filter((order) => mayBeOpenBetween(order, { from, to }, now, graceEnd))
             .map(({ reference, deliveryMethod, deliveryWindow, acceptedAt, readyAt }) => ({
               reference,
               deliveryMethod,

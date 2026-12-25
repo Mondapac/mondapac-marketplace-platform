@@ -14,6 +14,9 @@ export interface OpenSellerOrder {
   readonly acceptedAt: Temporal.Instant | null;
   readonly readyAt: Temporal.Instant | null;
   readonly readyPrepMinutes: number | null;
+  /** The deadlines stored by the store's own hours (ADR-0064 decision 6); else null. */
+  readonly readyDeadlineAt: Temporal.Instant | null;
+  readonly collectDeadlineAt: Temporal.Instant | null;
 }
 
 const before = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.compare(a, b) < 0;
@@ -22,15 +25,15 @@ const before = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.co
  * Whether an order open at `now` may still need the store between `from` and `to` (ADR-0064 decision
  * 9): the list a seller confirms before closing for days. A scheduled order counts by its window;
  * one whose window has passed is overdue and counts. Any other one counts until the latest time it
- * can stay open by today's deadlines: the acceptance, the preparation, and the Market's grace once
- * for the ready mark and once more for a pickup. In doubt it counts: a row too many warns, a
- * missing one does not. Pure.
+ * can stay open by today's deadlines: the acceptance, the preparation, and the grace once for the
+ * ready mark and once more for a pickup. A stored deadline wins; `graceEnd` gives the others. In
+ * doubt it counts: a row too many warns, a missing one does not. Pure.
  */
 export function mayBeOpenBetween(
   order: OpenSellerOrder,
   span: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
   now: Temporal.Instant,
-  graceHours: number,
+  graceEnd: (from: Temporal.Instant) => Temporal.Instant,
 ): boolean {
   if (order.deliveryMethod === 'scheduled' && order.deliveryWindow !== null) {
     const { start, end } = order.deliveryWindow;
@@ -41,9 +44,11 @@ export function mayBeOpenBetween(
   if (order.readyAt !== null && !pickup) return true;
   const last =
     order.readyAt ??
-    (order.acceptedAt ?? order.acceptBy ?? order.paidAt).add({
-      minutes: order.readyPrepMinutes ?? 0,
-      hours: graceHours,
-    });
-  return before(span.from, pickup ? last.add({ hours: graceHours }) : last);
+    order.readyDeadlineAt ??
+    graceEnd(
+      (order.acceptedAt ?? order.acceptBy ?? order.paidAt).add({
+        minutes: order.readyPrepMinutes ?? 0,
+      }),
+    );
+  return before(span.from, pickup ? (order.collectDeadlineAt ?? graceEnd(last)) : last);
 }
