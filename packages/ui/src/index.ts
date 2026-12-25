@@ -471,6 +471,12 @@ export {
   type HelpTextSource,
   type ResolveHelpInput,
 } from './help/help-resolve.ts';
+export {
+  helpPathsByFolder,
+  mergeMessages,
+  pickMessages,
+  type MessageTree,
+} from './i18n/message-parts.ts';
 export { HelpButton, type HelpButtonProps } from './help/help-button.tsx';
 export {
   HelpPanel,

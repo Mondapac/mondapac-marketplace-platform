@@ -11,12 +11,11 @@ vi.mock('../src/product/food-facts-source.ts', () => ({ loadFoodNames: vi.fn() }
 const names = vi.mocked(source.loadFoodNames);
 
 describe('GET /api/food-names', () => {
-  it('answers the words, kept privately by the browser for five minutes', async () => {
+  it("answers the words, which nobody keeps, because they follow the buyer's language", async () => {
     names.mockResolvedValueOnce({ allergens: { milk: 'Milk' }, diets: {}, groups: {} });
     const response = await GET();
     expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe('private, max-age=300');
-    expect(response.headers.get('vary')).toBe('cookie');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toEqual({ allergens: { milk: 'Milk' }, diets: {}, groups: {} });
   });
 

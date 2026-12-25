@@ -88,13 +88,15 @@ export function AlertsForm({
   readonly children: (fields: AlertsFields) => ReactNode;
 }) {
   const t = useTranslations();
+  // messages: order-alerts-settings, admin-alerts-settings
+  const tp = useTranslations(page);
   const chrome = useSettingsChrome();
   const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<'required' | 'rejected' | null>(null);
   const sentForReview = useSentForReview();
 
-  const labelOf = (code: string): string => t(`${page}.field.${code}.label`);
+  const labelOf = (code: string): string => tp(`field.${code}.label`);
   const toDraft = (answer: AlertsAnswer): Draft =>
     Object.fromEntries(codes.map((code) => [code, settingOf(answer, code).value]));
   /** Changes with each setting's own version; the sum only tells the form that one moved. */
@@ -225,7 +227,7 @@ export function AlertsForm({
       id: `setting-${code}`,
       settingId: code,
       label: labelOf(code),
-      help: t(`${page}.field.${code}.help`, NUMBER_BOUNDS[code]),
+      help: tp(`field.${code}.help`, NUMBER_BOUNDS[code]),
       error: errorOf(code),
       changed: moved(code),
       disabled: !canManage,
@@ -235,7 +237,7 @@ export function AlertsForm({
 
   return (
     <SettingsPage
-      title={t(`${page}.title`)}
+      title={tp('title')}
       lastChanged={{
         text: t(`${SHARED}.${versionOf(form.saved) === 0 ? 'never-changed' : 'changed-before'}`),
       }}

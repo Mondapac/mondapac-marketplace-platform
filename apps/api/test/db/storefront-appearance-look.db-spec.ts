@@ -75,6 +75,8 @@ describe.each(TEST_MARKETS)('appearance look in market %s (database)', (code) =>
       customPalettes: [OCEAN],
       corners: 'round',
       textSize: 'larger',
+      languagePicker: true,
+      pickerLanguages: ['ar', 'fa', 'fil'],
     };
     expect(
       await inUnit(market, () =>
@@ -161,5 +163,31 @@ describe.each(TEST_MARKETS)('appearance look in market %s (database)', (code) =>
     await expect(insert({ version: 0 })).rejects.toThrow(/appearance_settings_version_check/);
     await expect(insert({ buyer_palettes: null })).rejects.toThrow(/null value/);
     await expect(insert({})).resolves.toBeDefined();
+    // A row written without the header columns (an API from before them) reads as "off".
+    const { rows } = await sql.query<{ language_picker: boolean; picker_languages: string[] }>(
+      `SELECT language_picker, picker_languages FROM storefront.appearance_settings
+        WHERE market_id = $1 AND version = 900`,
+      [market.marketId],
+    );
+    expect(rows).toEqual([{ language_picker: false, picker_languages: [] }]);
+  });
+
+  it('keeps bare language codes only in the picker list', async () => {
+    const insert = (version: number, languages: readonly (string | null)[]) =>
+      sql.query(
+        `INSERT INTO storefront.appearance_settings
+           (market_id, tenant_id, version, default_palette, buyer_choice, buyer_palettes, custom_palettes,
+            corners, text_size, font_en_heading, font_en_body, font_fa, font_ar, changed_at, changed_by,
+            language_picker, picker_languages)
+         VALUES ($1, $2, $3, 'B', true, '{B}', '[]', 'soft', 'standard', 'default', 'default',
+                 'default', 'default', now(), $4, true, $5)`,
+        [market.marketId, market.tenantId, version, uuid7(), languages],
+      );
+    const refused = [['FA'], ['fa-IR'], ['fa,ar'], [''], ['fa', null], Array(51).fill('fa')];
+    for (const bad of refused) {
+      await expect(insert(901, bad)).rejects.toThrow(/appearance_settings_picker_languages_check/);
+    }
+    await expect(insert(901, ['fa', 'fil'])).resolves.toBeDefined();
+    await expect(insert(902, [])).resolves.toBeDefined();
   });
 });
