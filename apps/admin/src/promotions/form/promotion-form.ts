@@ -1,3 +1,12 @@
+import {
+  NO_WEEKLY_HOURS,
+  weeklyHoursBody,
+  weeklyHoursForm,
+  weeklyHoursProblem,
+  weeklyHoursProblemOf,
+  type WeeklyHours,
+  type WeeklyHoursForm,
+} from '@mondapac/ui';
 import { instantToLocal, localToInstant } from '../../content/slides/zone-time.ts';
 import { bpsOf, decimalOf, percentOf } from '../../promotions-settings/form.ts';
 import { isMore, parseAmount } from '../../wallet/money.ts';
@@ -99,6 +108,8 @@ export interface PromotionForm {
   /** Wall-clock times (`2026-10-27T09:30`) in the form's zone. */
   readonly startsAt: string;
   readonly endsAt: string;
+  /** The hours and weekdays it runs in; a flash sale has none. */
+  readonly hours: WeeklyHoursForm;
 }
 
 export type FormField =
@@ -109,6 +120,7 @@ export type FormField =
 export type FormProblems = Readonly<Partial<Record<FormField, string>>>;
 
 const isDelivery = (type: FormType) => type === 'FREE_SHIPPING';
+export const hasHours = (type: FormType): boolean => type !== 'FLASH_SALE';
 export const hasTiers = (type: FormType): boolean => type === 'TIERED_CART';
 export const isCode = (type: FormType): boolean => type === 'CART_CODE' || type === 'BATCH_CODE';
 /** Delivery zones belong to free delivery and to customers by zone. */
@@ -171,6 +183,7 @@ export function emptyForm(type: FormType, options: FormOptions, now: string): Pr
     testMode: options.testModeOnly,
     startsAt: instantToLocal(now, options.timeZone),
     endsAt: '',
+    hours: NO_WEEKLY_HOURS,
   };
 }
 
@@ -233,6 +246,7 @@ export function formOf(saved: PromotionDetail, options: FormOptions): PromotionF
     testMode: saved.testMode || options.testModeOnly,
     startsAt: instantToLocal(saved.startsAt, zone),
     endsAt: saved.endsAt === null ? '' : instantToLocal(saved.endsAt, zone),
+    hours: weeklyHoursForm(saved.hours),
   };
 }
 
@@ -356,6 +370,8 @@ export function problemsOf(
   else if (starts !== null && Date.parse(ends) <= Date.parse(starts)) {
     problems.endsAt = 'before-start';
   }
+  const hours = hasHours(type) ? weeklyHoursProblem(form.hours) : null;
+  if (hours !== null) problems.hours = hours;
   return problems;
 }
 
@@ -429,6 +445,7 @@ export function requestOf(
       : {}),
     startsAt: instant(form.startsAt, saved?.startsAt),
     ...(form.endsAt === '' ? {} : { endsAt: instant(form.endsAt, saved?.endsAt) }),
+    ...(hasHours(type) ? { hours: weeklyHoursBody(form.hours) } : {}),
   };
 }
 
@@ -452,6 +469,7 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
   testMode: 'testMode',
   startsAt: 'startsAt',
   endsAt: 'endsAt',
+  hours: 'hours',
   'flash.unitLimit': 'unitLimit',
   'segment.minDaysSinceLastOrder': 'days',
   'segment.groupId': 'groupId',
@@ -491,6 +509,7 @@ export function problemsFromApi(
   for (const { path, code } of fields) {
     const field = fieldOfPath(path, kind);
     if (field === null) unplaced = true;
+    else if (field === 'hours') problems.hours ??= weeklyHoursProblemOf(path, code);
     else problems[field] ??= KNOWN.has(code) ? code : 'value';
   }
   return { problems, unplaced };
@@ -504,11 +523,12 @@ export function previewDetail(
 ): PromotionDetail | null {
   const problems = problemsOf(form, options, zone);
   const needed = Object.keys(problems).some((field) =>
-    /^(percent|amount|tiers|split|days|unitLimit)/u.test(field),
+    /^(percent|amount|tiers|split|days|unitLimit|hours)/u.test(field),
   );
   if (needed) return null;
   const body = requestOf(form, options, null) as unknown as Partial<PromotionDetail> & {
     readonly flash?: PromotionDetail['flash'];
+    readonly hours?: Omit<WeeklyHours, 'timeZone'> | null;
   };
   const full = (reward: Partial<Reward> | undefined): Reward => ({
     kind: reward?.kind ?? 'PERCENT',
@@ -556,6 +576,8 @@ export function previewDetail(
     bundleItems: [],
     maxRepeatsPerOrder: null,
     flash: body.flash ?? null,
+    // The server puts the hours on the Market's clock.
+    hours: body.hours == null ? null : { ...body.hours, timeZone: options.timeZone },
     segment:
       body.segment === undefined || body.segment === null
         ? null

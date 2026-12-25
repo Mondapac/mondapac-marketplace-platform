@@ -1078,6 +1078,12 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 - Not built (register): `FE-20261224-customers-sort-by-club-and-credit`,
   `FE-20261224-wallet-positive-balance-index` (before the wallet is switched on).
 
+## Invite customers in the seller menu (seller panel upgrade PR 0.5, 2026-12-24)
+
+The page moved from Settings to the menu group Marketing: `/invite-customers`, for
+`customers.seller-invite-link.manage` as before. `/settings/invite-customers` redirects to it. The
+group is described in docs/modules/promotions/notes.md.
+
 ## Groups with conditions: the audience library (marketing plan PR 5.2, 25 Dec 2026)
 
 - **One library.** `customers.customer_groups` holds both kinds. `manual`: members are added by hand,

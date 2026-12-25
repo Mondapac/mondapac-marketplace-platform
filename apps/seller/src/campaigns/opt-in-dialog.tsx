@@ -113,6 +113,7 @@ export function OptInDialog({
             <li>
               {campaign.endsAt === null ? t('join.no-end') : t('join.ends', { end: words.ends })}
             </li>
+            {words.hours === null ? null : <li>{t('join.hours', { hours: words.hours })}</li>}
             <li>{t('join.terms-change')}</li>
           </ul>
         ) : (

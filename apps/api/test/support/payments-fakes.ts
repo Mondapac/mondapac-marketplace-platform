@@ -377,6 +377,10 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(ok({ accountIds: [] }));
   }
 
+  ownOpenOrdersBetween(): ReturnType<OrderingFacade['ownOpenOrdersBetween']> {
+    return Promise.resolve(ok({ orders: [], more: false }));
+  }
+
   sellerHealthCounts(): ReturnType<OrderingFacade['sellerHealthCounts']> {
     return Promise.resolve(ok([]));
   }

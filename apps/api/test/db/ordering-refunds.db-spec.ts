@@ -112,6 +112,7 @@ import {
   FakeAttemptLimits,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeReferences,
   testReference,
 } from '../support/ordering-fakes';
@@ -302,6 +303,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -371,6 +373,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       acceptedAt: null,
       acceptBy: null,
       acceptTargetAt: null,
+      readyDeadlineAt: null,
+      collectDeadlineAt: null,
       cancelKind: null,
       rejectReason: null,
       deliveryAttention: null,
@@ -450,6 +454,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     const answer = parts.map((part) => ({ orderId, ...part.ids }));
     if (!pay) return answer;
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       card: { methodType: 'card', brand: 'visa' },

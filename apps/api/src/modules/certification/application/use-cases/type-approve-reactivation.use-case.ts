@@ -1,14 +1,22 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type StepUpRefusal,
+  type UseCaseGate,
+} from '../../../../platform/authz';
 import { CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
 import { TypeReactivationApprovedAudit } from '../../domain/audit';
 import { CertificationTypeActivated } from '../../domain/events';
 import {
   reactivateType,
+  changeReasonIn,
+  DEFAULT_TYPE_APPROVAL_RULE,
   type ProposalProblem,
   type TypeStatusProblem,
 } from '../../domain/registry';
+import { approveTypeProposal } from '../registry/approve-type-proposal';
 import {
   adminOf,
   invalid,
@@ -23,8 +31,10 @@ import {
 export interface TypeApproveReactivationInput {
   readonly typeId: unknown;
   readonly proposalId: unknown;
-  /** The proposal's version the second admin read. */
+  /** The proposal's version the approving admin read. */
   readonly version: unknown;
+  /** Required when the proposer approves alone, refused otherwise; at most 500 characters. */
+  readonly reason?: unknown;
 }
 
 export interface TypeApproveReactivationOutput {
@@ -39,6 +49,7 @@ export type TypeApproveReactivationFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'proposal.not-found' }
   | { readonly code: 'conflict.stale' }
+  | StepUpRefusal
   | ProposalProblem
   | TypeStatusProblem
   | ValidationFailure;
@@ -48,6 +59,8 @@ export type TypeApproveReactivationFailure =
  * `certification.type.edit`, not the proposer (`review.second-admin-required`), makes an inactive
  * type active again. One unit: the proposal `approved` under its version, the status under the
  * type's version, `certification.type.reactivation-approved`, `certification-type-activated.v1`.
+ * While the Market's rule "New certificate types need a second admin" is off, the proposer may
+ * approve it alone with a reason and a two-step code (`approveTypeProposal`).
  * A type whose published revision moved since the proposal refuses with `conflict.stale`, so the
  * second admin never activates content they did not see.
  * Activation of a type for sellers (Kosher, Vegan; Q1) is this transition. Rule: key
@@ -83,6 +96,8 @@ export class TypeApproveReactivation extends UseCase<
     if (proposalId === null) return invalid('proposalId', 'format');
     const version = versionIn(input.version);
     if (!version.ok) return err(version.error);
+    const reason = changeReasonIn(input.reason);
+    if (!reason.ok) return invalid('reason', reason.code);
     const { deps } = this;
     const { market } = context;
     const now = deps.clock.now();
@@ -98,26 +113,27 @@ export class TypeApproveReactivation extends UseCase<
         }
         const type = await deps.registry.type(market, typeId);
         if (type === null) return err({ code: 'proposal.not-found' } as const);
-        const next = reactivateType(type.status, proposal, admin.accountId);
-        if (!next.ok) return err(next.error);
+        const rule = (await deps.registry.typeApprovalRule(market)) ?? DEFAULT_TYPE_APPROVAL_RULE;
+        const mode = reactivateType(type.status, proposal, admin.accountId, rule);
+        if (!mode.ok) return err(mode.error);
         if (proposal.version !== version.value) return err({ code: 'conflict.stale' } as const);
         // The second admin approves the type as it was proposed: a revision published since the
         // proposal (design 5, as for type-approve-relaxation) makes the approval stale.
         if (type.publishedRevisionId !== proposal.basedOnRevisionId) {
           return err({ code: 'conflict.stale' } as const);
         }
-        // Lock order: the type row, then its proposal (as for issuers).
-        await deps.registry.setTypeStatus(market, typeId, 'active', type.version);
-        await deps.registry.closeProposal(market, {
-          id: proposalId,
-          expectedVersion: version.value,
-          state: 'approved',
-          decidedByAccountId: admin.accountId,
-          decidedAt: now,
+        const decided = await approveTypeProposal(deps, context, {
+          proposal,
+          type,
+          mode: mode.value,
+          reason: reason.value,
+          accountId: admin.accountId,
+          now,
         });
+        if (!decided.ok) return err(decided.error);
         await deps.audit.record(
           context,
-          TypeReactivationApprovedAudit.entry(typeId, { after: { proposalId } }),
+          TypeReactivationApprovedAudit.entry(typeId, { after: decided.value }),
         );
         await deps.outbox.append(context, [
           CertificationTypeActivated.record({

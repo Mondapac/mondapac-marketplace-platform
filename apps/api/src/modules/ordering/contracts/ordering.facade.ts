@@ -29,6 +29,13 @@ export interface AuthorisedPayment {
    * never captured.
    */
   readonly card?: { readonly methodType: string; readonly brand: string | null } | null;
+  /**
+   * Whether the provider has already taken the money (the PaymentIntent, read now, is `succeeded`),
+   * and does not only hold it. Such an order is never cancelled for want of a deadline (ADR-0064).
+   */
+  readonly captured: boolean;
+  /** Which try of the same event this is, from 1. */
+  readonly attempt: number;
 }
 
 export type PaymentFailure =
@@ -176,6 +183,29 @@ export interface SellerOrderHealthCount {
   /** Of those, the ones accepted after the target or never. */
   readonly lateAccept: number;
 }
+
+/** One open order of the session's seller (`ownOpenOrdersBetween`): no customer, goods or money. */
+export interface OwnOpenOrder {
+  /** The seller order's reference, as the seller panel shows it. */
+  readonly reference: string;
+  readonly deliveryMethod: 'pickup' | 'instant' | 'same_day' | 'scheduled';
+  readonly deliveryWindow: {
+    readonly start: Temporal.Instant;
+    readonly end: Temporal.Instant;
+  } | null;
+  readonly accepted: boolean;
+  readonly ready: boolean;
+}
+
+export interface OwnOpenOrders {
+  /** Oldest payment first. */
+  readonly orders: readonly OwnOpenOrder[];
+  /** True: the seller has more open orders than one read looks at (1,000). */
+  readonly more: boolean;
+}
+
+export type OwnOpenOrdersFailure =
+  AccessDenied | { readonly code: 'validation.failed' | 'ordering.check-unavailable' };
 
 export type SellerOrderHealthCountsFailure = AccessDenied | { readonly code: 'validation.failed' };
 
@@ -661,6 +691,18 @@ export interface OrderingFacade {
     sellerId: Id<'Seller'>,
     windows: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
   ): Promise<Result<readonly SellerOrderHealthCount[], SellerOrderHealthCountsFailure>>;
+
+  /**
+   * `ownOpenOrdersBetween` (ADR-0064 decision 9): the open orders of the session's own seller that
+   * may still need it between two instants, for the list `sellers` has confirmed before a store
+   * closes for days. Rule `own-resources`; the caller passes the seller's `CallContext` unchanged,
+   * so another seller's orders can never be asked for. The Market's grace being unreadable is
+   * `ordering.check-unavailable`, never an empty list.
+   */
+  ownOpenOrdersBetween(
+    context: CallContext,
+    span: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+  ): Promise<Result<OwnOpenOrders, OwnOpenOrdersFailure>>;
 }
 
 /** Nest token of the {@link OrderingFacade}, provided and exported by `OrderingModule`. */

@@ -278,6 +278,7 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   budgetUse: { percent: 84, level: 'warning' },
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],
@@ -396,7 +397,7 @@ describe('the page of one discount', () => {
   it('sends an exclusive perk to its own settings page', () => {
     page(detail({ type: 'CASHBACK', code: null }));
     expect(screen.getByRole('link', { name: 'Open Exclusive perks' }).getAttribute('href')).toBe(
-      '/settings/exclusive-perks',
+      '/exclusive-perks',
     );
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();

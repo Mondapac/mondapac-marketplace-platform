@@ -32,6 +32,7 @@ const ID = id('a1');
 const OPTIONS: FormOptions = {
   currency: 'AUD',
   timeZone: ZONE,
+  hoursTimeZone: ZONE,
   sellerMaxDiscountBps: 7000,
   approvalAboveBps: 5000,
   newSeller: false,
@@ -90,6 +91,7 @@ const saved: DiscountDetail = {
   budgetUse: null,
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],
@@ -201,6 +203,26 @@ describe('the discount form', () => {
     fill('Percentage off (%)', '51');
     expect(screen.getByText(/A discount of more than 50% is checked by Mondapac/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send for approval' })).toBeTruthy();
+  });
+
+  it('limits a discount to hours on the clock the server will put them on', async () => {
+    answer(ok({ id: ID }));
+    page('CART_CODE', { options: { ...OPTIONS, hoursTimeZone: 'Australia/Perth' } });
+    spring();
+    fireEvent.click(screen.getByRole('switch', { name: 'Only on certain days or hours' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '22:00' } });
+    press('Create discount');
+    expect(await screen.findByText('Enter an end time, or leave both times empty.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '02:00' } });
+    expect(
+      screen.getByText(/^Every day, 10:00.pm to 2:00.am the next day \(Australia\/Perth time\)$/),
+    ).toBeTruthy();
+    press('Create discount');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({
+      hours: { weekdays: [1, 2, 3, 4, 5, 6, 7], from: '22:00', until: '02:00' },
+    });
   });
 
   it('puts what the API refuses on its field', async () => {

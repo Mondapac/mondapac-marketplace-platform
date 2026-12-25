@@ -431,7 +431,7 @@ platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-spec
   `platform` holds the newest 100 matching platform promotions that need no code and are not over.
 - Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
   `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
-  `first-order-off`, `tax-ruling`, `test-mode`), and `offerText` and `terms` as the buyer site
+  `first-order-off`, `tax-ruling`, `test-mode`, `outside-hours`), and `offerText` and `terms` as the buyer site
   writes them. A popup's detail and every command answer carry the same for its draft and live
   version in `offers`, so an admin with only the read key sees the linked offer too.
 - One source: the shared site offers of the sliders (`SITE_OFFERS`, `describeMany`). It gained `list`

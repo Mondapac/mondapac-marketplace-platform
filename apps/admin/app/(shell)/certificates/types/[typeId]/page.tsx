@@ -4,15 +4,18 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
+import { readActivities } from '../../../../../src/certificates/type-registry/read-activities.ts';
 import { TypeDetailView } from '../../../../../src/certificates/type-registry/type-detail.tsx';
+import { typeEditorCount } from '../../../../../src/certificates/type-registry/type-editors.ts';
+import { POLICY_VIEW_PERMISSION as RULES_VIEW_PERMISSION } from '../../../../../src/system-requests/types.ts';
 import {
-  API_ISSUERS,
   API_TYPES,
   POLICY_VIEW_PERMISSION,
   TYPE_EDIT_PERMISSION,
   TYPE_VIEW_PERMISSION,
   type TypeDetail,
 } from '../../../../../src/certificates/type-registry/types.ts';
+import { ISSUER_VIEW_PERMISSION } from '../../../../../src/certificates/issuers/types.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -69,20 +72,14 @@ export default async function TypePage({
   if (result.kind === 'forbidden') return shell(message('no-access'));
   if (result.kind === 'not-found') return shell(message('not-found'));
   if (result.kind !== 'ok') return shell(message('unavailable'));
-  // A proposed type that needs an issuer: warn when none is active (a warning, not a block).
-  let hasActiveIssuer: boolean | null = null;
-  const body = result.body;
-  if (
-    body.status === 'proposed' &&
-    body.published.content.requiresIssuerRegistry === true &&
-    keys.includes('certification.issuer.view')
-  ) {
-    const issuers = await serverGet<{ readonly items: readonly unknown[] }>(
-      `${API_ISSUERS}?typeId=${typeId}&state=active&limit=1`,
-    );
-    if (issuers.kind === 'ok') hasActiveIssuer = issuers.body.items.length > 0;
-  }
+  // A proposer who needs a second admin: say so when there is none (FE-161).
+  const waiting = [result.body.pendingCreation, result.body.pendingReactivation].some(
+    (proposal) => proposal?.actions.approve.code === 'review.second-admin-required',
+  );
+  const editors =
+    waiting && keys.includes(TYPE_EDIT_PERMISSION) ? await typeEditorCount(keys) : null;
   const locale = await getLocale();
+  const activities = await readActivities(keys, locale);
   const language = locale.split('-')[0] ?? locale;
   const locales = result.body.published.content.locales ?? {};
   const name = locales[locale]?.name ?? locales[language]?.name ?? result.body.code;
@@ -100,7 +97,10 @@ export default async function TypePage({
         canViewPolicy={keys.includes(POLICY_VIEW_PERMISSION)}
         csrfToken={gate.session.csrfToken}
         accountId={gate.session.accountId}
-        hasActiveIssuer={hasActiveIssuer}
+        activities={activities}
+        canViewIssuers={keys.includes(ISSUER_VIEW_PERMISSION)}
+        onlyApprover={editors === 1}
+        canOpenRule={keys.includes(RULES_VIEW_PERMISSION)}
         done={typeof done === 'string' ? done : null}
       />
     </>,

@@ -18,7 +18,17 @@ export type GuardedCall = <T>(
   path: string,
   body?: unknown,
   csrfToken?: string,
+  proofFor?: ProofSubject,
 ) => Promise<ApiResult<T>>;
+
+/**
+ * The one record a code is given for, as the API names it on that record. It goes with the code only
+ * when the refused request asks for this very action; no other action takes a subject.
+ */
+export interface ProofSubject {
+  readonly actionKey: string;
+  readonly subject: string;
+}
 
 /** The answer when the admin closed the code dialog: the screen stays as it was, no message. */
 export const STEP_UP_CANCELLED = 'step-up.cancelled';
@@ -33,7 +43,10 @@ export function isStepUpCancelled(result: ApiResult<unknown>): boolean {
 const SECURITY_PATH = '/account/profile';
 
 // Outside the provider (a page without the shell, a test of one screen) the call goes as it is.
-const StepUpContext = createContext<GuardedCall>(callApi);
+// `proofFor` stops here: the fifth argument of `callApi` is an abort signal.
+const StepUpContext = createContext<GuardedCall>((method, path, body, csrfToken) =>
+  callApi(method, path, body, csrfToken),
+);
 
 export const useGuardedCall = () => useContext(StepUpContext);
 
@@ -45,6 +58,7 @@ export const useGuardedCall = () => useContext(StepUpContext);
 export type StepUpProof = (
   failure: ApiFailure,
   csrfToken?: string,
+  proofFor?: ProofSubject,
 ) => Promise<'verified' | 'cancelled' | 'not-asked'>;
 
 const StepUpProofContext = createContext<StepUpProof>(() => Promise.resolve('not-asked'));
@@ -55,6 +69,8 @@ interface Ask {
   readonly actionKey: string;
   readonly mode: 'code' | 'enrol';
   readonly csrfToken: string;
+  /** Only for an action whose code covers one record. */
+  readonly subject: string | undefined;
   readonly settle: (verified: boolean) => void;
 }
 
@@ -71,7 +87,7 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
   // A ref, not only state: two guarded answers before a render must not open two dialogs.
   const open = useRef(false);
 
-  const prove = useCallback<StepUpProof>(async (failure, csrfToken) => {
+  const prove = useCallback<StepUpProof>(async (failure, csrfToken, proofFor) => {
     const { code, details } = failure;
     const actionKey = details?.actionKey;
     if (
@@ -87,6 +103,7 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
         actionKey,
         mode: code === 'second-factor.required' ? 'code' : 'enrol',
         csrfToken,
+        subject: proofFor?.actionKey === actionKey ? proofFor.subject : undefined,
         settle,
       }),
     );
@@ -96,13 +113,20 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
   }, []);
 
   const guarded = useCallback<GuardedCall>(
-    async (method, path, body, csrfToken) => {
-      const first = await callApi<never>(method, path, body, csrfToken);
+    async <T,>(
+      method: Parameters<GuardedCall>[0],
+      path: string,
+      body?: unknown,
+      csrfToken?: string,
+      proofFor?: ProofSubject,
+    ): Promise<ApiResult<T>> => {
+      const send = () => callApi<T>(method, path, body, csrfToken);
+      const first = await send();
       if (first.ok) return first;
-      const proof = await prove(first.failure, csrfToken);
+      const proof = await prove(first.failure, csrfToken, proofFor);
       if (proof === 'not-asked') return first;
       if (proof === 'cancelled') return CANCELLED;
-      return callApi(method, path, body, csrfToken);
+      return send();
     },
     [prove],
   );
@@ -134,7 +158,11 @@ function StepUpDialog({ ask }: { readonly ask: Ask }) {
     const result = await callApi(
       'POST',
       'identity/admin/step-up/verify',
-      { actionKey: ask.actionKey, code },
+      {
+        actionKey: ask.actionKey,
+        code,
+        ...(ask.subject === undefined ? {} : { subject: ask.subject }),
+      },
       ask.csrfToken,
     );
     if (result.ok) {

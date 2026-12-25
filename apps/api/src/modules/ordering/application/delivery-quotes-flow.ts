@@ -4,11 +4,18 @@ import type { SellerDeliveryQuotes } from '../../shipping';
 import { earliestScheduledStartOf, fastMethodsOpen } from '../domain/acceptance';
 import { planOrder } from '../domain/order';
 import {
+  collectFromBy,
+  earliestWindowStartBy,
+  fastMethodsOpenBy,
+  pickupOpenBy,
+} from '../domain/store-hours';
+import {
   readShipTo,
   sellerZoneOf,
   type OrderingDependencies,
   type StartCheckoutFailure,
 } from './checkout-flow';
+import { readCartStoreHours, type CartStoreHours } from './store-hours-flow';
 
 // The delivery options of the signed-in buyer's basket (delivery models, package 5): per seller,
 // the four methods open or not (with the reason), the price of each delivering method (the
@@ -47,12 +54,13 @@ type ShippingAvailability = SellerDeliveryQuotes['availability'];
 /**
  * A method's verdict: shipping's, or `outside-business-hours` when the seller's acceptance step
  * closes `instant` and `same_day` outside the seller's business hours (owner decision of 30 Nov
- * 2026; like `platform-off`, the buyer never sees such a method).
+ * 2026; like `platform-off`, the buyer never sees such a method). With the Market's store hours
+ * switch on, a store that does not open soon closes `pickup` the same way (ADR-0064 decision 4).
  */
 export type DeliveryMethodVerdict =
   | ShippingAvailability['methods'][number]
   | {
-      readonly method: 'instant' | 'same_day';
+      readonly method: 'instant' | 'same_day' | 'pickup';
       readonly available: false;
       readonly reason: 'outside-business-hours';
     };
@@ -67,12 +75,75 @@ export interface SellerDeliveryOptions {
    * has the whole acceptance time before the window opens; null: no limit (Automatic acceptance).
    */
   readonly earliestWindowStart: string | null;
+  /**
+   * The stretches of time a scheduled window must lie whole inside, from now to the last day on
+   * offer; null: no limit (the store hours switch is off, or nothing in that time is closed).
+   */
+  readonly scheduledOpenTimes: readonly { readonly start: string; readonly end: string }[] | null;
+  /** From when a pickup can be collected, an estimate; null when there is nothing to say. */
+  readonly collectFrom: string | null;
   /** The postcode where an in-person pickup is collected; null when the seller offers none. */
   readonly pickupPostcode: string | null;
   readonly prices: Readonly<Partial<Record<'instant' | 'same_day' | 'scheduled', MethodPrice>>>;
 }
 
 export type DeliveryQuotesFailure = StartCheckoutFailure;
+
+/** What the seller's hours and acceptance step leave of its delivery methods, now. */
+interface SellerLimits {
+  readonly fastOpen: boolean;
+  readonly pickupOpen: boolean;
+  readonly earliest: string | null;
+  readonly openTimes: SellerDeliveryOptions['scheduledOpenTimes'];
+  readonly collectFrom: string | null;
+}
+
+const NO_LIMITS: SellerLimits = {
+  fastOpen: true,
+  pickupOpen: true,
+  earliest: null,
+  openTimes: null,
+  collectFrom: null,
+};
+
+/** The limits by the store's own hours (ADR-0064); a window may start up to `daysAhead` days ahead. */
+function limitsByStoreHours(
+  cart: CartStoreHours,
+  sellerId: Id<'Seller'>,
+  now: Temporal.Instant,
+  daysAhead: number,
+  pickupPrepMinutes: number | null,
+): SellerLimits {
+  const { rules } = cart;
+  const hours = cart.of(sellerId);
+  if (hours === 'no-approved-seller') {
+    return {
+      ...NO_LIMITS,
+      fastOpen: false,
+      pickupOpen: false,
+      earliest: FAR_FUTURE.toString(),
+      openTimes: [],
+    };
+  }
+  const earliest = earliestWindowStartBy(rules, hours, now);
+  // One day more than the last start, so that a window that passes midnight is seen whole.
+  const until = now.add({ hours: 24 * (daysAhead + 2) });
+  const spans = hours.deliverySpans(now, until);
+  const unlimited =
+    spans.length === 1 && spans[0]!.start.equals(now) && spans[0]!.end.equals(until);
+  const pickupOpen = pickupOpenBy(rules, hours, now, cart.pickupDaysAhead);
+  return {
+    fastOpen: fastMethodsOpenBy(rules, hours, now),
+    pickupOpen,
+    earliest: earliest === null ? null : (earliest ?? FAR_FUTURE).toString(),
+    openTimes: unlimited
+      ? null
+      : spans.map((span) => ({ start: span.start.toString(), end: span.end.toString() })),
+    collectFrom: pickupOpen
+      ? (collectFromBy(hours, now, pickupPrepMinutes)?.toString() ?? null)
+      : null,
+  };
+}
 
 export async function deliveryQuotes(
   deps: OrderingDependencies,
@@ -97,17 +168,27 @@ export async function deliveryQuotes(
   // The seller's acceptance step (owner decisions of 30 Nov 2026), read once; unreadable, no guess.
   const rules = await deps.policy.acceptanceRules(context);
   if (rules === null) return err({ code: 'ordering.check-unavailable' });
+  const storeHours = rules.storeHoursEnabled
+    ? await readCartStoreHours(
+        deps,
+        context,
+        rules,
+        planned.plan.sellers.map((seller) => seller.sellerId),
+      )
+    : undefined;
+  if (storeHours === null) return err({ code: 'ordering.check-unavailable' });
   const now = deps.clock.now();
-  const acceptance = new Map<Id<'Seller'>, { fastOpen: boolean; earliest: string | null }>();
-  for (const seller of planned.plan.sellers) {
+  const acceptance = new Map<Id<'Seller'>, SellerLimits>();
+  for (const seller of storeHours === undefined ? planned.plan.sellers : []) {
     if (!rules.enabled) {
-      acceptance.set(seller.sellerId, { fastOpen: true, earliest: null });
+      acceptance.set(seller.sellerId, NO_LIMITS);
       continue;
     }
     const zone = await sellerZoneOf(deps, context, seller.sellerId);
     if (zone === null) return err({ code: 'ordering.check-unavailable' });
     const earliest = earliestScheduledStartOf(rules, now, zone);
     acceptance.set(seller.sellerId, {
+      ...NO_LIMITS,
       fastOpen: fastMethodsOpen(rules, now, zone),
       // A business clock that cannot be worked out offers no window (checkout refuses them all).
       earliest: earliest === null ? null : (earliest ?? FAR_FUTURE).toString(),
@@ -137,6 +218,22 @@ export async function deliveryQuotes(
       );
     }
     for (const [sellerId, value] of answer.value) quotes.set(sellerId, value);
+  }
+  if (storeHours !== undefined) {
+    for (const { sellerId } of planned.plan.sellers) {
+      const sellerQuotes = quotes.get(sellerId);
+      if (sellerQuotes === undefined) return err({ code: 'ordering.check-unavailable' });
+      acceptance.set(
+        sellerId,
+        limitsByStoreHours(
+          storeHours,
+          sellerId,
+          now,
+          sellerQuotes.availability.scheduledDaysAhead,
+          await deps.deliveryMethods.readyPrepMinutes(context, sellerId, 'pickup', null),
+        ),
+      );
+    }
   }
   // The GST of every quoted price, in one answer: a quote is a price with tax included, taxed at
   // the strategy's default rate (no category), shown apart from the total.
@@ -181,6 +278,8 @@ export async function deliveryQuotes(
       const limits = acceptance.get(seller.sellerId)!;
       const closedFast = (method: string): method is 'instant' | 'same_day' =>
         !limits.fastOpen && (method === 'instant' || method === 'same_day');
+      const closed = (method: string): method is 'instant' | 'same_day' | 'pickup' =>
+        closedFast(method) || (!limits.pickupOpen && method === 'pickup');
       const prices: Partial<Record<'instant' | 'same_day' | 'scheduled', MethodPrice>> = {};
       for (const method of ['instant', 'same_day', 'scheduled'] as const) {
         const quote = sellerQuotes.quotes[method];
@@ -207,12 +306,14 @@ export async function deliveryQuotes(
         availability: {
           ...sellerQuotes.availability,
           methods: sellerQuotes.availability.methods.map((entry): DeliveryMethodVerdict =>
-            entry.available && closedFast(entry.method)
+            entry.available && closed(entry.method)
               ? { method: entry.method, available: false, reason: 'outside-business-hours' }
               : entry,
           ),
         },
         earliestWindowStart: limits.earliest,
+        scheduledOpenTimes: limits.openTimes,
+        collectFrom: limits.collectFrom,
         pickupPostcode: sellerQuotes.pickupPostcode,
         prices,
       };

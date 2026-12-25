@@ -37,15 +37,17 @@ import type { IssuerState, SellerCertificationStatus } from '../domain/validity'
 import {
   CERTIFICATE_INCLUDE,
   DOCUMENT_INCLUDE,
-  fromDay,
   newestSubmissions,
   openIssuerRequestTypes,
   toCertificate,
   toDate,
-  toDay,
   toDocument,
   toInstant,
 } from './prisma-seller-certificate.repository';
+import { fromDay, toDay } from './certificate-dates';
+import { toAnswer } from './requirement-answer-rows';
+import { REVIEW_CHECKS_INCLUDE, toReviewChecks } from './type-limit-rows';
+import { REQUIREMENTS_INCLUDE, toRequirements } from './type-requirement-rows';
 
 const ISSUER_STATES: readonly string[] = ['proposed', 'active', 'closed-to-new', 'derecognised'];
 
@@ -82,8 +84,11 @@ const SUBMISSION_INCLUDE = {
       requiresIssuerRegistry: true,
       requiresDocument: true,
       requiresExpiry: true,
+      requirements: REQUIREMENTS_INCLUDE,
+      reviewChecks: REVIEW_CHECKS_INCLUDE,
     },
   },
+  answers: true,
   issuer: { include: { channels: { orderBy: { createdAt: 'asc' } } } },
   documents: {
     include: { document: { include: DOCUMENT_INCLUDE } },
@@ -231,6 +236,9 @@ export class PrismaCertificateReviewRepository implements CertificateReviewRepos
       requiresIssuerRegistry: submission.typeRevision.requiresIssuerRegistry,
       requiresDocument: submission.typeRevision.requiresDocument,
       requiresExpiry: submission.typeRevision.requiresExpiry,
+      requirements: toRequirements(submission.typeRevision.requirements),
+      typeChecks: toReviewChecks(submission.typeRevision.reviewChecks),
+      answers: submission.answers.map(toAnswer),
       issuer,
       certificateNumberCiphertext: submission.certificateNumberCiphertext,
       issueDate: fromDay(submission.issueDate),
@@ -239,7 +247,7 @@ export class PrismaCertificateReviewRepository implements CertificateReviewRepos
       selfDeclarationNoteCiphertext: submission.selfDeclarationNoteCiphertext,
       submittedZone: submission.submittedZone,
       submittedAt: toInstant(submission.submittedAt),
-      documents: submission.documents.map((link) => toDocument(link.document, link.position)),
+      documents: submission.documents.map((link) => toDocument(link.document, link)),
       checks: checkRows.map((c): StoredReviewCheck => ({
         id: c.id as Id<'ReviewCheck'>,
         code: c.checkCode,

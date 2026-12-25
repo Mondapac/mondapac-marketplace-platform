@@ -2,6 +2,14 @@ import { err, ok, parseId, parseMinorUnits, Temporal } from '@mondapac/shared-ke
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { PromotionType, Reward } from './calculation/types';
 import { goodsKindsOf, GOODS_FIELDS, hasGoodsTarget, type GoodsTargets } from './goods-target';
+import {
+  isAlways,
+  minuteOf,
+  MINUTES_PER_DAY,
+  WEEKDAYS,
+  type HoursRule,
+  type PromotionHours,
+} from './promotion-hours';
 
 // The promotion aggregate's vocabulary and rules (promotions package T1): what a promotion is,
 // how a draft from a seller or an admin is parsed and checked, which layer a type belongs to,
@@ -187,6 +195,11 @@ export interface PromotionDraft extends GoodsTargets {
    * (a seller's own cashback, customers phase 4c: the most one of its seller orders is credited).
    */
   readonly refereeRewardMinor: bigint | null;
+  /**
+   * The hours and weekdays it runs in, on the owner's clock; null for any time between its start and
+   * end. The zone is not the caller's to choose: a stored promotion has it ({@link PromotionRecord}).
+   */
+  readonly hours: HoursRule | null;
 }
 
 /**
@@ -219,6 +232,11 @@ export interface PromotionRecord extends PromotionDraft {
   /** Null for a platform promotion. */
   readonly ownerSellerId: Id<'Seller'> | null;
   readonly currency: string;
+  /**
+   * With the zone of the owning party, read when the promotion was saved: a seller's own zone, the
+   * Market's for the platform and its campaigns (ADR-0005, marketing plan R21).
+   */
+  readonly hours: PromotionHours | null;
   /** An admin approved (or reviewed) this exact promotion; lifts the cautious limit of a seller's fixed reward. */
   readonly priorApproved: boolean;
   readonly pausedBy: PausedBy | null;
@@ -514,6 +532,40 @@ function zoneOf(raw: unknown): string | null {
   }
 }
 
+/** `{ weekdays, from?, until? }`: no times is the whole day; `until` 00:00 is the end of the day. */
+function parseHours(raw: unknown, issues: FieldIssue[]): HoursRule | null {
+  if (raw === undefined || raw === null) return null;
+  if (!isRecord(raw)) {
+    issues.push({ path: 'hours', code: 'type' });
+    return null;
+  }
+  const before = issues.length;
+  const bad = (path: string, code: string) => issues.push({ path: `hours.${path}`, code });
+  // The server decides whose clock it is; a caller that names one is told so, not ignored.
+  if (raw.timeZone !== undefined) bad('timeZone', 'not-allowed');
+  const days: readonly unknown[] = Array.isArray(raw.weekdays) ? raw.weekdays : [];
+  const weekdays = WEEKDAYS.filter((day) => days.includes(day));
+  if (days.length === 0) bad('weekdays', 'required');
+  else if (weekdays.length !== days.length) bad('weekdays', 'value');
+
+  let fromMinute = 0;
+  let untilMinute = MINUTES_PER_DAY;
+  const given = (value: unknown) => value !== undefined && value !== null;
+  if (given(raw.from) || given(raw.until)) {
+    const time = (key: 'from' | 'until'): number => {
+      const minute = minuteOf(raw[key]);
+      if (minute === null) bad(key, given(raw[key]) ? 'value' : 'required');
+      return minute ?? 0;
+    };
+    fromMinute = time('from');
+    untilMinute = time('until') || MINUTES_PER_DAY;
+    if (issues.length === before && fromMinute === untilMinute) bad('until', 'same-time');
+  }
+  const hours = { weekdays, fromMinute, untilMinute };
+  if (issues.length === before && isAlways(hours)) issues.push({ path: 'hours', code: 'always' });
+  return issues.length === before ? hours : null;
+}
+
 /**
  * A flash sale's wall-clock time in the owning party's zone, as an instant. A time that does not
  * exist or happens twice in that zone (a clock change) is refused, never guessed.
@@ -685,6 +737,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
       }
     }
   }
+  const hours = parseHours(raw.hours, issues);
   const refereeRewardMinor = optionalMoney(raw.refereeRewardMinor, 'refereeRewardMinor', issues, {
     min: 1n,
   });
@@ -785,6 +838,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     segmentMinDays,
     segmentGroupId,
     refereeRewardMinor,
+    hours,
   });
 }
 
@@ -858,6 +912,10 @@ function checkTypeFields(
     ['BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE'],
     'maxRepeatsPerOrder',
   );
+  // A flash sale counts down to its real end; credit is earned by an order, whenever it was placed.
+  if (draft.hours !== null && (draft.type === 'FLASH_SALE' || isCreditType(draft.type))) {
+    bad('hours', 'not-allowed');
+  }
 
   switch (draft.type) {
     case 'TIERED_CART': {

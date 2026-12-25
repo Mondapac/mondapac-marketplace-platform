@@ -42,7 +42,10 @@ the two status histories, decision rows, review checks and issuer confirmations 
 | `seller_certification_submissions` | `Submission` content | V1 revision, insert-only + trigger | 1 |
 | `seller_submission_decisions` | One terminal outcome per submission (approved, changes requested, declined, withdrawn) | V4, insert-only + trigger | 1 |
 | `type_revision_texts`, `claim_terms` | Per-locale names, descriptions and claim terms of a type revision | Insert-only + trigger | 2 |
+| `type_eligible_activities`, `type_review_checks` | Which business activities can apply for a type, and the reviewer's extra checks (3.3b) | Insert-only + trigger | Limits (PR 1.1b) |
 | `type_requirements`, `type_requirement_texts`, `type_requirement_choices`, `type_requirement_choice_labels` | What a type revision asks a seller besides the certificate, its number and dates (3.3a) | Insert-only + trigger | Requirements (PR 1.1a) |
+| `seller_certification_draft_answers` | A seller's answers on a draft (3.5a) | Mutable rows, replaced by a save | Seller answers (PR 1.3) |
+| `seller_submission_answers` | The answers of a submission (3.5a) | Insert-only + trigger | Seller answers (PR 1.3) |
 | `issuers`, `issuer_contact_channels` | `Issuer` root and its registered contact channels | Root; channels insert-only (retired, never deleted) | 2 |
 | `platform_subjects` | The Market's platform subject id for platform-key encryption (3.22) | One row per Market; insert-only | 2 |
 | `relaxation_proposals` | Pending relaxations of type revisions, policy revisions, issuer and type reactivation (D 7.6) | State row; one pending per subject | 2; subjects added in 12, 13 |
@@ -140,11 +143,15 @@ deleted (CERT-03): no `DELETE` grant.
 | `default_basis` | `text` | no | CHECK `SELLER_REQUIRED`, `NOT_APPLICABLE`: **never** `SELLER_OR_MANUFACTURER` (brief s5, AC 4) |
 | `auto_approve_self_declaration` | `boolean` | no | CHECK `NOT auto_approve_self_declaration OR verification_mode = 'SELF_DECLARATION'` (CERT-11) |
 | `badge_icon_key` | `text` | no | Design-system icon key (ADR-0017), CHECK `^[a-z][a-z0-9-]{0,63}$`. Never an uploaded file |
+| `max_validity_months` | `smallint` | yes | The longest a certificate may run (3.3b). CHECK 1 to 120; NULL is no limit |
+| `min_days_left` | `smallint` | yes | The fewest days left when submitted (3.3b). CHECK 1 to 365; NULL is no limit |
+| `reminder_days` | `smallint[]` | no | Days before the expiry a seller is reminded (3.3b), default empty: the Market's days. CHECK at most 6, each 1 to 366, none NULL, strictly descending |
 | `change_reason_ciphertext` | `text` | yes | Optional admin text, at most 500 characters in plaintext, stored as a ciphertext under its own subject key (CE8; D 3.7, Hadi; D 16.1 item 11). CHECK `char_length` within the ciphertext bound only (O6); the 500-character and S7 checks (no control or bidi character) run on the plaintext in the domain value object. Admin-written, never seller data. Applied here as well as on policy revisions: Q-C9 |
 | `author_account_id` | `uuid` | no | C4 |
 | `created_at` | `timestamptz(6)` | no | |
 
-Unique `(market_id, type_id, id)` (pointer target). Insert-only (CE3): a save is a new row. Whether
+CHECK `certification_type_revisions_limits_need_expiry_check`: the three limits above only with
+`requires_expiry`. Unique `(market_id, type_id, id)` (pointer target). Insert-only (CE3): a save is a new row. Whether
 the revision is published at once or waits for a second admin is the proposal of 3.20; the row
 itself is the same either way.
 
@@ -189,6 +196,25 @@ Tables, not a JSON column, for the reason of `claim_terms`: each text has its ow
 answer table can reference a requirement by a foreign key. Read path: by the PK prefix
 `(market_id, type_revision_id)`, always with the revision; at most 12 requirements and 120 choices.
 
+### 3.3b Limits of a type revision (certificate structure PR 1.1b)
+
+Three columns of the revision (3.2) and two tables. Both tables are insert-only, clear, carry
+`market_id` and `tenant_id`, and take rows only in the transaction that inserts their revision
+(`revision_content_guard_insert`, 9.1). NULL, an empty array and no rows are no limit, which is how
+every revision saved before the migration reads.
+
+| Table | Primary key | Columns and CHECKs | Foreign key (RESTRICT) |
+|---|---|---|---|
+| `type_eligible_activities` | `(market_id, type_revision_id, activity_id)` | `activity_id uuid`: a business activity of `catalog`, by id only (no foreign key across schemas); at most 100 per revision (aggregate) | `certification_type_revisions` |
+| `type_review_checks` | `(market_id, type_revision_id, check_key)` | `check_key` `^[a-z][a-z0-9-]{1,31}$`, stable across revisions; `text` 1 to 200, S7; `position smallint` 1 to 6, unique per revision | `certification_type_revisions` |
+
+`reminder_days` is one array, not a table: it is read whole with the revision and never joined.
+Because it is stored largest first, the expiry job reads the largest reminder of the Market as the
+first element of the first row ordered by the array, descending; it widens the window of A9 with it.
+It reads every revision, so an old one with a far reminder keeps the window wide: more rows are
+read, and the day of each reminder stays right.
+Read path of the rest: by the PK prefix `(market_id, type_revision_id)`, always with the revision.
+
 ### 3.4 `seller_certifications` (slice 1; draft columns slice 5)
 
 | Column | Type | Null | Slice | Notes |
@@ -207,6 +233,7 @@ answer table can reference a requirement by a foreign key. Read path: by the PK 
 | `draft_issue_date`, `draft_expiry_date` | `date` | yes | 5 | Clear (D 10.1). CHECK `draft_issue_date <= draft_expiry_date` when both are set |
 | `draft_self_declared` | `boolean` | yes | 5 | The seller's own tick (R14) |
 | `draft_self_declaration_note_ciphertext` | `text` | yes | 5 | **Personal**, Enc |
+| `draft_type_revision_id` | `uuid` | yes | PR 1.3 | The type revision whose requirements the seller answered (3.5a). FK `(market_id, type_id, draft_type_revision_id)` → `certification_type_revisions (market_id, type_id, id)`. NULL: the draft was never saved with answers |
 | `draft_field_provenance` | `jsonb` | yes | 16 | AIS-02 per-field codes (`manual`, `ai-accepted`, `ai-edited`); CHECK `jsonb_typeof = 'object'`; no value text |
 | `version`, `created_at` | | no | 1 | CE1 |
 
@@ -255,6 +282,33 @@ answer table can reference a requirement by a foreign key. Read path: by the PK 
   `(market_id, id, issuer_id)` (target of the confirmation FK, 3.16a).
 - Reviewer queue and the issuer fan-out read these rows through the root's pointers and the
   indexes of 7.
+- `content_schema_version` is 2 since PR 1.3: the hashed content holds the answers and, for each
+  file, the requirement it answers. Rows of version 1 keep their hash and are read and verified in
+  the form of version 1 (`submissionContentForm`).
+- Unique `(market_id, id, type_revision_id)` (target of 3.5a).
+
+### 3.5a Answers to the requirements: `seller_certification_draft_answers` and `seller_submission_answers` (certificate structure PR 1.3)
+
+One row per answered requirement of 3.3a. A requirement without an answer has no row. A `file`
+requirement has no row either: its answer is the files linked to it (3.11).
+
+| Column | Notes |
+|---|---|
+| `seller_certification_id`, `type_id` (draft) or `submission_id` (submission) | FK to the draft's root on `(market_id, id, type_id)`, or to the submission on `(market_id, id, type_revision_id)`, so an answer can only be to the revision the submission was made under |
+| `type_revision_id`, `requirement_key`, `kind` | FK to `type_requirements (market_id, type_revision_id, requirement_key, kind)`: the answer is of the kind that was asked. The draft row also has the FK `(market_id, type_id, type_revision_id)` to the type's own revisions |
+| `kind` | CHECK `confirmation`, `short-text`, `date`, `choice` |
+| `confirmed`, `text_ciphertext`, `answer_date`, `choice_key` | CHECK: exactly the one of `kind` is set, and `confirmed` is only ever `true`. `text_ciphertext` is **Personal**, Enc (4.4). `choice_key` has an FK to `type_requirement_choices` |
+| `market_id`, `tenant_id` | CE1 |
+
+- Primary keys `(market_id, seller_certification_id, requirement_key)` and `(market_id,
+  submission_id, requirement_key)`; both read paths use the PK prefix, at most 12 rows.
+- A draft save that carries answers deletes and inserts the rows in the unit that moves the root's
+  version, and writes `draft_type_revision_id`. A save without answers leaves both.
+- Every draft row is of `draft_type_revision_id`, which can be older than the published revision.
+  Submit compares the two again inside its unit and refuses when they differ.
+- `seller_submission_answers` is insert-only (CE3). Deleting a never-submitted record (3.4) deletes
+  its draft answers first.
+- The answers never appear in an event, an audit value, a log or an export.
 
 ### 3.6 `seller_submission_decisions` (slice 1; V4)
 
@@ -389,7 +443,8 @@ under `draft_object_key` plus page suffix, never in this table: Q-C6).
 ### 3.10 `submission_review_checks` and `submission_scope_readings` (slice 7; V4)
 
 `submission_review_checks`: `id` PK; `submission_id`, FK `(market_id, submission_id)` →
-submissions; `check_code text` (S8 pattern, Market `reviewChecks`); `result` CHECK `done`, `problem`,
+submissions; `check_code text` (S8 pattern, Market `reviewChecks`, or
+`type-check-<key>` for an extra check of the submission's type revision); `result` CHECK `done`, `problem`,
 `not-applicable`; `recorded_by_account_id uuid NOT NULL` (C4); `recorded_at`. **A re-recording is a
 new row; the latest per (submission, check code) wins** (ruling; D 16.1 item 2). Index `(market_id,
 submission_id, check_code, recorded_at DESC)`: the approval guard reads the latest row per code with
@@ -421,6 +476,13 @@ id, type_id, seller_id)` and `seller_submission_documents_document_fkey` to `upl
 (market_id, id, type_id, owner_seller_id)`, so the database refuses another seller's file or a file
 of another type whatever the caller writes (PR 382, database-designer follow-up 4). Both link tables
 also pass the link trigger of 6.1, which requires purpose `seller-certificate`.
+
+Since PR 1.3 both links carry a nullable pair `type_revision_id`, `requirement_key`: NULL for a file
+of the certificate itself (every earlier row), set for a file that answers a requirement (3.5a). CHECK: both
+or none. FK to `type_requirements`; the submission's link also has an FK on `(market_id,
+submission_id, type_revision_id)`, so it is a requirement of the submission's own revision. That the
+requirement is of kind `file`, the limit of 3 files per requirement and the limit of 10 in all are
+request validation.
 
 ### 3.12 `seller_draft_quotas` and `rate_counters` (slice 4; D 7.5, 16.1 item 7)
 
@@ -651,15 +713,18 @@ a ciphertext under its own destroyable key (Hassan L5, decided 2026-10-08 by the
 | `state` | `text` | no | CHECK `pending`, `approved`, `rejected`, `withdrawn`, `superseded` |
 | `proposer_account_id` | `uuid` | no | C4 |
 | `proposed_at` | `timestamptz(6)` | no | |
-| `decided_by_account_id` | `uuid` | yes | C4. **CHECK `decided_by_account_id IS NULL OR decided_by_account_id <> proposer_account_id`**: a second admin (H1). CHECK `(state IN ('approved', 'rejected')) = (decided_by_account_id IS NOT NULL)` |
+| `decided_by_account_id` | `uuid` | yes | C4. **CHECK `decided_by_account_id IS NULL OR decided_by_account_id <> proposer_account_id OR decision_mode = 'single-admin'`**: a second admin (H1), except a single-admin decision (below). CHECK `(state IN ('approved', 'rejected')) = (decided_by_account_id IS NOT NULL)` |
 | `decided_at` | `timestamptz(6)` | yes | CHECK `(state = 'pending') = (decided_at IS NULL)` |
 | `change_reason_ciphertext` | `text` | yes | As 3.2 (≤ 500 characters in plaintext, CE8) |
+| `decision_mode` | `text` | no | Default `second-admin`. CHECK `second-admin`, `single-admin`. **CHECK: `single-admin` only for `state = 'approved'`, `subject_kind IN ('type-creation', 'type-reactivation')` and `decided_by_account_id = proposer_account_id`** (certificates PR 0.1) |
+| `decision_reason_ciphertext` | `text` | yes | The reason of a single-admin decision, under the proposal's own key with its own label. CHECK `(decision_mode = 'single-admin') = (… IS NOT NULL)` |
 | `version`, `created_at` | | no | |
 
 - **Partial unique `(market_id, subject_kind, subject_id) WHERE state = 'pending'`**: one pending
   proposal per subject (D 7.6); a second save is refused (`review.proposal-pending`) by the insert's
   `P2002`, never read-then-insert.
-- Grants `SELECT, INSERT, UPDATE (state, decided_by_account_id, decided_at, version)`: the proposal
+- Grants `SELECT, INSERT, UPDATE (state, decided_by_account_id, decided_at, decision_mode,
+  decision_reason_ciphertext, version)`: the proposal
   content never changes. The diff the read shape shows (D 7.6) is computed from the two revisions,
   not stored.
 - **The proposer is the author of the proposed revision** (Hassan L-b). No foreign key can say it,
@@ -670,6 +735,20 @@ a ciphertext under its own destroyable key (Hassan L5, decided 2026-10-08 by the
 - The published pointer of the type or policy moves, and the issuer becomes `active`, only in the
   approving unit (the aggregate, 6). The revision row itself exists from the save and is
   insert-only; an unapproved revision is simply never pointed at.
+
+#### 3.20.1 `type_approval_rules` (certificates PR 0.1)
+
+The Market's rule "New certificate types need a second admin": `market_id` (PK), `tenant_id`,
+`second_admin_required`, `version`, `updated_at`, `updated_by_account_id`. No row means a second
+admin is needed, so a Market is closed until an admin opens it. One row per Market, read by its key.
+Not the `certification` area of system-requests' `policy_areas`.
+
+Migration `20261225161880_certification_single_admin_activation` is expand only. Its `down.sql`
+deletes the `single-admin` proposals, because the old CHECK refuses them and a decided proposal is
+frozen; the types they activated stay active and the audit log keeps each decision.
+The reasons and the Market's rule are lost, so before a `down` on a real environment count these rows
+and note the number:
+`SELECT count(*) FROM certification.relaxation_proposals WHERE decision_mode = 'single-admin'`.
 
 ### 3.21 AI outputs (slices 16 and 17; outline only)
 
@@ -710,6 +789,8 @@ human-versus-AI record of brief s5 (R12) is the submission's `field_provenance` 
 |---|---|---|
 | Type, issuer, policy and coverage data; issuer display names and accreditation numbers; manufacturer names; status codes, check codes, reason codes, dates, zones, flags, ids | Everywhere | Clear |
 | Certificate number, self-declaration note, reason and note texts, location and scope as read, issuer-confirmation reference, issuer-request typed name, AI suggestions | Seller certificate tables | Enc, seller's subject key |
+| Text answers to a type's requirements (3.5a) | Draft and submission answers | Enc, seller's subject key |
+| Confirmations, dates and choices given as answers, and the key of what was asked | Draft and submission answers | Clear, like the certificate's own dates: they name no person |
 | Document and preview bytes, draft files included | Object storage | Encrypted per file; the data key wrapped under the seller's key in `data_key_envelope` (T6 A, M7) |
 | Manufacturer certificate number and documents (the files' data keys wrapped under the platform subject, Hassan L-d); issuer expert reference | Manufacturer tables, issuers, `uploaded_documents.data_key_envelope` | Enc, the Market's platform subject (CE7, 3.22) |
 | Admin change reason (type revisions, policy revisions, reactivation proposals) | `change_reason_ciphertext` | Enc, a per-reason subject key (CE8); destroyed by `change-reason.erase` |
@@ -718,8 +799,9 @@ human-versus-AI record of brief s5 (R12) is the submission's `field_provenance` 
 
 ### 4.2 Labels (PF 4 row 3)
 
-`certification.seller-certification.draft-certificate-number`, `.draft-self-declaration-note`;
-`certification.submission.certificate-number`, `.self-declaration-note`;
+`certification.seller-certification.draft-certificate-number`, `.draft-self-declaration-note`,
+`.draft-answer-text`;
+`certification.submission.certificate-number`, `.self-declaration-note`, `.answer-text`;
 `certification.submission-decision.reason-text`; `certification.scope-reading.location`, `.scope`;
 `certification.issuer-confirmation.reference`; `certification.history.note`;
 `certification.issuer-request.typed-name`; `certification.document.data-key`;
@@ -750,6 +832,7 @@ rounded up to a power of two. The plaintext limit itself is checked in the domai
 |---|---|---|---|---|
 | `seller_certification_submissions.certificate_number_ciphertext` (and the draft copy) | 64 | 382 | 512 | 1 (draft: 4) |
 | `seller_certification_submissions.self_declaration_note_ciphertext` (and the draft copy) | 1,000 | 5,374 | 8192 | 1 (draft: 4) |
+| `seller_submission_answers.text_ciphertext` (and the draft copy) | 300 | 1,641 | 2048 | `20261225161900` |
 | `seller_submission_decisions.reason_text_ciphertext` | 1,000 | 5,374 | 8192 | 1 |
 | `issuers.expert_reference_ciphertext` | 500 | 2,707 | 4096 | 1 |
 | `change_reason_ciphertext` (type revisions, policy revisions, reactivation proposals; CE8) | 500 | 2,707 | 4096 | 2, 7 |
@@ -797,6 +880,8 @@ per column.
 | Draft quota ≤ the Market limit | Configuration | Guarded reservation statement (3.12) |
 | Locales of texts are the Market's `supportedLocales` | Configuration | Aggregate |
 | Choices exist only for a requirement of kind `choice`, and then 2 to 10; every choice is labelled in exactly the requirement's locales | Cross-table | Domain (`validateRequirements`) |
+| Eligible activities exist and are active when added | Other schema | `CatalogReferences.activeBusinessActivities`, outside the unit |
+| A submission answers every required requirement of its revision; a linked file answers one of kind `file`; at most 3 files per requirement | Cross-row | Domain (`incompleteRequirements`), upload use case |
 | `seller_id`, account, product, variant and category ids exist | Other schemas | Facades, `CatalogReferences` |
 | No personal data in payloads, audit values, logs | Not expressible | `defineEvent`, audit allow-lists |
 
@@ -818,8 +903,9 @@ CREATE TRIGGER "<t>_no_truncate" BEFORE TRUNCATE ON "certification"."<t>"
 
 Tables: `certification_type_revisions`, `type_revision_texts`, `claim_terms`,
 `type_requirements`, `type_requirement_texts`, `type_requirement_choices`,
-`type_requirement_choice_labels`,
+`type_requirement_choice_labels`, `type_eligible_activities`, `type_review_checks`,
 `seller_certification_submissions`, `seller_submission_decisions`, `seller_submission_documents`,
+`seller_submission_answers`,
 `seller_certification_history`, `submission_review_checks`, `submission_scope_readings`,
 `seller_issuer_confirmations`, `issuer_request_documents`, `document_previews`, `expiry_warnings`,
 `claim_policy_revisions`, `claim_policy_rows`, `product_certification_revisions`,
@@ -1006,11 +1092,13 @@ the expected map of the privilege test changed in the same PR. `GRANT USAGE ON S
 | `issuer_contact_channels` | `SELECT, INSERT`, `UPDATE (retired_at)` | Never | 3.7 |
 | `seller_certifications` | `SELECT, INSERT, UPDATE` | 5 (never-submitted records; the FK refuses others) | Root and draft |
 | `seller_certification_draft_documents`, `product_certification_draft_documents`, `product_certification_draft_coverage` | `SELECT, INSERT, DELETE` (draft coverage has no `UPDATE`, as built in slice 14: a save replaces the list) | 5; 14 | Draft lists |
+| `seller_certification_draft_answers` | `SELECT, INSERT, DELETE` (no `UPDATE`: a save replaces the rows) | PR 1.3 | Draft answers |
 | `product_certification_draft_editors` | `SELECT, INSERT` | 14 (removed at approval, as built; they persist across a rejection) | |
 | `product_certifications` | `SELECT, INSERT, UPDATE` | Never (a draft is rejected, not deleted: Q-C2) | |
 | `uploaded_documents` | `SELECT, INSERT, DELETE` as built (PR 382): **no UPDATE** until the scanner package, which then adds a column-level `UPDATE (state, refusal_code, media_type, page_count, clean_sha256, version)` (6.1); the full `UPDATE` of this row is not granted | 4 (draft area only; the guard trigger refuses promoted rows) | The set-once guard still protects identity columns for the owner role |
 | `issuer_requests` | `SELECT, INSERT`, `UPDATE (state, answer_reason_code, issuer_id, answered_at, answered_by_account_id, version)` | Never | Typed name immutable |
-| `relaxation_proposals` | `SELECT, INSERT`, `UPDATE (state, decided_by_account_id, decided_at, version)` | Never | 3.20 |
+| `relaxation_proposals` | `SELECT, INSERT`, `UPDATE (state, decided_by_account_id, decided_at, decision_mode, decision_reason_ciphertext, version)` | Never | 3.20 |
+| `type_approval_rules` | `SELECT, INSERT`, `UPDATE (second_admin_required, version, updated_at, updated_by_account_id)` | Never | 3.20.1 |
 | `claim_basis_policies` | `SELECT, INSERT`, `UPDATE (published_revision_id, version)` | Never | |
 | `platform_subjects` | `SELECT, INSERT` | Never | 3.22; the id never changes or goes |
 | `retired_category_flags` | `SELECT, INSERT`, `UPDATE (cleared_at, cleared_by_account_id)` | Never | |
@@ -1045,6 +1133,8 @@ in the expected map, so a new insert-only table without the trigger fails the te
 | 10 | 16 | `certification_ai_fill` | `draft_field_provenance`, `field_provenance`; `ai_field_suggestions`; `ai-fill.seller.day` in the counter CHECK (`DROP` and `ADD … NOT VALID`, then `VALIDATE`) |
 | 11 | 17 | `certification_ai_reading` | `ai_reading_results` |
 | `20261225130260` | Certificate structure PR 1.1a | `certification_type_requirements` | `type_revision_texts.seller_guide`; the four tables of 3.3a with their triggers and grants. The down loses every guide and requirement and keeps the revisions |
+| `20261225161890` | Certificate structure PR 1.1b | `certification_type_limits` | `max_validity_months`, `min_days_left`, `reminder_days` with their CHECKs; the two tables of 3.3b with their triggers and grants. The down loses every limit and keeps the revisions |
+| `20261225161900` | Certificate structure PR 1.3 | `certification_seller_answers` | The two tables of 3.5a; `draft_type_revision_id`; the requirement pair on both link tables (3.11), checked `NOT VALID` then validated. The down loses the answers and what each file answers, and keeps the files; the content hash of a submission of schema version 2 can then no longer be verified |
 
 Applied choices of the first migration (Hossein, 2026-10-08; Mojtaba signs either): `issuers` is
 created complete in migration 1 (all its columns and rules), because the submissions' issuer key
@@ -1136,7 +1226,7 @@ AND approved_submission_id IS NULL` and no submission row) with `last_changed_at
 and draft-area documents (`purpose = 'seller-certificate' AND evidence_key IS NULL`) older than the
 retention, refused files included; an issuer-request file (`purpose = 'issuer-request'`) is never a
 draft-area document and is not selected (10.3).
-One record per unit: the draft links, the documents (and their objects, outside the unit, after
+One record per unit: the draft answers (3.5a), the draft links, the documents (and their objects, outside the unit, after
 commit: an object without a row is harmless, a row without an object is not), the HMAC rows of those
 documents, the quota decrement, the root. The retention values wait for counsel (D 19.1 item 2); the
 job does nothing until the Market has a value, and absence is never zero.
@@ -1147,8 +1237,10 @@ Triggered by `identity`'s erasure (CUS-03, later) through this module's handler:
 rows of `certificate_number_index` and `document_index` (L4), delete never-submitted drafts as in
 10.1, and nothing else: every remaining personal value is ciphertext under the destroyed key, and
 the document bytes are unreadable because their data keys are wrapped under it. Submitted evidence
-stays under legal retention first. Columns not made unreadable by key destruction: none personal
-(issuer, dates, codes are not about the person); the store name on the badge belongs to `sellers`.
+stays under legal retention first. Text answers (3.5a) become
+unreadable with the key, and the files that answer a requirement with their data keys, like the
+certificate document. Columns not made unreadable by key destruction: none personal
+(issuer, dates, codes, confirmations and choices are not about the person); the store name on the badge belongs to `sellers`.
 
 ### 10.3 Other retention
 

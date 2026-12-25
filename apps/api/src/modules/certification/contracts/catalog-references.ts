@@ -5,7 +5,8 @@ export const MAX_CATALOG_REFERENCE_IDS = 500;
 
 /**
  * What `certification` reads of `catalog` (certification design 8.2, request C-3; ADR-0028 d9):
- * the existence of platform categories named by policy rows (3.7). Declared here, implemented by
+ * the existence of platform categories named by policy rows (3.7) and of the business activities a
+ * type is limited to (3.3b). Declared here, implemented by
  * `catalog/infrastructure` and bound by `catalog`'s global references module, so `certification`
  * imports nothing of `catalog`. A named exception of 7.4: no actor, a `MarketContext` only (the
  * answers are not personal and are asked under admin actors only). Each call opens its own
@@ -23,6 +24,16 @@ export interface CatalogReferences {
     market: MarketContext,
     categoryIds: readonly Id<'Category'>[],
   ): Promise<ReadonlySet<Id<'Category'>>>;
+
+  /**
+   * The subset of `activityIds` that are active business activities of the Market: the activities
+   * a certification type may newly be limited to. An inactive one, an id of another Market and an
+   * unknown id are all absent. At most {@link MAX_CATALOG_REFERENCE_IDS} ids.
+   */
+  activeBusinessActivities(
+    market: MarketContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<ReadonlySet<Id<'BusinessActivity'>>>;
 
   /**
    * Per requested product that is `published` in the Market, its current published revision id

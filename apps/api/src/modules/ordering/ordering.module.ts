@@ -161,6 +161,7 @@ import {
 import { AdminViewOrderDocument } from './application/use-cases/admin-view-order-document.use-case';
 import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
+import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
@@ -254,6 +255,7 @@ import { DeliveryRowLabelsQuery } from './application/use-cases/delivery-row-lab
 import { SellerOrderReferencesQuery } from './application/use-cases/seller-order-references.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
+import { STORE_SCHEDULES, type StoreSchedules } from './application/ports/store-schedules';
 import {
   WORK_QUEUE_COUNT_READER,
   type WorkQueueCountReader,
@@ -389,6 +391,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['pickupVault', PICKUP_CODE_VAULT],
   ['attempts', PAYMENT_ATTEMPT_LIMITS],
   ['sellerZones', SELLER_ZONES],
+  ['storeSchedules', STORE_SCHEDULES],
 ];
 
 /** What the Sales list exports need beside their list's reader. */
@@ -745,6 +748,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminOpenObligationsOfQuery,
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
+      OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
       RecordCarrierProgress,
@@ -1131,6 +1135,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveredPaidGoodsQuery,
         CapturedPaymentsQuery,
         CustomerAudienceFactsQuery,
+        OwnOpenOrdersBetween,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1158,6 +1163,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         paidGoods: DeliveredPaidGoodsQuery,
         captured: CapturedPaymentsQuery,
         audienceFacts: CustomerAudienceFactsQuery,
+        openBetween: OwnOpenOrdersBetween,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1185,6 +1191,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           paidGoods,
           captured,
           audienceFacts,
+          openBetween,
         ),
     },
     {
@@ -1330,6 +1337,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ORDERING_POLICY,
         SETTINGS_FACADE,
         SELLER_ZONES,
+        STORE_SCHEDULES,
         CLOCK,
       ],
       useFactory: (
@@ -1339,9 +1347,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         policy: OrderingPolicy,
         settings: SettingsFacade,
         zones: SellerZones,
+        storeSchedules: StoreSchedules,
         clock: Clock,
       ) =>
-        new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, settings, zones, clock }),
+        new SellerViewWaitingOrders(gate, {
+          unitOfWork,
+          orders,
+          policy,
+          settings,
+          zones,
+          storeSchedules,
+          clock,
+        }),
     },
     {
       provide: SellerViewCounterOrders,

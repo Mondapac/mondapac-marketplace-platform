@@ -94,6 +94,8 @@ export interface ScheduleFacts {
   readonly windowMinutes: number;
   /** ISO instant: no window may start before it (the seller's acceptance time); null: no limit. */
   readonly earliestStart?: string | null;
+  /** The stretches of time a window must lie whole inside; null: no limit. */
+  readonly openTimes?: readonly { readonly start: string; readonly end: string }[] | null;
 }
 
 /** The days a window may be picked for: today to `daysAhead` days ahead, with the windows left. */
@@ -107,12 +109,18 @@ export function scheduleDays(
     now.getTime() + LEAD_MINUTES * 60_000,
     Number.isNaN(limit) ? Number.NEGATIVE_INFINITY : limit,
   );
+  const open = facts.openTimes?.map(
+    (time) => [Date.parse(time.start), Date.parse(time.end)] as const,
+  );
+  const length = facts.windowMinutes * 60_000;
   const days: { day: string; starts: readonly string[] }[] = [];
   for (let n = 0; n <= facts.daysAhead; n += 1) {
     const day = addDays(today, n);
-    const starts = windowStarts(facts.windowMinutes).filter(
-      (start) => Date.parse(instantOf(facts.zone, day, start)) >= earliest,
-    );
+    const starts = windowStarts(facts.windowMinutes).filter((start) => {
+      const at = Date.parse(instantOf(facts.zone, day, start));
+      if (at < earliest) return false;
+      return open === undefined || open.some(([from, to]) => from <= at && at + length <= to);
+    });
     if (starts.length > 0) days.push({ day, starts });
   }
   return days;

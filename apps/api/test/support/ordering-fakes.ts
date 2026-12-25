@@ -1,8 +1,12 @@
+import type { StoreSchedules } from '../../src/modules/ordering/application/ports/store-schedules';
+import { FacadeStoreSchedules } from '../../src/modules/ordering/infrastructure/facade-store-schedules';
+import type { StoreSchedule, StoreScheduleAnswer } from '../../src/modules/sellers';
 import type { PickupAddresses } from '../../src/modules/ordering/application/ports/pickup-addresses';
 import type { SellerZones } from '../../src/modules/ordering/application/ports/seller-zones';
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
 import { randomInt } from 'node:crypto';
 import {
+  formatSellerOrderReference,
   newOrderReference,
   ORDER_REFERENCE_ALPHABET,
   type OrderReferenceCode,
@@ -719,6 +723,7 @@ export class MemoryOrders implements OrderRepository {
                   acceptedAt: paid.acceptedAt,
                   acceptBy: paid.acceptBy,
                   acceptTargetAt: paid.acceptTargetAt,
+                  readyDeadlineAt: paid.readyDeadlineAt,
                 };
           })
         : stored.sellerOrders,
@@ -912,6 +917,29 @@ export class MemoryOrders implements OrderRepository {
     }
     return Promise.resolve(accounts);
   }
+  openOrdersOfSeller(_m: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .flatMap((order) =>
+          order.status !== 'confirmed' || order.confirmedAt === null
+            ? []
+            : order.sellerOrders
+                .filter(
+                  (part) =>
+                    part.sellerId === sellerId &&
+                    part.fulfilment === 'to-ship' &&
+                    part.cancelledAt === null,
+                )
+                .map((part) => ({
+                  ...part,
+                  reference: formatSellerOrderReference(order.reference, part.position),
+                  paidAt: order.confirmedAt!,
+                })),
+        )
+        .slice(0, limit),
+    );
+  }
+
   sellerHealthRows(
     _m: MarketContext,
     sellerId: Id<'Seller'>,
@@ -1098,7 +1126,11 @@ export class MemoryOrders implements OrderRepository {
         current.readyAt === null &&
         current.acceptedAt !== null &&
         current.cancelledAt === null,
-      (current) => ({ ...current, readyAt: sellerOrder.readyAt }),
+      (current) => ({
+        ...current,
+        readyAt: sellerOrder.readyAt,
+        collectDeadlineAt: sellerOrder.collectDeadlineAt,
+      }),
     );
   }
   saveAccepted(_m: MarketContext, sellerOrder: SellerOrder) {
@@ -1109,7 +1141,11 @@ export class MemoryOrders implements OrderRepository {
         current.fulfilment === 'to-ship' &&
         current.acceptedAt === null &&
         current.cancelledAt === null,
-      (current) => ({ ...current, acceptedAt: sellerOrder.acceptedAt }),
+      (current) => ({
+        ...current,
+        acceptedAt: sellerOrder.acceptedAt,
+        readyDeadlineAt: sellerOrder.readyDeadlineAt,
+      }),
     );
   }
   saveAttention(_m: MarketContext, sellerOrder: SellerOrder) {
@@ -2600,6 +2636,38 @@ export class FakeSellerZones implements SellerZones {
   zoneOf(_context: CallContext, sellerId: Id<'Seller'>): Promise<string> {
     if (this.down) return Promise.reject(new Error('sellers unavailable'));
     return Promise.resolve(this.zones.get(sellerId) ?? this.fallback);
+  }
+}
+
+/** Each store's schedule, answered by the functions of the sellers contract, as in production. */
+export class FakeStoreSchedules implements StoreSchedules {
+  /** A seller without an entry follows `fallback`; `unreadable` fails that seller's read. */
+  readonly schedules = new Map<string, StoreSchedule | 'no-approved-seller' | 'unreadable'>();
+  readonly calls: (readonly Id<'Seller'>[])[] = [];
+  down = false;
+  constructor(private readonly fallback: StoreSchedule | null = null) {}
+  hoursOf(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    this.calls.push(sellerIds);
+    return new FacadeStoreSchedules({
+      storeSchedulesOf: () =>
+        Promise.resolve(
+          this.down
+            ? err({ code: 'sellers.unavailable' as const })
+            : ok(
+                new Map(
+                  sellerIds.map((sellerId): [Id<'Seller'>, StoreScheduleAnswer] => {
+                    const found = this.schedules.get(sellerId) ?? this.fallback;
+                    if (found === null || found === 'unreadable') {
+                      return [sellerId, { kind: 'unreadable' }];
+                    }
+                    return found === 'no-approved-seller'
+                      ? [sellerId, { kind: found }]
+                      : [sellerId, { kind: 'schedule', schedule: found }];
+                  }),
+                ),
+              ),
+        ),
+    }).hoursOf(context, sellerIds);
   }
 }
 

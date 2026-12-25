@@ -81,6 +81,7 @@ export class PopupOfferBody {
       'promotions-off',
       'first-order-off',
       'tax-ruling',
+      'outside-hours',
       'test-mode',
     ],
   })
