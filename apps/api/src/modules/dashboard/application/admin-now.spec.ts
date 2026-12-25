@@ -175,7 +175,9 @@ describe.each(TEST_MARKETS)('the admin "now" parts in market %s', (code) => {
       own,
       { actor: { ...own.actor, actingAs: { sellerId: id(0xb3) } } },
     ) as CallContext;
-    expect((await build().execute(actingAs, {})).ok).toBe(false);
+    // The real gate refuses a hand-built context first; admitted here, the use case's own check answers.
+    jest.spyOn(gate, 'admit').mockResolvedValueOnce(ok(actingAs));
+    expect(await build().execute(actingAs, {})).toEqual(err({ code: 'access.denied' }));
     expect(asked).toEqual([]);
   });
 

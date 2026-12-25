@@ -126,4 +126,4 @@ each the number on that chip of the Orders list. The chip and the count share on
 - Release note: a CONCURRENTLY build that fails leaves an INVALID index and the migration marked failed. Recover with
   `DROP INDEX CONCURRENTLY IF EXISTS "ordering"."<the index>";`, mark the migration rolled back
   (`prisma migrate resolve --rolled-back <the migration>`) and deploy again. The migrations are
-  `20261225187100_ordering_seller_orders_open_to_ship_index` and `20261225187110_ordering_seller_orders_shipped_index`.
+  `20261225186770_ordering_seller_orders_open_to_ship_index` and `20261225186780_ordering_seller_orders_shipped_index`.

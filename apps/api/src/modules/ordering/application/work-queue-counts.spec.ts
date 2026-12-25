@@ -224,7 +224,10 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
       own,
       { actor: { ...own.actor, actingAs: { sellerId: id(0xb3) } } },
     ) as CallContext;
-    expect((await inProgress.execute(actingAs, query())).ok).toBe(false);
+    // The real gate refuses a hand-built context first; admitted here, the use case's own check answers.
+    const admit = jest.spyOn(gate, 'admit').mockResolvedValueOnce(ok(actingAs));
+    expect(await inProgress.execute(actingAs, query())).toEqual(err({ code: 'access.denied' }));
+    admit.mockRestore();
     expect(reads).toHaveLength(1);
   });
 
