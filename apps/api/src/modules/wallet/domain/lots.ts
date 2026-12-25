@@ -60,3 +60,41 @@ export function allocate(
   }
   return left === 0n ? takes : null;
 }
+
+/** What a captured hold took from one lot, and what earlier returns already gave back of it. */
+export interface CapturedTake {
+  readonly lot: Lot;
+  readonly taken: bigint;
+  readonly returned: bigint;
+}
+
+export interface GiveBack {
+  readonly lotId: Id<'WalletLot'>;
+  readonly amount: bigint;
+  /** The lot has expired: this part goes to breakage income and the lot is not raised. */
+  readonly expired: boolean;
+}
+
+/**
+ * Splits a return of `amount` over the lots of a captured hold in the reverse of the spend order:
+ * the credit that lasts longest comes back first, credit that has expired last. Null when the hold
+ * has less than `amount` left to give back (or `amount` is not positive).
+ */
+export function giveBack(
+  takes: readonly CapturedTake[],
+  amount: bigint,
+  now: Temporal.Instant,
+): readonly GiveBack[] | null {
+  if (amount <= 0n) return null;
+  const out: GiveBack[] = [];
+  let left = amount;
+  for (const { lot, taken, returned } of [...takes].sort((a, b) => spendOrder(b.lot, a.lot))) {
+    const open = taken - returned;
+    if (left === 0n) break;
+    if (open <= 0n) continue;
+    const part = open < left ? open : left;
+    out.push({ lotId: lot.id, amount: part, expired: isExpired(lot, now) });
+    left -= part;
+  }
+  return left === 0n ? out : null;
+}

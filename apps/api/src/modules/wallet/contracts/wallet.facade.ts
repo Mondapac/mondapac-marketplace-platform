@@ -1,5 +1,6 @@
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { ReturnReason } from '../domain/return-reasons';
 import type { WalletStatus } from '../domain/wallet-status';
 
 export type WalletFailure =
@@ -27,6 +28,10 @@ export type WalletFailure =
   | { readonly code: 'wallet.hold-not-held' }
   /** Capture of a hold past its expiry; the sweep releases it. */
   | { readonly code: 'wallet.hold-expired' }
+  /** A return of an order whose credit was never captured. */
+  | { readonly code: 'wallet.hold-not-captured' }
+  /** The returns of one order would give back more than its hold captured. */
+  | { readonly code: 'wallet.return-exceeds' }
   /** The same idempotency key was used for a different request. */
   | { readonly code: 'idempotency.key-reused' };
 
@@ -103,6 +108,28 @@ export interface SettleHoldRequest {
   readonly idempotencyKey: string;
 }
 
+/**
+ * Gives back credit an order spent: all or part of its captured hold (marketing 3.1a). System
+ * callers only.
+ */
+export interface ReturnCreditRequest {
+  readonly customerAccountId: Id<'Account'>;
+  readonly orderId: Id<'Order'>;
+  readonly amount: Money;
+  readonly reasonCode: ReturnReason;
+  /** Same key and same request: the first result again. Same key, other request: refused. */
+  readonly idempotencyKey: string;
+}
+
+export interface ReturnCreditResult {
+  readonly journalId: Id<'WalletJournal'>;
+  /** What was given back in all: always the amount asked for. */
+  readonly amount: Money;
+  /** The part of `amount` whose credit had expired: it went to breakage, not to the customer. */
+  readonly expired: Money;
+  readonly balance: WalletBalance;
+}
+
 export interface WalletBalanceView extends WalletBalance {
   /** The wallet state of the Market, so a caller can tell a quiet wallet from a switched-off one. */
   readonly marketStatus: WalletStatus;
@@ -113,7 +140,7 @@ export interface WalletBalanceView extends WalletBalance {
  * Each method takes the caller's `CallContext` unchanged and is not exposed over HTTP. Writes
  * answer `wallet.disabled` while the Market's wallet is off, and are refused in the states the
  * switch names (paused: no grant or hold; frozen: no grant, hold or capture). A hold already
- * placed can always be released.
+ * placed can always be released, and captured credit can always be returned.
  */
 export interface WalletFacade {
   grantCredit(
@@ -144,6 +171,17 @@ export interface WalletFacade {
     context: CallContext,
     request: SettleHoldRequest,
   ): Promise<Result<HoldResult, WalletFailure>>;
+
+  /**
+   * Gives back credit an order spent, into the lots it came from, never more in all than the
+   * order's hold captured (rule `system`). Works in every state of the Market's wallet and on a
+   * frozen customer wallet, and ignores the balance cap: the money is owed. A closed customer
+   * wallet answers `wallet.account-not-active`.
+   */
+  returnCredit(
+    context: CallContext,
+    request: ReturnCreditRequest,
+  ): Promise<Result<ReturnCreditResult, WalletFailure>>;
 
   /** A customer's balance. A wallet that was never granted credit holds zero. Reads work in every state. */
   balanceOf(

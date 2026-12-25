@@ -25,7 +25,7 @@ import type {
   WalletAccountRecord,
   WalletRepository,
 } from '../../src/modules/wallet/application/ports/wallet.repository';
-import type { Lot, Take } from '../../src/modules/wallet/domain/lots';
+import type { CapturedTake, GiveBack, Lot, Take } from '../../src/modules/wallet/domain/lots';
 
 /**
  * The wallet ledger in memory, with the same rules the tables enforce: a journal must balance, a
@@ -46,6 +46,7 @@ export class MemoryWallet implements WalletRepository {
     string,
     HoldRecord & { lots: Take[]; resolvedAt: Temporal.Instant | null }
   >();
+  readonly returns: (GiveBack & { journalId: string; holdId: string })[] = [];
   readonly locks: string[] = [];
 
   findWallet(_m: MarketContext, customer: Id<'Account'>) {
@@ -194,7 +195,9 @@ export class MemoryWallet implements WalletRepository {
       const settled = [...this.holds.values()].some(
         (h) => h.status !== 'held' && h.status !== 'captured' && h.lots.some((t) => t.lotId === id),
       );
-      if (!settled || remaining > lot.original) throw new Error('lot guard: only decreases');
+      const returned = this.returns.some((r) => r.lotId === id && !r.expired);
+      if (!(settled || returned) || remaining > lot.original)
+        throw new Error('lot guard: only decreases');
     }
     this.lots.set(id, { ...lot, remaining });
     return Promise.resolve();
@@ -214,6 +217,26 @@ export class MemoryWallet implements WalletRepository {
   }
   holdLots(_m: MarketContext, id: Id<'WalletHold'>) {
     return Promise.resolve([...this.holds.get(id)!.lots]);
+  }
+  capturedTakes(_m: MarketContext, id: Id<'WalletHold'>) {
+    return Promise.resolve(
+      this.holds.get(id)!.lots.map((take): CapturedTake => ({
+        lot: this.lots.get(take.lotId)!,
+        taken: take.amount,
+        returned: this.returns
+          .filter((r) => r.holdId === id && r.lotId === take.lotId)
+          .reduce((sum, r) => sum + r.amount, 0n),
+      })),
+    );
+  }
+  addReturns(
+    _m: MarketContext,
+    journalId: Id<'WalletJournal'>,
+    holdId: Id<'WalletHold'>,
+    parts: readonly GiveBack[],
+  ) {
+    this.returns.push(...parts.map((part) => ({ ...part, journalId, holdId })));
+    return Promise.resolve();
   }
   settleHold(
     _m: MarketContext,

@@ -33,6 +33,7 @@ class HistoryEntryBody {
       'release',
       'expire',
       'clawback',
+      'return',
       'reverse',
     ],
   })
