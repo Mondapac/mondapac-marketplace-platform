@@ -1161,7 +1161,9 @@ the invite as its source: marketing's order sources of the period (PR 4.5), chec
 first. 1 to 4 are held back in the answer, as on the card of the campaign links. Marketing checks its own key
 (`marketing.campaign.view`): without it, without marketing in the Market or with nobody brought, the line
 is absent (`null`); when marketing fails, takes over a second or has too many orders it is `unavailable`
-and the rest stands. No migration; API before panel, and an older API simply shows no line.
+and the rest stands. No migration; API before panel, and an older API simply shows no line. Accepted: when that card holds the
+invites back to protect another small row, this count can still tell its number (never an amount) to an
+admin who holds the keys of both.
 
 **Running discounts.** Promotions says what runs, reporting ranks by GMV of the period. A seller order
 with two discounts counts in both rows, so the rows do not add up. Used in 1 to 4 orders the figures

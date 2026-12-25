@@ -298,7 +298,7 @@
         "action": "View customers",
         "definition": "Buyers whose first order was paid in the period. A checkout with several sellers counts once. The bar counts seller orders, so its numbers are higher. Bought again: of an earlier group of new buyers, those who paid for a second order within 30 days of the first. The group ends 30 days before the last full day of the period, so everyone in it had the full time.",
         "definition-cost": "Cost per new buyer: the cost of the first-order discount divided by the new buyers. Advertising outside Mondapac is not in it.",
-        "definition-friend": "Came by a friend’s invite: new buyers who used the invite of another customer. A first order with a partner code counts for the partner.",
+        "definition-friend": "Came by a friend’s invite: new buyers who used the invite of another customer. A first order with a partner code counts for the partner. Cancelled orders count here, but not in Sales by campaign link. A buyer can be in this line and in the first-order discount.",
         "unit": "{count, plural, one {new buyer} other {new buyers}}",
         "too-few": "Shown once {minimum} or more buyers placed a first order.",
         "orders": {

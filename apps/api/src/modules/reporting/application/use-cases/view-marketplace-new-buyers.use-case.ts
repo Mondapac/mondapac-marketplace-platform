@@ -18,6 +18,7 @@ import type { KpiFailure, KpiInput } from '../admin-kpi-flow';
 import {
   marketingSection,
   readRows,
+  warnReadFailed,
   type MarketingDependencies,
   type MarketingScope,
 } from '../marketing-flow';
@@ -159,7 +160,8 @@ export class ViewMarketplaceNewBuyers extends UseCase<KpiInput, NewBuyersAnswer,
       // Each checkout once, cancelled ones too: as the new buyers are counted.
       const first = sellerOrders.filter((one) => one.buyerFirstOrder === true);
       return ok(new Set(first.map((one) => one.orderId)).size);
-    } catch {
+    } catch (error) {
+      warnReadFailed('new-buyers.friend-invites', context, error);
       return err({ code: 'access.unavailable' });
     }
   }
