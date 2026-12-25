@@ -309,7 +309,7 @@ export const ADMIN_CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const CAMPAIGN_BUDGET_ALERT_CODES = ['near-limit', 'used-up'] as const;
 
 /**
- * The nightly check of the store credit wallet found places where the books disagree (marketing
+ * The daily check of the store credit wallet found places where the books disagree (marketing
  * 3.1a2). How many only (at most 100); the error log has the wallet accounts and journals.
  */
 export const ADMIN_WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';

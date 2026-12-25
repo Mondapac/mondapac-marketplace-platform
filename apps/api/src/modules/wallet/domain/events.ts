@@ -18,7 +18,7 @@ export const AdminCreditGiven = defineEvent({
 });
 
 /**
- * The nightly check found places where the Market's wallet books disagree (marketing 3.1a2). How many
+ * The daily check found places where the Market's wallet books disagree (marketing 3.1a2). How many
  * (at most 100, then "100 or more") and nothing else: never a customer, an account or an amount, which
  * are in the error log. Each run that finds something is its own aggregate (a fresh id, version 1).
  * Notifications turns it into one admin notice.

@@ -18,6 +18,8 @@ export interface ReconcileReport {
   readonly journalsRead: number;
   /** False when journals were left unread: too many of them, or too many mismatches already. */
   readonly complete: boolean;
+  /** A page of journals could not be read: what was found before it is still reported. */
+  readonly readFailed: boolean;
 }
 
 /**
@@ -42,14 +44,22 @@ export async function reconcile(
   let after: Id<'WalletJournal'> | null = null;
   let journalsRead = 0;
   let complete = false;
+  let readFailed = false;
   for (let page = 0; page < MAX_JOURNAL_PAGES && found.length < most; page += 1) {
     const from: Id<'WalletJournal'> | null = after;
-    const checked: Result<JournalCheckPage, never> = await deps.unitOfWork.run(
-      market,
-      async () =>
-        ok(await deps.wallet.unbalancedJournals(market, from, JOURNAL_PAGE, most - found.length)),
-      UNIT,
-    );
+    let checked: Result<JournalCheckPage, never>;
+    try {
+      checked = await deps.unitOfWork.run(
+        market,
+        async () =>
+          ok(await deps.wallet.unbalancedJournals(market, from, JOURNAL_PAGE, most - found.length)),
+        UNIT,
+      );
+    } catch {
+      // The mismatches found so far must still reach a person; the job then fails its run.
+      readFailed = true;
+      break;
+    }
     if (!checked.ok) return checked;
     found.push(...checked.value.mismatches);
     journalsRead += checked.value.read;
@@ -74,5 +84,5 @@ export async function reconcile(
     });
     if (!published.ok) return published;
   }
-  return ok({ mismatches, journalsRead, complete });
+  return ok({ mismatches, journalsRead, complete, readFailed });
 }

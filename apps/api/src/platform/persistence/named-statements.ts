@@ -600,7 +600,7 @@ export interface NamedStatements {
   };
   /**
    * The wallet accounts of the unit's Market and tenant whose books disagree (marketing 3.1a2; wallet
-   * notes, "Nightly reconcile"): per wallet, postings = available = remaining of its lots, and its
+   * notes, "Daily reconcile"): per wallet, postings = available = remaining of its lots, and its
    * held holds = held; the `holds` account = all held holds. One statement, so one snapshot: a
    * booking that commits meanwhile is seen wholly or not at all. At most `limit` rows. Reads only;
    * takes no lock.

@@ -109,7 +109,7 @@ held holds at commit. The admin status change sets a 3 s lock timeout and answer
 and a stale one answers `wallet.settings-conflict` (409). The check runs in the use case's unit before
 the two-step proof is consumed, so a stale save keeps the admin's proof; the route guard only reads
 the proof. The nightly check of the books
-runs since marketing 3.1a2 (see "Nightly reconcile").
+runs since marketing 3.1a2 (see "Daily reconcile").
 
 Idempotency keys starting with `sys:` are the worker's; a facade caller may not send them. A
 unique violation on `(market_id, idempotency_key)` between two parallel requests is answered
@@ -120,7 +120,7 @@ Idempotent replay: a retried request with a known key returns its first answer e
 status changed since. `grantCredit`, `placeHold`, `captureHold` and `releaseHold` look the journal
 up (under the balance lock) before the switch gate; only new work meets the gate.
 
-Reconciliation: see "Nightly reconcile".
+Reconciliation: see "Daily reconcile".
 
 ## Database design (review of PR #490, 2026-10-25)
 
@@ -208,7 +208,7 @@ HV wallet. The books cost grows linearly with a wallet's history, about 45 ms pe
 100,000 journals.
 
 The nightly reconciliation job (S6) was rewritten to these conditions in marketing 3.1a2: see
-"Nightly reconcile".
+"Daily reconcile".
 
 Growth: `journals` and `postings` are append-only. No partitioning at launch; the composite keys
 `(market_id, id)` make time-partitioning of `journals` awkward, so the likely path is archiving
@@ -431,7 +431,7 @@ ordering does from 3.1b. No admin or buyer call exists.
   (FE-20261225-wallet-spent-cashback-refund). Credit of a promotion spent in the shop that is
   linked to it: FE-20261225-wallet-promo-credit-linked-shop.
 
-## Nightly reconcile (marketing 3.1a2, 25 Dec 2026)
+## Daily reconcile (marketing 3.1a2, 25 Dec 2026)
 
 Worker job `wallet.reconcile` (daily, use case `ReconcileWallet`, rule `system`) checks each hosted
 Market's books against themselves. It changes no money and repairs nothing; it runs in every state.
@@ -440,15 +440,20 @@ Market's books against themselves. It changes no money and repairs nothing; it r
   remaining of its lots, and held holds = held; the `holds` account = all held holds.
 - `wallet.unbalanced-journals`: every journal, 10,000 at a time in id order, whose legs do not sum
   to zero or that has none. By id, not by `created_at`: the unique index on Market and id serves it, no
-  index holds `created_at` alone, and a page never skips a journal. Journals are insert-only, so the
-  pages need no shared snapshot. At most 5 million journals a run, then `wallet.reconcile.incomplete`.
+  index holds `created_at` alone. Journals are insert-only, so the pages need no shared snapshot; one
+  committed late with an id already passed is read by the next run. When a page cannot be read, what
+  was found before it is still reported and the run then fails (`job.failed`). At most 5 million journals a run, then `wallet.reconcile.incomplete`.
 - Both are named statements (`platform/persistence/named-statements.ts`): the raw read port allows no
   `SUM`. They run in a read-write unit that writes nothing, under the login role's
   `statement_timeout` (30 s, checked at start-up).
 - Measured on 100,000 wallets, 1 million journals and 2 million postings: 2.3 s and 48 ms a page.
 - A mismatch: one error line each (`wallet.reconcile.mismatch`: the check and the account or journal
   id), at most 100, and one event `wallet.books-mismatched.v1` with the count only. Notifications makes
-  it one admin notice a night (`admin.wallet-books-mismatch`, urgent at launch), for admins with
-  `wallet.settings.view`. It comes again every night until the books agree.
+  it one admin notice a run (`admin.wallet-books-mismatch`, urgent at launch), for admins with
+  `wallet.settings.view`. It comes again with every run until the books agree. A
+  Market that saved its list of urgent alerts before this kind existed gets it as a normal notice
+  until an admin adds it in Settings.
+- "Daily" is every 24 hours, not a fixed hour: the first run falls at a random point of the 24 hours
+  after a worker starts, and a restart or a second worker can add a run (and a notice).
 - What to do: read the error lines, find the journals of that account, and pause the wallet if new
   mismatches appear. Never edit a balance by hand.

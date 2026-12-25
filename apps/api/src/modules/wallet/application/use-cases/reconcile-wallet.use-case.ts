@@ -3,7 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { reconcile, type ReconcileReport } from '../reconcile-flow';
 import type { WalletDependencies } from '../wallet-dependencies';
 
-/** `wallet.reconcile`: the worker's nightly check of the Market's wallet books. Rule `system`. */
+/** `wallet.reconcile`: the worker's daily check of the Market's wallet books. Rule `system`. */
 export class ReconcileWallet extends UseCase<Record<string, never>, ReconcileReport, never> {
   static override readonly access: AccessDeclaration = {
     name: 'wallet.reconcile',
