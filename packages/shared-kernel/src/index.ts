@@ -157,6 +157,7 @@ export {
   intlLocale,
   isLanguageCode,
   languageOf,
+  numberLocale,
   pickText,
 } from './language';
 

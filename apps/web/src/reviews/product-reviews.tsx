@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useMemo, useRef, useState } from 'react';
 import { formatDate } from '../format/date.ts';
-import { intlLocale } from '../i18n/locale.ts';
+import { formatNumber } from '../format/number.ts';
 import Link from 'next/link';
 import { useStore } from '../shell/store-context.tsx';
 import {
@@ -68,7 +68,6 @@ export function ProductReviews({
   const [failed, setFailed] = useState(false);
   // The newest request wins: a slow answer for an earlier filter never replaces a later one.
   const latest = useRef(0);
-  const percentText = new Intl.NumberFormat(intlLocale(locale), { style: 'percent' });
   const average =
     summary.averageTimes100 === null ? null : averageOf(summary.averageTimes100, locale);
   const filter = view.stars;
@@ -159,7 +158,9 @@ export function ProductReviews({
                 <span className="rv-track" aria-hidden="true">
                   <span style={{ inlineSize: `${percent}%` }} />
                 </span>
-                <span className="num">{percentText.format(percent / 100)}</span>
+                <span className="num">
+                  {formatNumber(percent / 100, locale, { style: 'percent' })}
+                </span>
               </button>
             );
           })}

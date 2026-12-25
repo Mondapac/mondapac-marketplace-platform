@@ -18,7 +18,7 @@ import { nonceOf } from '../src/security/nonce.ts';
 import { loadLinkCounting } from '../src/campaign-link/link-counting.ts';
 import { CONSENT_COOKIE, consentOf } from '../src/consent/consent.ts';
 import { fontClassNames } from '../src/i18n/fonts.ts';
-import { directionOf, languageTag } from '../src/i18n/locale.ts';
+import { directionOf, htmlLang, languageTag } from '../src/i18n/locale.ts';
 import { PreviewBar } from '../src/i18n/preview-bar.tsx';
 import { readPreview } from '../src/i18n/preview-source.ts';
 import { DELIVER_TO_COOKIE, deliverToOf } from '../src/delivery/deliver-to.ts';
@@ -136,7 +136,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const textSize = textSizeOf(jar.get(TEXT_SIZE_COOKIE)?.value);
   return (
     <html
-      lang={lang}
+      lang={htmlLang(lang)}
       dir={directionOf(lang)}
       className={fontClassNames(lang, look.fonts)}
       data-palette={paletteAttribute(palette)}

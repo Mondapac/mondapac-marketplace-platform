@@ -219,7 +219,7 @@ describe('the words of an offer in another language', () => {
         endsAt: null,
       })?.terms.replaceAll(/\s/gu, ' '),
     ).toBe(
-      'For customers with no order in 60 days · Min. spend 35 AU$ · Up to 20 AU$ off · ' +
+      'For customers with no order in 60 days · Min. spend A$35 · Up to A$20 off · ' +
         'Selected products only · Selected delivery areas only · One per customer.',
     );
     expect(

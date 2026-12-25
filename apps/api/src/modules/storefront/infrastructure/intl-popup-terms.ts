@@ -1,4 +1,4 @@
-import { minorUnitExponent } from '@mondapac/shared-kernel';
+import { minorUnitExponent, numberLocale } from '@mondapac/shared-kernel';
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../platform/market-config/market-config';
@@ -15,7 +15,7 @@ function moneyText(locale: string, amount: Money): string {
   const exponent = minorUnitExponent(amount.currency);
   const major = Number(amount.amount) / 10 ** exponent;
   const whole = Number.isInteger(major);
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(numberLocale(locale), {
     style: 'currency',
     currency: amount.currency,
     currencyDisplay: 'narrowSymbol',

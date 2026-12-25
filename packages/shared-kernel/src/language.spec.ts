@@ -1,4 +1,4 @@
-import { intlLocale, isLanguageCode, languageOf, pickText } from './language';
+import { intlLocale, isLanguageCode, languageOf, numberLocale, pickText } from './language';
 
 describe('pickText (ADR-0057 decision 4)', () => {
   const texts = { en: 'Dates', ar: 'تمر', fa: 'خرما' };
@@ -49,6 +49,19 @@ describe('the language tag helpers', () => {
     expect(languageOf('en-AU')).toBe('en');
     expect(languageOf('fa')).toBe('fa');
     expect(languageOf('zh-Hant-TW')).toBe('zh');
+  });
+
+  it('writes numbers as 1,234,567.50 in every language, with the sign of the region', () => {
+    const say = (locale: string) =>
+      new Intl.NumberFormat(numberLocale(locale), { style: 'currency', currency: 'AUD' }).format(
+        1_234_567.5,
+      );
+    for (const language of 'en fa ar zh hi ru it fil ms de el ko ja'.split(' ')) {
+      expect(say(`${language}-AU`)).toBe('$1,234,567.50');
+      expect(say(language)).toBe('A$1,234,567.50');
+    }
+    expect(say('de-DE')).toBe('A$1,234,567.50');
+    expect(say('not a tag')).toBe('A$1,234,567.50');
   });
 
   it("builds the Intl tag from the language and the Market's country", () => {

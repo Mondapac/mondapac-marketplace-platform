@@ -2,8 +2,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatInstantDay } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
-import { isolate, ltr } from '../i18n/bidi.ts';
-import { intlLocale } from '../i18n/locale.ts';
+import { formatBps } from '../format/number.ts';
+import { isolate } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
 import { productHref } from '../storefront/links.ts';
 import type { StoreOfferLine } from '../storefront/store-offers.ts';
@@ -109,14 +109,7 @@ function Line({ line, withStore }: { readonly line: StoreOfferLine; readonly wit
   const t = useTranslations('offers');
   const locale = useLocale();
   const money = (value: Money) => formatMoney(value, locale, { whole: true });
-  const percent = (bps: number) =>
-    ltr(
-      new Intl.NumberFormat(intlLocale(locale), {
-        style: 'percent',
-        maximumFractionDigits: 2,
-      }).format(bps / 10_000),
-      locale,
-    );
+  const percent = (bps: number) => formatBps(bps, locale);
   const limits = limitsOf(line, t, money, percent);
   return (
     <li className="ofl">

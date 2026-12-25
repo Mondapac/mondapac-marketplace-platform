@@ -4,7 +4,7 @@
 // the layout of the message. The texts live in `message-templates.ts`. The label of the customer
 // mail is "Order confirmation", never "Tax invoice" (the tax adviser has not confirmed the wording).
 
-import { minorUnitExponent } from '@mondapac/shared-kernel';
+import { minorUnitExponent, numberLocale } from '@mondapac/shared-kernel';
 import type { Money } from '@mondapac/shared-kernel';
 import {
   renderTemplate,
@@ -149,8 +149,9 @@ export function orderShippedMail(input: {
 }
 
 /**
- * An amount as the mail shows it, in the Market's locale (e.g. "A$15.00" or "¥1,500"). The minor
- * units stay a bigint: the major amount is built as an exact decimal string, never a float.
+ * An amount as the mail shows it: 1,234,567.50 in every language, with the short currency sign of the
+ * Market's own locale (e.g. "$15.00" or "¥1,500"). The minor units stay a bigint: the major amount is
+ * built as an exact decimal string, never a float.
  */
 export function mailAmount(amount: Money, locale: string): string {
   const exponent = minorUnitExponent(amount.currency);
@@ -160,7 +161,7 @@ export function mailAmount(amount: Money, locale: string): string {
   const major =
     (negative ? '-' : '') + (exponent === 0 ? whole : `${whole}.${digits.slice(-exponent)}`);
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(numberLocale(locale), {
       style: 'currency',
       currency: amount.currency,
       minimumFractionDigits: exponent,

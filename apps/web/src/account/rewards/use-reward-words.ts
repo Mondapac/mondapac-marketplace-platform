@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { formatInstantDay } from '../../format/instant.ts';
 import { formatMoney } from '../../format/money.ts';
+import { formatNumber } from '../../format/number.ts';
 import { isolate, ltr } from '../../i18n/bidi.ts';
 import { intlLocale } from '../../i18n/locale.ts';
 import { useAccount } from '../account-state.tsx';
@@ -23,12 +24,10 @@ export function useRewardWords() {
   const valueOf = ({ reward }: Pick<MyCoupon, 'reward'>): string =>
     reward.kind === 'fixed'
       ? formatMoney(reward.amount, locale, { whole: true })
-      : ltr(
-          new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 2 }).format(
-            reward.percent / 100,
-          ),
-          locale,
-        );
+      : formatNumber(reward.percent / 100, locale, {
+          style: 'percent',
+          maximumFractionDigits: 2,
+        });
   const storeOf = ({ store }: MyCoupon) => (store === null ? null : isolate(store.name, locale));
   /** The shop, the code the buyer typed, or plainly a coupon. */
   const nameOf = (coupon: MyCoupon): string =>
