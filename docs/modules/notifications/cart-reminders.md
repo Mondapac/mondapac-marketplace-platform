@@ -15,6 +15,8 @@ contact and the one-click unsubscribe are the same as for every marketing mail
 - **At most once:** a stage is taken in `notifications.cart_reminders` (account, cart change,
   stage) before the send. Overlapping runs send once; a failed send is not repeated (the run is
   logged as failed). Rows are deleted after 30 days.
+- **Limits:** quiet hours, an identified sender and two marketing mails a week
+  (docs/modules/notifications/marketing-mail-limits.md). In quiet hours no stage is taken.
 - **Content:** a count of items and the cart page link (`notifications.cartReminders.cartPage`),
   English only (other locales fall back). No product, price or name; no address or id in logs.
 - **Switch:** `notifications.cartReminders.mode` in `config/markets/<CODE>.json`: `off`, `test`
@@ -38,6 +40,6 @@ contact and the one-click unsubscribe are the same as for every marketing mail
 ## Before `live`
 
 - The legal notes' items "Before the first real marketing send" and the PR #407 follow-ups: the
-  footer's business name, ABN and postal address (Spam Act s17), the deployed notifications secret
+  business name, ABN and postal address in Settings › Business details (Spam Act s17), the deployed notifications secret
   (K1), DKIM with the `List-Unsubscribe` headers, and the storefront unsubscribe page.
 - The owner switches `mode` to `live`; nothing else changes.

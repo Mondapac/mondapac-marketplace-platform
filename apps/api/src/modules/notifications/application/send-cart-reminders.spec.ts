@@ -6,6 +6,10 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import {
+  MemoryMarketingMailSlots,
+  NEVER_QUIET,
+} from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -18,6 +22,7 @@ import type { LanguagesFacade } from '../../languages';
 import type { EmailKind, LegalFacade } from '../../legal';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
+import type { QuietHours } from '../domain/marketing-mail-limits';
 import type { CartReminderKey, CartReminderRepository } from './ports/cart-reminder.repository';
 import type { CartReminderSettings } from './ports/notifications-policy';
 import { AdminCustomerCartReminders } from './use-cases/admin-customer-cart-reminders.use-case';
@@ -147,7 +152,11 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
   let reminders: MemoryReminders;
   let sent: MailMessage[];
   let failSend: boolean;
+  let afterSend: () => void;
   let clock: FixedClock;
+  let slots: MemoryMarketingMailSlots;
+  let quiet: QuietHours | null;
+  let identified: boolean;
   let useCase: SendCartReminders;
 
   const cart = (n: number, accountId: Id<'Account'>, changed = CHANGED): IdleCart => ({
@@ -171,7 +180,11 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
     reminders = new MemoryReminders();
     sent = [];
     failSend = false;
+    afterSend = () => undefined;
     clock = new FixedClock(CHANGED);
+    slots = new MemoryMarketingMailSlots();
+    quiet = NEVER_QUIET;
+    identified = true;
     const addresses = new Map<string, string>([
       [ALICE, 'alice.private@customer.example'],
       [BOB, 'bob.private@customer.example'],
@@ -201,16 +214,20 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
         send: (message: MailMessage) => {
           if (failSend) return Promise.reject(new MailSendError('mail.transport-refused'));
           sent.push(message);
+          afterSend();
           return Promise.resolve();
         },
       },
       policy: Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
         cartReminders: () => settings,
+        marketingQuietHours: () => quiet,
       }),
       tokens: new HmacUnsubscribeTokens(new Uint8Array(32).fill(3)),
       carts,
       reminders,
       clock,
+      slots,
+      sender: { isIdentified: () => Promise.resolve(identified) },
     };
     useCase = new SendCartReminders(gate, deps);
   });
@@ -308,6 +325,62 @@ describe.each([['AU'], ['ZZ']] as const)('cart reminders in market %s', (code) =
       'bob.private@customer.example',
       'alice.private@customer.example',
     ]);
+  });
+
+  it('takes no stage in quiet hours: a reminder still in its window goes when they end', async () => {
+    quiet = base.marketingQuietHours(market);
+    // 23:00 in the Market, one hour and more into both Markets' quiet hours.
+    const zone = base.marketTimezone(market);
+    const night = Temporal.PlainDateTime.from('2026-10-20T23:00').toZonedDateTime(zone).toInstant();
+    carts.carts = [cart(1, ALICE, night.subtract({ hours: 5 }))];
+    clock.set(night);
+    expect(await useCase.execute(system, {})).toMatchObject({
+      ok: true,
+      value: { held: 'quiet-hours', outcomes: { sent: 0, 'quiet-hours': 0 } },
+    });
+    expect(reminders.taken.size).toBe(0);
+
+    // The next evening the second reminder is due and it is not quiet: 19:00.
+    clock.set(night.add({ hours: 20 }));
+    expect(await useCase.execute(system, {})).toMatchObject({
+      ok: true,
+      value: { held: null, outcomes: { sent: 1 } },
+    });
+  });
+
+  it('stops where quiet hours begin during a run, without taking the next stage', async () => {
+    carts.carts = [cart(1, ALICE), cart(2, BOB)];
+    afterSend = () => {
+      quiet = null;
+    };
+    expect(await runAt(4.1)).toMatchObject({
+      ok: true,
+      value: { held: 'quiet-hours', outcomes: { sent: 1 } },
+    });
+    expect(reminders.taken.size).toBe(1);
+  });
+
+  it('takes no stage while Business details do not name the sender', async () => {
+    identified = false;
+    expect(await runAt(4.1)).toMatchObject({
+      ok: true,
+      value: { held: 'sender-unconfigured', outcomes: { sent: 0 } },
+    });
+    expect(reminders.taken.size).toBe(0);
+    identified = true;
+    await runAt(4.3);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('sends a customer no third mail in a week', async () => {
+    await runAt(4.1);
+    await runAt(24.1);
+    carts.carts = [cart(1, ALICE, hoursAfter(48))];
+    expect(await runAt(53)).toMatchObject({
+      ok: true,
+      value: { outcomes: { sent: 0, 'weekly-limit': 1 } },
+    });
+    expect(sent).toHaveLength(2);
   });
 
   it('pages through more carts than one page holds', async () => {

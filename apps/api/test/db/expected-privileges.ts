@@ -2221,6 +2221,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Personalization 1c: a cart reminder is taken once per account, cart change and stage, never
     // updated, and deleted by retention (30 days, the reminder job).
     'notifications.cart_reminders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 5.3: a customer's last two marketing mails, changed by compare-and-set on the
+    // version; deleted when the only one is given back and by retention (30 days).
+    'notifications.marketing_mail_slots': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['latest_at', 'previous_at', 'version'],
+    },
     // Reviews v2 phase 5: a review request is inserted once per delivered seller order; only its
     // two taken instants are updated; deleted by retention (30 days after delivery).
     'notifications.review_requests': {

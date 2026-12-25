@@ -340,6 +340,9 @@ as `<url>?token=<token>`. A Market without both sends no marketing mail (persona
 `emailKinds.enabled`: whether a customer chooses the kinds of marketing email in Settings (offers,
 news, cart reminders, review invitations; read by `legal`). Off (AU) or absent, there is one choice
 for all; the kinds a customer already chose are respected either way (marketing plan PR 5.1).
+`marketingMail`: the daily quiet hours of every marketing mail, `quietFrom` and `quietUntil`, `HH:mm`
+in the Market's time zone (AU 20:00 to 09:00; the window may pass midnight). None leaves in them, and
+a Market without this section sends no marketing mail at all (marketing plan PR 5.3).
 `sellerMissingDetailsPage`: the seller panel's Products page the "Email sellers" mail of the
 attributes report links to (same URL rules; the mail adds `?filter=missing-details`). A Market
 without it sends no such mail (attributes package A4-4).
@@ -548,7 +551,9 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   `businessNumber` (optional: `label` such as "ABN" and digit `groups` such as [2, 3, 3, 3]) says
   how the number is written, and it is left out while absent. `companyLine` (optional, plain text
   up to 200 characters) is the line used only while Business details has no legal name. Each is
-  left out of the footer while absent.
+  left out of the footer while absent. A marketing mail is refused until Business details hold the
+  legal name, the business number and the whole postal address and `businessNumber` is set; the
+  configured `companyLine` does not count (marketing plan PR 5.3).
   `linkOrigins` (required, 1 to 20 origins without a path) lists the Market's own origins: only a
   URL on one of them becomes a button or a link in the HTML part, any other URL is shown as plain
   text (Hassan, PR 1685: text that reaches a mail cannot become a phishing button). It must hold

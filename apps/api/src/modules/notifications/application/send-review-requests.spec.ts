@@ -6,6 +6,11 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import {
+  identifiedSender,
+  MemoryMarketingMailSlots,
+  NEVER_QUIET,
+} from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -19,6 +24,7 @@ import type { OrderingFacade } from '../../ordering';
 import type { ReviewsFacade, SellerOrderReviewState } from '../../reviews';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
+import type { QuietHours } from '../domain/marketing-mail-limits';
 import type { ReviewRequestSettings } from './ports/notifications-policy';
 import type {
   ReviewRequest,
@@ -143,6 +149,7 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
   let sent: MailMessage[];
   let failSend: boolean;
   let clock: FixedClock;
+  let quiet: QuietHours | null;
   let send: SendReviewRequests;
   let record: RecordReviewRequest;
   let facts: Map<
@@ -171,10 +178,12 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
     sent = [];
     failSend = false;
     clock = new FixedClock(DELIVERED);
+    quiet = NEVER_QUIET;
     facts = new Map();
     asked = [];
     const policy = Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
       reviewRequests: () => settings,
+      marketingQuietHours: () => quiet,
     });
     const reviews = {
       sellerOrderReviewState: (
@@ -215,6 +224,8 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
       reviews,
       requests,
       clock,
+      slots: new MemoryMarketingMailSlots(),
+      sender: identifiedSender,
     };
     send = new SendReviewRequests(gate, deps);
     const ordering = {
@@ -387,6 +398,21 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
     settings = { mode: 'test', reviewsPage, testAccountIds: [BOB] };
     await runAt(49);
     expect(sent.map((mail) => mail.to)).toEqual([`${BOB}@customer.example`]);
+  });
+
+  it('takes no stage in quiet hours, so the mail goes when they end', async () => {
+    await delivered(1);
+    quiet = null;
+    expect(await runAt(49)).toMatchObject({
+      ok: true,
+      value: { held: 'quiet-hours', outcomes: { sent: 0 } },
+    });
+    expect(asked).toEqual([]);
+    quiet = NEVER_QUIET;
+    expect(await runAt(62)).toMatchObject({
+      ok: true,
+      value: { held: null, outcomes: { sent: 1 } },
+    });
   });
 
   it('ends the run at the first failure, and a failed send is not repeated', async () => {

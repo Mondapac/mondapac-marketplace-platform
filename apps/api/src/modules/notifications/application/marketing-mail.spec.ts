@@ -1,6 +1,12 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { Logger } from '@nestjs/common';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  identifiedSender,
+  MemoryMarketingMailSlots,
+  NEVER_QUIET,
+} from '../../../../test/support/marketing-mail-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -14,6 +20,7 @@ import { ConfigNotificationsPolicy } from '../infrastructure/config-notification
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
 import { sendMarketingMail, type MarketingDependencies } from './marketing-mail-flow';
 import type { SupportContactRepository } from './ports/support-contact.repository';
+import { PurgeMarketingMailSlots } from './use-cases/purge-marketing-mail-slots.use-case';
 import { UnsubscribeMarketingEmail } from './use-cases/unsubscribe-marketing-email.use-case';
 import { ViewUnsubscribeLink } from './use-cases/view-unsubscribe-link.use-case';
 
@@ -30,6 +37,7 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const ALICE = id<'Account'>(0xa1);
 const BOB = id<'Account'>(0xb2);
+const T0 = Temporal.Instant.from('2026-12-01T02:00:00Z');
 const ALICE_EMAIL = 'alice.private@customer.example';
 
 /** legal in memory: the set of accounts that agreed, per Market. */
@@ -61,7 +69,10 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
   const system = testCallContext(market, 'system');
   const anonymous = testCallContext(market, 'anonymous');
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const policy = new ConfigNotificationsPolicy(markets);
+  const base = new ConfigNotificationsPolicy(markets);
+  const policy = Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
+    marketingQuietHours: () => NEVER_QUIET,
+  });
   const tokens = new HmacUnsubscribeTokens(new Uint8Array(32).fill(3));
 
   let legal: FakeLegal;
@@ -69,6 +80,8 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
   let addresses: Map<string, string>;
   let stored: string | null;
   let deps: MarketingDependencies;
+  let slots: MemoryMarketingMailSlots;
+  let clock: FixedClock;
 
   beforeEach(() => {
     legal = new FakeLegal();
@@ -80,6 +93,8 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
         Promise.resolve(stored === null ? null : { version: 1, email: stored, changedAt: null! }),
       append: () => Promise.resolve(true),
     };
+    slots = new MemoryMarketingMailSlots();
+    clock = new FixedClock(T0);
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       contacts,
@@ -101,6 +116,9 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
       },
       policy,
       tokens,
+      clock,
+      slots,
+      sender: identifiedSender,
     };
   });
 
@@ -151,7 +169,12 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
 
   it('skips a Market without unsubscribe pages', async () => {
     legal.granted.add(`${code}|${ALICE}`);
-    const bare = { ...deps, policy: { ...policy, unsubscribeUrls: () => null } } as never;
+    const bare = {
+      ...deps,
+      policy: Object.assign(Object.create(policy) as ConfigNotificationsPolicy, {
+        unsubscribeUrls: () => null,
+      }),
+    };
     expect(await sendMarketingMail(bare, system, mail())).toBe('unsubscribe-unconfigured');
     expect(sent).toEqual([]);
   });
@@ -166,6 +189,116 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
     await expect(sendMarketingMail(deps, anonymous, mail())).rejects.toThrow(
       'the consent could not be read',
     );
+  });
+
+  it('sends one customer two mails in seven days, of any kind, and other customers their own', async () => {
+    legal.granted.add(`${code}|${ALICE}`);
+    legal.granted.add(`${code}|${BOB}`);
+    addresses.set(BOB, 'bob.private@customer.example');
+    const send = (accountId: Id<'Account'>, kind: EmailKind) =>
+      sendMarketingMail(deps, system, { ...mail(accountId), kind });
+    expect(await send(ALICE, 'news')).toBe('sent');
+    clock.set(T0.add({ hours: 24 }));
+    expect(await send(ALICE, 'cart-reminders')).toBe('sent');
+    clock.set(T0.add({ hours: 48 }));
+    expect(await send(ALICE, 'review-requests')).toBe('weekly-limit');
+    expect(await send(BOB, 'offers')).toBe('sent');
+    clock.set(T0.add({ hours: 7 * 24 }));
+    expect(await send(ALICE, 'offers')).toBe('sent');
+    expect(sent).toHaveLength(4);
+  });
+
+  it('gives the last slot of the week to one of two jobs that mail at once', async () => {
+    legal.granted.add(`${code}|${ALICE}`);
+    const key = MemoryMarketingMailSlots.key(market, ALICE);
+    slots.rows.set(key, { previous: null, latest: T0.subtract({ hours: 2 }), version: 1 });
+    // Another job takes the second mail between this one's read and its write.
+    slots.beforeWrite = () =>
+      slots.rows.set(key, {
+        previous: T0.subtract({ hours: 2 }),
+        latest: T0.subtract({ minutes: 1 }),
+        version: 2,
+      });
+    expect(await sendMarketingMail(deps, system, mail())).toBe('weekly-limit');
+    expect(sent).toEqual([]);
+  });
+
+  it('gives the slot back when the mail surely did not leave, and keeps it after a timeout', async () => {
+    legal.granted.add(`${code}|${ALICE}`);
+    const failing = (error: Error) =>
+      sendMarketingMail(
+        { ...deps, transport: { send: () => Promise.reject(error) } },
+        system,
+        mail(),
+      );
+    for (const failure of [
+      'mail.transport-unconfigured',
+      'mail.transport-unreachable',
+      'mail.transport-refused',
+    ] as const) {
+      await expect(failing(new MailSendError(failure))).rejects.toMatchObject({ code: failure });
+      expect(slots.rows.size).toBe(0);
+    }
+    await expect(failing(new MailSendError('mail.transport-timeout'))).rejects.toThrow();
+    await expect(failing(new Error('unknown'))).rejects.toThrow();
+    expect(await sendMarketingMail(deps, system, mail())).toBe('weekly-limit');
+  });
+
+  it('keeps the send’s own error when the slot cannot be given back', async () => {
+    legal.granted.add(`${code}|${ALICE}`);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const broken = {
+      ...deps,
+      transport: { send: () => Promise.reject(new MailSendError('mail.transport-refused')) },
+    };
+    slots.remove = () => Promise.reject(new Error(`no row of ${ALICE}`));
+    await expect(sendMarketingMail(broken, system, mail())).rejects.toBeInstanceOf(MailSendError);
+    expect(JSON.stringify(warn.mock.calls)).toContain('give-back-failed');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(ALICE);
+    warn.mockRestore();
+  });
+
+  it('sends none in the Market’s quiet hours, none in a Market without them, and none from an unnamed sender', async () => {
+    legal.granted.add(`${code}|${ALICE}`);
+    const quiet = base.marketingQuietHours(market)!;
+    const local = (time: string) =>
+      Temporal.PlainDate.from('2026-12-01')
+        .toPlainDateTime(Temporal.PlainTime.from(time))
+        .toZonedDateTime(base.marketTimezone(market))
+        .toInstant();
+    const real = { ...deps, policy: base };
+    clock.set(local(quiet.from));
+    expect(await sendMarketingMail(real, system, mail())).toBe('quiet-hours');
+    clock.set(local(quiet.until).subtract({ seconds: 1 }));
+    expect(await sendMarketingMail(real, system, mail())).toBe('quiet-hours');
+    clock.set(local(quiet.until));
+    const none = Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
+      marketingQuietHours: () => null,
+    });
+    expect(await sendMarketingMail({ ...deps, policy: none }, system, mail())).toBe('quiet-hours');
+    const unnamed = { ...real, sender: { isIdentified: () => Promise.resolve(false) } };
+    expect(await sendMarketingMail(unnamed, system, mail())).toBe('sender-unconfigured');
+    expect(slots.rows.size).toBe(0);
+    expect(await sendMarketingMail(real, system, mail())).toBe('sent');
+  });
+
+  it('deletes slots 30 days after the last mail, for the system actor only', async () => {
+    const purge = new PurgeMarketingMailSlots(gate, {
+      unitOfWork: new FakeUnitOfWork(),
+      slots,
+      clock,
+    });
+    const key = (account: string) => MemoryMarketingMailSlots.key(market, account);
+    const row = (age: number) => ({
+      previous: null,
+      latest: T0.subtract({ hours: age }),
+      version: 1,
+    });
+    slots.rows.set(key(ALICE), row(30 * 24 + 1));
+    slots.rows.set(key(BOB), row(30 * 24 - 1));
+    expect(await purge.execute(anonymous, {})).toMatchObject({ ok: false });
+    expect(await purge.execute(system, {})).toEqual(ok({ slots: 1 }));
+    expect([...slots.rows.keys()]).toEqual([key(BOB)]);
   });
 
   it('unsubscribes with the link, once, with no sign-in; the check changes nothing', async () => {
