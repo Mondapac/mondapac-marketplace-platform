@@ -645,6 +645,8 @@ describe('live checkout', () => {
         body: { ...cheaper.body, delivery: aud('0'), total: aud('2500') },
       };
       fireEvent.click(screen.getByRole('radio', { name: /^Pickup/ }));
+      // The new amounts are here and Pay is on again before the code is answered.
+      await screen.findByText(/pays the whole order \(A\$25\.00\)/);
       release();
       await screen.findByText(/You are confirmed. Press Pay to place your order/);
       expect(posted('orders/pay')).toHaveLength(0);
