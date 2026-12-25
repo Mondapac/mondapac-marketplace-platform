@@ -123,7 +123,7 @@ No hero banner, no illustration, no social icons, no tagline.
 | Family | Pill label / colours | Platform templates today |
 |---|---|---|
 | **Account** | YOUR ACCOUNT · #E9EDF4 / navy | confirm-email, existing-account, confirm-email-change |
-| **Security** | SECURITY · #FFF7D6 / #6E5300 | sign-in-code, reset-password, password-changed, email-change-requested, email-changed |
+| **Security** | SECURITY · #FFF7D6 / #6E5300 | sign-in-code, credit-confirmation-code, reset-password, password-changed, email-change-requested, email-changed |
 | **Order** | YOUR ORDER · #FFEFE2 / #B04A00 | order-confirmation, -accepted, -awaiting, order-accepted, order-ready, order-ready-pickup, order-shipped |
 | **Refund** | REFUND · #E8F4EA / #226030 | item-unavailable-refund, order-refunded, part-rejected, part-expired, part-not-ready, part-not-collected, part-cancelled-by-customer |
 | **Cancelled** | CANCELLED · #FCEBE9 / #9E2B20 | order-cancelled (whole order) |

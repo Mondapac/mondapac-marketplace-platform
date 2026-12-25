@@ -457,3 +457,10 @@ Market's books against themselves. It changes no money and repairs nothing; it r
   after a worker starts, and a restart or a second worker can add a run (and a notice).
 - What to do: read the error lines, find the journals of that account, and pause the wallet if new
   mismatches appear. Never edit a balance by hand.
+
+## Who may spend: the buyer's confirmation (marketing 3.1e, ADR-0066)
+
+The wallet declares the step-up action `wallet.credit.spend` (audience `customer`, always on).
+`identity` owns the code, the proof and the 48 hour lock; see "The buyer's confirmation before
+spending store credit" in `docs/modules/identity/notes.md`. The wallet itself does not ask for a
+confirmation: the caller that spends (checkout) does, before it places a hold.

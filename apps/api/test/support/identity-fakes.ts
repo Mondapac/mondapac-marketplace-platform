@@ -141,6 +141,14 @@ import {
   EMAIL_SIGN_IN_CODE_REPOSITORY,
   type EmailSignInCodeRepository,
 } from '../../src/modules/identity/application/ports/email-sign-in-code.repository';
+import {
+  CREDIT_CONFIRMATION_REPOSITORY,
+  type CreditConfirmationRepository,
+} from '../../src/modules/identity/application/ports/credit-confirmation.repository';
+import {
+  CREDIT_SPEND_ACTION,
+  type CreditConfirmationCode,
+} from '../../src/modules/identity/domain/credit-confirmation';
 import type { EmailSignInCode } from '../../src/modules/identity/domain/email-sign-in-code';
 import {
   SIGN_IN_CHALLENGE_REPOSITORY,
@@ -243,6 +251,12 @@ export class IdentityFakes {
     string,
     { code: EmailSignInCode; browserTokenHash: string; codeHash: string | null }
   >();
+  /** Credit confirmation codes by id (marketing 3.1e), and when an account's sign-in changed. */
+  readonly creditCodes = new Map<
+    string,
+    { code: CreditConfirmationCode; codeHash: string | null }
+  >();
+  readonly signInChanges = new Map<string, Temporal.Instant>();
   /** The invitations whose acceptance lock was taken, in order (Hassan M2). */
   readonly invitationLocks: string[] = [];
   /** Seller step-up rules by "market|seller|action", and proofs by "market|session|action". */
@@ -322,6 +336,8 @@ export class IdentityFakes {
     this.factors.clear();
     this.challenges.clear();
     this.emailCodes.clear();
+    this.creditCodes.clear();
+    this.signInChanges.clear();
     this.invitations.clear();
     this.stepUpPolicies.clear();
     this.stepUpProofs.clear();
@@ -1941,6 +1957,85 @@ export class IdentityFakes {
     );
   }
 
+  private creditCodeEntry(marketId: string, id: string) {
+    const entry = this.creditCodes.get(id);
+    return entry !== undefined && entry.code.marketId === marketId ? entry : undefined;
+  }
+
+  readonly creditConfirmationRepository: CreditConfirmationRepository = {
+    signInStateOf: (market, accountId) => {
+      const state = this.accounts.get(accountId);
+      return Promise.resolve(
+        state === undefined || state.marketId !== market.marketId || state.population !== 'customer'
+          ? null
+          : {
+              active: state.status === 'active',
+              emailVerified: state.emailVerifiedAt !== null,
+              signInChangedAt: this.signInChanges.get(accountId) ?? null,
+            },
+      );
+    },
+    recordSignInChange: (market, accountId, now) => {
+      this.signInChanges.set(accountId, now);
+      for (const [id, { session }] of this.sessions) {
+        if (session.accountId === accountId) {
+          this.stepUpProofs.delete(`${market.marketId}|${id}|${CREDIT_SPEND_ACTION}`);
+        }
+      }
+      for (const [id, { code }] of this.creditCodes) {
+        if (code.accountId === accountId) this.creditCodes.delete(id);
+      }
+      return Promise.resolve();
+    },
+    findBySession: (market, sessionId) =>
+      Promise.resolve(
+        [...this.creditCodes.values()].find(
+          ({ code }) => code.sessionId === sessionId && code.marketId === market.marketId,
+        )?.code ?? null,
+      ),
+    findById: (market, id) =>
+      Promise.resolve(this.creditCodeEntry(market.marketId, id)?.code ?? null),
+    replace: (_market, code) => {
+      for (const [id, entry] of this.creditCodes) {
+        if (entry.code.sessionId === code.sessionId) this.creditCodes.delete(id);
+      }
+      this.creditCodes.set(code.id, { code, codeHash: null });
+      return Promise.resolve();
+    },
+    storeCode: (market, id, codeHash, now) => {
+      const entry = this.creditCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.codeHash !== null ||
+        Temporal.Instant.compare(entry.code.expiresAt, now) <= 0
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.codeHash = hex(codeHash);
+      entry.code = { ...entry.code, mailed: true };
+      return Promise.resolve(true);
+    },
+    reserveAttempt: (market, id, maxAttempts, now) => {
+      const entry = this.creditCodeEntry(market.marketId, id);
+      if (
+        entry === undefined ||
+        entry.codeHash === null ||
+        entry.code.attempts >= maxAttempts ||
+        Temporal.Instant.compare(entry.code.expiresAt, now) <= 0
+      ) {
+        return Promise.resolve(false);
+      }
+      entry.code = { ...entry.code, attempts: entry.code.attempts + 1 };
+      return Promise.resolve(true);
+    },
+    codeMatches: (market, id, codeHash) => {
+      const entry = this.creditCodeEntry(market.marketId, id);
+      return Promise.resolve(entry?.codeHash != null && entry.codeHash === hex(codeHash));
+    },
+    remove: (_market, id) => Promise.resolve(this.creditCodes.delete(id)),
+    purgeExpired: () => Promise.resolve(0),
+  };
+
   readonly emailSignInCodeRepository: EmailSignInCodeRepository = {
     findByEmail: (market, emailNormalized) =>
       Promise.resolve(this.emailCodes.get(`${market.marketId}|${emailNormalized}`)?.code ?? null),
@@ -2368,6 +2463,8 @@ export class IdentityFakes {
       .useValue(this.factorRepository)
       .overrideProvider(SIGN_IN_CHALLENGE_REPOSITORY)
       .useValue(this.challengeRepository)
+      .overrideProvider(CREDIT_CONFIRMATION_REPOSITORY)
+      .useValue(this.creditConfirmationRepository)
       .overrideProvider(EMAIL_SIGN_IN_CODE_REPOSITORY)
       .useValue(this.emailSignInCodeRepository)
       .overrideProvider(INVITATION_REPOSITORY)

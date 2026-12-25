@@ -1,14 +1,17 @@
 import type { StepUpActionDeclaration } from '../../../platform/authz';
 
 /**
- * The step-up actions wallet owns (issue #491; package 2a). All are admin actions. `wallet.settings.change`: a
+ * The step-up actions wallet owns (issue #491; package 2a). All but `wallet.credit.spend` are admin actions. `wallet.settings.change`: a
  * platform admin presents a fresh two-step code (`POST identity/admin/step-up/verify`) before
  * moving the Market's wallet switch. Guarded on `PUT /wallet/admin/settings` with
  * `@RequiresStepUp` and checked again in `setStatus` before the change (ADR-0018).
+ * `wallet.credit.spend` is the buyer's (marketing 3.1e): identity proves it with an emailed code and
+ * answers it through `IdentityFacade.creditSpendCheck`.
  */
 export const WALLET_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   { key: 'wallet.credit.approve', defaultRequired: true, locked: true, audience: 'admin' },
   { key: 'wallet.credit.issue', defaultRequired: true, locked: true, audience: 'admin' },
+  { key: 'wallet.credit.spend', defaultRequired: true, locked: true, audience: 'customer' },
   { key: 'wallet.settings.change', defaultRequired: true, locked: true, audience: 'admin' },
 ];
 

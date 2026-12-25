@@ -609,6 +609,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "identity.check-credit-spend",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.complete-admin-sign-in", "rule": "anonymous" },
   { "name": "identity.complete-agent-sign-in", "rule": "anonymous" },
   { "name": "identity.complete-email-sign-up", "rule": "anonymous" },
@@ -724,6 +729,7 @@
   { "name": "identity.seed-roles", "rule": "system" },
   { "name": "identity.seller-access-of", "rule": "anonymous" },
   { "name": "identity.seller-access-of-system", "rule": "system" },
+  { "name": "identity.send-credit-confirmation-mail", "rule": "system" },
   { "name": "identity.send-email-change-requested-mail", "rule": "system" },
   { "name": "identity.send-email-changed-mail", "rule": "system" },
   { "name": "identity.send-email-sign-in-code-mail", "rule": "system" },
@@ -750,6 +756,11 @@
   },
   { "name": "identity.start-admin-invitation-acceptance", "rule": "anonymous" },
   { "name": "identity.start-agent-invitation-acceptance", "rule": "anonymous" },
+  {
+    "name": "identity.start-credit-confirmation",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.start-email-sign-in", "rule": "anonymous" },
   { "name": "identity.start-second-factor-enrolment", "rule": "anonymous" },
   {
@@ -770,6 +781,11 @@
   },
   {
     "name": "identity.verify-admin-step-up",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "identity.verify-credit-confirmation",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },

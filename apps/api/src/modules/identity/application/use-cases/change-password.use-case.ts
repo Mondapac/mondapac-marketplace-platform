@@ -18,6 +18,7 @@ import {
   type ThrottleRule,
 } from '../../domain/throttle';
 import type { AccountRepository } from '../ports/account.repository';
+import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
@@ -81,6 +82,8 @@ export type ChangePasswordFailure =
   | { readonly code: 'access.unavailable' };
 
 export interface ChangePasswordDependencies {
+  /** Marketing 3.1e: a change of the sign-in details locks the buyer's store credit for a while. */
+  readonly creditConfirmations: CreditConfirmationRepository;
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly sessions: SessionRepository;
@@ -439,6 +442,9 @@ export class ChangePassword extends UseCase<
         const session = await sessions.findById(market, actor.sessionId);
         if (session === null) return ok({ kind: 'refused', code: 'session.invalid' });
         await accounts.save(market, current);
+        if (population === 'customer') {
+          await this.deps.creditConfirmations.recordSignInChange(market, actor.accountId, now);
+        }
         // Hassan L2: a reset link requested before the change stops working with it.
         await this.deps.links.cancelUnused(market, actor.accountId, 'reset-password');
         // Throttle rows before challenge rows (data design 3.3; Mojtaba, PR #162).

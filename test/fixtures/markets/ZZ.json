@@ -288,6 +288,12 @@
       },
       "hourlyCap": 200
     },
+    "creditConfirmation": {
+      "enabled": true,
+      "lifetimeMinutes": 720,
+      "freshMinutes": 5,
+      "lockHours": 72
+    },
     "secondFactorThrottles": {
       "account": {
         "limit": 8,

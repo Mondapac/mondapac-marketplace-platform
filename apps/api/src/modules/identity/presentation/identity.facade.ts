@@ -35,6 +35,7 @@ import type { EndAllCustomerSessions } from '../application/use-cases/end-all-cu
 import type { EndOtherCustomerSessions } from '../application/use-cases/end-other-customer-sessions.use-case';
 import type { EraseCustomerAccount } from '../application/use-cases/erase-customer-account.use-case';
 import type { DescribeActor } from '../application/use-cases/describe-actor.use-case';
+import type { CheckCreditSpend } from '../application/use-cases/check-credit-spend.use-case';
 import type { RequireStepUp } from '../application/use-cases/require-step-up.use-case';
 import type { MembershipOf } from '../application/use-cases/membership-of.use-case';
 import type { ChangeActorLabels } from '../application/use-cases/change-actor-labels.use-case';
@@ -44,6 +45,8 @@ import type {
   ActorDescription,
   ConfirmSecondFactorFailure,
   ContactEmailTarget,
+  CreditSpendCheck,
+  CreditSpendCheckFailure,
   CustomerAccountOfFailure,
   CustomerAccountRef,
   CustomerAccountSummary,
@@ -74,6 +77,7 @@ export interface IdentityFacadeUseCases {
   readonly orderAlertSessions: OrderAlertSessions;
   readonly ownOwnerEmail: OwnOwnerEmail;
   readonly requireStepUp: RequireStepUp;
+  readonly checkCreditSpend: CheckCreditSpend;
   readonly customerAccountOf: CustomerAccountOf;
   readonly customerAccountSummaries: CustomerAccountSummaries;
   readonly searchCustomerAccounts: SearchCustomerAccounts;
@@ -191,6 +195,13 @@ export class IdentityFacadeImplementation implements IdentityFacade {
   ): Promise<Result<void, StepUpFailure>> {
     const result = await this.useCases.requireStepUp.execute(context, { actionKey });
     return result.ok ? ok(undefined) : err(result.error);
+  }
+
+  creditSpendCheck(
+    context: CallContext,
+    input: { readonly aboveLimit: boolean },
+  ): Promise<Result<CreditSpendCheck, CreditSpendCheckFailure>> {
+    return this.useCases.checkCreditSpend.execute(context, input);
   }
 
   customerAccountOf(

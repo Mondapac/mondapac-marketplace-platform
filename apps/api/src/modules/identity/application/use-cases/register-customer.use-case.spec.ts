@@ -349,6 +349,7 @@ const policy: IdentityMarketPolicy = {
   invitationLifetimeMinutes: () => null,
   challengePolicy: () => null,
   emailCodePolicy: () => null,
+  creditConfirmationPolicy: () => null,
   secondFactorThrottle: () => null,
   signOutOthersThrottle: () => null,
   sellerReapplyLimit: () => null,
