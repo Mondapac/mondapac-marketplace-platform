@@ -318,7 +318,8 @@ place) and the promotions module.
 - **Switch-on order:** wallet on, then the fact ports published (`CustomerOrderHistory`, `StoreFollows`,
   `DeliveredOrderFacts`), then promotions. Otherwise the delivery handlers retry and the
   deliveries dead-letter (alert after the last attempt).
-- `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET).
+- `GET /promotions/referral/me` creates the customer's code row on first ask (a write behind a GET), once the
+  customer has a paid order.
 - `wholeDaysBetween` counts elapsed UTC 24-hour blocks, not calendar days or the customer's local days.
 - Cashback `maxUsesPerCustomer` counts seller orders (one credit per delivered seller order), not orders.
 - For REFERRAL, `maxUsesPerCustomer` is the per-referrer cap of rewarded referrals, and it is per program.
@@ -1098,6 +1099,12 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
 - **Nothing is offered in test mode.** The two new reads answer as if there were no program, and
   `referral/me` says `testMode: true`, also when the Market's tax ruling was taken back
   (`gstRulingConfirmed`); the site then shows nothing.
+- **Only buyers who ordered may invite** (john, 25 Dec 2026). `referral/me` answers `code: null` and stores no code
+  until the customer's own first order is paid (`customers.ownLastOrderAt`), because there would be nothing to
+  compare a friend's order with. A code nobody has on file is unknown to `apply`, so nothing else checks it. An order
+  that was refunded later still counts. Before the first real program, `promotions.referral_codes` of a database where
+  the program was tried can hold codes of buyers who never ordered; their friends' referrals wait for a person, as
+  before. The page says to order first and shows no link.
 - **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
   sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
   so the page shows no day gone by. A buyer whose invite still waits after that day can infer that it is being

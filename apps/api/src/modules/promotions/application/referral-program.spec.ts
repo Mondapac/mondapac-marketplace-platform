@@ -149,6 +149,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
     entries = [];
     p3 = phase3Fakes();
     p3.referralSignals.matches = CLEAR;
+    p3.orderHistory.lastOrder.set(REFERRER, T0.subtract({ hours: 24 }));
     seesCustomers = true;
     events = 0;
     deps = {
