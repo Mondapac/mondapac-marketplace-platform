@@ -29,6 +29,8 @@ export interface SellerFilters {
   readonly freeDelivery: boolean;
   /** Only stores with a special price or an offer now. */
   readonly offers: boolean;
+  /** Only stores open now (offered only while the Market uses store hours). */
+  readonly openNow: boolean;
   /** Only the stores the signed-in buyer follows; a visitor is asked to sign in instead. */
   readonly following: boolean;
   /** Certification type codes; a store needs every one. */
@@ -53,7 +55,7 @@ export interface SellersState {
 }
 
 export type SellerFlag =
-  'newSellers' | 'sameDay' | 'topRated' | 'freeDelivery' | 'offers' | 'following';
+  'newSellers' | 'sameDay' | 'topRated' | 'freeDelivery' | 'offers' | 'openNow' | 'following';
 export type SellerGroup = 'certifications' | 'categories' | 'minimums' | 'delivery';
 
 export const NO_SELLER_FILTERS: SellerFilters = {
@@ -66,6 +68,7 @@ export const NO_SELLER_FILTERS: SellerFilters = {
   topRated: false,
   freeDelivery: false,
   offers: false,
+  openNow: false,
   following: false,
 };
 
@@ -75,6 +78,7 @@ const FLAG_KEYS: Readonly<Record<SellerFlag, string>> = {
   topRated: 'rating',
   freeDelivery: 'free',
   offers: 'offers',
+  openNow: 'open',
   following: 'following',
 };
 const SEARCH_KEY = 'q';
@@ -137,6 +141,7 @@ export function sellersStateOf(query: Query, locationInside: boolean): SellersSt
       topRated: first(query[FLAG_KEYS.topRated]) === '1',
       freeDelivery: first(query[FLAG_KEYS.freeDelivery]) === '1',
       offers: first(query[FLAG_KEYS.offers]) === '1',
+      openNow: first(query[FLAG_KEYS.openNow]) === '1',
       following: first(query[FLAG_KEYS.following]) === '1',
       ...(distance !== undefined && locationInside ? { distance } : {}),
     },
@@ -171,6 +176,7 @@ export function sellerFilterCount(filters: SellerFilters): number {
     Number(filters.topRated) +
     Number(filters.freeDelivery) +
     Number(filters.offers) +
+    Number(filters.openNow) +
     Number(filters.following) +
     filters.delivery.length +
     filters.certifications.length +
@@ -217,6 +223,7 @@ export function withoutDistance(filters: SellerFilters, distance?: Distance): Se
     topRated: filters.topRated,
     freeDelivery: filters.freeDelivery,
     offers: filters.offers,
+    openNow: filters.openNow,
     following: filters.following,
   };
   return distance === undefined ? rest : { ...rest, distance };
@@ -239,6 +246,10 @@ export const withoutSellerNarrowing = (state: SellersState): SellersState =>
 export function withoutSellerFilters(state: SellersState): SellersState {
   return { ...state, filters: NO_SELLER_FILTERS, page: 1 };
 }
+
+/** The state without "Open now"; the page shown stays. */
+export const withoutOpenNow = (state: SellersState): SellersState =>
+  state.filters.openNow ? { ...state, filters: { ...state.filters, openNow: false } } : state;
 
 export function withSellerSort(state: SellersState, sort: SellerSort): SellersState {
   return { ...state, sort, page: 1 };

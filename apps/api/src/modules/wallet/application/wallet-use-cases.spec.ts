@@ -1,3 +1,5 @@
+import { RecordingModuleOutbox } from '../../../../test/support/recording-module-outbox';
+import { WALLET_EVENTS } from '../domain/events';
 import {
   changeTrailOf,
   FakeChangeActors,
@@ -37,6 +39,8 @@ import { ExpireWalletCredit } from './use-cases/expire-wallet-credit.use-case';
 import { ClawBackCredit } from './use-cases/claw-back-credit.use-case';
 import { GrantCredit } from './use-cases/grant-credit.use-case';
 import { PlaceHold } from './use-cases/place-hold.use-case';
+import { ReconcileWallet } from './use-cases/reconcile-wallet.use-case';
+import { reconcileWalletJob } from '../presentation/jobs/reconcile-wallet.job';
 import { ReleaseHold } from './use-cases/release-hold.use-case';
 import { ReturnCredit } from './use-cases/return-credit.use-case';
 import { SetWalletStatus } from './use-cases/set-wallet-status.use-case';
@@ -93,6 +97,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
   let audit: RecordingAudit;
   let actors: FakeChangeActors;
   let deps: WalletDependencies;
+  let outbox: RecordingModuleOutbox;
   let review = new RecordingReview();
   let seq = 0;
   // identity's spend of the admin step-up proof (issue #491): a proof unless a test says otherwise.
@@ -136,6 +141,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     wallet = new MemoryWallet();
     setting = new MemoryMarketSetting();
     audit = new RecordingAudit(clock);
+    outbox = new RecordingModuleOutbox(WALLET_EVENTS);
     actors = new FakeChangeActors();
     const unitOfWork = new FakeUnitOfWork();
     review = new RecordingReview();
@@ -155,11 +161,13 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
         },
       },
       trail: changeTrailOf(unitOfWork, audit, actors),
+      outbox,
     };
     stepUpAnswer = ok({ sessionId: ADMIN_SESSION, verifiedAt: T0 });
     stepUpAsked = [];
   });
 
+  const dailyCheck = () => new ReconcileWallet(gate, deps).execute(system, {});
   const key = (label: string) => `${label}-${(seq += 1)}`.padEnd(8, '0');
   // The admin's tab is fresh unless a test says otherwise: the version it sends is the current one.
   const turn = (
@@ -1167,6 +1175,98 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     });
   });
 
+  describe('daily check of the books (marketing 3.1a2)', () => {
+    const drift = (minor: bigint) => {
+      const [id_, record] = [...wallet.balances.entries()][0]!;
+      wallet.balances.set(id_, { ...record, availableMinor: record.availableMinor + minor });
+      return id_;
+    };
+
+    it('finds nothing in good books, in every wallet state, and publishes nothing', async () => {
+      expect(await dailyCheck()).toEqual(
+        ok({ mismatches: [], journalsRead: 0, complete: true, readFailed: false }),
+      );
+      await open();
+      await grant(1000n);
+      await hold(300n);
+      await settle('capture');
+      expect(await dailyCheck()).toEqual(
+        ok({ mismatches: [], journalsRead: 3, complete: true, readFailed: false }),
+      );
+      await turn('frozen', 'maintenance');
+      expect(await dailyCheck()).toMatchObject({ ok: true, value: { mismatches: [] } });
+      expect(outbox.events).toEqual([]);
+    });
+
+    it('names what disagrees and publishes one event with the count only; it repairs nothing', async () => {
+      await open();
+      await grant(1000n);
+      const account = drift(7n);
+      const before = snapshot();
+      expect(await dailyCheck()).toMatchObject({
+        ok: true,
+        value: {
+          complete: true,
+          mismatches: [
+            { check: 'postings-vs-available', subject: account, expected: 1007n, actual: 1000n },
+            { check: 'lots-vs-available', subject: account, expected: 1007n, actual: 1000n },
+          ],
+        },
+      });
+      expect(snapshot()).toBe(before);
+      expect(outbox.events).toHaveLength(1);
+      expect(outbox.events[0]).toMatchObject({
+        type: 'wallet.books-mismatched.v1',
+        payload: { mismatches: 2 },
+        marketId: code,
+      });
+    });
+
+    it('reports at most 100 and says that journals were left', async () => {
+      await open();
+      await grant(1000n);
+      const [journal] = wallet.journals;
+      for (let n = 0; n < 150; n += 1) {
+        wallet.journals.push({ ...journal!, id: id<'WalletJournal'>(0xf000 + n), postings: [] });
+      }
+      const result = await dailyCheck();
+      expect(result.ok && result.value.mismatches).toHaveLength(100);
+      expect(result).toMatchObject({ ok: true, value: { complete: false } });
+      expect(outbox.events[0]!.payload).toEqual({ mismatches: 100 });
+    });
+
+    it('still reports what the balances showed when the journals cannot be read', async () => {
+      await open();
+      await grant(1000n);
+      const account = drift(7n);
+      const read = jest
+        .spyOn(wallet, 'unbalancedJournals')
+        .mockRejectedValue(new Error('statement timeout'));
+      const result = await dailyCheck();
+      read.mockRestore();
+      expect(result).toMatchObject({
+        ok: true,
+        value: { complete: false, readFailed: true, journalsRead: 0 },
+      });
+      expect(result.ok && result.value.mismatches.map((m) => m.subject)).toEqual([
+        account,
+        account,
+      ]);
+      expect(outbox.events[0]!.payload).toEqual({ mismatches: 2 });
+      // The job writes its lines, then fails the run.
+      const job = reconcileWalletJob({
+        execute: () => Promise.resolve(result),
+      } as unknown as ReconcileWallet);
+      await expect(job.run(system as never)).rejects.toThrow('could not be read');
+    });
+
+    it('is for the system only', async () => {
+      for (const context of [customerCtx(), adminCtx()]) {
+        expect((await new ReconcileWallet(gate, deps).execute(context, {})).ok).toBe(false);
+      }
+    });
+  });
+
   // ---- the states in use ------------------------------------------------------------------
 
   describe('review hardening', () => {
@@ -1281,7 +1381,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       expect(await settle('capture', order3, 'replay-capture-2')).toEqual(
         err({ code: 'wallet.frozen' }),
       );
-      expect(await wallet.reconcile()).toEqual([]);
+      expect(await dailyCheck()).toMatchObject({ ok: true, value: { mismatches: [] } });
     });
 
     it('frozen: no grants, holds or capture; release still works; reads work', async () => {

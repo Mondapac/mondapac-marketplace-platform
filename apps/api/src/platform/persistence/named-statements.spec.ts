@@ -874,3 +874,69 @@ describe.each(['AU', 'ZZ'] as const)('reporting.lock-order-net-revenue in market
     ).rejects.toEqual(new NamedStatementRefusedError(NAME, 'rows-missing'));
   });
 });
+
+describe.each(['AU', 'ZZ'] as const)('the wallet reconcile statements in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+  const approved = (args: unknown, target = market, operation = '$queryRaw') =>
+    isApprovedStatement({ operation, args }, target);
+
+  it('wallet.balance-mismatches binds the unit Market and tenant to every table', async () => {
+    const { runner, seen } = runnerAnswering([
+      { name: 'lots-vs-available', account_id: ID(1), expected: '107', actual: '100' },
+    ]);
+    expect(
+      await runNamedStatement(runner, market, 'wallet.balance-mismatches', { limit: 101 }),
+    ).toEqual([{ check: 'lots-vs-available', accountId: ID(1), expected: 107n, actual: 100n }]);
+    const { sql, values } = seen[0]!;
+    const scope = [market.marketId, market.tenantId];
+    expect(values).toEqual([...scope, ...scope, ...scope, ...scope, ...scope, 101]);
+    expect(sql.match(/FROM "wallet"/gu)).toHaveLength(5);
+    expect(sql).not.toMatch(/\bFOR (UPDATE|SHARE|NO KEY)/u);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    expect(approved(seen[0], market, '$executeRaw')).toBe(false);
+    for (let n = 0; n < 10; n += 1) {
+      const forged = [...values];
+      forged[n] = n % 2 === 0 ? other.marketId : 'other';
+      expect(approved({ sql, values: forged })).toBe(false);
+    }
+    for (const limit of [0, 102, 1.5, '5']) {
+      expect(approved({ sql, values: [...values.slice(0, 10), limit] })).toBe(false);
+    }
+    expect(approved({ sql, values: [...values, 1] })).toBe(false);
+  });
+
+  it('wallet.unbalanced-journals reads one bounded page after an id', async () => {
+    const { runner, seen } = runnerAnswering([
+      { last_id: ID(9), read: 2, journal_id: null, total: null },
+    ]);
+    const run = (after: string, page: number, limit: number) =>
+      runNamedStatement(runner, market, 'wallet.unbalanced-journals', { after, page, limit });
+    expect(await run(ID(1), 10_000, 5)).toEqual([
+      { lastId: ID(9), read: 2, journalId: null, total: 0n },
+    ]);
+    const { sql, values } = seen[0]!;
+    const { marketId, tenantId } = market;
+    expect(values).toEqual([marketId, tenantId, ID(1), 10_000, marketId, tenantId, 5]);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    for (const forged of [
+      [marketId, tenantId, "x' OR '1", 10, marketId, tenantId, 5],
+      [marketId, tenantId, ID(1), 10_001, marketId, tenantId, 5],
+      [marketId, tenantId, ID(1), 10, other.marketId, tenantId, 5],
+      [marketId, tenantId, ID(1), 10, marketId, 'other', 5],
+      [marketId, tenantId, ID(1), 10, marketId, tenantId, 102],
+      [marketId, tenantId, ID(1), 10, marketId, tenantId],
+    ]) {
+      expect(approved({ sql, values: forged })).toBe(false);
+    }
+    await expect(run("x' OR '1", 10, 5)).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(run(ID(1), 10_001, 5)).rejects.toBeInstanceOf(RangeError);
+    await expect(run(ID(1), 10, 0)).rejects.toBeInstanceOf(RangeError);
+    await expect(
+      runNamedStatement(runner, market, 'wallet.balance-mismatches', { limit: 102 }),
+    ).rejects.toBeInstanceOf(RangeError);
+    expect(seen).toHaveLength(1);
+  });
+});

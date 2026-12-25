@@ -51,6 +51,8 @@ interface CounterScreenProps {
   readonly canReject: boolean;
   /** The team page, for a member who may invite; null hides the link. */
   readonly teamHref: string | null;
+  /** The store's status and the menu that changes it; left out while the Market has it off. */
+  readonly status?: ReactNode;
 }
 
 /**
@@ -97,6 +99,7 @@ function Running({
   csrfToken,
   canAccept,
   canReject,
+  status,
   onExit,
 }: CounterScreenProps & { readonly onExit: () => void }) {
   const t = useTranslations('counter');
@@ -237,6 +240,7 @@ function Running({
         }
         actions={
           <>
+            {broken ? null : status}
             {ring.repeats && !broken ? (
               <Button variant="secondary" onClick={silenced ? ring.endSilence : ring.silence}>
                 {silenced

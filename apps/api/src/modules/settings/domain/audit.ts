@@ -227,6 +227,12 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'order-acceptance-business-target-minutes',
   'order-ready-grace-hours',
   'order-acceptance-reminder-minutes',
+  // The limits of the stores' own hours and status (ADR-0064, seller panel upgrade PR 1.7).
+  'store-hours-pause-max-hours',
+  'store-hours-closed-days-max',
+  'store-hours-pickup-days-ahead',
+  'store-hours-periods-per-day',
+  'store-hours-special-days',
   // Reviews v2 phase 3.
   'reviews-buyer-report-threshold',
   'reviews-quick-tags-max',
@@ -495,6 +501,16 @@ export const OrderAcceptanceHoursChanged = defineAuditAction({
   after: { minuteOfDay: auditField.integer(), version: auditField.integer() },
 });
 
+/** An admin changed the extra minutes a busy store chooses from: the steps before and after. */
+export const StoreHoursBusyStepsChanged = defineAuditAction({
+  action: 'settings.store-hours-busy-steps.changed',
+  targetType: SETTINGS_TARGET,
+  targetId: auditField.enumOf(['store-hours-busy-steps'] as const),
+  actors: ['authenticated'],
+  before: { minutes: auditField.listOf(auditField.integer(), 6) },
+  after: { minutes: auditField.listOf(auditField.integer(), 6), version: auditField.integer() },
+});
+
 /** An admin changed which admin notices are urgent: the notice kinds before and after. */
 export const AdminAlertsUrgentChanged = defineAuditAction({
   action: 'settings.admin-alerts-urgent.changed',
@@ -573,6 +589,7 @@ export const SETTINGS_AUDIT_ACTIONS = [
   MarketTextSettingChanged,
   MonthlyRevenueTargetChanged,
   OrderAcceptanceBusinessDaysChanged,
+  StoreHoursBusyStepsChanged,
   OrderAcceptanceHoursChanged,
   ReviewsBlockedWordAdded,
   ReviewsBlockedWordRemoved,

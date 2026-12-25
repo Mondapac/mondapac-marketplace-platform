@@ -25,7 +25,7 @@ export async function readCartStoreHours(
   rules: AcceptanceRules,
   sellerIds: readonly Id<'Seller'>[],
 ): Promise<CartStoreHours | null> {
-  const pickupDaysAhead = deps.policy.pickupDaysAhead(context.market);
+  const pickupDaysAhead = await deps.policy.pickupDaysAhead(context);
   if (pickupDaysAhead === null) return null;
   const hours = await deps.storeSchedules.hoursOf(context, sellerIds);
   if (hours === null) return null;

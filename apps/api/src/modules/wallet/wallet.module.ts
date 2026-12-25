@@ -50,6 +50,7 @@ import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
 import { PlaceHold } from './application/use-cases/place-hold.use-case';
 import { RejectAdminCredit } from './application/use-cases/reject-admin-credit.use-case';
+import { ReconcileWallet } from './application/use-cases/reconcile-wallet.use-case';
 import { ReleaseHold } from './application/use-cases/release-hold.use-case';
 import { ReturnCredit } from './application/use-cases/return-credit.use-case';
 import { SetWalletStatus } from './application/use-cases/set-wallet-status.use-case';
@@ -71,6 +72,7 @@ import { WALLET_EVENTS } from './domain/events';
 import { walletProviders } from './infrastructure/wallet-providers';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
+import { reconcileWalletJob } from './presentation/jobs/reconcile-wallet.job';
 import { AdminWalletCreditController } from './presentation/admin-credit.controller';
 import { AdminWalletController, CustomerWalletController } from './presentation/wallet.controller';
 import { WalletFacadeImplementation } from './presentation/wallet.facade';
@@ -159,7 +161,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
  * signed-in customer reads `GET /wallet/me` and `/wallet/me/history`; an admin moves the Market
  * switch (off, active, paused, frozen) at runtime and issues promo credit to customers with
  * maker-checker above the Market's caps (package 2a). Worker jobs expire holds, promo credit and
- * undecided admin credit requests.
+ * undecided admin credit requests, and check the books every night.
  * No card, bank or Stripe call exists here.
  */
 @Module({
@@ -199,6 +201,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       AdminCustomerCreditsOf,
       AdminCustomersWithCreditOf,
       ExpireWalletCredit,
+      ReconcileWallet,
       ViewMyWallet,
       ViewMyHistory,
       ViewWalletSettings,
@@ -276,10 +279,15 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
     registerJobsFrom(
       'wallet',
-      [ExpireWalletCredit, ExpireAdminCreditRequests],
-      (expire: ExpireWalletCredit, expireRequests: ExpireAdminCreditRequests) => [
+      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet],
+      (
+        expire: ExpireWalletCredit,
+        expireRequests: ExpireAdminCreditRequests,
+        reconcile: ReconcileWallet,
+      ) => [
         expireWalletCreditJob(expire),
         expireAdminCreditRequestsJob(expireRequests),
+        reconcileWalletJob(reconcile),
       ],
     ),
   ],

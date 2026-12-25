@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agree } from '../../test/confirm-question.ts';
@@ -8,6 +8,8 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { showStoreStatus } from '../store-status/use-store-status.ts';
+import type { StoreStatusNow } from '../store-status/types.ts';
 import { StoreHours } from './store-hours.tsx';
 import { STORE_HOURS_PATH, type StoreHoursView } from './types.ts';
 
@@ -297,4 +299,12 @@ describe('what the API answers', () => {
     ).toBe(true);
     expect(card('Weekly hours').getAllByText('9:00 am to 5:00 pm')).toHaveLength(5);
   });
+});
+
+it('follows the store status in the top bar when it closes the store for days', () => {
+  mount();
+  expect(screen.getByText("Your store isn't closed for any days.")).toBeTruthy();
+  const closedDays = { id: 'c', firstDate: TODAY, lastDate: '2027-01-06', message: 'Back soon' };
+  act(() => showStoreStatus({ closedDays } as StoreStatusNow));
+  expect(screen.getByText('Message for buyers: Back soon')).toBeTruthy();
 });

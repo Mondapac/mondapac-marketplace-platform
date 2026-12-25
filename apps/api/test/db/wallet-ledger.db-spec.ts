@@ -3,7 +3,8 @@ import { RecordingReview } from '../support/system-request-fakes';
 import { WALLET_AUDIT_ACTIONS } from '../../src/modules/wallet/domain/audit';
 import { dbChangeTrail } from './change-trail-support';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { JournalCheckPage } from '../../src/modules/wallet/application/ports/wallet.repository';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -22,6 +23,8 @@ import { ExpireWalletCredit } from '../../src/modules/wallet/application/use-cas
 import { ClawBackCredit } from '../../src/modules/wallet/application/use-cases/claw-back-credit.use-case';
 import { GrantCredit } from '../../src/modules/wallet/application/use-cases/grant-credit.use-case';
 import { PlaceHold } from '../../src/modules/wallet/application/use-cases/place-hold.use-case';
+import { RecordingModuleOutbox } from '../support/recording-module-outbox';
+import { WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
 import { ReleaseHold } from '../../src/modules/wallet/application/use-cases/release-hold.use-case';
 import { ReturnCredit } from '../../src/modules/wallet/application/use-cases/return-credit.use-case';
 import { SetWalletStatus } from '../../src/modules/wallet/application/use-cases/set-wallet-status.use-case';
@@ -119,6 +122,7 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
     deps = {
       unitOfWork: db.unitOfWork,
       wallet: new PrismaWalletRepository(db.service, ids),
+      outbox: new RecordingModuleOutbox(WALLET_EVENTS),
       settings: new PrismaMarketSettingRepository(db.service),
       policy: new ConfigWalletPolicy(markets),
       review,
@@ -2153,11 +2157,20 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
       expect(await balanceOf(customer)).toEqual([200n, 0n]);
       expect((await turn('frozen', 'maintenance')).ok).toBe(true);
       expect((await give(100n)).ok).toBe(true);
-      // 300 is left: of two returns of 200 at once, one wins and the other is refused.
-      const race = await Promise.all([give(200n), give(200n)]);
+      // Paused too, and on a customer wallet an admin froze: the money is owed all the same. (A
+      // Market with journals can never be off again, so there is no off to try here.)
+      expect((await turn('paused', 'maintenance')).ok).toBe(true);
+      expect((await give(50n)).ok).toBe(true);
+      await owner.query(
+        `UPDATE wallet.accounts SET status = 'frozen' WHERE market_id = $1 AND customer_account_id = $2`,
+        [market.marketId, customer],
+      );
+      expect((await give(50n)).ok).toBe(true);
+      // 200 is left: of two returns of 150 at once, one wins and the other is refused.
+      const race = await Promise.all([give(150n), give(150n)]);
       expect(race.filter((r) => r.ok)).toHaveLength(1);
       expect(race.filter((r) => !r.ok)).toEqual([err({ code: 'wallet.return-exceeds' })]);
-      expect((await give(100n)).ok).toBe(true);
+      expect((await give(50n)).ok).toBe(true);
       expect(await balanceOf(customer)).toEqual([600n, 0n]);
       expect(
         await rows(
@@ -2171,6 +2184,55 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
         { source: 'refund', remaining: '300' },
       ]);
       expect((await turn('active')).ok).toBe(true);
+    });
+
+    it('a lot partly clawed back takes back what was spent of it, and no more (marketing 3.1a)', async () => {
+      await turn('active');
+      const now = { ...deps, clock: new FixedClock(Temporal.Now.instant()) };
+      const customer = ids.next<'Account'>();
+      const order = ids.next<'Order'>();
+      const granted = await new GrantCredit(gate, now).execute(system, {
+        customerAccountId: customer,
+        source: 'promo',
+        amount: amount(100n),
+        reasonCode: 'welcome',
+        idempotencyKey: key('grant'),
+      });
+      if (!granted.ok) throw new Error(granted.error.code);
+      const placed = await new PlaceHold(gate, now).execute(system, {
+        customerAccountId: customer,
+        orderId: order,
+        amount: amount(60n),
+        expiresAt: now.clock.now().add({ hours: 2 }),
+        idempotencyKey: key('hold'),
+      });
+      expect(placed.ok).toBe(true);
+      const captured = await new CaptureHold(gate, now).execute(system, {
+        customerAccountId: customer,
+        orderId: order,
+        idempotencyKey: key('capture'),
+      });
+      expect(captured.ok).toBe(true);
+      expect(
+        await new ClawBackCredit(gate, now).execute(system, {
+          customerAccountId: customer,
+          grantJournalId: granted.value.journalId,
+          amount: amount(100n),
+          reasonCode: 'cashback-refund',
+          idempotencyKey: key('claw'),
+        }),
+      ).toMatchObject({ ok: true, value: { clawedBack: amount(40n) } });
+      const give = (minor: bigint) =>
+        new ReturnCredit(gate, now).execute(system, {
+          customerAccountId: customer,
+          orderId: order,
+          amount: amount(minor),
+          reasonCode: 'order-refund',
+          idempotencyKey: key('return'),
+        });
+      expect((await give(60n)).ok).toBe(true);
+      expect(await give(1n)).toEqual(err({ code: 'wallet.return-exceeds' }));
+      expect(await balanceOf(customer)).toEqual([60n, 0n]);
     });
 
     it('credit that expired after it was spent goes to breakage income when it is returned (marketing 3.1a)', async () => {
@@ -2389,13 +2451,13 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
     const sweep = () => new ExpireWalletCredit(gate, deps).execute(system, {});
     const num = (value: unknown) => BigInt(typeof value === 'string' ? value : '0');
     const reconcile = () =>
-      deps.unitOfWork.run<readonly unknown[], never>(
-        market,
-        async () => ok(await deps.wallet.reconcile(market)),
-        { readOnly: true },
-      );
+      deps.unitOfWork.run<readonly unknown[], never>(market, async () => {
+        const balances = await deps.wallet.balanceMismatches(market, 100);
+        const journals = await deps.wallet.unbalancedJournals(market, null, 10_000, 100);
+        return ok([...balances, ...journals.mismatches]);
+      });
 
-    /** The same checks as `reconcile`, written as plain SQL so the two can be compared. */
+    /** The same checks as the nightly reconcile, written as plain SQL so the two can be compared. */
     const assertBooks = async (step: string, customers: readonly Id<'Account'>[]) => {
       const where = `step "${step}"`;
       for (const customer of customers) {
@@ -2554,6 +2616,53 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
         err({ code: 'wallet.hold-not-held' }),
       );
       expect(await balanceOf(customer)).toEqual([300n, 0n]);
+    });
+
+    it('finds journals whose legs do not balance, page by page, in this Market only (marketing 3.1a2)', async () => {
+      const page = (target: MarketContext, after: Id<'WalletJournal'> | null, size: number) =>
+        deps.unitOfWork.run<JournalCheckPage, never>(target, async () =>
+          ok(await deps.wallet.unbalancedJournals(target, after, size, 100)),
+        );
+      // Every journal is read once, whatever the page size.
+      const [all] = await rows(
+        `SELECT count(*)::int AS n FROM wallet.journals WHERE market_id = $1`,
+        [market.marketId],
+      );
+      let read = 0;
+      let after: Id<'WalletJournal'> | null = null;
+      for (;;) {
+        const next: Result<JournalCheckPage, never> = await page(market, after, 25);
+        if (!next.ok) throw new Error('unreachable');
+        expect(next.value.mismatches).toEqual([]);
+        read += next.value.read;
+        if (next.value.last === null) break;
+        after = next.value.last;
+      }
+      expect(read).toBe(all!.n);
+      // The commit-time check refuses a journal with no legs, so the owner switches it off here.
+      const bare = ids.next<'WalletJournal'>();
+      const customer = ids.next<'Account'>();
+      await grant(customer, 100n, 'refund');
+      await owner.query(`ALTER TABLE wallet.journals DISABLE TRIGGER USER`);
+      try {
+        await owner.query(
+          `INSERT INTO wallet.journals
+           SELECT (jsonb_populate_record(j, jsonb_build_object('id', $3::text, 'idempotency_key', 'bare-' || $3::text))).*
+             FROM wallet.journals j JOIN wallet.accounts a ON a.id = j.wallet_account_id
+            WHERE j.market_id = $1 AND a.customer_account_id = $2`,
+          [market.marketId, customer, bare],
+        );
+        const found = await page(market, null, 10_000);
+        expect(found.ok && found.value.mismatches).toEqual([
+          { check: 'journal-unbalanced', subject: bare, expected: 0n, actual: 0n },
+        ]);
+        const other = await page(marketOf(otherMarketOf(code)), null, 10_000);
+        expect(other.ok && other.value.mismatches).toEqual([]);
+      } finally {
+        await owner.query(`DELETE FROM wallet.journals WHERE id = $1`, [bare]);
+        await owner.query(`ALTER TABLE wallet.journals ENABLE TRIGGER USER`);
+      }
+      expect(await reconcile()).toEqual(ok([]));
     });
 
     it('reports a balance that drifted from the postings, and nothing once it is put back', async () => {

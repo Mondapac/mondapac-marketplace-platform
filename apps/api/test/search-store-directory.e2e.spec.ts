@@ -63,6 +63,7 @@ const directoryPageOf = (currency: string): DirectoryPage => ({
     rating: { min: 4, count: 1 },
     freeDelivery: 1,
     offers: 0,
+    openNow: null,
   },
 });
 
@@ -100,7 +101,7 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
 
   it('answers a visitor with no session, in the request Market, with the allow-listed JSON', async () => {
     const response = await get(
-      '?q=ali%20but&type=butcher,grocery&cert=halal&delivery=pickup&min=le-3000&new=1&rating=4&free=1&offers=1&sort=newest&page=2&pageSize=24',
+      '?q=ali%20but&type=butcher,grocery&cert=halal&delivery=pickup&min=le-3000&new=1&rating=4&free=1&offers=1&open=1&sort=newest&page=2&pageSize=24',
       { cookie: `__Host-session-customer-${code}=whatever` },
     );
 
@@ -121,6 +122,7 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
           rating: '4',
           free: '1',
           offers: '1',
+          open: '1',
           sort: 'newest',
           page: 2,
           pageSize: 24,
@@ -162,6 +164,7 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
         ],
         freeDelivery: 1,
         offers: 0,
+        openNow: null,
       },
     });
   });

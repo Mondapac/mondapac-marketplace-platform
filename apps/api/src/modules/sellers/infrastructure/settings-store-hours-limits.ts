@@ -1,17 +1,28 @@
-import { Temporal, type MarketContext } from '@mondapac/shared-kernel';
+import { Temporal, type CallContext, type MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { SettingsFacade } from '../../settings';
 import type {
   SpecialDayCalendar,
   StoreHoursLimitsPolicy,
 } from '../application/ports/store-hours-limits-policy';
 import type { StoreHoursLimits } from '../domain/store-hours';
 
-/** {@link StoreHoursLimitsPolicy} on the Market's `sellers.storeHours`. */
-export class MarketConfigStoreHoursLimits implements StoreHoursLimitsPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+/**
+ * {@link StoreHoursLimitsPolicy} on the admin's settings of the Market (seller panel upgrade PR
+ * 1.7). How far ahead a date may lie has no setting; it and the calendar are Market config.
+ */
+export class SettingsStoreHoursLimits implements StoreHoursLimitsPolicy {
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly settings: Pick<SettingsFacade, 'storeHoursLimits'>,
+  ) {}
 
-  limits(market: MarketContext): StoreHoursLimits | null {
-    return this.markets.get(market.marketId).sellers?.storeHours ?? null;
+  async limits(context: CallContext): Promise<StoreHoursLimits | null> {
+    const config = this.markets.get(context.market.marketId).sellers?.storeHours;
+    const settings = await this.settings.storeHoursLimits(context);
+    if (config === undefined || settings === null) return null;
+    // Every limit an admin can set, over the ones only the config has.
+    return { ...config, ...settings };
   }
 
   calendar(

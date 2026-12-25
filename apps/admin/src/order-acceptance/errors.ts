@@ -31,3 +31,8 @@ export function isHoursOrderFailure(failure: ApiFailure): boolean {
 export function isReminderFailure(failure: ApiFailure): boolean {
   return (failure.details?.fields ?? []).some((field) => field.code === 'reminder-after-deadline');
 }
+
+/** Whether the API refused the special days and the hours a day because together they are too many. */
+export function isSpecialPeriodsFailure(failure: ApiFailure): boolean {
+  return (failure.details?.fields ?? []).some((field) => field.code === 'too-many-special-periods');
+}

@@ -136,11 +136,11 @@ export class StoreHoursBody {
 const FIELDS = ['expectedVersion', 'week', 'specialDays'] as const;
 const NO_STORE = 'no-store';
 
-const periodBody = (period: OpenPeriodBody): OpenPeriodBody => ({
+export const periodBody = (period: OpenPeriodBody): OpenPeriodBody => ({
   startMinute: period.startMinute,
   lengthMinutes: period.lengthMinutes,
 });
-const weekBody = (week: StoreHoursView['marketWeek']): WeeklyPeriodBody[] =>
+export const weekBody = (week: StoreHoursView['marketWeek']): WeeklyPeriodBody[] =>
   week.map((period) => ({ startDay: period.startDay, ...periodBody(period) }));
 
 const bodyOf = (view: StoreHoursView): StoreHoursBody => ({

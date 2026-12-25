@@ -209,6 +209,17 @@ export function blocksNewOfType(certificate: CertificateSummary): boolean {
   return certificate.status !== 'declined' && certificate.status !== 'revoked';
 }
 
+/** The open certificate of each type that has one: the list links to it instead of a new start. */
+export function openByType(
+  rows: readonly CertificateSummary[],
+): ReadonlyMap<string, CertificateSummary> {
+  const open = new Map<string, CertificateSummary>();
+  for (const row of rows) {
+    if (blocksNewOfType(row) && !open.has(row.typeCode)) open.set(row.typeCode, row);
+  }
+  return open;
+}
+
 /** The expiry banner tones, mildest first (design 5.1); the API sets which one applies. */
 const BANNER_TONES = ['info', 'attention', 'critical'] as const;
 export type ExpiryTone = (typeof BANNER_TONES)[number];

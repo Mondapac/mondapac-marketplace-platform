@@ -106,8 +106,13 @@ body {
   html {
     scroll-padding-top: var(--mp-size-topbar-phone);
   }
+  /* With the store status in a row of its own under the bar (Topbar, phones only). */
+  html:has([data-status-row]) {
+    scroll-padding-top: calc(var(--mp-size-topbar-phone) + var(--mp-size-control) + 0.5rem);
+  }
   @media (width >= 48rem) {
-    html {
+    html,
+    html:has([data-status-row]) {
       scroll-padding-top: var(--mp-size-topbar);
     }
   }

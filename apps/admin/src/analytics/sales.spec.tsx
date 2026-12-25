@@ -105,7 +105,6 @@ const kpis: AdminKpis = {
         { day: '2026-11-23', gmvWithTax: '73456', gmvWithoutTax: '67233', refundedWithTax: '50' },
       ],
       previousSeries: [],
-      net: null,
     },
   },
   operations: {

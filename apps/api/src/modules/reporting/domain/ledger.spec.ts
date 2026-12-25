@@ -7,8 +7,6 @@ import {
   EMPTY_LEDGER_SUMS,
   ledgerReadinessOf,
   matchLedgerDays,
-  netRevenueOf,
-  netRevenueTotalOf,
   READINESS_MIN_MATCHED_SELLER_ORDERS,
   readinessWindow,
   rollUpLedgerDay,
@@ -99,69 +97,6 @@ describe.each([
     expect(() => checkLedgerFact(fact('cashback-seller', 10n, 10n))).toThrow(RangeError);
     expect(() => checkLedgerFact(fact('refund-commission', -1n, 10n))).toThrow(RangeError);
     expect(() => checkLedgerFact(fact('refund-commission', 1n, 10n))).not.toThrow();
-  });
-
-  it('nets the commission of refunds and marks every component without a source', () => {
-    const revenue = netRevenueOf(
-      sums({
-        commission: { amount: 1500n, baseAmount: 10000n },
-        'refund-commission': { amount: 300n, baseAmount: 2000n },
-        // A seller's cashback is the seller's money: it never lowers the platform's revenue.
-        'cashback-seller': { amount: 999n, baseAmount: 0n },
-      }),
-      currency,
-    );
-    expect(revenue.currency).toBe(currency);
-    expect(revenue.commissionCharged).toBe(1500n);
-    expect(revenue.commissionRefunded).toBe(300n);
-    // A refund's commission is given back: it lowers the revenue (the opposite sign).
-    expect(revenue.components.commission).toEqual({ status: 'available', amount: 1200n });
-    expect(revenue.components.deliveryMargin).toEqual({
-      status: 'not-available',
-      reason: 'not-reported',
-    });
-    expect(revenue.components.platformFundedDiscounts.status).toBe('not-available');
-    expect(revenue.components.platformFundedCashback.status).toBe('not-available');
-    expect(revenue.components.fleetFees).toEqual({
-      status: 'not-available',
-      reason: 'not-recorded',
-    });
-    // Partial: no amount at all, so the commission alone can never be shown as the total.
-    expect(revenue.total).toEqual({
-      status: 'partial',
-      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
-    });
-    expect(revenue.total).not.toHaveProperty('amount');
-  });
-
-  it('totals the components with their sign only when every one is available', () => {
-    const amount = (value: bigint) => ({ status: 'available' as const, amount: value });
-    expect(
-      netRevenueTotalOf({
-        commission: amount(1200n),
-        deliveryMargin: amount(300n),
-        platformFundedDiscounts: amount(100n),
-        platformFundedCashback: amount(50n),
-        fleetFees: amount(25n),
-      }),
-    ).toEqual({ status: 'complete', amount: 1325n });
-    expect(
-      netRevenueTotalOf({
-        commission: amount(1200n),
-        deliveryMargin: amount(300n),
-        platformFundedDiscounts: amount(100n),
-        platformFundedCashback: amount(50n),
-        fleetFees: { status: 'not-available', reason: 'not-recorded' },
-      }),
-    ).toEqual({ status: 'partial', missing: ['fleetFees'] });
-  });
-
-  it('can go below zero when a range refunds more commission than it charged', () => {
-    const revenue = netRevenueOf(
-      sums({ 'refund-commission': { amount: 50n, baseAmount: 400n } }),
-      currency,
-    );
-    expect(revenue.components.commission).toEqual({ status: 'available', amount: -50n });
   });
 
   it("works a seller's net earnings out of its own ledger, without GST", () => {

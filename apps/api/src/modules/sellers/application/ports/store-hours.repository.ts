@@ -1,6 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { StoreHours } from '../../domain/store-hours';
 import type { ClosedDays } from '../../domain/store-schedule';
+import type { PastPause } from '../../domain/store-pauses';
 import type { PauseReason, StoredClosedDays, StoredShortStatus } from '../../domain/store-status';
 
 /** A store's hours as stored. A store that never saved any reads as {@link NO_STORE_HOURS}. */
@@ -61,6 +62,17 @@ export interface StoreHoursRepository {
     sellerIds: readonly Id<'Seller'>[],
     from: Temporal.PlainDate,
   ): Promise<ReadonlyMap<Id<'Seller'>, StoredStoreHours>>;
+
+  /**
+   * The pauses of one store that ran after `from`, newest first: at most `limit`. Ended ones stay as
+   * history, so this is the only read that looks at them.
+   */
+  pausesSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    from: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly PastPause[]>;
 
   /**
    * Takes the store's row lock and the next versions of a save of the hours over `expectedVersion`

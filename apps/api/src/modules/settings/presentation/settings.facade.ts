@@ -25,6 +25,7 @@ import {
   type ReadOrderAlerts,
 } from '../application/use-cases/read-order-alerts.use-case';
 import type { ReadOrderAlertsSystem } from '../application/use-cases/read-order-alerts-system.use-case';
+import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
@@ -47,7 +48,18 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readFoodDataSettingsSystem?: ReadFoodDataSettingsSystem,
     private readonly readOrderAlerts?: ReadOrderAlerts,
     private readonly readOrderAlertsSystem?: ReadOrderAlertsSystem,
+    private readonly readStoreHoursLimits?: ReadStoreHoursLimits,
   ) {}
+
+  async storeHoursLimits(context: CallContext) {
+    try {
+      const answer = await this.readStoreHoursLimits?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Null below.
+    }
+    return null;
+  }
 
   async orderAlerts(context: CallContext) {
     try {

@@ -81,6 +81,8 @@ import { SettingsFacadeImplementation } from './presentation/settings.facade';
 import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-acceptance-settings.use-case';
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
+import { ReadStoreHoursLimits } from './application/use-cases/read-store-hours-limits.use-case';
+import { storeHoursDefaultOf } from './application/store-hours-defaults';
 import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-order-acceptance.use-case';
 import { ViewAgentsSettings } from './application/use-cases/view-agents-settings.use-case';
 import { ChangeAgentsSettings } from './application/use-cases/change-agents-settings.use-case';
@@ -226,8 +228,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadAiDescriptionWriter,
       ReadCartMode,
       ReadOfferQueueBacklogLimits,
-      ViewOrderAcceptanceSettings,
-      ChangeOrderAcceptanceSettings,
       ReadOrderAcceptance,
       ReadPublicOrderAcceptance,
       ViewAgentsSettings,
@@ -276,6 +276,27 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           reviewsDefaultOf(markets.get(context.market.marketId).reviews),
         ),
     })),
+    // The Order acceptance page: a store hours limit with no row is the Market's config value.
+    ...[ViewOrderAcceptanceSettings, ChangeOrderAcceptanceSettings].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
+        useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
+          new type(gate, dependenciesOf(values), (context) =>
+            storeHoursDefaultOf(markets.get(context.market.marketId).sellers?.storeHours),
+          ),
+      }),
+    ),
+    {
+      provide: ReadStoreHoursLimits,
+      inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
+        new ReadStoreHoursLimits(
+          gate,
+          dependenciesOf(values),
+          (context) => markets.get(context.market.marketId).sellers?.storeHours,
+        ),
+    },
     // The Market's one blocked words list (reviews v2 phase 0, PR 1b; unified blocked words phase
     // 2): its own tables and repository; the Reviews page still adds and removes its words.
     ...[ViewReviewsBlockedWords, AddReviewsBlockedWords, RemoveReviewsBlockedWord].map(
@@ -611,6 +632,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadFoodDataSettingsSystem,
         ReadOrderAlerts,
         ReadOrderAlertsSystem,
+        ReadStoreHoursLimits,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -629,6 +651,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         foodDataSystem: ReadFoodDataSettingsSystem,
         orderAlerts: ReadOrderAlerts,
         orderAlertsSystem: ReadOrderAlertsSystem,
+        storeHoursLimits: ReadStoreHoursLimits,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -647,6 +670,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           foodDataSystem,
           orderAlerts,
           orderAlertsSystem,
+          storeHoursLimits,
         ),
     },
   ],

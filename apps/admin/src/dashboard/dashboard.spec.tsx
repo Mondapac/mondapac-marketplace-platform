@@ -24,6 +24,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { startAdminDashboard } from './load.ts';
+import { COMMISSION, NET, okSection } from './net-revenue.fixture.ts';
 
 /** Every read the dashboard makes beside its KPI figures, awaited. */
 async function loadAdminDashboard(session: AdminSession): Promise<AdminDashboardData> {
@@ -201,17 +202,6 @@ const answerFor = (keys: readonly string[], parts: Partial<AdminKpis> = {}): Kpi
               current: values,
               previous: values,
               deltas: Object.fromEntries(Object.keys(values).map((key) => [key, up])),
-              net: {
-                readiness: { ready: true, reason: 'ready' },
-                current: {
-                  currency: 'AUD',
-                  components: {},
-                  total: { status: 'complete', amount: aud('2211800') },
-                },
-                previous: null,
-                takeRate: { current: { status: 'complete', rateBp: 1320 }, previous: null },
-                deltas: { total: up },
-              },
               series: [
                 {
                   day: '2026-10-13',
@@ -230,6 +220,8 @@ const answerFor = (keys: readonly string[], parts: Partial<AdminKpis> = {}): Kpi
             },
           } as unknown as AdminKpis['finance'])
         : null,
+      netRevenue: asked.has('net-revenue') ? okSection(NET) : null,
+      commission: asked.has('commission') ? okSection(COMMISSION) : null,
       marketTarget: asked.has('market-target') ? { status: 'ok', kpis: target } : null,
       ordersByStatus: null,
       topSellers: null,
@@ -282,6 +274,10 @@ const HEADLINES = [
   'Mondapac net revenue',
   'Average order (incl. GST)',
 ];
+/** The same without all three keys of net revenue: the commission stands in its place. */
+const COMMISSION_HEADLINES = HEADLINES.map((name) =>
+  name === 'Mondapac net revenue' ? 'Mondapac commission' : name,
+);
 /** The rows of the grid that hold cards side by side, each as the titles in it. */
 const rowOf = (title: string) => {
   const cell = screen.getByRole('region', { name: title }).parentElement!;
@@ -363,7 +359,7 @@ describe('admin dashboard', () => {
   it('shows the Viewer role its cards, without the tiles and the editor it has no key for', () => {
     show({ permissionKeys: VIEWER });
     expect(cards()).toEqual([
-      ...HEADLINES,
+      ...COMMISSION_HEADLINES,
       'Revenue analytics',
       'Needs action',
       'Monthly target',
@@ -384,14 +380,16 @@ describe('admin dashboard', () => {
 
   // One key at a time: only the cards of that key, in rows without a hole.
   it.each([
-    [MONEY, ['GMV (incl. GST)', 'Mondapac net revenue', 'Average order (incl. GST)'], 1],
+    [MONEY, ['GMV (incl. GST)', 'Mondapac commission', 'Average order (incl. GST)'], 1],
     [ORDERS, ['Seller orders paid'], 3],
     ['catalog.product.view', [], 1],
     ['reporting.delivery-report.view', [], 1],
   ])('with %s alone shows its own cards', (key, headlines, tiles) => {
     show({ permissionKeys: [key], data: { workQueue: null, sellerCounts: null } });
     const shown = cards();
-    expect(shown.filter((name) => HEADLINES.includes(name))).toEqual(headlines);
+    expect(shown.filter((name) => [...HEADLINES, ...COMMISSION_HEADLINES].includes(name))).toEqual(
+      headlines,
+    );
     expect(shown).toContain('Analytics highlights');
     expect(shown).not.toContain('Monthly target');
     expect(shown).not.toContain('Needs action');

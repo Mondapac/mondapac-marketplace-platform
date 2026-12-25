@@ -119,7 +119,7 @@ export class StoreHoursSave extends UseCase<
     ) {
       return refused([{ path: 'expectedVersion', code: 'format' }]);
     }
-    const limits = this.deps.storeHoursLimits.limits(market);
+    const limits = await this.deps.storeHoursLimits.limits(context);
     const marketHours = await this.deps.marketHours.read(context);
     if (limits === null || marketHours === null) return err({ code: 'sellers.unavailable' });
     const now = clock.now();
