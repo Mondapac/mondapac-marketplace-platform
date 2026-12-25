@@ -99,7 +99,7 @@ describe('the Analytics > Marketing page', () => {
       const url = new URL(String(mocks.get.mock.calls[0]?.[0]), 'http://api');
       expect(url.pathname).toBe('/dashboard/admin/kpis');
       expect(url.searchParams.get('period')).toBe('month');
-      expect(url.searchParams.get('sections')).toBe('discount-cost');
+      expect(url.searchParams.get('sections')).toBe('discount-cost,new-buyers,running-discounts');
     },
   );
 
