@@ -891,7 +891,9 @@ card, the storefront's invite banner and the admin list's screens follow in the 
 - **The claim**: the storefront resolves a token anonymously to the store's address only
   (`GET customers/store-invitations/:token`). After sign-up and email verification the signed-in
   customer claims it (`POST customers/me/store-invitation`). New sign-ups only: signed up within
-  the Market's `customers.invitations.signUpWindowDays`, no order, no attribution yet. Then the
+  the Market's `customers.invitations.signUpWindowDays`, no order, no attribution yet.
+  Since marketing plan PR 3.2 the buyer's one source is claimed from `marketing` first (ADR-0065,
+  `ACCOUNT_SOURCE_REGISTRY`): a buyer a friend's code brought is not eligible either. Then the
   store is followed for the customer (best effort, after the commit) and
   `customers.seller-attribution-changed.v1` marks the customer `exclusive` in the seller's
   customers read model (new view `referred`, filter `exclusive`).

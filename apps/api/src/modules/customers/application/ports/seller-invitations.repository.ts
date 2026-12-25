@@ -107,6 +107,13 @@ export interface SellerAttributionRepository {
     windows: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
   ): Promise<readonly number[]>;
 
+  /** The active attributions after an account id, by account id. */
+  activeAfter(
+    market: MarketContext,
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly SellerAttribution[]>;
+
   /** The seller's attributions by status (every link of the seller). */
   countsOfSeller(
     market: MarketContext,

@@ -1,3 +1,4 @@
+import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
@@ -2136,6 +2137,14 @@ export class MemoryReferrals implements ReferralRepository {
       [...this.rows.values()].find((r) => r.refereeAccountId === refereeAccountId) ?? null,
     );
   }
+  listAfter(_market: MarketContext, after: Id<'Account'> | null, limit: number) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => after === null || r.refereeAccountId > after)
+        .sort((a, b) => (a.refereeAccountId < b.refereeAccountId ? -1 : 1))
+        .slice(0, limit),
+    );
+  }
   insert(_market: MarketContext, record: ReferralRecord) {
     if ([...this.rows.values()].some((r) => r.refereeAccountId === record.refereeAccountId)) {
       return Promise.resolve('duplicate' as const);
@@ -2232,6 +2241,7 @@ export function phase3Fakes() {
     exclusiveCustomers: new FakeExclusiveCustomers(),
     orderFacts,
     payoutAnchors,
+    accountSources: new MemoryAccountSources(),
     referralSignals: new FakeReferralSignals(),
     walletCredit: new FakeWalletCredit(),
     sellerCashbackLedger: new FakeSellerCashbackLedger(),
