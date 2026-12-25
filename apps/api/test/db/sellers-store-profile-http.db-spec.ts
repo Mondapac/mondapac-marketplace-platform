@@ -135,11 +135,11 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
     AU: {
       address: { line1: '1 George St', suburb: 'Brisbane', state: 'QLD', postcode: '4000' },
       // Distinct valid numbers whose last digit the register fake answers `active` for.
-      identifiers: validIdentifiers(abnScheme, 11, 14, ['3']),
+      identifiers: validIdentifiers(abnScheme, 11, 24, ['3']),
     },
     ZZ: {
       address: { street: '1 Main', district: 'Central', prefecture: 'ZB', postalCode: '1000001' },
-      identifiers: validIdentifiers(zzCorpNoScheme, 9, 14, ['3']),
+      identifiers: validIdentifiers(zzCorpNoScheme, 9, 24, ['3']),
     },
   }[code];
   let identifierNo = 0;
