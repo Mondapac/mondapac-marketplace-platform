@@ -1531,6 +1531,26 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       expect(theirs.ok && theirs.value.entries.map((e) => e.amount)).toEqual([300n]);
     });
 
+    it('never tells the order of a promo grant, which can be a friend they invited', async () => {
+      const friendsOrder = id<'Order'>(0x1f);
+      const given = await new GrantCredit(gate, deps).execute(system, {
+        customerAccountId: CUSTOMER,
+        source: 'promo',
+        amount: amount(500n),
+        reasonCode: 'referral',
+        orderId: friendsOrder,
+        idempotencyKey: key('grant'),
+      });
+      expect(given.ok).toBe(true);
+      await hold(200n);
+      const mine = await new ViewMyHistory(gate, deps).execute(customerCtx(), {});
+      expect(mine.ok && mine.value.entries.map((e) => [e.kind, e.orderId])).toEqual([
+        ['hold', ORDER_1],
+        ['grant-promo', null],
+      ]);
+      expect(wallet.journals.map((journal) => journal.orderId)).toContain(friendsOrder);
+    });
+
     it('refuses a bad page and any actor that is not a customer', async () => {
       expect(
         await new ViewMyHistory(gate, deps).execute(customerCtx(), { limit: 0 }),

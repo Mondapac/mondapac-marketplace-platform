@@ -282,14 +282,28 @@ describe('the page', () => {
     );
   });
 
-  it('never says there is no activity when the session ended meanwhile', async () => {
-    answers[PAGE] = { status: 401 };
-    await draw(<RewardsHistoryPage />);
-    const log = await part('Activity');
-    expect(within(log).getByRole('status').textContent).toBe(
-      'We can’t show your activity right now.',
-    );
+  it.each([
+    ['the activity page', PAGE, <RewardsHistoryPage key="p" />],
+    ['the savings of the activity page', SAVINGS, <RewardsHistoryPage key="s" />],
+    ['the Rewards page', NEWEST, <RewardsPage key="r" />],
+  ])('asks for the log-in when the session ended, on %s', async (_name, read, page) => {
+    answers[read] = { status: 401 };
+    await draw(page);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Log in or create account' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByText('No activity yet')).toBeNull();
+  });
+
+  it('asks for the log-in when the session ended before the next page', async () => {
+    answers[PAGE] = rows([row('a', 'credit-used', '-300')], 'next-1');
+    answers[`${PAGE}&cursor=next-1`] = { status: 401 };
+    await draw(<RewardsHistoryPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Log in or create account' }),
+    ).toBeTruthy();
   });
 
   it('keeps one part when the other fails', async () => {
