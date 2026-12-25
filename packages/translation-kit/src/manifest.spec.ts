@@ -1,5 +1,17 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fingerprintOf } from './fingerprint';
-import { areaOf, buildManifest, flattenMessages, isBuyerIdentityMailKey } from './manifest';
+import {
+  areaOf,
+  buildManifest,
+  flattenMessages,
+  flattenPanelMessages,
+  isBuyerIdentityMailKey,
+  PANEL_KEY_PREFIX,
+  PANELS,
+  panelMessages,
+  panelOfKey,
+} from './manifest';
 
 describe('fingerprintOf', () => {
   it('is the first 12 hex digits of the SHA-256 of the UTF-8 text', () => {
@@ -46,18 +58,22 @@ describe('buildManifest', () => {
       'identity.mail.x.seller.subject': 'T',
     },
     notifications: new Map([['notifications.order-ready.body', 'B']]),
+    panels: { admin: { store: { name: 'Store' } }, seller: { store: { steps: ['One', 'Two'] } } },
     release: 100,
   };
 
-  it('lists site, buyer identity mail and notification keys, sorted, with fingerprints', () => {
+  it('lists site, buyer identity mail, notification and panel keys, sorted, with fingerprints', () => {
     const manifest = buildManifest(sources);
     expect(manifest.keys.map((k) => [k.key, k.kind])).toEqual([
       ['a', 'site'],
+      ['admin-panel.store.name', 'admin'],
       ['identity.mail.x.customer.subject', 'email'],
       ['notifications.order-ready.body', 'email'],
+      ['seller-panel.store.steps.0', 'seller'],
+      ['seller-panel.store.steps.1', 'seller'],
       ['store.name', 'site'],
     ]);
-    expect(manifest.keys[3]?.fingerprint).toBe('5691a2fd954d');
+    expect(manifest.keys[6]?.fingerprint).toBe('5691a2fd954d');
     expect(manifest.release).toBe(100);
   });
 
@@ -73,6 +89,152 @@ describe('buildManifest', () => {
       buildManifest({ ...sources, site: { 'identity.mail.x.customer.subject': 'x' } }),
     ).toThrow('twice');
   });
+
+  it('refuses a site or mail key that starts like a key of a panel', () => {
+    for (const panel of PANELS) {
+      const key = `${PANEL_KEY_PREFIX[panel]}x`;
+      expect(() => buildManifest({ ...sources, site: { [key]: 'x' } })).toThrow(
+        'starts like a key of a panel',
+      );
+      expect(() => buildManifest({ ...sources, notifications: new Map([[key, 'x']]) })).toThrow(
+        'starts like a key of a panel',
+      );
+    }
+  });
+
+  it('still refuses a list in the site messages', () => {
+    expect(() => buildManifest({ ...sources, site: { steps: ['x'] } })).toThrow('not a text');
+  });
+});
+
+describe('the texts of a panel', () => {
+  const english = {
+    title: 'Title',
+    empty: [],
+    group: {},
+    days: { '0': 'Sunday', '1': 'Monday' },
+    steps: ['One', 'Two'],
+    help: [
+      { title: 'A', good: ['a1', 'a2'] },
+      { title: 'B', good: [] },
+    ],
+  };
+  const all = (mark: string): Map<string, string> =>
+    new Map(
+      [...flattenPanelMessages(english)].map(([key, text]) => [`seller-panel.${key}`, mark + text]),
+    );
+
+  it('names the items of a list by their place', () => {
+    expect([...flattenPanelMessages(english).keys()]).toEqual([
+      'title',
+      'days.0',
+      'days.1',
+      'steps.0',
+      'steps.1',
+      'help.0.title',
+      'help.0.good.0',
+      'help.0.good.1',
+      'help.1.title',
+    ]);
+  });
+
+  it('refuses a leaf that is no text, and a name with a dot', () => {
+    expect(() => flattenPanelMessages({ a: [1] })).toThrow('a.0 is not a text');
+    expect(() => flattenPanelMessages({ a: null })).toThrow('a is not a text');
+    expect(() => flattenPanelMessages({ 'a.b': 'x' })).toThrow('has a dot');
+  });
+
+  it('puts the translations into the shape of the English', () => {
+    expect(panelMessages('seller', english, all('x'))).toEqual({
+      title: 'xTitle',
+      empty: [],
+      group: {},
+      days: { '0': 'xSunday', '1': 'xMonday' },
+      steps: ['xOne', 'xTwo'],
+      help: [
+        { title: 'xA', good: ['xa1', 'xa2'] },
+        { title: 'xB', good: [] },
+      ],
+    });
+  });
+
+  it('keeps a text without a translation English, and only that text', () => {
+    const texts = all('x');
+    texts.delete('seller-panel.title');
+    texts.delete('seller-panel.days.1');
+    expect(panelMessages('seller', english, texts)).toMatchObject({
+      title: 'Title',
+      days: { '0': 'xSunday', '1': 'Monday' },
+      steps: ['xOne', 'xTwo'],
+    });
+  });
+
+  it.each(['help.0.good.1', 'help.1.title'])(
+    'keeps the whole list English when %s has no translation',
+    (missing) => {
+      const texts = all('x');
+      texts.delete(`seller-panel.${missing}`);
+      const out = panelMessages('seller', english, texts) as typeof english;
+      expect(out.help).toEqual(english.help);
+      expect(out.steps).toEqual(['xOne', 'xTwo']);
+    },
+  );
+
+  it('keeps a list English when the translations hold an item the English does not', () => {
+    const texts = all('x').set('seller-panel.steps.2', 'xThree');
+    const out = panelMessages('seller', english, texts) as typeof english;
+    expect(out.steps).toEqual(english.steps);
+    expect(out.help[0]?.title).toBe('xA');
+  });
+
+  it('never takes a text of the other panel or of the site', () => {
+    const texts = new Map([
+      ['title', 'site'],
+      ['admin-panel.title', 'admin'],
+      ['admin-panel.steps.0', 'admin'],
+      ['admin-panel.steps.1', 'admin'],
+    ]);
+    expect(panelMessages('seller', english, texts)).toEqual(english);
+  });
+
+  describe.each(PANELS)('of the real %s file', (panel) => {
+    const file = path.resolve(__dirname, `../../../apps/${panel}/messages/en.json`);
+    const real = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+    const texts = new Map(
+      [...flattenPanelMessages(real)].map(([key, text]) => [PANEL_KEY_PREFIX[panel] + key, text]),
+    );
+
+    it('comes back unchanged from its flat form, the order of the names too', () => {
+      expect(JSON.stringify(panelMessages(panel, real, texts))).toBe(JSON.stringify(real));
+    });
+
+    it('takes every text from the translations, and stays English without them', () => {
+      const marked = new Map([...texts].map(([key, text]) => [key, `~${text}`]));
+      const back = flattenPanelMessages(panelMessages(panel, real, marked));
+      expect(back.size).toBe(texts.size);
+      expect([...back.values()].every((text) => text.startsWith('~'))).toBe(true);
+      expect(panelMessages(panel, real, new Map())).toEqual(real);
+    });
+
+    it('has a key and an area the store accepts for every text', () => {
+      const site = JSON.parse(
+        readFileSync(path.resolve(__dirname, '../../../apps/web/messages/en.json'), 'utf8'),
+      ) as unknown;
+      const manifest = buildManifest({
+        site,
+        identityMail: {},
+        notifications: new Map(),
+        panels: { admin: {}, seller: {}, [panel]: real },
+        release: 1,
+      });
+      const keys = manifest.keys.filter((entry) => entry.kind === panel);
+      expect(keys).toHaveLength(texts.size);
+      for (const { key } of keys) {
+        expect(panelOfKey(key)).toBe(panel);
+        expect(areaOf(key)).toMatch(/^[A-Za-z][A-Za-z0-9-]{0,63}$/u);
+      }
+    });
+  });
 });
 
 describe('areaOf', () => {
@@ -81,5 +243,12 @@ describe('areaOf', () => {
     expect(areaOf('identity.mail.common.footer')).toBe('emails');
     expect(areaOf('notifications.order-ready.body')).toBe('emails');
     expect(areaOf('plain')).toBe('plain');
+  });
+  it('takes the segment after the prefix of a panel key, and tells the site area seller apart', () => {
+    expect(areaOf('admin-panel.sellers.list.title')).toBe('sellers');
+    expect(areaOf('seller-panel.catalog.title')).toBe('catalog');
+    expect(areaOf('seller-panel.notifications.x')).toBe('notifications');
+    expect(areaOf('seller.badge')).toBe('seller');
+    expect(panelOfKey('seller.badge')).toBeNull();
   });
 });

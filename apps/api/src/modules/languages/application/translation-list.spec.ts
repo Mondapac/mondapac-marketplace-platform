@@ -40,8 +40,12 @@ const id = <T extends string>(n: number): Id<T> => {
 const ADMIN = id<'Account'>(0xad);
 const OTHER = id<'Account'>(0xae);
 
-const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
-  buildManifest({ site, identityMail: {}, notifications: new Map(), release });
+const NO_PANELS = { admin: {}, seller: {} };
+const manifestOf = (
+  release: number,
+  site: Record<string, unknown>,
+  panels: { readonly admin: unknown; readonly seller: unknown } = NO_PANELS,
+): Manifest => buildManifest({ site, identityMail: {}, notifications: new Map(), panels, release });
 
 const SITE = {
   header: { cart: 'Cart', search: 'Search' },
@@ -73,6 +77,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
 
   let store: InMemoryTranslations;
   let deps: TranslationListDependencies;
+  let manifest: Manifest;
   const ok = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.value;
@@ -93,6 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
 
   beforeEach(async () => {
     const clock = new FixedClock(T0);
+    manifest = manifestOf(100, SITE);
     store = new InMemoryTranslations();
     const languages = new InMemoryMarketLanguages();
     languages.rows.set(market.marketId, [
@@ -111,7 +117,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
       translations: store,
       languages,
       defaults: new ConfigMarketDefaultLanguage(markets),
-      manifest: { current: () => manifestOf(100, SITE) },
+      manifest: { current: () => manifest },
       audit: { record: () => Promise.resolve() },
       ids: new SequenceIdGenerator(clock),
       clock,
@@ -153,6 +159,65 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
     expect(failure(await list({ kind: 'sms' }))).toMatchObject({
       code: 'validation.failed',
       fields: [{ path: 'kind', code: 'value' }],
+    });
+  });
+
+  describe('the texts of the panels', () => {
+    beforeEach(async () => {
+      manifest = manifestOf(101, SITE, {
+        admin: { header: { search: 'Search' }, payouts: { approve: { title: 'Pay the seller' } } },
+        seller: { header: { search: 'Search' }, shop: { steps: ['Open', 'Close'] } },
+      });
+      ok(await new SyncTranslationKeys(gate, deps).execute(testCallContext(market, 'system'), {}));
+    });
+
+    it('are rows of their own, found by Where and by the area behind the prefix', async () => {
+      const admin = ok(await list({ view: 'all', kind: 'admin' }));
+      expect(admin.items.map((row) => [row.id, row.kind, row.areas])).toEqual([
+        ['admin-panel.header.search', 'admin', ['header']],
+        ['admin-panel.payouts.approve.title', 'admin', ['payouts']],
+      ]);
+      expect(ok(await list({ view: 'all', kind: 'seller' })).items.map((row) => row.id)).toEqual([
+        'seller-panel.header.search',
+        'seller-panel.shop.steps.0',
+        'seller-panel.shop.steps.1',
+      ]);
+      expect(ok(await list({ view: 'all', kind: 'site' })).total).toBe(5);
+      // One area for the site and the panels: Where tells them apart.
+      expect(ok(await list({ view: 'all', area: 'header' })).total).toBe(4);
+      expect(ok(await list({ view: 'all' })).areas).toEqual([
+        'checkout',
+        'header',
+        'home',
+        'payouts',
+        'product',
+        'shop',
+      ]);
+    });
+
+    it('do not count in the percent done of a language', async () => {
+      const percent = async () =>
+        ok(await new ListTranslatableLanguages(gate, deps).execute(admin(), {}))[0]?.percent;
+      ok(await save('header.cart', 'سبد'));
+      expect(await percent()).toBe(14);
+      ok(await save('admin-panel.header.search', 'جستجو'));
+      expect(await percent()).toBe(14);
+    });
+
+    it('carry a warning when the translation makes a claim that the English does not', async () => {
+      const saved = ok(await save('admin-panel.header.search', 'جستجوی حلال'));
+      expect(saved.row).toMatchObject({ status: 'reviewed', sensitive: false, newClaim: true });
+      ok(await save('admin-panel.payouts.approve.title', 'پرداخت حلال'));
+      ok(await save('seller-panel.header.search', 'جستجو'));
+      const rows = ok(await list({ view: 'all' }, admin(OTHER))).items;
+      expect(rows.filter((row) => row.newClaim).map((row) => [row.id, row.status])).toEqual([
+        ['admin-panel.header.search', 'reviewed'],
+        ['admin-panel.payouts.approve.title', 'needs-approval'],
+      ]);
+      expect(failure(await save('header.search', 'جستجوی حلال'))).toMatchObject({
+        code: 'translations.rejected',
+        problems: [{ code: 'claim.new-claim' }],
+      });
     });
   });
 

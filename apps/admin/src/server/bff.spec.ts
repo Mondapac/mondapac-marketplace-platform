@@ -4999,6 +4999,20 @@ describe('relay of the wallet and step-up routes', () => {
     expect(counts.upstream.mock.calls[0]?.[0]).toBe(
       'http://api.test/languages/admin/translation-list/counts?language=fa&area=home&kind=email',
     );
+    // The panels are places too, and some of their areas have capitals.
+    for (const path of ['', '/counts', '/export']) {
+      for (const kind of ['admin', 'seller']) {
+        const query = `language=fa&area=serviceAreas&kind=${kind}`;
+        const passed = await run(
+          'GET',
+          `languages/admin/translation-list${path}?${query}`,
+          readHeaders,
+        );
+        expect(passed.upstream.mock.calls[0]?.[0]).toBe(
+          `http://api.test/languages/admin/translation-list${path}?${query}`,
+        );
+      }
+    }
     expect(
       (await run('GET', 'languages/admin/translation-list/languages', readHeaders)).response.status,
     ).toBe(200);
