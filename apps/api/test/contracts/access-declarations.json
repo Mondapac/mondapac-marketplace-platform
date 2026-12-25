@@ -1239,6 +1239,7 @@
   { "name": "promotions.check-was-price", "rule": "anonymous" },
   { "name": "promotions.claw-back-on-refund", "rule": "system" },
   { "name": "promotions.confirm-redemptions", "rule": "system" },
+  { "name": "promotions.decide-due-referrals", "rule": "system" },
   { "name": "promotions.describe-offer", "rule": "anonymous" },
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
   { "name": "promotions.discount-uses-of-orders", "rule": "system" },

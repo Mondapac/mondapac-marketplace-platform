@@ -1027,6 +1027,26 @@ says whether new invites are taken.
   ended, paused or ran out) is held for a person instead of refused.
 - In test mode the credits are only noted and no coupon is made.
 
+**The return period.** A real reward is not given at the delivery. The referral becomes `WAITING` with the seller
+order and `due_at`, the release of that order's payout (commission-payouts' anchor, as for cashback), and the job
+`promotions.decide-due-referrals` (every 15 minutes, 25 a run) then reads the order, its payout, the source and
+the comparisons as they are, and pays, holds or refuses.
+
+- Goods kept below the first order of the terms: the referral is `PENDING` again without its order, so the
+  friend's next order can still count, or `EXPIRED` once the window has ended. A lost dispute refuses it
+  (`ORDER_RETURNED`). An order delivered within the window counts, also when its return period ends after it.
+- A payout on hold, or a program that may pay nothing now (the tax ruling), is looked at again after 6 hours; a fact
+  that cannot be read after an hour. While promotions are off nobody is decided and all wait.
+- A `WAITING` friend takes one of the referrer's places for new friends (`apply`), not for the cap itself. Both
+  buyers see it as they see `PENDING` and `HELD`. The admin list has the tab "In return period".
+- A test does not wait: it only notes the credits, at the delivery. A held referral whose order can still be
+  returned cannot be released (`ORDER_ON_HOLD`).
+- Known limit: another order of the friend that is delivered while the first one waits is not looked at again when
+  the first is returned (FE-20261225-referral-second-order-during-wait).
+- Migration `20261225178056_promotions_referral_waiting`; its `down` puts waiting referrals back to `PENDING`, or
+  `EXPIRED` past their window. Deploy the API and the worker together, then the panel; the older worker leaves a
+  waiting referral alone.
+
 **The review** (`GET promotions/admin/referrals`, a super list; saved filters `admin.promotions.referrals`).
 An admin compares again, releases or refuses. The facts a decision needs are answered to the system only, so
 a release is a request on the row and the event `promotions.referral-check-requested.v1`; the worker
@@ -1060,8 +1080,7 @@ promotion that carries the program links here and has no Pause or Change budget.
 older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
 PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
 
-**Before a real program goes live**: FE-20261225-referral-reward-after-refund-window and
-FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
+**Before a real program goes live**: FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
 (`testMode` of `GET promotions/referral/me`) to buyers.
 
 ## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)

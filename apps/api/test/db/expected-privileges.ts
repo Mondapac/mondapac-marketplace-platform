@@ -1205,6 +1205,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cost_minor',
         'decided_at',
         'decided_by_account_id',
+        'due_at',
         'held_at',
         'hold_reasons',
         'qualifying_order_id',

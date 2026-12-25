@@ -97,7 +97,9 @@ import type {
 import { ApplyReferralCode } from './application/use-cases/apply-referral-code.use-case';
 import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery.use-case';
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
+import { DecideDueReferrals } from './application/use-cases/decide-due-referrals.use-case';
 import { GrantDueCredits } from './application/use-cases/grant-due-credits.use-case';
+import { decideDueReferralsJob } from './presentation/jobs/decide-due-referrals.job';
 import { grantDueCreditsJob } from './presentation/jobs/grant-due-credits.job';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
@@ -707,6 +709,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ReleaseReferral,
       RefuseReferral,
       CheckHeldReferral,
+      DecideDueReferrals,
       GrantDueCredits,
       ClawBackOnRefund,
       CountGroupSegmentUses,
@@ -715,6 +718,10 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     // Customers phase 4c: the cashback that waited for its seller order's payout release.
     registerJobsFrom('promotions', [GrantDueCredits], (grantDue: GrantDueCredits) => [
       grantDueCreditsJob(grantDue),
+    ]),
+    // The friend referrals whose order can no longer be returned.
+    registerJobsFrom('promotions', [DecideDueReferrals], (decideDue: DecideDueReferrals) => [
+      decideDueReferralsJob(decideDue),
     ]),
     {
       provide: PROMOTIONS_FACADE,

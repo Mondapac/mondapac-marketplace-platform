@@ -622,7 +622,7 @@ describe('/account/invite', () => {
     answers[INVITE] = late;
     await account(<InvitePage />);
     const got = await region('You joined with a friend’s invite');
-    expect(got.textContent).toContain('We check every invite before a reward');
+    expect(got.textContent).toContain('We check every invite first');
     expect(got.textContent).not.toMatch(/Place a first order|delivered by/);
     expect(within(got).queryByRole('link')).toBeNull();
   });

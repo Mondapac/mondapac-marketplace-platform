@@ -106,6 +106,7 @@ export function ProgramBadges({ enabled, testMode }: Pick<TermsDraft, 'enabled' 
 
 const TONE: Readonly<Record<ReferralStatus, BadgeTone>> = {
   PENDING: 'info',
+  WAITING: 'info',
   HELD: 'attention',
   QUALIFIED: 'success',
   REJECTED: 'critical',
