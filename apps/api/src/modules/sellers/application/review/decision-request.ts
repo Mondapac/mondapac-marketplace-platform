@@ -416,9 +416,11 @@ async function beginDecision(
   if (checklist === null || !sameAssignment(checklist.assignment, assignment)) {
     return err({ code: 'review.checklist-changed' });
   }
-  if (apply !== null) {
+  // Named by the reviewer as the seller's request: it must still be, also when a refused attempt has
+  // assigned it already.
+  if (checklist.requested !== null) {
     const asked = await deps.activityRequests.find(market, sellerId);
-    if (asked === null || !sameAssignment(asked, apply)) {
+    if (asked === null || !sameAssignment(asked, checklist.requested)) {
       return err({ code: 'review.checklist-changed' });
     }
   }
@@ -494,6 +496,8 @@ interface ChecklistBasis {
   readonly assignment: StoredActivityAssignment;
   /** The set the seller asked for, which the approval assigns; null when the seller carries one. */
   readonly apply: ActivityAssignment | null;
+  /** The set the reviewer named as the seller's request; null when none was named. */
+  readonly requested: ActivityAssignment | null;
   readonly itemIds: readonly Id<'ActivityChecklistItem'>[];
 }
 
@@ -531,7 +535,7 @@ async function checklistBasis(
   }
   const apply = assigned ? null : requested;
   const activityIds = allActivityIds(apply ?? assignment);
-  if (activityIds.length === 0) return ok({ assignment, apply: null, itemIds: [] });
+  if (activityIds.length === 0) return ok({ assignment, apply: null, requested, itemIds: [] });
   const lists = await deps.activityChecklists.checklistsOf(context, activityIds);
   if (!lists.ok) return err({ code: 'access.unavailable' });
   if (apply !== null && !activityIds.every((id) => lists.value.get(id)?.active === true)) {
@@ -542,7 +546,7 @@ async function checklistBasis(
   );
   const judged = checklistGuard(required, given);
   if (!judged.ok) return judged;
-  return ok({ assignment, apply, itemIds: required });
+  return ok({ assignment, apply, requested, itemIds: required });
 }
 
 function refusalOf(code: string, rule: string | undefined): ReviewDecisionFailure {

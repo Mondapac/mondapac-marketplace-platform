@@ -472,6 +472,18 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         expect(audit.rows).toHaveLength(1);
       });
 
+      it('refuses that retry when the seller asks for another set by then', async () => {
+        const body = { requestedActivities: wanted, checklistItemIds: [ITEM] };
+        decider.script.push('seller-access.owner-unverified');
+        expect((await approveWith(body)).ok).toBe(false);
+        asked.set(sellerId, { mainActivityId: MAIN, extraActivityIds: [] });
+        expect(await approveWith(body)).toEqual({
+          ok: false,
+          error: { code: 'review.checklist-changed' },
+        });
+        expect(decider.calls).toHaveLength(1);
+      });
+
       it('assigns no activity that is not active any more', async () => {
         checklists.lists.set(EXTRA, list(false));
         expect(
