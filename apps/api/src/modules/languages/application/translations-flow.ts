@@ -159,6 +159,7 @@ export async function writeText(
     return err({ code: 'translations.conflict' });
   }
   const judged = judgeSave({
+    language: target.language,
     key: key.key,
     english: key.english,
     text: request.text,
@@ -306,6 +307,7 @@ export async function approveTranslation(
     if (existing.authorAccountId === adminId) return err({ code: 'translations.own-text' });
     // The checks run again: the claim lists or the English rules may have moved since the save.
     const judged = judgeSave({
+      language: target.language,
       key: key.key,
       english: key.english,
       text: existing.text,

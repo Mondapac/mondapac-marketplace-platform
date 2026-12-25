@@ -185,7 +185,9 @@ export function RewardsPage() {
             <NextStepCard step={step} />
           ) : firstOrder !== null || isNew ? (
             <WelcomeCard firstOrder={firstOrder} />
-          ) : invites !== null && invites.rewarded < invites.maxRewarded ? (
+          ) : invites !== null &&
+            invites.code !== null &&
+            invites.rewarded < invites.maxRewarded ? (
             <InviteStepCard invites={invites} />
           ) : null}
         </div>

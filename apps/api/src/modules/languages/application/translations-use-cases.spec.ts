@@ -438,6 +438,19 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(await store.find(market, 'fa', 'header.search')).toBeNull();
     });
 
+    it('knows the ordinary words of the language, and its claims', async () => {
+      addLanguage('ms');
+      const saveMalay = (text: string) =>
+        save({ language: 'ms', key: 'header.search', text, expectedVersion: 0 });
+      expect(failure(await saveMalay('Produk disahkan'))).toMatchObject({
+        problems: [{ code: 'claim.new-claim' }],
+      });
+      expect(ok(await saveMalay('Pesanan disahkan')).row).toMatchObject({
+        status: 'reviewed',
+        sensitive: false,
+      });
+    });
+
     it('refuses what the ICU checks refuse, naming the problem and never the text', async () => {
       const refused = failure(
         await save({ language: 'fa', key: 'footer.copyright', text: 'حق نشر', expectedVersion: 0 }),

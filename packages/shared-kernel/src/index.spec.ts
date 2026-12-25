@@ -61,6 +61,7 @@ describe('the public surface of the kernel', () => {
       'foldForBlockedTerms',
       'foldForClaims',
       'hasClaimWord',
+      'hasClaimWordIn',
       'hasLookAlikeScripts',
       'holdsBlockedTerm',
       'intlLocale',

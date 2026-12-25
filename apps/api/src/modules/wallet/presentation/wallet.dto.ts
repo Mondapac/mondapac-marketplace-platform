@@ -46,7 +46,14 @@ class HistoryEntryBody {
   @ApiProperty({ description: 'Minor units, signed: credit positive, spend negative.' })
   amount!: string;
   @ApiProperty() reasonCode!: string;
-  @ApiProperty({ format: 'uuid', nullable: true, type: String }) orderId!: string | null;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'One of your own orders. Null for credit given or taken back: it can be for the order of a friend you invited.',
+  })
+  orderId!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 

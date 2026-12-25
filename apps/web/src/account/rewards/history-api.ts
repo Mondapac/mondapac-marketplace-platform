@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../shell/store-context.tsx';
 import type { Money } from '../../storefront/types.ts';
 import { call, isRecord, type ApiResult } from '../customer-api.ts';
+import { useSignedOut } from './use-signed-out.ts';
 
 // What the buyer saved and their history of rewards (marketing plan PR 3.9): `GET orders/savings` and
 // `GET promotions/rewards/history` through the same-origin relay. Every number, the sum of the savings
@@ -118,7 +119,6 @@ export type ReadState<T> =
   | { readonly kind: 'off' }
   | { readonly kind: 'failed' };
 
-/** A session that ended meanwhile is a failure too: its buyer may well have a history. */
 const stateOf = <T>(result: ApiResult<T>): ReadState<T> =>
   result.kind === 'ok' ? { kind: 'ok', value: result.value } : { kind: 'failed' };
 
@@ -127,7 +127,11 @@ export function useSavings() {
   const { live, customer } = useStore();
   const signedIn = live && customer !== null;
   const [state, setState] = useState<ReadState<Savings>>({ kind: signedIn ? 'loading' : 'off' });
-  const reload = useCallback(async () => setState(stateOf(await readSavings())), []);
+  const isSignedOut = useSignedOut();
+  const reload = useCallback(async () => {
+    const result = await readSavings();
+    if (!isSignedOut(result)) setState(stateOf(result));
+  }, [isSignedOut]);
   useEffect(() => {
     setState({ kind: signedIn ? 'loading' : 'off' });
     if (signedIn) void reload();
@@ -142,10 +146,11 @@ export function useRewardHistory(limit: number) {
   const [state, setState] = useState<ReadState<HistoryPage>>({
     kind: signedIn ? 'loading' : 'off',
   });
-  const reload = useCallback(
-    async () => setState(stateOf(await readHistory(limit, null))),
-    [limit],
-  );
+  const isSignedOut = useSignedOut();
+  const reload = useCallback(async () => {
+    const result = await readHistory(limit, null);
+    if (!isSignedOut(result)) setState(stateOf(result));
+  }, [limit, isSignedOut]);
   useEffect(() => {
     setState({ kind: signedIn ? 'loading' : 'off' });
     if (signedIn) void reload();
@@ -157,7 +162,7 @@ export function useRewardHistory(limit: number) {
     isReading.current = true;
     const next = await readHistory(limit, cursor);
     isReading.current = false;
-    if (next.kind !== 'ok') return false;
+    if (isSignedOut(next) || next.kind !== 'ok') return false;
     setState((before) =>
       before.kind === 'ok' && before.value.nextCursor === cursor
         ? {
@@ -167,6 +172,6 @@ export function useRewardHistory(limit: number) {
         : before,
     );
     return true;
-  }, [cursor, limit]);
+  }, [cursor, limit, isSignedOut]);
   return { state, reload, more };
 }
