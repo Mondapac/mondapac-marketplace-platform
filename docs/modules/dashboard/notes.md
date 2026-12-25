@@ -277,8 +277,8 @@ state show only the figures the session's keys allow.
 themselves) and the same 1.5 s limit and `error` state per number:
 
 - `ordersByStatus` (key `ordering.order.view`): reporting's `marketplaceOrderStatus`.
-- `finance.kpis.net`: net revenue and take rate of the period and the period before it, inside the
-  finance section (key `commission-payouts.settlement.view`).
+- Net revenue and take rate were here as `finance.kpis.net`; now their own section, see "Net revenue
+  and commission".
 - `health` (the supply and health card), each number asked only under its owner's key and checked
   again by its owner: `listings` (search `liveListings`, `catalog.product.view`),
   `certificatesExpiring` (certification `expiringCertificates`,
@@ -418,8 +418,8 @@ the period's GMV. `not-enough-data` below five
 discounted orders. The money base of the change is 10,000 minor units in every currency (100.00 AUD,
 10,000 JPY); scaling it per currency is deferred with the other KPIs
 (FE-20261125-dashboards-money-base-per-currency). The card's "?"
-must say the amounts include GST, while the finance section's net revenue subtracts the
-platform-funded part without GST. Top promotions by cost and the seller's own discount cost are
+must say the amounts include GST, while net revenue subtracts the
+platform-funded part without GST, on goods only. Top promotions by cost and the seller's own discount cost are
 deferred (FE-20261125-dashboards-top-promotions-by-cost, FE-20261125-dashboards-seller-discount-cost).
 The card is built in the phase 2 cards PR.
 
@@ -568,14 +568,15 @@ under speed mode (FE-20261125-dashboards-phase2-cards-figma-backport). Screensho
 ## KPI sections by name (analytics section, PR 1a)
 
 `GET dashboard/admin/kpis?sections=finance,dispute-rate` reads only the named sections; the other
-fields of the answer are null. Without `sections` nothing changes: every section but the highlights
-(next heading). The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
+fields of the answer are null. Without `sections` nothing changes: every section but `net-revenue`,
+`commission` and the highlights (next headings). The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
 (`application/admin-kpi-sections.ts`); the panel's copy of the names is `KpiSectionName`
 (`apps/admin/src/dashboard/kpi-types.ts`), passed to `startAdminKpis`.
 
 - Names: `operations`, `finance`, `orders-by-status`, `orders-by-state`, `market-target`,
-  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `new-buyers`, `running-discounts`, `delivery-costs`, `abandoned-carts`,
-  `reviews`, `top-sellers`, `top-categories`, and the numbers of `health` one by one:
+  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `new-buyers`, `running-discounts`,
+  `delivery-costs`, `abandoned-carts`, `net-revenue`, `commission`, `reviews`, `top-sellers`,
+  `top-categories`, and the numbers of `health` one by one:
   `uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`,
   `payouts-on-hold`, `dispute-rate`.
 - An unknown (`enum`), repeated (`duplicate`) or empty (`required`) name, or the parameter given
@@ -587,6 +588,37 @@ fields of the answer are null. Without `sections` nothing changes: every section
 - A new section (the marketing plan's cards) adds its name and keys to the table, and to the panel's
   union: `admin-kpi-sections.spec.ts` compares the two.
 - A page passes `startAdminKpis` only the names of cards its viewer may see.
+
+## Net revenue and commission (net revenue, PR 3.1 and 3.2)
+
+Two sections read **only when named**; rules, keys and reasons are in `docs/modules/reporting/notes.md`,
+"Net revenue: the figure".
+
+- `sections=net-revenue` fills `netRevenue` for a viewer with all three keys. Without one it is null and
+  unread: ask for `commission` then, which needs only the money key. Never ask for both.
+- `netRevenue.kpis`: `readiness` (the reason code), `current` and `previous`, `deltas` (`total`,
+  `takeRateBp`) and `estimatedDeliveries`. A range is `complete` (`total`, `parts`,
+  `creditsWithoutOrder`, `takeRateBp`) or `withheld` (`reason`, `missing`); `coverage` (`orders`,
+  `counted`, `leftOut` by reason) is there in both.
+- `parts`: `commission`, `deliveryResult`, `platformDiscounts`, `cashbackAndCredits`,
+  `platformRefunds`, `fees`, `lostDisputes`. The last five are costs sent as positive amounts: the
+  panel puts the minus, and never adds up.
+- `commission.kpis`: `current` and `previous` (`amount` or `reason`, `orders`, `known`) and `change`.
+
+In the panel (PR 3.2): `src/dashboard/net-revenue.tsx`, on the dashboard and on Analytics > Finance.
+
+- `netRevenueSections(allowed)` names the one section to ask: `net-revenue` with the three keys,
+  `commission` with the money key alone. The second viewer sees the card "Mondapac commission", and no
+  Take rate card, no breakdown and no word about a missing part.
+- A withheld range shows no amount and says why. `too-few-orders` reads "Too early to tell" when most of
+  the orders left out still wait for a cost or a dispute, and "Not enough to tell" when most of them
+  have a cost that will never be known.
+- The breakdown shows the API's total, never a sum of its rows. `platformDiscounts` and
+  `cashbackAndCredits` have no row at zero (offers a Market may have switched off); the other parts
+  show $0.00. Under the table stands how many orders are left out and why.
+- **Deploy order**: the API of PR 3.1 (2324), then the panel, then the API of PR 3.2; or all at once. A
+  panel older than PR 3.2 fails on an answer without `finance.kpis.net`, and the new panel gets a 400
+  for its section names from an API older than PR 3.1. A rollback goes the other way round.
 
 ## Analytics highlights: the light reads (analytics section, PR 1b)
 
@@ -664,17 +696,13 @@ are described below the list.
 
 ### Finance and Marketing pages (analytics section, PR 5)
 
-- Finance (`finance.tsx`) asks for `finance`, `payouts-on-hold` and `dispute-rate`. Cards: the
-  dashboard's own `NetCard`, then Take rate, Payouts on hold, Dispute rate and the Net revenue
-  breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
+- Finance (`finance.tsx`) asks for `net-revenue` or `commission`, `payouts-on-hold` and
+  `dispute-rate`. Cards: the dashboard's own `NetCard` (net revenue or commission), then Take rate,
+  Payouts on hold, Dispute rate and the Net revenue breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
   the marketing plan adds its cards, each with its own section name in `MARKETING_SECTIONS`.
-- Net revenue is `partial` today (only the commission has a source, `netRevenueOf` in reporting). The
-  breakdown lists the five parts by name: one without an amount says "Not recorded yet", and the
-  last row says "Not complete". The panel never adds the parts up: the total is the API's
-  `total.amount`, shown only when `total.status` is `complete`. The API sends every part as a
-  positive amount; the table puts the minus on discounts, cashback and fleet fees (`PARTS`).
-- Take rate names the parts it comes from while it is `partial` ("From commission only"). Its change
-  is in points and has no good or bad colour.
+- Net revenue, its states and the breakdown: "Net revenue and commission" above.
+- Take rate is the share of GMV without GST of the counted orders. Its change is in points and has no
+  good or bad colour. While net revenue has no amount it has none either.
 - Payouts on hold is a count right now, so it says "Now". `KpiAllowed.disputes` (the dispute and the
   order key) opens the dispute rate. Finance draws no card, and no placeholder while loading, for a
   figure whose key is missing.

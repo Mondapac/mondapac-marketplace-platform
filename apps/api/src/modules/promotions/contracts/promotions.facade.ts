@@ -1,8 +1,10 @@
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CalculationOutput } from '../domain/calculation/types';
+import type { GiftState } from '../domain/calculation/gift-offers';
 import type { DiscountSummary } from '../domain/redemption';
 
+export type { GiftState } from '../domain/calculation/gift-offers';
 export type { DiscountSummary } from '../domain/redemption';
 
 /** What a public page may point at: the Market's first-order discount, or one promotion by id. */
@@ -87,6 +89,69 @@ export interface StoreOffer {
   readonly productIds: readonly Id<'Product'>[];
   /** Whether it needs every one of those products (a bundle), or any one of them. */
   readonly needsEveryProduct: boolean;
+  /**
+   * What a buyer may be told of it on the site (marketing plan PR 2.6), or null: only a seller's own
+   * discount paid by the seller, and not one that is already the price of the product
+   * ({@link PromotionsFacade.salePrices}).
+   */
+  readonly terms: StoreOfferTerms | null;
+}
+
+/** What an automatic discount gives: a share off, or an amount. */
+export type StoreOfferReward =
+  | { readonly kind: 'percent'; readonly bps: number }
+  | { readonly kind: 'fixed'; readonly amount: Money };
+
+/**
+ * The public words of a store's own discount: what it gives and what it asks for. Never its id, its
+ * name, its budget, its number of uses or who pays for it.
+ */
+export interface StoreOfferTerms {
+  /**
+   * `sale`: off each product. `cart`: off the goods of the store. `buy-get`: off the cheapest
+   * `getQty` after `buyQty`. `multi-buy`: `groupQty` products for `reward`. `bundle`: off the set.
+   */
+  readonly kind: 'sale' | 'cart' | 'buy-get' | 'multi-buy' | 'bundle';
+  /** For `multi-buy` the fixed price of a group; for the rest what is taken off. */
+  readonly reward: StoreOfferReward;
+  /** The most it takes off one order; null for no such limit. */
+  readonly cap: Money | null;
+  /** The goods amount it starts at; null for none. */
+  readonly minSpend: Money | null;
+  readonly buyQty: number | null;
+  readonly getQty: number | null;
+  readonly groupQty: number | null;
+  /** What one set of a bundle holds, each product with its quantity; empty for the other kinds. */
+  readonly setItems: readonly { readonly productId: Id<'Product'>; readonly quantity: number }[];
+  /**
+   * The largest share of an item's price it can take off: of a fixed `reward`, and of a percent above
+   * it, which a "buy X get Y" gives only over units of one item. Null for no such limit.
+   */
+  readonly maxShareBps: number | null;
+  /** Whether only a number of units is sold at it (a flash sale). */
+  readonly limitedUnits: boolean;
+  /** The most times one customer can use it; null for no limit. */
+  readonly usesPerCustomer: number | null;
+  /** The most times it counts in one order; null for no limit. */
+  readonly timesPerOrder: number | null;
+  /** Whether it can be used together with other discounts. */
+  readonly combinable: boolean;
+  /** Null: no end set. */
+  readonly endsAt: Temporal.Instant | null;
+}
+
+/**
+ * Where a sale that is told as a price may apply ({@link PromotionsFacade.saleScopes}): the sellers
+ * (null: any) and the goods, by one of the three lists (all empty: any product of those sellers). A
+ * category stands for every category below it.
+ */
+export interface SaleScope {
+  readonly sellerIds: readonly Id<'Seller'>[] | null;
+  readonly productIds: readonly Id<'Product'>[];
+  readonly categoryIds: readonly Id<'Category'>[];
+  readonly brandIds: readonly Id<'Brand'>[];
+  /** False when its collection could not be read: it lists no goods, which is not "any product". */
+  readonly goodsKnown: boolean;
 }
 
 /** At most this many units per {@link PromotionsFacade.salePrices} call. */
@@ -149,6 +214,11 @@ export interface QuoteRequest {
   readonly testMode: boolean;
   /** The commission of the order: the platform's share of its discounts is capped by it. */
   readonly orderCommission: Money;
+  /**
+   * Also answer the gifts with purchase ({@link CartQuote.giftOffers}): more reads and a few more
+   * calculations, so only a page that shows them asks. Absent is no: the list is then empty.
+   */
+  readonly giftHints?: boolean;
 }
 
 /** The calculation, and whether promotions were on (off: no discount was looked for). */
@@ -184,7 +254,7 @@ export interface CodeRefusal {
 }
 
 /** What a discount is called on the buyer's summary. */
-export const BUYER_DISCOUNT_KINDS = ['code', 'first-order', 'offer', 'delivery'] as const;
+export const BUYER_DISCOUNT_KINDS = ['code', 'first-order', 'gift', 'offer', 'delivery'] as const;
 export type BuyerDiscountKind = (typeof BUYER_DISCOUNT_KINDS)[number];
 
 /**
@@ -193,9 +263,27 @@ export type BuyerDiscountKind = (typeof BUYER_DISCOUNT_KINDS)[number];
  */
 export interface BuyerDiscount {
   readonly kind: BuyerDiscountKind;
-  /** `offer` only: the seller whose offer it is; null for an offer of the platform. */
+  /** `offer` and `gift`: the seller whose offer it is; null for an offer of the platform. */
   readonly sellerId: string | null;
   readonly amount: bigint;
+}
+
+/** A gift with purchase of a store in the cart, as its buyer is told. Never the promotion or who pays. */
+export interface GiftOffer {
+  /** The store the gift and the goods that earn it are of. */
+  readonly sellerId: string;
+  readonly productId: string;
+  /** The published name of the gift, in the Market's language. */
+  readonly productName: string;
+  readonly state: GiftState;
+  /** The free units: those given, or those to add. */
+  readonly units: number;
+  /** `spend-more` only: the minor units still to add to the goods that count. */
+  readonly remaining: bigint | null;
+  /** The highest price of one unit, in minor units: a dearer size of the product is not free. */
+  readonly maxUnitPrice: bigint;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** The answer of {@link PromotionsFacade.quote}: the calculation, and what the buyer is told. */
@@ -204,6 +292,43 @@ export interface CartQuote extends QuoteResult {
   readonly codeRefusal: CodeRefusal | null;
   /** Every discount of the cart; the amounts add up to all of its discounts. */
   readonly discounts: readonly BuyerDiscount[];
+  /**
+   * The gifts with purchase of the stores in the cart, at most one each: given, earned (it is free
+   * once the buyer adds it) or how much more to spend. Only products a buyer can open now; whether
+   * one is in stock is on its page, not here.
+   */
+  readonly giftOffers: readonly GiftOffer[];
+}
+
+/**
+ * One of the customer's own coupons against one cart: what it saves there, or why it saves nothing.
+ * Never the promotion, its name, its budget or who pays.
+ */
+export interface CouponOffer {
+  /** What the cart sends as its `code` to use the coupon. */
+  readonly use: string;
+  /** The text of a public code the customer added to their account; null for the others. */
+  readonly code: string | null;
+  readonly reward:
+    | { readonly kind: 'percent'; readonly bps: number }
+    | { readonly kind: 'fixed'; readonly amount: Money };
+  /** The most it takes off; null for no cap. */
+  readonly cap: Money | null;
+  readonly endsAt: Temporal.Instant | null;
+  /** The Market's IANA zone, for writing the end date. */
+  readonly timeZone: string;
+  /** Good for some products or shops only. */
+  readonly limitedItems: boolean;
+  readonly outcome:
+    /** `saving`: how much more comes off this cart with the coupon than with no code; above zero. */
+    | { readonly usable: true; readonly saving: Money }
+    | {
+        readonly usable: false;
+        /** `held`: an unpaid order has it now. One that is `not-usable` is left out. */
+        readonly reason: CodeRefusalReason | 'held';
+        /** `minimum-spend` only: what is still to add. */
+        readonly remaining: Money | null;
+      };
 }
 
 export type PromotionsFacadeFailure =
@@ -249,12 +374,20 @@ export type RedemptionSweepFailure =
 /** What the safety sweep says became of an order: paid confirms, cancelled releases. */
 export type RedemptionSettlement = 'paid' | 'cancelled';
 
+/** At most this many asks per {@link PromotionsFacade.wasPricesEligible} call. */
+export const MAX_WAS_PRICE_ASKS = 200;
+
 /** The unit of a was-price question: the seller and the product find the sales it was in. */
 export interface WasPriceUnit {
   readonly offerId: Id<'Offer'>;
   readonly variantId: Id<'Variant'>;
   readonly sellerId: Id<'Seller'>;
   readonly productId: Id<'Product'>;
+}
+
+/** One was-price question: may `price` be struck through beside what the unit costs now? */
+export interface WasPriceAsk extends WasPriceUnit {
+  readonly price: Money;
 }
 
 /**
@@ -274,6 +407,17 @@ export interface PromotionsFacade {
     context: CallContext,
     request: QuoteRequest,
   ): Promise<Result<CartQuote, PromotionsFacadeFailure>>;
+
+  /**
+   * The signed-in customer's own coupons against the cart of `request` (its `code` is ignored), for
+   * the summary's "Your coupons": the biggest saving first, then those that cannot be used with the
+   * reason (rule `own-resources`, customers only, the account of the session). Used, cancelled and
+   * ended coupons are left out; at most 50. Empty while promotions are off. In-process.
+   */
+  couponOffers(
+    context: CallContext,
+    request: QuoteRequest,
+  ): Promise<Result<readonly CouponOffer[], PromotionsFacadeFailure>>;
 
   /**
    * The checkout saga's redemption (package T2, rule `system`): after ordering stored the order
@@ -320,15 +464,15 @@ export interface PromotionsFacade {
   >;
 
   /**
-   * Whether a priced unit (an Offer's Variant) may show a struck-through earlier price: it sold at
-   * `price` on at least the Market's minimum number of days in the Market's window (AU 28 of the
-   * last 90), as `pricing` measures it, less the days a sale may have run on the product. Rule `anonymous`. Unknown history is `false`.
+   * For each ask, in their order, whether the priced unit (an Offer's Variant) may show a
+   * struck-through earlier price: it sold at `price` on at least the Market's minimum number of days in the Market's window (AU 28 of the
+   * last 90), as `pricing` measures it, less the days a sale may have run on the product. Rule
+   * `anonymous`. Unknown history is `false`. At most {@link MAX_WAS_PRICE_ASKS}, read as one batch.
    */
-  wasPriceEligible(
+  wasPricesEligible(
     context: CallContext,
-    unit: WasPriceUnit,
-    price: Money,
-  ): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>>;
+    asks: readonly WasPriceAsk[],
+  ): Promise<Result<readonly boolean[], PromotionsFacadeFailure>>;
 
   /**
    * The public facts of one offer a page wants to advertise (rule `anonymous`). `null` when the
@@ -382,7 +526,7 @@ export interface PromotionsFacade {
    * filter of the buyer site's store list): a seller's own live promotion, or a platform one aimed at
    * chosen sellers, that needs no code and is open to every buyer. A discount that applies to every
    * store is left out. A store can appear more than once. The caller checks that the products are
-   * on sale, and may say only that the store has offers, never which. In-process.
+   * on sale. It may say that the store has offers, and which ones only from `terms`. In-process.
    */
   storeOffers(
     context: CallContext,
@@ -407,13 +551,21 @@ export interface PromotionsFacade {
    * buyer now, by the cart's own calculation. Only a sale any cart gives is answered: nothing that
    * needs a code, a customer, more units or a sum, that is limited per customer or per order, or
    * that is not used with other discounts. A unit without one is absent. The struck-through earlier
-   * price is a separate question ({@link wasPriceEligible}). At most {@link MAX_SALE_UNITS} units.
+   * price is a separate question ({@link wasPricesEligible}). At most {@link MAX_SALE_UNITS} units.
    * In-process.
    */
   salePrices(
     context: CallContext,
     units: readonly SaleUnit[],
   ): Promise<Result<ReadonlyMap<string, SalePrice>, PromotionsFacadeFailure>>;
+
+  /**
+   * Where a sale that {@link salePrices} could answer may apply now (rule `anonymous`, marketing plan
+   * PR 2.6), so the Offers page can find its candidates without pricing the whole Market. It is
+   * never proof of a sale: the caller asks {@link salePrices} for each unit. A collection is answered
+   * as its products; one that cannot be read is left out. Empty while promotions are off. In-process.
+   */
+  saleScopes(context: CallContext): Promise<Result<readonly SaleScope[], PromotionsFacadeFailure>>;
 
   /**
    * What a cart gets off its goods without a code and without knowing the customer (rule

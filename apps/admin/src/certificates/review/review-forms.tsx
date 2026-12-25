@@ -12,6 +12,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { wordsFor } from './label.ts';
+import { isSettled, useReviewProgress } from './review-progress.tsx';
 import {
   API_CERTIFICATES,
   CONFIRMATION_REFERENCE_MAX,
@@ -30,7 +31,10 @@ interface Common {
   readonly csrfToken: string;
 }
 
-/** The Market's checks, one result each. Saving one is immediate; the latest result counts. */
+/**
+ * The checks of the submission, one result each: the Market's, then the extra ones of its type
+ * under their own heading. Saving one is immediate; the latest result counts.
+ */
 export function ChecksForm({
   certificateId,
   submissionId,
@@ -41,7 +45,7 @@ export function ChecksForm({
   const t = useTranslations('certificates.review.checks');
   const tr = useTranslations();
   const call = useReviewCall(csrfToken);
-  const [saved, setSaved] = useState<Readonly<Record<string, CheckResultCode>>>({});
+  const { resultOf, saveResult } = useReviewProgress();
   const [saving, setSaving] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -54,57 +58,84 @@ export function ChecksForm({
       result,
     });
     setSaving(null);
-    if (answer.ok) setSaved((prev) => ({ ...prev, [checkCode]: result }));
+    if (answer.ok) saveResult(checkCode, result);
     else setFailed(checkCode);
   }
 
   if (checks.length === 0) return <p className="text-fg-muted">{t('none')}</p>;
+  const ofType = checks.filter((check) => (check.text ?? null) !== null);
+  const standard = checks.filter((check) => (check.text ?? null) === null);
+  const heading = (group: 'standard' | 'type', list: readonly ReviewCheck[]) => {
+    const required = list.filter((check) => check.required);
+    return (
+      <h4 className="font-medium">
+        {t(`group.${group}`, {
+          done: required.filter((check) => isSettled(resultOf(check))).length,
+          total: required.length,
+        })}
+      </h4>
+    );
+  };
+  const rows = (list: readonly ReviewCheck[]) => (
+    <ul className="flex flex-col gap-3">
+      {list.map((check) => {
+        const current = resultOf(check);
+        return (
+          <li key={check.code} className="rounded-md border border-line p-3">
+            <fieldset className="min-w-0" disabled={!canRecord || saving === check.code}>
+              <legend className="text-sm font-medium wrap-anywhere">
+                <span dir="auto">{check.text ?? wordsFor(tr, 'check-code', check.code)}</span>
+                {check.required ? (
+                  <span className="font-normal text-fg-muted"> ({t('required')})</span>
+                ) : null}
+              </legend>
+              <div className="mt-2 flex flex-wrap gap-4">
+                {RESULTS.map((result) => (
+                  <label key={result} className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name={`check-${check.code}`}
+                      checked={current === result}
+                      onChange={() => void record(check.code, result)}
+                    />
+                    {t(`result.${result}`)}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-fg-muted" aria-live="polite">
+                {saving === check.code
+                  ? t('saving')
+                  : current === null
+                    ? t('not-recorded')
+                    : t('recorded', { result: t(`result.${current}`) })}
+              </p>
+            </fieldset>
+            {failed === check.code && call.problem !== null ? (
+              <div className="mt-2">
+                <Banner tone="critical">
+                  {t('failed')} {tr(call.problem.key as never)}
+                </Banner>
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-3">
-        {checks.map((check) => {
-          const current = saved[check.code] ?? check.result;
-          return (
-            <li key={check.code} className="rounded-md border border-line p-3">
-              <fieldset className="min-w-0" disabled={!canRecord || saving === check.code}>
-                <legend className="text-sm font-medium wrap-anywhere">
-                  {wordsFor(tr, 'check-code', check.code)}
-                  {check.required ? (
-                    <span className="font-normal text-fg-muted"> ({t('required')})</span>
-                  ) : null}
-                </legend>
-                <div className="mt-2 flex flex-wrap gap-4">
-                  {RESULTS.map((result) => (
-                    <label key={result} className="flex min-h-11 items-center gap-2 text-sm">
-                      <input
-                        type="radio"
-                        name={`check-${check.code}`}
-                        checked={current === result}
-                        onChange={() => void record(check.code, result)}
-                      />
-                      {t(`result.${result}`)}
-                    </label>
-                  ))}
-                </div>
-                <p className="mt-1 text-xs text-fg-muted" aria-live="polite">
-                  {saving === check.code
-                    ? t('saving')
-                    : current === null
-                      ? t('not-recorded')
-                      : t('recorded', { result: t(`result.${current}`) })}
-                </p>
-              </fieldset>
-              {failed === check.code && call.problem !== null ? (
-                <div className="mt-2">
-                  <Banner tone="critical">
-                    {t('failed')} {tr(call.problem.key as never)}
-                  </Banner>
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      {standard.length === 0 ? null : (
+        <>
+          {ofType.length === 0 ? null : heading('standard', standard)}
+          {rows(standard)}
+        </>
+      )}
+      {ofType.length === 0 ? null : (
+        <>
+          {heading('type', ofType)}
+          {rows(ofType)}
+        </>
+      )}
       {canRecord ? null : <p className="text-sm text-fg-muted">{t('view-only')}</p>}
     </div>
   );
@@ -121,6 +152,7 @@ export function ScopeForm({
   const t = useTranslations('certificates.review.scope');
   const tr = useTranslations();
   const call = useReviewCall(csrfToken);
+  const { saveScope } = useReviewProgress();
   const [location, setLocation] = useState('');
   const [scope, setScope] = useState('');
   const [checked, setChecked] = useState(false);
@@ -137,7 +169,10 @@ export function ScopeForm({
       location: location.trim(),
       scope: scope.trim(),
     });
-    if (answer.ok) setDone(true);
+    if (answer.ok) {
+      setDone(true);
+      saveScope();
+    }
   }
 
   return (
@@ -252,7 +287,7 @@ export function ConfirmationForm({
         onChange={(event) => setChannelId(event.target.value)}
         options={channels.map((channel) => ({
           value: channel.channelId,
-          label: `${channel.kind}: ${channel.value}`,
+          label: `${t.has(`channel-kind.${channel.kind}` as never) ? t(`channel-kind.${channel.kind}` as never) : channel.kind}: ${channel.value}`,
         }))}
         error={checked && channelId === '' ? t('required') : undefined}
       />
@@ -308,7 +343,7 @@ type Decision = 'approve' | 'request-changes' | 'decline';
 /**
  * Approve, request changes or decline. The three are separate choices, none preselected; the
  * confirmation names the record version read. Request changes and Decline need a prepared reason.
- * Approve stays reachable but says, as text, what has to be done first.
+ * Approve stays reachable but says, as text, what has to be done first, as the page stands now.
  */
 export function DecisionForm({
   certificateId,
@@ -317,7 +352,9 @@ export function DecisionForm({
   version,
   reasons,
   canDecide,
-  blockers,
+  checks,
+  needsScope,
+  issuerBlocks,
   store,
   typeName,
   submissionNo,
@@ -329,16 +366,29 @@ export function DecisionForm({
     readonly declined?: readonly ReviewReason[];
   };
   readonly canDecide: boolean;
-  /** Why Approve can't be used yet, already worded. */
-  readonly blockers: readonly string[];
+  readonly checks: readonly ReviewCheck[];
+  /** The type needs the location and scope, and the page was opened without them. */
+  readonly needsScope: boolean;
+  /** The issuer takes no new certificates. */
+  readonly issuerBlocks: boolean;
   readonly store: string;
   readonly typeName: string;
   readonly submissionNo: number;
   readonly renewal: boolean;
 }) {
   const t = useTranslations('certificates.review.decision');
+  const { resultOf, scopeSaved } = useReviewProgress();
   const [open, setOpen] = useState<Decision | null>(null);
   if (!canDecide) return <p className="text-fg-muted">{t('no-role')}</p>;
+  const required = checks.filter((check) => check.required);
+  const missing = required.filter((check) => resultOf(check) === null).length;
+  const problems = required.filter((check) => resultOf(check) === 'problem').length;
+  const blockers = [
+    ...(missing > 0 ? [t('checks-missing', { count: missing })] : []),
+    ...(problems > 0 ? [t('checks-problem', { count: problems })] : []),
+    ...(needsScope && !scopeSaved ? [t('blocker.scope')] : []),
+    ...(issuerBlocks ? [t('blocker.issuer')] : []),
+  ];
   const blocked = blockers.length > 0;
   return (
     <div className="flex flex-col gap-3">

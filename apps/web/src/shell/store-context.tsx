@@ -37,6 +37,7 @@ import type { DeliverTo } from '../delivery/deliver-to.ts';
 import { photoUrlBuilder } from '../storefront/photos.ts';
 import type {
   AppliedDiscount,
+  CartCoupon,
   CartItem,
   CartSource,
   CheckoutCustomer,
@@ -126,11 +127,17 @@ interface StoreState {
   readonly setDiscount: (discount: AppliedDiscount | null) => void;
   /** Live: the server said discount codes can work here now; until then there is no code box. */
   readonly codesOn: boolean;
+  /** Live: this buyer's coupons against the cart, as the last price of the server had them. */
+  readonly coupons: readonly CartCoupon[];
   /** Keeps what a price of the server says about `code` (the one it was asked with; null: none). */
   readonly noteCodeAnswer: (
     code: string | null,
-    summary: Pick<api.CheckoutSummary, 'code' | 'codesOn'>,
+    summary: Pick<api.CheckoutSummary, 'code' | 'codesOn' | 'coupons'>,
   ) => void;
+  /** The server could not price the cart of now: what it said of the coupons no longer counts. */
+  readonly notePriceFailed: () => void;
+  /** True from then until the next price of the server. */
+  readonly priceFailed: boolean;
   /** Checkout notes to sellers, by seller id. */
   readonly notes: Readonly<Record<string, string>>;
   readonly setNote: (sellerId: string, note: string) => void;
@@ -283,10 +290,21 @@ export function StoreProvider({
   const [saved, setSaved] = useState<readonly string[]>([]);
   const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   const [codesOn, setCodesOn] = useState(false);
+  const [coupons, setCoupons] = useState<readonly CartCoupon[]>([]);
+  const [priceFailed, setPriceFailed] = useState(false);
   const noteCodeAnswer = useCallback<StoreState['noteCodeAnswer']>((code, summary) => {
     setCodesOn(summary.codesOn);
+    setCoupons(summary.coupons);
+    setPriceFailed(false);
     setDiscount((current) => withAnswer(current, code, summary.code));
   }, []);
+  const notePriceFailed = useCallback(() => {
+    setCoupons([]);
+    setPriceFailed(true);
+  }, []);
+  // The coupons are one buyer's: they go with the session, however it ends.
+  const signedInAs = customer?.email ?? null;
+  useEffect(() => setCoupons([]), [signedInAs]);
   const [notes, setNotes] = useState<Readonly<Record<string, string>>>({});
   const [deliveryWish, setDeliveryWishes] = useState<Readonly<Record<string, DeliveryWish>>>({});
   const [leftWith, setLeftWith] = useState<Money | null>(null);
@@ -512,6 +530,7 @@ export function StoreProvider({
   const clearCart = useCallback(() => {
     setCart({});
     setDiscount(null);
+    setCoupons([]);
     setNotes({});
     setDeliveryWishes({});
     setLeftWith(null);
@@ -694,7 +713,10 @@ export function StoreProvider({
       discount,
       setDiscount,
       codesOn,
+      coupons,
       noteCodeAnswer,
+      notePriceFailed,
+      priceFailed,
       notes,
       setNote,
       deliveryWish,
@@ -762,6 +784,8 @@ export function StoreProvider({
       cartReady,
       discount,
       codesOn,
+      coupons,
+      priceFailed,
       notes,
       setNote,
       deliveryWish,

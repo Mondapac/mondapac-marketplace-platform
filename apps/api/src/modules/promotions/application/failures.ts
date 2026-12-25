@@ -18,6 +18,16 @@ export type PromotionsFailure =
   | { readonly code: 'promotions.code-taken' }
   /** The promotion's state does not allow this (pause of a paused one is idempotent, not this). */
   | { readonly code: 'promotions.invalid-state' }
+  /** The coupon would spend the platform's money, and the Market's tax ruling is not confirmed. */
+  | { readonly code: 'promotions.tax-ruling-pending' }
+  /** Over the limit on trying codes; nothing about the code is said. */
+  | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
+  /** An admin cannot give a coupon to their own customer account. */
+  | { readonly code: 'promotions.own-account' }
+  /** The apology was approved, declined or closed before. */
+  | { readonly code: 'promotions.apology-decided' }
+  /** The admin who asked for an apology above a limit cannot decide on it. */
+  | { readonly code: 'promotions.approver-is-requester' }
   /** The seller already has the Market's maximum of active and pending promotions. */
   | { readonly code: 'promotions.too-many-active' }
   /** Not editable by this caller: an admin on a seller's promotion, a rejected promotion. */

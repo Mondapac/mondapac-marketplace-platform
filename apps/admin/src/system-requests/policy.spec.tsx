@@ -8,6 +8,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { expectToast } from '../../test/toast-spy.ts';
+import type { TypeApprovalRule } from '../certificates/type-registry/types.ts';
 import { ReviewPolicyPanel } from './review-policy.tsx';
 import { POLICY_AREAS, type AreaPolicy, type ReviewPolicy } from './types.ts';
 
@@ -41,8 +42,19 @@ const pendingPage = {
   rows: [{ id: '0190a000-0000-7000-8000-000000000555', number: 55, subjectRef: 'delivery' }],
 };
 
-function route(put: unknown = ok({})) {
+const rule = (over: Partial<TypeApprovalRule> = {}): TypeApprovalRule => ({
+  secondAdminRequired: true,
+  version: 0,
+  updatedAt: null,
+  updatedBy: null,
+  ...over,
+});
+
+function route(put: unknown = ok({}), typeRule: unknown = ok(rule())) {
   call.mockImplementation((method, path) => {
+    if (method === 'GET' && String(path).includes('type-approval-rule')) {
+      return Promise.resolve(typeRule as never);
+    }
     if (method === 'GET' && String(path).includes('review-policy')) {
       return Promise.resolve(ok(policy()));
     }
@@ -58,12 +70,22 @@ function route(put: unknown = ok({})) {
   });
 }
 
-function mount(props: { canManage?: boolean; canSeeRequests?: boolean } = {}) {
+function mount(
+  props: {
+    canManage?: boolean;
+    canSeeRequests?: boolean;
+    typeRule?: 'view' | 'edit';
+    typeEditors?: number | null;
+  } = {},
+) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <ReviewPolicyPanel
         canManage={props.canManage ?? true}
         canSeeRequests={props.canSeeRequests ?? true}
+        canSeeTypeRule={props.typeRule !== undefined}
+        canEditTypeRule={props.typeRule === 'edit'}
+        typeEditors={props.typeEditors ?? null}
         csrfToken="csrf"
         zone="Australia/Brisbane"
       />
@@ -210,5 +232,99 @@ describe('ReviewPolicyPanel', () => {
       { reviewDueDays: 10, expectedVersion: 0, note: 'Slower weeks' },
       'csrf',
     );
+  });
+});
+
+describe('the certificate type rule', () => {
+  const NAME = 'New certificate types need a second admin';
+  const RULE = 'certification/admin/type-approval-rule';
+  const theSwitch = () => screen.findByRole('switch', { name: NAME });
+
+  it('is not read or shown without the certificate type permission', async () => {
+    route();
+    mount();
+    await screen.findByRole('heading', { name: 'Approval rules' });
+    expect(screen.queryByRole('switch', { name: NAME })).toBeNull();
+    expect(call.mock.calls.some(([, path]) => path === RULE)).toBe(false);
+  });
+
+  it('changes the draft only, and saves under the version read without a note', async () => {
+    route(
+      ok(rule({ secondAdminRequired: false, version: 1, updatedAt: '2026-12-24T01:00:00.000Z' })),
+    );
+    mount({ typeRule: 'edit', typeEditors: 1 });
+    fireEvent.click(await theSwitch());
+    expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(false);
+    const dialog = await openDialog();
+    expect(within(dialog).getByText(`${NAME}: On to Off`)).toBeTruthy();
+    expect(within(dialog).getByText(/activate a new or reactivated type alone/)).toBeTruthy();
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await expectToast('Saved.');
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      RULE,
+      { secondAdminRequired: false, version: 0 },
+      'csrf',
+    );
+    expect((await theSwitch()).getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Save change' })).toBeNull();
+  });
+
+  it('can be saved by an admin who may not change the areas', async () => {
+    route(ok(rule({ secondAdminRequired: false, version: 1 })));
+    mount({ canManage: false, typeRule: 'edit' });
+    fireEvent.click(await theSwitch());
+    expect(
+      screen.getByText('You can view the areas and the review period but not change them.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('You can view the policy but not change it.')).toBeNull();
+    expect(await openDialog()).toBeTruthy();
+  });
+
+  it('is read-only with the reason for an admin who may only see it', async () => {
+    route();
+    mount({ typeRule: 'view' });
+    expect((await theSwitch()).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/Your role can't change this/)).toBeTruthy();
+  });
+
+  it('reminds to turn it on once a second admin can approve, and says when nobody else can', async () => {
+    route(undefined, ok(rule({ secondAdminRequired: false, version: 1 })));
+    mount({ typeRule: 'edit', typeEditors: 2 });
+    expect(await screen.findByText(/2 admins can approve certificate types now/)).toBeTruthy();
+    cleanup();
+    route();
+    mount({ typeRule: 'edit', typeEditors: 1 });
+    expect(await screen.findByText(/You are the only admin who can approve/)).toBeTruthy();
+  });
+
+  it('says neither to an admin who cannot approve a type: the one counted is someone else', async () => {
+    route();
+    mount({ typeRule: 'view', typeEditors: 1 });
+    await theSwitch();
+    expect(screen.queryByText(/only admin who can approve/)).toBeNull();
+    cleanup();
+    route(undefined, ok(rule({ secondAdminRequired: false, version: 1 })));
+    mount({ typeRule: 'view', typeEditors: 2 });
+    await theSwitch();
+    expect(screen.queryByText(/can approve certificate types now/)).toBeNull();
+  });
+
+  it('shows the latest value when someone saved first', async () => {
+    route(refused(409, 'conflict.stale'));
+    mount({ typeRule: 'edit' });
+    fireEvent.click(await theSwitch());
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Someone else changed this policy first/)).toBeTruthy();
+    expect(call.mock.calls.filter(([, path]) => path === RULE)).toHaveLength(3);
+  });
+
+  it('keeps the rest of the page when only this rule cannot be read', async () => {
+    route(undefined, refused(503, 'access.unavailable'));
+    mount({ typeRule: 'edit' });
+    expect(await screen.findByText('This rule could not be loaded. Try again.')).toBeTruthy();
+    expect(screen.getAllByRole('switch')).toHaveLength(POLICY_AREAS.length);
   });
 });

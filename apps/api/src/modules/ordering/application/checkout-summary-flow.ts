@@ -1,6 +1,7 @@
+import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
-import type { BuyerDiscountKind } from '../../promotions';
+import type { BuyerDiscountKind, CouponOffer, GiftOffer } from '../../promotions';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   placeOrder,
@@ -14,6 +15,8 @@ import {
 } from './checkout-flow';
 import type { CheckoutCredit } from './checkout-credit-flow';
 import { lineKeyOf } from './checkout-pricing';
+
+const logger = new Logger('OrderingCheckoutSummary');
 
 // The checkout summary (BUG-054): what Pay would charge now, priced by the very checkout Pay runs
 // (cart, delivery quotes, discounts, tax), stopped before anything is reserved, stored or charged.
@@ -97,26 +100,42 @@ export interface CheckoutSummary {
    * the amounts add up to `itemDiscount` plus `deliveryDiscount`.
    */
   readonly discounts: readonly SummaryDiscount[];
+  /** The gifts with purchase of the stores in the cart: given, earned, or how much more to spend. */
+  readonly gifts: readonly SummaryGift[];
   /** What became of the code that was asked with; null without one. */
   readonly code: CodeAnswer | null;
   /** Whether codes can work in this Market now (promotions are on): the page's code box. */
   readonly discountCodes: boolean;
   /** What the buyer could pay with store credit; null while credit cannot be used (or for a cart). */
   readonly credit: CheckoutCredit | null;
+  /**
+   * The customer's own coupons against this order, the biggest saving first; each is used by sending
+   * its `use` as the code. Null when they could not be read: the page then shows none.
+   */
+  readonly coupons: readonly CouponOffer[] | null;
 }
 
 /** One line of the discounts; never the promotion, its group or who pays for it. */
 export interface SummaryDiscount {
   readonly kind: BuyerDiscountKind;
-  /** `offer` only: the seller whose offer it is; null for one of the platform. */
+  /** `offer` and `gift`: the seller whose offer it is; null for one of the platform. */
   readonly sellerId: Id<'Seller'> | null;
   readonly amount: Money;
+}
+
+/** A gift with purchase as the cart shows it; whether it is in stock is on its product page. */
+export interface SummaryGift extends Omit<GiftOffer, 'remaining' | 'maxUnitPrice'> {
+  /** `spend-more` only: what is still to add to the goods that count. */
+  readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
 }
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
 export function summaryOf(
   { plan, prices, code, credit }: PricedCheckout,
   progress: FreeDeliveryProgress = NO_PROGRESS,
+  coupons: readonly CouponOffer[] | null = [],
 ): CheckoutSummary {
   const { currency } = plan;
   const amount = (minor: bigint) => money(minor, currency);
@@ -145,9 +164,15 @@ export function summaryOf(
       sellerId: discount.sellerId as Id<'Seller'> | null,
       amount: amount(discount.amount),
     })),
+    gifts: prices.discounts.gifts.map(({ maxUnitPrice, ...gift }) => ({
+      ...gift,
+      maxPrice: amount(maxUnitPrice),
+      remaining: gift.remaining === null ? null : amount(gift.remaining),
+    })),
     code,
     discountCodes: prices.discounts.codesOn,
     credit,
+    coupons,
   };
 }
 
@@ -197,6 +222,34 @@ export async function freeDeliveryOf(
 }
 
 /**
+ * The customer's coupons, priced by promotions against the very cart it quoted. A hint, never a
+ * reason to refuse the summary: a read that fails is null.
+ */
+async function couponsOf(
+  deps: OrderingDependencies,
+  context: CallContext,
+  { prices }: PricedCheckout,
+): Promise<readonly CouponOffer[] | null> {
+  if (!prices.discounts.codesOn) return [];
+  // The reason only: never a coupon, a code or an account.
+  const warnUnread = (reason: string) =>
+    logger.warn({
+      msg: 'ordering.coupon-offers-unread',
+      reason,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  try {
+    const asked = await deps.promotions.couponOffers(context, prices.discounts.request);
+    if (asked.ok) return asked.value;
+    warnUnread(asked.error.code);
+  } catch {
+    warnUnread('error');
+  }
+  return null;
+}
+
+/**
  * `checkout-summary`: the checkout of {@link placeOrder} with a step that keeps the prices and
  * stops before the stock hold. Every refusal is checkout's own (the same input gives the same
  * answer as Pay would, up to the payment step), so the page can show it before Pay.
@@ -225,6 +278,7 @@ export async function summariseCheckout(
   let priced: PricedCheckout | null = null;
   const step: PaymentStep<never> = {
     keepsRefusedCode: true,
+    giftHints: true,
     goodsOnly,
     credit: 'show',
     precheck(_total, seen) {
@@ -236,7 +290,13 @@ export async function summariseCheckout(
     undo: () => Promise.resolve(),
   };
   const placed = await placeOrder(deps, context, accountId, input, step);
-  if (priced !== null) return ok(summaryOf(priced, await freeDeliveryOf(deps, context, priced)));
+  if (priced !== null) {
+    const [progress, coupons] = await Promise.all([
+      freeDeliveryOf(deps, context, priced),
+      couponsOf(deps, context, priced),
+    ]);
+    return ok(summaryOf(priced, progress, coupons));
+  }
   // Only a refusal before the prices: a placed order here would be a fault of the step above.
   return placed.ok ? err({ code: 'ordering.check-unavailable' }) : placed;
 }

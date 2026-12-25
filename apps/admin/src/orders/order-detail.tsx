@@ -205,6 +205,13 @@ export function OrderDetail({
   );
 }
 
+/** Store credit paid the whole order: it has no payment reference, and never will. */
+const paidWithoutCard = (order: AdminOrderDetail): boolean =>
+  order.storeCredit !== undefined &&
+  isPositive(order.storeCredit) &&
+  order.cardAmount !== undefined &&
+  !isPositive(order.cardAmount);
+
 function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
   const t = useTranslations('orders');
   const locale = useLocale();
@@ -225,7 +232,13 @@ function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
       : [{ label: t('field.pay-by'), value: formatInstant(order.payBy, locale) }]),
     {
       label: t('field.payment-intent'),
-      value: order.paymentIntentId && <span className="break-all">{order.paymentIntentId}</span>,
+      value: order.paymentIntentId ? (
+        <span className="break-all">{order.paymentIntentId}</span>
+      ) : paidWithoutCard(order) ? (
+        t('field.no-card')
+      ) : (
+        order.paymentIntentId
+      ),
     },
     {
       label: t('field.tax'),

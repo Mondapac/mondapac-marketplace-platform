@@ -66,13 +66,19 @@ export class PrismaBatchCodeRepository implements BatchCodeRepository {
 
   async count(market: MarketContext, promotionId: Id<'Promotion'>): Promise<BatchCodeCount> {
     const tx = this.prisma.tx(market);
+    // Personal coupons are not codes anybody was handed: they have their own lists.
     const all = await tx.promotionsBatchCode.aggregate({
-      where: { marketId: market.marketId, promotionId },
+      where: { marketId: market.marketId, promotionId, couponGrant: { is: null } },
       _count: { _all: true },
       _sum: { uses: true, maxUses: true },
     });
     const used = await tx.promotionsBatchCode.count({
-      where: { marketId: market.marketId, promotionId, uses: { gt: 0 } },
+      where: {
+        marketId: market.marketId,
+        promotionId,
+        uses: { gt: 0 },
+        couponGrant: { is: null },
+      },
     });
     return {
       total: all._count._all,

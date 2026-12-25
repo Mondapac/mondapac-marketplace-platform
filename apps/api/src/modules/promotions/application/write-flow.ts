@@ -28,6 +28,7 @@ import {
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { collectionIssues } from './goods-facts';
+import { giftIssues } from './gift-product';
 import { hoursOf } from './hours';
 import { activeSettings, isStillActive } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -184,6 +185,9 @@ export async function createPromotion(
   const collections = await collectionIssues(deps, context, draft);
   if (collections === null) return err({ code: 'promotions.unavailable' });
   if (collections.length > 0) return err(invalid(collections));
+  const gift = await giftIssues(deps, context, caller.owner, draft);
+  if (gift === null) return err({ code: 'promotions.unavailable' });
+  if (gift.length > 0) return err(invalid(gift));
   const hours = await hoursOf(deps, context, caller.owner, settings, draft);
   if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
 
@@ -302,6 +306,9 @@ export async function editPromotion(
   const collections = await collectionIssues(deps, context, draft);
   if (collections === null) return err({ code: 'promotions.unavailable' });
   if (collections.length > 0) return err(invalid(collections));
+  const gift = await giftIssues(deps, context, caller.owner, draft);
+  if (gift === null) return err({ code: 'promotions.unavailable' });
+  if (gift.length > 0) return err(invalid(gift));
   const hours = await hoursOf(deps, context, caller.owner, settings, draft);
   if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
 

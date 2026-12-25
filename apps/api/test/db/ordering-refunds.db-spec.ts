@@ -1,5 +1,5 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance } from '../support/ordering-policy';
+import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
 import { FakeStepUp } from '../support/reviews-fakes';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
@@ -115,6 +115,7 @@ import {
   FakeStoreSchedules,
   FakeReferences,
   testReference,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -284,7 +285,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       ),
       gateway,
       wallet: new FakeOrderWallet(),
-      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      policy: new RefundsOn(
+        markets,
+        new FixedServiceAreaReader(testAreas),
+        testAcceptance,
+        testPickupDays(markets),
+      ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),
@@ -294,6 +300,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },
       audit,
@@ -533,7 +540,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     const o = await paidOrder();
     const off = {
       ...deps,
-      policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      policy: new RefundsOff(
+        markets,
+        new FixedServiceAreaReader(testAreas),
+        testAcceptance,
+        testPickupDays(markets),
+      ),
     };
 
     const result = await refund(o, 1, undefined, off);
@@ -1619,7 +1631,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       expect(await sellerUnavailableRefund(deps, admin, input)).toEqual(denied);
       const off = {
         ...deps,
-        policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        policy: new RefundsOff(
+          markets,
+          new FixedServiceAreaReader(testAreas),
+          testAcceptance,
+          testPickupDays(markets),
+        ),
       };
       expect(await sellerUnavailableRefund(off, sellerOf(o.sellerId), input)).toEqual({
         ok: false,
@@ -1685,7 +1702,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         events = [];
         deps = {
           ...deps,
-          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          policy: new AcceptanceOn(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          ),
           outbox: {
             append: (_context, pending) => {
               written.push(...pending);
@@ -1878,7 +1900,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         expect(await reject(o, 'closed', customerOf(o.accountId))).toEqual(denied);
         const off = {
           ...deps,
-          policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          policy: new RefundsOff(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          ),
         };
         expect(await reject(o, 'closed', sellerOf(o.sellerId), off)).toEqual({
           ok: false,
@@ -2416,7 +2443,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
                   const rules = await super.acceptanceRules(c);
                   return rules === null ? null : { ...rules, reminderMinutes: 0 };
                 }
-              })(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+              })(
+                markets,
+                new FixedServiceAreaReader(testAreas),
+                testAcceptance,
+                testPickupDays(markets),
+              ),
             };
             const o = await waiting();
             await new RemindUnansweredOrders(gate, off).execute(system, {});
@@ -2435,7 +2467,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           const o = await waiting();
           const off = {
             ...after(),
-            policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+            policy: new RefundsOff(
+              markets,
+              new FixedServiceAreaReader(testAreas),
+              testAcceptance,
+              testPickupDays(markets),
+            ),
           };
           // Nothing is cancelled; the due orders (this one, and any an earlier test left due) are
           // counted for the job's warning (BUG-F02).
@@ -2605,7 +2642,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           const on = deps;
           deps = {
             ...deps,
-            policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+            policy: new RefundsOn(
+              markets,
+              new FixedServiceAreaReader(testAreas),
+              testAcceptance,
+              testPickupDays(markets),
+            ),
           };
           const o = await paidOrder();
           deps = on;
@@ -3169,6 +3211,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               markets,
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
+              testPickupDays(markets),
             ),
             clock: new FixedClock(readyAt.add({ hours: 30 })),
           };
@@ -3190,7 +3233,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           const o = await waitingPickup();
           const off = {
             ...late(),
-            policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+            policy: new RefundsOff(
+              markets,
+              new FixedServiceAreaReader(testAreas),
+              testAcceptance,
+              testPickupDays(markets),
+            ),
           };
 
           expect(await uncollected(o, off)).toEqual({
@@ -4432,7 +4480,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       const o = await paidOrder();
       const off = {
         ...deps,
-        policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        policy: new RefundsOff(
+          markets,
+          new FixedServiceAreaReader(testAreas),
+          testAcceptance,
+          testPickupDays(markets),
+        ),
       };
       expect(await cancel(o.orderId, off)).toEqual({
         ok: false,

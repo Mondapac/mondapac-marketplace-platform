@@ -129,6 +129,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       runningDiscounts: null,
       deliveryCosts: null,
       deliveryCostsToCheck: null,
+      netRevenue: null,
+      commission: null,
       abandonedCarts: null,
       ordersByStatus: {
         status: 'ok',
@@ -179,7 +181,6 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
           deltas: { gmvWithTax: zero },
           series: [{ day: '2026-11-22', gmvWithTax: 5n, gmvWithoutTax: 4n, refundedWithTax: 1n }],
           previousSeries: [],
-          net: null,
         },
       },
     });
@@ -195,6 +196,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topCategories: null,
       health: null,
       highlights: null,
+      netRevenue: null,
+      commission: null,
       marketTarget: null,
       reviews: null,
       finance: {
@@ -208,7 +211,6 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
           },
           previous: { averageOrderWithTax: null },
           series: [{ day: '2026-11-22', gmvWithTax: '5' }],
-          net: null,
         },
       },
       ordersByStatus: {
@@ -252,6 +254,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       newBuyers: { status: 'error' },
       runningDiscounts: { status: 'error' },
       deliveryCosts: { status: 'error' },
+      netRevenue: { status: 'error' },
+      commission: { status: 'error' },
       deliveryCostsToCheck: null,
       abandonedCarts: { status: 'error' },
       ordersByStatus: { status: 'error' },
@@ -271,6 +275,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       shoppingFunnel: { status: 'error' },
       zeroResultSearches: { status: 'error' },
       deliveryCosts: { status: 'error' },
+      netRevenue: { status: 'error' },
+      commission: { status: 'error' },
       discountCost: { status: 'error' },
       newBuyers: { status: 'error' },
       runningDiscounts: { status: 'error' },
@@ -311,6 +317,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       ...base,
       deliveryCosts: null,
       deliveryCostsToCheck: null,
+      netRevenue: null,
+      commission: null,
       discountCost: {
         status: 'ok',
         value: {
@@ -386,6 +394,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       ...base,
       deliveryCosts: null,
       deliveryCostsToCheck: null,
+      netRevenue: null,
+      commission: null,
       discountCost: {
         status: 'ok',
         value: {

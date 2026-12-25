@@ -9,7 +9,11 @@ import type {
 } from '../application/ports/registry-cipher';
 import type { CertificationRegistryRepository } from '../application/ports/registry.repository';
 import type { ExpertApproval } from '../domain/issuer';
-import { CHANGE_REASON_LABEL, EXPERT_REFERENCE_LABELS } from './certification-labels';
+import {
+  CHANGE_REASON_LABEL,
+  DECISION_REASON_LABEL,
+  EXPERT_REFERENCE_LABELS,
+} from './certification-labels';
 
 /**
  * {@link RegistryCipher} on the platform `SubjectKeyService` (data design CE7, CE8, 3.22).
@@ -74,6 +78,15 @@ export class SubjectKeyRegistryCipher implements RegistryCipher {
     await this.keys.createKey(market, holderId);
     const sealed = await this.keys.encrypt(market, holderId, CHANGE_REASON_LABEL, text);
     if (!sealed.ok) throw new Error('certification: a new change-reason key was destroyed');
+    return sealed.value;
+  }
+
+  async sealDecisionReason(market: MarketContext, proposalId: Id, text: string): Promise<string> {
+    if (!(await this.keys.hasHadKey(market, proposalId))) {
+      await this.keys.createKey(market, proposalId);
+    }
+    const sealed = await this.keys.encrypt(market, proposalId, DECISION_REASON_LABEL, text);
+    if (!sealed.ok) throw new Error('certification: the key of a pending proposal was destroyed');
     return sealed.value;
   }
 

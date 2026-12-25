@@ -171,6 +171,7 @@ import { LINK_TARGETS } from './application/ports/link-targets';
 import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
+import { CAMPAIGN_DISPLAY } from './application/ports/campaign-display';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
 import { BRAND_CONTENT_USES, type BrandContentUsesRegistry } from '../catalog';
 import { MoveStorefrontBrandReferences } from './application/use-cases/move-brand-references.use-case';
@@ -348,6 +349,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['targets', SLIDE_TARGETS],
   ['areas', SERVICE_AREA_READER],
   ['offers', POPUP_OFFERS],
+  ['campaignDisplay', CAMPAIGN_DISPLAY],
   ['siteOffers', SITE_OFFERS],
   ['terms', POPUP_TERMS],
   ['links', LINK_TARGETS],
@@ -1249,8 +1251,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         liveShowcasesSystem: ViewLiveShowcasesSystem,
         handPickedProducts: ViewHandPickedProducts,
         handPickedProductsSystem: ViewHandPickedProductsSystem,
-        ViewHandPickedProducts,
-        ViewHandPickedProductsSystem,
         liveShowcasesToCheck: LiveShowcasesToCheck,
         recordShowcaseHealth: RecordShowcaseHealth,
         redeemPagePreview: RedeemStorefrontPagePreview,
@@ -1286,6 +1286,13 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ) => new StorefrontCampaignFacadeImplementation({ PAGE, POPUP, SLIDE, SHOWCASE }),
     },
   ],
-  exports: [STOREFRONT_FACADE, STOREFRONT_CAMPAIGN_FACADE, POPUP_OFFERS, SITE_OFFERS, POPUP_STATS],
+  exports: [
+    STOREFRONT_FACADE,
+    STOREFRONT_CAMPAIGN_FACADE,
+    CAMPAIGN_DISPLAY,
+    POPUP_OFFERS,
+    SITE_OFFERS,
+    POPUP_STATS,
+  ],
 })
 export class StorefrontModule {}

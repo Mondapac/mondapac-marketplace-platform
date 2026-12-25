@@ -20,6 +20,8 @@ import { UseCase } from '../../src/platform/authz/use-case';
 const API_ROOT = path.resolve(__dirname, '../..');
 const USE_CASE_SOURCE = path.join(API_ROOT, 'src/platform/authz/use-case.ts');
 const JOB_REGISTRY_SOURCE = path.join(API_ROOT, 'src/platform/scheduler/job-registry.ts');
+/** The generated Prisma client (not in git): it holds no use case, controller or job. */
+const PRISMA_CLIENT = path.join(API_ROOT, 'src/generated') + path.sep;
 /** Where a module's entry points live (identity design 5.2; security review of slice 1c, L2). */
 const PRESENTATION_PATH = /^modules\/[^/]+\/presentation\//;
 
@@ -200,12 +202,32 @@ function isJobDefinition(checker: ts.TypeChecker, node: ts.ObjectLiteralExpressi
   );
 }
 
+/**
+ * Reads the Prisma client as empty files. Its 50 million characters of types took about 1.6 GB of
+ * the 3.6 GB this check needed, which crashed the Jest worker at Node's default limit of 4 GB. No
+ * rule here depends on a type of the client.
+ */
+function hostWithoutPrismaClient(options: ts.CompilerOptions): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const readSourceFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (fileName, languageVersion, ...rest) =>
+    path.resolve(fileName).startsWith(PRISMA_CLIENT)
+      ? ts.createSourceFile(fileName, 'export {};', languageVersion)
+      : readSourceFile(fileName, languageVersion, ...rest);
+  return host;
+}
+
 /** The static half: every class that derives from `UseCase`, in any file of the tree. */
 function staticProblems(sourceRoot: string, files: readonly string[]): DiscoveryProblem[] {
   const configPath = path.join(API_ROOT, 'tsconfig.json');
   const config = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
-  const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, API_ROOT);
-  const program = ts.createProgram({ rootNames: files, options: { ...options, noEmit: true } });
+  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, API_ROOT);
+  const options = { ...parsed.options, noEmit: true };
+  const program = ts.createProgram({
+    rootNames: files,
+    options,
+    host: hostWithoutPrismaClient(options),
+  });
   const checker = program.getTypeChecker();
   const problems: DiscoveryProblem[] = [];
 

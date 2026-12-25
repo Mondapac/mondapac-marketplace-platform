@@ -16,7 +16,7 @@ import type { UsageRecord } from './ports/promotion.repository';
 // gets `not-usable`, the same answer as a code that does not exist, so nobody can find out which
 // codes there are, whose they are or which group they belong to by trying them.
 
-const refuse = (reason: CodeRefusalReason): CodeRefusal => ({ reason, remaining: null });
+export const refuse = (reason: CodeRefusalReason): CodeRefusal => ({ reason, remaining: null });
 
 /** The answer to every code this buyer cannot use and may not learn about. */
 export const NOT_USABLE: CodeRefusal = Object.freeze(refuse('not-usable'));
@@ -90,7 +90,8 @@ export function codeRefusalOf(input: RefusedCode): CodeRefusal {
 /**
  * The goods the minimum of the code is measured against, as the calculation measures them: the
  * lines it covers, after the discounts of the layers before the code's and of its own layer (the
- * calculation applies a code last in its layer).
+ * calculation applies a code last in its layer), without the units of a gift with purchase and as
+ * they were before that gift was spread over them.
  */
 function eligibleGoods(
   { request, covers }: Pick<RefusedCode, 'request' | 'covers'>,
@@ -111,22 +112,38 @@ function eligibleGoods(
       )
       .map((line) => line.id),
   );
-  return priced.lines
+  const gifts = new Map(priced.gifts.map((gift) => [gift.promotionId, gift]));
+  // A gift of a later layer than the code's was not given yet when the minimum was read.
+  const before = priced.applied.filter(
+    ({ promotionId, layer: at }) => gifts.has(promotionId) && LAYERS.indexOf(at) <= layer,
+  );
+  const giftUnits = before
+    .flatMap(({ promotionId }) => gifts.get(promotionId)!.lines)
+    .filter(({ lineId }) => covered.has(lineId))
+    .reduce((sum, { value }) => sum + value, 0n);
+  const goods = priced.lines
     .filter((line) => covered.has(line.lineId))
     .reduce(
       (sum, line) =>
         sum +
         line.gross -
         line.allocations
-          .filter((a) => a.promotionId !== record.id && LAYERS.indexOf(a.layer) <= layer)
+          .filter(
+            (a) =>
+              a.promotionId !== record.id &&
+              !gifts.has(a.promotionId) &&
+              LAYERS.indexOf(a.layer) <= layer,
+          )
           .reduce((off, a) => off + a.amount, 0n),
       0n,
     );
+  return goods - giftUnits;
 }
 
 /**
  * The discounts of a priced cart as the buyer's summary names them, in a fixed order: the entered
- * code, the first-order discount, each seller's offers together, the platform's offers, delivery.
+ * code, the first-order discount, the gifts, each seller's offers together, the platform's offers,
+ * delivery.
  * No promotion id, name, group or funding is in it.
  */
 export function buyerDiscountsOf(
@@ -136,6 +153,7 @@ export function buyerDiscountsOf(
   /** The owner seller of each promotion; one that is missing or null is the platform's. */
   owners: ReadonlyMap<string, string | null>,
 ): BuyerDiscount[] {
+  const gifts = new Set(priced.gifts.map((gift) => gift.promotionId));
   const merged = new Map<string, BuyerDiscount>();
   for (const { promotionId, layer, amount } of priced.applied) {
     if (amount <= 0n) continue;
@@ -146,13 +164,15 @@ export function buyerDiscountsOf(
           ? 'delivery'
           : promotionId === 'first-order'
             ? 'first-order'
-            : 'offer';
-    const sellerId = kind === 'offer' ? (owners.get(promotionId) ?? null) : null;
+            : gifts.has(promotionId)
+              ? 'gift'
+              : 'offer';
+    const sellerId = kind === 'offer' || kind === 'gift' ? (owners.get(promotionId) ?? null) : null;
     const key = `${kind}|${sellerId ?? ''}`;
     merged.set(key, { kind, sellerId, amount: (merged.get(key)?.amount ?? 0n) + amount });
   }
   // A seller's offers before the platform's (`~` sorts after every id).
   const rank = ({ kind, sellerId }: BuyerDiscount) =>
-    `${['code', 'first-order', 'offer', 'delivery'].indexOf(kind)}|${sellerId ?? '~'}`;
+    `${['code', 'first-order', 'gift', 'offer', 'delivery'].indexOf(kind)}|${sellerId ?? '~'}`;
   return [...merged.values()].sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
 }

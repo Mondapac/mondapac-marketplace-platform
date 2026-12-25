@@ -86,6 +86,7 @@ export class OwnPromotionFormOptionsBody {
   @ApiProperty({ description: 'Promotions that are live or wait for approval.' })
   activeCount!: number;
   @ApiProperty() maxActive!: number;
+  @ApiProperty({ description: 'Whether the Market has gifts with purchase.' }) gifts!: boolean;
 }
 
 export class OwnPromotionSampleLine {

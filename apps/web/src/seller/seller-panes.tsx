@@ -1,6 +1,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { OpeningHoursBox } from '../store-hours/store-hours-view.tsx';
+import type { StoreHours } from '../store-hours/store-hours.ts';
 import type { SellerCertificate, SellerShop } from '../storefront/types.ts';
 
 // The About and Certificates tabs of the seller page. No seller contact details: orders, delivery
@@ -38,7 +40,13 @@ function Facts({
   );
 }
 
-export function AboutPane({ shop }: { readonly shop: SellerShop }) {
+export function AboutPane({
+  shop,
+  hours,
+}: {
+  readonly shop: SellerShop;
+  readonly hours?: StoreHours | undefined;
+}) {
   const t = useTranslations('seller');
   const locale = useLocale();
   return (
@@ -72,6 +80,7 @@ export function AboutPane({ shop }: { readonly shop: SellerShop }) {
         />
         <Note>{t('through-mondapac')}</Note>
       </section>
+      <OpeningHoursBox hours={hours} />
     </div>
   );
 }

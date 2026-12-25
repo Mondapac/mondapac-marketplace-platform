@@ -18,6 +18,8 @@ export const ADMIN_REGISTRY_STATUS: Readonly<Record<string, number>> = Object.fr
   'review.proposer-cannot-reject': 403,
   'review.not-proposer': 403,
   'approval.same-admin': 403,
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'type.not-found': 404,
   'issuer.not-found': 404,
   'proposal.not-found': 404,
@@ -50,6 +52,8 @@ export const CSRF = {
   description: 'The CSRF token of the session',
 };
 export const UNAUTHORIZED = 'session.invalid (the cookie is cleared) or access.unauthenticated';
+export const STEP_UP_REFUSED =
+  'second-factor.required or second-factor.enrolment-required (details.actionKey)';
 export const SECOND_ADMIN =
   'review.second-admin-required (the requester may not approve), review.proposer-cannot-reject, ' +
   'review.not-proposer (only the requester withdraws), access.denied, request.csrf';

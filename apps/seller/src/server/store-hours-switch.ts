@@ -6,6 +6,8 @@ import {
   STORE_HOURS_VIEW_PERMISSION,
   storeHoursOf,
 } from '../store-hours/types.ts';
+import { STORE_STATUS_PATH } from '../store-hours/closing/types.ts';
+import { storeStatusNowOf } from '../store-status/types.ts';
 import { panelHostFor } from './bff.ts';
 import { panelConfig } from './config.ts';
 import { serverGet } from './server-fetch.ts';
@@ -30,7 +32,7 @@ export async function withStoreHoursSwitch(session: SellerSession): Promise<Sell
   const shown =
     session.sellerAccessState === 'approved' &&
     session.permissionKeys.includes(STORE_HOURS_VIEW_PERMISSION) &&
-    (await switchedOn());
+    (await switchedOn(STORE_HOURS_PATH, storeHoursOf));
   if (shown) return session;
   return {
     ...session,
@@ -38,13 +40,24 @@ export async function withStoreHoursSwitch(session: SellerSession): Promise<Sell
   };
 }
 
-async function switchedOn(): Promise<boolean> {
+/**
+ * Whether the store status shows (seller panel upgrade PR 1.5): to every member of an approved store
+ * while the same switch is on. Read from the status itself, which needs no key.
+ */
+export const storeStatusShown = async (session: SellerSession): Promise<boolean> =>
+  session.sellerAccessState === 'approved' &&
+  (await switchedOn(STORE_STATUS_PATH, storeStatusNowOf));
+
+async function switchedOn(
+  path: string,
+  viewOf: (body: unknown) => { readonly enabled: boolean } | null,
+): Promise<boolean> {
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId;
   if (marketId === undefined) return false;
   const last = kept.get(marketId);
   if (last !== undefined && last.until > Date.now()) return last.enabled;
-  const read = await serverGet<unknown>(STORE_HOURS_PATH, { timeoutMs: READ_TIMEOUT_MS });
-  const view = read.kind === 'ok' ? storeHoursOf(read.body) : null;
+  const read = await serverGet<unknown>(path, { timeoutMs: READ_TIMEOUT_MS });
+  const view = read.kind === 'ok' ? viewOf(read.body) : null;
   if (view === null) return false;
   kept.set(marketId, { enabled: view.enabled, until: Date.now() + SWITCH_TTL_MS });
   return view.enabled;

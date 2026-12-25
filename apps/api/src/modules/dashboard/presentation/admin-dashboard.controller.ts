@@ -122,7 +122,13 @@ export class AdminDashboardController {
       'period, with who pays, their budget and end; the same keys), `deliveryCosts` (what the courier deliveries of the orders ' +
       'paid in the period brought in and cost, with GST, against the period before, the ' +
       'deliveries not in it yet, and the open ones over the courier cost cap; key ' +
-      '`reporting.delivery-report.view`, which the Viewer role does not hold), and `health` (live listings and out of stock, ' +
+      '`reporting.delivery-report.view`, which the Viewer role does not hold), `netRevenue` (read only by name: Mondapac net revenue of ' +
+      'the orders paid in the period, before GST on its own fees and costs, with its seven parts, ' +
+      'the take rate, and the orders left out by reason; `withheld`, without an amount, until the ' +
+      'histories are loaded and the ledger is ready, or below 80% of the orders or their GMV; keys ' +
+      '`commission-payouts.settlement.view`, `reporting.delivery-report.view` and ' +
+      '`promotions.promotion.manage` together), `commission` (read only by name: the commission ' +
+      'alone; key `commission-payouts.settlement.view`), and `health` (live listings and out of stock, ' +
       'certificates expiring in 30 Market days, payout holds, dispute rate; each under its ' +
       "owner's key). A section the admin holds no key for is null. One that fails or takes over " +
       '1.5 s is `status: error` and the others still answer. Days are ' +
@@ -130,8 +136,8 @@ export class AdminDashboardController {
       '(`from` and `to`, Market days, both included) is at most 13 calendar months and ends by ' +
       "the Market's today; it is compared with as many days just before it. " +
       'With `sections`, only the named ones are read and the others are null; left out, all of ' +
-      'them answer but `highlights` (one figure of each Analytics page and the one before it, ' +
-      "under the keys of that figure's card), which is read only by name. " +
+      'them answer but `netRevenue`, `commission` and `highlights` (one figure of each Analytics page and the one before it, ' +
+      "under the keys of that figure's card), which are read only by name. " +
       'An unknown, repeated or empty name is validation.failed.',
   })
   @ApiQuery({ name: 'period', required: false, enum: ['today', '7d', '30d', 'month', 'custom'] })

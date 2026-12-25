@@ -123,6 +123,25 @@ describe('order detail', () => {
     expect(screen.queryByText('Waiting for Stripe')).toBeNull();
   });
 
+  it('says that no card was used when store credit paid the whole order', () => {
+    const cash = (amount: string) => ({ amount, currency: 'AUD' });
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({
+            paymentIntentId: null,
+            storeCredit: cash('2000'),
+            cardAmount: cash('0'),
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByText('None: no card was used')).toBeTruthy();
+    expect(screen.queryByText('Paid by card')).toBeNull();
+  });
+
   it('shows names for the customer, the shop and each line when present', () => {
     render(
       wrap(

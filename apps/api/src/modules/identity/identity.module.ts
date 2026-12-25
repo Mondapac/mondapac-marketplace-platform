@@ -249,6 +249,7 @@ import { ReviewerShortNames } from './application/use-cases/reviewer-short-names
 import { MembershipOf } from './application/use-cases/membership-of.use-case';
 import { NotifyAccessReviewers } from './application/use-cases/notify-access-reviewers.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
+import { CustomerAccountIsOwn } from './application/use-cases/customer-account-is-own.use-case';
 import { OwnAccountTiedToSeller } from './application/use-cases/own-account-tied-to-seller.use-case';
 import { CustomerAccountsTiedToStaff } from './application/use-cases/customer-accounts-tied-to-staff.use-case';
 import { CustomerDirectoryPage } from './application/use-cases/customer-directory-page.use-case';
@@ -1528,6 +1529,10 @@ function useCaseProvider<D, U>(
       unitOfWork: true,
       accounts: true,
     }),
+    useCaseProvider(CustomerAccountIsOwn, {
+      unitOfWork: true,
+      accounts: true,
+    }),
     useCaseProvider(OwnAccountTiedToSeller, {
       unitOfWork: true,
       accounts: true,
@@ -2542,6 +2547,7 @@ function useCaseProvider<D, U>(
         CustomerAccountExists,
         CustomerDirectoryRecords,
         CustomerDirectoryPage,
+        CustomerAccountIsOwn,
         OwnAccountTiedToSeller,
         CustomerAccountsTiedToStaff,
         EraseCustomerAccount,
@@ -2581,6 +2587,7 @@ function useCaseProvider<D, U>(
         customerAccountExists: CustomerAccountExists,
         customerDirectoryRecords: CustomerDirectoryRecords,
         customerDirectoryPage: CustomerDirectoryPage,
+        customerAccountIsOwn: CustomerAccountIsOwn,
         ownAccountTiedToSeller: OwnAccountTiedToSeller,
         customerAccountsTiedToStaff: CustomerAccountsTiedToStaff,
         eraseCustomerAccount: EraseCustomerAccount,
@@ -2620,6 +2627,7 @@ function useCaseProvider<D, U>(
           customerAccountExists,
           customerDirectoryRecords,
           customerDirectoryPage,
+          customerAccountIsOwn,
           ownAccountTiedToSeller,
           customerAccountsTiedToStaff,
           eraseCustomerAccount,

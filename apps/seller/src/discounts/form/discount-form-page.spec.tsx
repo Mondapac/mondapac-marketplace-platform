@@ -39,6 +39,7 @@ const OPTIONS: FormOptions = {
   newSellerDays: 30,
   activeCount: 1,
   maxActive: 20,
+  gifts: true,
 };
 const SALE: SampleSale = {
   currency: 'AUD',
@@ -97,6 +98,7 @@ const saved: DiscountDetail = {
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
@@ -344,6 +346,36 @@ describe('"You receive"', () => {
     fill('Percentage off (%)', '15');
     press('Show what I receive');
     expect(screen.getByText('Enter a price.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+  });
+});
+
+describe('a gift with purchase', () => {
+  it('says it in plain words, warns about a dear gift and prices the sale that earns it', async () => {
+    answer(ok({}));
+    page('GIFT_WITH_PURCHASE', { patch: { giftProductId: id('b1') } });
+    fill('Minimum spend on your products (AUD)', '50');
+    fill('Highest price of one gift (AUD)', '60');
+    expect(screen.getByText(/A gift worth more than 50% of the whole cart/)).toBeTruthy();
+    fill('Highest price of one gift (AUD)', '10');
+    expect(screen.queryByText(/of the whole cart is checked/)).toBeNull();
+    expect(screen.getByText('Spend $50.00 in your store, get the gift free.')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /^Most off one order/ })).toBeNull();
+    press('Show what I receive');
+    expect(await screen.findByText('$36.12')).toBeTruthy();
+    expect(sent()[0]?.[2]).toMatchObject({
+      lines: [
+        { unitPriceMinor: '5000', quantity: 1 },
+        { productId: id('b1'), unitPriceMinor: '1000', quantity: 1 },
+      ],
+    });
+  });
+
+  it('asks for the gift before anything is sent', async () => {
+    answer(ok({}));
+    page('GIFT_WITH_PURCHASE');
+    press('Create discount');
+    expect(await screen.findByText('Choose the gift.')).toBeTruthy();
     expect(sent()).toHaveLength(0);
   });
 });

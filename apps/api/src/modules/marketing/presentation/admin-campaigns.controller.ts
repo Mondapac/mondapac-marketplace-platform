@@ -49,7 +49,7 @@ import { UnscheduleCampaign } from '../application/use-cases/unschedule-campaign
 import { ViewCampaignFormOptions } from '../application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaign } from '../application/use-cases/view-campaign.use-case';
 import { campaignStateOf, type CampaignRecord } from '../domain/campaign';
-import { DOCS, bodyOf, noStore, refuseUnknown, settle } from './http-answers';
+import { DOCS, bodyOf, noStore, settle, versionIn } from './http-answers';
 import {
   CAMPAIGN_TERM_KEYS,
   CampaignBody,
@@ -406,10 +406,7 @@ export class AdminCampaignsController {
     @Param('id') campaignId: string,
   ): Promise<void> {
     noStore(response);
-    refuseUnknown(request.query, ['expectedVersion']);
-    const { expectedVersion: raw } = request.query;
-    const expectedVersion =
-      typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : null;
+    const expectedVersion = versionIn(request);
     const result = await this.remove.execute(context, { campaignId, expectedVersion });
     settle(this.#logger, 'marketing.delete-route', context, result);
   }

@@ -85,7 +85,9 @@ export type CertificateField =
   | 'scope-location'
   | 'scope-text'
   | 'confirmation-reference'
-  | 'issuer-request-typed-name';
+  | 'issuer-request-typed-name'
+  | 'draft-answer-text'
+  | 'submission-answer-text';
 
 /**
  * Field encryption and the content hash under the seller's subject key (design 10.1, 10.2).

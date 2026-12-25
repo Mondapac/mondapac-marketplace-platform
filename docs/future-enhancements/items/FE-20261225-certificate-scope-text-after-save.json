@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-certificate-scope-text-after-save",
+  "area": "admin",
+  "title": "Certificate review: show the saved location and scope at once",
+  "desc": "After Save location and scope, the card shows Not recorded yet together with the saved message until the page is opened again. Show the new values in place of the first line.",
+  "src": "docs/modules/certification/notes.md",
+  "date": "2026-12-25",
+  "trig": "The next change of the certificate review page",
+  "prio": "پایین",
+  "status": "موکول"
+}

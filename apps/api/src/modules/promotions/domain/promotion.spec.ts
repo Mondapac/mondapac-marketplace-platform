@@ -19,6 +19,7 @@ const AU_RULES: PromotionRules = {
   newSellerDays: 30,
   platformBudgetStepUpMinor: 200000n,
   gstRulingConfirmed: false,
+  giftWithPurchase: true,
   customerGroupReturningDays: 60,
   referral: {
     maxRewardMinor: 2000n,
@@ -36,6 +37,7 @@ const ZZ_RULES: PromotionRules = {
   newSellerDays: 14,
   platformBudgetStepUpMinor: 300000n,
   gstRulingConfirmed: true,
+  giftWithPurchase: true,
   customerGroupReturningDays: 45,
   referral: {
     maxRewardMinor: 1500n,
@@ -398,6 +400,17 @@ const rawMulti = (over: Record<string, unknown> = {}) => ({
   groupQty: 3,
   groupPriceMinor: '1000',
   productIds: [PRODUCT],
+  ...over,
+});
+const rawGift = (over: Record<string, unknown> = {}) => ({
+  ...base,
+  type: 'GIFT_WITH_PURCHASE',
+  name: 'Free dates',
+  funding: 'SELLER',
+  giftProductId: PRODUCT,
+  getQty: 1,
+  minSpendMinor: '5000',
+  reward: { kind: 'FIXED', amountMinor: '1000' },
   ...over,
 });
 const rawBundle = (over: Record<string, unknown> = {}) => ({
@@ -1187,3 +1200,98 @@ describe.each([
     ]);
   });
 });
+
+describe.each([
+  ['AU', AU_RULES],
+  ['ZZ', ZZ_RULES],
+] as const)(
+  'gift with purchase (marketing phase 2, PR 2.3): checkDraft in market %s',
+  (_code, rules) => {
+    const codes = (draft: PromotionDraft, owner: Parameters<typeof checkDraft>[1] = seller) =>
+      checkDraft(draft, owner, rules).map((i) => `${i.path}:${i.code}`);
+    const platformGift = (over: Record<string, unknown> = {}) =>
+      parsed(
+        rawGift({
+          funding: 'PLATFORM',
+          budgetMinor: '100000',
+          sellerIds: [SELLER],
+          testMode: !rules.gstRulingConfirmed,
+          ...over,
+        }),
+      );
+
+    it('reads the gift, its units, its highest price and the spend that earns it', () => {
+      expect(parsed(rawGift({ getQty: 2 }))).toMatchObject({
+        giftProductId: PRODUCT,
+        getQty: 2,
+        minSpendMinor: 5000n,
+        reward: { kind: 'FIXED', amount: 1000n },
+      });
+      expect(parseDraft(rawGift({ giftProductId: 'dates' }))).toMatchObject({
+        ok: false,
+        error: [{ path: 'giftProductId', code: 'value' }],
+      });
+    });
+
+    it('is a store’s or the platform’s, in the cart layer of whoever pays for it', () => {
+      expect(codes(parsed(rawGift()))).toEqual([]);
+      expect(codes(platformGift(), platform)).toEqual([]);
+      expect(layerOf('GIFT_WITH_PURCHASE', 'seller')).toBe('SELLER_CART');
+      expect(layerOf('GIFT_WITH_PURCHASE', platform)).toBe('PLATFORM_CART');
+    });
+
+    it.each([
+      [{ giftProductId: undefined }, 'giftProductId:required'],
+      [{ getQty: undefined }, 'getQty:required'],
+      [{ getQty: 11 }, 'getQty:value'],
+      [{ minSpendMinor: undefined }, 'minSpendMinor:required'],
+      [{ reward: { kind: 'PERCENT', bps: 1000 } }, 'reward.kind:value'],
+      [{ maxPerOrderMinor: '500' }, 'maxPerOrderMinor:not-allowed'],
+      [{ getQty: 2, budgetMinor: '1999' }, 'budgetMinor:below-one-gift'],
+      [{ buyQty: 1 }, 'buyQty:not-allowed'],
+    ])('refuses %j', (over, issue) => {
+      expect(codes(parsed(rawGift(over)))).toContain(issue);
+    });
+
+    it('keeps the gift product to this type, and a platform gift to one store', () => {
+      expect(codes(parsed(rawSale({ giftProductId: PRODUCT })))).toContain(
+        'giftProductId:not-allowed',
+      );
+      for (const sellerIds of [[], [SELLER, PRODUCT]]) {
+        expect(codes(platformGift({ sellerIds }), platform)).toContain('sellerIds:one-store');
+      }
+    });
+
+    it('never spends platform money before the tax ruling', () => {
+      expect(codes(platformGift({ testMode: false }), platform).length > 0).toBe(
+        !rules.gstRulingConfirmed,
+      );
+    });
+
+    it('holds the highest price, as a share of the smallest cart that earns it, to the seller maximum', () => {
+      const at = (amount: number, spend: number) =>
+        parsed(
+          rawGift({
+            reward: { kind: 'FIXED', amountMinor: `${amount}` },
+            minSpendMinor: `${spend}`,
+          }),
+        );
+      const max = rules.sellerMaxDiscountBps;
+      expect(codes(at(max, 10000 - max))).toEqual([]);
+      expect(codes(at(max + 1, 10000 - max - 1))).toEqual([
+        'reward.amountMinor:exceeds-seller-maximum',
+      ]);
+
+      const reason = (draft: PromotionDraft) =>
+        approvalReason({ sellerActiveDays: 400, reward: approvalRewardOf(draft) }, rules);
+      const prior = rules.priorApprovalDiscountBps;
+      expect(reason(at(prior, 10000 - prior))).toBeNull();
+      expect(reason(at(prior + 1, 10000 - prior - 1))).toBe('HIGH_DISCOUNT');
+      // Every unit counts, and a share between two basis points is the higher one.
+      expect(approvalRewardOf(parsed(rawGift({ getQty: 2 })))).toEqual({
+        kind: 'PERCENT',
+        bps: 2858,
+      });
+    });
+  },
+);

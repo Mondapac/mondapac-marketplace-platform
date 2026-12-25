@@ -1209,7 +1209,8 @@ const registerLookupSchema = z.strictObject({
 
 /**
  * The limits of a store's opening hours and status (ADR-0064 decision 10). They are the Market's
- * starting values: the admin settings of these limits come with the seller panel upgrade, PR 1.7.
+ * starting values: an admin changes them in Settings > Orders > Order acceptance, within these same
+ * bounds (settings/domain/definitions.ts). `daysAheadMax` has no setting and is read from here.
  */
 const storeHoursLimitsSchema = z
   .strictObject({
@@ -1217,8 +1218,8 @@ const storeHoursLimitsSchema = z
     specialDaysMax: z.number().int().min(1).max(100),
     /** How far ahead a special day or a closing may lie. */
     daysAheadMax: z.number().int().min(30).max(800),
-    /** The longest busy time or pause. */
-    pauseMaxMinutes: z.number().int().min(30).max(10_080),
+    /** The longest busy time or pause; whole hours, as the admin setting holds it. */
+    pauseMaxMinutes: z.number().int().min(60).max(10_080).multipleOf(60),
     /** The extra preparation minutes a busy store may choose from, ascending. */
     busyStepsMinutes: z
       .array(z.number().int().min(5).max(240))
@@ -2315,7 +2316,8 @@ const marketSchema = z
      * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
      * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
-     * be created and applied in test mode only. `firstOrder`: the first-order discount an admin
+     * be created and applied in test mode only. `giftWithPurchase` (absent means off): gifts with
+     * purchase may be made and are given; off also stops the ones that exist. `firstOrder`: the first-order discount an admin
      * has not yet edited (the stored settings win): switch, `kind` (PERCENT uses `percentBps`,
      * FIXED uses `amountMinor`), optional `capMinor`, `minSpendMinor` and `monthlyBudgetMinor`.
      * `batchCodes` (phase 2, single-use code batches; absent means an admin cannot generate
@@ -2333,7 +2335,10 @@ const marketSchema = z
      * a referral code. `cashback` (absent means the Market has no cashback): `maxBps` the most of
      * the goods paid that a promotion may credit and `maxCapMinor` the most one order may be
      * credited; `sellerMinBps` (absent means none) the least a seller's own cashback for its
-     * exclusive customers may credit (customers phase 4c). The credits themselves (amounts, caps, budgets) are promotion data.
+     * exclusive customers may credit (customers phase 4c). `apologyCoupons` (marketing PR 1.4; absent
+     * means no apology coupon can be given): `perOrderMinor` what one order may be given in all, and
+     * `monthlyPerStaffMinor` what one admin may give in a calendar month of the Market's zone, before
+     * a second admin has to approve (AU A$20 and A$200). The credits themselves (amounts, caps, budgets) are promotion data.
      * Whether promotions are on is not config: an admin sets it at runtime
      * (`promotions.market_settings`), off by default.
      */
@@ -2350,6 +2355,7 @@ const marketSchema = z
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         gstRulingConfirmed: z.boolean(),
+        giftWithPurchase: z.boolean().optional(),
         maxActivePromotionsPerSeller: z.number().int().min(1).max(10000),
         batchCodes: z
           .strictObject({
@@ -2402,6 +2408,16 @@ const marketSchema = z
             'sellerMinBps must not exceed maxBps',
           )
           .optional(),
+        apologyCoupons: z
+          .strictObject({
+            perOrderMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            monthlyPerStaffMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+          })
+          .refine(
+            (value) => value.monthlyPerStaffMinor >= value.perOrderMinor,
+            'monthlyPerStaffMinor must be at least perOrderMinor',
+          )
+          .optional(),
         firstOrder: z
           .strictObject({
             enabled: z.boolean(),
@@ -2430,10 +2446,16 @@ const marketSchema = z
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
      * long before the first day the work should start. `categories` and `suggestedText` only fill
      * in a new campaign, for the admin to change; a text here never makes a certification claim.
+     * `campaignDisplay`: a popup, slide or showcase of a planned campaign shows to buyers only while
+     * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
+     * `campaignLinks.enabled` (PR 4.3): campaign links are counted and tied to the orders of buyers
+     * who agreed; off (false or absent) a link only opens its page and no buyer is asked anything.
      */
     marketing: z
       .strictObject({
         budgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+        campaignDisplay: z.boolean().optional(),
+        campaignLinks: z.strictObject({ enabled: z.boolean() }).optional(),
         occasions: z
           .array(
             z.strictObject({

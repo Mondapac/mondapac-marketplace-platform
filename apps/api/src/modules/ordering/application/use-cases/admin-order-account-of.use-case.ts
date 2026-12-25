@@ -10,16 +10,23 @@ export type AdminOrderAccountOfFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'ordering.order-not-found' };
 
+export interface OrderAccountView {
+  readonly accountId: Id<'Account'>;
+  /** The payment was taken; a later refund does not change it. */
+  readonly paid: boolean;
+}
+
 /**
  * `ordering.admin-order-account-of`: the customer account that placed an order, by the order's id
  * (the order "number" the panels show), for the admin Customers search (customers management phase
  * 2b, gap a). Rule: `permissions [ordering.order.view]`, a platform admin that is not acting as a
  * seller. An unknown id, text that is no order id and another Market's order are all
- * `ordering.order-not-found`, so nothing tells them apart. The account id only. Not over HTTP.
+ * `ordering.order-not-found`, so nothing tells them apart. The account id and
+ * whether the order was paid (an apology coupon needs a paid one), nothing else. Not over HTTP.
  */
 export class AdminOrderAccountOf extends UseCase<
   { readonly orderId: unknown },
-  { readonly accountId: Id<'Account'> },
+  OrderAccountView,
   AdminOrderAccountOfFailure
 > {
   static override readonly access: AccessDeclaration = {
@@ -37,7 +44,7 @@ export class AdminOrderAccountOf extends UseCase<
   protected async handle(
     context: CallContext,
     input: { readonly orderId: unknown },
-  ): Promise<Result<{ readonly accountId: Id<'Account'> }, AdminOrderAccountOfFailure>> {
+  ): Promise<Result<OrderAccountView, AdminOrderAccountOfFailure>> {
     const { actor } = context;
     if (
       actor.kind !== 'authenticated' ||
@@ -55,6 +62,9 @@ export class AdminOrderAccountOf extends UseCase<
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     if (read.value === null) return err({ code: 'ordering.order-not-found' });
-    return ok({ accountId: read.value.accountId });
+    return ok({
+      accountId: read.value.accountId,
+      paid: read.value.paymentState === 'captured',
+    });
   }
 }

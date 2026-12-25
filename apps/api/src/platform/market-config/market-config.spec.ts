@@ -1968,6 +1968,11 @@ describe('loadMarketConfigs', () => {
         /pickupDaysAheadMax/,
       ],
       [
+        'a longest pause that is no whole hour',
+        (c: typeof SELLERS) => void (c.storeHours.pauseMaxMinutes = 90),
+        /pauseMaxMinutes/,
+      ],
+      [
         'busy steps that do not rise',
         (c: typeof SELLERS) => void (c.storeHours.busyStepsMinutes = [30, 15]),
         /ascending/,
@@ -2762,6 +2767,40 @@ describe('promotions.batchCodes (single-use code batches)', () => {
     ['an unknown key', { ...BATCH, prefix: 'X' }],
   ])('rejects %s', (_label, batchCodes) => {
     expect(() => load(batchCodes)).toThrow(InvalidMarketConfigError);
+  });
+});
+
+describe('promotions.apologyCoupons (the limits of an apology coupon)', () => {
+  const { promotions: PROMOTIONS } = JSON.parse(
+    JSON.stringify(
+      loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).get(testMarketId('AU')),
+    ),
+  ) as { promotions: Record<string, unknown> };
+  const load = (apologyCoupons?: unknown) =>
+    loadMarketConfigs(
+      [directoryWith({ 'QQ.json': { ...VALID, promotions: { ...PROMOTIONS, apologyCoupons } } })],
+      [QQ],
+    ).get(QQ)!.promotions?.apologyCoupons;
+
+  it('is optional, and is 20.00 an order and 200.00 a month in Australia', () => {
+    expect(load()).toBeUndefined();
+    expect(PROMOTIONS['apologyCoupons']).toEqual({
+      perOrderMinor: 2000,
+      monthlyPerStaffMinor: 20000,
+    });
+    expect(load(PROMOTIONS['apologyCoupons'])).toEqual(PROMOTIONS['apologyCoupons']);
+  });
+
+  it.each([
+    [
+      'a monthly limit below the limit for one order',
+      { perOrderMinor: 2000, monthlyPerStaffMinor: 1999 },
+    ],
+    ['a zero limit', { perOrderMinor: 0, monthlyPerStaffMinor: 100 }],
+    ['one limit only', { perOrderMinor: 2000 }],
+    ['an unknown key', { perOrderMinor: 1, monthlyPerStaffMinor: 1, yearlyMinor: 1 }],
+  ])('rejects %s', (_label, value) => {
+    expect(() => load(value)).toThrow(InvalidMarketConfigError);
   });
 });
 

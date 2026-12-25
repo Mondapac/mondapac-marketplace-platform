@@ -8,7 +8,7 @@ import { sitemapHost } from '../src/seo/sitemap.ts';
 export const dynamic = 'force-dynamic';
 
 /** Pages that are never worth a crawl, whatever their meta tags say. */
-const BLOCKED_PATHS = ['/search', '/cart', '/checkout', '/account'];
+const BLOCKED_PATHS = ['/search', '/cart', '/checkout', '/account', '/go'];
 
 /** The path itself, its sub-paths and its query, but not a longer name such as `/searchable`. */
 const blockRules = (path: string): string[] => [`${path}$`, `${path}/`, `${path}?`];
