@@ -2,10 +2,7 @@ import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EmailKind } from '../../domain/marketing-consent';
 import type { LegalDependencies } from '../legal-dependencies';
-import {
-  newMarketingEmailAgreements,
-  type MarketingAudiencePage,
-} from '../marketing-consent-flow';
+import { newMarketingEmailAgreements, type MarketingAudiencePage } from '../marketing-consent-flow';
 
 interface Input {
   readonly kind: EmailKind;
