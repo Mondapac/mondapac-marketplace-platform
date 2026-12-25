@@ -178,6 +178,8 @@ describe('seller certificate routes over HTTP (integration)', () => {
       requiresDocument: true,
       requiresExpiry: true,
       names: { en: 'Halal' },
+      guides: {},
+      requirements: [],
     });
     catalog.addType(market, {
       typeId: VEGAN_TYPE,
@@ -189,6 +191,8 @@ describe('seller certificate routes over HTTP (integration)', () => {
       requiresDocument: false,
       requiresExpiry: false,
       names: { en: 'Vegan' },
+      guides: {},
+      requirements: [],
     });
     catalog.addIssuer(market, {
       id: ISSUER,

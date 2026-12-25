@@ -238,8 +238,8 @@ export class AdminCertificationTypeController {
     summary: 'Save a new revision of a type',
     description:
       `${EDIT} Under the type version read. A revision that only tightens is published at ` +
-      'once; one that relaxes a setting or removes a claim term waits pending until a second ' +
-      'admin approves it. verificationMode never changes. A published revision opens a review ' +
+      'once; one that relaxes a setting, removes a claim term or eases a requirement (removed, no ' +
+      'longer required, another kind of answer) waits pending until a second admin approves it. verificationMode never changes. A published revision opens a review ' +
       'in Admin Inbox › System requests while the Market reviews area certification (then ' +
       '`note` is required; 400 on note without it); a reviewer who rejects it restores the ' +
       'content before only when that relaxes nothing. A proposed new type is changed only by ' +

@@ -91,6 +91,16 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       requiresDocument: true,
       requiresExpiry: true,
       names: { en: 'Halal' },
+      guides: { en: 'Ask your body first.' },
+      requirements: [
+        {
+          key: 'site',
+          kind: 'short-text' as const,
+          required: true,
+          locales: { en: { title: 'Name of the site', help: null } },
+          choices: [],
+        },
+      ],
     };
     const vegan = {
       ...halal,
@@ -102,6 +112,8 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       requiresDocument: false,
       requiresExpiry: false,
       names: { en: 'Vegan' },
+      guides: {},
+      requirements: [],
     };
     const retired = {
       ...halal,
@@ -1296,7 +1308,10 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         requiresDocument: true,
         requiresExpiry: true,
         issuers: [{ issuerId: r.activeIssuer.id, displayName: 'Halal Authority' }],
+        guides: { en: 'Ask your body first.' },
+        requirements: [expect.objectContaining({ key: 'site', kind: 'short-text' })],
       });
+      expect(halal.revisionId).toBe(r.halal.revisionId);
       expect(types.find((t) => t.code === 'vegan')!.issuers).toEqual([]);
     });
 

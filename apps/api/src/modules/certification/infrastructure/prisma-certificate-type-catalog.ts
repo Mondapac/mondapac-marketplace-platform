@@ -8,10 +8,14 @@ import type {
 import { LIVE_TYPE_STATUSES } from '../domain/registry';
 import type { TypeSettings } from '../domain/seller-certificate';
 import type { IssuerState } from '../domain/validity';
+import { REQUIREMENTS_INCLUDE, toRequirements, type RequirementRow } from './type-requirement-rows';
 
 const MODES: readonly string[] = ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'];
 
-const TYPE_INCLUDE = { publishedRevision: { include: { texts: true } } } as const;
+const TYPE_INCLUDE = { publishedRevision: true } as const;
+const SELLER_VIEW_INCLUDE = {
+  publishedRevision: { include: { texts: true, requirements: REQUIREMENTS_INCLUDE } },
+} as const;
 
 interface TypeRow {
   id: string;
@@ -24,12 +28,11 @@ interface TypeRow {
     requiresIssuerRegistry: boolean;
     requiresDocument: boolean;
     requiresExpiry: boolean;
-    texts: readonly { locale: string; name: string }[];
   } | null;
 }
 
 /** A type with no readable published revision is a fault: reject, never drop (fail closed). */
-function toView(row: TypeRow): SellerTypeView {
+function toSettings(row: TypeRow): TypeSettings {
   const revision = row.publishedRevision;
   if (
     revision === null ||
@@ -39,8 +42,6 @@ function toView(row: TypeRow): SellerTypeView {
   ) {
     throw new Error(`certification type ${row.code} has no readable published revision`);
   }
-  const names: Record<string, string> = {};
-  for (const text of revision.texts) names[text.locale] = text.name;
   return {
     typeId: row.id as Id<'CertificationType'>,
     code: row.code,
@@ -50,7 +51,27 @@ function toView(row: TypeRow): SellerTypeView {
     requiresIssuerRegistry: revision.requiresIssuerRegistry,
     requiresDocument: revision.requiresDocument,
     requiresExpiry: revision.requiresExpiry,
-    names,
+  };
+}
+
+/** The type as the seller's forms show it: its settings, public names, guides and requirements. */
+function toView(
+  row: TypeRow & {
+    publishedRevision: {
+      texts: readonly { locale: string; name: string; sellerGuide: string | null }[];
+      requirements: readonly RequirementRow[];
+    } | null;
+  },
+): SellerTypeView {
+  const settings = toSettings(row);
+  const { texts, requirements } = row.publishedRevision!;
+  return {
+    ...settings,
+    names: Object.fromEntries(texts.map((text) => [text.locale, text.name])),
+    guides: Object.fromEntries(
+      texts.flatMap((text) => (text.sellerGuide === null ? [] : [[text.locale, text.sellerGuide]])),
+    ),
+    requirements: toRequirements(requirements),
   };
 }
 
@@ -81,7 +102,7 @@ export class PrismaCertificateTypeCatalog implements CertificateTypeCatalog {
       where: { marketId: market.marketId, code, status: { in: [...LIVE_TYPE_STATUSES] } },
       include: TYPE_INCLUDE,
     });
-    return row === null ? null : toView(row);
+    return row === null ? null : toSettings(row);
   }
 
   async typeById(
@@ -92,7 +113,7 @@ export class PrismaCertificateTypeCatalog implements CertificateTypeCatalog {
       where: { marketId: market.marketId, id: typeId, status: { in: [...LIVE_TYPE_STATUSES] } },
       include: TYPE_INCLUDE,
     });
-    return row === null ? null : toView(row);
+    return row === null ? null : toSettings(row);
   }
 
   async issuer(market: MarketContext, issuerId: Id<'Issuer'>): Promise<IssuerChoice | null> {
@@ -119,7 +140,7 @@ export class PrismaCertificateTypeCatalog implements CertificateTypeCatalog {
   async activeTypes(market: MarketContext): Promise<readonly SellerTypeView[]> {
     const rows = await this.prisma.tx(market).certificationType.findMany({
       where: { marketId: market.marketId, status: 'active', publishedRevisionId: { not: null } },
-      include: TYPE_INCLUDE,
+      include: SELLER_VIEW_INCLUDE,
       orderBy: { code: 'asc' },
     });
     return rows.map(toView);

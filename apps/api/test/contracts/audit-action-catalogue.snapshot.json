@@ -1910,11 +1910,13 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
       "revisionId": "id",
       "revisionNo": "integer",
-      "supersededProposalId": "id"
+      "supersededProposalId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1924,10 +1926,12 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
       "revisionId": "id",
-      "revisionNo": "integer"
+      "revisionNo": "integer",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1958,8 +1962,10 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1969,9 +1975,11 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fileRequirementsAdded": "integer",
       "proposalId": "id",
       "reasonGiven": "boolean",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {
@@ -1997,8 +2005,10 @@
     "before": null,
     "after": {
       "claimTermsChanged": "boolean",
+      "fileRequirementsAdded": "integer",
       "reasonGiven": "boolean",
-      "revisionId": "id"
+      "revisionId": "id",
+      "textRequirementsAdded": "integer"
     }
   },
   {

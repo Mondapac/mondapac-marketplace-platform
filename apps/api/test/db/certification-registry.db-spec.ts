@@ -3,8 +3,10 @@ import type { Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { SubmitWrite } from '../../src/modules/certification/application/ports/seller-certificate.repository';
+import type { TypeRequirement } from '../../src/modules/certification/domain/type-requirement';
 import type { TypeRevisionContent } from '../../src/modules/certification/domain/type-revision';
 import { PrismaCertificateReviewRepository } from '../../src/modules/certification/infrastructure/prisma-certificate-review.repository';
+import { PrismaCertificateTypeCatalog } from '../../src/modules/certification/infrastructure/prisma-certificate-type-catalog';
 import { PrismaCertificationRegistryRepository } from '../../src/modules/certification/infrastructure/prisma-certification-registry.repository';
 import { PrismaSellerCertificateRepository } from '../../src/modules/certification/infrastructure/prisma-seller-certificate.repository';
 import { SubjectKeyRegistryCipher } from '../../src/modules/certification/infrastructure/subject-key-registry-cipher';
@@ -331,6 +333,75 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
     ).rejects.toBeInstanceOf(StaleAggregateError);
     await inUnit(() => registry.setTypeStatus(market, typeId, 'inactive', 2));
     expect(await read(() => registry.type(other, typeId), other)).toBeNull();
+  });
+
+  it('saves and reads the seller guide and the requirements in their order (build brief 1.1a)', async () => {
+    const { typeId, revisionId } = await type();
+    // A revision without them reads as none.
+    const plain = await read(() => registry.revision(market, revisionId));
+    expect(plain!.content.requirements).toEqual([]);
+    expect(Object.values(plain!.content.locales).map((l) => l.sellerGuide)).toEqual(
+      locales.map(() => null),
+    );
+
+    const requirement = (
+      key: string,
+      kind: TypeRequirement['kind'],
+      help: string | null,
+      choices: readonly string[] = [],
+    ): TypeRequirement => ({
+      key,
+      kind,
+      required: help === null,
+      locales: Object.fromEntries(locales.map((l) => [l, { title: `${key} ${l}`, help }])),
+      choices: choices.map((choice) => ({
+        key: choice,
+        labels: Object.fromEntries(locales.map((l) => [l, `${choice} ${l}`])),
+      })),
+    });
+    // Neither the requirements nor the choices are in the order of their keys.
+    const requirements = [
+      requirement('zone', 'choice', 'Pick one.\nOnly one.', ['whole', 'line', 'area']),
+      requirement('report', 'file', null),
+      requirement('audited-on', 'date', null),
+      requirement('site', 'short-text', 'As printed.'),
+      requirement('declared', 'confirmation', null),
+    ];
+    const plainContent = contentOf({ requirements });
+    const content: TypeRevisionContent = {
+      ...plainContent,
+      locales: Object.fromEntries(
+        Object.entries(plainContent.locales).map(([l, entry]) => [
+          l,
+          { ...entry, sellerGuide: 'Ask your body first.\nIt takes two weeks.' },
+        ]),
+      ),
+    };
+    const next = uuid7() as Id<'CertificationTypeRevision'>;
+    await inUnit(async () => {
+      await registry.addRevision(market, {
+        id: next,
+        typeId,
+        content,
+        authorAccountId: uuid7() as Id<'Account'>,
+        changeReasonCiphertext: null,
+        createdAt: T1,
+      });
+      await registry.publishRevision(market, typeId, next, 1);
+    });
+    expect((await read(() => registry.revision(market, next)))!.content).toEqual(content);
+    // The earlier revision keeps what it had.
+    expect((await read(() => registry.revision(market, revisionId)))!.content.requirements).toEqual(
+      [],
+    );
+
+    // The seller's forms read the published revision.
+    const catalog = new PrismaCertificateTypeCatalog(persistence.service);
+    const view = (await read(() => catalog.activeTypes(market))).find((t) => t.typeId === typeId);
+    expect(view).toMatchObject({ revisionId: next, requirements });
+    expect(view!.guides).toEqual(
+      Object.fromEntries(locales.map((l) => [l, 'Ask your body first.\nIt takes two weeks.'])),
+    );
   });
 
   it('keeps one pending proposal per subject and refuses the proposer as decider', async () => {
@@ -845,15 +916,19 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
     });
 
     // Closed types leave the default list and come after the open ones on request.
+    // Judged within one read: other files add types to the shared database between two reads.
     const listed = (includeClosed: boolean) =>
       read(() => registry.listTypes(market, { includeClosed })).then((rows) =>
-        rows.map((r) => r.type.id),
+        rows.map((r) => r.type),
       );
-    expect(await listed(false)).not.toContain(typeId);
-    const all = await listed(true);
-    expect(all).toEqual(expect.arrayContaining([typeId, withdrawn.typeId]));
+    const isClosed = (t: { readonly status: string }) =>
+      t.status === 'rejected' || t.status === 'withdrawn';
     const open = await listed(false);
-    expect(all.slice(0, open.length)).toEqual(open);
+    expect(open.map((t) => t.id)).not.toContain(typeId);
+    expect(open.some(isClosed)).toBe(false);
+    const all = await listed(true);
+    expect(all.map((t) => t.id)).toEqual(expect.arrayContaining([typeId, withdrawn.typeId]));
+    expect(all.slice(all.findIndex(isClosed)).every(isClosed)).toBe(true);
   });
 
   it('keeps the type status lifecycle in the database (FE-091)', async () => {
