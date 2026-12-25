@@ -661,8 +661,8 @@ checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
 as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
-unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
-section "Starting list of issuers".
+unchanged. AU starts with 18 halal and 4 organic bodies from the government's export lists. Details:
+`notes.md`, section "Starting list of issuers".
 
 ### Change log: a seller answers the requirements of a type (certificate structure PR 1.3, 2026-12-24)
 
