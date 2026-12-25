@@ -135,7 +135,8 @@ while the assistant is off.
   version of an admin starts. `categoryRatesBps` gives the rate of every tax category of
   `catalog.taxCategories` in basis points (0 to 5000; AU `taxable` 1000 and `gst_free` 0): the API
   refuses to start when a category has no rate, or a rate names a category the catalog lacks. While a
-  strategy taken over from before the rate versions is in force, schedule a full version first.
+  strategy taken over from before the rate versions is in force, add no category: a full version must have
+  started first.
   `defaultRateBps` (AU 1000) is the rate of a line in no category, such as a delivery. Without the
   section tax is unavailable and checkout fails closed. The AU values wait for the tax adviser.
 

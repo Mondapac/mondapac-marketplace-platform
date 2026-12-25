@@ -18,8 +18,8 @@ an admin sets are ADR-0039, amended by ADR-0073.
 - Before the first version starts, the built-in rates count. A category added to the Market file later
   takes its built-in rate until a version names it (`rates-in-force.ts`). **One exception**: under the
   strategy taken over by the migration it takes that strategy's own rate for a category it does not name
-  (`unnamed_category_rate_bps`), because that is what the strategy charges today. So schedule a full
-  version before a tax category is added to the Market file.
+  (`unnamed_category_rate_bps`), because that is what the strategy charges today. So a full
+  version must have started, not only be scheduled, before a tax category is added to the Market file.
 - Every write of a Market first takes its row in `tax.rate_locks`. Scheduling also sends the id of the
   version it follows, as the admin saw it (`followsId`): when another version came in between, the answer
   is `conflict.stale`, since "what changes" was no longer true.
@@ -38,10 +38,11 @@ an admin sets are ADR-0039, amended by ADR-0073.
 **Release (ADR-0073, release order 2):**
 
 1. Write down the strategy in force (Settings > Tax) and its rates.
-2. Migrate (it stops, and changes nothing, when the strategy in force holds a damaged rate;
-   after any other failure, "current transaction is aborted" included, nothing changed either: read the
-   log of PostgreSQL, run `prisma migrate resolve --rolled-back <name>` and deploy again), then the API, the worker and the admin panel together. From the migration until every node is
-   new, nobody creates, edits, activates or deletes a strategy.
+2. Migrate (it stops when the strategy in force holds a damaged rate). After any failure nothing changed: read
+   the log of PostgreSQL ("current transaction is aborted" says nothing by itself), repair the rate if that was
+   the cause, run `prisma migrate resolve --rolled-back 20261225187000_tax_rate_versions`, deploy again. Then
+   the API, the worker and the admin panel together. From the migration until every node is new, nobody
+   creates, edits, activates or deletes a strategy.
 3. Compare "In force" on Tax rates with step 1. The strategy taken over says "Date not recorded".
 4. Only then schedule the first version. After it starts nobody goes back to the release before, and
    `down.sql` refuses to run. Going back before that deletes the drafts and the scheduled versions.
