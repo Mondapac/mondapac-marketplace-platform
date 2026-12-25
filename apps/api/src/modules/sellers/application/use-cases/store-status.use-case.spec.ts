@@ -8,6 +8,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeDrafting } from '../../../../../test/support/drafting-fakes';
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
 import {
   configStoreHoursLimits,
@@ -91,6 +92,7 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
       runOnce: noRunOnce,
     };
     const deps = {
+      ...new FakeDrafting().ports,
       unitOfWork,
       storeHours: inMemoryStoreHours(
         () => rows,

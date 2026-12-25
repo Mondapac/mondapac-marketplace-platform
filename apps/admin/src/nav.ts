@@ -327,6 +327,15 @@ export const adminNav: NavConfig = {
       anyOf: ['marketing.seller-referral.view'],
     },
     {
+      // Marketing plan PR 6.2: the rates, rewards and name of the points.
+      id: 'points-program',
+      icon: 'tag',
+      labelKey: 'nav.points-program',
+      href: '/points-program',
+      group: 'marketing',
+      anyOf: ['loyalty.program.view'],
+    },
+    {
       // Marketing plan PR 4.1: campaigns and, from there, the occasion calendar.
       id: 'campaigns',
       icon: 'tag',

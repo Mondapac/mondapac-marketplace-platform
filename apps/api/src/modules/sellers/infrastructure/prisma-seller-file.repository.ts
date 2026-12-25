@@ -56,6 +56,8 @@ const FILE_COLUMNS = {
   decisionAttemptId: true,
   decisionRevisionId: true,
   decisionIntentSince: true,
+  // Whether the seller chose its activities: the row's presence, never its content.
+  activityRequest: { select: { sellerId: true } },
 } as const;
 
 /** A stored row that breaks the domain's rules: a fault of the data, never a value to use. */
@@ -259,6 +261,7 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
         // Read back as stored (the CHECK holds the format); the reserved words are not re-checked.
         slug: row.draftSlug as ShopSlug | null,
         identifier: identifierOf(row),
+        activityRequested: row.activityRequest !== null,
       },
     });
   }

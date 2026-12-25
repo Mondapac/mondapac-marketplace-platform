@@ -24,12 +24,11 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 - `loyalty.program_versions` holds the published rates. A rate is hundredths of a point per major
   unit; rates are by plan ID, because a plan's key is unique only inside its program. In force: the
   latest `effective_from` not after the moment the order was placed, of two the higher version. Never
-  before `published_at` (CHECK); PR 6.2 takes both times from the Clock, never from a request. No version is published by a migration; PR 6.2 adds the page for it.
+  before `published_at` (CHECK); PR 6.2 takes both times from the Clock, never from a request. No version is published by a migration.
 - The database holds the sums at commit (deferred triggers): an entry goes on from the one before it,
   the account equals its last entry, a part equals its own entries. No row is deleted by anyone, and
   versions, decisions and entries never change.
-- The name of the points is not in this module and not in the code. PR 6.2 adds the one admin setting
-  every page reads it from.
+- The name of the points is not in the code: see "Rates, rewards and the name".
 
 ## The numbers
 
@@ -80,6 +79,46 @@ What to know:
   not seen: an order placed during it then earns at the plan of the day.
 - Logs carry ids and outcomes only.
 
+## Rates, rewards and the name (PR 6.2)
+
+The admin side, `loyalty/admin/program`. Keys `loyalty.program.view` and `loyalty.program.publish`
+(protected). Publishing and cancelling always spend a two-step code (`loyalty.program.publish`) in the
+unit that writes; naming the points asks for none.
+
+- **One version holds the whole promise:** rates, rewards and `expiry_months` (points end after so many
+  months without a purchase). It is published whole and never changes. `expectedVersion` is the highest
+  number, so two admins never overwrite each other; the same promise again writes nothing and asks no code.
+- **A loss needs 60 days (R20).** The server compares the draft with the version in force
+  (`domain/program-losses.ts`): any lower rate at any order amount, a reward that is gone, off, dearer or
+  worse, or a shorter life. Such a version starts on a Market day at least 61 days later (one day is for
+  sending the notices). The CHECK `program_versions_notice_check` holds 60 days, whoever writes. The admin
+  is never asked whether it is a loss. `loyalty.lossNoticeOn` (AU true) is
+  the emergency stop of losses: off, one is refused (`loyalty.loss-notice-off`).
+- **Buyers are told by email** (`notifications.points-change-notices`, every 15 minutes, while the change
+  waits): every open account with points, waiting or usable, once per version. Loyalty says what gets worse
+  (`domain/change-notice.ts`, `LOYALTY_NOTICE_FACADE`); the texts and the sending are described in
+  `docs/modules/notifications/points-change-mail.md`. Cancelling the change stops the mails that have not left; nobody is told of the
+  cancellation (FE-20261225-points-change-cancelled-mail).
+- **One change waits at a time** (`loyalty.change-scheduled`), so every change is compared with what buyers
+  have today. A waiting version can be cancelled (`program_cancellations`); its number is never used again
+  and it is never in force. One that began cannot be cancelled: publish another.
+- **A reward keeps its id** from version to version; its kind and, for a plan, the plan cannot change under
+  it. A plan reward carries its own number of free deliveries a month (R18). A plan that was retired
+  keeps its rate, and a reward of it may stay; PR 6.3 must not give it while the plan is gone.
+- **Limits** are Market config: `loyalty.maxRewardMinor` (one reward) and `loyalty.maxReturnBps` (what the
+  points of a purchase may give back, also of the points buyers hold from earlier, higher rates). A free
+  delivery and a month of a plan have no price, so they cost at least `loyalty.minDeliveryPoints` and
+  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the 60 days of a loss. Every rate that was ever in force counts, also while the program was off, so a
+  mistyped high rate keeps cheap rewards out for good: this fails safe. The cost check prices points by the reward that gives the most money
+  for them; free deliveries and plan months have no fixed price and are not in it. The month's figure uses
+  reporting's sales of the last 30 days and is left out when those are unknown or not for this admin.
+- **The name** is `loyalty.program_names`, the highest version. It counts at once. Nothing can be published
+  before there is one. The audit row has the version only.
+- Publishing gives no points by itself: `loyalty.enabled` and the tax answer still decide. The rewards
+  are only written down; PR 6.3 gives them.
+- What this side asks memberships, reporting and identity is bound by `LoyaltyProgramModule`; until then,
+  and while plans cannot be read, it answers `loyalty.unavailable`.
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -88,9 +127,15 @@ a late order event writes nothing. The rows stay with ids only. A shortage stays
 
 ## Deploy
 
+PR 6.2: migration `loyalty_program_terms`, then API and worker together, before the first publication: an
+older node does not know cancelled versions. `down.sql` refuses once a version is published.
+
 Migration first, then API and worker together. The purchase events reach loyalty from the first start:
 with the program off each paid order leaves one PROGRAM_OFF decision. Turn `loyalty.enabled` on only when
-every API and worker node runs this version and rates are published (PR 6.2). Rolling back the code is safe: the
+every API and worker node runs this version and rates are published (PR 6.2). Once a version was
+cancelled, never roll back past PR 6.2 while `loyalty.enabled` is on: the older code would put the
+cancelled version in force and give points at its rates for good. Turn the program off first. Otherwise
+rolling back the code is safe: the
 older worker knows no loyalty subscription, so deliveries that still wait are marked dead, with an alert,
 and after the next deploy the sweep makes up for up to 14 days; `down.sql` loses every
 point, so never use it after points were given.

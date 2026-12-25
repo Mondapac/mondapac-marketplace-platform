@@ -13,6 +13,12 @@ import { SAVE_LIMITS, STORE_IMAGE_LIMITS } from '../../domain/rate-limits';
 import { STORE_IMAGE_KINDS, type StoreImageKind } from '../../domain/store-image';
 import { contentOf } from '../../domain/store-profile-content';
 import { logDraftOutcome, reserveRateLimits, sellerActorOf } from '../draft/draft-support';
+import {
+  draftingStandingOf,
+  waitingForApproval,
+  type DraftingEligibilityDependencies,
+  type DraftingStanding,
+} from '../drafting/drafting-eligibility';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
 import type { StoreImageProcessor } from '../ports/store-image-processor';
@@ -27,6 +33,7 @@ import {
 } from '../store-profile/stage-store-image';
 import {
   loadStoreProfileView,
+  mayUseStoreProfile,
   storeProfileLogger,
   type StoreProfileReadDependencies,
   type StoreProfileView,
@@ -61,7 +68,8 @@ export type StoreProfileSaveFailure =
 const withKind = (error: StageImageFailure, kind: StoreImageKind): StoreProfileSaveFailure =>
   error.code === 'validation.failed' ? error : { ...error, kind };
 
-export interface StoreProfileSaveDependencies extends StoreProfileReadDependencies {
+export interface StoreProfileSaveDependencies
+  extends StoreProfileReadDependencies, DraftingEligibilityDependencies {
   /** The Market's content filter: About text with a blocked term is refused. */
   readonly contentFilter: ContentFilter;
   readonly audit: AuditWriter;
@@ -84,8 +92,10 @@ type Written = {
 /**
  * `store-profile.save` (sellers design 3.7, 6.2; the Store profile page's one save bar): the
  * About text of each locale and the logo and banner, saved as ONE versioned unit. Every change
- * is public at once (no review). Rule `permissions [sellers.store-profile.edit]`, approved
- * sellers only. In order: the seller is `ActorContext.sellerId`; the saves limit is reserved,
+ * is public at once (no review). Rule `permissions [sellers.store-profile.edit]`, for an approved
+ * seller, or one that waits with an application it sent (the drafting contract, ADR-0071 decision
+ * 2): the About text and the logo only, never the banner, and nothing is public before the
+ * approval. In order: the seller is `ActorContext.sellerId`; the contract is asked; the saves limit is reserved,
  * and the picture limit once per picture; the shape is checked (`expectedVersion` a whole number
  * from 0; texts keyed by the Market's locales); each text meets the About rules and carries no
  * certification claim term (`about.claim-term`, fail closed); each picture is decoded and written
@@ -106,7 +116,7 @@ export class StoreProfileSave extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'sellers.store-profile-save',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_PROFILE_EDIT.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   constructor(
@@ -138,6 +148,12 @@ export class StoreProfileSave extends UseCase<
     if (owner === null) return err({ code: 'access.denied' });
     const { market } = context;
     const { deps } = this;
+
+    const allowed = await draftingStandingOf(deps, context, owner.sellerId);
+    if (!allowed.ok) return allowed;
+    const standing = allowed.value;
+    // Only the logo is open before approval (ADR-0071 decision 2, point 2).
+    if (standing === 'drafting' && input.banner !== undefined) return err(waitingForApproval);
 
     const changes = STORE_IMAGE_KINDS.flatMap((kind) =>
       input[kind] === undefined ? [] : [{ kind, change: input[kind] }],
@@ -184,7 +200,7 @@ export class StoreProfileSave extends UseCase<
       decoded.set(kind, bytes.value);
     }
     if (decoded.size > 0) {
-      const ready = await this.approved(context, owner.sellerId);
+      const ready = await this.ready(context, owner.sellerId, standing);
       if (!ready.ok) return ready;
     }
 
@@ -222,7 +238,7 @@ export class StoreProfileSave extends UseCase<
       outcome = await deps.unitOfWork.run<Written, StoreProfileWriteFailure>(market, async () => {
         const settings = await deps.storeProfiles.find(market, owner.sellerId);
         if (settings === null) return err({ code: 'file.not-found' });
-        if (!settings.approved) return err({ code: 'access.denied' });
+        if (!mayUseStoreProfile(settings, standing)) return err({ code: 'access.denied' });
         const published = await deps.storeContent.published(market, owner.sellerId);
         const current = published?.revisionNo ?? 0;
         if (current !== version) return err({ code: 'conflict.stale' });
@@ -320,13 +336,14 @@ export class StoreProfileSave extends UseCase<
     // the commit; a failed delete leaves an unreachable object only.
     if (outcome.value.status === 'unchanged') await removeObjects(deps.objectStore, written());
     else await removeObjects(deps.objectStore, outcome.value.replacedKeys);
-    return loadStoreProfileView(deps, context, owner);
+    return loadStoreProfileView(deps, context, owner, standing);
   }
 
-  /** The seller's file is approved, read before any picture is written (a pending seller costs no CPU). */
-  private async approved(
+  /** The page is open to the seller, read before any picture is written (a refusal costs no CPU). */
+  private async ready(
     context: CallContext,
     sellerId: Parameters<StoreProfileReadDependencies['storeProfiles']['find']>[1],
+    standing: DraftingStanding,
   ): Promise<Result<true, StoreProfileWriteFailure>> {
     const { market } = context;
     try {
@@ -335,7 +352,7 @@ export class StoreProfileSave extends UseCase<
         async () => {
           const settings = await this.deps.storeProfiles.find(market, sellerId);
           if (settings === null) return err({ code: 'file.not-found' });
-          return settings.approved ? ok(true) : err({ code: 'access.denied' });
+          return mayUseStoreProfile(settings, standing) ? ok(true) : err({ code: 'access.denied' });
         },
         { readOnly: true },
       );

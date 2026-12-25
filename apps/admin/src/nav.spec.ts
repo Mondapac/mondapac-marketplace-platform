@@ -267,6 +267,7 @@ describe('admin nav: daily work only', () => {
       'coupons',
       'buyer-referral',
       'seller-referral',
+      'points-program',
       'campaigns',
       'automatic-emails',
       'payouts',
@@ -533,6 +534,14 @@ describe('admin nav: Marketing', () => {
         anyOf: ['marketing.seller-referral.view'],
       },
       {
+        id: 'points-program',
+        icon: 'tag',
+        labelKey: 'nav.points-program',
+        href: '/points-program',
+        group: 'marketing',
+        anyOf: ['loyalty.program.view'],
+      },
+      {
         id: 'campaigns',
         icon: 'tag',
         labelKey: 'nav.campaigns',
@@ -557,6 +566,10 @@ describe('admin nav: Marketing', () => {
 
   it('shows Seller referral for marketing.seller-referral.view only', () => {
     expect(ids(['marketing.seller-referral.view'])).toEqual(['home', 'seller-referral']);
+  });
+
+  it('shows Points program for loyalty.program.view only', () => {
+    expect(ids(['loyalty.program.view'])).toEqual(['home', 'points-program']);
   });
 
   it('shows Promotions and Coupons for promotions.promotion.view, and to nobody else', () => {

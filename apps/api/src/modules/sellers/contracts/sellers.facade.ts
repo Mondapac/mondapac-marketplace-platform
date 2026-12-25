@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
 import type { StoreScheduleAnswer } from '../domain/store-schedule-answer';
 import type {
@@ -10,6 +11,8 @@ import type {
 
 /** One answer per distinct requested seller (ADR-0064 decision 8). */
 export type StoreSchedulesMap = ReadonlyMap<Id<'Seller'>, StoreScheduleAnswer>;
+
+export type { DraftingEligibility };
 
 /** One answer per distinct requested seller (sellers design 7.2). */
 export type SellingEligibilityMap = ReadonlyMap<Id<'Seller'>, { readonly eligible: boolean }>;
@@ -199,6 +202,20 @@ export interface SellersFacade {
   ): Promise<
     Result<SellingEligibilityMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
+
+  /**
+   * The drafting contract (ADR-0071 decision 2): whether the ACTING seller may prepare its store
+   * before approval. `approved`: every check of today applies, and the caller makes it. `drafting`:
+   * `identity`, read live, says `pending`, the file has no approved revision and an onboarding
+   * revision was once submitted, whatever its status now. `closed`: everything else (never
+   * submitted, rejected, suspended, no seller) and any fault. While the stack's switch
+   * (`SELLER_DRAFTING_BEFORE_APPROVAL`) is off a waiting seller is `closed`. Never cached, never a
+   * failure: `closed` does not say whether the state or a fault closed it, so an approved seller can
+   * get it too, and the caller chooses its refusal with that in mind. It names no seller id: nobody can ask about another seller. It is NOT the may-sell
+   * contract: only a use case of the second checked-in list
+   * (`test/contracts/drafting-use-cases.json`) may read `drafting` as a yes.
+   */
+  draftingEligibility(context: CallContext): Promise<DraftingEligibility>;
 
   /**
    * `allowedProductTypesOf` (sellers design 7.1; SEL-12): `all`, or the set of type codes the

@@ -79,8 +79,11 @@ describe('seller second factor over HTTP (integration)', () => {
   const wrongCodeFor = (secret: string): string =>
     wrongTotpCode((at) => codeFor(secret, at), clock.now());
 
-  /** Signs up and confirms the email; the seller is approved (AU starts pending). */
-  async function signedUpSeller(code: string) {
+  /** Signs up and confirms the email; the seller is put in `state` (AU starts pending). */
+  async function signedUpSeller(
+    code: string,
+    state: 'approved' | 'pending' | 'rejected' = 'approved',
+  ) {
     await app.get(SeedRoles).execute(systemOf(code), {});
     const signedUp = await post('sign-up', code, {
       displayName: NAME,
@@ -108,7 +111,7 @@ describe('seller second factor over HTTP (integration)', () => {
     const confirmed = await post('confirm-email', code, { token, password: PASSWORD });
     expect(confirmed.status).toBe(200);
     const [seller] = [...fakes.sellerAccess.values()];
-    fakes.seedSellerAccess({ ...seller!, state: 'approved' });
+    fakes.seedSellerAccess({ ...seller!, state });
     return {
       cookie: cookieOf(confirmed.headers['set-cookie']),
       csrf: (confirmed.body as { csrfToken: string }).csrfToken,
@@ -540,42 +543,100 @@ describe('seller second factor over HTTP (integration)', () => {
     });
   });
 
-  it('a seller waiting for approval cannot enrol (the limited session)', async () => {
-    await boot();
-    await app.get(SeedRoles).execute(systemOf('AU'), {});
-    await post('sign-up', 'AU', { displayName: NAME, email: EMAIL, password: PASSWORD });
-    const event = fakes.events
-      .filter((e) => e.type === 'identity.one-time-link-requested.v1')
-      .at(-1)!;
-    const payload = event.payload as { linkId: Id; accountId: Id };
-    await app.get(SendLinkMail).execute(systemOf('AU'), {
-      delivery: {
-        eventId:
-          `0199dddd-0000-7000-8000-${String(fakes.mails.length + 1).padStart(12, '0')}` as Id<'event'>,
-        subscriber: 'identity.link-mail',
-        attempt: 1,
-      },
-      linkId: payload.linkId,
-      accountId: payload.accountId,
-      purpose: 'verify-email',
-      aggregateVersion: event.aggregateVersion,
-    });
-    const token = /#(ml1_[A-Za-z0-9_-]{43})/.exec(fakes.mails.at(-1)!.text)![1]!;
-    const confirmed = await post('confirm-email', 'AU', { token, password: PASSWORD });
-    expect(confirmed.body).toMatchObject({ sellerAccess: 'pending' });
+  describe('before the approval (ADR-0071 decision 2)', () => {
+    it.each(TEST_MARKETS)(
+      'the owner of a waiting seller enrols and signs in, in %s',
+      async (code) => {
+        await boot();
+        const session = await signedUpSeller(code, 'pending');
 
-    const refused = await post(
-      'second-factor/enrolment',
-      'AU',
-      { password: PASSWORD },
-      {
-        cookie: cookieOf(confirmed.headers['set-cookie']),
-        'x-csrf-token': (confirmed.body as { csrfToken: string }).csrfToken,
+        const { secret } = await enrolled(code, session);
+        expect([...fakes.factors.values()].map((f) => f.state)).toEqual(['active']);
+
+        clock.advance(STEP);
+        const step = await post('sign-in', code, { email: EMAIL, password: PASSWORD });
+        expect(step.body).toMatchObject({ code: 'second-factor-required' });
+        clock.advance(STEP);
+        const signedIn = await post('sign-in/second-factor', code, {
+          challengeToken: (step.body as { challengeToken: string }).challengeToken,
+          code: codeFor(secret),
+        });
+        expect(signedIn.status).toBe(200);
+        expect(signedIn.body).toMatchObject({ sellerAccess: 'pending' });
       },
     );
 
-    expect(refused.status).toBe(403);
-    expect((refused.body as { code: string }).code).toBe('access.seller-not-approved');
-    expect(fakes.factors.size).toBe(0);
+    it.each(TEST_MARKETS)('a rejected or suspended seller cannot enrol, in %s', async (code) => {
+      await boot();
+      const session = await signedUpSeller(code, 'rejected');
+      const headers = { cookie: session.cookie, 'x-csrf-token': session.csrf };
+      const enrol = () => post('second-factor/enrolment', code, { password: PASSWORD }, headers);
+
+      const rejected = await enrol();
+      expect(rejected.status).toBe(403);
+      expect(rejected.body).toMatchObject({
+        code: 'access.seller-not-approved',
+        details: { state: 'rejected' },
+      });
+      const [seller] = [...fakes.sellerAccess.values()];
+      fakes.seedSellerAccess({ ...seller!, state: 'suspended' });
+      expect((await enrol()).status).toBe(401);
+      expect(fakes.factors.size).toBe(0);
+    });
+
+    it.each(
+      TEST_MARKETS.flatMap((code) => [[code, 'rejected'] as const, [code, 'suspended'] as const]),
+    )('a decision while the password is checked wins, in %s (%s)', async (code, state) => {
+      await boot();
+      const session = await signedUpSeller(code, 'pending');
+      const headers = { cookie: session.cookie, 'x-csrf-token': session.csrf };
+      const reserved = JSON.stringify([...fakes.throttles.entries()]);
+      const verify = fakes.hasher.verify.bind(fakes.hasher);
+      const decided = jest.spyOn(fakes.hasher, 'verify').mockImplementationOnce((plain, stored) => {
+        const [seller] = [...fakes.sellerAccess.values()];
+        fakes.seedSellerAccess({ ...seller!, state });
+        return verify(plain, stored);
+      });
+
+      const refused = await post('second-factor/enrolment', code, { password: PASSWORD }, headers);
+
+      expect(decided).toHaveBeenCalledTimes(1);
+      decided.mockRestore();
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject(
+        state === 'rejected'
+          ? { code: 'access.seller-not-approved', details: { state } }
+          : { code: 'access.denied' },
+      );
+      expect(fakes.factors.size).toBe(0);
+      expect(fakes.challenges.size).toBe(0);
+      expect(JSON.stringify([...fakes.throttles.entries()])).toBe(reserved);
+    });
+
+    it('a member who is not the owner waits for the approval', async () => {
+      await boot();
+      const session = await signedUpSeller('AU', 'pending');
+      const headers = { cookie: session.cookie, 'x-csrf-token': session.csrf };
+      fakes.assignments.clear();
+
+      const refused = await post('second-factor/enrolment', 'AU', { password: PASSWORD }, headers);
+
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({
+        code: 'access.seller-not-approved',
+        details: { state: 'pending' },
+      });
+      expect(fakes.factors.size).toBe(0);
+    });
+
+    it('removing the factor and new recovery codes stay closed until the approval', async () => {
+      await boot();
+      const session = await signedUpSeller('AU', 'pending');
+      const headers = { cookie: session.cookie, 'x-csrf-token': session.csrf };
+      for (const path of ['second-factor/remove', 'second-factor/recovery-codes']) {
+        const refused = await post(path, 'AU', { code: '000000' }, headers);
+        expect([path, refused.body]).toMatchObject([path, { code: 'access.seller-not-approved' }]);
+      }
+    });
   });
 });

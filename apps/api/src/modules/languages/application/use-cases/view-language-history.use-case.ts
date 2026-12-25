@@ -7,9 +7,9 @@ import { viewLanguageHistory, type LanguagesFailure } from '../languages-flow';
 
 export type { MarketLanguageHistoryEntry } from '../ports/market-language.repository';
 
-/** `languages.view-language-history`: the newest changes (at most 100) of one language of the Market, removed Drafts included, with the turn-off reasons. Rule `permissions [languages.language.view]`. */
+/** `languages.view-language-history`: the newest changes (at most 100) of one language of the Market on one surface (the site unless one is named), removed Drafts included, with the turn-off reasons. Rule `permissions [languages.language.view]`. */
 export class ViewLanguageHistory extends UseCase<
-  { readonly language?: unknown },
+  { readonly language?: unknown; readonly surface?: unknown },
   readonly MarketLanguageHistoryEntry[],
   LanguagesFailure
 > {
@@ -27,7 +27,7 @@ export class ViewLanguageHistory extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: { readonly language?: unknown },
+    input: { readonly language?: unknown; readonly surface?: unknown },
   ): Promise<Result<readonly MarketLanguageHistoryEntry[], LanguagesFailure>> {
     return viewLanguageHistory(this.deps, context, input ?? {});
   }

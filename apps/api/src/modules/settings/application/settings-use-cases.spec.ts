@@ -115,6 +115,9 @@ import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-accepta
 import { ChangeSocialMediaSettings } from './use-cases/change-social-media-settings.use-case';
 import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.use-case';
 import { ChangeBusinessDetails } from './use-cases/change-business-details.use-case';
+import { ChangeSellerSignUpSetting } from './use-cases/change-seller-sign-up-setting.use-case';
+import { ViewSellerSignUpSetting } from './use-cases/view-seller-sign-up-setting.use-case';
+import { sellerSignUpDefaultOf } from './seller-sign-up-switch';
 import { ViewBusinessDetails } from './use-cases/view-business-details.use-case';
 import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.use-case';
 import { ViewOrderAlertsSettings } from './use-cases/view-order-alerts-settings.use-case';
@@ -3943,6 +3946,97 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(await footer()).toEqual({
         ok: true,
         value: { social: [], abn: null, legalName: null, tradingName: null, address: null },
+      });
+    });
+  });
+
+  describe('Seller sign-up (seller sign-up journey PR 0.4)', () => {
+    // Open from the Market's config in ZZ, closed in AU.
+    const defaults = sellerSignUpDefaultOf((m) => m.marketId === 'ZZ');
+    const start = code === 'ZZ' ? 'on' : 'off';
+    const other = code === 'ZZ' ? 'off' : 'on';
+    const view = async () => {
+      const read = await new ViewSellerSignUpSetting(gate, deps, defaults).execute(adminCtx(), {});
+      return read.ok && read.value.map((row) => [row.code, row.value, row.version]);
+    };
+    const save = (value: string, expectedVersion: number, context = adminCtx()) =>
+      new ChangeSellerSignUpSetting(gate, deps, defaults).execute(context, {
+        changes: [{ code: 'seller-sign-up', value, expectedVersion }],
+        note: 'We are ready',
+      });
+
+    it('starts from the config, then keeps the change with one audit row and one proof', async () => {
+      expect(await view()).toEqual([['seller-sign-up', start, 0]]);
+
+      expect((await save(other, 0)).ok).toBe(true);
+
+      expect(await view()).toEqual([['seller-sign-up', other, 1]]);
+      expect(spentProofs).toEqual(['settings.seller-sign-up.change']);
+      expect(audit.entries).toHaveLength(1);
+      expect(audit.entries[0]).toMatchObject({
+        action: 'settings.market-setting.changed',
+        targetId: 'seller-sign-up',
+        before: { value: start },
+        after: { value: other, version: 1 },
+      });
+    });
+
+    it('saves nothing without a fresh proof, from a stale version, another value or another code', async () => {
+      expect(await save(other, 4)).toMatchObject({ error: { code: 'settings.conflict' } });
+      expect(await save('maybe', 0)).toMatchObject({ error: { code: 'validation.failed' } });
+      expect(
+        await new ChangeSellerSignUpSetting(gate, deps, defaults).execute(adminCtx(), {
+          changes: [{ code: 'cart-mode', value: 'single-store', expectedVersion: 0 }],
+        }),
+      ).toMatchObject({ error: { code: 'validation.failed' } });
+      proofLeft = false;
+      expect(await save(other, 0)).toMatchObject({
+        error: { code: 'second-factor.required', actionKey: 'settings.seller-sign-up.change' },
+      });
+      expect(store.rows.size).toBe(0);
+      expect(audit.entries).toEqual([]);
+    });
+
+    it('is never opened by a rejected or withdrawn change; closing it goes ahead', async () => {
+      const revert = (before: string, after: string) =>
+        new SettingsReverter(deps).revert(adminCtx(), {
+          requestId: id<'SystemRequest'>(1),
+          subjectRef: 'seller-sign-up',
+          before: { value: before },
+          after: { value: after },
+        });
+      expect((await save(other, 0)).ok).toBe(true);
+      if (other === 'on') expect((await save('off', 1)).ok).toBe(true);
+      expect(await revert('on', 'off')).toBe('not-permitted');
+      expect(await view()).toMatchObject([['seller-sign-up', 'off', expect.any(Number)]]);
+      const { version } = store.rows.get(`${code}/seller-sign-up`)!;
+      expect((await save('on', version)).ok).toBe(true);
+      expect(await revert('off', 'on')).toBe('reverted');
+      expect(await view()).toEqual([['seller-sign-up', 'off', version + 2]]);
+    });
+
+    it('shows a stored value it does not know as closed, and saves over it', async () => {
+      store.rows.set(`${code}/seller-sign-up`, {
+        code: 'seller-sign-up',
+        value: 'yes',
+        version: 3,
+        updatedAt: T0,
+        updatedBy: ADMIN,
+      });
+      expect(await view()).toEqual([['seller-sign-up', 'off', 3]]);
+      expect((await save('off', 3)).ok).toBe(true);
+      expect(store.rows.get(`${code}/seller-sign-up`)!.value).toBe('off');
+      expect(audit.entries[0]).toMatchObject({ before: { value: 'off' }, after: { value: 'off' } });
+    });
+
+    it('has its own view and manage keys', () => {
+      expect(ViewSellerSignUpSetting.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.seller-sign-up.view'],
+      });
+      expect(ChangeSellerSignUpSetting.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.seller-sign-up.manage'],
       });
     });
   });

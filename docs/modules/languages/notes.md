@@ -56,7 +56,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 ## Admin pages (language module build phase 4)
 
 - Settings › Languages (`/settings/languages`, General group): the Market's languages in a plain table
-  (name, direction, state, coverage columns), History (merged per-language history) and Add language
+  (name, direction and one column per surface since plan 1.7, see "The Languages page" below), History (merged per-language history) and Add language
   (searchable list of the registry languages not yet added). Needs `languages.language.view`; Add and
   Remove need `languages.language.manage`.
 - `/settings/languages/[language]`: state, the six-check publish checklist, history, and Remove draft
@@ -91,7 +91,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   share one new version.
 - Admin routes: `GET languages/admin/translations` (status, area, search, mine, sort, page, pageSize ≤ 200,
   with counts), `.../coverage`, `.../to-approve`, `POST .../save`, `POST .../approve`. Settings › Languages
-  shows one Coverage column from `.../coverage` (relayed read-only).
+  showed one Coverage column from `.../coverage` until plan 1.7; no page reads that route now.
 
 ## Translations super list (language module build phase 7)
 
@@ -381,13 +381,83 @@ Storefront > Appearance and fills from the published languages. Turning a langua
 there: the picker and the guest's cookie follow the published list. See
 `docs/modules/storefront/appearance.md`, "Store header".
 
+## Panel languages (translation plan 1.2, ADR-0068 decisions 3 and 4)
+
+- **Three surfaces**: `site` (with buyer mail and the pages), `seller-panel`, `admin-panel`
+  (`domain/surfaces.ts`). `market_languages` stays the list of the Market's languages and the state of the
+  site; `panel_languages` holds the state of a language on one panel. No row means a Draft nobody has worked
+  on, shown with version 0. English is the default of both panels, whatever the Market's default is, and has
+  no panel state.
+- **The gate of a panel** (`domain/panel-gate.ts`) has three checks: every active text of the panel Reviewed,
+  every text on the sensitive list of the running code approved by a second person, and "pages seen",
+  which a person with `languages.language.manage` ticks. A text saved before its key joined the
+  sensitive list has no approver and keeps the gate red until it is saved and approved again. Turning a
+  language off clears the tick.
+- **Publish** needs `languages.language.manage` and the two-step code of `languages.language.publish`;
+  **turn off** needs a reason. History rows and audit rows name the surface. The events are
+  `languages.panel-language-published.v1` and `languages.panel-language-turned-off.v1`: new types, so the notice
+  about buyers does not go out for a panel.
+- **A language cannot be removed** from the Market while a panel shows it or has shown it. A change of a panel
+  first takes the lock of the language's row (`hold`), so a removal and a change never pass each other.
+- **Admin routes**: `GET languages/admin/language-surfaces` (every language on the three surfaces with its state,
+  version and checks left), and under `languages/admin/languages/:language/panels/:surface`: `gate`,
+  `pages-seen`, `publish`, `turn-off`. `GET .../languages/:language/history` takes `?surface=` (the site by
+  default). The admin panel relays them since plan 1.7.
+- **What a panel reads**: `languages/admin/panel-texts/:language` and `languages/seller/panel-texts/:language`, with
+  `/version` beside it. The panel comes from the session, never from the request; a seller who is not approved
+  reads too. `Cache-Control: private, no-cache`, an ETag of language, version and
+  the rules of the release that decide what is shown (compare the tag, not the version number alone), 304 for a
+  known one, 404
+  `languages.not-found` for English and for a language that the panel has not published. The keys carry their
+  prefix; `panelMessages` of the translation kit makes the message tree.
+- **What anyone may read**: `languages/admin/sign-in-texts` and `languages/seller/sign-in-texts` answer the languages
+  the panel offers, and `/:language` the texts of the pages before sign-in: the closed list of prefixes in
+  `domain/panel-sign-in.ts`. `panel-sign-in.spec.ts` reads the code of those pages: a page that names a text
+  outside the list fails it. A new section on the list makes its texts public, so it needs Hassan's review.
+- **The choice of a user** (`identity`, Profile): a language published on the user's own panel, through the
+  platform token `PANEL_LANGUAGES`. A saved language that is turned off stays saved and the panel is in
+  English meanwhile; a change of the time zone alone keeps it.
+- **Versions per surface**: the site's version stays in `catalogue_versions`, each panel has its own in
+  `panel_catalogue_versions`, so work on a panel no longer makes the site load its catalogue again, and work on
+  one panel does not move the other. Two tables, because the release before reads the first one by language alone
+  and would move a panel's row in place of the site's.
+- **A sensitive text without a second person is not shown**: when a key joins the sensitive list after its text was
+  saved, the panel shows its English until the text is saved and approved again.
+- **A translator's scope** (`translator_scopes`): the languages and surfaces an account may work on. It gives no
+  permission, it only limits. Without a scope only an account with `languages.language.manage` translates; any
+  other account with the translation keys can do nothing until it has one (seeing the languages is not enough:
+  the default Viewer role may). A scope also limits an account that manages the languages. Save, approve, both lists, counts, exports, file parts, upload and the native
+  review ask it in the use case (`TRANSLATOR_ACCESS`), so the panel is not the control. A key outside the scope
+  answers like a key that does not exist. The staff preview of the site stays open to
+  `languages.language.view`, but a scoped account starts one only for its languages and with the site in its scope;
+  a preview that already runs ends within its hour. The API does not look the account id up: the page picks it from a list. When the scope cannot be read, nothing is allowed. Nobody sets their
+  own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page is Settings › Languages › Translators.
+- **The site gate counts in the database** (`coverage`) and reads only the texts of the legal pages, no longer a
+  whole language.
+- **Publish no panel language before** FE-20261225-panel-language-draft-preview is built (with 1.3 and 1.4): someone
+  has to see the pages first, and a panel shows only published languages. It is a separate read for staff with
+  `languages.language.view`, never a flag on the routes above, and needs Hassan's review. No session carries the
+  acting-as marker yet, so the seller panel needs its own way in.
+- **A Market whose default language is not English** cannot offer that language in its panels yet: the default has no
+  row in `market_languages` and is not translated (FE-20261225-panel-language-of-market-default).
+- **Before an outside translator gets an account**: this release on every node, a scope on the account, and
+  FE-20261225-translator-file-row-version.
+- **Deploy**: migration `20261225185600` when nobody edits languages, then API and worker. Give every account that
+  translates without `languages.language.manage` a scope (`languages/admin/translator-scopes/:accountId`), or it can translate nothing. Publish no
+  panel language and give no outside translator an account before the last old node is gone: an old node knows
+  no scope.
+- **Rollback**: turn the panel languages off and take the translation permissions from outside translators first,
+  then run the older image; it reads and writes none of the new tables. It cannot remove a language that has a row
+  in `panel_languages` (the foreign key refuses). `down.sql` refuses while the history holds a change of a panel;
+  after a down and a new up the panels' versions start again at 1.
+
 ## Ready for 37,000 texts (translation plan 0.3)
 
 - **The list reads one statement.** `languages.translation-groups` (raw read port, ADR-0030) joins the
   keys with one language's translations, groups, filters, counts every view and returns one page.
   `languages.translation-rows` does the same per key for `GET languages/admin/translations` and
   `.../to-approve`. Coverage and the areas are Prisma `groupBy` reads. No list request loads a
-  whole language. The publish gate still does; plan 1.2 changes it.
+  whole language, and since plan 1.2 the publish gate does not either.
 - **The rules exist twice on purpose.** `application/testing/translation-list-reference.ts` holds them in
   TypeScript for the in-memory store, and `test/db/languages-translation-list.db-suite.ts` compares the SQL
   with it on random rows of both Markets. Change both sides together.
@@ -453,7 +523,7 @@ there: the picker and the guest's cookie follow the published list. See
   that may be shown.
 - **Private.** Panel texts are left out by kind of the public catalogue and the staff preview
   (`CATALOGUE_KINDS`), and of the publish gate, the legal sign-off and the coverage
-  (`SITE_KINDS`; `keys`, `ofLanguage` and `coverage` take the kinds, so a new caller has to choose). The
+  (`SITE_KINDS`; `coverage` takes the kinds, so a new caller has to choose). The
   Translations page shows every kind. Its "Site 87% done" is the site alone; the texts left count all
   kinds. The translator file is made for a panel like for any other place (0.6).
 - **Which panel texts need a second person** is a list, not the claim-word rule:
@@ -467,8 +537,7 @@ there: the picker and the guest's cookie follow the published list. See
   claim check cannot run, the save is refused as before. The site, mails and pages keep the refusal.
   The list has no filter for such rows yet, and one that needs no second person is Done at once
   (FE-20261225-translations-new-claim-filter).
-- A saved panel text also moves the language's catalogue version, so the site reads an unchanged
-  catalogue once more. 1.2 makes the version one per surface.
+- A saved panel text moves the version of its own panel only (plan 1.2).
 - **Deploy**: migration `20261225178120`, then API and worker, then the sync job at the worker's start adds the
   keys (about 15 s per Market). Translate no panel text before the last old node is gone: a node of before 0.3
   leaves only pages out of the public catalogue.
@@ -525,3 +594,22 @@ there: the picker and the guest's cookie follow the published list. See
   could ever save them. A form that drops a placeholder of the English is now refused.
 - Texts already stored are not judged again by themselves. An Approve runs the checks, so an older row that
   breaks a new rule is refused there and has to be corrected first.
+
+## The Languages page with three columns (translation plan 1.7)
+
+- **Settings › Languages** has a column each for Website and emails, Seller panel and Admin panel. A cell shows the
+  state and "N checks left", both from `GET languages/admin/language-surfaces`, and links to the page of that
+  language and surface. The old percentages ("Coverage") are gone from the page and from the relay. When the
+  surfaces cannot be read, the page says so and the list still works.
+- **One language, one tab per surface**: `/settings/languages/[language]?surface=seller-panel` or `admin-panel`; any
+  other value opens the site's tab. English has no panel tabs, because it is always published there.
+- **Publish and "I saw the pages" stay off** on a panel tab, with the reason above the checks, and the list says "Waiting for preview" when every check is done, until the draft preview
+  (FE-20261225-panel-language-draft-preview) exists: `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`,
+  one value per panel. Plans 1.3 and 1.4 set theirs to `true` with the preview. This is only the page: the API
+  would still publish. Turn off always works.
+- **Translators**: Add, Change and Remove limit. The person comes from the team list, so the card needs
+  `identity.admin-account.view` to add someone and to show names. Your own row has no actions. The confirmation of a removal says
+  what follows for a translator (no access) and for a person who manages languages (no limit).
+- **History** in the list page asks "Where", because each surface has its own history.
+- **Speed**, measured on 25 Dec 2026 on a local stack: 37,528 active texts, 12 languages, every text translated
+  (450,336 rows). `language-surfaces` took about 0.55 s, the whole page about 0.7 s, a panel tab about 0.3 s.

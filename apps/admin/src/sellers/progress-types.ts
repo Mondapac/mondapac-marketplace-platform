@@ -5,7 +5,7 @@
 export const progressPath = (sellerId: string) => `sellers/admin/${sellerId}/progress`;
 
 export const STEP_STATES = ['done', 'to-do', 'waiting', 'needs-attention'] as const;
-export const STEP_KEYS = ['business', 'address', 'number', 'slug', 'submit'] as const;
+export const STEP_KEYS = ['business', 'activity', 'address', 'number', 'slug', 'submit'] as const;
 
 export interface ProgressStep {
   /** `sellers.steps.<key>`, one of {@link STEP_KEYS}. */

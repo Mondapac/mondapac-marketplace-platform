@@ -11,3 +11,25 @@ export interface LoyaltySettings {
 export interface LoyaltyPolicy {
   settings(market: MarketContext): LoyaltySettings;
 }
+
+/** Within what an admin sets the program. */
+export interface ProgramSettings extends LoyaltySettings {
+  readonly currency: string;
+  readonly timeZone: string;
+  /** The most money one reward may give. */
+  readonly maxRewardMinor: bigint;
+  /** The least points of a free delivery, and of one month of a plan. */
+  readonly minDeliveryPoints: number;
+  readonly minPlanMonthPoints: number;
+  /** Whether buyers are told of a loss before it starts; without that none is published (R20). */
+  readonly lossNoticeOn: boolean;
+  /** The most of a purchase the points may give back, in hundredths of a percent. */
+  readonly maxReturnBps: number;
+}
+
+export interface ProgramPolicy {
+  /** Null when the Market configures no points program. */
+  program(market: MarketContext): ProgramSettings | null;
+}
+
+export const PROGRAM_POLICY = Symbol('PROGRAM_POLICY');

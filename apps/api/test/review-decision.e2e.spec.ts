@@ -15,6 +15,7 @@ import { SELLER_ACCESS_READER } from '../src/modules/sellers/application/ports/s
 import { SELLER_FILE_REPOSITORY } from '../src/modules/sellers/application/ports/seller-file.repository';
 import { ADMIN_FLAG_REPOSITORY } from '../src/modules/sellers/application/ports/admin-flag.repository';
 import { IDENTIFIER_CLAIM_REPOSITORY } from '../src/modules/sellers/application/ports/identifier-claim.repository';
+import { SELLER_ACTIVITY_REQUEST_REPOSITORY } from '../src/modules/sellers/application/ports/seller-activity-request.repository';
 import { SELLER_BUSINESS_ACTIVITY_REPOSITORY } from '../src/modules/sellers/application/ports/seller-business-activity.repository';
 import { REVIEW_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/review-check.repository';
 import { SELLER_ACCESS_DECIDER } from '../src/modules/sellers/application/ports/seller-access-decider';
@@ -97,6 +98,12 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
   const sealer = new FakeSealer();
   /** The review checklist items of 'activity-main' (business activities v2, phase 5). */
   let checklistItems: { id: string; text: string }[] = [];
+  let carried: { mainActivityId: string; extraActivityIds: readonly string[] } | null = null;
+  let asked: {
+    mainActivityId: string;
+    extraActivityIds: readonly string[];
+    requestedAt: unknown;
+  } | null = null;
   const checks = new InMemoryRegisterChecks();
   const http = () => request(app.getHttpServer());
 
@@ -126,14 +133,18 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           .useValue(reviewChecks)
           .overrideProvider(SELLER_BUSINESS_ACTIVITY_REPOSITORY)
           .useValue({
-            // Every seller of this file carries a main activity (the gate is covered in its unit spec).
+            // The sellers of this file carry a main activity, unless a test takes it away.
             find: (_market: unknown, ids: readonly string[]) =>
-              Promise.resolve(
-                new Map(
-                  ids.map((id) => [id, { mainActivityId: 'activity-main', extraActivityIds: [] }]),
-                ),
-              ),
+              Promise.resolve(new Map(carried === null ? [] : ids.map((id) => [id, carried]))),
+            lock: () => Promise.resolve(true),
+            replace: (_market: unknown, _seller: string, next: typeof carried) => {
+              carried = next;
+              return Promise.resolve();
+            },
+            appendChange: () => Promise.resolve(),
           })
+          .overrideProvider(SELLER_ACTIVITY_REQUEST_REPOSITORY)
+          .useValue({ find: () => Promise.resolve(asked) })
           .overrideProvider(BUSINESS_ACTIVITY_CHECKLISTS)
           .useValue({
             checklistsOf: (_context: unknown, ids: readonly string[]) =>
@@ -299,6 +310,8 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
 
   beforeEach(() => {
     checklistItems = [];
+    carried = { mainActivityId: 'activity-main', extraActivityIds: [] };
+    asked = null;
     fakes.reset();
     clock = new FixedClock(START);
     files = new InMemoryFiles();
@@ -376,6 +389,8 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           },
         ],
         required: 1,
+        source: 'assigned',
+        requestDiffers: false,
       });
 
       const refused = await send('post', code, 'approve', { revisionId: REVISION }, headers);
@@ -413,6 +428,34 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
         byAccountId: ROOT,
         at: START.toString(),
       });
+    });
+
+    it('assigns what the seller asked for within the approval, with no extra code', async () => {
+      const main = `01990000-0000-7000-8000-${n12(0xa001)}`;
+      carried = null;
+      asked = { mainActivityId: main, extraActivityIds: [], requestedAt: START };
+      await boot();
+      await seeded(code);
+      const headers = sessionHeaders(code, ROOT, 1);
+      const approve = (body: object) =>
+        send('post', code, 'approve', { revisionId: REVISION, ...body }, headers);
+
+      const list = await http()
+        .get(`/sellers/admin/${SELLER}/review/checklist?revisionId=${REVISION}`)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...headers });
+      expect(list.body).toMatchObject({
+        source: 'requested',
+        activities: [{ activityId: main, main: true }],
+      });
+
+      expect((await approve({ requestedActivities: 'all' })).status).toBe(400);
+      expect(carried).toBeNull();
+
+      const approved = await approve({
+        requestedActivities: { mainActivityId: main, extraActivityIds: [] },
+      });
+      expect(approved.status).toBe(200);
+      expect(carried).toMatchObject({ mainActivityId: main, extraActivityIds: [], by: ROOT });
     });
 
     it('lets the Onboarding and Compliance role reject; the reason is never logged', async () => {

@@ -10,6 +10,9 @@
 // for seller onboarding and delivery, so a local demo can onboard Brisbane sellers
 // (SERVICE_AREA_CONFIG_DIR=.local/service-areas). The committed file stays untouched.
 //
+// It opens seller sign-up (identity.sellerSignUp.open): the committed AU file keeps it closed, and the
+// pilot, the demo and operational data loaders and the end-to-end tests create their sellers through it.
+//
 // LOCAL_MAIL_ORIGIN_LIMIT (opt-in, 1 to 1000) raises the per-address limit of sign-up and
 // verification mails (identity.mailThrottles.origin.limit), because every local client shares the
 // address 127.0.0.1: the operational test data loader (scripts/ops-data) signs up a few dozen
@@ -183,6 +186,9 @@ if (config.mailLayout !== undefined) {
   }
   config.mailLayout.linkOrigins = [...new Set([...config.mailLayout.linkOrigins, ...local])];
 }
+
+// The loaders and the tests sign their sellers up; the committed switch stays as it is.
+config.identity.sellerSignUp = { ...config.identity.sellerSignUp, open: true };
 
 if (given(mailOriginLimit)) {
   config.identity.mailThrottles.origin.limit = Number(mailOriginLimit);

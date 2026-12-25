@@ -1,4 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
@@ -20,6 +22,7 @@ import {
 } from '../../src/modules/sellers/application/ports/seller-market-formats';
 import { MyFileRead } from '../../src/modules/sellers/application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from '../../src/modules/sellers/application/use-cases/my-file-save-address.use-case';
+import { MyFileActivitiesSave } from '../../src/modules/sellers/application/use-cases/my-file-activities-save.use-case';
 import { MyFileSaveGeneral } from '../../src/modules/sellers/application/use-cases/my-file-save-general.use-case';
 import { MyFileSaveIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
@@ -64,6 +67,10 @@ import { panelHeaders, TEST_MARKETS } from '../support/test-config';
 import { marketOf } from './persistence-support';
 import { sellerSubmitOwnerTestDatabaseUrl, sellerSubmitTestDatabaseUrl } from './test-database';
 
+const ACTIVITY_PART_MIGRATION = join(
+  __dirname,
+  '../../../../prisma/migrations/20261225185520_sellers_activity_part',
+);
 /** A version 7 UUID: catalog reads activity ids only in that form. */
 const v7 = (): string => uuidV7(Date.now(), randomBytes(10));
 
@@ -273,6 +280,33 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     );
   }
 
+  /** The seller's own choice of activities (plain ids, no foreign key), as the activity step stores it. */
+  const chooseActivity = (sellerId: string, main: string = v7(), extras: string[] = []) =>
+    owner.query(
+      `INSERT INTO sellers.seller_activity_requests
+         (market_id, tenant_id, seller_id, main_activity_id, extra_activity_ids, requested_by, requested_at)
+       SELECT market_id, tenant_id, seller_id, $3::uuid, $4::uuid[], $5::uuid, now()
+         FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2
+       ON CONFLICT (market_id, seller_id) DO UPDATE
+         SET main_activity_id = excluded.main_activity_id,
+             extra_activity_ids = excluded.extra_activity_ids`,
+      [code, sellerId, main, extras, randomUUID()],
+    );
+  const forgetActivity = (sellerId: string) =>
+    owner.query(
+      'DELETE FROM sellers.seller_activity_requests WHERE market_id = $1 AND seller_id = $2',
+      [code, sellerId],
+    );
+
+  const activeActivity = (activityId: string) =>
+    owner.query(
+      `INSERT INTO catalog.business_activities
+         (id, market_id, tenant_id, code, status, created_by, created_at, updated_at, version,
+          review_checklist)
+       VALUES ($1, $2, 'default', $3, 'active', $4, now(), now(), 1, '[]'::jsonb)`,
+      [activityId, code, `ask-${activityId.slice(-12)}`, randomUUID()],
+    );
+
   /** A registered seller whose identity state is `pending` (ZZ registers as approved), complete. */
   async function readySeller(
     slug = `shop-${randomUUID().slice(0, 8)}`,
@@ -284,6 +318,7 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       [code, sellerId],
     );
     const context = await contextOf(code, sellerId);
+    await chooseActivity(sellerId);
     for (const step of [
       await app.get(MyFileSaveGeneral).execute(context, GENERAL),
       await app.get(MyFileSaveAddress).execute(context, { address: FIXTURE.address }),
@@ -346,6 +381,49 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         [code],
       )
     ).rows;
+
+  it('refuses a submission without a choice of activities, naming the part', async () => {
+    const { sellerId, context } = await readySeller();
+    await forgetActivity(sellerId);
+
+    expect(await submit(context)).toEqual({
+      ok: false,
+      error: { code: 'file.incomplete', missing: ['activity'] },
+    });
+    expect(await revisions(sellerId)).toEqual([]);
+
+    await chooseActivity(sellerId);
+    expect((await submit(context)).ok).toBe(true);
+  });
+
+  it('completes the draft with the first choice of activities, and leaves the file alone after it', async () => {
+    const { sellerId, context } = await readySeller();
+    await forgetActivity(sellerId);
+    // A save without a choice: the draft reads incomplete.
+    expect((await app.get(MyFileSaveGeneral).execute(context, GENERAL)).ok).toBe(true);
+    const complete = async () =>
+      (
+        await sql.query<{ draft_complete: boolean }>(
+          'SELECT draft_complete FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2',
+          [code, sellerId],
+        )
+      ).rows[0]!.draft_complete;
+    expect(await complete()).toBe(false);
+    const before = await fileVersion(sellerId);
+    const [first, second] = [v7(), v7()];
+    for (const activityId of [first, second]) await activeActivity(activityId);
+    const choose = (mainActivityId: string) =>
+      app
+        .get(MyFileActivitiesSave)
+        .execute(context, { body: { mainActivityId, extraActivityIds: [] } });
+
+    expect(await choose(first)).toMatchObject({ ok: true, value: { changed: true } });
+    expect(await complete()).toBe(true);
+    expect(await fileVersion(sellerId)).toBe(before + 1);
+
+    expect(await choose(second)).toMatchObject({ ok: true, value: { mainActivityId: second } });
+    expect(await fileVersion(sellerId)).toBe(before + 1);
+  });
 
   it('submits: the revision, the sealed content, the held slug, the event and the file version', async () => {
     const { sellerId, context, slug } = await readySeller();
@@ -741,7 +819,7 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       submission: { revisionNo: 1 },
       latestWithdrawal: null,
     });
-    expect((read.body as { onboardingSteps: { state: string }[] }).onboardingSteps).toHaveLength(5);
+    expect((read.body as { onboardingSteps: { state: string }[] }).onboardingSteps).toHaveLength(6);
 
     const again = await http().post('/sellers/my-file/submit').set(headers);
     expect(again.status).toBe(409);
@@ -818,6 +896,11 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         [code, sellerId, activityId, randomUUID()],
       );
     };
+    /** The nth number of the scheme: an approval holds its identifier for the rest of the file. */
+    const ownIdentifier = (n: number): string =>
+      code === 'AU'
+        ? validIdentifiers(abnScheme, 11, 1, ['8'], n)[0]!
+        : validIdentifiers(zzCorpNoScheme, 9, 1, ['8'], n)[0]!;
     const fileRow = async (sellerId: string) =>
       (
         await sql.query<Record<string, unknown>>(
@@ -922,6 +1005,108 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       expect(rows).toEqual([{ check_code: `checklist-${item}`, recorded_by_account_id: reviewer }]);
       const read = await app.get(ReviewChecklistRead).execute(admin(), { sellerId, revisionId });
       expect(read.ok && read.value.activities[0]!.items[0]!.ticked?.byAccountId).toBe(reviewer);
+    });
+
+    it('assigns what the seller asked for in the approval itself, with its history and audit entry', async () => {
+      const ready = await readySeller(undefined, ownIdentifier(12));
+      const { sellerId } = ready;
+      const [main, extra] = [v7(), v7()];
+      for (const activityId of [main, extra]) await activeActivity(activityId);
+      await chooseActivity(sellerId, main, [extra]);
+      expect((await submit(ready.context)).ok).toBe(true);
+      const revisionId = (await revisions(sellerId))[0]!.id as string;
+      expect((await manualActive(sellerId, revisionId)).ok).toBe(true);
+      const carried = async () =>
+        (
+          await sql.query<{ activity_id: string; is_main: boolean; assigned_by: string }>(
+            `SELECT activity_id, is_main, assigned_by FROM sellers.seller_business_activities
+              WHERE market_id = $1 AND seller_id = $2 ORDER BY is_main DESC`,
+            [code, sellerId],
+          )
+        ).rows;
+
+      // An approval that names nothing assigns nothing, and one that names another set is stale.
+      expect(await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId })).toEqual({
+        ok: false,
+        error: { code: 'review.activity-required' },
+      });
+      expect(
+        await app.get(ReviewApprove).execute(admin(), {
+          sellerId,
+          revisionId,
+          requestedActivities: { mainActivityId: extra, extraActivityIds: [] },
+        }),
+      ).toEqual({ ok: false, error: { code: 'review.checklist-changed' } });
+      expect(await carried()).toEqual([]);
+
+      expect(
+        await app.get(ReviewApprove).execute(admin(), {
+          sellerId,
+          revisionId,
+          requestedActivities: { mainActivityId: main, extraActivityIds: [extra] },
+        }),
+      ).toEqual({ ok: true, value: { decision: 'approved', revisionId } });
+      await settle();
+
+      expect(await carried()).toEqual([
+        { activity_id: main, is_main: true, assigned_by: reviewer },
+        { activity_id: extra, is_main: false, assigned_by: reviewer },
+      ]);
+      const { rows: changes } = await sql.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM sellers.seller_business_activity_changes
+          WHERE market_id = $1 AND seller_id = $2`,
+        [code, sellerId],
+      );
+      expect(changes).toEqual([{ n: 1 }]);
+    });
+
+    it('approves an application submitted before the choice of activities was mandatory', async () => {
+      const { sellerId, revisionId } = await submitted(ownIdentifier(13));
+      await forgetActivity(sellerId);
+      await owner.query(
+        'UPDATE sellers.seller_files SET draft_complete = false WHERE market_id = $1 AND seller_id = $2',
+        [code, sellerId],
+      );
+      expect((await manualActive(sellerId, revisionId)).ok).toBe(true);
+      expect(await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId })).toEqual({
+        ok: true,
+        value: { decision: 'approved', revisionId },
+      });
+      await settle();
+    });
+
+    it('recomputes `draft_complete` for the open drafts without a choice only (data migration)', async () => {
+      const { sellerId: approved, revisionId } = await submitted(ownIdentifier(14));
+      expect((await manualActive(approved, revisionId)).ok).toBe(true);
+      expect(
+        (await app.get(ReviewApprove).execute(admin(), { sellerId: approved, revisionId })).ok,
+      ).toBe(true);
+      await settle();
+      const { sellerId: without } = await readySeller();
+      const { sellerId: chosen } = await readySeller();
+      await forgetActivity(approved);
+      await forgetActivity(without);
+
+      const run = (file: 'migration.sql' | 'down.sql') =>
+        owner.query(readFileSync(join(ACTIVITY_PART_MIGRATION, file), 'utf8'));
+      const complete = async () => {
+        const { rows } = await owner.query<{ seller_id: string }>(
+          'SELECT seller_id FROM sellers.seller_files WHERE seller_id = ANY($1) AND draft_complete',
+          [[approved, without, chosen]],
+        );
+        return rows.map((row) => row.seller_id).sort();
+      };
+      expect(await complete()).toEqual([approved, without, chosen].sort());
+      // Rolled back: the migration looks at every file of this database.
+      await owner.query('BEGIN');
+      try {
+        await run('migration.sql');
+        expect(await complete()).toEqual([approved, chosen].sort());
+        await run('down.sql');
+        expect(await complete()).toEqual([approved, without, chosen].sort());
+      } finally {
+        await owner.query('ROLLBACK');
+      }
     });
 
     it('makes an approved seller eligible to sell, and narrows it on an open claim conflict (slice 9)', async () => {

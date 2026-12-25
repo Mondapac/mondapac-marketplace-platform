@@ -1849,6 +1849,29 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cookie_hash', 'ended_at', 'redeemed_at'],
     },
+    'languages.panel_catalogue_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['bumped_at', 'pending', 'version'],
+    },
+    // The panels' languages (ADR-0068): a panel language changes state, version and its "pages seen"
+    // tick, and only a Draft never published is deleted (trigger); a translator's scope is replaced as
+    // a whole or taken away.
+    'languages.panel_languages': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'first_published_at',
+        'pages_seen_at',
+        'pages_seen_by_account_id',
+        'state',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
+    },
+    'languages.translator_scopes': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['languages', 'surfaces', 'updated_at', 'updated_by_account_id', 'version'],
+    },
     // Languages publish gate (build phase 10): lawyer sign-offs of legal pages and the native
     // reviewer's sign-off are insert-only.
     'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -2021,6 +2044,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // two shops, link, terms and joining time.
     // Marketing PR 6.1: versions, decisions and entries are append-only; nothing is ever deleted.
     'loyalty.program_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.program_cancellations': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.program_names': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.order_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.accounts': {
@@ -2391,6 +2416,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'notifications.review_requests': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['first_taken_at', 'second_taken_at'],
+    },
+    // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
+    // sent instant are updated; deleted by retention after 500 days.
+    'notifications.points_change_notices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },
     // Reviews v2 phase 5b: the count each buyer was last told about their review's helpful votes.
     'notifications.review_helpful_notices': {

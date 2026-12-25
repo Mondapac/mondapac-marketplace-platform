@@ -7,11 +7,12 @@ import {
   callSellerSignUp,
   mapSignUpAnswer,
   signUpHeaders,
+  signUpRulesOf,
 } from '../src/storefront/seller-sign-up-api.ts';
 
 // The storefront BFF's seller sign-up calls (PR #443's server path; Hassan's conditions from
 // PR #442): the storefront origin, same-origin, the Market and an address signed under a
-// storefront key; answers mapped to invalid, throttled or failed only.
+// storefront key; answers mapped to invalid, throttled, closed or failed only.
 
 const SECRET = Buffer.alloc(32, 7);
 const ENV = {
@@ -247,16 +248,43 @@ describe('seller sign-up calls', () => {
   });
 });
 
+describe('the sign-up switch and rules', () => {
+  it('maps the closed answer, and only that refusal', () => {
+    const map = (status: number, code: string) =>
+      mapSignUpAnswer('sign-up', status, { code }, null);
+    expect(map(403, 'seller-sign-up.closed')).toEqual({ kind: 'closed' });
+    expect(map(403, 'request.csrf')).toEqual({ kind: 'failed' });
+  });
+
+  it.each([
+    [null],
+    [{}],
+    [{ open: 'true', password: { minLength: 15, maxLength: 128 } }],
+    [{ open: true }],
+    [{ open: true, password: { minLength: 20, maxLength: 10 } }],
+  ])('does not take %j for an answer', (body) => {
+    expect(signUpRulesOf(body)).toBeNull();
+  });
+});
+
 describe('sell page wired through the BFF', () => {
-  async function connected(host: string, env: Record<string, string> = {}) {
+  const RULES = {
+    open: true,
+    password: { minLength: 16, maxLength: 100 },
+    businessIdentifierScheme: 'zz-corp-no',
+  };
+  const RULES_URL = 'http://localhost:3000/identity/seller/sign-up';
+  async function connected(host: string, env: Record<string, string> = {}, rules: object = RULES) {
     for (const [name, value] of Object.entries({ ...ENV, ...env })) vi.stubEnv(name, value);
     vi.doMock('next/headers', () => ({
       headers: () => Promise.resolve(new Headers({ host, 'x-mp-client-address': ADDRESS })),
     }));
     const send = vi.fn((url: string, init: RequestInit) => {
-      void url;
-      void init;
-      return Promise.resolve(new Response(null, { status: 202 }));
+      return Promise.resolve(
+        url === RULES_URL && init.method !== 'POST'
+          ? Response.json(rules)
+          : new Response(null, { status: 202 }),
+      );
     });
     vi.stubGlobal('fetch', send);
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -277,15 +305,43 @@ describe('sell page wired through the BFF', () => {
     await expect(signUpSeller(form)).resolves.toEqual({ kind: 'accepted' });
     await expect(resendSellerEmail('maryam@example.com')).resolves.toEqual({ kind: 'accepted' });
     expect(send.mock.calls.map(([url]) => url)).toEqual([
-      'http://localhost:3000/identity/seller/sign-up',
+      RULES_URL,
+      RULES_URL,
       'http://localhost:3000/identity/seller/verification-email',
     ]);
-    expect(JSON.parse(send.mock.calls[0]![1].body as string)).toEqual({
+    expect(JSON.parse(send.mock.calls[1]![1].body as string)).toEqual({
       displayName: 'Maryam Rahimi',
       email: 'maryam@example.com',
       password: 'x'.repeat(20),
     });
     expect(await loadSellerSignInUrl()).toBe('http://seller.localhost:3001/sign-in');
+  });
+
+  it('creates nothing while the Market is closed, and checks the password by its own rule', async () => {
+    const form = { name: 'Maryam', email: 'maryam@example.com', password: 'x'.repeat(15) };
+    const open = await connected('storefront.localhost:3003');
+    await expect(open.signUpSeller(form)).resolves.toEqual({
+      kind: 'invalid',
+      fields: { password: 'password-short' },
+    });
+    vi.resetModules();
+    const closed = await connected('storefront.localhost:3003', {}, { ...RULES, open: false });
+    await expect(closed.signUpSeller(form)).resolves.toEqual({ kind: 'closed' });
+    const calls = [...open.send.mock.calls, ...closed.send.mock.calls];
+    expect(calls.some(([, init]) => init.method === 'POST')).toBe(false);
+  });
+
+  it('reads the switch and the rules for the page; a failed read is a closed sign-up', async () => {
+    vi.doMock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+    const { loadSellerSignUp, send } = await connected('storefront.localhost:3003');
+    expect(await loadSellerSignUp()).toMatchObject({
+      open: true,
+      passwordMinLength: 16,
+      passwordMaxLength: 100,
+      businessIdentifier: 'zz-corp-no',
+    });
+    send.mockImplementation(() => Promise.resolve(new Response(null, { status: 503 })));
+    expect(await loadSellerSignUp()).toMatchObject({ open: false, businessIdentifier: null });
   });
 
   it.each([
@@ -298,7 +354,8 @@ describe('sell page wired through the BFF', () => {
     const setup = await loadSellerSignUp();
     expect(setup.serviceArea).toBe(names);
     expect(setup.sellerSignInUrl).toBe('http://seller.localhost:3001/sign-in');
-    expect(send.mock.calls.map(([url]) => String(url))).toEqual([
+    expect(send.mock.calls.map(([url]) => String(url)).sort()).toEqual([
+      RULES_URL,
       'http://localhost:3000/shipping/delivery-area-map',
     ]);
   });
@@ -322,7 +379,7 @@ describe('sell page wired through the BFF', () => {
     await expect(
       signUpSeller({ name: 'Maryam', email: 'maryam@example.com', password: 'x'.repeat(20) }),
     ).resolves.toEqual({ kind: 'failed' });
-    expect(send).not.toHaveBeenCalled();
+    expect(send.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false);
     expect(console.log).toHaveBeenCalledWith(
       JSON.stringify({ msg: 'storefront.seller-sign-up.off', route: 'sign-up', reason: 'no-key' }),
     );

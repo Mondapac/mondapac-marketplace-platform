@@ -1,8 +1,9 @@
 'use client';
 
 import { Badge, Button, saveFile } from '@mondapac/ui';
+import { formatDate, formatNumber } from '@mondapac/ui/format';
 import Link from 'next/link';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import {
   legalSignOffFilePath,
@@ -93,8 +94,8 @@ export function GateChecklist({
   readonly onSignNative: () => void;
 }) {
   const t = useTranslations('languages');
-  const format = useFormatter();
-  const number = (value: number) => format.number(value);
+  const locale = useLocale();
+  const number = (value: number) => formatNumber(value, locale);
 
   const progressOf = (check: Check): string => {
     const progress = check.progress;
@@ -129,9 +130,7 @@ export function GateChecklist({
           return (
             <span className="text-sm text-fg-muted">
               {t(gate.nativeReview.byYou ? 'gate.native-by-you' : 'gate.native-signed', {
-                date: format.dateTime(new Date(gate.nativeReview.signedAt), {
-                  dateStyle: 'medium',
-                }),
+                date: formatDate(gate.nativeReview.signedAt, locale),
               })}
             </span>
           );
@@ -185,9 +184,10 @@ export function GateChecklist({
                           <span className="text-fg-muted">
                             {t('gate.signed-by', {
                               name: entry.signOff.lawyerName,
-                              date: format.dateTime(
-                                new Date(`${entry.signOff.signedOn}T00:00:00Z`),
-                                { dateStyle: 'medium', timeZone: 'UTC' },
+                              date: formatDate(
+                                `${entry.signOff.signedOn}T00:00:00Z`,
+                                locale,
+                                'UTC',
                               ),
                             })}
                           </span>

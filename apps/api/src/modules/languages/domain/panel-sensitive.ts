@@ -156,6 +156,13 @@ const LIST_CHROME = /(?:^|\.)(?:chip-remove|filter\.remove)$/u;
  */
 const DELETES = /(?:^|[.-])(?:delete|remove|retire|revoke|void)(?=[.-]|$)/u;
 
+/** The rules above as one text: what a reader is shown depends on them, so a cache tag names them. */
+export const PANEL_SENSITIVE_RULES = JSON.stringify([
+  PANEL_SENSITIVE_PREFIXES,
+  LIST_CHROME.source,
+  DELETES.source,
+]);
+
 /** Whether a panel text needs a second person. False for a key that belongs to no panel. */
 export function isSensitivePanelKey(catalogueKey: string): boolean {
   const panel = panelOfKey(catalogueKey);
