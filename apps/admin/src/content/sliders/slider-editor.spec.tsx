@@ -142,7 +142,7 @@ describe('the slides of a slider', () => {
     const answer = call.getMockImplementation()!;
     call.mockImplementation((method, path, body) =>
       path.startsWith('marketing/admin/content-campaigns?')
-        ? (Promise.resolve(
+        ? Promise.resolve(
             ok({
               byCampaignDates: true,
               items: [
@@ -161,7 +161,7 @@ describe('the slides of a slider', () => {
                 },
               ],
             }),
-          ) as never)
+          )
         : answer(method, path, body),
     );
     mount();
@@ -180,7 +180,7 @@ describe('the slides of a slider', () => {
     const answer = call.getMockImplementation()!;
     call.mockImplementation((method, path, body) =>
       path.startsWith('marketing/admin/content-campaigns?')
-        ? (Promise.resolve(refused('internal', 503)) as never)
+        ? Promise.resolve(refused('internal', 503))
         : answer(method, path, body),
     );
     mount();
