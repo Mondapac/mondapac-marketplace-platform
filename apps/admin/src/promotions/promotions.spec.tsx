@@ -444,6 +444,20 @@ describe('the page of one promotion', () => {
     expect(screen.getByRole('button', { name: 'Pause…' })).toBeTruthy();
   });
 
+  it('sends the reward for inviting a friend to its own page, but not an older referral promotion', () => {
+    const referral = { type: 'REFERRAL', code: null, refereeRewardMinor: '700' } as const;
+    page(detail({ ...referral, budgetMinor: null, budgetUse: null }));
+    expect(screen.getByRole('link', { name: 'Open Buyer referral' }).getAttribute('href')).toBe(
+      '/buyer-referral',
+    );
+    expect(screen.queryByRole('button', { name: 'Pause…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change budget…' })).toBeNull();
+    cleanup();
+    page(detail(referral));
+    expect(screen.queryByRole('link', { name: 'Open Buyer referral' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pause…' })).toBeTruthy();
+  });
+
   it('refuses a budget below what is used, then saves minor units and reads the page again', async () => {
     call.mockImplementation((method) =>
       Promise.resolve(

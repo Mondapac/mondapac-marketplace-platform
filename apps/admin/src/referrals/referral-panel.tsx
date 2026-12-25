@@ -1,0 +1,397 @@
+'use client';
+
+import {
+  Banner,
+  Button,
+  Card,
+  DataList,
+  Dialog,
+  LoadError,
+  RadioGroup,
+  SidePanel,
+  Spinner,
+  toast,
+} from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { callApi } from '../api/client.ts';
+import { useCouponCommand } from '../coupons/coupon-commands.ts';
+import { orderHref } from '../orders/order-href.ts';
+import { formatInstantInZone } from '../shared/format.ts';
+import { shortId } from '../shared/short-id.ts';
+import { formatMinor } from '../wallet/money.ts';
+import { referralProblemOf, type ReferralProblem } from './referral-commands.ts';
+import { ReferralStatusBadge, useRewardWords } from './referral-words.tsx';
+import {
+  REFERRALS_PATH,
+  REFUSAL_REASONS,
+  isBeingPaid,
+  isBlock,
+  type ReferralPage,
+  type ReferralRow,
+  type RefusalReason,
+} from './types.ts';
+
+/** After an ask the worker needs a moment: the panel reads the referral again this often. */
+const LOOK_EVERY_MS = 3000;
+const LOOKS = 10;
+
+/**
+ * One referral beside the list (marketing plan PR 3.3): the two buyers, the order, what both would
+ * get, why it waits and what the last check found; with Approve…, Refuse… and Check again while it
+ * waits for a person. An approval carries the check shown here: another one meanwhile stops it.
+ */
+export function ReferralPanel({
+  initial,
+  currency,
+  csrfToken,
+  zone,
+  gates,
+  onClose,
+  onChanged,
+}: {
+  readonly initial: ReferralRow;
+  readonly currency: string;
+  readonly csrfToken: string;
+  readonly zone: string;
+  readonly gates: {
+    readonly decider: boolean;
+    readonly customers: boolean;
+    readonly orders: boolean;
+  };
+  readonly onClose: () => void;
+  /** Something was asked or decided: the list behind reads its rows again. */
+  readonly onChanged: () => void;
+}) {
+  const t = useTranslations('buyer-referral');
+  const tp = useTranslations('buyer-referral.panel');
+  const tl = useTranslations('load');
+  const locale = useLocale();
+  const reward = useRewardWords();
+  const command = useCouponCommand(csrfToken);
+  const [row, setRow] = useState(initial);
+  const [failed, setFailed] = useState(false);
+  const [dialog, setDialog] = useState<'release' | 'refuse' | null>(null);
+  const [problem, setProblem] = useState<ReferralProblem | null>(null);
+  /** What was asked of the worker, and the check that was on the row then. */
+  const [waiting, setWaiting] = useState<{ readonly before: string | null } | null>(null);
+  const live = useRef(true);
+  const { id, status, people, orderId, lastCheck, holdReasons, terms } = row;
+
+  const read = useCallback(async (): Promise<ReferralRow | null> => {
+    const result = await callApi<ReferralPage>(
+      'GET',
+      `${REFERRALS_PATH}?view=all&q=${encodeURIComponent(id)}&pageSize=1&paging=prev-next`,
+    );
+    if (!live.current) return null;
+    const found = result.ok ? (result.body.items[0] ?? null) : null;
+    if (!result.ok && result.failure.status === 401) window.location.assign('/session-ended');
+    setFailed(found === null);
+    if (found !== null) setRow(found);
+    return found;
+  }, [id]);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+
+  // The worker answers in a moment: read the referral again until its check is a new one.
+  useEffect(() => {
+    if (waiting === null) return;
+    let looks = 0;
+    const timer = setInterval(() => {
+      looks += 1;
+      void read().then((now) => {
+        const answered =
+          now !== null &&
+          (now.status !== 'HELD' ||
+            (now.releaseRequestedAt === null && (now.lastCheck?.at ?? null) !== waiting.before));
+        if (answered || looks >= LOOKS) {
+          setWaiting(null);
+          onChanged();
+        }
+      });
+    }, LOOK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [waiting, read, onChanged]);
+
+  async function ask(path: 'check' | 'release' | 'refuse', body: object) {
+    setProblem(null);
+    const answer = await command.run(`${REFERRALS_PATH}/${encodeURIComponent(id)}/${path}`, body);
+    if (answer.kind === 'silent') return;
+    if (answer.kind === 'failed') {
+      const named = referralProblemOf(answer.failure);
+      setProblem(named);
+      if (named === 'referral-changed' || named === 'referral-decided') {
+        setDialog(null);
+        void read();
+        onChanged();
+      }
+      return;
+    }
+    setDialog(null);
+    toast.success(tp(`done.${path}`));
+    await read();
+    onChanged();
+    if (path !== 'refuse') setWaiting({ before: lastCheck?.at ?? null });
+  }
+
+  const instant = (at: string) => formatInstantInZone(at, locale, zone);
+  const link = (href: string, text: string) => (
+    <a
+      href={href}
+      className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+    >
+      {text}
+    </a>
+  );
+  const person = (side: 'referrer' | 'referee') => {
+    if (people === null) return tp('people-hidden');
+    const account = side === 'referrer' ? people.referrerAccountId : people.refereeAccountId;
+    const words = t('customer', { id: shortId(account) });
+    return gates.customers ? link(`/customers/${encodeURIComponent(account)}`, words) : words;
+  };
+  const held = status === 'HELD';
+  const paying = held && isBeingPaid(row, Date.now());
+  const findings = lastCheck === null ? holdReasons : lastCheck.findings;
+  const blocks = findings.filter(isBlock);
+  const found = (list: readonly string[]) => (
+    <ul className="list-disc ps-5">
+      {list.map((one) => (
+        <li key={one}>
+          <span className="font-medium">{t(`finding.${one}`)}</span>
+          <span className="block text-sm text-fg-muted">{t(`finding-help.${one}`)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <SidePanel
+      open
+      onClose={onClose}
+      title={t('row-name', { id: shortId(id) })}
+      closeLabel={tp('close')}
+    >
+      <div className="flex min-h-full flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <ReferralStatusBadge row={row} />
+          {waiting === null ? null : (
+            <span role="status" className="inline-flex items-center gap-2 text-sm text-fg-muted">
+              <Spinner />
+              {tp('checking')}
+            </span>
+          )}
+        </div>
+        {failed ? (
+          <LoadError message={tp('failed')} retryLabel={tl('retry')} onRetry={() => void read()} />
+        ) : null}
+        {problem === null || dialog !== null ? null : (
+          <Banner tone="critical">{t(`problem.${problem}`)}</Banner>
+        )}
+        {paying ? <Banner tone="info">{tp('paying')}</Banner> : null}
+        {held ? (
+          <Card title={tp('why')}>
+            {found(holdReasons)}
+            <p className="text-sm text-fg-muted">
+              {row.heldAt === null ? null : tp('since', { when: instant(row.heldAt) })}
+            </p>
+            <h3 className="font-semibold">{tp('last-check')}</h3>
+            {lastCheck === null ? (
+              <p className="text-fg-muted">{tp('no-check')}</p>
+            ) : (
+              <>
+                <p className="text-sm text-fg-muted">
+                  {tp('checked', { when: instant(lastCheck.at) })}
+                </p>
+                {findings.length === 0 ? <p>{tp('clear')}</p> : found(findings)}
+              </>
+            )}
+            {blocks.length === 0 ? null : <Banner tone="attention">{tp('blocked')}</Banner>}
+          </Card>
+        ) : null}
+        <Card title={tp('details')}>
+          <DataList
+            missing="—"
+            rows={[
+              { label: tp('referrer'), value: person('referrer') },
+              { label: tp('referee'), value: person('referee') },
+              {
+                label: tp('order'),
+                value:
+                  orderId === null
+                    ? null
+                    : gates.orders
+                      ? link(orderHref(orderId), t('order', { id: shortId(orderId) }))
+                      : t('order', { id: shortId(orderId) }),
+              },
+              { label: tp('joined'), value: instant(row.joinedAt) },
+              ...(status === 'PENDING'
+                ? [{ label: tp('expires'), value: instant(row.expiresAt) }]
+                : []),
+              ...(row.decidedAt === null
+                ? []
+                : [
+                    {
+                      label: tp('decided'),
+                      value: tp(row.decidedByPerson ? 'decided-admin' : 'decided-system', {
+                        when: instant(row.decidedAt),
+                      }),
+                    },
+                  ]),
+              ...(row.rejectReason === null
+                ? []
+                : [{ label: tp('refused-for'), value: t(`rejected.${row.rejectReason}`) }]),
+              ...(terms === null
+                ? []
+                : [
+                    { label: tp('referrer-gets'), value: reward(terms.referrer, currency) },
+                    { label: tp('referee-gets'), value: reward(terms.referee, currency) },
+                  ]),
+              ...(row.costMinor === null
+                ? []
+                : [{ label: tp('cost'), value: formatMinor(row.costMinor, currency, locale) }]),
+            ]}
+          />
+          {terms?.testMode === true ? (
+            <p className="text-sm text-fg-muted">{tp('test-terms')}</p>
+          ) : null}
+        </Card>
+        {held && gates.decider ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={command.pending || paying || waiting !== null}
+              onClick={() => setDialog('release')}
+            >
+              {tp('release')}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={command.pending || paying}
+              onClick={() => setDialog('refuse')}
+            >
+              {tp('refuse')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={command.pending || paying || waiting !== null}
+              onClick={() => void ask('check', {})}
+            >
+              {t('compare.one')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {dialog === 'release' ? (
+        <Dialog
+          open
+          title={tp('release-dialog.title')}
+          onClose={() => (command.pending ? undefined : setDialog(null))}
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                disabled={command.pending}
+                onClick={() => setDialog(null)}
+              >
+                {tp('cancel')}
+              </Button>
+              <Button
+                loading={command.pending}
+                onClick={() => void ask('release', { seenCheckAt: lastCheck?.at ?? null })}
+              >
+                {tp('release-dialog.action')}
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
+            <p>{tp('release-dialog.body')}</p>
+            {terms === null ? null : (
+              <DataList
+                missing=""
+                rows={[
+                  { label: tp('referrer-gets'), value: reward(terms.referrer, currency) },
+                  { label: tp('referee-gets'), value: reward(terms.referee, currency) },
+                ]}
+              />
+            )}
+            {findings.length === 0 ? null : (
+              <>
+                <p>{tp('release-dialog.doubts')}</p>
+                {found(findings)}
+              </>
+            )}
+          </div>
+        </Dialog>
+      ) : null}
+      {dialog === 'refuse' ? (
+        <RefuseDialog
+          pending={command.pending}
+          problem={problem}
+          onClose={() => setDialog(null)}
+          onRefuse={(reason) => void ask('refuse', { reason })}
+        />
+      ) : null}
+    </SidePanel>
+  );
+}
+
+function RefuseDialog({
+  pending,
+  problem,
+  onClose,
+  onRefuse,
+}: {
+  readonly pending: boolean;
+  readonly problem: ReferralProblem | null;
+  readonly onClose: () => void;
+  readonly onRefuse: (reason: RefusalReason) => void;
+}) {
+  const t = useTranslations('buyer-referral');
+  const tr = useTranslations('buyer-referral.panel.refuse-dialog');
+  const [reason, setReason] = useState<RefusalReason | null>(null);
+  const [tried, setTried] = useState(false);
+  return (
+    <Dialog
+      open
+      title={tr('title')}
+      onClose={() => (pending ? undefined : onClose())}
+      actions={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            {t('panel.cancel')}
+          </Button>
+          <Button
+            variant="destructive-solid"
+            loading={pending}
+            onClick={() => (reason === null ? setTried(true) : onRefuse(reason))}
+          >
+            {tr('action')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
+        <p>{tr('body')}</p>
+        <RadioGroup
+          legend={tr('reason')}
+          name="refusal-reason"
+          value={reason ?? ''}
+          disabled={pending}
+          options={REFUSAL_REASONS.map((value) => ({ value, label: t(`rejected.${value}`) }))}
+          onChange={(value) => setReason(REFUSAL_REASONS.find((one) => one === value) ?? null)}
+        />
+        {tried && reason === null ? (
+          <p role="alert" className="text-sm text-critical-fg">
+            {tr('reason-required')}
+          </p>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}

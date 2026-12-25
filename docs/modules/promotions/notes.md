@@ -1046,6 +1046,11 @@ or puts the referral back with `lastCheck`.
 
 - A lowered month's budget holds every friend whose older terms cost more than it leaves.
 
+**The panel** (Marketing > Buyer referral, `apps/admin/src/referrals`): the tab Rewards is the program, its
+cost check and its versions; Referrals and Needs review are one super list with two fixed scopes. Turning
+new invites off keeps what is typed in the form; turning them on publishes the form. The page of the
+promotion that carries the program links here and has no Pause or Change budget.
+
 **Deploy**: API and worker everywhere before the first publish; the API before the panel. Migrations
 `20261225177010_promotions_referral_program`, whose `down` refuses once a version is published, and
 `20261225177020_promotions_pending_referral_credits_index` (built CONCURRENTLY, alone in its file).

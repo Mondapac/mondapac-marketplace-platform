@@ -1,0 +1,183 @@
+// What the panel reads of the buyer referral routes (apps/api promotions, marketing plan PR 3.3): the
+// published reward with its versions, the cost check, and the list of referrals with those that wait
+// for a person. Amounts are digit strings of minor units; instants are ISO strings.
+
+export const REFERRAL_VIEW = 'promotions.referral.view';
+/** Releases or refuses a referral that waits for a person (protected). */
+export const REFERRAL_DECIDE = 'promotions.referral.decide';
+/** Publishes the reward, with a fresh two-step code (protected). */
+export const REFERRAL_PUBLISH = 'promotions.referral-program.publish';
+
+export const BUYER_REFERRAL_HREF = '/buyer-referral';
+/** The tabs of the page; `?tab=` names one. */
+export const REFERRAL_TABS = ['rewards', 'referrals', 'review'] as const;
+export type ReferralTab = (typeof REFERRAL_TABS)[number];
+export const PROGRAM_PATH = 'promotions/admin/referral-program';
+/** The list route; its counts, its file and the decisions are below it. */
+export const REFERRALS_PATH = 'promotions/admin/referrals';
+export const REFERRALS_SAVED_KEY = 'admin.promotions.referrals';
+
+export const SIDES = ['referrer', 'referee'] as const;
+export type Side = (typeof SIDES)[number];
+
+export interface RewardTerms {
+  readonly creditMinor: string | null;
+  readonly coupon: {
+    readonly promotionId: string;
+    readonly amountMinor: string;
+    /** Null: as long as its promotion. */
+    readonly days: number | null;
+  } | null;
+}
+
+/** What one published version says, and what the form sends. */
+export interface TermsDraft {
+  readonly enabled: boolean;
+  readonly testMode: boolean;
+  readonly minFirstOrderMinor: string;
+  readonly qualifyWithinDays: number;
+  readonly maxRewardedPerReferrer: number;
+  readonly monthlyBudgetMinor: string;
+  readonly referrer: RewardTerms;
+  readonly referee: RewardTerms;
+}
+export interface Terms extends TermsDraft {
+  readonly id: string;
+  readonly version: number;
+  readonly currency: string;
+  readonly publishedAt: string;
+}
+export interface TermsVersion extends Terms {
+  readonly publishedByName: string | null;
+}
+export interface TermsVersions {
+  readonly items: readonly TermsVersion[];
+  readonly next: number | null;
+}
+
+export interface Program {
+  /** Null while nothing was ever published. */
+  readonly current: Terms | null;
+  readonly currency: string;
+  readonly timeZone: string;
+  readonly limits: {
+    readonly maxRewardMinor: string;
+    readonly maxRewardedPerReferrer: number;
+    readonly qualifyWithinDays: number;
+  };
+  /** The tax ruling is open: the reward runs in test mode only. */
+  readonly testModeOnly: boolean;
+  readonly usedInMonthMinor: string;
+}
+
+export type CostKind =
+  | 'REFERRER_CREDIT'
+  | 'REFERRER_COUPON'
+  | 'REFEREE_CREDIT'
+  | 'REFEREE_COUPON'
+  | 'FIRST_ORDER_DISCOUNT';
+export interface CostCheck {
+  readonly fields: readonly { readonly path: string; readonly code: string }[];
+  readonly taxRulingPending: boolean;
+  /** Null while the terms are not valid. */
+  readonly cost: {
+    readonly lines: readonly { readonly kind: CostKind; readonly amountMinor: string }[];
+    readonly totalMinor: string;
+    readonly friendsAMonth: number;
+    readonly payback: {
+      readonly orderMinor: string;
+      readonly keptMinor: string;
+      readonly orders: number;
+    } | null;
+  } | null;
+  readonly usedInMonthMinor: string;
+  readonly couponEndsSoon: readonly Side[];
+}
+
+export const REFERRAL_STATUSES = ['PENDING', 'HELD', 'QUALIFIED', 'REJECTED', 'EXPIRED'] as const;
+export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
+
+export const HOLD_REASONS = [
+  'SAME_ADDRESS',
+  'SAME_PHONE',
+  'ADDRESS_UNKNOWN',
+  'PHONE_UNKNOWN',
+  'CARD_UNKNOWN',
+  'BUDGET_USED',
+  'REWARD_UNAVAILABLE',
+] as const;
+export type HoldReason = (typeof HOLD_REASONS)[number];
+export type Finding =
+  | HoldReason
+  | 'SAME_CARD'
+  | 'OTHER_SOURCE'
+  | 'ORDER_RETURNED'
+  | 'ORDER_ON_HOLD'
+  | 'ORDER_DISPUTED'
+  | 'CAP_REACHED'
+  | 'NOT_PAYABLE';
+/** What a person weighs; every other finding stops a release, whoever wants it. */
+const DOUBTS: readonly Finding[] = [
+  'SAME_ADDRESS',
+  'SAME_PHONE',
+  'ADDRESS_UNKNOWN',
+  'PHONE_UNKNOWN',
+  'CARD_UNKNOWN',
+];
+export const isBlock = (finding: Finding): boolean => !DOUBTS.includes(finding);
+
+/** Why a held referral may be refused by a person. */
+export const REFUSAL_REASONS = [
+  'SAME_HOUSEHOLD',
+  'SAME_PAYMENT',
+  'NOT_GENUINE',
+  'ORDER_RETURNED',
+] as const;
+export type RefusalReason = (typeof REFUSAL_REASONS)[number];
+export const REJECT_REASONS = [
+  ...REFUSAL_REASONS,
+  'CAP_REACHED',
+  'BUDGET_EXHAUSTED',
+  'OTHER_SOURCE',
+] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+
+export interface ReferralRow {
+  readonly id: string;
+  readonly status: ReferralStatus;
+  readonly joinedAt: string;
+  readonly expiresAt: string;
+  /** Null for an admin who may not see customers. */
+  readonly people: {
+    readonly referrerAccountId: string;
+    readonly refereeAccountId: string;
+  } | null;
+  readonly orderId: string | null;
+  readonly heldAt: string | null;
+  readonly holdReasons: readonly HoldReason[];
+  /** An admin released it and the worker is on it. */
+  readonly releaseRequestedAt: string | null;
+  readonly lastCheck: { readonly at: string; readonly findings: readonly Finding[] } | null;
+  readonly rejectReason: RejectReason | null;
+  readonly decidedAt: string | null;
+  readonly decidedByPerson: boolean;
+  readonly costMinor: string | null;
+  /** Null: made before the reward had versions. */
+  readonly terms: {
+    readonly version: number;
+    readonly testMode: boolean;
+    readonly minFirstOrderMinor: string;
+    readonly referrer: RewardTerms;
+    readonly referee: RewardTerms;
+  } | null;
+}
+/** How many referrals each tab holds. */
+export type ReferralCounts = Readonly<Record<string, number>>;
+export interface ReferralPage {
+  readonly items: readonly ReferralRow[];
+}
+
+/** After this long a release that got no answer may be asked again (as the API has it). */
+const RELEASE_RETRY_MS = 60 * 60 * 1000;
+export const isBeingPaid = (row: ReferralRow, now: number): boolean =>
+  row.releaseRequestedAt !== null && now - Date.parse(row.releaseRequestedAt) < RELEASE_RETRY_MS;
