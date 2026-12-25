@@ -80,9 +80,10 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Statuses: `draft`, `reviewed`, `needs-approval`, `changed`, `obsolete`; only `reviewed` reaches buyers.
 - Saving checks the ICU message against the English (same placeholders and types, same select branches,
   every plural form of the language, exactly the English rich tags, no other HTML, no control or bidi
-  characters U+202A–202E and U+2066–2069). A claim word (`hasClaimWord`, fails closed) in the English or
-  the text, or a key under `legal.`, makes the row sensitive: it waits as `needs-approval` until someone
-  other than its author approves it (a CHECK also keeps approver different from author).
+  characters U+202A–202E and U+2066–2069). A claim word in the English (`hasClaimWord`) or in the text
+  (`hasClaimWordIn` with its language, `claim-words.md`; both fail closed), or a key under `legal.`,
+  makes the row sensitive: it waits as `needs-approval` until someone other than its author approves it
+  (a CHECK also keeps approver different from author).
 - `expectedVersion` is the version the user saw; 0 means nothing is saved yet (first save races end as `translations.conflict`).
 - Catalogue API: `GET languages/catalogue/version` and `GET languages/catalogue` (anonymous, published
   languages only, Reviewed texts). A save marks the language `pending`; changes inside a 5 second window
@@ -219,8 +220,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   (certification), counted by `FixedListCoverageSource`s (platform/languages/fixed-list-coverage.ts)
   that `LanguagesGateBindingModule` binds at start. A list with no source, or a count that fails,
   makes the check not done (fail closed). Counts only; the gate's use case checks access.
-- Claim words: the registry flag `claimWordsCovered` (the shared `hasClaimWord` reads the
-  language's script and spellings): en, fa and ar are covered.
+- Claim words: the registry flag `claimWordsCovered` (the shared check reads the language's script
+  and spellings, and a native reader confirmed it): en, fa and ar are covered.
 - Legal pages: `terms`, `privacy`, `cookies`; their texts are the keys `legal.<page>.*`. The page's
   English fingerprint is the fingerprint of all its active keys. A lawyer sign-off
   (`languages.legal_sign_offs`, insert-only; newest per page counts) holds the lawyer's name, the
@@ -325,8 +326,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `node scripts/generate-language-registry.mjs`, and commit both files. `pnpm boundaries` fails while
   they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
 - `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
-  It becomes `true` per language together with its claim words, after a native reader's check, and
-  only in a change that judges every stored row of that language again: claim words are looked at
+  Their claim words are in the check (`claim-words.md`); the flag becomes `true` per language after
+  a native reader's check of that list, and only in a change that judges every stored row of that language again: claim words are looked at
   when a row is saved, so rows saved before stay `reviewed` although they hold one.
 - `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
   (Chinese, Japanese, Korean). The files arrive with the panel and site work.

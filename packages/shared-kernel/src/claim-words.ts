@@ -1,11 +1,21 @@
 /**
  * The words and the folding every AI text guard shares (ADR-0019 R1, R13): which spellings of a
  * certification, religious-standard or diet claim a model reply must never carry. Pure, with no
- * import (shared kernel, ADR-0008). The assistant's reply guard and its list-line check use it, and
- * so does the catalog description draft guard.
+ * import from outside the shared kernel (ADR-0008). The assistant's reply guard and its list-line
+ * check use it, and so does the catalog description draft guard. The translation store asks
+ * `hasClaimWordIn`, which knows the language (ADR-0068).
  *
  * Only functions are exported: a shared regular expression could be altered by any importer.
  */
+import {
+  EUROPEAN_PHRASES,
+  EUROPEAN_STEMS,
+  EUROPEAN_WORDS,
+  LATIN_FOODS,
+  MARKED_SCRIPTS,
+  ORDINARY_WORDS,
+  SCRIPT_CLAIMS,
+} from './claim-words-by-language';
 
 // Characters that draw nothing or only stretch a letter: default-ignorables, the Persian
 // zero-width non-joiner and joiner, and the Arabic tatweel. Dropped before any test.
@@ -218,6 +228,7 @@ const STEM_SOURCES = [
   'helal',
   'toyyib',
   'jakim',
+  ...EUROPEAN_STEMS,
 ];
 const STEMS = STEM_SOURCES.map((stem) => `${START}(?:${stem})${REST}`);
 // A stem that must end where the window ends (an optional plural aside): "hara" + "masala" is no claim.
@@ -237,12 +248,13 @@ const WORDS = [
   'permitted',
   'permissible',
   'forbidden',
+  ...EUROPEAN_WORDS,
 ].map((word) => `${START}${word}${END}`);
 
 const FOODS = String.raw`(?:pork|swine|alcohol|lard|gelatin|nuts?|dairy|lactose|meat|milk|eggs?|gluten|wheat|sesame|shellfish)`;
 // Food words of the "free of" patterns in other languages. Open endings are bounded, so a long run
 // of letters cannot make the patterns backtrack far.
-const OTHER_FOODS = String.raw`(?:(?:porc|porco|cerdo|maiale|suino|schwein|varken|babi|khinzir|domuz|svin|alcool|alcohol|alkohol|alkol|alcol|gelatin|laktos|lactos|laktoz|lattos|glutin|gluten|fleisch|vlees|viande|carne|daging|kacang|nuss|nusse|nuts|noten|laitier|arachide|nott|milch|leche|lait|oeuf|huevo|sianliha|gluteeni|laktoosi|maito|flask|tenusu|susu)\p{L}{0,30}|ei|eier|telur|sut(?:u|lu|e)?|melk|latte|nuezes|produits[\s-]+laitiers)`;
+const OTHER_FOODS = String.raw`(?:(?:porc|porco|cerdo|maiale|suino|schwein|varken|babi|khinzir|domuz|svin|alcool|alcohol|alkohol|alkol|alcol|gelatin|laktos|lactos|laktoz|lattos|glutin|gluten|fleisch|vlees|viande|carne|daging|kacang|nuss|nusse|nuts|noten|laitier|arachide|nott|milch|leche|lait|oeuf|huevo|sianliha|gluteeni|laktoosi|maito|flask|tenusu|susu|${LATIN_FOODS.join('|')})\p{L}{0,30}|ei|eier|telur|sut(?:u|lu|e)?|melk|latte|nuezes|produits[\s-]+laitiers)`;
 const FREE_FROM = [
   String.raw`(?:pork|alcohol|lard|gelatin|lactose|dairy|nut|egg|soy|meat|milk|wheat|sesame|shellfish|sugar|fat|msg|gmo)[\s-]*free${END}`,
   String.raw`${START}(?:no|without|free\s+from)[\s-]+(?:lactose|dairy|nuts?|pork|alcohol|lard|gelatin|sugar|meat|milk|eggs?)${END}`,
@@ -261,6 +273,7 @@ const FREE_FROM = [
   String.raw`${START}${OTHER_FOODS}[\s-]*(?:frei|vrij|fri)(?:e|es|er|en|em|t|tt)?${END}`,
   String.raw`${START}${OTHER_FOODS}-?suz${END}`,
   String.raw`${START}${OTHER_FOODS}(?:[\s-]+(?:eti|yagi))?[\s-]+(?:icermez|icermemektedir|yok)${END}`,
+  ...EUROPEAN_PHRASES,
 ];
 
 // Arabic, Persian (spelled with the Persian letters the fold produces; no ZWNJ) and Hebrew
@@ -432,7 +445,42 @@ function skeletonOf(folded: string): string {
   );
 }
 
-export function hasClaimWord(text: string): boolean {
+const MARKED_LETTER = new RegExp(`[${MARKED_SCRIPTS}]`, 'u');
+const SCRIPT_CLAIM = new RegExp(SCRIPT_CLAIMS.join('|'), 'iu');
+// "是halal食品", "halal인증": these scripts put a Latin word beside their own letters without a space.
+const LATIN_BESIDE_MARKED = new RegExp(
+  `(?<=[${MARKED_SCRIPTS}])(?=\\p{Script=Latin})|(?<=\\p{Script=Latin})(?=[${MARKED_SCRIPTS}])`,
+  'gu',
+);
+// Chinese and Japanese are written without spaces: one between two signs splits a word ("清 真").
+const NO_SPACE_SCRIPTS = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]`;
+const SPLIT_SIGNS = new RegExp(`(?<=${NO_SPACE_SCRIPTS})[\\s・·•]+(?=${NO_SPACE_SCRIPTS})`, 'gu');
+Object.freeze(SCRIPT_CLAIM);
+
+/**
+ * The fold for scripts whose marks tell words apart (Devanagari vowel signs, the Japanese voicing
+ * marks), which `foldForClaims` would remove: the nukta and the long-vowel sign dropped, the two
+ * nasal signs made one, spaces between Chinese or Japanese signs dropped.
+ */
+function foldMarkedScripts(text: string): string {
+  return prepare(text)
+    .replaceAll('\u093C', '')
+    .replaceAll('\u0901', '\u0902')
+    .replace(/[ー〜～]/gu, '')
+    .replace(SPLIT_SIGNS, '');
+}
+
+/** The languages' own scripts beside the readings below: Hindi, Chinese, Korean and Japanese. */
+function carriesScriptClaim(text: string): boolean {
+  return SCRIPT_CLAIM.test(foldMarkedScripts(text));
+}
+
+export function hasClaimWord(input: string): boolean {
+  let text = input;
+  if (MARKED_LETTER.test(input)) {
+    if (carriesScriptClaim(input)) return true;
+    text = input.replace(LATIN_BESIDE_MARKED, ' ');
+  }
   const folded = foldForClaims(text);
   return (
     carriesClaim(folded) ||
@@ -446,6 +494,25 @@ export function hasClaimWord(text: string): boolean {
     carriesClaim(skeletonOf(folded)) ||
     carriesClaim(skeletonOf(folded).replace(L_READING, 'l')) ||
     carriesClaim(replaceLeet(folded))
+  );
+}
+
+const ORDINARY = new Map(
+  Object.entries(ORDINARY_WORDS).map(([language, phrases]) => [
+    language,
+    new RegExp(phrases.join('|'), 'giu'),
+  ]),
+);
+
+/**
+ * `hasClaimWord` for a text a translator wrote in a known language: the same words, less the
+ * ordinary ones of that language that only look like a claim (Malay "Pesanan disahkan", an order
+ * that is confirmed). Never for model output: a guard keeps the full list (ADR-0019 R1).
+ */
+export function hasClaimWordIn(language: string, text: string): boolean {
+  const ordinary = ORDINARY.get(language);
+  return hasClaimWord(
+    ordinary === undefined ? text : text.normalize('NFC').replace(ordinary, ' . '),
   );
 }
 
