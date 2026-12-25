@@ -1,7 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { OrderSavings, OwnSavingsReader } from '../application/ports/own-savings.reader';
-import { savedOnLine } from '../domain/own-savings';
+import { savedOnDelivery, savedOnLine } from '../domain/own-savings';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -35,17 +35,16 @@ export class PrismaOwnSavingsReader implements OwnSavingsReader {
       select: {
         id: true,
         discountAmount: true,
+        shippingAmount: true,
         shippingDiscountAmount: true,
         refundedAmount: true,
       },
     });
-    const deliveryMinor = parts.reduce((sum, part) => sum + part.shippingDiscountAmount, 0n);
-    // Only a part with a refund needs its lines: the others kept the whole discount.
+    // Only a part with a refund needs its refunds and lines: the others kept the whole discount.
     const whole = parts.filter(({ refundedAmount }) => refundedAmount === 0n);
-    const refunded = parts.filter(
-      ({ refundedAmount, discountAmount }) => refundedAmount > 0n && discountAmount > 0n,
-    );
+    const refunded = parts.filter(({ refundedAmount }) => refundedAmount > 0n);
     let goodsMinor = whole.reduce((sum, part) => sum + part.discountAmount, 0n);
+    let deliveryMinor = whole.reduce((sum, part) => sum + part.shippingDiscountAmount, 0n);
     if (refunded.length > 0) {
       const sellerOrderId = { in: refunded.map(({ id }) => id) };
       const lines = await tx.orderingOrderLine.findMany({
@@ -54,7 +53,7 @@ export class PrismaOwnSavingsReader implements OwnSavingsReader {
       });
       const refunds = await tx.orderingRefund.findMany({
         where: { marketId, sellerOrderId, state: { not: 'failed' } },
-        select: { id: true },
+        select: { id: true, sellerOrderId: true, shippingGrossAmount: true },
       });
       const back = await tx.orderingRefundLine.findMany({
         where: { marketId, refundId: { in: refunds.map(({ id }) => id) } },
@@ -64,6 +63,23 @@ export class PrismaOwnSavingsReader implements OwnSavingsReader {
       for (const { orderLineId, quantity } of back) {
         units.set(orderLineId, (units.get(orderLineId) ?? 0) + quantity);
       }
+      const deliveryBack = new Map<string, bigint>();
+      for (const refund of refunds) {
+        deliveryBack.set(
+          refund.sellerOrderId,
+          (deliveryBack.get(refund.sellerOrderId) ?? 0n) + refund.shippingGrossAmount,
+        );
+      }
+      deliveryMinor += refunded.reduce(
+        (sum, part) =>
+          sum +
+          savedOnDelivery({
+            discountMinor: part.shippingDiscountAmount,
+            paidMinor: part.shippingAmount,
+            refundedMinor: deliveryBack.get(part.id) ?? 0n,
+          }),
+        0n,
+      );
       goodsMinor += lines.reduce(
         (sum, line) =>
           sum +

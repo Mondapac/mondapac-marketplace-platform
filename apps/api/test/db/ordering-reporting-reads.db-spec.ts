@@ -1033,7 +1033,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       expect(await saved()).toEqual(is(0n, 0n));
 
       const first = await paidOrder(sellerId, accountId, { alter: discounted });
-      await paidOrder(sellerId, accountId, { shippingDiscount: 100n });
+      const delivered = await paidOrder(sellerId, accountId, { shippingDiscount: 100n });
       // Neither an unpaid order nor somebody else's is a saving of this buyer.
       await paidOrder(sellerId, accountId, { alter: discounted, pay: false });
       await paidOrder(sellerId, ids.next<'Account'>(), { alter: discounted });
@@ -1048,6 +1048,11 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       expect(await saved()).toEqual(is(833n, 100n));
       await refund(whole, 3);
       expect(await saved()).toEqual(is(333n, 100n));
+      // Some of the delivery paid for goes back: its part of the delivery discount goes too.
+      await refund(delivered, 0, { shippingAmount: '100' });
+      const { value } = (await saved()) as { value: { deliveryMinor: bigint } };
+      expect(value.deliveryMinor).toBeGreaterThan(0n);
+      expect(value.deliveryMinor).toBeLessThan(100n);
 
       // The next calendar year starts at nothing.
       expect(await saved(undefined, Temporal.Instant.from('2027-02-01T00:00:00Z'))).toEqual(

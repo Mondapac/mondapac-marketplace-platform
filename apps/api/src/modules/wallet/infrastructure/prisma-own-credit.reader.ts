@@ -77,13 +77,17 @@ export class PrismaOwnCreditReader implements OwnCreditReader {
           });
     const legOf = new Map(legs.map((leg) => [leg.journalId, leg.amountMinor]));
     const heldBy = new Map(holds.map((hold) => [hold.id, hold.amountMinor]));
+    const amountOf = ({ id, kind, holdId }: (typeof journals)[number]): bigint => {
+      const amount = kind === 'capture' ? heldBy.get(holdId ?? '') : legOf.get(id);
+      if (amount !== undefined) return kind === 'capture' ? -amount : amount;
+      // Credit given back only after its last day has no leg on the account: nothing came back.
+      if (kind === 'return') return 0n;
+      throw new Error(`wallet journal ${id} (${kind}) has no amount for its customer`);
+    };
     return journals.map((journal) => ({
       id: journal.id as Id<'WalletJournal'>,
       kind: KINDS[journal.kind]!,
-      amountMinor:
-        journal.kind === 'capture'
-          ? -(heldBy.get(journal.holdId ?? '') ?? 0n)
-          : (legOf.get(journal.id) ?? 0n),
+      amountMinor: amountOf(journal),
       orderId: journal.orderId as Id<'Order'> | null,
       at: Temporal.Instant.fromEpochMilliseconds(journal.createdAt.getTime()),
     }));

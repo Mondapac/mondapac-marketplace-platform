@@ -1247,7 +1247,11 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     const friendsOrder = ids.next<'Order'>();
     const movements = [
       movement('used', -300n, at.add({ minutes: 1 }), spentOn),
-      movement('given', 700n, at, friendsOrder),
+      // The highest id of its instant, so that it comes before the coupons of the same instant.
+      {
+        ...movement('given', 700n, at, friendsOrder),
+        id: `${ids.next().slice(0, 14)}7fff-bfff-ffffffffffff` as Id<'WalletJournal'>,
+      },
       movement('given', 200n, at.subtract({ minutes: 1 })),
     ];
     // The credit of 700 came from an invite; this module keeps that, the wallet does not.
@@ -1304,7 +1308,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(all).toMatchObject({ currency, nextCursor: null });
     expect(all.items.map((row) => [row.kind, row.amountMinor])).toEqual([
       ['credit-used', -300n],
-      // One instant: the higher id first, and the credit's id was made last.
+      // One instant: the higher id first.
       ['credit-from-invite', 700n],
       ['coupon-used', -500n],
       ['coupon-used', -500n],

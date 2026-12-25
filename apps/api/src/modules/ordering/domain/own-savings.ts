@@ -14,3 +14,24 @@ export function savedOnLine({ quantity, discountMinor, refundedUnits }: SavedLin
   const back = BigInt(Math.min(refundedUnits, quantity));
   return discountMinor - (discountMinor * back + all - 1n) / all;
 }
+
+/** The delivery of a seller order: its discount, what the buyer paid, and what of that went back. */
+export interface SavedDelivery {
+  readonly discountMinor: bigint;
+  readonly paidMinor: bigint;
+  readonly refundedMinor: bigint;
+}
+
+/**
+ * What the buyer really saved on delivery: the discount, less the part of it that belongs to the
+ * delivery refunded, rounded up like {@link savedOnLine}. Free delivery has nothing to refund.
+ */
+export function savedOnDelivery({
+  discountMinor,
+  paidMinor,
+  refundedMinor,
+}: SavedDelivery): bigint {
+  if (paidMinor === 0n) return discountMinor;
+  const back = refundedMinor > paidMinor ? paidMinor : refundedMinor;
+  return discountMinor - (discountMinor * back + paidMinor - 1n) / paidMinor;
+}

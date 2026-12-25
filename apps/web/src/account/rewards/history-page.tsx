@@ -58,19 +58,22 @@ function Activity({
   const t = useTranslations('account.history');
   const [reading, setReading] = useState(false);
   const [failed, setFailed] = useState(false);
-  // The first new row takes the focus when the button goes with the last page.
+  // The first new row takes the focus, or the heading when the page had none that can be shown.
   const newFrom = useRef<number | null>(null);
   useEffect(() => {
     const from = newFrom.current;
-    if (from === null || events.length <= from) return;
+    if (from === null) return;
     newFrom.current = null;
-    if (nextCursor === null) document.getElementById(`rw-log-${events[from]!.id}`)?.focus();
-  }, [events, nextCursor]);
+    const first = events[from];
+    document.getElementById(first === undefined ? 'rw-log-h' : `rw-log-${first.id}`)?.focus();
+  }, [events]);
   const show = async () => {
     newFrom.current = events.length;
     setReading(true);
     setFailed(false);
-    setFailed(!(await more()));
+    const isRead = await more();
+    if (!isRead) newFrom.current = null;
+    setFailed(!isRead);
     setReading(false);
   };
   return (
@@ -85,7 +88,7 @@ function Activity({
       {nextCursor === null ? null : (
         <button
           type="button"
-          className="btn ghost small"
+          className="btn ghost"
           aria-disabled={reading}
           onClick={reading ? undefined : () => void show()}
         >

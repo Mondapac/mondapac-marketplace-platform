@@ -35,7 +35,7 @@ describe.each([
 
   let credit: Result<Money, WalletFailure>;
   let windows: { from: string; to: string }[];
-  const view = (now: string) => {
+  const view = (now: string, context = customer) => {
     const note = ({ from, to }: { from: Temporal.Instant; to: Temporal.Instant }) =>
       windows.push({ from: from.toString(), to: to.toString() });
     const deps: OwnSavingsDependencies = {
@@ -58,7 +58,7 @@ describe.each([
       zones: { zoneOf: () => zone },
       clock: new FixedClock(Temporal.Instant.from(now)),
     };
-    return new ViewOwnSavings(gate, deps).execute(customer, {});
+    return new ViewOwnSavings(gate, deps).execute(context, {});
   };
 
   beforeEach(() => {
@@ -74,6 +74,19 @@ describe.each([
     expect(windows).toEqual(
       Array.from({ length: 2 }, () => ({ from, to: '2026-12-31T20:00:00.001Z' })),
     );
+  });
+
+  it('is refused in an acting-as session, before anything is read', async () => {
+    const actingAs = {
+      ...customer,
+      actor: {
+        ...customer.actor,
+        actingAs: { adminAccountId: '01990000-0000-7000-8000-0000000000ad' },
+      },
+    };
+    const refused = await view('2026-12-25T00:00:00Z', actingAs).catch(() => 'refused by the gate');
+    expect(refused).not.toMatchObject({ ok: true });
+    expect(windows).toEqual([]);
   });
 
   it('counts no credit where the wallet is off, and never leaves one out that cannot be read', async () => {

@@ -114,14 +114,13 @@ const readHistory = (limit: number, cursor: string | null): Promise<ApiResult<Hi
 export type ReadState<T> =
   | { readonly kind: 'loading' }
   | { readonly kind: 'ok'; readonly value: T }
-  /** The sample store, or signed out meanwhile: there is nobody's to read. */
+  /** The sample store: there is nobody's to read. */
   | { readonly kind: 'off' }
   | { readonly kind: 'failed' };
 
+/** A session that ended meanwhile is a failure too: its buyer may well have a history. */
 const stateOf = <T>(result: ApiResult<T>): ReadState<T> =>
-  result.kind === 'ok'
-    ? { kind: 'ok', value: result.value }
-    : { kind: result.kind === 'signed-out' ? 'off' : 'failed' };
+  result.kind === 'ok' ? { kind: 'ok', value: result.value } : { kind: 'failed' };
 
 /** What the buyer saved this year, read each time the page opens. */
 export function useSavings() {

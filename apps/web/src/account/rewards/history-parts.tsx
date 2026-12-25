@@ -115,7 +115,7 @@ export function EventList({
 }) {
   const { t, signed, dayOf } = useHistoryWords();
   return (
-    <ul className="rw-log">
+    <ul className={withOrders ? 'rw-log wide' : 'rw-log'}>
       {events.map(({ id, kind, at, amount, orderId }) => {
         const day = dayOf(at);
         return (
@@ -127,7 +127,9 @@ export function EventList({
                 <Link
                   className="lnk"
                   href={`/account/orders/${orderId}`}
-                  aria-label={t('order-named', { what: t(`kinds.${kind}`), day: day ?? '' })}
+                  aria-label={
+                    day === null ? undefined : t('order-named', { what: t(`kinds.${kind}`), day })
+                  }
                 >
                   {t('order')}
                 </Link>

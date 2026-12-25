@@ -1195,8 +1195,9 @@ migration, no permission, no switch: both read what already happened, so they wo
 - **`GET orders/savings`** (ordering, `ordering.view-own-savings`). Since 1 January in the Market's time zone,
   on paid orders of the signed-in customer: discounts on goods, discounts on delivery and promo store credit
   spent, with their sum. Cancelled and wholly refunded seller orders are left out, and of the others the
-  refunded units; their part of a discount is rounded up, so the sum never says more than was saved. A refund
-  still on its way counts as refunded. Orders are the source, not redemptions: a redemption stays CONFIRMED
+  refunded units and the refunded part of the delivery; their part of a discount is rounded up, so the sum
+  never says more than was saved. For discounts a refund still on its way counts as refunded; store credit
+  counts until the wallet has really given it back. Orders are the source, not redemptions: a redemption stays CONFIRMED
   after a refund.
 - **Store credit in the sum** is promo credit only (gifts, cashback, invite rewards), less what refunds gave
   back (`WalletFacade.ownPromoCreditSpent`). Credit from a refund is the buyer's own money.

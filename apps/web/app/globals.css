@@ -10483,9 +10483,12 @@ button.login {
   gap: 0 12px;
   color: var(--sf-slate);
 }
-.rw-last:empty,
-.ac-card p.rw-note:empty {
+.rw-last:empty {
   display: none;
+}
+/* Out of the layout while empty, but still there for a screen reader to watch. */
+.ac-card p.rw-note:empty {
+  position: absolute;
 }
 .rw-last {
   align-items: start;
@@ -10497,6 +10500,7 @@ button.login {
 }
 .rw-log li {
   display: grid;
+  scroll-margin-top: calc(var(--sf-header-height) + 16px);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 16px;
@@ -10556,13 +10560,13 @@ button.login {
   font-weight: 700;
 }
 @media (min-width: 700px) {
-  .rw-log li {
+  .rw-log.wide li {
     grid-template-columns: 96px minmax(0, 1fr) auto;
   }
-  .rw-log li > div {
+  .rw-log.wide li > div {
     grid-column: 2;
   }
-  .rw-log b {
+  .rw-log.wide b {
     grid-row: 1;
     grid-column: 3;
   }

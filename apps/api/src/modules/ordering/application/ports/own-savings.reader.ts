@@ -9,7 +9,8 @@ export interface OrderSavings {
 export interface OwnSavingsReader {
   /**
    * The discounts frozen on the buyer's orders paid in `[from, to)`, on goods and on delivery.
-   * Cancelled and wholly refunded seller orders are left out, and of the others the refunded units.
+   * Cancelled and wholly refunded seller orders are left out, and of the others the refunded
+   * units and delivery.
    * Runs in the caller's unit.
    */
   savingsOf(

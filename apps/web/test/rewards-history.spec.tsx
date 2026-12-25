@@ -253,7 +253,7 @@ describe('the page', () => {
     answers[SAVINGS] = nothing;
     await draw(<RewardsHistoryPage />);
     const card = await part('Your savings in 2026');
-    expect(card.textContent).toContain('Nothing yet this year.');
+    expect(card.textContent).toContain('No savings yet this year.');
     expect(card.textContent).not.toContain('A$0');
   });
 
@@ -280,6 +280,16 @@ describe('the page', () => {
     await waitFor(() =>
       expect(document.activeElement?.textContent).toContain('Store credit expired'),
     );
+  });
+
+  it('never says there is no activity when the session ended meanwhile', async () => {
+    answers[PAGE] = { status: 401 };
+    await draw(<RewardsHistoryPage />);
+    const log = await part('Activity');
+    expect(within(log).getByRole('status').textContent).toBe(
+      'We can’t show your activity right now.',
+    );
+    expect(screen.queryByText('No activity yet')).toBeNull();
   });
 
   it('keeps one part when the other fails', async () => {

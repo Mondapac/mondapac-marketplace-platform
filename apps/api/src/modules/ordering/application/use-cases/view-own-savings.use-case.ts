@@ -3,6 +3,7 @@ import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { WalletFacade } from '../../../wallet';
+import { isActingAsSession } from '../acting-as';
 import { customerAccountId } from '../customer-caller';
 import type { OrderingPolicy } from '../ports/ordering-policy';
 import type { OrderSavings, OwnSavingsReader } from '../ports/own-savings.reader';
@@ -34,7 +35,7 @@ type Input = Record<string, never>;
 /**
  * `ordering.view-own-savings`: what the signed-in customer saved since 1 January (marketing plan PR
  * 3.9): discounts on goods and on delivery, and promo store credit, on what they bought and kept.
- * Rule `own-resources`. A part that cannot be read fails the whole answer: a sum without it would be
+ * Rule `own-resources`, and not in an acting-as session. A part that cannot be read fails the whole answer: a sum without it would be
  * wrong. A Market whose wallet is off has no credit to count.
  */
 export class ViewOwnSavings extends UseCase<Input, OwnSavings, OwnSavingsFailure> {
@@ -53,7 +54,8 @@ export class ViewOwnSavings extends UseCase<Input, OwnSavings, OwnSavingsFailure
 
   protected async handle(context: CallContext): Promise<Result<OwnSavings, OwnSavingsFailure>> {
     const accountId = customerAccountId(context);
-    if (accountId === null) return err({ code: 'access.denied' });
+    if (accountId === null || isActingAsSession(context.actor))
+      return err({ code: 'access.denied' });
     const { market } = context;
     const { year, window } = yearSoFar(this.deps.clock.now(), this.deps.zones.zoneOf(market));
     const currency = this.deps.policy.currency(market);
