@@ -112,13 +112,9 @@ export function RulePreviewNote({
   const t = useTranslations('customers.groups.rule.preview');
   const liveUse = preview.state === 'ready' && changed ? preview.liveUse : null;
   return (
-    <div className="flex flex-col gap-1">
+    <div id={id} className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-x-3 sm:justify-end">
-        <p
-          id={id}
-          role="status"
-          className={preview.state === 'ready' ? 'font-medium text-fg' : undefined}
-        >
+        <p role="status" className={preview.state === 'ready' ? 'font-medium text-fg' : undefined}>
           {preview.state === 'ready'
             ? t('count', { count: preview.count })
             : t(preview.state === 'failed' ? 'failed' : preview.state)}

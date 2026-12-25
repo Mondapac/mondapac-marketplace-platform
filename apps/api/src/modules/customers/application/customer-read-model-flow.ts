@@ -158,6 +158,7 @@ export async function syncCustomer(
     // What is known is written at once, outside the once-only unit: a customer who just ordered must
     // not stay "never ordered" while catalog or shipping is down. The failure still asks for a retry.
     const known = await deps.unitOfWork.run(context.market, work);
+    if (known.ok) await removeIfErased(deps, context, accountId);
     return known.ok ? err({ code: 'customers.unavailable' }) : known;
   }
   const written =
@@ -169,16 +170,26 @@ export async function syncCustomer(
             handled.ok ? ok(handled.value.handled ? handled.value.value : { kept: true }) : handled,
           );
   if (!written.ok || !written.value.kept) return written;
-  // An erasure can commit between the reads above and the write: look again, and remove what an
-  // erased account left behind. The daily sweep closes what this narrower window still leaves.
+  const removed = await removeIfErased(deps, context, accountId);
+  return removed === null ? written : removed;
+}
+
+/**
+ * An erasure can commit between the reads of a sync and its write: look again, and remove what an
+ * erased account left behind. The daily sweep closes what this narrower window still leaves. Null
+ * when the account is there (or nobody can say).
+ */
+async function removeIfErased(
+  deps: ReadModelDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+): Promise<Result<{ readonly kept: boolean }, ReadModelFailure> | null> {
   const again = await deps.identity.customerDirectoryRecords(context, [accountId]);
-  if (again.ok && !again.value.some((candidate) => candidate.accountId === accountId)) {
-    return deps.unitOfWork.run(context.market, async () => {
-      await deps.readModels.removeAllOf(context.market, accountId);
-      return ok({ kept: false });
-    });
-  }
-  return written;
+  if (!again.ok || again.value.some((candidate) => candidate.accountId === accountId)) return null;
+  return deps.unitOfWork.run(context.market, async () => {
+    await deps.readModels.removeAllOf(context.market, accountId);
+    return ok({ kept: false });
+  });
 }
 
 /** The account that paid a confirmed order, through `ordering`. */
@@ -286,14 +297,6 @@ export async function reconcileReadModels(
     if (ids.value.length < SWEEP_PAGE) break;
   }
 
-  // A year is the longest a condition looks back: facts of customers no event syncs go too.
-  const keepSince = deps.clock.now().subtract({ hours: FACTS_KEPT_HOURS });
-  const dropped = await deps.unitOfWork.run<null, ReadModelFailure>(context.market, async () => {
-    await deps.readModels.dropOrderFactsBefore(context.market, keepSince);
-    return ok(null);
-  });
-  if (!dropped.ok) return dropped;
-
   let customersWithOrders = 0;
   let failed = 0;
   after = null;
@@ -305,12 +308,25 @@ export async function reconcileReadModels(
     if (!accounts.ok) return err({ code: 'customers.unavailable' });
     if (accounts.value.accountIds.length === 0) break;
     for (const accountId of accounts.value.accountIds) {
-      const synced = await syncCustomer(deps, context, accountId, null);
-      if (synced.ok) customersWithOrders += 1;
+      // A unit that throws (a database error, a timeout) is this customer's failure, not the run's.
+      const synced = await syncCustomer(deps, context, accountId, null).catch(() => null);
+      if (synced?.ok === true) customersWithOrders += 1;
       else failed += 1;
     }
     after = accounts.value.accountIds[accounts.value.accountIds.length - 1]!;
     if (accounts.value.accountIds.length < ORDER_ACCOUNT_PAGE) break;
   }
+  // Last, so a slow delete never keeps the totals from being reconciled. A year is the longest a
+  // condition looks back: facts of customers no event syncs go too.
+  const keepSince = deps.clock.now().subtract({ hours: FACTS_KEPT_HOURS });
+  const dropped = await deps.unitOfWork.run<null, ReadModelFailure>(
+    context.market,
+    async () => {
+      await deps.readModels.dropOrderFactsBefore(context.market, keepSince);
+      return ok(null);
+    },
+    { timeoutMs: 30_000 },
+  );
+  if (!dropped.ok) return dropped;
   return ok({ directoryRows, customersWithOrders, failed, swept });
 }

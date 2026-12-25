@@ -430,6 +430,16 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
       ).toEqual(ok({ member: false, kind: 'rule' }));
     });
 
+    it('answers a saved group without its count when the count breaks', async () => {
+      const t = setup();
+      const manager = t.admin([VIEW, MANAGE]);
+      t.groups.countMatching = () => Promise.reject(new Error('timeout'));
+      expect(
+        await t.create.execute(manager.context, { name: 'Leaving', kind: 'rule', rule: LEAVING }),
+      ).toMatchObject(ok({ version: 1, name: 'Leaving', memberCount: null }));
+      expect(t.groups.rules).toHaveLength(1);
+    });
+
     it('holds at most 50 of them in a Market', async () => {
       const t = setup();
       const manager = t.admin([VIEW, MANAGE]);

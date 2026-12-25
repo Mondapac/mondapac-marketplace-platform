@@ -135,12 +135,15 @@ async function countedAfterwards(
   context: CallContext,
   group: CustomerGroupWithCount,
 ): Promise<CustomerGroupView> {
-  const read = await deps.unitOfWork.run<CustomerGroupView, GroupFailure>(
-    context.market,
-    async () => ok(await countedView(deps, context, group)),
-    { readOnly: true },
-  );
-  return read.ok ? read.value : groupView(group);
+  // The group is saved: a count that fails or throws must not read as a refused save.
+  const read = await deps.unitOfWork
+    .run<CustomerGroupView, GroupFailure>(
+      context.market,
+      async () => ok(await countedView(deps, context, group)),
+      { readOnly: true },
+    )
+    .catch(() => null);
+  return read?.ok === true ? read.value : groupView(group);
 }
 
 /**

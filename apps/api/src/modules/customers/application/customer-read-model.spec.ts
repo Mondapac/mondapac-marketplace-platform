@@ -428,6 +428,29 @@ describe.each(TEST_MARKET_IDS)('customer read models in market %s', (code) => {
       expect(await new ReconcileCustomerReadModels(gate, deps).execute(system, {})).toEqual(
         ok({ directoryRows: 1, customersWithOrders: 0, failed: 1, swept: 0 }),
       );
+      // A unit that throws is counted the same way, and the old facts still go.
+      peers.failing = null;
+      models.upsertStats = () => Promise.reject(new Error('timeout'));
+      models.droppedBefore = null;
+      expect(await new ReconcileCustomerReadModels(gate, deps).execute(system, {})).toEqual(
+        ok({ directoryRows: 1, customersWithOrders: 0, failed: 1, swept: 0 }),
+      );
+      expect(models.droppedBefore).not.toBeNull();
+    });
+
+    it('leaves nothing of an account erased while its facts could not be read', async () => {
+      purchases();
+      peers.failing = 'catalog';
+      const upsert = models.upsertStats.bind(models);
+      models.upsertStats = (...args) => {
+        peers.accounts.delete(ALICE);
+        return upsert(...args);
+      };
+      expect(await sync().execute(system, { accountId: ALICE, delivery: delivery(33) })).toEqual(
+        err({ code: 'customers.unavailable' }),
+      );
+      expect(models.directory.size).toBe(0);
+      expect(models.stats.size).toBe(0);
     });
 
     it.each(['facts', 'catalog', 'shipping'] as const)(
