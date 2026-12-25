@@ -289,8 +289,8 @@ export class AdminTranslationsController {
       '(ICU placeholders, select branches, plural forms of the language, the English rich tags, no ' +
       'other HTML, control or bidi-control characters, the claim check): a refused text answers ' +
       '422 translations.rejected with details.problems (codes and names, never the text). A ' +
-      'passing text is Reviewed at once, or Needs approval when it holds a claim word or belongs to ' +
-      'a legal page, or Draft with asDraft. A stale expectedVersion is 409 translations.conflict; ' +
+      'passing text is Reviewed at once, or Needs approval when it holds a claim word, ' +
+      'or Draft with asDraft. A stale expectedVersion is 409 translations.conflict; ' +
       'the words of an AI draft that nobody approved are 409 translations.ai-draft (approve it).',
   })
   @ApiHeader(CSRF)
@@ -481,7 +481,7 @@ export class AdminTranslationsController {
       'translation is skipped; a row whose English changed since the file was made (column ' +
       'Fingerprint), an unknown or repeated key, or a text that a check refuses is refused and ' +
       'listed; every other row is saved as a save in the list is (Reviewed, Needs approval for a ' +
-      'claim word or a legal page, or Draft with asDraft). With ' +
+      'claim word, or Draft with asDraft). With ' +
       'aiDrafts the file is one of the draft tools and every row becomes an AI draft: it goes live ' +
       'only when a person approves it, and takes the place of no text that a person wrote or ' +
       'approved. With dryRun nothing is written. The ' +

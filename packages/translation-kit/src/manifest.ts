@@ -193,6 +193,11 @@ export function buildManifest(sources: ManifestSources): Manifest {
     if (kind !== 'admin' && kind !== 'seller' && panelOfKey(key) !== null) {
       throw new Error(`translation source: key ${key} starts like a key of a panel`);
     }
+    // `legal.` is the English of the published legal pages, which nobody translates (ADR-0068
+    // decision 7): the store keeps those keys apart, so no text of the code may start like one.
+    if (key.startsWith('legal.')) {
+      throw new Error(`translation source: key ${key} starts like a key of a legal page`);
+    }
     if (seen.has(key)) throw new Error(`translation source: key ${key} appears twice`);
     seen.add(key);
     entries.push({ key, kind, english, fingerprint: fingerprintOf(english) });

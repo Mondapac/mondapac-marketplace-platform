@@ -15,7 +15,7 @@ export type {
   TranslationImportReport,
 } from '../translations-file-flow';
 
-/** `languages.import-translations`: applies the translator's XLSX file to one language (or, with `dryRun`, only checks it). Each row is saved through the same checks as a save in the list: Reviewed, Needs approval for a claim word or a legal page, or Draft with `asDraft`. A row whose English changed since the file was made, or whose text a check refuses, is refused and listed. Refused in an acting-as session. Rule `permissions [languages.translation.edit]`. */
+/** `languages.import-translations`: applies the translator's XLSX file to one language (or, with `dryRun`, only checks it). Each row is saved through the same checks as a save in the list: Reviewed, Needs approval for a claim word or a sensitive panel text, or Draft with `asDraft`. A row whose English changed since the file was made, or whose text a check refuses, is refused and listed. Refused in an acting-as session. Rule `permissions [languages.translation.edit]`. */
 export class ImportTranslations extends UseCase<
   ImportTranslationsInput,
   TranslationImportReport,

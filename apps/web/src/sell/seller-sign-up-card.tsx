@@ -11,6 +11,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { AcField, PasswordField } from '../account/fields.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerSignUpAnswer, SellerSignUpField } from '../storefront/types.ts';
@@ -294,9 +295,16 @@ export function SellerSignUpCard({
           hint={t('form.password-hint', { min: passwordMin, max: passwordMax })}
           error={message('password')}
         />
-        <p className="sg-note">{t.rich('form.privacy-notice', { privacy: privacyLink })}</p>
+        <p className="sg-note">
+          {t.rich('form.privacy-notice', { privacy: privacyLink })}
+          {/* Once, after the last sentence that links to a legal page. */}
+          {sellerTermsLive ? null : <EnglishOnlyLinks />}
+        </p>
         {sellerTermsLive ? (
-          <p className="sg-note">{t.rich('form.terms-later', termsLinks)}</p>
+          <p className="sg-note">
+            {t.rich('form.terms-later', termsLinks)}
+            <EnglishOnlyLinks />
+          </p>
         ) : null}
         <button className="btn" type="submit" disabled={pending || blocked} aria-busy={pending}>
           {pending ? t('form.sending') : t('form.submit')}

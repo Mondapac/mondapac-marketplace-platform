@@ -276,11 +276,11 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
       text: 'کهنه',
       status: 'obsolete',
     });
-    kept.set('fa\u0000legal.terms', {
+    kept.set('fa\u0000labels.halal', {
       ...base,
       id: id(4),
-      key: 'legal.terms',
-      text: 'شرایط',
+      key: 'labels.halal',
+      text: 'حلال',
       status: 'needs-approval',
     });
     // The texts of the panels are private: a preview of the site holds none of them.
@@ -304,7 +304,7 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
     expect(value.messages).toEqual({
       'header.cart': 'سبد',
       'header.search': 'جستجو',
-      'legal.terms': 'شرایط',
+      'labels.halal': 'حلال',
     });
     expect(asked).toEqual([{ accountId: ADMIN, sessionId: SESSION }]);
   });
