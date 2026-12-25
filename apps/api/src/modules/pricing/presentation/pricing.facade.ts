@@ -1,4 +1,4 @@
-import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { DaysAtPriceSystemQuery } from '../application/use-cases/days-at-price-system.use-case';
 import type { DaysAtPriceQuery } from '../application/use-cases/days-at-price.use-case';
