@@ -257,12 +257,28 @@ describe('Sellers list: rows and views', () => {
     expect(screen.getByRole('button', { name: 'Not approved (2)' })).toBeTruthy();
   });
 
+  it('gives "Changes needed" the search and the sort of a view of the seller files', async () => {
+    serve(() => pageOf([row(1)]));
+    mount();
+    await screen.findByText('Store 1');
+    fireEvent.click(screen.getByRole('button', { name: /^Changes needed/ }));
+    await waitFor(() => expect(lastBody()['view']).toBe('changes-needed'));
+    expect(screen.getByRole('searchbox')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Sort/ })).toBeTruthy();
+  });
+
   it('hides the state views and the owner column without identity.seller-access.view', async () => {
-    serve(() => pageOf([row(1, { status: 'hidden', owner: null })], { stateCounts: null }));
+    serve(() =>
+      pageOf([row(1, { status: 'hidden', owner: null })], {
+        counts: { ...COUNTS, changesNeeded: 5 },
+        stateCounts: null,
+      }),
+    );
     mount();
     await screen.findByText('Store 1');
     expect(screen.getByRole('button', { name: 'All sellers (9)' })).toBeTruthy();
-    for (const name of [/^Changes needed/, /^Not approved/, /^Approved/, /^Suspended/]) {
+    expect(screen.getByRole('button', { name: 'Changes needed (5)' })).toBeTruthy();
+    for (const name of [/^Not approved/, /^Approved/, /^Suspended/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.queryByRole('columnheader', { name: 'Owner' })).toBeNull();

@@ -5688,6 +5688,18 @@
     }
   },
   {
+    "action": "sellers.seller-file.changes-requested",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "parts": "listOf(enumOf(store-name|business-name|phone|contact-email|tax-registration|activity|address|registered-address|timezone|identifier|slug), max 11)",
+      "reasons": "listOf(enumOf(incomplete|incorrect|unclear|not-confirmed|not-allowed|other), max 11)",
+      "revisionId": "id"
+    }
+  },
+  {
     "action": "sellers.register.relookup-requested",
     "targetType": "sellers.seller",
     "targetId": "id",

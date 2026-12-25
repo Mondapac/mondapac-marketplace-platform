@@ -346,8 +346,9 @@ wording (L).
 | `ready-to-submit` | Ready to submit | (part of اطلاعات ناقص) | Info, `send` | "Your details are ready"; "Submit them for review when you're ready." |
 | `outside-service-area` | Not in your area yet | بیرون از محدودهٔ فعال | Attention, `map-pin` | "We're not in your area yet"; "Your details are saved. You can submit once we open there." |
 | `awaiting-review` | Awaiting review | ارسال‌شده، در انتظار بازبینی | Info, `clock` | "We're reviewing your application"; "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your submission." |
-| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Read the reason, update your details and submit again." |
-| `not-approved` | Not approved | سقف ارسال دوباره پر شده | Critical, `x` | "Your application wasn't approved"; "You've reached the limit for new applications. Contact us if you have questions." |
+| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Update your details and submit again." (a reviewer asked for changes; the marks come with PR 2.5) |
+| `not-approved`, may apply again | Not approved | رد شده، ارسال دوباره ممکن است | Critical, `x` | "Your application was not approved"; "Update your details and submit again." With the reason |
+| `not-approved`, no application left | Not approved | سقف ارسال دوباره پر شده | Critical, `x` | "Your application was not approved"; "You've used all your new applications, so you can't submit again. Contact us if you have questions." |
 | `approved` | Approved | تأییدشده | Success, `check` | Not shown on S1 (Home) |
 | `suspended` | Suspended | معلق | Critical, `ban` | No session; ID-UX A10 |
 
@@ -356,11 +357,10 @@ Seller states use `StatusBadge` (icon, tone and word as in the table); `Badge` s
 It is **never** shown as, or beside, a certificate status without the separate `CertChip` and a different
 word; where both appear, the seller badge reads "Seller approved". `not-approved` and `suspended` share
 the Critical tone and differ by icon and word (ID-UX 6). "Rejected" is never shown to a seller. The
-admin sees the same words; the P1 tabs use "Changes needed" and "Not approved" for the two cases.
+admin sees the same words; "Changes needed" and "Not approved" are two tabs.
 No review time is promised (Open 1). *ADR-0071, 2026-12-25: an answer within two business days is promised
-(decision 5). `changes-needed` will mean only that the reviewer asked for changes, and every rejected
-seller reads `not-approved`, with a separate field for whether they may apply again (decision 1.8). The
-table above and its texts change with the pull requests that build this.*
+(decision 5). `changes-needed` means only that a reviewer asked for changes, and every rejected seller
+reads `not-approved`; `mayApplyAgain` says whether they may apply again (decision 1.8, built in PR 2.3).*
 
 **Proposed S1 states, missing from the table above (finding 7b; pending Jafar/owner approval).** The 1.9.0
 frames show a time zone that cannot be resolved (S3, S6 Blocked) and a negative register result (S4, S6

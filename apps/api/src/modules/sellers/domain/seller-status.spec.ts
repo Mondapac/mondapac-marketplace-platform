@@ -28,13 +28,14 @@ describe('sellerStatusOf (design 3.3)', () => {
     ['outside-service-area', { outsideServiceArea: true, missing: ['slug'] }],
     ['awaiting-review', { hasPendingOnboardingRevision: true }],
     ['awaiting-review', { hasPendingOnboardingRevision: true, missing: ['slug'] }],
-    ['changes-needed', { access: 'rejected' }],
-    ['changes-needed', { access: 'rejected', reapplyLimitReached: false }],
+    ['not-approved', { access: 'rejected' }],
+    ['not-approved', { access: 'rejected', reapplyLimitReached: false }],
+    ['not-approved', { access: 'rejected', changesRequested: true }],
     ['not-approved', { access: 'rejected', reapplyLimitReached: true }],
     ['not-approved', { access: 'rejected', reapplyLimitReached: true, outsideServiceArea: true }],
     // The flag means nothing outside the rejected state.
     ['approved', { access: 'approved', hasApprovedRevision: true, reapplyLimitReached: true }],
-    ['outside-service-area', { access: 'rejected', outsideServiceArea: true }],
+    ['not-approved', { access: 'rejected', outsideServiceArea: true }],
     ['awaiting-review', { access: 'rejected', hasPendingOnboardingRevision: true }],
     // An open changes request (ADR-0071 decision 1.8); a newer submission or the area comes first.
     ['changes-needed', { changesRequested: true }],
@@ -70,6 +71,14 @@ describe('mayApplyAgainOf (ADR-0071 decision 1.8)', () => {
 describe('onboardingStepsOf (ID 8.5; ux S1)', () => {
   it('leaves the submit step to a seller asked for changes', () => {
     const input = { ...base, changesRequested: true };
+
+    const steps = onboardingStepsOf(input, sellerStatusOf(input));
+
+    expect(steps[steps.length - 1]?.state).toBe('to-do');
+  });
+
+  it('leaves the submit step to a rejected seller who may apply again', () => {
+    const input = { ...base, access: 'rejected', reapplyLimitReached: false } as const;
 
     const steps = onboardingStepsOf(input, sellerStatusOf(input));
 

@@ -27,7 +27,7 @@ import {
   type RegisterSnapshot,
   type SubmissionSnapshot,
 } from '../../domain/business-file-revision';
-import { SUBMIT_LIMITS } from '../../domain/rate-limits';
+import { submitLimitsWith, SUBMIT_LIMITS } from '../../domain/rate-limits';
 import { blocksSubmit, registerStateOf, type RegisterCheck } from '../../domain/register-check';
 import type { Sealed, SealedField } from '../../domain/sealed';
 import type { DraftPart } from '../../domain/seller-file';
@@ -46,6 +46,7 @@ import {
 import type { DraftConflict, FileNotFound } from '../draft/draft-view';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { BusinessIdentifierSchemes } from '../ports/business-identifier-scheme';
+import type { ChangesRequestRepository } from '../ports/changes-request.repository';
 import type { RevisionContentSealer, SealedRevision } from '../ports/revision-content-sealer';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
@@ -126,6 +127,7 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
   readonly files: SellerFileRepository;
   readonly slugs: ShopSlugRepository;
   readonly revisions: BusinessFileRevisionRepository;
+  readonly changesRequests: ChangesRequestRepository;
   readonly outbox: OutboxWriter;
   readonly policy: SellerMarketPolicy;
   readonly identifierSchemes: BusinessIdentifierSchemes;
@@ -145,7 +147,8 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
  * for review. Rule `permissions [sellers.business-identity.edit]`, allowed while not approved;
  * the owner is `ActorContext.sellerId`. In order:
  *
- * 1. the submissions limit of 6.5 (5 per 24 hours per file) is reserved before any work;
+ * 1. the submissions limit of 6.5 (5 per 24 hours per file, one more for each changes request;
+ *    ADR-0071 decision 1.6) is reserved before any work;
  * 2. `identity`'s access state is read outside any unit: `pending` submits, and so does
  *    `rejected`, which is the seller's re-application (slice 7b): after every check below, and
  *    before anything is written, `identity`'s `reapplySellerAccess` moves it back to `pending`
@@ -231,7 +234,20 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       this.deps;
     const { cipher, sealer, clock } = this.deps;
 
-    const reserved = await reserveRateLimits(this.deps, context, SUBMIT_LIMITS, owner.sellerId);
+    const reserved = await reserveRateLimits(
+      this.deps,
+      context,
+      SUBMIT_LIMITS,
+      owner.sellerId,
+      async ([submissions]) =>
+        submitLimitsWith(
+          await this.deps.changesRequests.extraSubmissionsIn(
+            market,
+            owner.sellerId,
+            submissions!.windowStartedAt,
+          ),
+        ),
+    );
     if (!reserved.ok) return reserved;
 
     const requirements = draftRequirementsOf(policy, market);

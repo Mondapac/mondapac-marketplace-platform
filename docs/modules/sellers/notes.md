@@ -333,3 +333,16 @@ answer leaves the module; what was opened is never returned, logged or audited.
   is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
   API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).
+
+## Asking a seller for changes (ADR-0071 decision 1; seller sign-up PR 2.3, 2026-12-25)
+
+- **What it is.** Design 11.10. A reviewer marks 1 to 11 parts of a waiting application instead of deciding it. The
+  seller stays `pending` in `identity`, keeps the draft and the shop address, and submits again.
+- **Deploy in two releases.** 1: migration, then every API and worker node, then both panels. 2: only when every node
+  and both panels run release 1; API and worker, then the admin panel. A node older than release 1 cannot read a
+  file with a request, and an older seller panel locks out a rejected seller who may still apply again. Rolling back release 2 is safe; rolling back release 1 is not, once a request exists.
+- **Release 2 changes a meaning.** Every rejected seller is under "Not approved"; `mayApplyAgain` says who may
+  submit again. "Changes needed" holds only sellers a reviewer asked, is read from the seller files and needs no
+  `identity.seller-access.view`. Its count is in `counts`, no longer in `stateCounts`.
+- **No button yet.** The admin panel's server forwards the route from PR 2.4b on. That waits until the seller panel
+  shows the marks (PR 2.5, or a plain list before it): the mail says "sign in to see what to change".

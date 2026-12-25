@@ -426,9 +426,9 @@ export class MyFileBody {
     type: String,
     enum: SELLER_STATUSES,
     description:
-      'The one status of the file (design 3.3). A rejected seller reads changes-needed, and ' +
-      'not-approved once it has no re-application left. A pending seller whose reviewer asked for ' +
-      'changes reads changes-needed with mayApplyAgain null.',
+      'The one status of the file (design 3.3). Every rejected seller reads not-approved; ' +
+      'mayApplyAgain says whether it may submit again. A pending seller whose reviewer asked for ' +
+      'changes reads changes-needed.',
   })
   status!: string;
 

@@ -116,6 +116,7 @@ import { CloseDecision } from './application/use-cases/close-decision.use-case';
 import { ReconcileDecisions } from './application/use-cases/reconcile-decisions.use-case';
 import { ReviewApprove } from './application/use-cases/review-approve.use-case';
 import { ReviewReject } from './application/use-cases/review-reject.use-case';
+import { ReviewRequestChanges } from './application/use-cases/review-request-changes.use-case';
 import { ReviewRecordManualCheck } from './application/use-cases/review-record-manual-check.use-case';
 import { ReviewChecklistRead } from './application/use-cases/review-checklist-read.use-case';
 import { AfterSubmission } from './application/use-cases/after-submission.use-case';
@@ -1108,6 +1109,7 @@ const REVIEW_DECISION_PORTS = {
     // Slice 5b: submit, withdraw, the handler that tells the reviewers, and the real zone read.
     useCaseProvider(MyFileDocumentsRead, { documents: true }),
     useCaseProvider(MyFileSubmit, {
+      changesRequests: true,
       documents: true,
       unitOfWork: true,
       files: true,
@@ -1211,6 +1213,17 @@ const REVIEW_DECISION_PORTS = {
     // decision events and the reconciliation job.
     useCaseProvider(ReviewApprove, REVIEW_DECISION_PORTS),
     useCaseProvider(ReviewReject, REVIEW_DECISION_PORTS),
+    useCaseProvider(ReviewRequestChanges, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      changesRequests: true,
+      noteCipher: true,
+      accessReader: true,
+      audit: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(ReviewChecklistRead, {
       unitOfWork: true,
       files: true,
