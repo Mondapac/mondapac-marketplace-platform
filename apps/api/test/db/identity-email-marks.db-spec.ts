@@ -59,6 +59,11 @@ describe('identity.email_marks (database)', () => {
   describe.each(TEST_MARKETS)('in market %s', (code) => {
     const market = marketOf(code);
 
+    // A mark under a key that another test lacks would make its answer unknown.
+    afterEach(async () => {
+      await sql.query('DELETE FROM identity.email_marks');
+    });
+
     async function customer(address = `${randomUUID()}@example.com`): Promise<AccountState> {
       const id = ids.next<'Account'>();
       await sql.query(
