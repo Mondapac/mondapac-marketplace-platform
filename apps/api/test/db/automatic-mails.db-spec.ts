@@ -111,14 +111,12 @@ describe.each(TEST_MARKETS)('automatic emails in market %s (database)', (code) =
   });
 
   it('writes a switch over the version before it only, and counts by message and state', async () => {
-    await sql.query(`DELETE FROM notifications.automatic_mail_switches WHERE market_id = $1`, [
-      market.marketId,
-    ]);
+    // The application role may not delete a switch, so this one takes a message no other test writes.
     const write = (isOn: boolean, version: number) =>
       run(() =>
         mails.writeSwitch(
           market,
-          'win-back',
+          'coupon-ending',
           { isOn, version },
           { changedAt: NOW, changedBy: accountId },
         ),
@@ -129,9 +127,10 @@ describe.each(TEST_MARKETS)('automatic emails in market %s (database)', (code) =
       false,
     ]);
     expect([await write(false, 2), await write(true, 2)]).toEqual([true, false]);
-    expect(await run(() => mails.switches(market))).toEqual(
-      new Map([['win-back', { isOn: false, version: 2 }]]),
-    );
+    expect((await run(() => mails.switches(market))).get('coupon-ending')).toEqual({
+      isOn: false,
+      version: 2,
+    });
 
     await clean();
     await run(() => mails.insert(market, key('a'), 'sent', NOW));
