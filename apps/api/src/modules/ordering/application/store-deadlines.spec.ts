@@ -592,6 +592,8 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       use(neverOpen());
       const { businessMinutes } = await rules();
       const orderId = await place(PICKUP);
+      // The provider forgot the key of the first capture: a second one is refused.
+      gateway.captureFails = { code: 'payment.provider-rejected' };
       expect(await confirm(orderId, 1, true)).toEqual(ok('confirmed'));
       expect(partOf(orderId).acceptBy).toEqual(T0.add({ minutes: businessMinutes }));
       expect(gateway.voided).toEqual([]);

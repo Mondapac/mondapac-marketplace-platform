@@ -288,7 +288,12 @@ export async function confirmPayment(
     return settled.ok ? ok('voided') : settled;
   }
 
-  const captured = await deps.gateway.capture(input.paymentIntentId, `capture-${authorised.id}`);
+  // Taken already (an earlier try stopped before the confirmation was saved): asked again after the
+  // provider forgot the key, it would only refuse.
+  const captured =
+    input.captured === true
+      ? ok(undefined)
+      : await deps.gateway.capture(input.paymentIntentId, `capture-${authorised.id}`);
   if (!captured.ok) {
     if (captured.error.code === 'payment.provider-unavailable') return RETRY;
     // Refused for good (for example the authorisation lapsed): give the stock back. Voided first, so
