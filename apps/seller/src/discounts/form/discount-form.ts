@@ -491,6 +491,9 @@ export function previewTerms(
     bundleItems: body.bundleItems ?? [],
     maxRepeatsPerOrder: body.maxRepeatsPerOrder ?? null,
     flash: body.flash ?? null,
-    hours: body.hours == null ? null : { ...body.hours, timeZone: options.hoursTimeZone },
+    hours:
+      body.hours == null || options.hoursTimeZone === null
+        ? null
+        : { ...body.hours, timeZone: options.hoursTimeZone },
   };
 }

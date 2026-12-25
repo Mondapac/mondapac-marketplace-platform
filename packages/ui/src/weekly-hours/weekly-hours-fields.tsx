@@ -20,6 +20,8 @@ export const WEEKLY_HOURS_COPY = {
   until: 'To',
   timesHelp:
     'Leave both empty for the whole day. An end earlier than the start runs past midnight into the next day. An end at midnight (00:00) is the end of that day.',
+  unknownZone:
+    'Days and hours cannot be set right now, because your time zone could not be loaded. Reload the page to try again.',
   zone: (zone: string) => `Days and hours are on the clock of ${zone}.`,
   moved: (saved: string, zone: string) =>
     `These hours were saved on the clock of ${saved}. If you save, they move to the clock of ${zone}.`,
@@ -50,12 +52,12 @@ export function WeeklyHoursFields({
   savedZone = null,
   problem,
   locale,
-  disabled = false,
+  disabled: off = false,
   onChange,
 }: {
   readonly value: WeeklyHoursForm;
-  /** The IANA zone a save puts the hours on. */
-  readonly zone: string;
+  /** The IANA zone a save puts the hours on; null when it is not known now: nothing can be set. */
+  readonly zone: string | null;
   /** The zone the saved hours are on; null without any. */
   readonly savedZone?: string | null;
   readonly problem: WeeklyHoursProblem | null;
@@ -65,6 +67,7 @@ export function WeeklyHoursFields({
 }) {
   const daysNote = useId();
   const copy = WEEKLY_HOURS_COPY;
+  const disabled = off || zone === null;
   const at = problem === null ? undefined : AT_TIME[problem];
   const errorAt = (field: 'from' | 'until') =>
     problem !== null && at === field ? copy.problem[problem] : undefined;
@@ -73,7 +76,7 @@ export function WeeklyHoursFields({
     <div className="flex flex-col gap-3">
       <SwitchRow
         label={copy.limited}
-        help={copy.limitedHelp}
+        help={zone === null ? copy.unknownZone : copy.limitedHelp}
         checked={value.limited}
         disabled={disabled}
         onCheckedChange={(limited) => onChange({ ...value, limited })}
@@ -125,11 +128,13 @@ export function WeeklyHoursFields({
             ))}
           </div>
           <p className="m-0 text-sm text-fg-muted">{copy.timesHelp}</p>
-          <p className="m-0 text-sm text-fg-muted">
-            {savedZone === null || savedZone === zone
-              ? copy.zone(zone)
-              : copy.moved(savedZone, zone)}
-          </p>
+          {zone === null ? null : (
+            <p className="m-0 text-sm text-fg-muted">
+              {savedZone === null || savedZone === zone
+                ? copy.zone(zone)
+                : copy.moved(savedZone, zone)}
+            </p>
+          )}
         </>
       ) : null}
     </div>

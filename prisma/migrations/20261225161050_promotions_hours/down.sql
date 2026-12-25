@@ -1,4 +1,4 @@
--- Reverses 20261225160000_promotions_hours. It refuses while a promotion with hours is stored:
+-- Reverses 20261225161050_promotions_hours. It refuses while a promotion with hours is stored:
 -- without its hours such a promotion would run all day. Remove the hours, or the promotions, first.
 SET lock_timeout = '5s';
 

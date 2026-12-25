@@ -921,7 +921,7 @@ only an admin starts them again). Nothing else here changes a promotion.
 
 ## Hours and weekdays (marketing plan PR 2.2, 2026-12-25)
 
-Migration `20261225160000_promotions_hours`. Nothing is switched on: it follows the Market switch.
+Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows the Market switch.
 
 - A promotion may run only on some weekdays, between two times, or both: `hours: {weekdays, from,
   until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
@@ -931,7 +931,7 @@ Migration `20261225160000_promotions_hours`. Nothing is switched on: it follows 
 - **Whose clock.** The server stamps `timeZone` at every save and refuses one that a caller sends: a
   seller's discount is on the seller's own zone, the platform's and its campaigns on the Market's
   (ADR-0005). A seller without an approved zone gets the Market's; when the zone cannot be read,
-  the save answers `promotions.unavailable`. A seller that moves keeps the saved zone until it saves the
+  the save answers `promotions.unavailable` and the seller form opens with the hours off. A seller that moves keeps the saved zone until it saves the
   discount again: `FE-20261225-promotion-hours-zone-change`.
 - **Clock changes.** The rule is what the wall clock shows (`domain/promotion-hours.ts`). A time that is
   skipped never comes, and an hour that is repeated counts both times.

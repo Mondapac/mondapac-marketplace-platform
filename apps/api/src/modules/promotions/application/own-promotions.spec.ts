@@ -386,6 +386,9 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
     // An age that cannot be read is a new seller, as at create.
     activity.since.delete(SELLER);
     expect(await options()).toMatchObject({ ok: true, value: { newSeller: true } });
+    // The form opens without the seller's zone; only a discount with hours needs it.
+    activity.zoneUnreadable = true;
+    expect(await options()).toMatchObject({ ok: true, value: { hoursTimeZone: null } });
   });
 
   describe('"You receive" of a sample sale', () => {

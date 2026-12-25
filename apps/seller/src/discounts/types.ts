@@ -151,8 +151,9 @@ export interface DiscountDetail extends DiscountTerms {
 export interface FormOptions {
   readonly currency: string;
   readonly timeZone: string;
-  /** The clock a save puts hours and weekdays on: the store's own, else the Market's. */
-  readonly hoursTimeZone: string;
+  /** The clock a save puts hours and weekdays on: the store's own, else the Market's;
+   * null when it cannot be read now. */
+  readonly hoursTimeZone: string | null;
   readonly sellerMaxDiscountBps: number;
   /** A percent discount above this waits for approval. */
   readonly approvalAboveBps: number;

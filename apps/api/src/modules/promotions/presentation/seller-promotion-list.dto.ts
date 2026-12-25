@@ -69,8 +69,14 @@ export class OwnPromotionDetailBody extends OwnPromotionBody {
 export class OwnPromotionFormOptionsBody {
   @ApiProperty() currency!: string;
   @ApiProperty() timeZone!: string;
-  @ApiProperty({ description: 'Whose clock the hours of a discount are on: an IANA zone.' })
-  hoursTimeZone!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Whose clock the hours of a discount are on: an IANA zone. Null when it cannot be read now; ' +
+      'a discount with hours is then refused.',
+  })
+  hoursTimeZone!: string | null;
   @ApiProperty() sellerMaxDiscountBps!: number;
   @ApiProperty({ description: 'A percent discount above this waits for approval.' })
   approvalAboveBps!: number;

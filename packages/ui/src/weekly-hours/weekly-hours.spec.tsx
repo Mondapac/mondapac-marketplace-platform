@@ -129,6 +129,20 @@ describe('WeeklyHoursFields', () => {
     expect(screen.getByText(/saved on the clock of Australia\/Perth\. If you save/)).toBeTruthy();
   });
 
+  it('sets nothing while the zone is not known, and says so', () => {
+    render(
+      <WeeklyHoursFields
+        value={NO_WEEKLY_HOURS}
+        zone={null}
+        problem={null}
+        locale="en-AU"
+        onChange={() => undefined}
+      />,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('switch').disabled).toBe(true);
+    expect(screen.getByText(/your time zone could not be loaded/)).toBeTruthy();
+  });
+
   it('marks the first day, or the time, that a problem is about', () => {
     render(<Fields problem="weekdays" />);
     turnOn();

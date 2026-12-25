@@ -71,8 +71,9 @@ export async function viewOwn(
 export interface OwnPromotionFormOptions {
   readonly currency: string;
   readonly timeZone: string;
-  /** Whose clock the hours of a discount are on: the seller's zone as a save would store it. */
-  readonly hoursTimeZone: string;
+  /** Whose clock the hours of a discount are on: the seller's zone as a save would store it.
+   * Null when it cannot be read: the form opens, and a discount with hours cannot be saved. */
+  readonly hoursTimeZone: string | null;
   readonly sellerMaxDiscountBps: number;
   /** A percent discount above this waits for an admin's approval. */
   readonly approvalAboveBps: number;
@@ -96,7 +97,6 @@ export async function ownFormOptions(
   const now = deps.clock.now();
   const owner = { kind: 'seller', sellerId: seller.sellerId } as const;
   const hoursTimeZone = await hoursZoneOf(deps, context, owner, switched.value);
-  if (hoursTimeZone === null) return err({ code: 'promotions.unavailable' });
   const days = await sellerActiveDays(deps, context, owner, now);
   // The rule itself, asked for the smallest discount: only the seller's age can hold that back.
   const reason =
