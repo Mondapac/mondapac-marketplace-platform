@@ -6,6 +6,7 @@ import type {
   CartCoupon,
   DiscountCodeAnswer,
   CartGift,
+  LinePackDate,
   DiscountLine,
   FreeDelivery,
   MethodOption,
@@ -18,6 +19,7 @@ import type {
   SellerDeliveryOptions,
   SellerFreeDelivery,
 } from '../storefront/types.ts';
+import { linePackDatesOf } from '../storefront/pack-date.ts';
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
 
@@ -1008,6 +1010,8 @@ export interface CheckoutSummary {
   readonly discountLines: readonly DiscountLine[];
   /** The gifts of the stores in the cart, at most one each. */
   readonly gifts: readonly CartGift[];
+  /** The lines with units of a near-expiry sale, with the date on their pack. */
+  readonly packDates: readonly LinePackDate[];
   /** What became of the code that was sent; null without one. */
   readonly code: DiscountCodeAnswer | null;
   /** Discount codes can work in this Market now: the code box shows only then. */
@@ -1207,6 +1211,7 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
     discount,
     discountLines: discountLinesOf(json.discounts, discount),
     gifts: giftsOf(json.gifts, currency),
+    packDates: linePackDatesOf(json.lines),
     code: codeAnswerOf(json.code),
     codesOn: json.discountCodes === true,
     coupons: couponsOf(json.coupons),

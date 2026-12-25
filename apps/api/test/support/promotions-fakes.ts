@@ -769,6 +769,16 @@ export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
   },
 });
 
+/** The Market's own settings with the shop's customer groups and near-expiry sales switched on. */
+export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  settings: (market) => {
+    const own = policy.settings(market);
+    return own === null
+      ? null
+      : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
+  },
+});
+
 /** A seller's catalogue: the products it sells and the sell units it owns. */
 export class FakeSellerCatalogue implements SellerCatalogue {
   /** Null = unknown. */
@@ -1569,6 +1579,28 @@ export class FakeCustomerOrderHistory implements CustomerOrderHistory {
       known: true,
       value: this.lastOrder.get(accountId)!,
     } as Known<Temporal.Instant | null>);
+  }
+  /** Orders per shop, `account:seller`: a customer without a `shopsRead` entry is unknown. */
+  readonly lastOrderAtShop = new Map<string, Temporal.Instant>();
+  readonly shopsRead = new Set<Id<'Account'>>();
+  readonly shopsAsked: (readonly Id<'Seller'>[])[] = [];
+  lastOrdersWith(
+    _context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Known<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>>> {
+    this.shopsAsked.push(sellerIds);
+    if (this.throws) return Promise.reject(new Error('orders unreachable'));
+    if (this.broken || !this.shopsRead.has(accountId)) return Promise.resolve({ known: false });
+    return Promise.resolve({
+      known: true,
+      value: new Map(
+        sellerIds.map((sellerId) => [
+          sellerId,
+          this.lastOrderAtShop.get(`${accountId}:${sellerId}`) ?? null,
+        ]),
+      ),
+    });
   }
 }
 

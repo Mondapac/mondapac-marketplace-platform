@@ -7,6 +7,7 @@ import type {
   DiscountSummary,
   FreeDeliveryReason,
   GiftOffer,
+  LinePackDate,
   PromotionsFacade,
   QuoteRequest,
   QuoteResult,
@@ -93,6 +94,8 @@ export interface OrderDiscounts {
   readonly named: readonly BuyerDiscount[];
   /** The gifts with purchase of the stores in the cart, as the buyer is told. */
   readonly gifts: readonly GiftOffer[];
+  /** The lines a near-expiry sale sells units of, with the date on their pack, by {@link lineKeyOf}. */
+  readonly packDates: ReadonlyMap<string, LinePackDate>;
   /** Whether the Market's promotions are on, so whether a code can give anything at all. */
   readonly codesOn: boolean;
 }
@@ -227,6 +230,12 @@ export async function quoteDiscounts(
       codeRefusal: quoted.value.codeRefusal,
       named: quoted.value.discounts,
       gifts: quoted.value.giftOffers,
+      packDates: new Map(
+        quoted.value.packDates.flatMap((entry) => {
+          const line = lineIds.get(entry.lineId);
+          return line === undefined ? [] : [[line.key, entry] as const];
+        }),
+      ),
       codesOn: quoted.value.enabled,
     };
     if (next === commission || quoted.value.totals.platformShare === 0n) return ok(discounts);

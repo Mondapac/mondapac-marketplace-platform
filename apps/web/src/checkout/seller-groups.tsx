@@ -5,6 +5,7 @@ import { sellerFreeOf, type CartGroup, type CartView } from '../cart/cart.ts';
 import { ItemThumb, SellerFreeBar, SellerGift } from '../cart/cart-parts.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { CartLinePackDate } from '../product/pack-date-line.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { sellerHref } from '../storefront/links.ts';
@@ -77,6 +78,7 @@ export function SellerGroups({
                     {photos ? (
                       <small className="nw">{t('item-qty', { quantity: l.quantity })}</small>
                     ) : null}
+                    <CartLinePackDate view={view} line={l} />
                   </div>
                   <span className="num">{money(l.total)}</span>
                 </li>

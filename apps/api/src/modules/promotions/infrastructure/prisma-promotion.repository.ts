@@ -16,6 +16,7 @@ import {
 } from '../application/ports/promotion.repository';
 import { UNIT_SALE_TYPES, type SaleRun } from '../domain/was-price';
 import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
+import type { PackDateKind } from '../domain/pack-date';
 import { CREDIT_TYPES } from '../domain/promotion';
 import { isOpenAt, WEEKDAYS, type PromotionHours } from '../domain/promotion-hours';
 import type {
@@ -67,6 +68,8 @@ interface Row {
   readonly maxRepeatsPerOrder: number | null;
   readonly flashUnitLimit: number | null;
   readonly flashTimeZone: string | null;
+  readonly packDateKind: string | null;
+  readonly packDate: Date | null;
   readonly segmentKind: string | null;
   readonly segmentMinDays: number | null;
   readonly segmentGroupId: string | null;
@@ -165,6 +168,14 @@ function toRecord(row: Row): PromotionRecord {
     maxRepeatsPerOrder: row.maxRepeatsPerOrder,
     flashUnitLimit: row.flashUnitLimit,
     flashTimeZone: row.flashTimeZone,
+    packDate:
+      row.packDate === null || row.packDateKind === null
+        ? null
+        : {
+            kind: row.packDateKind as PackDateKind,
+            // A DATE column: midnight UTC of that day.
+            date: row.packDate.toISOString().slice(0, 10),
+          },
     segmentKind: row.segmentKind as SegmentKind | null,
     segmentMinDays: row.segmentMinDays,
     segmentGroupId: row.segmentGroupId,
@@ -383,6 +394,9 @@ export class PrismaPromotionRepository implements PromotionRepository {
           ownerSellerId: record.ownerSellerId,
           code: record.code,
           currency: record.currency,
+          // Never updated: the application role has no grant to.
+          packDateKind: record.packDate?.kind ?? null,
+          packDate: record.packDate === null ? null : new Date(`${record.packDate.date}T00:00:00Z`),
           createdByAccountId: record.createdByAccountId,
           createdAt: toDate(record.createdAt),
         },

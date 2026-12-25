@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DiscountDetail, FormOptions } from '../types.ts';
+import { typeOfTerms, type DiscountDetail, type FormOptions, type SegmentKind } from '../types.ts';
 import {
   FORM_TYPES,
   approvalOf,
@@ -8,6 +8,7 @@ import {
   duplicateOf,
   emptyForm,
   formOf,
+  isOffered,
   previewTerms,
   problemsFromApi,
   problemsOf,
@@ -31,6 +32,9 @@ const AU: FormOptions = {
   activeCount: 1,
   maxActive: 20,
   gifts: true,
+  shopCustomerGroups: true,
+  returningDays: 60,
+  nearExpirySale: true,
 };
 const ZZ: FormOptions = {
   ...AU,
@@ -82,6 +86,7 @@ const saved = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   bundleItems: [],
   maxRepeatsPerOrder: null,
   flash: null,
+  segment: null,
   ...patch,
 });
 
@@ -215,7 +220,10 @@ describe('edit and duplicate', () => {
       zoneOf(
         AU,
         'Australia/Perth',
-        saved({ type: 'FLASH_SALE', flash: { unitLimit: 5, timeZone: 'Australia/Sydney' } }),
+        saved({
+          type: 'FLASH_SALE',
+          flash: { unitLimit: 5, timeZone: 'Australia/Sydney', packDate: null },
+        }),
       ),
     ).toBe('Australia/Sydney');
   });
@@ -232,7 +240,11 @@ describe('the summary and what the API refuses', () => {
   it('puts an API error on its field, and says when the form has no such field', () => {
     expect(
       problemsFromApi([{ path: 'reward.bps', code: 'exceeds-seller-maximum' }], 'PERCENT'),
-    ).toEqual({ problems: { percent: 'exceeds-seller-maximum' }, unplaced: false });
+    ).toEqual({
+      problems: { percent: 'exceeds-seller-maximum' },
+      unplaced: false,
+      switchedOff: false,
+    });
     expect(problemsFromApi([{ path: 'promotion.name', code: 'odd' }], 'PERCENT').problems).toEqual({
       name: 'value',
     });
@@ -265,7 +277,7 @@ describe('the hours it runs in', () => {
   it('take their message from the code the API names', () => {
     expect(
       problemsFromApi([{ path: 'promotion.hours.until', code: 'same-time' }], 'PERCENT'),
-    ).toEqual({ problems: { hours: 'same-time' }, unplaced: false });
+    ).toEqual({ problems: { hours: 'same-time' }, unplaced: false, switchedOff: false });
   });
 });
 
@@ -335,6 +347,120 @@ describe('a gift with purchase', () => {
     expect(problemsFromApi(fields, 'FIXED')).toEqual({
       problems: { giftProductId: 'required', amount: 'gift-share', budget: 'below-one-gift' },
       unplaced: false,
+      switchedOff: false,
     });
+  });
+});
+
+describe('a near-expiry sale (PR 2.4)', () => {
+  const near = (patch: Partial<DiscountForm> = {}) =>
+    form('NEAR_EXPIRY_SALE', {
+      percent: '40',
+      productIds: [id(7)],
+      unitLimit: '12',
+      packKind: 'BEST_BEFORE',
+      packDate: '2026-12-27',
+      endsAt: '2026-12-27T23:59',
+      ...patch,
+    });
+  const packDate = { kind: 'BEST_BEFORE', date: '2026-12-27' } as const;
+
+  it('wants the date on the pack, and an end by the end of that day', () => {
+    expect(problems(near())).toEqual({});
+    expect(problems(near({ packKind: '', packDate: '', endsAt: '' }))).toEqual({
+      packKind: 'pack-kind',
+      packDate: 'required',
+    });
+    expect(problems(near({ endsAt: '' }))).toEqual({ endsAt: 'required' });
+    expect(problems(near({ packDate: '2026-02-30' })).packDate).toBe('day');
+    expect(problems(near({ packDate: '2026-12-23' })).packDate).toBe('pack-date-past');
+    expect(problems(near({ endsAt: '2026-12-28T00:30' })).endsAt).toBe('after-pack-date');
+  });
+
+  it('is sent as a flash sale with the date, and opens and copies as what it is', () => {
+    const body = requestOf(near(), AU, AU.timeZone, null);
+    expect(body).toMatchObject({
+      type: 'FLASH_SALE',
+      flash: { unitLimit: 12, timeZone: AU.timeZone, packDate },
+      endsAt: '2026-12-27T13:59:00Z',
+    });
+    expect(body).not.toHaveProperty('hours');
+    const stored = saved({
+      type: 'FLASH_SALE',
+      flash: { unitLimit: 12, timeZone: AU.timeZone, packDate },
+    });
+    expect(formOf(stored, AU.timeZone)).toMatchObject({
+      type: 'NEAR_EXPIRY_SALE',
+      packKind: 'BEST_BEFORE',
+      packDate: '2026-12-27',
+    });
+    // Other packs, another date.
+    expect(duplicateOf(stored, AU.timeZone, NOW, 'Copy')).toMatchObject({
+      type: 'NEAR_EXPIRY_SALE',
+      packDate: '',
+      endsAt: '',
+    });
+    expect(previewTerms(near(), AU, AU.timeZone)?.flash?.packDate).toEqual(packDate);
+  });
+
+  it('puts an API error on the date, and says when the Market has switched it off', () => {
+    const answer = (path: string, code: string) => problemsFromApi([{ path, code }], 'PERCENT');
+    expect(answer('flash.packDate.date', 'value').problems).toEqual({ packDate: 'value' });
+    expect(answer('promotion.endsAt', 'after-pack-date').problems).toEqual({
+      endsAt: 'after-pack-date',
+    });
+    expect(answer('flash.packDate', 'unavailable')).toMatchObject({
+      problems: {},
+      switchedOff: true,
+    });
+  });
+});
+
+describe('new and returning customers (PR 2.4)', () => {
+  it('gives a first order one use, whatever the form holds', () => {
+    const body = requestOf(form('NEW_CUSTOMERS', { percent: '10' }), AU, AU.timeZone, null);
+    expect(body).toMatchObject({
+      type: 'CUSTOMER_GROUP',
+      segment: { kind: 'SELLER_NEW' },
+      maxUsesPerCustomer: 1,
+      productIds: [],
+    });
+  });
+
+  it('starts from the days of the Market and wants 1 to 3,650', () => {
+    const start = emptyForm('RETURNING_CUSTOMERS', AU.timeZone, NOW, AU.returningDays);
+    expect(start).toMatchObject({ minDays: '60', usesPerCustomer: '1' });
+    expect(emptyForm('RETURNING_CUSTOMERS', AU.timeZone, NOW).minDays).toBe('');
+    const back = (minDays: string) => form('RETURNING_CUSTOMERS', { percent: '10', minDays });
+    expect(problems(back('90'))).toEqual({});
+    expect(problems(back('')).minDays).toBe('required');
+    expect(problems(back('3651')).minDays).toBe('days');
+    expect(requestOf(back('90'), AU, AU.timeZone, null).segment).toEqual({
+      kind: 'SELLER_RETURNING',
+      minDaysSinceLastOrder: 90,
+    });
+  });
+
+  it('opens a saved one as it is, and never one for exclusive customers', () => {
+    const group = (kind: SegmentKind, days: number | null = null) =>
+      saved({ type: 'CUSTOMER_GROUP', segment: { kind, minDaysSinceLastOrder: days } });
+    expect(formOf(group('SELLER_NEW'), AU.timeZone).type).toBe('NEW_CUSTOMERS');
+    expect(formOf(group('SELLER_RETURNING', 45), AU.timeZone)).toMatchObject({
+      type: 'RETURNING_CUSTOMERS',
+      minDays: '45',
+    });
+    expect(canDuplicate({ type: typeOfTerms(group('SELLER_NEW')) })).toBe(true);
+    expect(canDuplicate({ type: typeOfTerms(group('SELLER_EXCLUSIVE')) })).toBe(false);
+  });
+
+  it('is offered only where the Market has it on', () => {
+    const off = { gifts: false, shopCustomerGroups: false, nearExpirySale: false };
+    expect(FORM_TYPES.filter((type) => !isOffered(type, off))).toEqual([
+      'NEAR_EXPIRY_SALE',
+      'GIFT_WITH_PURCHASE',
+      'NEW_CUSTOMERS',
+      'RETURNING_CUSTOMERS',
+    ]);
+    expect(FORM_TYPES.every((type) => isOffered(type, AU))).toBe(true);
   });
 });

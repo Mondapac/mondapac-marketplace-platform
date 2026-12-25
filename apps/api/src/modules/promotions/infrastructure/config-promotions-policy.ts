@@ -38,6 +38,8 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
         platformBudgetStepUpMinor: BigInt(promotions.platformBudgetStepUpMinor),
         gstRulingConfirmed: promotions.gstRulingConfirmed,
         giftWithPurchase: promotions.giftWithPurchase ?? false,
+        shopCustomerGroups: promotions.shopCustomerGroups ?? false,
+        nearExpirySale: promotions.nearExpirySale ?? false,
         customerGroupReturningDays: promotions.customerGroup?.defaultReturningDays ?? null,
         referral:
           promotions.referral === undefined

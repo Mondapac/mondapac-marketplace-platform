@@ -16,6 +16,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { formatDay } from '../catalog/product-form/certificate-types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
@@ -114,6 +115,7 @@ export function PromotionPage({
     money,
     percent,
     hours: (hours) => weeklyHoursText(hours, locale),
+    day: (date) => formatDay(date, locale),
   };
 
   const select = (next: string) => {

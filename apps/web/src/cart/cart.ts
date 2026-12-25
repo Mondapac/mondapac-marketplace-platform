@@ -4,6 +4,7 @@ import type {
   CartSource,
   DeliveryMethod,
   CartGift,
+  LinePackDate,
   DiscountLine,
   FreeDelivery,
   Money,
@@ -135,6 +136,8 @@ export interface CartView {
   readonly discountLines: readonly DiscountLine[];
   /** The gifts of the stores in the cart, as the server says; none until it answered. */
   readonly gifts: readonly CartGift[];
+  /** The lines with units of a near-expiry sale, as the server says; none until it answered. */
+  readonly packDates: readonly LinePackDate[];
   /** The delivery chosen so far, GST included; zero while none is chosen. */
   readonly delivery: Money;
   /** True while a seller has no delivery chosen: the total is then without that delivery. */
@@ -244,6 +247,7 @@ export function viewCart(
     // Named as an offer: a code the buyer typed is never credited with it.
     discountLines: automatic === null ? [] : [{ kind: 'offer', sellerId: null, amount: automatic }],
     gifts: [],
+    packDates: [],
     delivery: { amount: fees, currency },
     deliveryPending: groups.some((g) => g.delivery === null),
     total: { amount: items - off + fees, currency },

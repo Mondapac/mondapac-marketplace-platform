@@ -5,6 +5,7 @@ import type {
   CartQuote,
   CodeRefusal,
   GiftOffer,
+  LinePackDate,
   QuoteRequest,
   QuoteResult,
 } from '../contracts/promotions.facade';
@@ -22,11 +23,13 @@ import type {
 import {
   CODE_TYPES,
   isCreditType,
+  isShopHistorySegment,
   layerOf,
   normaliseCode,
   platformShareBps,
   type DiscountType,
   type PromotionRecord,
+  type PromotionRules,
 } from '../domain/promotion';
 import {
   coveredProductIds,
@@ -40,7 +43,7 @@ import { buyerDiscountsOf, codeRefusalOf, NOT_USABLE, refuse } from './code-answ
 import { giftsOnSale } from './gift-product';
 import { readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
-import { budgetMonthOf } from '../domain/redemption';
+import { budgetMonthOf, limitedUnitsByLine } from '../domain/redemption';
 import type { BatchCodeRecord } from './ports/batch-code.repository';
 import type { UsageRecord } from './ports/promotion.repository';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
@@ -104,9 +107,12 @@ export function audienceOf(record: PromotionRecord): Audience | null {
   if (record.segmentKind === 'MANUAL_GROUP' && record.segmentGroupId !== null) {
     return { kind: 'MANUAL_GROUP', groupId: record.segmentGroupId };
   }
-  // A seller's own discount for its exclusive customers; a platform row could not mean anything.
-  if (record.segmentKind === 'SELLER_EXCLUSIVE' && record.ownerSellerId !== null) {
-    return { kind: 'SELLER_EXCLUSIVE' };
+  // A seller's own discount for its own customers; a platform row could not mean anything.
+  if (record.ownerSellerId === null) return null;
+  if (record.segmentKind === 'SELLER_EXCLUSIVE') return { kind: 'SELLER_EXCLUSIVE' };
+  if (record.segmentKind === 'SELLER_NEW') return { kind: 'SELLER_NEW' };
+  if (record.segmentKind === 'SELLER_RETURNING' && record.segmentMinDays !== null) {
+    return { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: record.segmentMinDays };
   }
   return null;
 }
@@ -123,6 +129,12 @@ const needsAudience = (record: PromotionRecord): boolean =>
   record.type === 'CUSTOMER_GROUP' ||
   record.type === 'STORE_FOLLOWER' ||
   (CODE_TYPES.includes(record.type) && record.segmentKind !== null);
+
+/** Of a kind the Market has switched off: the ones that exist stop too. */
+export const isSwitchedOff = (record: PromotionRecord, rules: PromotionRules): boolean =>
+  (record.type === 'GIFT_WITH_PURCHASE' && rules.giftWithPurchase !== true) ||
+  (record.packDate !== null && rules.nearExpirySale !== true) ||
+  (isShopHistorySegment(record.segmentKind) && rules.shopCustomerGroups !== true);
 
 /** The plain input of a promotion for the pure calculation (a stored promotion with its facts). */
 export function calculationPromotionOf(
@@ -261,8 +273,7 @@ export function promotionsForCart(args: {
     if (record.currency !== settings.currency) continue;
     if (record.testMode && !testMode) continue;
     if (record.funding !== 'SELLER' && !platformMoneyAllowed) continue;
-    // Switched off for the Market: the gifts that exist stop too.
-    if (record.type === 'GIFT_WITH_PURCHASE' && settings.rules.giftWithPurchase !== true) continue;
+    if (isSwitchedOff(record, settings.rules)) continue;
     const usage = args.usage.get(record.id);
     if (record.maxTotalUses !== null && (usage?.usesCount ?? 0) >= record.maxTotalUses) continue;
     if (record.maxUsesPerCustomer !== null && args.customerUses !== undefined) {
@@ -437,9 +448,11 @@ async function customerFactsOf(
   deps: PromotionsDependencies,
   context: CallContext,
   request: QuoteRequest,
-  records: readonly PromotionRecord[],
+  rules: PromotionRules,
+  inPlay: readonly PromotionRecord[],
   now: Temporal.Instant,
 ): Promise<CustomerFacts | null> {
+  const records = inPlay.filter((record) => !isSwitchedOff(record, rules));
   const accountId = request.customerAccountId ?? null;
   if (accountId === null) return null;
   const needsHistory = records.some(
@@ -452,7 +465,29 @@ async function customerFactsOf(
   const groupIds = [
     ...new Set(records.map(manualGroupOf).filter((groupId) => groupId !== null)),
   ].sort();
-  if (!needsHistory && !needsFollows && !needsExclusive && groupIds.length === 0) return null;
+  // Only the sellers in the cart that have such a discount: nothing else is asked about the customer.
+  const cartSellers = new Set(request.lines.map((line) => line.sellerId));
+  const shopSellerIds = [
+    ...new Set(
+      records.flatMap(({ type, segmentKind, ownerSellerId }) =>
+        type === 'CUSTOMER_GROUP' &&
+        isShopHistorySegment(segmentKind) &&
+        ownerSellerId !== null &&
+        cartSellers.has(ownerSellerId)
+          ? [ownerSellerId]
+          : [],
+      ),
+    ),
+  ].sort();
+  if (
+    !needsHistory &&
+    !needsFollows &&
+    !needsExclusive &&
+    groupIds.length === 0 &&
+    shopSellerIds.length === 0
+  ) {
+    return null;
+  }
   let daysSinceLastOrder: number | null = null;
   if (needsHistory) {
     try {
@@ -462,6 +497,22 @@ async function customerFactsOf(
       }
     } catch {
       daysSinceLastOrder = null;
+    }
+  }
+  let daysSinceLastOrderBySeller: ReadonlyMap<string, number | null> | null = null;
+  if (shopSellerIds.length > 0) {
+    try {
+      const last = await deps.orderHistory.lastOrdersWith(context, accountId, shopSellerIds);
+      if (last.known) {
+        daysSinceLastOrderBySeller = new Map(
+          [...last.value].map(([sellerId, at]) => [
+            sellerId,
+            at === null ? null : wholeDaysBetween(at, now),
+          ]),
+        );
+      }
+    } catch {
+      // Fail closed: unknown is not "never ordered here".
     }
   }
   let followedSellerIds: readonly string[] | null = null;
@@ -494,7 +545,13 @@ async function customerFactsOf(
       exclusiveSellerId = null;
     }
   }
-  return { daysSinceLastOrder, followedSellerIds, memberOfGroupIds, exclusiveSellerId };
+  return {
+    daysSinceLastOrder,
+    followedSellerIds,
+    memberOfGroupIds,
+    exclusiveSellerId,
+    daysSinceLastOrderBySeller,
+  };
 }
 
 function checkShape(
@@ -800,6 +857,7 @@ export async function quote(
           codeRefusal: request.code === null ? null : NOT_USABLE,
           discounts: [],
           giftOffers: [],
+          packDates: [],
         })
       : bare;
   }
@@ -824,7 +882,14 @@ export async function quote(
         );
   const customer =
     simulated ??
-    (await customerFactsOf(deps, context, request, recordsInPlay(loaded.value, code), now));
+    (await customerFactsOf(
+      deps,
+      context,
+      request,
+      settings.rules,
+      recordsInPlay(loaded.value, code),
+      now,
+    ));
   const goods = await readGoodsFacts(
     deps,
     context,
@@ -878,6 +943,7 @@ export async function quote(
       codePromotionId,
       new Map(cart.records.map((record) => [record.id, record.ownerSellerId])),
     ),
+    packDates: packDatesOf(request, cart.records, priced.value, sold),
     giftOffers:
       request.giftHints !== true
         ? []
@@ -892,6 +958,25 @@ export async function quote(
             logger.warn({ msg: 'promotions.quote.gift-hints-failed', err: error });
             return [];
           }),
+  });
+}
+
+/** The units of the cart that are sold by their near-expiry sale, with the date on their pack. */
+function packDatesOf(
+  request: QuoteRequest,
+  records: readonly PromotionRecord[],
+  priced: QuoteResult,
+  sold: ReadonlyMap<Id<'Promotion'>, number> | null,
+): LinePackDate[] {
+  const lines = request.lines.map((line) => ({ ...line, unitPrice: line.unitPrice.amount }));
+  return records.flatMap(({ id, packDate, flashUnitLimit }) => {
+    if (packDate === null || flashUnitLimit === null) return [];
+    const left = Math.max(0, flashUnitLimit - (sold?.get(id) ?? 0));
+    return [...limitedUnitsByLine(lines, priced, id, left)].map(([lineId, units]) => ({
+      lineId,
+      units,
+      packDate,
+    }));
   });
 }
 
