@@ -1008,9 +1008,12 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
   their minimum on the goods as before the spread.
 - **Checkout.** The summary has `gifts[]` per store: `given`, `earned` (add it and it is free) or
   `spend-more` with `remaining`. `earned` is the same engine run once more with the gift at its
-  highest price, never a second rule: every added unit must be free and every other discount must
-  stay. A gift that its store no longer sells is not named. The commission loop keeps the last quote that the commission
-  covers, so an all-or-nothing flip cannot block Pay.
+  highest price, never a second rule: every added unit must be free, every other discount must stay
+  and the buyer must pay no more. `spend-more` is said only when the same holds for the cart with
+  that much more in it. A gift that its store no longer sells is not named. The hints are worked
+  out only when a quote asks for them (`giftHints`, the summary alone); when they fail the list is
+  empty and the quote stands. The commission loop keeps the last quote that the commission covers,
+  so an all-or-nothing flip cannot block Pay.
 - **Seller limits.** The headline share is `gift / (minimum + gift)`: above 70 % refused, above 50 %
   or from a new seller it waits for approval.
 - **Known limits.** What is left of the budget may be less than one gift while the page still says

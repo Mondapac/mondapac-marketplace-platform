@@ -427,6 +427,45 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
       expect(offers({ lines, promotions: [pool, gift()] })).toEqual([]);
     });
 
+    it('asks to spend more only for a gift that is free once that much is added', () => {
+      const small = [line('rice', 'rice', 3000n)];
+      const near = [{ ...told, state: 'spend-more', remaining: 2000n }];
+      const first = promo({
+        id: 'first',
+        type: 'FIRST_ORDER',
+        layer: 'PLATFORM_CART',
+        platformShareBps: 10000,
+        sellerId: null,
+        firstOrderOnly: true,
+        reward: { kind: 'FIXED', amount: 1000n },
+      });
+      // At 50.00 the commission pays for the gift and only a part of the first-order discount.
+      const both = { promotions: [platformGift(), first], isFirstOrder: true };
+      for (const lines of [small, [...small, DATES]]) {
+        expect(offers({ ...both, lines, orderCommission: 1200n })).toEqual([]);
+        expect(offers({ ...both, lines, orderCommission: 2000n })).toEqual(near);
+      }
+      // Ten percent off the rice only: the gift is spread over the rice too, and takes from it.
+      const rice = promo({ id: 'rice-10', layer: 'PLATFORM_CART', productIds: ['rice'] });
+      expect(offers({ lines: small, promotions: [gift(), rice] })).toEqual([]);
+    });
+
+    it('reads the goods still to add after the sale they are in', () => {
+      const sale = promo({
+        id: 'sale',
+        type: 'SELLER_SALE',
+        layer: 'ITEM',
+        reward: { kind: 'PERCENT', bps: 3000 },
+      });
+      const lines = [line('rice', 'rice', 4000n)];
+      for (const productIds of [null, ['rice', 'oil']]) {
+        const promotions = [sale, gift({ productIds })];
+        expect(offers({ lines, promotions })).toMatchObject([
+          { state: 'spend-more', remaining: 2200n },
+        ]);
+      }
+    });
+
     it('finds the gift of a store however many gifts other stores have', () => {
       const others = Array.from({ length: 25 }, (_, n) =>
         platformGift({ id: `a${String(n).padStart(2, '0')}`, sellerIds: ['s9'] }),
