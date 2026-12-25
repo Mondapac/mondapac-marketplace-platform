@@ -22,10 +22,12 @@ import {
 import { DrawOwnReferralLink } from '../application/use-cases/draw-own-referral-link.use-case';
 import { JoinByReferralCode } from '../application/use-cases/join-by-referral-code.use-case';
 import { ViewOwnReferralProgress } from '../application/use-cases/view-own-referral-progress.use-case';
+import { ViewOwnReferralProgram } from '../application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferrals } from '../application/use-cases/view-own-referrals.use-case';
 import { DOCS, bodyOf, noStore, settle } from './http-answers';
 import {
   OwnReferralMembershipBody,
+  OwnReferralProgramBody,
   OwnReferralProgressBody,
   OwnReferralsBody,
   ReferralJoinRequest,
@@ -51,7 +53,26 @@ export class SellerReferralsController {
     private readonly draw: DrawOwnReferralLink,
     private readonly progress: ViewOwnReferralProgress,
     private readonly join: JoinByReferralCode,
+    private readonly program: ViewOwnReferralProgram,
   ) {}
+
+  @Get('referral-program')
+  @ApiOperation({
+    summary: 'Whether the shop has anything to see of the referral program (seller)',
+    description: `${KEY} An approved shop only. Off, or closed and never used, is \`shown: false\`.`,
+  })
+  @ApiOkResponse({ type: OwnReferralProgramBody })
+  @ApiUnauthorizedResponse(DOCS.unauthenticated)
+  @ApiForbiddenResponse(DOCS.denied)
+  async referralProgram(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<OwnReferralProgramBody> {
+    noStore(response);
+    const result = await this.program.execute(context, undefined);
+    const { shown } = settle(this.#logger, 'marketing.own-referral-program-route', context, result);
+    return { shown };
+  }
 
   @Get('referrals')
   @ApiOperation({

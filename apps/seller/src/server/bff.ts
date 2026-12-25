@@ -60,6 +60,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'ordering/seller/orders',
     // The shop's invite link and its sign-up count (customers phase 4a).
     'customers/seller/invite-link',
+    // Refer a seller (marketing plan PR 3.8): the store's code and the shops it brought, and its own
+    // way to the goal when another shop brought it.
+    'marketing/seller/referrals',
+    'marketing/seller/referral',
     // The seller's own promotions (query: `type`, `limit`): the exclusive discount and cashback are two of them.
     'promotions/seller/promotions',
     // The Discounts super list with its tab counts and its export as a file, and what the form of a
@@ -218,6 +222,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/seller/customers/export',
     // Draws a new invite link; the old one stops working. No body.
     'customers/seller/invite-link/refresh',
+    // Draws a new code for a new shop; the old one stops working. No body.
+    'marketing/seller/referrals/link',
     // A seller promotion (the exclusive discount is of type CUSTOMER_GROUP, the cashback of type CASHBACK).
     'promotions/seller/promotions',
     // "You receive" of the discount form: prices a sample sale and saves nothing.

@@ -11,6 +11,7 @@ import {
 } from '../domain/seller-referral';
 import type { MarketingFailure } from './failures';
 import type { StoreCard } from './ports/referral-facts';
+import type { OwnReferralReward } from './ports/referral-rewards';
 import { referralSettings, type SellerReferralDependencies } from './seller-referral-dependencies';
 import { invalid, isActingAs } from './shared';
 
@@ -69,6 +70,8 @@ export interface OwnReferral {
   readonly goalEndsAt: SellerReferral['goalEndsAt'];
   /** Its reward was given, within the yearly limit of its terms. */
   readonly rewarded: boolean;
+  /** What it has from it; empty when nothing was given, null when that cannot be read now. */
+  readonly rewards: readonly OwnReferralReward[] | null;
 }
 
 export interface OwnReferrals {
@@ -80,30 +83,56 @@ export interface OwnReferrals {
   readonly total: number;
 }
 
+/** The list without its rewards, which another module keeps, and whose they are. */
+interface OwnReferralsRead {
+  readonly own: OwnReferrals;
+  /** The id of each referral, in the order of the list. */
+  readonly ids: readonly Id<'SellerReferral'>[];
+}
+
 async function readOwnReferrals(
   deps: SellerReferralDependencies,
   context: CallContext,
   sellerId: Id<'Seller'>,
-): Promise<OwnReferrals> {
+): Promise<OwnReferralsRead> {
   const { market } = context;
   const terms = await openTerms(deps, context);
   const link = terms === null ? null : await deps.referrals.liveLinkOf(market, sellerId);
   const { items, total } = await deps.referrals.listBy(market, sellerId, OWN_REFERRALS_LIMIT);
-  return {
-    terms,
-    link,
-    total,
-    referrals: items.map((referral, index) => {
-      const progress = progressOf(referral);
-      return {
-        number: total - index,
-        progress,
-        joinedAt: progress === 'waiting' ? null : referral.joinedAt,
-        goalEndsAt: progress === 'on-the-way' ? referral.goalEndsAt : null,
-        rewarded: progress === 'reached' && referral.referrerReward !== null,
-      };
-    }),
-  };
+  const now = deps.clock.now();
+  const referrals = items.map((referral, index) => {
+    const progress = progressOf(referral, now);
+    return {
+      number: total - index,
+      progress,
+      // One nobody approved yet and one that waits later look the same: no dates.
+      joinedAt: progress === 'waiting' ? null : referral.joinedAt,
+      goalEndsAt: progress === 'on-the-way' ? referral.goalEndsAt : null,
+      rewarded: progress === 'reached' && referral.referrerReward !== null,
+      rewards: [],
+    };
+  });
+  return { own: { terms, link, total, referrals }, ids: items.map((referral) => referral.id) };
+}
+
+/** Adds what the shop has from each rewarded one. Reads another module, so never inside a unit. */
+async function withRewards(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  read: Result<OwnReferralsRead, MarketingFailure>,
+): Promise<Result<OwnReferrals, MarketingFailure>> {
+  if (!read.ok) return read;
+  const { own, ids } = read.value;
+  const rewarded = ids.filter((_, index) => own.referrals[index]!.rewarded);
+  if (rewarded.length === 0) return ok(own);
+  const found = await deps.rewards.own(context, rewarded);
+  return ok({
+    ...own,
+    referrals: own.referrals.map((one, index) => ({
+      ...one,
+      rewards: !one.rewarded ? [] : found === 'unavailable' ? null : (found.get(ids[index]!) ?? []),
+    })),
+  });
 }
 
 /** The shop's invite code, the terms and how its referrals go. */
@@ -113,9 +142,38 @@ export async function viewOwnReferrals(
 ): Promise<Result<OwnReferrals, MarketingFailure>> {
   const own = ownShop(deps, context);
   if (!own.ok) return own;
-  return deps.unitOfWork.run<OwnReferrals, MarketingFailure>(
-    context.market,
-    async () => ok(await readOwnReferrals(deps, context, own.value.sellerId)),
+  return withRewards(
+    deps,
+    context,
+    await deps.unitOfWork.run<OwnReferralsRead, MarketingFailure>(
+      context.market,
+      async () => ok(await readOwnReferrals(deps, context, own.value.sellerId)),
+      { readOnly: true },
+    ),
+  );
+}
+
+/**
+ * Whether the shop has anything to see: the program takes new shops, or it is in a referral on
+ * either side. The panel shows the page in its menu by this; off is an answer here, not a failure.
+ */
+export async function viewOwnReferralProgram(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+): Promise<Result<{ readonly shown: boolean }, MarketingFailure>> {
+  const own = ownShop(deps, context);
+  if (!own.ok) return own.error.code === 'marketing.unavailable' ? ok({ shown: false }) : own;
+  const { sellerId } = own.value;
+  const { market } = context;
+  return deps.unitOfWork.run<{ readonly shown: boolean }, MarketingFailure>(
+    market,
+    async () =>
+      ok({
+        shown:
+          (await openTerms(deps, context)) !== null ||
+          (await deps.referrals.listBy(market, sellerId, 1)).total > 0 ||
+          (await deps.referrals.findOf(market, sellerId)) !== null,
+      }),
     { readOnly: true },
   );
 }
@@ -129,7 +187,7 @@ export async function drawOwnReferralLink(
   if (!own.ok) return own;
   const { sellerId, accountId } = own.value;
   const { market } = context;
-  return deps.unitOfWork.run<OwnReferrals, MarketingFailure>(market, async () => {
+  const drawn = await deps.unitOfWork.run<OwnReferralsRead, MarketingFailure>(market, async () => {
     if ((await openTerms(deps, context)) === null) {
       return err({ code: 'marketing.referrals-closed' });
     }
@@ -164,6 +222,7 @@ export async function drawOwnReferralLink(
     );
     return ok(await readOwnReferrals(deps, context, sellerId));
   });
+  return withRewards(deps, context, drawn);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -217,8 +276,11 @@ export interface OwnReferralProgress {
   readonly progress: ReferralProgress;
   readonly joinedAt: SellerReferral['joinedAt'];
   readonly goalEndsAt: SellerReferral['goalEndsAt'];
+  /** Never above the goal: more than that would say that something else is waited for. */
   readonly countedMinor: bigint;
   readonly countedAt: SellerReferral['countedAt'];
+  /** What the shop has from it; empty when nothing was given, null when that cannot be read now. */
+  readonly rewards: readonly OwnReferralReward[] | null;
   /** The terms of the day it joined. */
   readonly terms: PublishedReferralTerms;
 }
@@ -230,9 +292,19 @@ async function progressFor(
 ): Promise<OwnReferralProgress> {
   const terms = await deps.referrals.termsAt(context.market, referral.termsVersion);
   if (terms === null) throw new Error('marketing: a referral without its terms');
-  const { joinedAt, goalEndsAt, countedMinor, countedAt } = referral;
-  const progress = progressOf(referral);
-  return { progress, joinedAt, goalEndsAt, countedMinor, countedAt, terms };
+  const { joinedAt, goalEndsAt, countedAt } = referral;
+  const reached = referral.countedMinor >= terms.goalMinor;
+  const progress = progressOf(referral, deps.clock.now());
+  return {
+    // The shop knows its own sales: with the goal reached it waits for Mondapac, not for a sale.
+    progress: progress === 'on-the-way' && reached ? 'waiting' : progress,
+    joinedAt,
+    goalEndsAt,
+    countedMinor: reached ? terms.goalMinor : referral.countedMinor,
+    countedAt,
+    rewards: [],
+    terms,
+  };
 }
 
 /** The referral that brought the caller's own shop; null when none did. */
@@ -242,14 +314,31 @@ export async function viewOwnReferralProgress(
 ): Promise<Result<OwnReferralProgress | null, MarketingFailure>> {
   const own = ownShop(deps, context);
   if (!own.ok) return own;
-  return deps.unitOfWork.run<OwnReferralProgress | null, MarketingFailure>(
+  const read = await deps.unitOfWork.run<
+    { readonly progress: OwnReferralProgress; readonly referral: SellerReferral } | null,
+    MarketingFailure
+  >(
     context.market,
     async () => {
       const referral = await deps.referrals.findOf(context.market, own.value.sellerId);
-      return ok(referral === null ? null : await progressFor(deps, context, referral));
+      return ok(
+        referral === null
+          ? null
+          : { referral, progress: await progressFor(deps, context, referral) },
+      );
     },
     { readOnly: true },
   );
+  if (!read.ok) return read;
+  if (read.value === null) return ok(null);
+  const { progress, referral } = read.value;
+  // Given at the goal, or a lower rate from the approval on.
+  if (referral.rewardState !== 'GIVEN' && referral.earlyRateAt === null) return ok(progress);
+  const found = await deps.rewards.own(context, [referral.id]);
+  return ok({
+    ...progress,
+    rewards: found === 'unavailable' ? null : (found.get(referral.id) ?? []),
+  });
 }
 
 /**

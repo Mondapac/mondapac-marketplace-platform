@@ -42,6 +42,13 @@ for (const scheme of ['light', 'dark']) {
     for (const step of [
       'list',
       'add',
+      'list-rtl',
+      'no-states',
+      'scope',
+      'scope-remove',
+      'panel',
+      'panel-rtl',
+      'panel-ready',
       'empty',
       'page',
       'sign-off',
@@ -59,7 +66,16 @@ for (const scheme of ['light', 'dark']) {
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      const view = { add: 'list', 'sign-off': 'page', publish: 'ready' }[step] ?? step;
+      const view =
+        {
+          add: 'list',
+          'list-rtl': 'list',
+          scope: 'list',
+          'scope-remove': 'list',
+          'panel-rtl': 'panel',
+          'sign-off': 'page',
+          publish: 'ready',
+        }[step] ?? step;
       const buyers = { 'turn-off-312': '312', 'turn-off-unknown': 'fail', 'turn-off-0': '0' }[step];
       await page.goto(
         buyers
@@ -73,6 +89,19 @@ for (const scheme of ['light', 'dark']) {
       if (step === 'empty') await page.getByText('Only English is published').waitFor();
       else if (step === 'error') await page.getByText('could not be loaded').waitFor();
       else await page.getByRole('heading', { level: 1 }).waitFor();
+      // English in a right-to-left page: the layout only, as no panel text is translated here.
+      if (step.endsWith('-rtl')) {
+        await page.evaluate(() => globalThis.document.documentElement.setAttribute('dir', 'rtl'));
+      }
+      if (step === 'scope') {
+        await page.getByRole('button', { name: 'Add translator' }).click();
+        await page.waitForTimeout(300);
+      }
+      if (step === 'scope-remove') {
+        await page.getByRole('button', { name: /^Actions for/ }).click();
+        await page.getByRole('menuitem', { name: 'Remove limit' }).click();
+        await page.waitForTimeout(300);
+      }
       if (step === 'add') {
         await page.getByRole('button', { name: 'Add language' }).click();
         await page.waitForTimeout(300);
@@ -97,7 +126,8 @@ for (const scheme of ['light', 'dark']) {
       console.log(step, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${step}-${width}-${scheme}.png`),
-        fullPage: !['add', 'sign-off', 'publish'].includes(step) && !buyers,
+        fullPage:
+          !['add', 'scope', 'scope-remove', 'sign-off', 'publish'].includes(step) && !buyers,
       });
       await ctx.close();
     }
