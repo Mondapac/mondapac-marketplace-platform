@@ -92,6 +92,7 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
       requiresDocument: third,
       requiresExpiry: third,
       requirements: [],
+      typeChecks: [],
       answers: [],
       issuer: third
         ? {
@@ -362,6 +363,51 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
       expect(result.value.documents[0]!.requirementKey).toBe('licence');
       expect(r.audit.entries.map((e) => e.action)).toEqual(['certification.review-page.viewed']);
       expect(JSON.stringify(r.audit.entries)).not.toContain('North kitchen');
+    });
+
+    it("shows and needs the extra checks of the submission's own revision (build brief 1.6)", async () => {
+      const r = rig();
+      const context = r.actor();
+      const text = 'The certificate names the premises it covers';
+      Object.assign(r.reviews.submission, { typeChecks: [{ key: 'premises', text }] });
+      const base = { certificateId: r.certificateId, submissionId: r.submissionId };
+      await r.recordAll(context);
+      await r.recordScope(context);
+
+      const page = await r.read.execute(context, { certificateId: r.certificateId });
+      if (!page.ok) throw new Error('refused');
+      expect(page.value.checks.at(-1)).toEqual({
+        code: 'type-check-premises',
+        required: true,
+        text,
+        result: null,
+        recordedAt: null,
+      });
+      expect(page.value.checks.slice(0, -1).every((check) => check.text === null)).toBe(true);
+
+      const refused = {
+        ok: false,
+        error: {
+          code: 'review.checks-incomplete',
+          fields: [{ path: 'type-check-premises', code: 'not-done' }],
+        },
+      };
+      expect(await r.approve.execute(context, { ...base, version: 3 })).toEqual(refused);
+      expect(r.outbox.events).toEqual([]);
+      const record = (checkCode: string, result: string) =>
+        r.check.execute(context, { ...base, checkCode, result });
+      // The bare key, and a check this revision does not have, are not checks of the submission.
+      for (const unknown of ['premises', 'type-check-other']) {
+        expect(await record(unknown, 'done')).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+      }
+      expect((await record('type-check-premises', 'problem')).ok).toBe(true);
+      expect(await r.approve.execute(context, { ...base, version: 3 })).toEqual(refused);
+      expect((await record('type-check-premises', 'done')).ok).toBe(true);
+      expect((await r.approve.execute(context, { ...base, version: 3 })).ok).toBe(true);
+      expect(JSON.stringify([r.audit.entries, r.outbox.events])).not.toContain(text);
     });
 
     it('answers certificate.not-found for an unknown certificate and validates ids', async () => {

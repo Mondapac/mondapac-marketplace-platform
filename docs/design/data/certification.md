@@ -443,7 +443,8 @@ under `draft_object_key` plus page suffix, never in this table: Q-C6).
 ### 3.10 `submission_review_checks` and `submission_scope_readings` (slice 7; V4)
 
 `submission_review_checks`: `id` PK; `submission_id`, FK `(market_id, submission_id)` →
-submissions; `check_code text` (S8 pattern, Market `reviewChecks`); `result` CHECK `done`, `problem`,
+submissions; `check_code text` (S8 pattern, Market `reviewChecks`, or
+`type-check-<key>` for an extra check of the submission's type revision); `result` CHECK `done`, `problem`,
 `not-applicable`; `recorded_by_account_id uuid NOT NULL` (C4); `recorded_at`. **A re-recording is a
 new row; the latest per (submission, check code) wins** (ruling; D 16.1 item 2). Index `(market_id,
 submission_id, check_code, recorded_at DESC)`: the approval guard reads the latest row per code with

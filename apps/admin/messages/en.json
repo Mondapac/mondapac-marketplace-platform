@@ -2954,8 +2954,19 @@
         "denied": "You can't see the seller's business details.",
         "unavailable": "The seller's business details could not be loaded."
       },
+      "answers": {
+        "title": "Seller's answers",
+        "optional": "optional",
+        "not-answered": "Not answered",
+        "confirmed": "Confirmed",
+        "unreadable": "This answer can't be opened any more."
+      },
       "checks": {
         "title": "Checks",
+        "group": {
+          "standard": "Standard checks, {done} of {total} required",
+          "type": "Checks for this certificate type, {done} of {total} required"
+        },
         "none": "This Market has no checks.",
         "required": "required",
         "result": {
@@ -3022,6 +3033,7 @@
         "closed": "No decision can be recorded on this submission.",
         "no-role": "Your role can't decide certificates.",
         "checks-missing": "Record {count, plural, one {# required check} other {# required checks}} first.",
+        "checks-problem": "{count, plural, one {# required check has} other {# required checks have}} a problem. Request changes or decline.",
         "approve": "Approve",
         "request-changes": "Request changes",
         "decline": "Decline",

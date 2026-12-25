@@ -220,6 +220,7 @@ export async function decide(
         const blocked = approvalRefusal({
           mode: current.verificationMode,
           policy,
+          typeChecks: current.typeChecks,
           latest: latestChecks(
             current.checks.map(({ code, result, recordedAt }) => ({ code, result, recordedAt })),
           ),
