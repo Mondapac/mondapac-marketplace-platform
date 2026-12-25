@@ -378,6 +378,18 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   reader of a customer's redemptions (the customer page) filters out `kind = 'ORDER'`. A repeat is compared
   with the stored rows per promotion (amount and shares); the per-line and per-shipping split is not stored
   here, it is ordering's.
+- **`promotions.redemption_seller_shares`** (marketing PR 0.8, migration
+  `20261225141050_promotions_redemption_seller_shares`): what each discount of the order took from each
+  seller's part of it (amount, seller and platform share, goods or delivery). One row per discount and seller;
+  an order holds one seller order per seller, so the two name it. Written in the redeeming unit, right after
+  the redemptions, from the allocations the price engine already calculated (`sellerSharesOf`), so the rows of
+  a discount add up to its redemption. When a part names no seller (a delivery charge of the whole order) the
+  discount gets no rows at all and a warning `promotions.redemption-not-split`; the checkout goes on and the
+  report says "not known". Insert-only for every role (trigger, grants SELECT and INSERT). It has no status of
+  its own: whether the discount still stands is the redemption's. Orders redeemed before the table have no
+  rows and are not filled in here. No index led by the promotion: promotions reads the rows by order only, and
+  the per-discount figures are read from reporting's own table (part 2 of 0.8). Read by nothing yet.
+  Deploy: run the migration before the new API version; the API writes the table at every redeemed discount.
 - **The use of a generated code**: a row of `promotion_code_uses` and one on the code's counter, see "Codes
   used several times and codes for a group". The app may now UPDATE the `promotion_usage` counters (the core
   CHECK keeps them at zero or above).

@@ -530,6 +530,7 @@ model PromotionsRedemption {
   confirmedAt        DateTime?            @map("confirmed_at") @db.Timestamptz(6)
   releasedAt         DateTime?            @map("released_at") @db.Timestamptz(6)
   promotion          PromotionsPromotion? @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  sellerShares       PromotionsRedemptionSellerShare[]
 
   /// One row per order and promotion: the redemption's idempotency.
   @@unique([marketId, orderId, promotionKey])
@@ -538,6 +539,31 @@ model PromotionsRedemption {
   /// migrations only.
   @@index([marketId, customerAccountId, reservedAt(sort: Desc), id(sort: Desc)], map: "redemptions_customer_newest_idx")
   @@map("redemptions")
+  @@schema("promotions")
+}
+
+/// What one discount of an order took from one seller's part of it (marketing plan PR 0.8), written
+/// with the redemption from what the price engine calculated. An order holds one seller order per
+/// seller, so order and seller name it. The rows of a redemption add up to its amount and shares; a
+/// redemption without rows (older than the table) is not known by seller, and is never guessed.
+/// Insert-only (trigger): whether the discount still stands is the redemption's status.
+model PromotionsRedemptionSellerShare {
+  marketId           String               @map("market_id") @db.VarChar(8)
+  orderId            String               @map("order_id") @db.Uuid
+  promotionKey       String               @map("promotion_key")
+  sellerId           String               @map("seller_id") @db.Uuid
+  tenantId           String               @map("tenant_id")
+  /// The discount is on the seller's delivery price, not on its goods.
+  onDelivery         Boolean              @map("on_delivery")
+  currency           String               @db.VarChar(3)
+  amountMinor        BigInt               @map("amount_minor")
+  sellerShareMinor   BigInt               @map("seller_share_minor")
+  platformShareMinor BigInt               @map("platform_share_minor")
+  recordedAt         DateTime             @map("recorded_at") @db.Timestamptz(6)
+  redemption         PromotionsRedemption @relation(fields: [marketId, orderId, promotionKey], references: [marketId, orderId, promotionKey], onDelete: Restrict, onUpdate: Restrict, map: "redemption_seller_shares_redemption_fkey")
+
+  @@id([marketId, orderId, promotionKey, sellerId])
+  @@map("redemption_seller_shares")
   @@schema("promotions")
 }
 

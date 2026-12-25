@@ -1086,6 +1086,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'release_reason', 'released_at', 'status'],
     },
+    // Marketing PR 0.8: what a discount took from each seller's part of the order, insert-only.
+    'promotions.redemption_seller_shares': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Phase 3: a referral code is insert-only; a referral and a credit change state only and are
     // never deleted; the inbox of the delivery-credit handlers is appended to.
     'promotions.referral_codes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

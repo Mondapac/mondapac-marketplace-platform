@@ -931,4 +931,77 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       ),
     ).toBe(CHECK);
   });
+
+  it('keeps what a discount took per seller with its redemption, written once', async () => {
+    const productId = ids.next<'Product'>();
+    const p = await created(
+      make(CreateOwnPromotion).execute(seller, {
+        type: 'SELLER_SALE',
+        name: 'Parts',
+        funding: 'SELLER',
+        startsAt: startsAt(),
+        reward: { kind: 'PERCENT', bps: 1000 },
+        productIds: [productId],
+      }),
+    );
+    const taken = await pricedOrder(request(productId, 5000n, 2, { testMode: false }));
+    expect(await taken.redeem()).toEqual({ ok: true, value: { outcome: 'redeemed' } });
+    const parts = () =>
+      rows(
+        `SELECT promotion_key, seller_id, on_delivery, currency, amount_minor::text AS amount,
+                seller_share_minor::text AS seller, platform_share_minor::text AS platform,
+                tenant_id
+           FROM promotions.redemption_seller_shares WHERE market_id = $1 AND order_id = $2`,
+        [market.marketId, taken.orderId],
+      );
+    const written = [
+      {
+        promotion_key: p.id,
+        seller_id: sellerId,
+        on_delivery: false,
+        currency,
+        amount: '1000',
+        seller: '1000',
+        platform: '0',
+        tenant_id: market.tenantId,
+      },
+    ];
+    expect(await parts()).toEqual(written);
+
+    const insert = (key: string, shop: string, amount: number, own: number, platform: number) =>
+      state(
+        sql.query(
+          `INSERT INTO promotions.redemption_seller_shares
+             (market_id, order_id, promotion_key, seller_id, tenant_id, on_delivery, currency,
+              amount_minor, seller_share_minor, platform_share_minor, recorded_at)
+           VALUES ($1, $2, $3, $4, $5, false, $6, $7, $8, $9, now())`,
+          [
+            market.marketId,
+            taken.orderId,
+            key,
+            shop,
+            market.tenantId,
+            currency,
+            amount,
+            own,
+            platform,
+          ],
+        ),
+      );
+    // One row per discount and seller, of a redemption that exists, whose shares add up.
+    expect(await insert(p.id, sellerId, 5, 5, 0)).toBe(UNIQUE);
+    expect(await insert(ids.next<'Promotion'>(), sellerId, 5, 5, 0)).toBe('23503');
+    expect(await insert(p.id, ids.next<'Seller'>(), 5, 3, 1)).toBe(CHECK);
+    expect(await insert(p.id, ids.next<'Seller'>(), 0, 0, 0)).toBe(CHECK);
+    expect(await insert('order', ids.next<'Seller'>(), 5, 5, 0)).toBe(CHECK);
+
+    const update = `UPDATE promotions.redemption_seller_shares SET recorded_at = now() WHERE order_id = $1`;
+    const remove = `DELETE FROM promotions.redemption_seller_shares WHERE order_id = $1`;
+    for (const statement of [update, remove]) {
+      expect(await state(sql.query(statement, [taken.orderId]))).toBe(NO_PRIVILEGE);
+      expect(await state(owner.query(statement, [taken.orderId]))).toBe(RESTRICT);
+    }
+    expect(await state(owner.query('TRUNCATE promotions.redemption_seller_shares'))).toBe(RESTRICT);
+    expect(await parts()).toEqual(written);
+  });
 });
