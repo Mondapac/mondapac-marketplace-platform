@@ -1,4 +1,5 @@
 import { isPaletteCode, type Palette, type TextSize } from '../preferences/preferences.ts';
+import { forgetLanguageChoice } from '../i18n/language-choice.ts';
 import { isTimeZone } from '../format/instant.ts';
 import type {
   CheckoutCustomer,
@@ -596,9 +597,19 @@ export function saveAppearance(look: {
   return call('PUT', 'identity/customer/profile/appearance', look, () => true as const);
 }
 
-/** Keeps the buyer's language on the profile (`null`: no choice, which reads as English). */
-export function saveLanguage(locale: string | null): Promise<ApiResult<true>> {
-  return call('PUT', 'identity/customer/profile/language', { locale }, () => true as const);
+/**
+ * Keeps the buyer's language on the profile (`null`: no choice, which reads as English). A language
+ * picked in this browser before signing in is forgotten: the account's choice replaces it.
+ */
+export async function saveLanguage(locale: string | null): Promise<ApiResult<true>> {
+  const result = await call(
+    'PUT',
+    'identity/customer/profile/language',
+    { locale },
+    () => true as const,
+  );
+  if (result.kind === 'ok') forgetLanguageChoice();
+  return result;
 }
 
 /** Changes the password; the API answers with the session's new CSRF token, which is kept. */

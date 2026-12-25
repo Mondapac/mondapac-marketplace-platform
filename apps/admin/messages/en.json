@@ -34122,6 +34122,29 @@
         "larger": "Larger"
       }
     },
+    "store-header": {
+      "title": "Store header",
+      "intro": "What visitors see at the top of the buyer site.",
+      "picker": {
+        "label": "Language picker",
+        "help": "Visitors can choose a language without signing in. Off: guests see English, and signed-in buyers choose their language in their account.",
+        "on": "On",
+        "off": "Off"
+      },
+      "languages": {
+        "label": "Languages in the picker",
+        "help": "Only languages published on the website can be shown. A newly published language appears here unticked.",
+        "always": "Always shown",
+        "off": "Turn on the picker to choose languages.",
+        "needs-one": "Tick at least one more language. The picker stays hidden until then.",
+        "none-published": "No other language is published yet. The picker stays hidden until one is published and ticked.",
+        "resting": "Ticked, but not published now: {languages}. They come back to the picker when they are published again.",
+        "unpublished": "Not published yet: {languages}.",
+        "open": "Open Languages",
+        "unreadable": "The published languages can't be read right now. Reload the page to choose more.",
+        "only-default": "English only"
+      }
+    },
     "look-preview": {
       "title": "Live preview",
       "intro": "The shop palette ({name}), corners and text size as they are in the form now. Nothing is live until you save.",

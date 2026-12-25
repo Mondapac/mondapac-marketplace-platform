@@ -299,6 +299,8 @@ describe('Colours and Shape cards', () => {
         corners: 'round',
         textSize: 'standard',
         fonts: { enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' },
+        languagePicker: false,
+        pickerLanguages: [],
       },
       'csrf',
     ]);
@@ -435,5 +437,99 @@ describe('Colours and Shape cards', () => {
     expect(
       screen.getByRole('radio', { name: 'Use Shared Table as the shop palette' }),
     ).toHaveProperty('disabled', true);
+  });
+});
+
+describe('Store header card', () => {
+  const header = (extra: Partial<Record<string, unknown>> = {}) =>
+    look({
+      languagePicker: true,
+      pickerLanguages: ['fa'],
+      siteLanguages: ['en', 'fa', 'ar'],
+      ...extra,
+    });
+  const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+
+  it('is off by default, with the list locked', () => {
+    mount(defaults(), true, look({ siteLanguages: ['en', 'fa'] }));
+    expect(screen.getByRole('switch', { name: 'Language picker' })).toHaveProperty(
+      'ariaChecked',
+      'false',
+    );
+    expect(box('Persian · فارسی').disabled).toBe(true);
+    expect(screen.getByText('Turn on the picker to choose languages.')).toBeTruthy();
+  });
+
+  it('keeps English ticked and lists the published languages, a new one unticked', () => {
+    mount(defaults(), true, header());
+    expect(box('English')).toMatchObject({ checked: true, disabled: true });
+    expect(box('Persian · فارسی')).toMatchObject({ checked: true, disabled: false });
+    expect(box('Arabic · العربية')).toMatchObject({ checked: false, disabled: false });
+    expect(screen.queryByRole('checkbox', { name: /Korean/u })).toBeNull();
+    expect(screen.getByText(/Not published yet: .*Korean/u)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open Languages' }).getAttribute('href')).toBe(
+      '/settings/languages',
+    );
+  });
+
+  it('says that the picker stays hidden while only English is ticked', () => {
+    mount(defaults(), true, header());
+    fireEvent.click(box('Persian · فارسی'));
+    expect(
+      screen.getByText('Tick at least one more language. The picker stays hidden until then.'),
+    ).toBeTruthy();
+    cleanup();
+    mount(defaults(), true, header({ pickerLanguages: [], siteLanguages: ['en'] }));
+    expect(screen.getByText(/No other language is published yet/u)).toBeTruthy();
+  });
+
+  it('keeps the tick of a language that was turned off, and saves both fields', async () => {
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: lookBody({
+        version: 1,
+        languagePicker: true,
+        pickerLanguages: ['ar', 'ko'],
+        siteLanguages: ['en', 'ar'],
+      }),
+    });
+    mount(
+      defaults(),
+      true,
+      header({ languagePicker: false, pickerLanguages: ['ko'], siteLanguages: ['en', 'ar'] }),
+    );
+    expect(screen.getByText(/Ticked, but not published now: Korean/u)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Language picker' }));
+    fireEvent.click(box('Arabic · العربية'));
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls[0]![2]).toMatchObject({
+      languagePicker: true,
+      pickerLanguages: ['ko', 'ar'],
+    });
+  });
+
+  it('ticking and unticking the same language is no change', () => {
+    mount(defaults(), true, header({ pickerLanguages: ['ar', 'fa'] }));
+    fireEvent.click(box('Arabic · العربية'));
+    fireEvent.click(box('Arabic · العربية'));
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
+  it('says so when the published languages cannot be read, and still shows the saved ticks', () => {
+    mount(defaults(), true, header({ siteLanguages: null }));
+    expect(screen.getByText(/can't be read right now/u)).toBeTruthy();
+    expect(box('Persian · فارسی').checked).toBe(true);
+  });
+
+  it('is read-only without the permission to manage', () => {
+    mount(defaults(), false, header());
+    expect(screen.getByRole('switch', { name: 'Language picker' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(box('Persian · فارسی').disabled).toBe(true);
   });
 });

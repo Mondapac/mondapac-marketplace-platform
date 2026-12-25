@@ -131,6 +131,9 @@ const LOOK: LookAnswer = {
     fa: ['default', 'noto-sans-arabic', 'plex-arabic'],
     ar: ['default', 'vazirmatn', 'plex-arabic', 'cairo', 'noto-naskh'],
   },
+  languagePicker: true,
+  pickerLanguages: ['fa'],
+  siteLanguages: ['en', 'fa', 'ar'],
 };
 globalThis.fetch = (input: RequestInfo | URL) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

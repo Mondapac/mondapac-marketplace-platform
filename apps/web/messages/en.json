@@ -14,6 +14,8 @@
     "cart": "{count, plural, =0 {Cart, empty} one {Cart, # item, {total}} other {Cart, # items, {total}}}",
     "search": "Search",
     "search-placeholder": "Search products, stores",
+    "language": "Site language: {language}",
+    "language-changing": "Changing the language",
     "log-out": "Log out"
   },
   "mega-menu": {
@@ -1495,6 +1497,8 @@
       "palette-body": "Remembers the colours you chose in Personalization.",
       "text-size": "Text size",
       "text-size-body": "Remembers the text size you chose.",
+      "language": "Language",
+      "language-body": "Remembers the language you chose for the site.",
       "delivery": "Delivery location",
       "delivery-body": "Remembers the suburb and postcode you deliver to, not your exact address.",
       "consent": "Your cookie choice",

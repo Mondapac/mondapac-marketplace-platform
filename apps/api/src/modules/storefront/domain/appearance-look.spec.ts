@@ -7,6 +7,7 @@ import {
   failingRoles,
   isHexColour,
   normalisePaletteName,
+  offeredLanguages,
 } from './appearance-look';
 
 describe('appearance look domain', () => {
@@ -63,5 +64,21 @@ describe('appearance look domain', () => {
     expect(
       changedSections(DEFAULT_LOOK, { ...DEFAULT_LOOK, corners: 'round', buyerChoice: false }),
     ).toEqual(['colours', 'shape']);
+    expect(changedSections(DEFAULT_LOOK, { ...DEFAULT_LOOK, languagePicker: true })).toEqual([
+      'header',
+    ]);
+    expect(changedSections(DEFAULT_LOOK, { ...DEFAULT_LOOK, pickerLanguages: ['fa'] })).toEqual([
+      'header',
+    ]);
+  });
+
+  it('offers the default language and the ticked ones that are published, or no picker', () => {
+    const on = { languagePicker: true, pickerLanguages: ['ar', 'de', 'fa'] };
+    expect(offeredLanguages(on, ['en', 'fa', 'ar', 'zh'])).toEqual(['en', 'fa', 'ar']);
+    expect(offeredLanguages(on, ['ja', 'en', 'fa'])).toEqual(['ja', 'fa']);
+    expect(offeredLanguages({ ...on, languagePicker: false }, ['en', 'fa'])).toEqual([]);
+    expect(offeredLanguages(on, ['en'])).toEqual([]);
+    expect(offeredLanguages({ ...on, pickerLanguages: [] }, ['en', 'fa'])).toEqual([]);
+    expect(offeredLanguages(DEFAULT_LOOK, ['en', 'fa'])).toEqual([]);
   });
 });

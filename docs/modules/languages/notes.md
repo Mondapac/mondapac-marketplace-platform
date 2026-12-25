@@ -343,3 +343,10 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   (`SELECT DISTINCT language FROM languages.market_language_history`); if one was, wait until every
   event of `languages.outbox` is delivered. Check also that no plan and no slider holds more than ten
   languages: the old code refuses them.
+
+## A guest's language (translation plan 3.2)
+
+A guest can choose a language only in the store header's picker, which an admin switches on in Settings >
+Storefront > Appearance and fills from the published languages. Turning a language off here needs no step
+there: the picker and the guest's cookie follow the published list. See
+`docs/modules/storefront/appearance.md`, "Store header".

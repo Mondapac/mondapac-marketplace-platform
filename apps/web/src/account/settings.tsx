@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
@@ -28,6 +28,7 @@ import {
 import { AcField, PasswordField } from './fields.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { readOwnInvitation, readStoreName } from './follow-api.ts';
+import { languageTag } from '../i18n/locale.ts';
 import { languageLabel, siteLanguage } from '../i18n/supported-languages.ts';
 
 /**
@@ -117,8 +118,10 @@ function AppearanceCard({
 }
 
 /**
- * Language: the only place a buyer chooses one (no switcher in the header; guests and Google
- * sign-in read English). Shown only when the Market has published another language. The choice is
+ * Language: the choice kept on the account, always with every published language (the store
+ * header's picker, when an admin switched it on, saves the same value). A buyer whose account has no
+ * choice yet may have picked one in this browser before signing in: the select then starts at the
+ * page's language, and Save keeps it. Shown only when the Market has published another language. The choice is
  * saved with a button, never on change (changing a select is not a request to change context);
  * the page reloads in the language only after the save worked, and a refused save leaves the
  * saved language in the select. A kept language the Market turned off shows a one-time notice
@@ -135,14 +138,25 @@ function LanguageCard({
   const t = useTranslations('account.settings');
   const router = useRouter();
   const { source } = useAccount();
-  const kept = current !== null && languages.includes(current) ? current : 'en';
+  const page = languageTag(useLocale());
+  const picked = current === null && page !== 'en' && languages.includes(page);
+  const kept = picked ? page : current !== null && languages.includes(current) ? current : 'en';
   const withdrawn = current !== null && !languages.includes(current) ? current : null;
   const [notice, setNotice] = useState<'shown' | 'closing' | 'failed' | 'closed'>(
     withdrawn === null ? 'closed' : 'shown',
   );
   const [saved, setSaved] = useState(kept);
   const [value, setValue] = useState(kept);
+  /** The page's language is this browser's choice only: it can be saved as it stands. */
+  const [unsaved, setUnsaved] = useState(picked);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const same = value === saved && !unsaved;
+  // The language can also change in the store header while this page is open.
+  useEffect(() => {
+    setSaved(kept);
+    setValue(kept);
+    setUnsaved(picked);
+  }, [kept, picked]);
   const id = useId();
   return (
     <section className="ac-card" aria-labelledby="settings-language">
@@ -166,7 +180,7 @@ function LanguageCard({
           className="ac-f"
           onSubmit={(event) => {
             event.preventDefault();
-            if (value === saved || state === 'saving') return;
+            if (same || state === 'saving') return;
             if (!source.live) {
               setSaved(value);
               return setState('saved');
@@ -178,6 +192,7 @@ function LanguageCard({
                 return setState('failed');
               }
               setSaved(value);
+              setUnsaved(false);
               setState('saved');
               router.refresh();
             });
@@ -209,7 +224,7 @@ function LanguageCard({
             </p>
           ) : null}
           <div className="ac-acts ac-mid">
-            <button className="btn" type="submit" disabled={state === 'saving' || value === saved}>
+            <button className="btn" type="submit" disabled={state === 'saving' || same}>
               {t('language-save')}
             </button>
             <span className="ac-live" role="status">
