@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { BudgetLevel, LinkSpend } from '../../domain/budget';
+import type { ContentRef } from '../../domain/content';
 import type {
   CampaignGoal,
   CampaignKind,
@@ -93,6 +94,20 @@ export interface CampaignRepository {
       readonly by: Id<'Account'>;
     },
   ): Promise<boolean>;
+
+  /** The linked site content, earliest added first (that of one change by kind and id). */
+  contentOf(market: MarketContext, id: Id<'Campaign'>): Promise<readonly ContentRef[]>;
+  /** The same piece may belong to other campaigns too. */
+  changeContent(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+    change: {
+      readonly added: readonly ContentRef[];
+      readonly removed: readonly ContentRef[];
+      readonly at: Temporal.Instant;
+      readonly by: Id<'Account'>;
+    },
+  ): Promise<void>;
 
   /** Planned campaigns that started and end after `endsAfter`, by id, after the id `after`. */
   watched(

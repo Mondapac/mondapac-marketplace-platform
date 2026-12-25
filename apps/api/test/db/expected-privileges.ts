@@ -1860,6 +1860,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'zones',
       ],
     },
+    'marketing.campaign_contents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['spent_from_minor', 'spent_minor'],

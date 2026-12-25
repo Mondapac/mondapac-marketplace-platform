@@ -3252,6 +3252,18 @@
     }
   },
   {
+    "action": "marketing.campaign.content-changed",
+    "targetType": "marketing.campaign",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "contentIds": "listOf(id, max 50)"
+    },
+    "after": {
+      "contentIds": "listOf(id, max 50)"
+    }
+  },
+  {
     "action": "marketing.campaign.created",
     "targetType": "marketing.campaign",
     "targetId": "id",

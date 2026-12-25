@@ -2,18 +2,25 @@
 
 Speed mode (CLAUDE.md): no G1/G2 document. Source: section 6 and phase 4 of the owner's marketing
 plan (in the Project, outside the repo); the owner said «ساخت» on 24 Dec 2026. This note covers PR
-4.1. Display on the site (4.2), the campaign page (4.3), results (4.4) and messages (phase 5) come
+4.1 and the site content of a campaign (4.2, part 1). Showing that content by the campaign's dates
+(4.2, part 2), the links and partner codes (4.3), results (4.4) and messages (phase 5) come
 later.
 
 ## What a campaign is
 
 One name, one time, one goal and one budget over some of the platform's promotions. Linking a
 promotion does not start, stop, price or change it: promotions keep their own dates, budgets and
-rules; the one exception is the budget check below, which pauses them. Nothing here is shown to a buyer or a seller, so there is no Market switch yet; it comes with
-the first part that is (4.2).
+rules; the one exception is the budget check below, which pauses them. Nothing here is shown to a
+buyer or a seller, so there is no Market switch yet; it comes with the first part that is (4.2,
+part 2).
 
 - **Kind**: PLATFORM, CO_FUNDED (shared with sellers) or LOCAL (1 to 50 delivery zones). A seasonal
   campaign is one of these made from an occasion template. A seller's own campaign is not built.
+- **Delivery zones** are codes of the Market's service areas (ADR-0060), read in the same unit. One
+  the Market does not have, or that is archived, is refused at its field (`zones.<n>`, `not-found`)
+  on create, for a zone an edit adds, and for every zone when the campaign is planned. An edit may
+  keep a zone that was archived since, so a wrong zone never blocks another correction. A failed
+  read of the areas writes nothing.
 - **Goal**: NEW_BUYERS, REPEAT_ORDERS, BIGGER_BASKET, NEW_SELLERS, CATEGORY_SALES. It only says what
   the campaign is for; the results of PR 4.4 will measure it.
 - **State**: the row holds DRAFT or PLANNED. Scheduled, running and ended follow from the dates
@@ -31,6 +38,26 @@ the first part that is (4.2).
   campaign is shown and `offers.state` says why its offers are not.
 - **Not ready**: `domain/readiness.ts` says per offer why (waiting for approval, paused, ended, its
   dates do not cover the campaign, test mode, no seller joined). It never blocks planning.
+
+## Site content (PR 4.2, part 1)
+
+A campaign holds up to 50 landing pages, popups, slides and showcases (`campaign_contents`; a slide
+by its own id, with its slider beside it). Unlike a promotion, the same piece may be in several
+campaigns: a yearly page is used again.
+
+- **Linking changes nothing** about the content: its own editor keeps its words, dates, approval and
+  place. `PUT /:id/content` replaces the set, needs `marketing.campaign.manage`, names the version
+  seen and is audited with ids only (`marketing.campaign.content-changed`). An ended campaign keeps
+  its content as it was.
+- **Read as the caller** through `STOREFRONT_CAMPAIGN_FACADE`, outside marketing's unit. Each kind
+  needs its own storefront read key: without it (or in an outage) the rows of that kind say why and
+  the rest is shown. Adding a piece needs its key; taking one out does not.
+- **Not ready** (`domain/content.ts`) says per piece why: not published, waiting for approval,
+  paused, ended, archived, gone, its dates do not cover the campaign, no published page shows it (a
+  slider or showcase), or a popup of a LOCAL campaign that also shows outside the campaign's zones.
+  It never blocks planning.
+- **Only popups can be limited to delivery zones.** Pages, slides and showcases of a LOCAL campaign
+  show everywhere, and the campaign's page says so.
 
 ## The budget check
 
@@ -75,7 +102,7 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 
 `campaign-list` (super list; `/counts`, `/export`; saved filters under `admin.marketing.campaigns`),
 `campaigns` (POST; GET, PATCH, DELETE `?expectedVersion=`; `/form-options`, `/:id/schedule`,
-`/:id/unschedule`, `/:id/end`, `/:id/promotions`), `calendar?from&to` (at most 400 days and 200 campaigns) and
+`/:id/unschedule`, `/:id/end`, `/:id/promotions`, `/:id/content`), `calendar?from&to` (at most 400 days and 200 campaigns) and
 `occasions/:key/:year` (PUT). All are `no-store`; logs hold codes only.
 
 ## Admin panel (`apps/admin/src/marketing`)
@@ -85,7 +112,9 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
   End now and Delete show only in the states that allow them, and each sends the version seen.
 - **A campaign** (`/campaigns/:id`) shows its promotions with what is not ready and why, the budget,
   the goal and the time. Promotions are chosen in a dialog that searches the platform's own ones and
-  saves them as a set. The parts of 4.2, 4.3 and phase 5 go on this page.
+  saves them as a set. The site content is a card and a dialog of its own (`campaign-content-*`):
+  a kind the admin may not read is not offered and stays as it is. The parts of 4.3 and phase 5 go
+  on this page.
 - **The form** (`/campaigns/new`, `/campaigns/:id/edit`) always saves a new campaign as a draft.
   `?from=` copies the plan without its time and promotions. `?occasion=&year=` takes the confirmed
   days of the occasion and leaves the times empty while no admin confirmed them. Times are on the
@@ -98,5 +127,7 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 ## Later
 
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
-- FE-20261224-marketing-local-zones-exist: check that a local campaign's zones exist, before 4.2.
+- FE-20261224-marketing-slide-offer-state: a slide that follows an offer is judged without the offer.
+- PR 4.2, part 2 (owner, 24 Dec 2026): a linked popup, slide or showcase shows only while a planned
+  campaign that holds it runs, behind a Market switch that starts off.
 - The "running campaigns" line of the Analytics marketing cards comes with the cards themselves.

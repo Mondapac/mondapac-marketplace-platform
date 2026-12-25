@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-marketing-slide-offer-state",
+  "area": "admin",
+  "title": "Say in a campaign when the offer of a slide is not running",
+  "desc": "A slide that follows an offer is hidden while the offer is not running, but a campaign's page judges the slide by its slider, switch and dates alone and can call it ready. Ask the offer source of the sliders too and add a reason for it.",
+  "src": "Marketing PR 4.2 part 1; docs/modules/marketing/notes.md, docs/modules/storefront/storefront.md",
+  "date": "2026-12-24",
+  "trig": "When admins link slides that follow an offer to campaigns",
+  "prio": "پایین",
+  "status": "موکول"
+}
