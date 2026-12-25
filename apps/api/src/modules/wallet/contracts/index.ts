@@ -24,6 +24,8 @@ export {
   type ReturnCreditRequest,
   type ReturnCreditResult,
   type SettleHoldRequest,
+  type SettleOwnHoldRequest,
+  type SpendableCredit,
   type WalletBalance,
   type WalletBalanceView,
   type WalletFacade,

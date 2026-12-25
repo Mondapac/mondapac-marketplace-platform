@@ -161,6 +161,8 @@ export interface SellerOrder {
   readonly shippingTax: bigint | null;
   readonly shippingTaxInclusive: boolean | null;
   readonly total: bigint;
+  /** Its part of the order's store credit, frozen at placement; absent means none. */
+  readonly credit?: bigint;
   readonly fulfilment: Fulfilment;
   readonly carrier: string | null;
   readonly trackingRef: string | null;

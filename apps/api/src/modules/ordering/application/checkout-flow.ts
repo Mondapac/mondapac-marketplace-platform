@@ -58,6 +58,13 @@ import {
   unconfirmedCardIntents,
 } from '../domain/card-payment';
 import { NO_DISCOUNT } from '../domain/discounts';
+import { splitCredit } from '../domain/store-credit';
+import {
+  holdCheckoutCredit,
+  readCheckoutCredit,
+  releaseCheckoutCredit,
+  type CheckoutCredit,
+} from './checkout-credit-flow';
 import { alreadyOrdered, oldestLineAddedAt, type CartUnit } from '../domain/repeat-checkout';
 import {
   hasDiscounts,
@@ -103,8 +110,19 @@ export interface OrderingDependencies {
   readonly products: OrderProducts;
   /** The discounts of the order: quoted before the total, redeemed once the order is stored. */
   readonly promotions: PromotionsFacade;
-  /** The store credit of an order, taken or given back (marketing 3.1b); the system actor only. */
-  readonly wallet: Pick<WalletFacade, 'captureHold' | 'releaseHold' | 'returnCredit'>;
+  /**
+   * The store credit of an order (marketing 3.1b): held by the buyer's own checkout, taken or given
+   * back by the system actor alone.
+   */
+  readonly wallet: Pick<
+    WalletFacade,
+    | 'captureHold'
+    | 'releaseHold'
+    | 'returnCredit'
+    | 'ownSpendableCredit'
+    | 'holdOwnCredit'
+    | 'releaseOwnCredit'
+  >;
   readonly outbox: OutboxWriter;
   /** The audit of refunds (tax step 3). */
   readonly audit: AuditWriter;
@@ -190,6 +208,12 @@ export type StartCheckoutFailure =
    * moved): nothing was reserved or charged; the buyer confirms the new total.
    */
   | { readonly code: 'ordering.price-changed'; readonly total: ReturnType<typeof money> }
+  /**
+   * The store credit the buyer saw is not what this order can use now (it was spent, expired or the
+   * wallet was stopped), so the card would pay another amount: nothing was charged. `credit` is what
+   * could be used now; null when none can.
+   */
+  | { readonly code: 'ordering.credit-changed'; readonly credit: CheckoutCredit | null }
   /** The discount code the buyer typed gives this cart nothing (unknown, used up, not eligible). */
   | {
       readonly code: 'ordering.discount-code-not-applied';
@@ -403,6 +427,8 @@ export interface PricedCheckout {
   readonly allPickup: boolean;
   /** The sellers the buyer collects from (pickup): no delivery of theirs to make free. */
   readonly pickupSellers: ReadonlySet<Id<'Seller'>>;
+  /** What the buyer could pay with store credit; null when the step did not ask or none can be used. */
+  readonly credit: CheckoutCredit | null;
 }
 
 /** The answer of a step that only wanted the prices (the checkout summary): nothing goes on. */
@@ -435,6 +461,11 @@ export interface PaymentStep<T> {
    * Pay. Only a step that answers {@link PRICED_ONLY} may set it, so Pay can never run on it.
    */
   readonly goodsOnly?: boolean;
+  /**
+   * Store credit: `show` reads what the buyer could use; `spend` also pays with it. A step that spends
+   * must refuse in {@link precheck} a credit that is not exactly the one the buyer saw.
+   */
+  readonly credit?: 'show' | 'spend';
   /** After the order is stored and its stock is held. */
   charge(request: ChargeRequest): Promise<Result<Charged<T>, StartCheckoutFailure>>;
   /** The link could not be stored: stop whatever {@link charge} opened. Best effort. */
@@ -789,6 +820,16 @@ export async function placeOrder<T>(
   // An order the discounts make free has nothing to charge, and a card payment needs an amount:
   // it is refused before anything is reserved or redeemed (orders at no cost are not built).
   if (total <= 0n) return err({ code: 'ordering.check-unavailable' });
+  // What the buyer could pay with store credit. A summary without it is still right; a payment that
+  // asked for it stops.
+  const asked =
+    step.credit === undefined || goodsOnly
+      ? null
+      : await readCheckoutCredit(deps, context, money(total, plan.currency));
+  if (asked === 'unreadable' && step.credit === 'spend') {
+    return err({ code: 'ordering.check-unavailable' });
+  }
+  const credit = asked === 'unreadable' ? null : asked;
   // The payment step may refuse now (the total moved, the card is not accepted): nothing is
   // reserved yet, so a refusal here costs nothing.
   const postcode = typeof input?.postcode === 'string' ? input.postcode : '';
@@ -810,12 +851,19 @@ export async function placeOrder<T>(
             .filter((seller) => choiceOf(seller.sellerId).method === 'pickup')
             .map((seller) => seller.sellerId),
     ),
+    credit,
   });
   // The summary's step holds the prices itself; it never reads this answer.
   if (turnedDown === PRICED_ONLY) return err({ code: 'ordering.check-unavailable' });
   if (turnedDown !== null) return err(turnedDown);
   // Only a step that stopped at the prices may skip the address; a paying step never does.
   if (shipToSealed === null) return err({ code: 'ordering.check-unavailable' });
+
+  const spent = money(step.credit === 'spend' ? (credit?.usable.amount ?? 0n) : 0n, plan.currency);
+  const creditParts = splitCredit(
+    spent,
+    plan.sellers.map((seller) => sellerTotals.get(seller.sellerId)!),
+  );
 
   const orderId = deps.ids.next<'Order'>();
   const returnUrl = deps.policy.returnUrl(context.market, orderId);
@@ -904,6 +952,7 @@ export async function placeOrder<T>(
     cancelReason: null,
     paymentState: 'none',
     total: money(total, plan.currency),
+    ...(spent.amount === 0n ? {} : { credit: spent.amount }),
     reservationId: reservation.reservationId,
     stripeIdempotencyKey: `checkout-${orderId}`,
     stripePaymentIntentId: null,
@@ -928,6 +977,7 @@ export async function placeOrder<T>(
       shippingTax: shippingTax.get(seller.sellerId)!.tax,
       shippingTaxInclusive: shippingInclusive.get(seller.sellerId)!,
       total: sellerTotals.get(seller.sellerId)!,
+      ...(creditParts[index] === 0n ? {} : { credit: creditParts[index]! }),
       fulfilment: 'to-ship' as const,
       carrier: null,
       trackingRef: null,
@@ -1060,9 +1110,28 @@ export async function placeOrder<T>(
     }
   }
 
+  // The credit is held last before the card: from here only the card can still say no.
+  if (spent.amount > 0n) {
+    const hold = await holdCheckoutCredit(deps, context, order);
+    if (hold !== 'held') {
+      await abandon(deps, context, order, 'payment-failed');
+      await deps.inventory.releaseOwnReservation(context, {
+        reservationId: reservation.reservationId,
+      });
+      if (hold === 'unknown') return err({ code: 'ordering.payment-unavailable' });
+      const again = await readCheckoutCredit(deps, context, order.total);
+      return err({
+        code: 'ordering.credit-changed',
+        credit: again === 'unreadable' ? null : again,
+      });
+    }
+  }
+
   const charged = await step.charge({ order, returnUrl, payBy });
   if (!charged.ok) {
-    await abandon(deps, context, order, 'provider-failed');
+    if (await abandon(deps, context, order, 'provider-failed')) {
+      await releaseCheckoutCredit(deps, context, order);
+    }
     await deps.inventory.releaseOwnReservation(context, {
       reservationId: reservation.reservationId,
     });
@@ -1103,6 +1172,7 @@ export async function placeOrder<T>(
   if (!linked.ok && alreadyCancelled) return linked;
   if (!linked.ok) {
     await step.undo(charged.value);
+    // The card was stopped as best effort only: the cancelled order's event releases its credit.
     await abandon(deps, context, order, 'provider-failed');
     await deps.inventory.releaseOwnReservation(context, {
       reservationId: reservation.reservationId,
@@ -1175,7 +1245,6 @@ async function paidRepeatOf(
   }
 }
 
-/** Cancels the stored order after a failure that follows its insert. */
 /**
  * What became of the code the buyer typed. A refusal carries one of promotions' closed reasons, or
  * `too-many-attempts` when the customer or their address tried too many wrong codes: nothing about
@@ -1257,18 +1326,19 @@ async function priceWithCode(
   });
 }
 
+/** Cancels the stored order after a failure that follows its insert; false when it was settled. */
 async function abandon(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
-  reason: 'provider-failed' | 'discount-changed' | 'superseded',
-): Promise<void> {
-  await deps.unitOfWork.run<true, never>(context.market, async () => {
+  reason: 'provider-failed' | 'payment-failed' | 'discount-changed' | 'superseded',
+): Promise<boolean> {
+  const done = await deps.unitOfWork.run<boolean, never>(context.market, async () => {
     const fresh = await deps.orders.findById(context.market, order.id);
     const cancelled = fresh === null ? null : cancelOrder(fresh, reason, 'none', deps.clock.now());
-    if (cancelled !== null) await saveCancelled(deps, context, cancelled);
-    return ok(true as const);
+    return ok(cancelled !== null && (await saveCancelled(deps, context, cancelled)));
   });
+  return done.ok && done.value;
 }
 
 /**

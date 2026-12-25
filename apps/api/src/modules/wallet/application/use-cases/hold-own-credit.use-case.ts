@@ -1,16 +1,12 @@
 import { err } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
-import {
-  isActingAs,
-  UseCase,
-  type AccessDeclaration,
-  type UseCaseGate,
-} from '../../../../platform/authz';
+import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type {
   HoldOwnCreditRequest,
   HoldResult,
   WalletFailure,
 } from '../../contracts/wallet.facade';
+import { spendingCustomer } from '../customer-spender';
 import type { WalletDependencies } from '../wallet-dependencies';
 import { placeHold } from '../wallet-flow';
 
@@ -34,16 +30,14 @@ export class HoldOwnCredit extends UseCase<HoldOwnCreditRequest, HoldResult, Wal
   }
 
   protected async handle(context: CallContext, input: HoldOwnCreditRequest) {
-    const actor = context.actor;
-    if (actor.kind !== 'authenticated' || actor.population !== 'customer' || isActingAs(actor)) {
-      return err({ code: 'access.denied' } as const);
-    }
+    const customer = spendingCustomer(context);
+    if (customer === null) return err({ code: 'access.denied' } as const);
     return placeHold(this.deps, context, {
       orderId: input?.orderId,
       amount: input?.amount,
       expiresAt: input?.expiresAt,
       idempotencyKey: input?.idempotencyKey,
-      customerAccountId: actor.accountId,
+      customerAccountId: customer,
     });
   }
 }

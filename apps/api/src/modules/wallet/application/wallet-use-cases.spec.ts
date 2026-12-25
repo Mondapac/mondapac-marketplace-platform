@@ -34,6 +34,8 @@ import { AdminCustomerCreditsOf } from './use-cases/admin-customer-credits-of.us
 import { AdminCustomersWithCreditOf } from './use-cases/admin-customers-with-credit-of.use-case';
 import { BalanceOf } from './use-cases/balance-of.use-case';
 import { HoldOwnCredit } from './use-cases/hold-own-credit.use-case';
+import { OwnSpendableCredit } from './use-cases/own-spendable-credit.use-case';
+import { ReleaseOwnCredit } from './use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './use-cases/own-balance-of.use-case';
 import { CaptureHold } from './use-cases/capture-hold.use-case';
 import { ExpireWalletCredit } from './use-cases/expire-wallet-credit.use-case';
@@ -1629,6 +1631,42 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
         ...extra,
       });
 
+    const releaseOwn = (context: CallContext, orderId = ORDER_1) =>
+      new ReleaseOwnCredit(gate, deps).execute(context, {
+        orderId,
+        idempotencyKey: `ordering:${orderId}:credit-release`,
+      });
+    const spendable = (context = customerCtx()) =>
+      new OwnSpendableCredit(gate, deps).execute(context, {});
+
+    it('gives the held credit back, and the system may repeat it with the same key', async () => {
+      await open();
+      expect((await grant(500n)).ok).toBe(true);
+      expect((await holdOwn(customerCtx())).ok).toBe(true);
+      expect(await releaseOwn(customerCtx(OTHER_CUSTOMER))).toMatchObject({
+        error: { code: 'wallet.not-found' },
+      });
+      expect(await releaseOwn(customerCtx())).toMatchObject({ ok: true });
+      expect(await settle('release', ORDER_1, `ordering:${ORDER_1}:credit-release`)).toMatchObject({
+        ok: true,
+        value: { status: 'released' },
+      });
+      expect(await balance()).toMatchObject({ available: amount(500n), held: amount(0n) });
+    });
+
+    it('answers what a hold could take: never expired credit, and nothing in a stopped wallet', async () => {
+      await open();
+      expect(await spendable()).toEqual(ok({ spendable: amount(0n), held: amount(0n) }));
+      expect((await grant(500n)).ok).toBe(true);
+      expect((await grant(200n, 'refund')).ok).toBe(true);
+      expect((await holdOwn(customerCtx(), { amount: amount(100n) })).ok).toBe(true);
+      expect(await spendable()).toEqual(ok({ spendable: amount(600n), held: amount(100n) }));
+      clock.advance(Temporal.Duration.from({ hours: 24 * 800 }));
+      expect(await spendable()).toMatchObject({ ok: true, value: { spendable: amount(200n) } });
+      await open('paused');
+      expect(await spendable()).toEqual(ok(null));
+    });
+
     it('holds the session account credit, once per order', async () => {
       await open();
       expect((await grant(500n)).ok).toBe(true);
@@ -1648,15 +1686,13 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       );
     });
 
-    it('refuses the system, an admin and an admin acting as the customer', async () => {
+    it('refuses the system and an admin', async () => {
       await open();
       expect((await grant(500n)).ok).toBe(true);
-      const actingAs = {
-        ...customerCtx(),
-        actor: { ...customerCtx().actor, actingAs: { adminAccountId: ADMIN } },
-      } as unknown as CallContext;
-      for (const context of [system, adminCtx(), actingAs]) {
+      for (const context of [system, adminCtx()]) {
         expect(await holdOwn(context)).toMatchObject({ error: { code: 'access.denied' } });
+        expect(await releaseOwn(context)).toMatchObject({ error: { code: 'access.denied' } });
+        expect(await spendable(context)).toMatchObject({ error: { code: 'access.denied' } });
       }
       expect(await balance()).toMatchObject({ available: amount(500n), held: amount(0n) });
     });
@@ -1685,6 +1721,8 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       new AdminCustomersWithCreditOf(gate, deps),
       new ReturnCredit(gate, deps),
       new HoldOwnCredit(gate, deps),
+      new ReleaseOwnCredit(gate, deps),
+      new OwnSpendableCredit(gate, deps),
     );
     const granted = await facade.grantCredit(system, {
       customerAccountId: CUSTOMER,

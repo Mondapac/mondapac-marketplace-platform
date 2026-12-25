@@ -1,0 +1,316 @@
+import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
+import { Client } from 'pg';
+import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
+import { CheckoutSummaryOf } from '../../src/modules/ordering/application/use-cases/checkout-summary.use-case';
+import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
+import { PayByCard } from '../../src/modules/ordering/application/use-cases/pay-by-card.use-case';
+import { SettleCancelledCredit } from '../../src/modules/ordering/application/use-cases/settle-cancelled-credit.use-case';
+import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
+import type { WalletDependencies } from '../../src/modules/wallet/application/wallet-dependencies';
+import { BalanceOf } from '../../src/modules/wallet/application/use-cases/balance-of.use-case';
+import { CaptureHold } from '../../src/modules/wallet/application/use-cases/capture-hold.use-case';
+import { GrantCredit } from '../../src/modules/wallet/application/use-cases/grant-credit.use-case';
+import { HoldOwnCredit } from '../../src/modules/wallet/application/use-cases/hold-own-credit.use-case';
+import { OwnSpendableCredit } from '../../src/modules/wallet/application/use-cases/own-spendable-credit.use-case';
+import { ReleaseHold } from '../../src/modules/wallet/application/use-cases/release-hold.use-case';
+import { ReleaseOwnCredit } from '../../src/modules/wallet/application/use-cases/release-own-credit.use-case';
+import { SetWalletStatus } from '../../src/modules/wallet/application/use-cases/set-wallet-status.use-case';
+import { ReturnCredit } from '../../src/modules/wallet/application/use-cases/return-credit.use-case';
+import { WALLET_AUDIT_ACTIONS } from '../../src/modules/wallet/domain/audit';
+import { WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
+import { ConfigWalletPolicy } from '../../src/modules/wallet/infrastructure/config-wallet-policy';
+import { PrismaMarketSettingRepository } from '../../src/modules/wallet/infrastructure/prisma-market-setting.repository';
+import { PrismaWalletRepository } from '../../src/modules/wallet/infrastructure/prisma-wallet.repository';
+import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import {
+  AllowAllDeliveryMethods,
+  FakeAttemptLimits,
+  FakeCart,
+  FakeCommission,
+  FakeCustomers,
+  FakeGateway,
+  FakeInventory,
+  FakeLabels,
+  FakePickupVault,
+  FakeSellerZones,
+  FakeShipping,
+  FakeShipToCipher,
+  FakeStoreSchedules,
+  FakeTax,
+  FakeTaxCategories,
+  MemoryPickupCodes,
+  NO_AUDIT,
+  NO_REFUNDS,
+  TEST_DELIVERY_ADDRESS,
+  testReference,
+} from '../support/ordering-fakes';
+import { testOrderingPolicy } from '../support/ordering-policy';
+import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
+import { RecordingModuleOutbox } from '../support/recording-module-outbox';
+import { RecordingReview } from '../support/system-request-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
+import { dbChangeTrail } from './change-trail-support';
+import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { checkoutCreditTestDatabaseUrl } from './test-database';
+
+// Marketing 3.1b part 3: a checkout paid partly with store credit, from the buyer's session to the
+// paid or cancelled order, on the real order store and the real wallet. The hold crosses two modules,
+// so only their real rules show that the buyer's credit is never lost, spent twice or left held.
+// The cart, the stock, the card and the other modules around the price are fakes.
+
+const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+
+describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const currency = markets.get(market.marketId).defaultCurrency;
+  const amount = (minor: bigint) => money(minor, currency);
+  const sent = (minor: bigint) => ({ amount: minor.toString(), currency });
+  const clock = new FixedClock(T0);
+  const ids = new UuidV7IdGenerator(clock);
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const system = testCallContext(market, 'system', 'checkout-credit-system');
+  const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population,
+        accountId,
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'checkout-credit-0001',
+    );
+
+  let db: Persistence;
+  let sql: Client;
+  let wallet: WalletDependencies;
+  let orders: PrismaOrderRepository;
+
+  beforeAll(async () => {
+    db = createPersistence({ databaseUrl: checkoutCreditTestDatabaseUrl() });
+    sql = new Client({ connectionString: checkoutCreditTestDatabaseUrl() });
+    await sql.connect();
+    orders = new PrismaOrderRepository(db.service);
+    const catalogue = new AuditActionCatalogue();
+    catalogue.register('wallet', WALLET_AUDIT_ACTIONS);
+    catalogue.seal();
+    wallet = {
+      unitOfWork: db.unitOfWork,
+      wallet: new PrismaWalletRepository(db.service, ids),
+      outbox: new RecordingModuleOutbox(WALLET_EVENTS),
+      settings: new PrismaMarketSettingRepository(db.service),
+      policy: new ConfigWalletPolicy(markets),
+      review: new RecordingReview(),
+      audit: { record: () => Promise.resolve() },
+      ids,
+      clock,
+      stepUp: {
+        consume: (context) =>
+          Promise.resolve(
+            ok({
+              sessionId: (context.actor as { sessionId: Id<'Session'> }).sessionId,
+              verifiedAt: clock.now(),
+            }),
+          ),
+      },
+      trail: dbChangeTrail('wallet', catalogue, db.unitOfWork),
+    };
+    const on = await new SetWalletStatus(gate, wallet).execute(as('admin', ids.next<'Account'>()), {
+      status: 'active',
+      reasonCode: undefined,
+      expectedVersion: 0,
+    });
+    expect(on.ok).toBe(true);
+  });
+  afterAll(async () => {
+    await db.close();
+    await sql.end();
+  });
+
+  /** A buyer with this much credit and a cart of two sellers for 40.00 (or 4,000 yen). */
+  const TOTAL = 4000n;
+  const buyerWith = async (credit: bigint) => {
+    const accountId = ids.next<'Account'>();
+    const granted = await new GrantCredit(gate, wallet).execute(system, {
+      customerAccountId: accountId,
+      source: 'promo',
+      amount: amount(credit),
+      reasonCode: 'welcome',
+      idempotencyKey: `grant-${accountId}`,
+    });
+    if (!granted.ok) throw new Error(granted.error.code);
+    const sellers = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const addressId = ids.next<'CustomerAddress'>();
+    const cart = new FakeCart();
+    cart.lines = sellers.map((sellerId, index) => ({
+      offerId: ids.next<'Offer'>(),
+      variantId: ids.next<'Variant'>(),
+      quantity: 1,
+      state: 'buyable' as const,
+      sellerId,
+      unitPrice: amount(index === 0 ? 3000n : 1000n),
+      taxInclusive: true,
+      addedAt: T0.subtract({ hours: 1 }),
+    }));
+    const customers = new FakeCustomers();
+    customers.addresses.set(addressId, { accountId, address: TEST_DELIVERY_ADDRESS });
+    const shipping = new FakeShipping();
+    const sellerZones = new FakeSellerZones();
+    for (const sellerId of sellers) {
+      shipping.quotedTotals.set(sellerId, amount(0n));
+      sellerZones.zones.set(sellerId, 'UTC');
+    }
+    const policy = testOrderingPolicy(markets);
+    // No Market may switch it on yet (its config is refused at start-up).
+    policy.storeCredit = () => ({ minimumCardMinor: 50n });
+    const gateway = new FakeGateway();
+    gateway.intentPrefix = `pi_${accountId.replaceAll('-', '')}_`;
+    // A ciphertext the order store accepts.
+    const shipTo = new FakeShipToCipher();
+    shipTo.seal = () => Promise.resolve(ok(`v1.ship-to-of-${accountId}`));
+    const deps: OrderingDependencies = {
+      unitOfWork: db.unitOfWork,
+      orders,
+      refunds: NO_REFUNDS,
+      audit: NO_AUDIT,
+      gateway,
+      wallet: {
+        ownSpendableCredit: (c) => new OwnSpendableCredit(gate, wallet).execute(c, {}),
+        holdOwnCredit: (c, r) => new HoldOwnCredit(gate, wallet).execute(c, r),
+        releaseOwnCredit: (c, r) => new ReleaseOwnCredit(gate, wallet).execute(c, r),
+        captureHold: (c, r) => new CaptureHold(gate, wallet).execute(c, r),
+        releaseHold: (c, r) => new ReleaseHold(gate, wallet).execute(c, r),
+        returnCredit: (c, r) => new ReturnCredit(gate, wallet).execute(c, r),
+      },
+      policy,
+      cart,
+      customers,
+      shipTo,
+      inventory: new FakeInventory(),
+      shipping,
+      commission: new FakeCommission(),
+      tax: new FakeTax(),
+      taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      products: new FakeOrderProducts(),
+      promotions: new FakePromotions(),
+      outbox: { append: () => Promise.resolve() },
+      ids,
+      clock,
+      labels: new FakeLabels(),
+      deliveryMethods: new AllowAllDeliveryMethods(),
+      pickupCodes: new MemoryPickupCodes(),
+      pickupVault: new FakePickupVault(),
+      sellerZones,
+      storeSchedules: new FakeStoreSchedules(),
+      references: { next: testReference },
+      attempts: new FakeAttemptLimits(),
+    };
+    const context = as('customer', accountId);
+    return {
+      gateway,
+      summary: async () => {
+        const read = await new CheckoutSummaryOf(gate, deps).execute(context, { addressId });
+        if (!read.ok) throw new Error(read.error.code);
+        return read.value;
+      },
+      pay: (expected: bigint) =>
+        new PayByCard(gate, deps).execute(context, {
+          confirmationToken: 'ctoken_test_1',
+          addressId,
+          expectedTotal: sent(TOTAL),
+          useCredit: true,
+          expectedCredit: sent(expected),
+        }),
+      confirm: (orderId: string, cardAmount: bigint) =>
+        new ConfirmPayment(gate, deps).execute(system, {
+          orderId,
+          paymentIntentId: `${gateway.intentPrefix}1`,
+          amount: amount(cardAmount),
+          card: { methodType: 'card', brand: 'visa' },
+          captured: false,
+          attempt: 1,
+        }),
+      settleCancelled: (orderId: Id<'Order'>) =>
+        new SettleCancelledCredit(gate, deps).execute(system, { orderId }),
+      balance: async () => {
+        const read = await new BalanceOf(gate, wallet).execute(system, {
+          customerAccountId: accountId,
+        });
+        if (!read.ok) throw new Error(read.error.code);
+        return [read.value.available.amount, read.value.held.amount];
+      },
+      /** The buyer's orders as stored: status, credit, and the credit of each seller order. */
+      stored: async () =>
+        (
+          await sql.query<{ id: Id<'Order'>; status: string; credit: string; parts: string[] }>(
+            `SELECT o.id, o.status, o.credit_amount::text AS credit,
+                    array_agg(s.credit_amount::text ORDER BY s.total_amount DESC) AS parts
+               FROM ordering.orders o JOIN ordering.seller_orders s ON s.order_id = o.id
+              WHERE o.account_id = $1 GROUP BY o.id ORDER BY o.id`,
+            [accountId],
+          )
+        ).rows,
+    };
+  };
+
+  it('holds the credit, takes it when the card holds its part, and pays the order', async () => {
+    const buyer = await buyerWith(1001n);
+    expect((await buyer.summary()).credit).toEqual({
+      available: amount(1001n),
+      usable: amount(1001n),
+      held: amount(0n),
+    });
+    const paid = await buyer.pay(1001n);
+    if (!paid.ok) throw new Error(JSON.stringify(paid.error));
+    expect(buyer.gateway.cardPayments[0]!.amount).toBe(TOTAL - 1001n);
+    expect(await buyer.stored()).toEqual([
+      { id: paid.value.orderId, status: 'pending-payment', credit: '1001', parts: ['751', '250'] },
+    ]);
+    expect(await buyer.balance()).toEqual([0n, 1001n]);
+
+    expect(await buyer.confirm(paid.value.orderId, TOTAL - 1001n)).toEqual(ok('confirmed'));
+    expect(await buyer.balance()).toEqual([0n, 0n]);
+    expect((await buyer.stored())[0]!.status).toBe('confirmed');
+  });
+
+  it('gives the credit back at once when the card is declined, once, and it can be used again', async () => {
+    const buyer = await buyerWith(800n);
+    buyer.gateway.cardFails = { code: 'payment.card-declined', paymentIntentId: null };
+    expect(await buyer.pay(800n)).toEqual(err({ code: 'ordering.card-declined' }));
+    expect(await buyer.balance()).toEqual([800n, 0n]);
+    // The cancelled order's own event comes a moment later.
+    const [declined] = await buyer.stored();
+    expect(declined!.status).toBe('cancelled');
+    expect(await buyer.settleCancelled(declined!.id)).toEqual(ok('released'));
+    expect(await buyer.balance()).toEqual([800n, 0n]);
+
+    buyer.gateway.cardFails = null;
+    expect((await buyer.pay(800n)).ok).toBe(true);
+    expect(await buyer.balance()).toEqual([0n, 800n]);
+  });
+
+  it('never spends the same credit in two checkouts at once', async () => {
+    const buyer = await buyerWith(900n);
+    const answers = await Promise.all([buyer.pay(900n), buyer.pay(900n)]);
+    const paid = answers.filter((answer) => answer.ok).length;
+    expect(paid).toBeLessThanOrEqual(1);
+    const rows = await buyer.stored();
+    for (const row of rows.filter(({ status }) => status === 'cancelled')) {
+      expect((await buyer.settleCancelled(row.id)).ok).toBe(true);
+    }
+    // What is held is exactly what the orders still waiting for their card hold.
+    expect(await buyer.balance()).toEqual(paid === 1 ? [0n, 900n] : [900n, 0n]);
+    expect(rows.filter(({ status }) => status === 'pending-payment')).toHaveLength(paid);
+  });
+});

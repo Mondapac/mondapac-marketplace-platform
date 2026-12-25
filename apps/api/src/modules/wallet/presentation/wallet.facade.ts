@@ -8,8 +8,10 @@ import type { CaptureHold } from '../application/use-cases/capture-hold.use-case
 import type { GrantCredit } from '../application/use-cases/grant-credit.use-case';
 import type { HoldOwnCredit } from '../application/use-cases/hold-own-credit.use-case';
 import type { OwnBalanceOf } from '../application/use-cases/own-balance-of.use-case';
+import type { OwnSpendableCredit } from '../application/use-cases/own-spendable-credit.use-case';
 import type { PlaceHold } from '../application/use-cases/place-hold.use-case';
 import type { ReleaseHold } from '../application/use-cases/release-hold.use-case';
+import type { ReleaseOwnCredit } from '../application/use-cases/release-own-credit.use-case';
 import type { ReturnCredit } from '../application/use-cases/return-credit.use-case';
 import type {
   ClawBackCreditRequest,
@@ -18,6 +20,7 @@ import type {
   PlaceHoldRequest,
   ReturnCreditRequest,
   SettleHoldRequest,
+  SettleOwnHoldRequest,
   WalletFacade,
 } from '../contracts';
 
@@ -36,6 +39,8 @@ export class WalletFacadeImplementation implements WalletFacade {
     private readonly withCredit: AdminCustomersWithCreditOf,
     private readonly giveBack: ReturnCredit,
     private readonly holdOwn: HoldOwnCredit,
+    private readonly releaseOwn: ReleaseOwnCredit,
+    private readonly ownSpendable: OwnSpendableCredit,
   ) {}
 
   clawBackCredit(context: CallContext, request: ClawBackCreditRequest) {
@@ -52,6 +57,14 @@ export class WalletFacadeImplementation implements WalletFacade {
 
   holdOwnCredit(context: CallContext, request: HoldOwnCreditRequest) {
     return this.holdOwn.execute(context, request);
+  }
+
+  releaseOwnCredit(context: CallContext, request: SettleOwnHoldRequest) {
+    return this.releaseOwn.execute(context, request);
+  }
+
+  ownSpendableCredit(context: CallContext) {
+    return this.ownSpendable.execute(context, {});
   }
 
   captureHold(context: CallContext, request: SettleHoldRequest) {

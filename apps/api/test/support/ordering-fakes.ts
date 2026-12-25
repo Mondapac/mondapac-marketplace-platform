@@ -37,6 +37,9 @@ import type {
   HoldResult,
   ReturnCreditRequest,
   SettleHoldRequest,
+  SettleOwnHoldRequest,
+  SpendableCredit,
+  HoldOwnCreditRequest,
   WalletFacade,
   WalletFailure,
 } from '../../src/modules/wallet';
@@ -281,8 +284,67 @@ class EmptyRefunds implements RefundRepository {
  */
 export class FakeOrderWallet implements Pick<
   WalletFacade,
-  'captureHold' | 'releaseHold' | 'returnCredit'
+  | 'captureHold'
+  | 'releaseHold'
+  | 'returnCredit'
+  | 'ownSpendableCredit'
+  | 'holdOwnCredit'
+  | 'releaseOwnCredit'
 > {
+  /** What the buyer may spend (null: no hold is possible); holds and releases move it. */
+  spendable: Money | null = null;
+  /** Runs before the next hold answers (another tab spending the credit meanwhile). */
+  beforeHold: (() => void) | null = null;
+  readonly heldRequests: HoldOwnCreditRequest[] = [];
+
+  ownSpendableCredit(): Promise<Result<SpendableCredit | null, WalletFailure>> {
+    if (this.down) return Promise.reject(new Error('connection lost'));
+    if (this.spendable === null) return Promise.resolve(ok(null));
+    const { currency } = this.spendable;
+    const held = [...this.holds.values()]
+      .filter((hold) => hold.status === 'held')
+      .reduce((sum, hold) => sum + hold.amount.amount, 0n);
+    return Promise.resolve(ok({ spendable: this.spendable, held: { amount: held, currency } }));
+  }
+
+  holdOwnCredit(
+    _context: CallContext,
+    request: HoldOwnCreditRequest,
+  ): Promise<Result<HoldResult, WalletFailure>> {
+    this.heldRequests.push(request);
+    this.beforeHold?.();
+    if (this.down) return Promise.reject(new Error('connection lost'));
+    if (this.refuses !== null) return Promise.resolve(err(this.refuses));
+    if (this.spendable === null || this.spendable.amount < request.amount.amount) {
+      return Promise.resolve(err({ code: 'wallet.insufficient-funds' }));
+    }
+    this.spendable = {
+      ...this.spendable,
+      amount: this.spendable.amount - request.amount.amount,
+    };
+    this.holds.set(request.orderId, { amount: request.amount, status: 'held' });
+    return Promise.resolve(
+      ok({
+        holdId: '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f70a' as Id<'WalletHold'>,
+        journalId: '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f70b' as Id<'WalletJournal'>,
+        amount: request.amount,
+        status: 'held',
+      }),
+    );
+  }
+
+  async releaseOwnCredit(context: CallContext, request: SettleOwnHoldRequest) {
+    const before = this.holds.get(request.orderId);
+    const done = await this.settle(context, request, 'released');
+    if (done.ok && before?.status === 'held' && this.spendable !== null) {
+      this.spendable = {
+        ...this.spendable,
+        amount: this.spendable.amount + before.amount.amount,
+      };
+    }
+    return done;
+  }
+
   readonly returns: { readonly actor: string; readonly request: ReturnCreditRequest }[] = [];
   refuses: WalletFailure | null = null;
   down = false;
@@ -293,7 +355,7 @@ export class FakeOrderWallet implements Pick<
 
   private settle(
     context: CallContext,
-    request: SettleHoldRequest,
+    request: SettleOwnHoldRequest,
     step: 'captured' | 'released',
   ): Promise<Result<HoldResult, WalletFailure>> {
     this.steps.push(`${context.actor.kind}:${request.idempotencyKey}`);

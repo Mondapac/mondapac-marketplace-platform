@@ -71,6 +71,7 @@ import {
   FakeCart,
   FakeCustomers,
   FakeGateway,
+  FakeOrderWallet,
   FakeInventory,
   FakeCommission,
   FakeTax,
@@ -100,6 +101,7 @@ import {
   RecordingOrderingOutbox,
 } from './support/ordering-promotions-fakes';
 import { PROMOTIONS_FACADE } from '../src/modules/promotions';
+import { WALLET_FACADE } from '../src/modules/wallet';
 import { ORDER_PRODUCTS } from '../src/modules/ordering/application/ports/order-products';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { encodeCursor } from '../src/modules/ordering/application/read-flow';
@@ -169,6 +171,7 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.counter-screen-off': 409,
     'ordering.delivery-quote-changed': 409,
     'ordering.price-changed': 409,
+    'ordering.credit-changed': 409,
     'ordering.discount-code-not-applied': 422,
     'ordering.card-not-accepted': 422,
     'ordering.carrier-unavailable': 503,
@@ -241,6 +244,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   let cart: FakeCart;
   let shipping: FakeShipping;
   let promotions: FakePromotions;
+  let wallet: FakeOrderWallet;
   let pickupCodes: MemoryPickupCodes;
   let notes: MemoryAdminNotes;
   let pickupVault: FakePickupVault;
@@ -287,6 +291,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     cart = new FakeCart();
     shipping = new FakeShipping();
     promotions = new FakePromotions();
+    wallet = new FakeOrderWallet();
     pickupCodes = new MemoryPickupCodes();
     notes = new MemoryAdminNotes();
     pickupVault = new FakePickupVault();
@@ -417,6 +422,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => ports.commission))
           .overrideProvider(PROMOTIONS_FACADE)
           .useValue(current(() => promotions))
+          .overrideProvider(WALLET_FACADE)
+          .useValue(current(() => wallet))
           .overrideProvider(ORDER_PRODUCTS)
           .useValue(current(() => ports.orderProducts))
           // No stored Order acceptance settings: the defaults (checkout reads them).
@@ -1087,6 +1094,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         code: { status: 'applied', reason: null, remaining: null, retryAfterSeconds: null },
         discounts: [{ kind: 'code', sellerId: null, amount: itemDiscount }],
         discountCodes: true,
+        credit: null,
       });
       expect(JSON.stringify(applied.body)).not.toMatch(/promotion-1|platformShare|sellerShare/);
 
@@ -1285,6 +1293,63 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         details: { total: { amount: '3500', currency } },
       });
       expect(gateway.cardPayments).toEqual([]);
+      expect(orders.rows.size).toBe(0);
+    });
+
+    it('pays partly with store credit: the summary, the payment and the refusals', async () => {
+      const on = jest
+        .spyOn(ConfigOrderingPolicy.prototype, 'storeCredit')
+        .mockReturnValue({ minimumCardMinor: 50n });
+      try {
+        const money = (minor: number) => ({ amount: String(minor), currency });
+        wallet.spendable = { amount: 1200n, currency };
+        const asked = await http()
+          .post('/orders/summary')
+          .set({ 'x-market-id': code, ...customer() })
+          .send({ addressId: ADDRESS });
+        expect(asked.body).toMatchObject({
+          total: money(3500),
+          credit: {
+            available: money(1200),
+            usable: money(1200),
+            cardAmount: money(2300),
+            held: money(0),
+          },
+        });
+
+        const wrong = await pay(customer(), { useCredit: true, expectedCredit: money(1000) });
+        expect(wrong.status).toBe(409);
+        expect(wrong.body).toEqual({
+          statusCode: 409,
+          code: 'ordering.credit-changed',
+          details: {
+            credit: { available: money(1200), usable: money(1200), held: money(0) },
+          },
+        });
+        const missing = await pay(customer(), { useCredit: true });
+        expect(missing.status).toBe(400);
+        expect(orders.rows.size).toBe(0);
+
+        const paid = await pay(customer(), { useCredit: true, expectedCredit: money(1200) });
+        expect(paid.status).toBe(200);
+        expect(paid.body).toMatchObject({ total: money(3500) });
+        expect(gateway.cardPayments).toEqual([expect.objectContaining({ amount: 2300n })]);
+      } finally {
+        on.mockRestore();
+      }
+    });
+
+    it('answers 409 without any credit while the Market has not switched it on', async () => {
+      wallet.spendable = { amount: 1200n, currency };
+      const res = await pay(customer(), {
+        useCredit: true,
+        expectedCredit: { amount: '1200', currency },
+      });
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({
+        code: 'ordering.credit-changed',
+        details: { credit: null },
+      });
       expect(orders.rows.size).toBe(0);
     });
 

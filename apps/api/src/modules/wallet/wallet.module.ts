@@ -46,6 +46,8 @@ import { ExpireWalletCredit } from './application/use-cases/expire-wallet-credit
 import { ClawBackCredit } from './application/use-cases/claw-back-credit.use-case';
 import { GrantCredit } from './application/use-cases/grant-credit.use-case';
 import { HoldOwnCredit } from './application/use-cases/hold-own-credit.use-case';
+import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
+import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
@@ -194,6 +196,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       ClawBackCredit,
       PlaceHold,
       HoldOwnCredit,
+      ReleaseOwnCredit,
+      OwnSpendableCredit,
       CaptureHold,
       ReleaseHold,
       ReturnCredit,
@@ -239,6 +243,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         AdminCustomersWithCreditOf,
         ReturnCredit,
         HoldOwnCredit,
+        ReleaseOwnCredit,
+        OwnSpendableCredit,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -253,6 +259,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         withCredit: AdminCustomersWithCreditOf,
         giveBack: ReturnCredit,
         holdOwn: HoldOwnCredit,
+        releaseOwn: ReleaseOwnCredit,
+        ownSpendable: OwnSpendableCredit,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -267,6 +275,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           withCredit,
           giveBack,
           holdOwn,
+          releaseOwn,
+          ownSpendable,
         ),
     },
     // Net revenue PR 1.2: reporting's system reads of the credits admins gave.
