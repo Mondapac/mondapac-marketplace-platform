@@ -54,7 +54,8 @@ export class PrismaMoneyToSellersReader implements MoneyToSellersReader {
     const row = await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.findFirst({
       where: { marketId: market.marketId, nextSlotAt: { gt: toDate(after) } },
       select: { nextSlotAt: true },
-      orderBy: { nextSlotAt: 'asc' },
+      // The order of the index; the range leaves no null.
+      orderBy: { nextSlotAt: { sort: 'asc', nulls: 'first' } },
     });
     const at = row?.nextSlotAt ?? null;
     return at && toInstant(at);

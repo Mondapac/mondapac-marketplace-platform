@@ -940,7 +940,8 @@ API only; the two cards come with PR 4. The existing cards and reads are untouch
   on the rest of that day. A shop counts even when it will have nothing to be paid; the amount is not known before the
   run, so none is sent. `next_slot_at` also holds the hourly retries of a shop that is held back (payouts paused,
   account not ready, a payout still open): those are no payout run and such a shop is not counted (`nextPayoutRun`). A
-  shop first worked out less than an hour before its slot is missing for that hour. Null when no slot is known. Payouts that wait for approval or are on hold are queues.
+  shop whose slot was worked out less than an hour before it (a new shop, changed terms, a hold that just ended) looks
+  the same and is missing until its run. Null when no slot is known. Payouts that wait for approval or are on hold are queues.
 - **`nextDays`**: from now to the end of the seventh Market day, today included. Each owner is asked only behind its key:
   `marketing.campaignsAhead` (`marketing.campaign.view`), `promotions.promotionsAhead` (`promotions.promotion.view`),
   `certification.certificatesEnding` (`certification.seller-certificate.view`, one row a Market day with a count).

@@ -38,6 +38,8 @@ export class PrismaCampaignsAheadReader implements CampaignsAheadReader {
       marketId,
       status: SCHEDULED,
       channel: { in: [...channels] },
+      // Scheduled while the channel was in test: stopped before it goes out.
+      countedMode: 'live',
       sendAt: startsAhead(query),
       campaign: { status: PLANNED },
     };

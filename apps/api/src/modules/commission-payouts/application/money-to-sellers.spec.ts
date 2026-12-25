@@ -110,7 +110,8 @@ describe.each(TEST_MARKETS)('money to sellers in market %s', (code) => {
       day,
       shops: 1,
     });
-    expect((await view([retry(5)])).answer.nextRun).toBeNull();
+    // Also one written after our clock was read.
+    expect((await view([retry(5), retry(-2)])).answer.nextRun).toBeNull();
   });
 
   it('counts a slot within the hour, with those later the same day, without the retries', async () => {

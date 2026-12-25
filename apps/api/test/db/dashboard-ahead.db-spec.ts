@@ -188,6 +188,7 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
         sendAt: Temporal.Instant,
         status = 'SCHEDULED',
         channel = 'email',
+        countedMode = 'live',
       ) => {
         const linkId = ids.next();
         await tx.marketingCampaignLink.create({
@@ -217,7 +218,7 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
             status,
             version: 1,
             contentVersion: 1,
-            countedMode: 'test',
+            countedMode,
             countedContentVersion: 1,
             countedAudience: 1,
             countedAt: date(LONG_AGO),
@@ -245,6 +246,7 @@ describe.each(TEST_MARKETS)('dashboard ahead reads in market %s (database)', (co
       await send(running, inside.add(MS));
       await send(running, inside.add({ hours: 1 }), 'SCHEDULED', 'push');
       await send(running, inside, 'AWAITING_APPROVAL');
+      await send(running, inside, 'SCHEDULED', 'email', 'test');
       await send(running, NOW);
       await send(running, UNTIL);
       await send(draft, inside);
