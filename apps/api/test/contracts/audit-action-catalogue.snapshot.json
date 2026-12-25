@@ -6412,6 +6412,20 @@
     }
   },
   {
+    "action": "wallet.order-credit.returned",
+    "targetType": "wallet.order-credit",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "amount": "money",
+      "expired": "optional(money)",
+      "journalId": "id",
+      "orderId": "id",
+      "reasonCode": "enumOf(order-refund|order-cancelled)"
+    }
+  },
+  {
     "action": "catalog.platform-import.started",
     "targetType": "catalog.platform-import",
     "targetId": "id",

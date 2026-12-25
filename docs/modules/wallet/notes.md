@@ -404,3 +404,33 @@ docs/modules/lists/notes.md.
   money to spend, up to the caller's limit, with `more`) answer an admin with `wallet.credit.view`.
   Both answer `wallet.disabled` while the Market's wallet is off. A customer without a wallet account
   has 0. Only the balance leaves the module, never an entry.
+
+## Return of credit an order spent (marketing 3.1a, 25 Dec 2026)
+
+`WALLET_FACADE.returnCredit` (use case `wallet.return-credit`, rule `system`) gives back credit an
+order spent, for a refund (`order-refund`) or a cancel (`order-cancelled`). Nobody calls it yet:
+ordering does from 3.1b. No admin or buyer call exists.
+
+- It names the order, not an amount of trust: the wallet finds the captured hold of that order and
+  customer, and never gives back more in all than the hold took. A hold that is held or released
+  answers `wallet.hold-not-captured`, too much answers `wallet.return-exceeds`.
+- **The same lots, no new lot.** The credit goes back in the reverse of the spending order (the
+  longest lasting first), so a lot keeps its source, its end date and its funding. A promotion's
+  credit cannot become refund credit or live longer by being spent and refunded.
+- A part whose lot has expired meanwhile goes to `breakage_income`, as if the sweep had taken it.
+  The answer says how much (`expired`); the caller decides what the buyer is told.
+- `wallet.hold_returns` (insert-only) says what each `return` journal gave back, lot by lot. The
+  journal's legs: order clearing out, customer wallet and breakage income in.
+- Owed whatever the state: allowed while the Market's wallet is active, paused, frozen or off, on a
+  frozen customer wallet and over the balance cap. Only a closed customer wallet refuses
+  (`wallet.account-not-active`); the caller must handle it.
+- The idempotency key replays the first answer. Every new return is audited as
+  `wallet.order-credit.returned` (system).
+- The database checks it by itself: a return row only inside the unit of its return journal, on a
+  captured hold; `expired` must agree with the database clock (a difference at the very end of a
+  lot refuses the unit, and the caller tries again); at commit the legs equal the rows and no lot
+  gets back more than the hold took from it.
+- Migration `20261225161000_wallet_credit_return`; `down.sql` refuses while return journals exist.
+- Known gap: cashback that was spent before its order is refunded cannot be clawed back
+  (FE-20261225-wallet-spent-cashback-refund). Credit of a promotion spent in the shop that is
+  linked to it: FE-20261225-wallet-promo-credit-linked-shop.
