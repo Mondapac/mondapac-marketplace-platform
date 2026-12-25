@@ -13,6 +13,8 @@ export function useTaxCategoryOptions(
   const t = useTranslations();
   return categories.map(({ code, labelKey }) => ({
     value: code,
+    // The Market configuration names the text.
+    // messages: catalog.tax
     label: t.has(labelKey) ? t(labelKey) : readable(code),
   }));
 }
