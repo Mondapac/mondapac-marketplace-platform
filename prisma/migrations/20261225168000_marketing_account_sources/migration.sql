@@ -49,8 +49,6 @@ ALTER TABLE "promotions"."referrals"
     ("status" = 'REJECTED') = ("reject_reason" IS NOT NULL)
     AND ("reject_reason" IS NULL OR "reject_reason" IN ('SAME_HOUSEHOLD', 'SAME_PAYMENT', 'CAP_REACHED', 'BUDGET_EXHAUSTED', 'OTHER_SOURCE')));
 
--- Grants: a source is never deleted. An account's is corrected only by the move of older rows,
--- when an earlier claim turns up; a shop's never changes.
-GRANT SELECT, INSERT, UPDATE ("kind", "source_id", "claimed_at")
-  ON TABLE "marketing"."account_sources" TO "mondapac_app";
+-- Grants: a source is written once and never changes.
+GRANT SELECT, INSERT ON TABLE "marketing"."account_sources" TO "mondapac_app";
 GRANT SELECT, INSERT ON TABLE "marketing"."seller_sources" TO "mondapac_app";

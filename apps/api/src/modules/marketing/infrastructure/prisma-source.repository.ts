@@ -3,7 +3,6 @@ import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { SourceRepository } from '../application/ports/source.repository';
 import {
-  sameSource,
   sourceIdOf,
   type AccountSource,
   type AccountSourceRecord,
@@ -40,38 +39,7 @@ export class PrismaSourceRepository implements SourceRepository {
   }
 
   async insertAccount(market: MarketContext, record: AccountSourceRecord) {
-    return (await this.insertMissing(market, [record])) === 1;
-  }
-
-  async moveAccounts(market: MarketContext, records: readonly AccountSourceRecord[]) {
-    const added = await this.insertMissing(market, records);
-    if (added === records.length) return { added, corrected: 0 };
-    const tx = this.prisma.tx(market);
-    const rows = await tx.marketingAccountSource.findMany({
-      where: { marketId: market.marketId, accountId: { in: records.map((r) => r.accountId) } },
-    });
-    const stored = new Map(rows.map((row) => [row.accountId, toRecord(row)]));
-    let corrected = 0;
-    for (const record of records) {
-      const now = stored.get(record.accountId);
-      if (
-        now === undefined ||
-        sameSource(now.source, record.source) ||
-        now.claimedAt.epochMilliseconds <= record.claimedAt.epochMilliseconds
-      ) {
-        continue;
-      }
-      const updated = await tx.marketingAccountSource.updateMany({
-        where: {
-          marketId: market.marketId,
-          accountId: record.accountId,
-          claimedAt: { gt: toDate(record.claimedAt) },
-        },
-        data: claimOf(record),
-      });
-      corrected += updated.count;
-    }
-    return { added, corrected };
+    return (await this.addAccounts(market, [record])) === 1;
   }
 
   async findSeller(market: MarketContext, sellerId: Id<'Seller'>) {
@@ -105,7 +73,7 @@ export class PrismaSourceRepository implements SourceRepository {
   }
 
   /** `ON CONFLICT DO NOTHING`: a claim in another transaction is waited for, then kept. */
-  private async insertMissing(market: MarketContext, records: readonly AccountSourceRecord[]) {
+  async addAccounts(market: MarketContext, records: readonly AccountSourceRecord[]) {
     const created = await this.prisma.tx(market).marketingAccountSource.createMany({
       data: records.map((record) => ({
         marketId: market.marketId,

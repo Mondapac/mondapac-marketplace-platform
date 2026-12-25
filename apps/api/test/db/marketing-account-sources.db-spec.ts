@@ -13,7 +13,10 @@ import { ListInvitedCustomers } from '../../src/modules/customers/application/us
 import type { ReadDeliveryAddress } from '../../src/modules/customers/application/use-cases/read-delivery-address.use-case';
 import { ReadOwnExclusiveSeller } from '../../src/modules/customers/application/use-cases/read-own-exclusive-seller.use-case';
 import { AccountSourceRegistry, type AccountSource } from '../../src/modules/customers';
-import type { SellerAttribution } from '../../src/modules/customers/domain/seller-invitations';
+import {
+  decideAttribution,
+  type SellerAttribution,
+} from '../../src/modules/customers/domain/seller-invitations';
 import { ConfigInvitationRules } from '../../src/modules/customers/infrastructure/config-invitation-rules';
 import { PrismaCustomerReadModelRepository } from '../../src/modules/customers/infrastructure/prisma-customer-read-models.repository';
 import {
@@ -116,6 +119,8 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
   let referrals: PrismaReferralRepository;
   let program: Id<'Promotion'>;
   let tokens = 0;
+  /** What happens between a door's claim and its own row. */
+  let afterClaim: () => Promise<void> = () => Promise.resolve();
 
   const inUnit = async <T>(work: () => Promise<T>): Promise<T> => {
     const result = await db.unitOfWork.run(market, async () => ok(await work()));
@@ -330,8 +335,11 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
     };
     registry.register({
       ownSource: (context) => new ReadOwnAccountSource(gate, sources).execute(context, {}),
-      claimOwn: (context, source) =>
-        new ClaimOwnAccountSource(gate, sources).execute(context, source),
+      claimOwn: async (context, source) => {
+        const claimed = await new ClaimOwnAccountSource(gate, sources).execute(context, source);
+        await afterClaim();
+        return claimed;
+      },
       sourceOf: (context, accountId) =>
         new ReadAccountSource(gate, sources).execute(context, { accountId }),
     });
@@ -386,6 +394,9 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       );
     expect(await refused('DELETE FROM marketing.account_sources')).toBe(NO_PRIVILEGE);
     expect(await refused('DELETE FROM marketing.seller_sources')).toBe(NO_PRIVILEGE);
+    expect(await refused("UPDATE marketing.account_sources SET kind = 'SELLER'")).toBe(
+      NO_PRIVILEGE,
+    );
     expect(await refused("UPDATE marketing.seller_sources SET kind = 'SELLER'")).toBe(NO_PRIVILEGE);
   });
 
@@ -411,7 +422,6 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
   });
 
   it('two links at once: one brings the buyer, and the first order pays that one only', async () => {
-    const seen = new Set<string>();
     for (let round = 0; round < 8; round += 1) {
       const referrer = await newCustomer();
       const buyer = await newCustomer();
@@ -423,7 +433,6 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       ]);
       expect([applied.ok, joined.ok].filter(Boolean)).toHaveLength(1);
       const winner = applied.ok ? friend(referrer) : shop(link.sellerId);
-      seen.add(winner.kind);
       expect(await sourceOf(buyer)).toEqual(winner);
       expect(applied.ok ? joined : applied).toMatchObject({
         ok: false,
@@ -443,7 +452,6 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       });
       expect(facts.walletCredit.grants.length - before).toBe(applied.ok ? 2 : 0);
     }
-    expect(seen.size).toBeGreaterThan(0);
   });
 
   it('refuses the second door in either order, and lets a repeat finish a half-made claim', async () => {
@@ -533,7 +541,62 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
     expect(await sourceOf(shopFirst!)).toEqual(shop(shopB));
     expect(await sourceOf(rejected!)).toBeNull();
     expect(await sourceOf(claimed!)).toEqual(winner);
-    expect(await move()).toMatchObject({ added: 0, corrected: 0 });
+    expect(await move()).toMatchObject({ added: 0 });
+  });
+
+  it('never changes a source when an admin restores an older attribution', async () => {
+    const buyer = await newCustomer();
+    const early = T0.subtract({ hours: 5 });
+    await oldAttribution(buyer, early, {
+      status: 'rejected',
+      rejectReason: 'admin',
+      decidedByAccountId: ids.next<'Account'>(),
+      decidedAt: early,
+      version: 2,
+    });
+    const referrer = await newCustomer();
+    expect((await apply(buyer, await codeOf(referrer))).ok).toBe(true);
+    const stored = await inUnit(() => attributions.findOf(market, buyer));
+    const decided = decideAttribution(stored!, 'restore', ids.next<'Account'>(), T0);
+    if (!decided.ok || decided.value === 'unchanged') throw new Error('not restored');
+    const restored = decided.value;
+    expect(await inUnit(() => attributions.update(market, restored, 2))).toBe(true);
+    await move();
+    expect(await sourceOf(buyer)).toEqual(friend(referrer));
+    expect(valueOf(await deliverFirstOrder(buyer))).toEqual({ outcome: 'issued' });
+  });
+
+  it('refuses both doors when the first order is placed between their check and their row', async () => {
+    const referralCode = await codeOf(await newCustomer());
+    const link = await newLink();
+    const [byFriend, byShop] = [await newCustomer(), await newCustomer()];
+    afterClaim = async () => {
+      facts.orderHistory.lastOrder.set(byFriend, T0);
+      await inUnit(() =>
+        directory.upsertStats(
+          market,
+          {
+            accountId: byShop,
+            firstOrderAt: T0,
+            lastOrderAt: T0,
+            orderCount: 1,
+            spentMinor: 5000n,
+            currency,
+            refundCount: 0,
+            refundedMinor: 0n,
+          },
+          T0,
+        ),
+      );
+    };
+    const outcomes = await Promise.all([apply(byFriend, referralCode), join(byShop, link.token)]);
+    afterClaim = () => Promise.resolve();
+    expect(outcomes.map((o) => (o.ok ? 'ok' : o.error.code))).toEqual([
+      'promotions.referral-not-eligible',
+      'customers.invitation-not-eligible',
+    ]);
+    expect(await referralRow(byFriend)).toEqual([]);
+    expect(await inUnit(() => attributions.findOf(market, byShop))).toBeNull();
   });
 
   it('pays no referrer who did not bring the buyer, copied or not', async () => {

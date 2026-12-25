@@ -27,7 +27,10 @@ export interface AccountSources {
     context: CallContext,
     source: AccountSource,
   ): Promise<Result<'held' | 'taken', AccountSourceFailure>>;
-  /** The source of a customer, for the Market's system actor. Never inside a unit. */
+  /**
+   * The source of a customer, for the Market's system actor. Null also means "an older row is not
+   * copied yet". Never inside a unit.
+   */
   sourceOf(
     context: CallContext,
     accountId: Id<'Account'>,

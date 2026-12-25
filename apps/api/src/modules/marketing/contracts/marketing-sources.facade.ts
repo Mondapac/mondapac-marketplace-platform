@@ -5,7 +5,8 @@ export type SellerSourceFailure = { readonly code: string };
 /**
  * The one source of a shop (marketing plan PR 3.2; ADR-0065), for the seller referral of PR 3.5.
  * The source of a buyer account is asked through `customers`' account source registry instead,
- * because `marketing` imports the modules that claim it. Never inside a unit.
+ * because `marketing` imports the modules that claim it. `sellers` and `commission-payouts` cannot use this
+ * facade for the same reason (ADR-0065 decision 3). Never inside a unit.
  */
 export interface MarketingSourcesFacade {
   /**

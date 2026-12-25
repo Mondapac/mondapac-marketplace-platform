@@ -1940,11 +1940,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'zones',
       ],
     },
-    // Marketing PR 3.2: a source is never deleted; an account's is corrected by an earlier older row.
-    'marketing.account_sources': {
-      table: ['INSERT', 'SELECT'],
-      columnUpdate: ['claimed_at', 'kind', 'source_id'],
-    },
+    // Marketing PR 3.2: a source is written once.
+    'marketing.account_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_contents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_promotions': {

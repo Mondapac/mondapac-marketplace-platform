@@ -7,6 +7,7 @@ import {
   sameSource,
   sourceIdOf,
   type AccountSource,
+  type AccountSourceRecord,
   type ClaimOutcome,
 } from '../domain/source';
 import { EARLIER_SOURCE_OWNERS, type EarlierSources } from './ports/earlier-sources';
@@ -142,43 +143,55 @@ export async function sellerSourceOf(
   );
 }
 
-/** Rows read and written at a time by {@link moveEarlierSources}. */
+/** Rows read of each owner at a time by {@link moveEarlierSources}. */
 export const MOVE_PAGE = 500;
 
 export interface MoveReport {
+  /** Accounts the owners hold a row for. */
   readonly read: number;
   readonly added: number;
-  /** Accounts whose stored source was replaced by one that came earlier. */
-  readonly corrected: number;
 }
 
 /**
- * Copies the rows `customers` and `promotions` hold into the account sources, page by page. It can
- * run again at any time and in any order: the earliest claim ends up stored. The owners' rows are
- * never changed, so going back to the version before loses nothing.
+ * Copies the rows `customers` and `promotions` hold into the account sources, for accounts that have
+ * none. Both owners are walked together by account id, so an account with a row in each gets the
+ * earlier one, in one write: a stored source never changes, also when an admin restores an old
+ * attribution later. It can run again at any time. The owners' rows are never changed.
  */
 export async function moveEarlierSources(
   deps: SourceDependencies,
   context: CallContext,
 ): Promise<Result<MoveReport, SourceFailure>> {
-  const report = { read: 0, added: 0, corrected: 0 };
-  for (const owner of EARLIER_SOURCE_OWNERS) {
-    let after: Id<'Account'> | null = null;
-    for (;;) {
+  const report = { read: 0, added: 0 };
+  let after: Id<'Account'> | null = null;
+  for (;;) {
+    const rows: AccountSourceRecord[] = [];
+    // Past the end of a full page nobody knows what its owner holds, so the step stops there.
+    let end: Id<'Account'> | null = null;
+    for (const owner of EARLIER_SOURCE_OWNERS) {
       const page = await deps.earlier.page(context, owner, after, MOVE_PAGE);
       if (!page.ok) return err({ code: 'marketing.unavailable' });
+      rows.push(...page.value);
       const last = page.value.at(-1);
-      if (last === undefined) break;
-      const moved = await deps.unitOfWork.run(context.market, async () =>
-        ok(await deps.sources.moveAccounts(context.market, page.value)),
-      );
-      if (!moved.ok) return err({ code: 'marketing.unavailable' });
-      report.read += page.value.length;
-      report.added += moved.value.added;
-      report.corrected += moved.value.corrected;
-      if (page.value.length < MOVE_PAGE) break;
-      after = last.accountId;
+      if (last !== undefined && page.value.length === MOVE_PAGE) {
+        if (end === null || last.accountId < end) end = last.accountId;
+      }
     }
+    const byAccount = new Map<Id<'Account'>, AccountSourceRecord[]>();
+    for (const row of rows) {
+      if (end !== null && row.accountId > end) continue;
+      byAccount.set(row.accountId, [...(byAccount.get(row.accountId) ?? []), row]);
+    }
+    const claims = [...byAccount.values()].flatMap((held) => earliestOf(held) ?? []);
+    if (claims.length > 0) {
+      const added = await deps.unitOfWork.run(context.market, async () =>
+        ok(await deps.sources.addAccounts(context.market, claims)),
+      );
+      if (!added.ok) return err({ code: 'marketing.unavailable' });
+      report.read += claims.length;
+      report.added += added.value;
+    }
+    if (end === null) return ok(report);
+    after = end;
   }
-  return ok(report);
 }

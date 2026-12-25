@@ -173,15 +173,17 @@ shop (`SELLER`). `marketing.seller_sources` holds the one source of a shop, anot
 - **Half-made.** A claim whose door then failed stays. The same code or link works again; another one
   does not. The buyer was brought by the first, so nobody takes a claim over.
 - **Older rows.** `marketing.move-account-sources` (every 6 hours, rule `system`) copies the friend
-  referrals and the active attributions; the earlier of two wins, also over a stored later one. An
-  attribution an admin rejected is not copied; if it is restored, the next run copies it. Until a row is
-  copied, a claim asks both owners first, and a referral is not paid when an invite came before the
-  code. The log shows `read`, `added` and `corrected`.
+  referrals and the active attributions of buyers without a source; the earlier of two wins. A stored
+  source never changes. An attribution an admin rejected is not copied; if it is restored, the next run
+  copies it only when the buyer has no source. Until a row is copied, a claim asks both owners first, and a referral is not paid when an invite came before the
+  code. The log shows `read` and `added`.
+- **Deploy** the worker before or with the API: an old worker does not check the source before a reward.
 - **No switch.** The rule only decides which of two existing doors counts, so it holds in every Market.
 - **For PR 3.3**: a referral refused here is `REJECTED` with `OTHER_SOURCE`.
-- **For PR 3.5**: `MARKETING_SOURCES_FACADE.claimOwnSellerSource` as the new shop (it need not be
+- **For PR 3.5**: its use cases live in `marketing` (`sellers` cannot import it). `MARKETING_SOURCES_FACADE.claimOwnSellerSource` as the new shop (it need not be
   approved). Check before it that the referral is valid and that the shop has not sold yet.
-- **For PR 4.5 and 6.1**: ask `ACCOUNT_SOURCE_REGISTRY.sourceOf` as the system. In `sourceOf` of an
+- **For PR 4.5 and 6.1**: ask `ACCOUNT_SOURCE_REGISTRY.sourceOf` as the system, after the copy has
+  finished once: null also means "not copied yet". In `sourceOf` of an
   order the friend's invite goes between the partner code and the link, for the first order only.
 
 ## Occasions

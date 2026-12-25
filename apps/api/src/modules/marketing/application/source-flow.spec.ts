@@ -52,11 +52,11 @@ class MemorySources implements SourceRepository {
     this.accounts.set(record.accountId, record);
     return Promise.resolve(true);
   }
-  async moveAccounts(market: MarketContext, records: readonly AccountSourceRecord[]) {
+  async addAccounts(market: MarketContext, records: readonly AccountSourceRecord[]) {
     this.moves.push(records.length);
     let added = 0;
     for (const record of records) if (await this.insertAccount(market, record)) added += 1;
-    return { added, corrected: 0 };
+    return added;
   }
   findSeller(_market: MarketContext, sellerId: Id<'Seller'>) {
     return Promise.resolve(this.sellers.get(sellerId) ?? null);
@@ -167,25 +167,53 @@ describe.each(['AU', 'ZZ'] as const)('sources in market %s', (code) => {
     });
   });
 
-  it('copies page after page of both owners, and stops on the first failure', async () => {
-    earlier.rows = {
-      customers: Array.from({ length: MOVE_PAGE + 1 }, (_, n) => ({
-        accountId: id<'Account'>(0x1000 + n),
-        source: SHOP,
-        claimedAt: T0,
-      })),
-      promotions: [{ accountId: id<'Account'>(0x1000), source: FRIEND, claimedAt: T0 }],
-    };
-    expect(await moveEarlierSources(deps, system)).toEqual(
-      ok({ read: MOVE_PAGE + 2, added: MOVE_PAGE + 1, corrected: 0 }),
-    );
-    expect(sources.moves).toEqual([MOVE_PAGE, 1, 1]);
-    earlier.down = 'promotions';
-    expect(await moveEarlierSources(deps, system)).toEqual({
-      ok: false,
-      error: { code: 'marketing.unavailable' },
+  it('copies both owners together: the earlier row of an account, whatever page it is on', async () => {
+    const early = T0.subtract({ hours: 1 });
+    const row = (n: number, source: AccountSourceRecord['source'], claimedAt = T0) => ({
+      accountId: id<'Account'>(0x1000 + n),
+      source,
+      claimedAt,
     });
+    // The shops' rows fill a page of low ids; the friends' rows are few, one far behind them.
+    earlier.rows = {
+      customers: Array.from({ length: MOVE_PAGE + 5 }, (_, n) => row(n, SHOP)),
+      promotions: [
+        row(0, FRIEND, early),
+        row(1, FRIEND, T0.add({ hours: 1 })),
+        row(MOVE_PAGE + 2, FRIEND, early),
+        row(MOVE_PAGE + 900, FRIEND),
+      ],
+    };
+    const total = MOVE_PAGE + 6;
+    expect(await moveEarlierSources(deps, system)).toEqual(ok({ read: total, added: total }));
+    expect(sources.moves).toEqual([MOVE_PAGE, 6]);
+    const kindOf = (n: number) => sources.accounts.get(id<'Account'>(0x1000 + n))?.source.kind;
+    expect([0, 1, 2, MOVE_PAGE + 2, MOVE_PAGE + 3, MOVE_PAGE + 900].map(kindOf)).toEqual([
+      'FRIEND',
+      'SELLER',
+      'SELLER',
+      'FRIEND',
+      'SELLER',
+      'FRIEND',
+    ]);
+    expect(await moveEarlierSources(deps, system)).toEqual(ok({ read: total, added: 0 }));
   });
+
+  it.each(['customers', 'promotions'] as const)(
+    'writes nothing while %s cannot be read, so half an answer is never stored',
+    async (owner) => {
+      earlier.rows = {
+        customers: [{ accountId: BUYER, source: SHOP, claimedAt: T0 }],
+        promotions: [{ accountId: BUYER, source: FRIEND, claimedAt: T0.subtract({ hours: 1 }) }],
+      };
+      earlier.down = owner;
+      expect(await moveEarlierSources(deps, system)).toEqual({
+        ok: false,
+        error: { code: 'marketing.unavailable' },
+      });
+      expect(sources.accounts.size).toBe(0);
+    },
+  );
 });
 
 describe('the rules of a source', () => {

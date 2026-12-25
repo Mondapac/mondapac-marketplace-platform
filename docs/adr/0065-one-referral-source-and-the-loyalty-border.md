@@ -47,12 +47,18 @@ A reward for a referral, in points too, starts from marketing's source.
 ### 3. The direction of the dependencies
 `marketing` imports `promotions` and `customers`, so they cannot import it. `customers`, the lowest of
 the three, publishes the interface and an empty registry; `marketing` registers itself at start. Until
-it does, every question fails. The seller side has no such cycle and uses `marketing`'s own facade.
+it does, every question fails.
+
+`marketing` also reaches `sellers` and `commission-payouts` through `promotions`, so neither of them may
+import its facade. The shop referral itself (phase 3) is a use case of `marketing`: it claims there.
+Where a commission needs the source of a shop, `commission-payouts` publishes a port of its own and
+`marketing` registers in it, as above.
 
 ### 4. The rows that exist
 They stay where they are. A repeatable job copies them through the owners' facades, never with SQL
 across schemas: every friend referral, and every active attribution. For a buyer with both, the
-earlier one is the source. Until a buyer's row is copied, a claim asks the two owners first, so the
+earlier one is the source. A stored source never changes: an attribution that an admin restores later
+gives the shop its terms back, as a separate agreement, and is not the source. Until a buyer's row is copied, a claim asks the two owners first, so the
 order of deployment and copy does not matter. An API node of the version before can still write past
 marketing during a deployment; the job copies those rows too. Going back means dropping the two tables.
 
@@ -66,6 +72,13 @@ an address, a card or a bank account is compared inside the module that holds th
   pages already have an answer for "not eligible"; no text changes.
 - A claim is one more read and write on two rare actions. Checkout does not read these tables.
 - `promotions` and `customers` keep their own rows and their own uniqueness as a second guard.
+- A buyer who already has both older rows and came by the friend first keeps the shop's terms: nothing is
+  taken back. From now on nobody new gets both.
+- `sourceOf` answers null for "nobody" and for "not copied yet". A module that reads it for money must
+  ask the older owners too, as `promotions` does, or start after the copy has finished once.
+- After an account is deleted its row holds only ids. It may stay 12 months after the deletion, or 90
+  days after the referral's last decision if that is later (Hassan; a lawyer confirms the periods). The
+  purge, with its DELETE grant, comes with the mark below, in the next pull request.
 - An agent as the source of a shop needs a change of the CHECK and of this ADR.
 - The mark that stops a deleted buyer from getting a first reward again (R22) is not a source: it is
-  kept by `identity`, which knows the email, and comes in its own pull request.
+  kept by `identity`, which knows the email, for 24 months, and comes in the next pull request.

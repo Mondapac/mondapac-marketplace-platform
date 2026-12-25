@@ -218,6 +218,11 @@ export async function applyReferralCode(
   });
   if (!claimed.ok) return err({ code: 'promotions.unavailable' });
   if (claimed.value === 'taken') return err({ code: 'promotions.referral-not-eligible' });
+  // The first order may have been placed since the first look: it was not brought by the code.
+  const later = await deps.orderHistory.lastOrderAt(context, customer.accountId);
+  if (!later.known || later.value !== null) {
+    return err({ code: 'promotions.referral-not-eligible' });
+  }
 
   return deps.unitOfWork.run<AppliedReferral, PromotionsFailure>(context.market, async () => {
     const checked = await check();
