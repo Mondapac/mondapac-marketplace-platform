@@ -12,6 +12,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
+import { CampaignDatesNote } from '../campaign-dates/campaign-notes.tsx';
 import { SlideFrame } from './slide-frame.tsx';
 import { SlideOfferFields } from './slide-offer.tsx';
 import { SlidePictureFields } from './slide-picture.tsx';
@@ -207,6 +208,12 @@ export function SlidePanel({
           error={errorText(t, errorAt('target') ?? errorAt('target.id')) ?? problem}
           tools={tools}
           onChange={(target) => set({ target })}
+        />
+        <CampaignDatesNote
+          kind="SLIDE"
+          value={tools.campaignsOf(slide.id)}
+          zone={tools.zone}
+          canOpen={tools.canOpenCampaigns}
         />
         <WhenFields
           when={slide.when}

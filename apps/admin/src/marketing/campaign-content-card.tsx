@@ -52,6 +52,7 @@ export function CampaignContentCard({
 }) {
   const t = useTranslations('campaigns.content');
   const td = useTranslations('campaigns.detail');
+  const tContent = useTranslations('content.campaign-dates');
   const tc = useTranslations('campaigns');
   const locale = useLocale();
   const [open, setOpen] = useState<'choose' | 'take-out' | null>(null);
@@ -100,7 +101,8 @@ export function CampaignContentCard({
       header: td('col.ready'),
       headClassName: 'min-w-40',
       cell: ({ state, issues }) =>
-        state !== 'read' ? (
+        // Nothing is made ready for a campaign that is over.
+        state !== 'read' || campaign.state === 'ENDED' ? (
           '—'
         ) : issues.length === 0 ? (
           <Badge tone="success">{td('ready')}</Badge>
@@ -118,8 +120,21 @@ export function CampaignContentCard({
     {
       id: 'status',
       header: td('col.status'),
-      cell: ({ content }) =>
-        content === null ? '—' : <PopupStatusBadge status={content.status} />,
+      headClassName: 'min-w-40',
+      cell: ({ content, hidden }) =>
+        content === null ? (
+          '—'
+        ) : (
+          <span className="flex flex-col items-start gap-1">
+            <PopupStatusBadge status={content.status} />
+            {hidden && content.status === 'live' ? (
+              <>
+                <Badge tone="attention">{tContent('hidden')}</Badge>
+                <span className="text-sm text-fg-muted">{t('hidden-now')}</span>
+              </>
+            ) : null}
+          </span>
+        ),
     },
     {
       id: 'runs',

@@ -112,6 +112,7 @@ const SITE: readonly CampaignContentItem[] = [
     state: 'read',
     content: content({ detail: '/l/ramadan' }),
     issues: [],
+    hidden: false,
   },
   {
     kind: 'SLIDE',
@@ -125,6 +126,7 @@ const SITE: readonly CampaignContentItem[] = [
       endsAt: '2027-02-20T14:00:00Z',
     }),
     issues: ['waiting-approval', 'outside-dates'],
+    hidden: false,
   },
 ];
 const detail = (patch: Partial<CampaignDetail> = {}): CampaignDetail => ({
@@ -394,6 +396,21 @@ describe('the site content of a campaign', () => {
     expect(row).toContain('Until 21 Feb');
     expect(screen.getByText(/1 item is not ready\./)).toBeTruthy();
     expect(screen.queryByText(/Only popups can be limited/)).toBeNull();
+  });
+
+  it('says when buyers do not see a live piece, and calls nothing ready after the end', () => {
+    const items: readonly CampaignContentItem[] = [
+      { ...SITE[0]!, kind: 'POPUP', content: content({ name: 'Iftar popup' }), hidden: true },
+      { ...SITE[1]!, hidden: true },
+      { ...SITE[0]! },
+    ];
+    page(detail({ state: 'ENDED', content: { notReady: 0, byCampaignDates: true, items } }));
+    const text = (name: string) => screen.getByRole('link', { name }).closest('tr')!.textContent;
+    expect(text('Iftar popup')).toContain('Buyers do not see it now');
+    expect(text('Iftar popup')).not.toContain('Ready');
+    // It waits for approval: that alone says why nobody sees it.
+    expect(text('Iftar boxes')).not.toContain('Buyers do not see it now');
+    expect(text('Ramadan page')).not.toContain('Buyers do not see it now');
   });
 
   it('names what is gone or may not be seen, and says what a local campaign can limit', () => {

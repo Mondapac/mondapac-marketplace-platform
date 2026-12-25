@@ -1,7 +1,7 @@
 import { BackLink, Badge, Banner, Card, DataList, PageHeader } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { formatInstant } from '../shared/format.ts';
+import { formatInstantInZone } from '../shared/format.ts';
 import { ACCESS, ACCESS_TONE } from './access-tone.ts';
 import { addressLines, areaName, known } from './format.ts';
 import { DecisionPanel } from './decision-panel.tsx';
@@ -52,6 +52,7 @@ function contentRows(t: Translate, content: ReviewContent): Row[] {
 
 function Revision({
   locale,
+  zone,
   t,
   heading,
   revision,
@@ -59,6 +60,7 @@ function Revision({
 }: {
   readonly t: Translate;
   readonly locale: string;
+  readonly zone: string;
   readonly heading: string;
   readonly revision: ReviewRevision;
   /** The approved revision to mark changed fields against, when shown beside a change. */
@@ -72,7 +74,7 @@ function Revision({
         {t('sellers.review.revision-line', {
           kind: t(`sellers.review.kind.${known(revision.kind, KINDS)}`),
           no: revision.revisionNo,
-          when: formatInstant(revision.createdAt, locale),
+          when: formatInstantInZone(revision.createdAt, locale, zone),
         })}
         <Badge tone="neutral">
           {t(`sellers.review.revision-status.${known(revision.status, REVISION_STATUSES)}`)}
@@ -135,10 +137,12 @@ function Revision({
 function RegisterPanel({
   t,
   locale,
+  zone,
   review,
 }: {
   readonly t: Translate;
   readonly locale: string;
+  readonly zone: string;
   readonly review: ReviewRead;
 }) {
   const { register, current } = review;
@@ -158,7 +162,10 @@ function RegisterPanel({
           },
           {
             label: t('sellers.review.register.checked'),
-            value: register.checkedAt === null ? null : formatInstant(register.checkedAt, locale),
+            value:
+              register.checkedAt === null
+                ? null
+                : formatInstantInZone(register.checkedAt, locale, zone),
           },
           ...(register.mismatches.length > 0
             ? [
@@ -201,8 +208,11 @@ export async function ReviewView({
   decide,
   header,
   reveal,
+  zone = 'UTC',
 }: {
   readonly review: ReviewRead;
+  /** The zone the times read in: the admin's own, else the Market's. */
+  readonly zone?: string;
   /** The page's own title row (the seller page header); without it the view draws a plain one. */
   readonly header?: ReactNode;
   /* `null` draws no title row at all: the page shows its header above its tabs. */
@@ -263,6 +273,7 @@ export async function ReviewView({
       <Revision
         t={t}
         locale={locale}
+        zone={zone}
         heading={t(revisionHeading(review))}
         revision={review.current}
         against={review.previous}
@@ -271,12 +282,13 @@ export async function ReviewView({
         <Revision
           t={t}
           locale={locale}
+          zone={zone}
           heading={t('sellers.review.approved-revision')}
           revision={review.previous}
           against={null}
         />
       )}
-      <RegisterPanel t={t} locale={locale} review={review} />
+      <RegisterPanel t={t} locale={locale} zone={zone} review={review} />
       {decide !== undefined &&
       review.access === 'pending' &&
       (decide.canDecide || decide.canCheck) ? (

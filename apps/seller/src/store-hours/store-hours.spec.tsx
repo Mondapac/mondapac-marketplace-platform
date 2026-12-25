@@ -276,6 +276,15 @@ describe('what the API answers', () => {
     expect(screen.queryByText(/can't mention a certification/)).toBeNull();
   });
 
+  it('says so when Mondapac has switched opening hours off', async () => {
+    mount();
+    fireEvent.click(screen.getByRole('switch', { name: 'Friday' }));
+    refuses({ status: 409, code: 'store-hours.switched-off' });
+    save();
+    expect(await screen.findByText(/Opening hours are switched off right now/)).toBeTruthy();
+    expect(screen.queryByText(/Try again/)).toBeNull();
+  });
+
   it('keeps the draft when someone saved first, and saves on the new version', async () => {
     mount();
     fireEvent.click(screen.getByRole('switch', { name: 'Friday' }));
