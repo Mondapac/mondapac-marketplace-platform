@@ -9,8 +9,9 @@ Consequences.
 Market's supported languages are held and how a language is tagged)
 **Amended by:** ADR-0068 (twelve languages from one generated list, decision 2; publishing per
 surface, decisions 5 and 7; a second person in the panels only for sensitive texts, and legal pages
-in English only, decision 8; a guest picker behind a switch and translated panels, decision 11; AI
-drafts that a person approves, decision 12)
+in English only, decision 8; new claim words in panel texts, decision 9; caching of guest pages,
+decision 10; a guest picker behind a switch and translated panels, decision 11; AI drafts that a
+person approves, decision 12)
 **Relates to:** ADR-0026 (versioned settings rules: version, insert-only history, audit, safe
 value), ADR-0018 (permissions, step-up), ADR-0019 (AI stays off for translation), ADR-0046 (product
 text entered in English only), ADR-0049 (super list kit); `docs/features/09-internationalization.md`

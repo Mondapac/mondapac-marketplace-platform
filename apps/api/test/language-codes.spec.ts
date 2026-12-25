@@ -2,9 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { SUPPORTED_LANGUAGE_CODES } from '../src/modules/languages';
 
-// Every place that takes a language code takes every code of the registry. `fil` has three letters,
+// The places that take a language code take every code of the registry. `fil` has three letters,
 // so a pattern written for two would refuse Filipino on one page only (ADR-0068 decision 1). This
-// reads the patterns from the sources: the constants and object fields that name a language or a
+// reads the patterns from the sources: the constants and object fields named after a language or a
 // locale, and the CHECKs of the migrations. Two kinds are left out, because they hold no bare code:
 // a file header such as `name[en]`, and a full Market locale such as `en-AU`.
 
@@ -57,7 +57,7 @@ describe('language codes', () => {
   it('are taken by every code pattern of the API, the site and the panels', () => {
     const patterns = found(SOURCES, /\.tsx?$/u, PATTERN);
     // The reader itself must keep finding them.
-    expect(patterns.length).toBeGreaterThan(30);
+    expect(patterns.length).toBeGreaterThan(44);
     expect(refusals(patterns)).toEqual([]);
   });
 

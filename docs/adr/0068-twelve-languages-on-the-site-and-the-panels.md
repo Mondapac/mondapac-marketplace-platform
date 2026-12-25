@@ -1,18 +1,22 @@
 # ADR-0068: Twelve Languages on the Site and in the Panels
 
-**Status:** Proposed, 2026-12-25. The project owner approved the translation plan and its build on
-25 December 2026 (decisions 4, 6, 7 and 8 are the owner's).
-**Amends:** ADR-0057 decisions 2, 8, 11 and 12 (and what decisions 1, 5 and 7 say about one state
-per language); ADR-0002 as amended by ADR-0057 (guests always get English); ADR-0046 decision 3
+**Status:** Accepted, 2026-12-25. The project owner approved the translation plan and its build on
+25 December 2026. The owner's own decisions are: the languages and Simplified Chinese (1), mail to
+sellers and admins in English (4), one approver for an AI draft (5), who checks what in the panels
+(6), legal pages in English (7) and the picker (8). Reviewed on 2026-12-25 by Mohammad
+(software-architect) and Ali (cto): approved with changes, all applied here.
+**Amends:** ADR-0057 decisions 2, 8, 9 (new claim words in panel texts), 10 (caching for guests),
+11 and 12, and what decisions 1, 5 and 7 say about one state per language; ADR-0002 as amended by ADR-0057 (guests always get English); ADR-0046 decision 3
 (who may write a translation of a fixed list).
-**Applies, without a change:** ADR-0019 (R2, R3, R4, R7, R8, R9, R10, R15), ADR-0052, ADR-0053.
+**Applies, without a change:** ADR-0019 (R2, R3, R4, R7, R8, R9, R10, R15), ADR-0052, ADR-0053. A new
+data category is needed before the product itself sends texts to a model (decision 5).
 **Relates to:** ADR-0008 (module contracts), ADR-0018 (step-up), ADR-0026 (versioned settings),
 ADR-0034 (panel apps).
 
 ## Context
 ADR-0057 built buyer languages for the site and buyer mail, with English, Persian and Arabic in the
 registry. The panels are English only. The owner now wants the site, the seller panel and the admin
-panel in twelve more languages. Four things in ADR-0057 stand in the way:
+panel in twelve languages beside English, ten of them new. Four things in ADR-0057 stand in the way:
 
 - The registry is copied by hand into the site and, for some codes, into the admin panel. With
   thirteen languages and three apps those copies will drift.
@@ -25,15 +29,18 @@ panel in twelve more languages. Four things in ADR-0057 stand in the way:
 ## Decision
 1. **Twelve languages beside English.** The registry of ADR-0057 decision 2 holds `en` and `fa`,
    `ar`, `zh`, `hi`, `ru`, `it`, `fil`, `ms`, `de`, `el`, `ko`, `ja`. Chinese is Simplified: the
-   code stays the bare `zh` (ADR-0057 decision 3) and only the page's `lang` says `zh-Hans`.
-   `fil` has three letters, so every place that takes a code takes two or three. A language whose
-   claim words the claim check does not cover yet has `claimWordsCovered: false`, and the publish
-   gate refuses it.
-2. **One list, generated for the apps.** The registry of the `languages` module stays the only list
-   that is written by hand. `scripts/generate-language-registry.mjs` writes the part that the apps
-   need (code, names, direction, `lang`, font, plural forms, Stripe support) to
-   `@mondapac/ui/languages`, and `pnpm boundaries` fails when the two differ. The apps still import
-   no API code. No other list of languages is added anywhere; the older ones move to this list when
+   code stays the bare `zh` (ADR-0057 decision 3) and only the page's `lang` says `zh-Hans`. `fil`
+   has three letters, so every place that takes a code takes two or three. A language whose claim
+   words the claim check does not cover yet has `claimWordsCovered: false`, and the site's publish
+   gate refuses it. Such a language can be translated already, and a claim word that the check
+   misses today leaves a row `reviewed`. So the flag may turn `true` only in a change that judges
+   every stored row of that language again.
+2. **One list, generated for the apps.** The registry of the `languages` module is the source that
+   people edit. `scripts/generate-language-registry.mjs` writes the part that the apps need (code,
+   names, direction, `lang`, font, Stripe support) to `@mondapac/ui/languages`, and `pnpm
+   boundaries` fails when the two differ. The apps still import no API code. One copy stays, because
+   a module may not import another: `LANGUAGE_CODES` of `notifications`, which a test compares with
+   the registry. No other list of languages is added anywhere; the older ones move to this list when
    their page is next changed. The list says what the platform is ready for. Which languages a
    Market offers still comes from the database.
 3. **The store also holds panel texts.** Two kinds, `admin` and `seller`, join `site`, `email` and
@@ -41,66 +48,84 @@ panel in twelve more languages. Four things in ADR-0057 stand in the way:
    private: the public catalogue never carries them, a signed-in user reads only the texts of their
    own panel, and only the texts of the sign-in pages, from a closed list of keys, are public.
 4. **A language is published per surface.** The surfaces are `site` (with buyer mail),
-   `seller-panel` and `admin-panel`, each with its own state, version and history per Market.
-   Today's states become those of `site`. The site gate stays as it is, apart from decision 7. The
-   panel gate needs: every text of that panel translated and checked, every sensitive text
-   approved, and a person's tick that the pages were seen in this language. It has no legal check
-   and no sign-off by a native reader, who reads samples there. Turning on needs
-   `languages.language.manage` and a two-step code; turning off needs a reason and no code. When a
-   panel language is turned off its users go back to English and their choice is kept. The panels'
-   default is English, and mail to sellers and admins stays English.
+   `seller-panel` and `admin-panel`, each with its own state, catalogue version and history per
+   Market. Events and audit rows name the surface, and a panel language that is turned off does not
+   send the notice that speaks of buyers. Today's states become those of `site`. The site gate stays
+   as it is, apart from decision 7. The panel gate needs: every text of that panel translated and
+   checked, every sensitive text approved, and a person's tick that the pages were seen in this
+   language. It has no legal check and no sign-off by a native reader, who reads samples there.
+   Turning on needs `languages.language.manage` and a two-step code; turning off needs a reason and
+   no code. When a panel language is turned off its users go back to English and their choice is
+   kept. The panels' default is English, and mail to sellers and admins stays English.
 5. **AI may write drafts, and a person makes them live.** This replaces ADR-0057 decision 12.
    - An AI draft is stored as `draft` with the author kind `ai`, the model and the run. No person is
      recorded as its author, and the server, not the caller, sets the kind.
    - It goes live only when a person approves it, for every kind of text; the database refuses it
-     otherwise. That approval is not the second person of ADR-0057 decision 8. For a sensitive text
-     the person who edits the draft becomes its author, and somebody else approves it.
-   - Texts of the site and of mail are approved one by one. Panel texts that are not sensitive may
-     be approved in bulk, and the audit row says how many.
+     otherwise. AI never counts as a reviewer.
+   - An unedited draft needs one person with `languages.translation.approve`, on every surface, also
+     when the text is sensitive. A person who edits a draft becomes its author; if the text is
+     sensitive, somebody else approves it.
+   - Texts of the kinds `site`, `page` and `email` are approved one by one. Panel texts that are not
+     sensitive may be approved in bulk, and the audit row says how many.
    - R7: product code calls a model only through `platform/ai`, with its route, budget and off
      switch. Drafts made outside the product come in through the import as an untrusted file
      (ADR-0057 decision 13) in a mode that can only write AI drafts.
    - R8: with AI off or failing, people translate by hand and by file as today.
-   - R10: names of certificate types, badge texts and `legal.*` are written by people only. The
-     draft job never sends them and the AI import refuses them.
-   - Only the platform's own fixed texts go to a model: no text or data of a customer or a seller.
-   - Nothing is loaded as an AI draft before the author kind exists in the store.
+   - R10: legal, badge and certification-type texts are written by people only. Their keys are a
+     checked-in list of prefixes over all kinds; the draft job never sends them and the AI import
+     refuses them.
+   - Only the platform's own fixed texts may go to a model, never a text or data of a customer or a
+     seller. For the product's own calls these texts are a new data category, `platform-text`: the
+     keys of the kinds `site`, `page`, `email`, `admin` and `seller`, and the lists of decision 9.
+     It is not approved yet (ADR-0019 decision 3, ADR-0052 decision 7). No capability sends it
+     before the owner approves the category and an ADR records that.
+   - Nothing is loaded as an AI draft before the author kind exists in the store. The Persian and
+     Arabic drafts of 5 December 2026 were written by AI too, and enter a live Market only this way.
 6. **A second person in the panels only for sensitive texts.** For the kinds `admin` and `seller`
    the claim-word rule of ADR-0057 decision 8 is replaced by a list of key prefixes in code: seller
-   declarations, certificate decisions, money and the dialogs that delete. The site, mail and pages
-   keep the claim-word rule.
+   declarations, certificate decisions, money and the dialogs that delete. A claim word that the
+   English does not have is a warning there, not a refusal, and such a row is never approved in
+   bulk; if the check cannot run, the save is still refused. `claimWordsCovered` counts for the
+   `site` gate only. The site, mail and pages keep the claim-word rule.
 7. **Legal pages are English only.** They are not translated in any language. A line in the reader's
    language above the text says so. The lawyer's sign-off of ADR-0057 decision 8 per translated page
    is replaced by one per Market site: the lawyer agrees to the English pages and to showing them in
-   English only. Without it no language is published on the site.
+   English only. The sign-off names every legal page, `seller-terms` included, and is void when the
+   English of one of them changes. The published English pages stay required, and a legal
+   translation that exists already is no longer served. Without the sign-off no language is
+   published on the site.
 8. **Guests may choose a language, behind a switch that is off.** Settings > Storefront > Appearance
    gets a "Language picker" switch, off by default, and the list of the languages it shows; the
    server accepts only languages published on the site. With the switch on, a guest's choice is kept
    in a cookie and a signed-in buyer's in the profile. Addresses still carry no language,
    `Accept-Language` is not read, and search engines and a guest who chose nothing get the Market's
-   default language. The API still refuses a language that is not published.
-9. **AI may draft translations of the fixed lists.** Names of categories, attributes, attribute
-   values and tags are written in English by people. AI may draft their other languages; a person
-   approves each one in the module that owns the list before a buyer sees it. Not allowed: names of
-   certificate types, and any entry that is or holds a claim word, an allergen or a diet, or that is
-   printed label text (ADR-0046 decision 4). Those are translated by people.
+   default language. The API still refuses a language that is not published. Any response that can
+   differ by that cookie is `private, no-store`, so guest pages are no longer left out of the
+   caching rule of ADR-0057 decision 10.
+9. **AI may draft translations of the fixed lists.** The owner's plan has these lists among the
+   texts to translate; how is decided here. Names of categories, attributes, attribute values,
+   variant options and tags are written in English by people. AI may draft their other languages; a
+   person approves each one in the module that owns the list before a buyer sees it. Not allowed:
+   names of certificate types, and any entry that is or holds a claim word, an allergen or a diet,
+   or that is printed label text (ADR-0046 decision 4). Those are translated by people.
 
 Tax invoices, Stripe receipts and product text stay as they are: English (ADR-0057 decision 11,
 ADR-0046). Digits stay Latin and the calendar Gregorian in every language.
 
 ## Consequences
 - **Deploy.** The list of codes is closed in audit rows and in events (`languages.*`). Adding codes
-  widens a version 1 field: a new reader takes every old message, but an old worker refuses an event
-  with a new code. So the API and the worker run this version before anybody adds one of the new
-  languages. Before a rollback, no new language may have been added.
+  widens a version 1 field: a new reader takes every old message, but an old worker puts an event
+  with a new code in the dead letters. So the API and the worker run this version before anybody
+  adds one of the new languages. The checks before a rollback are in
+  `docs/modules/languages/notes.md`.
 - This ADR changes no page: the new languages can be added and translated, not published. The
   surfaces, author kinds, panel gate, legal rule and picker each come with their own pull request
   and review (Hassan for decisions 3, 5, 7 and 8).
 - One more language later means one entry, the generator, and its claim words, font and Stripe
   support.
 - The generated file is checked in, so a change of the registry touches two files.
-- Bulk approval of panel texts means a person has not read every one. Sensitive texts and
-  everything a buyer reads are outside it.
+- Bulk approval of panel texts means a person has not read every one. Sensitive texts and everything
+  a buyer reads are outside it.
 
 ## Alternatives considered
 - **A shared package for the registry:** needs a build step, a Dockerfile line and a workspace entry

@@ -325,15 +325,21 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `node scripts/generate-language-registry.mjs`, and commit both files. `pnpm boundaries` fails while
   they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
 - `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
-  It becomes `true` per language together with its claim words, after a native reader's check.
+  It becomes `true` per language together with its claim words, after a native reader's check, and
+  only in a change that judges every stored row of that language again: claim words are looked at
+  when a row is saved, so rows saved before stay `reviewed` although they hold one.
 - `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
   (Chinese, Japanese, Korean). The files arrive with the panel and site work.
-- `fil` has three letters. `apps/api/test/language-codes.spec.ts` reads every language and locale
-  pattern of the API, the apps and the migrations, and fails when one refuses a registry code.
+- `fil` has three letters. `apps/api/test/language-codes.spec.ts` reads the patterns that stand
+  beside a language or locale name in the API, the apps and the migrations, and fails when one refuses
+  a registry code. A pattern written elsewhere (a route path, a helper) is not seen: use
+  `LANGUAGE_CODE_PATTERN` of the shared kernel in new code.
 - Lists that hold one entry per language have room for all of them: plan names (`MAX_LANGUAGES`) and
   slider pictures (`SLIDER_LIMITS.languages`) went from 10 to 20.
 - **Deploy notes.** The list of codes is closed in audit rows and events. Deploy the API and the
   worker together, and add none of the new languages before every node runs this version: an old
-  worker refuses an event with a new code. The panels and the site may follow in any order. Before a
-  rollback, check that no new language was added
-  (`SELECT DISTINCT language FROM languages.market_languages`).
+  worker puts an event with a new code in the dead letters. The panels and the site may follow in any
+  order. Before a rollback, check that no new language was ever added, a removed draft too
+  (`SELECT DISTINCT language FROM languages.market_language_history`); if one was, wait until every
+  event of `languages.outbox` is delivered. Check also that no plan and no slider holds more than ten
+  languages: the old code refuses them.
