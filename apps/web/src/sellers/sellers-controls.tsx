@@ -167,7 +167,7 @@ export function FollowingSignIn() {
   const t = useTranslations('sellers');
   const { setLoginOpen } = useStore();
   return (
-    <button className="btn" type="button" onClick={() => setLoginOpen(true)}>
+    <button className="btn" type="button" onClick={() => setLoginOpen(true, { for: 'sellers' })}>
       {t('sign-in')}
     </button>
   );

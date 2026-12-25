@@ -187,7 +187,7 @@ describe('Stores I follow', () => {
       screen.getByRole('heading', { name: 'Sign in to see the stores you follow' }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(store.setLoginOpen).toHaveBeenCalledWith(true);
+    expect(store.setLoginOpen).toHaveBeenCalledWith(true, { for: 'sellers' });
   });
 
   it('reads the page again after signing in, once', () => {
