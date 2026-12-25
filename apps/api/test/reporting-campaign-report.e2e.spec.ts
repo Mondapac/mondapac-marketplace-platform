@@ -16,10 +16,7 @@ import {
   CAMPAIGN_REPORT_READER,
   type CampaignReportReader,
 } from '../src/modules/reporting/application/ports/campaign-report-reader';
-import {
-  MARKETING_READER,
-  type MarketingReader,
-} from '../src/modules/reporting/application/ports/discount-use-store';
+import { MARKETING_READER } from '../src/modules/reporting/application/ports/discount-use-store';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
@@ -103,7 +100,7 @@ describe.each(TEST_MARKETS)('the report of a campaign over HTTP in market %s', (
           .overrideProvider(UNIT_OF_WORK)
           .useValue(new FakeUnitOfWork())
           .overrideProvider(MARKETING_READER)
-          .useValue({ historyRead: () => Promise.resolve(true) } as Partial<MarketingReader>)
+          .useValue({ historyRead: () => Promise.resolve(true) })
           .overrideProvider(CAMPAIGN_REPORT_READER)
           .useValue(reader),
     }));

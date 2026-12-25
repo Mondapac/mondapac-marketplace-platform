@@ -62,7 +62,7 @@ describe('the results of a campaign', () => {
       'New buyers31The goal of this campaign · Not known for 5 orders',
     );
     expect(tile('Repeat orders')).toContain('50');
-    const order = (label: string) => text()!.indexOf(label);
+    const order = (label: string) => text().indexOf(label);
     expect(order('New buyers')).toBeLessThan(order('Average order'));
     expect(tile('Discount cost')).toBe('Discount cost$835.50Mondapac $615.00 · Sellers $220.50');
     // A loss has the panel's minus sign.

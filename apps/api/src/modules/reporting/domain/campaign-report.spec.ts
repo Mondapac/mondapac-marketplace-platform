@@ -14,7 +14,6 @@ const at = (text: string) => Temporal.Instant.from(text);
 const TIME = { startsAt: at('2026-12-01T00:00:00Z'), endsAt: at('2026-12-10T00:00:00Z') };
 const DURING = at('2026-12-05T00:00:00Z');
 const LINK: CampaignOrderSource = { kind: 'link', id: 'bio' };
-const PARTNER: CampaignOrderSource = { kind: 'partner', id: 'cook' };
 
 const use = (orderId: string, over: Partial<CampaignDiscountUse> = {}): CampaignDiscountUse => ({
   orderId,
