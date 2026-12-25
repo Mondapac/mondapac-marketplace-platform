@@ -192,6 +192,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'loyalty.earn-on-order-paid',
       'loyalty.settle-on-dispute-decided',
       'loyalty.settle-on-refund',
+      // Marketing plan PR 3.6: a closed shop referral loses what is left of its rewards.
+      'marketing.close-referral-rewards',
       // Membership plan PR 1.1: a buyer's delivered orders are counted for the club, also while off.
       'memberships.count-order-on-delivery',
       'memberships.count-order-on-refund',

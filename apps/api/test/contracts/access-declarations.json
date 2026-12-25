@@ -964,6 +964,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "marketing.close-referral-rewards", "rule": "system" },
   {
     "name": "marketing.join-by-referral-code",
     "rule": "permissions",

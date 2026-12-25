@@ -28,8 +28,9 @@ const emailOf = ({ contactEmail }: OwnerContact): string | null =>
 
 /**
  * The operating and the registered address in a form that survives another spelling (`King St`, `12
- * King Street`): every number in it and its first word. An address without a number is taken whole.
+ * King Street`): every number in it and its first word that is not the kind of its unit. An address without a number is taken whole.
  */
+const UNIT_WORDS: readonly string[] = ['unit', 'shop', 'suite', 'level', 'floor', 'flat'];
 const addressesOf = ({ address, registeredAddress }: OwnerContact): readonly string[] =>
   [address, registeredAddress].flatMap((one) => {
     if (one === null) return [];
@@ -38,7 +39,7 @@ const addressesOf = ({ address, registeredAddress }: OwnerContact): readonly str
       .map((key) => (one[key] ?? '').normalize('NFKC').toLowerCase())
       .join(' ');
     const numbers = text.match(/\p{N}+/gu)?.sort() ?? [];
-    const words = text.match(/\p{L}{3,}/gu) ?? [];
+    const words = (text.match(/\p{L}{3,}/gu) ?? []).filter((word) => !UNIT_WORDS.includes(word));
     if (words.length === 0) return [];
     return [[...numbers, ...(numbers.length > 0 ? words.slice(0, 1) : words)].join('/')];
   });

@@ -5,11 +5,15 @@ import {
   daysAfter,
   freeSlotOf,
   canReject,
+  grantsOf,
+  verdictBeforeGiving,
   normalizeReferralCode,
   progressOf,
   readTerms,
   verdictOf,
   type ReferralFacts,
+  type SellerReferral,
+  type SellerReferralTerms,
 } from './seller-referral';
 
 const NOTHING = { rate: null, amount: null };
@@ -178,15 +182,52 @@ describe('one referral', () => {
 
   it('tells the inviting shop the same for one on its way and one an admin looks at', () => {
     expect(
-      REFERRAL_STATUSES.map((status) => [status, progressOf(status), canReject(status)]),
+      REFERRAL_STATUSES.map((status) => [
+        status,
+        progressOf({ status, rewardState: 'NONE' }),
+        canReject(status),
+      ]),
     ).toEqual([
       ['JOINED', 'waiting', true],
       ['RUNNING', 'on-the-way', true],
       ['HELD', 'on-the-way', true],
       ['REACHED', 'on-the-way', true],
-      ['EXPIRED', 'ended', false],
+      ['EXPIRED', 'ended', true],
       ['REJECTED', 'ended', false],
     ]);
+    expect(progressOf({ status: 'REACHED', rewardState: 'GIVEN' })).toBe('reached');
+  });
+
+  it('asks again only what an admin has not approved, and any later change of a bank account', () => {
+    const doubts: ReferralFacts = { ...FACTS, owner: 'same', bankAccountChanged: true };
+    expect(verdictBeforeGiving(FACTS, [])).toEqual({ status: 'REACHED' });
+    expect(verdictBeforeGiving({ ...FACTS, owner: 'same' }, ['OWNER_MAYBE_SAME'])).toEqual({
+      status: 'REACHED',
+    });
+    expect(verdictBeforeGiving(doubts, ['OWNER_MAYBE_SAME', 'BANK_ACCOUNT_CHANGED'])).toEqual({
+      status: 'HELD',
+      holdReasons: ['BANK_ACCOUNT_CHANGED', 'OWNER_MAYBE_SAME'],
+      identityHolds: ['BANK_ACCOUNT_CHANGED', 'OWNER_MAYBE_SAME'],
+    });
+    expect(
+      verdictBeforeGiving({ ...FACTS, bankAccount: 'same' }, ['BANK_ACCOUNT_UNKNOWN']),
+    ).toEqual({ status: 'REJECTED', rejectReason: 'SAME_BANK_ACCOUNT' });
+  });
+
+  it('gives each side its own parts, and the inviting shop none over its yearly limit', () => {
+    const rate = { rateBps: 500, months: 3, capMinor: null };
+    const amount = { amountMinor: 5000n, months: 12 };
+    const terms = { referrer: { rate, amount }, shop: { rate, amount } } as SellerReferralTerms;
+    const shops = { sellerId: 'new', referringSellerId: 'old' };
+    const parts = (referrerReward: object | null) =>
+      grantsOf({ ...shops, referrerReward } as unknown as SellerReferral, terms);
+    expect(parts({ year: 2026, slot: 1 })).toEqual([
+      { part: 'REFERRER_RATE', sellerId: 'old', ...rate },
+      { part: 'REFERRER_AMOUNT', sellerId: 'old', ...amount },
+      { part: 'SHOP_RATE', sellerId: 'new', ...rate },
+      { part: 'SHOP_AMOUNT', sellerId: 'new', ...amount },
+    ]);
+    expect(parts(null).map(({ part }) => part)).toEqual(['SHOP_RATE', 'SHOP_AMOUNT']);
   });
 
   it('takes the lowest free place, and none past the limit of its own terms', () => {

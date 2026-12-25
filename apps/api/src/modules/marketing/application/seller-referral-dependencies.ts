@@ -1,14 +1,18 @@
 import type { CallContext, Clock, Id, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { SellerReferralRejected } from '../domain/events';
 import {
   freeSlotOf,
   type PublishedReferralTerms,
+  type ReferralRejectReason,
   type SellerReferral,
 } from '../domain/seller-referral';
 import type { MarketingPolicy, MarketingSettings } from './ports/marketing-policy';
 import type { ReferralBankAccounts, ReferralSales, ReferralShops } from './ports/referral-facts';
+import type { ReferralRewards } from './ports/referral-rewards';
 import type {
   ReferralCodes,
   ReferralUpdate,
@@ -26,9 +30,11 @@ export interface SellerReferralDependencies {
   readonly shops: ReferralShops;
   readonly sales: ReferralSales;
   readonly bankAccounts: ReferralBankAccounts;
+  readonly rewards: ReferralRewards;
   readonly policy: MarketingPolicy;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
+  readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -67,4 +73,41 @@ export async function reachReferral(
     version: referral.version + 1,
   };
   return { next, outcome: await deps.referrals.update(context.market, next) };
+}
+
+/**
+ * Closes a referral, whoever decided it. Its rewards are taken back outside this unit, by the event
+ * it writes (`closeReferralRewards`), and by the hourly check when that did not come through.
+ */
+export async function rejectReferral(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  referral: SellerReferral,
+  rejectReason: ReferralRejectReason,
+  decidedBy: Id<'Account'> | null,
+): Promise<{ readonly next: SellerReferral; readonly outcome: ReferralUpdate }> {
+  const next: SellerReferral = {
+    ...referral,
+    status: 'REJECTED',
+    identityHolds: [],
+    rejectReason,
+    referrerReward: null,
+    rewardState: 'CANCELLING',
+    givingSince: null,
+    decidedAt: deps.clock.now(),
+    decidedByAccountId: decidedBy,
+    version: referral.version + 1,
+  };
+  const outcome = await deps.referrals.update(context.market, next);
+  if (outcome === 'updated') {
+    await deps.outbox.append(context, [
+      SellerReferralRejected.record({
+        aggregateId: next.id,
+        aggregateVersion: next.version,
+        occurredAt: deps.clock.now(),
+        payload: { referralId: next.id },
+      }),
+    ]);
+  }
+  return { next, outcome };
 }
