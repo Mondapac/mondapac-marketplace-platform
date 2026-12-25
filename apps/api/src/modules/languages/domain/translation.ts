@@ -34,6 +34,9 @@ export const TRANSLATION_LIST_STATUSES: readonly TranslationListStatus[] = [
   ...TRANSLATION_STATUSES,
 ];
 
+/** The kinds a buyer's catalogue, and its staff preview, hold. Page texts are served with their page. */
+export const CATALOGUE_KINDS: readonly KeyKind[] = ['site', 'email'];
+
 export type KeyState = 'active' | 'obsolete';
 
 /**

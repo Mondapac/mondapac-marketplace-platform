@@ -542,9 +542,86 @@ export function describeTranslationListAtSize(): void {
         ]);
       });
 
+      const storeThatWaits = (
+        name: string,
+        before: () => Promise<unknown>,
+      ): PrismaTranslationRepository => {
+        let done = false;
+        return new Proxy(store, {
+          get(target, asked) {
+            const value = Reflect.get(target, asked) as (...args: unknown[]) => unknown;
+            if (asked === name && !done) {
+              return async (...args: unknown[]) => {
+                done = true;
+                await before();
+                return value.apply(target, args);
+              };
+            }
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+      };
+
+      it('moves a text that was saved while the run was under way', async () => {
+        manifest = manifestOf(BASE + 3, (index) => `Third text ${index}`);
+        const during = storeThatWaits('catalogueKeys', async () => {
+          clock.advance(Temporal.Duration.from({ seconds: 5 }));
+          await owner.query(
+            `INSERT INTO languages.translations
+               (id, market_id, tenant_id, language, key, text, status, english_fingerprint,
+                sensitive, version, author_account_id, created_at, updated_at)
+             VALUES ($1, $2, $3, 'de', 'bulk.k00003', 'x', 'reviewed', $4, false, 1, $5, $6, $6)`,
+            [
+              ids.next(),
+              market.marketId,
+              market.tenantId,
+              fingerprintOf('New text 3'),
+              me,
+              clock.now().toString(),
+            ],
+          );
+        });
+        expect(await sync(during)).toMatchObject({ ok: true, value: { outcome: 'synced' } });
+        const row = await owner.query(
+          `SELECT status FROM languages.translations WHERE market_id = $1 AND language = 'de'`,
+          [market.marketId],
+        );
+        expect(row.rows).toEqual([{ status: 'changed' }]);
+      });
+
+      it('holds a key only while its English is the one that was read', async () => {
+        const hold = (english: string) =>
+          db.unitOfWork.run<boolean, never>(market, async () => ({
+            ok: true,
+            value: await store.holdKey(market, 'bulk.k00003', fingerprintOf(english)),
+          }));
+        expect(await hold('Third text 3')).toEqual({ ok: true, value: true });
+        expect(await hold('New text 3')).toEqual({ ok: true, value: false });
+        // A sync that changes the key waits for the save that holds it.
+        const order: string[] = [];
+        let started = (): void => undefined;
+        const holding = new Promise<void>((resolve) => (started = resolve));
+        const save = db.unitOfWork.run<null, never>(market, async () => {
+          await store.holdKey(market, 'bulk.k00003', fingerprintOf('Third text 3'));
+          started();
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          order.push('saved');
+          return { ok: true, value: null };
+        });
+        await holding;
+        await owner.query(
+          `UPDATE languages.translation_keys SET english = english
+            WHERE market_id = $1 AND key = 'bulk.k00003'`,
+          [market.marketId],
+        );
+        order.push('moved');
+        await save;
+        expect(order).toEqual(['saved', 'moved']);
+      });
+
       it('lets an older release write nothing once a newer one has started', async () => {
-        const newer = manifestOf(BASE + 4, (index) => `Newest text ${index}`);
-        const older = manifestOf(BASE + 3, (index) => `Older text ${index}`);
+        const newer = manifestOf(BASE + 5, (index) => `Newest text ${index}`);
+        const older = manifestOf(BASE + 4, (index) => `Older text ${index}`);
         // The older worker is between two batches when the newer one starts and stops.
         let interrupted = false;
         const slow = new Proxy(store, {
@@ -553,12 +630,12 @@ export function describeTranslationListAtSize(): void {
             if (name === 'syncState' && !interrupted) {
               return async (...args: unknown[]) => {
                 const state = (await value.apply(target, args)) as { syncing: number | null };
-                if (state.syncing === BASE + 3 && !interrupted) {
+                if (state.syncing === BASE + 4 && !interrupted) {
                   interrupted = true;
                   await owner.query(
                     `UPDATE languages.translation_release SET syncing_release = $2
                       WHERE market_id = $1`,
-                    [market.marketId, BASE + 4],
+                    [market.marketId, BASE + 5],
                   );
                   return value.apply(target, args);
                 }
@@ -584,7 +661,7 @@ export function describeTranslationListAtSize(): void {
       });
 
       it('leaves one whole catalogue when two workers of a release run at once', async () => {
-        manifest = manifestOf(BASE + 5, (index) => `Shared text ${index}`);
+        manifest = manifestOf(BASE + 6, (index) => `Shared text ${index}`);
         const results = await Promise.all([sync(), sync()]);
         expect(results.map((r) => (r.ok ? r.value.outcome : r.error.code)).sort()).toEqual([
           'synced',

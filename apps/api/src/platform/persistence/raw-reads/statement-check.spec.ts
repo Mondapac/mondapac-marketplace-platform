@@ -177,6 +177,36 @@ describe('raw read statement check', () => {
       `SELECT count(*) FROM "certification"."issuers" i`,
     ],
     [
+      'an aggregate of a whole row',
+      'aggregate-shape:array_agg',
+      `SELECT array_agg(i ORDER BY i.id) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'a sort operator in an aggregate',
+      'sort-operator',
+      `SELECT array_agg(i.id ORDER BY i.id USING OPERATOR(public.<)) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'a sort operator in ORDER BY',
+      'sort-operator',
+      `SELECT i.id FROM "certification"."issuers" i WHERE i.market_id = $1 ORDER BY i.id USING <`,
+    ],
+    [
+      'a collation outside the list',
+      'collation-not-allowed:evil.x',
+      `SELECT max(i.id COLLATE "evil"."x") FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'JSON_ARRAYAGG',
+      'json-node:JsonArrayAgg',
+      `SELECT JSON_ARRAYAGG(i.id) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'JSON_OBJECTAGG',
+      'json-node:JsonObjectAgg',
+      `SELECT JSON_OBJECTAGG(i.id: i.state) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
       'a function in the FILTER of an aggregate',
       'function-not-allowed:pg_sleep',
       `SELECT count(*) FILTER (WHERE pg_sleep(1) IS NULL) FROM "certification"."issuers" i WHERE i.market_id = $1`,

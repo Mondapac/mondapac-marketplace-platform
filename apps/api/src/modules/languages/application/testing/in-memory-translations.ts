@@ -306,6 +306,11 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
+  holdKey(market: MarketContext, key: string, fingerprint: string): Promise<boolean> {
+    const held = this.keysOf(market).get(key);
+    return Promise.resolve(held?.state === 'active' && held.fingerprint === fingerprint);
+  }
+
   insert(
     market: MarketContext,
     record: TranslationRecord,

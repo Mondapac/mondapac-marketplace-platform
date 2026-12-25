@@ -172,6 +172,10 @@ export async function writeText(
     asDraft: request.asDraft,
   });
   if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
+  // The checks above judged the text against this English; a sync may have moved it since.
+  if (!(await deps.translations.holdKey(context.market, key.key, key.fingerprint))) {
+    return err({ code: 'translations.conflict' });
+  }
   const version = (existing?.version ?? 0) + 1;
   const id = existing?.id ?? deps.ids.next<'Translation'>();
   const revision: TranslationRevision = {
@@ -634,7 +638,6 @@ export async function syncTranslationKeys(
   if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
   const manifest = deps.manifest.current();
   const { market } = context;
-  const now = deps.clock.now();
 
   /** Under the lock: whether this release still has keys to sync, only facts to repair, or neither. */
   const turn = async (): Promise<'sync' | 'facts' | 'none'> => {
@@ -658,7 +661,8 @@ export async function syncTranslationKeys(
     market,
     async () => {
       const mode = await turn();
-      if (mode === 'sync') await deps.translations.startSync(market, manifest.release, now);
+      if (mode === 'sync')
+        await deps.translations.startSync(market, manifest.release, deps.clock.now());
       return ok(mode);
     },
   );
@@ -701,6 +705,8 @@ export async function syncTranslationKeys(
                 current,
               )
             : EMPTY_PLAN;
+        // The batch's own time: a text saved while the run was under way is older than its change.
+        const now = deps.clock.now();
         const taken = await deps.translations.applySync(market, plan, manifest.release, now);
         // A changed or revived key got its facts with its new English.
         const rewritten = new Set([...plan.changed, ...plan.revived].map((entry) => entry.key));
@@ -729,7 +735,7 @@ export async function syncTranslationKeys(
     await deps.translations.recordRelease(
       market,
       { release: manifest.release, hash: manifest.hash },
-      now,
+      deps.clock.now(),
     );
     return ok(true);
   });

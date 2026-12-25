@@ -20,6 +20,7 @@ import type {
   TranslationRowQuery,
 } from '../application/ports/translation.repository';
 import {
+  CATALOGUE_KINDS,
   keyFacts,
   TRANSLATION_LIST_STATUSES,
   type KeyFacts,
@@ -406,15 +407,16 @@ export class PrismaTranslationRepository implements TranslationRepository {
     }
 
     for (const part of chunks(plan.obsolete)) {
+      // The key first: a save under way holds it, and its text is then read below.
+      await db.languagesTranslationKey.updateMany({
+        where: { marketId: market.marketId, key: { in: part } },
+        data: { state: 'obsolete', lastRelease: release, updatedAt: when },
+      });
       const losing = await db.languagesTranslation.findMany({
         where: { marketId: market.marketId, key: { in: part }, status: 'reviewed' },
         select: { language: true },
       });
       for (const row of losing) taken.add(row.language);
-      await db.languagesTranslationKey.updateMany({
-        where: { marketId: market.marketId, key: { in: part } },
-        data: { state: 'obsolete', lastRelease: release, updatedAt: when },
-      });
       await db.languagesTranslation.updateMany({
         where: {
           marketId: market.marketId,
@@ -619,6 +621,16 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return rows.map(recordOf);
   }
 
+  async holdKey(market: MarketContext, key: string, fingerprint: string): Promise<boolean> {
+    // The value is the one it has: the statement takes the row's lock, which a sync's change of
+    // the English waits for, and checks the English again after any wait.
+    const held = await this.prisma.tx(market).languagesTranslationKey.updateMany({
+      where: { marketId: market.marketId, key, state: 'active', fingerprint },
+      data: { fingerprint },
+    });
+    return held.count === 1;
+  }
+
   async insert(
     market: MarketContext,
     record: TranslationRecord,
@@ -686,7 +698,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
         marketId: market.marketId,
         language,
         status: 'reviewed',
-        translationKey: { kind: { not: 'page' } },
+        translationKey: { kind: { in: [...CATALOGUE_KINDS] } },
       },
       select: { key: true, text: true },
       orderBy: { key: 'asc' },
@@ -703,7 +715,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
         marketId: market.marketId,
         language,
         status: { not: 'obsolete' },
-        translationKey: { kind: { not: 'page' } },
+        translationKey: { kind: { in: [...CATALOGUE_KINDS] } },
       },
       select: { key: true, text: true },
       orderBy: { key: 'asc' },

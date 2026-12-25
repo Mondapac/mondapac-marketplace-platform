@@ -217,6 +217,11 @@ export interface TranslationRepository {
   }>;
   /** Every translation of a language, whatever its status. */
   ofLanguage(market: MarketContext, language: string): Promise<readonly TranslationRecord[]>;
+  /**
+   * Holds an active key whose English is still `fingerprint` until the unit ends, so that no sync
+   * moves its English between this check and the save; false when it moved already.
+   */
+  holdKey(market: MarketContext, key: string, fingerprint: string): Promise<boolean>;
   /** Inserts a first translation; false when one exists already (nothing written). */
   insert(
     market: MarketContext,

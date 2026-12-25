@@ -360,8 +360,15 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   and the job repairs them when the code's answer moved, in every worker start and daily run. NULL means not
   worked out yet: the claim filter then keeps the key, the area filter does not. The list shows the area
   that the code answers now, so a changed `areaOf` needs only the next sync to filter by it.
-- **A new kind of key** goes in `KEY_KINDS` (`domain/translation.ts`), the CHECK of
-  `translation_keys.kind`, `TRANSLATION_KINDS` and `translations.list.filter.kind` in the admin.
+- **A new kind of key** needs all of these: `KEY_KINDS` (`domain/translation.ts`; the API's enums follow
+  it), the CHECK of `translation_keys.kind`, `TRANSLATION_KINDS` and `translations.list.filter.kind` in
+  the admin, and the shape of `kind` in the admin relay (`apps/admin/src/server/bff.ts`, three routes).
+  Decide also: `CATALOGUE_KINDS` lists the kinds the public catalogue and the preview serve, so a new
+  one stays private until it is added there; `coverage` counts every kind, and so does the publish gate;
+  and the relay's shape of `area` takes no capital letter, which some panel areas have.
+- **A save holds its key** (`holdKey`): it locks the key's row and checks that the English is still the one
+  the text was judged against. A sync waits for it, and a save that comes after a sync answers
+  `translations.conflict`, so no text stays Reviewed for English that is gone.
 - **The key sync works in batches** of 500 keys, one unit each, under the Market's lock. Each batch
   reads its keys again and plans them again, so a run that stopped is finished by the next one and
   nothing is done twice. `translation_release.syncing_release` names the release under way: a worker of
@@ -377,6 +384,11 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   unit 1.0 s; 6,400 changed texts 15 s; the daily run with nothing to do 4 s, nearly all of it the claim
   check, in steps of a tenth of a second. No new index: a page reads all keys of one language by design.
 - **Deploy**: migration `20261225190000`, then API and worker, then the job runs at the worker's start and
-  fills `claim_word`. Until it has run, the claim filter keeps every row. **Rollback**: old code runs
-  on the new columns; run `down.sql` only after every node is old. Keys an old worker writes have no
-  facts until a new worker starts.
+  fills `claim_word`. Until it has run, the claim filter keeps every row. An old node that syncs a page
+  leaves a new key without facts, and a changed text with its old `claim_word`: the claim filter may then
+  miss that key until the next worker start or daily run (saving and approving check the words
+  again, so nothing unsafe is published). An old worker does not know `syncing_release`. So when the
+  last old node is gone, restart one worker and check that `translation_release.release` is the release that runs.
+- **Rollback**: old code runs on the new columns; run `down.sql` only after every node is old. If a release
+  is withdrawn while its sync is half done, the texts it already moved stay Changed (buyers read
+  English) and the release before cannot move them back: go forward with a newer release.
