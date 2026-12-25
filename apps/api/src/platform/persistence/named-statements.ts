@@ -127,6 +127,28 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         values[3].every((id: unknown) => typeof id === 'string' && UUID.test(id))
       );
     }
+    if (sql === WALLET_BALANCE_MISMATCHES_TEXT) {
+      return (
+        values.length === 11 &&
+        values
+          .slice(0, 10)
+          .every((value, n) => value === (n % 2 === 0 ? market.marketId : market.tenantId)) &&
+        withinLimit(values[10], MAX_WALLET_MISMATCHES)
+      );
+    }
+    if (sql === WALLET_UNBALANCED_JOURNALS_TEXT) {
+      return (
+        values.length === 7 &&
+        values[0] === market.marketId &&
+        values[1] === market.tenantId &&
+        typeof values[2] === 'string' &&
+        UUID.test(values[2]) &&
+        withinLimit(values[3], MAX_WALLET_JOURNAL_PAGE) &&
+        values[4] === market.marketId &&
+        values[5] === market.tenantId &&
+        withinLimit(values[6], MAX_WALLET_MISMATCHES)
+      );
+    }
     if (sql === LOCK_ORDER_NET_REVENUE_TEXT) {
       return (
         values.length === 3 &&
@@ -170,6 +192,10 @@ export const MAX_LOCKED_STOCK_ITEMS = 1000;
 
 const CATEGORY_SLUG = /^(?=.{2,80}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** An integer from 1 to `max`: a bound LIMIT. */
+const withinLimit = (value: unknown, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max;
 
 /** One locked stock item: the columns a stock writer decides from (inventory data design 4.3). */
 export interface LockedStockItem {
@@ -294,6 +320,35 @@ export const MAX_LOCKED_NET_REVENUE_ORDERS = 1000;
 /** The answer of `reporting.lock-order-net-revenue`: one order's row, locked until the unit ends. */
 export interface LockedOrderNetRevenue {
   readonly orderId: string;
+}
+
+/** The most mismatches one wallet reconcile statement answers. */
+export const MAX_WALLET_MISMATCHES = 101;
+
+/** The most journals one `wallet.unbalanced-journals` call reads. */
+export const MAX_WALLET_JOURNAL_PAGE = 10_000;
+
+/** One place where a Market's wallet books disagree (`wallet.balance-mismatches`). */
+export interface WalletBalanceMismatch {
+  readonly check:
+    | 'postings-vs-available'
+    | 'lots-vs-available'
+    | 'held-holds-vs-held'
+    | 'holds-account-vs-held-holds';
+  readonly accountId: string;
+  readonly expected: bigint;
+  readonly actual: bigint;
+}
+
+/**
+ * One row of `wallet.unbalanced-journals`. Every row says where the page ended (`lastId` null: no
+ * journal was left); `journalId` is null on the one row of a page whose journals all balance.
+ */
+export interface WalletUnbalancedJournal {
+  readonly lastId: string | null;
+  readonly read: number;
+  readonly journalId: string | null;
+  readonly total: bigint;
 }
 
 /** The checked-in list: statement name to its input and its rows. */
@@ -542,6 +597,27 @@ export interface NamedStatements {
   readonly 'sellers.lock-service-area-set': {
     readonly params: { readonly mode: 'shared' | 'exclusive' };
     readonly row: LockedServiceAreaSet;
+  };
+  /**
+   * The wallet accounts of the unit's Market and tenant whose books disagree (marketing 3.1a2; wallet
+   * notes, "Daily reconcile"): per wallet, postings = available = remaining of its lots, and its
+   * held holds = held; the `holds` account = all held holds. One statement, so one snapshot: a
+   * booking that commits meanwhile is seen wholly or not at all. At most `limit` rows. Reads only;
+   * takes no lock.
+   */
+  readonly 'wallet.balance-mismatches': {
+    readonly params: { readonly limit: number };
+    readonly row: WalletBalanceMismatch;
+  };
+  /**
+   * Reads the next `page` journals of the unit's Market and tenant after `after`, in id order (the
+   * unique index on Market and id), and answers those whose legs do not sum to zero or that have no
+   * legs, at most `limit`. Journals are insert-only, so the pages of one run need no shared
+   * snapshot. Reads only; takes no lock.
+   */
+  readonly 'wallet.unbalanced-journals': {
+    readonly params: { readonly after: string; readonly page: number; readonly limit: number };
+    readonly row: WalletUnbalancedJournal;
   };
 }
 
@@ -1331,6 +1407,159 @@ const BUYER_FIRST_WITH_SELLERS_TEXT = buyerFirstWithSellersStatement(
   [],
 ).sql;
 
+/** The statement of `wallet.balance-mismatches`: Market and tenant per table, then the limit. */
+export function walletBalanceMismatchesStatement(market: MarketContext, limit: number): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    WITH accounts AS (
+      SELECT a.id, a.kind
+        FROM "wallet"."accounts" AS a
+       WHERE a.market_id = ${marketId} AND a.tenant_id = ${tenantId}
+         AND a.kind IN ('credit_liability', 'holds')
+    ), cached AS (
+      SELECT b.wallet_account_id AS id, b.available_minor, b.held_minor
+        FROM "wallet"."balances" AS b
+       WHERE b.market_id = ${marketId} AND b.tenant_id = ${tenantId}
+    ), posted AS (
+      SELECT p.account_id AS id, SUM(p.amount_minor) AS total
+        FROM "wallet"."postings" AS p
+       WHERE p.market_id = ${marketId} AND p.tenant_id = ${tenantId}
+       GROUP BY p.account_id
+    ), lotted AS (
+      SELECT l.wallet_account_id AS id, SUM(l.remaining_minor) AS total
+        FROM "wallet"."lots" AS l
+       WHERE l.market_id = ${marketId} AND l.tenant_id = ${tenantId}
+       GROUP BY l.wallet_account_id
+    ), holding AS (
+      SELECT h.wallet_account_id AS id, SUM(h.amount_minor) AS total
+        FROM "wallet"."holds" AS h
+       WHERE h.market_id = ${marketId} AND h.tenant_id = ${tenantId} AND h.status = 'held'
+       GROUP BY h.wallet_account_id
+    ), wallets AS (
+      SELECT a.id,
+             COALESCE(c.available_minor, 0) AS available, COALESCE(c.held_minor, 0) AS held,
+             COALESCE(p.total, 0) AS posted, COALESCE(l.total, 0) AS lotted,
+             COALESCE(h.total, 0) AS holding
+        FROM accounts AS a
+        LEFT JOIN cached AS c ON c.id = a.id
+        LEFT JOIN posted AS p ON p.id = a.id
+        LEFT JOIN lotted AS l ON l.id = a.id
+        LEFT JOIN holding AS h ON h.id = a.id
+       WHERE a.kind = 'credit_liability'
+    )
+    SELECT m.name, m.id::text AS account_id, m.expected::text AS expected, m.actual::text AS actual
+      FROM (
+        SELECT 'postings-vs-available' AS name, w.id, w.available AS expected, w.posted AS actual
+          FROM wallets AS w WHERE w.posted <> w.available
+        UNION ALL
+        SELECT 'lots-vs-available', w.id, w.available, w.lotted
+          FROM wallets AS w WHERE w.lotted <> w.available
+        UNION ALL
+        SELECT 'held-holds-vs-held', w.id, w.held, w.holding
+          FROM wallets AS w WHERE w.holding <> w.held
+        UNION ALL
+        SELECT 'holds-account-vs-held-holds', a.id, t.total, COALESCE(p.total, 0)
+          FROM accounts AS a
+          LEFT JOIN posted AS p ON p.id = a.id
+         CROSS JOIN (SELECT COALESCE(SUM(h.total), 0) AS total FROM holding AS h) AS t
+         WHERE a.kind = 'holds' AND COALESCE(p.total, 0) <> t.total
+      ) AS m
+     ORDER BY m.name, m.id
+     LIMIT ${limit}::int4`;
+}
+
+async function walletBalanceMismatches(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'wallet.balance-mismatches'>,
+): Promise<WalletBalanceMismatch[]> {
+  if (!withinLimit(params.limit, MAX_WALLET_MISMATCHES)) {
+    throw new RangeError('wallet.balance-mismatches: limit out of range');
+  }
+  const rows = (await runner.query(walletBalanceMismatchesStatement(market, params.limit))) as {
+    name: WalletBalanceMismatch['check'];
+    account_id: string;
+    expected: string;
+    actual: string;
+  }[];
+  return rows.map((row) => ({
+    check: row.name,
+    accountId: row.account_id,
+    expected: BigInt(row.expected),
+    actual: BigInt(row.actual),
+  }));
+}
+
+const WALLET_BALANCE_MISMATCHES_TEXT = walletBalanceMismatchesStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  1,
+).sql;
+
+/** The statement of `wallet.unbalanced-journals`: the page of journals, then their legs. */
+export function walletUnbalancedJournalsStatement(
+  market: MarketContext,
+  after: string,
+  page: number,
+  limit: number,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    WITH page AS (
+      SELECT j.id
+        FROM "wallet"."journals" AS j
+       WHERE j.market_id = ${marketId} AND j.tenant_id = ${tenantId} AND j.id > ${after}::uuid
+       ORDER BY j.id
+       LIMIT ${page}::int4
+    ), unbalanced AS (
+      SELECT g.id, COALESCE(SUM(p.amount_minor), 0) AS total
+        FROM page AS g
+        LEFT JOIN "wallet"."postings" AS p
+          ON p.market_id = ${marketId} AND p.tenant_id = ${tenantId} AND p.journal_id = g.id
+       GROUP BY g.id
+      HAVING COALESCE(SUM(p.amount_minor), 0) <> 0 OR COUNT(p.journal_id) = 0
+    )
+    SELECT (SELECT g.id::text FROM page AS g ORDER BY g.id DESC LIMIT 1) AS last_id,
+           (SELECT COUNT(*)::int4 FROM page) AS read,
+           u.id::text AS journal_id, u.total::text AS total
+      FROM (SELECT 1) AS one
+      LEFT JOIN unbalanced AS u ON true
+     ORDER BY u.id
+     LIMIT ${limit}::int4`;
+}
+
+async function walletUnbalancedJournals(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'wallet.unbalanced-journals'>,
+): Promise<WalletUnbalancedJournal[]> {
+  const name = 'wallet.unbalanced-journals';
+  if (typeof params.after !== 'string' || !UUID.test(params.after)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  if (
+    !withinLimit(params.page, MAX_WALLET_JOURNAL_PAGE) ||
+    !withinLimit(params.limit, MAX_WALLET_MISMATCHES)
+  ) {
+    throw new RangeError(`${name}: page or limit out of range`);
+  }
+  const rows = (await runner.query(
+    walletUnbalancedJournalsStatement(market, params.after, params.page, params.limit),
+  )) as { last_id: string | null; read: number; journal_id: string | null; total: string | null }[];
+  return rows.map((row) => ({
+    lastId: row.last_id,
+    read: row.read,
+    journalId: row.journal_id,
+    total: BigInt(row.total ?? '0'),
+  }));
+}
+
+const WALLET_UNBALANCED_JOURNALS_TEXT = walletUnbalancedJournalsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  1,
+  1,
+).sql;
+
 /** Runs one named statement on the open read-write unit's transaction. */
 export async function runNamedStatement<K extends NamedStatementName>(
   runner: RawRunner,
@@ -1452,6 +1681,18 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'sellers.lock-service-area-set'>,
+      );
+    case 'wallet.balance-mismatches':
+      return await walletBalanceMismatches(
+        runner,
+        market,
+        params as NamedStatementParams<'wallet.balance-mismatches'>,
+      );
+    case 'wallet.unbalanced-journals':
+      return await walletUnbalancedJournals(
+        runner,
+        market,
+        params as NamedStatementParams<'wallet.unbalanced-journals'>,
       );
     default:
       throw new Error('Unknown named statement');

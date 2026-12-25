@@ -26,6 +26,7 @@ import {
   PAGE_SCHEDULE_ALERT,
   SLIDER_ALERT,
   CAMPAIGN_BUDGET_ALERT,
+  WALLET_BOOKS_MISMATCH,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
@@ -76,6 +77,7 @@ const LOOK: Readonly<
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
+  [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [PUSH_DELIVERY_FAILING]: {
     icon: 'alert-circle',
     tone: 'attention',
@@ -149,6 +151,7 @@ function hrefOf(notice: AdminNotice): string | null {
     const known = PUSH_SERVICES.some((name) => name === service);
     return known ? `${ORDER_ALERTS_HREF}#setting-push-delivery-${service}` : ORDER_ALERTS_HREF;
   }
+  if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
   if (notice.kind === DELIVERY_FALLBACK_OVER_CAP) return '/settings/delivery';
   if (notice.kind === ASSISTANT_SPEND_CAP_REACHED) return '/settings/assistant';
   if (notice.kind === AI_IN_HOUSE_ROLLED_BACK) return '/settings/ai-models';
@@ -283,6 +286,11 @@ export function AdminNotifications({
         return t.rich('kind.campaign-budget-alert', {
           strong,
           alert: (notice.params.alert ?? 'other').replaceAll('-', '_'),
+        });
+      case WALLET_BOOKS_MISMATCH:
+        return t.rich('kind.wallet-books-mismatch', {
+          strong,
+          mismatches: notice.params.mismatches ?? 0,
         });
       case PUSH_DELIVERY_FAILING:
         return t.rich('kind.push-delivery-failing', {

@@ -116,6 +116,13 @@ export interface ReconcileMismatch {
   readonly actual: bigint;
 }
 
+/** What one page of the journal check read: its last journal (null: none was left) and its faults. */
+export interface JournalCheckPage {
+  readonly last: Id<'WalletJournal'> | null;
+  readonly read: number;
+  readonly mismatches: readonly ReconcileMismatch[];
+}
+
 /**
  * The wallet ledger of one Market (`wallet.*`). Every method runs inside the caller's unit.
  * Journals, postings and hold lots are insert-only; the database refuses anything else.
@@ -239,11 +246,21 @@ export interface WalletRepository {
   ): Promise<readonly Lot[]>;
 
   /**
-   * Read-only. The mismatches between postings, lots, holds and the cached balances (empty when
-   * the books agree): per wallet, postings = available = lots and held holds = held; every journal
-   * sums to zero; the `holds` account = all held holds. The base of the nightly reconciliation.
+   * The accounts whose books disagree, read in one snapshot (empty when they agree): per wallet,
+   * postings = available = lots and held holds = held; the `holds` account = all held holds. At most
+   * `limit`. Reads only, in a read-write unit (a named statement).
    */
-  reconcile(market: MarketContext): Promise<readonly ReconcileMismatch[]>;
+  balanceMismatches(market: MarketContext, limit: number): Promise<readonly ReconcileMismatch[]>;
+  /**
+   * The next `page` journals after `after` (null: from the first), in id order, and those of them
+   * whose legs do not sum to zero, at most `limit`. Reads only, in a read-write unit.
+   */
+  unbalancedJournals(
+    market: MarketContext,
+    after: Id<'WalletJournal'> | null,
+    page: number,
+    limit: number,
+  ): Promise<JournalCheckPage>;
 
   dueLots(market: MarketContext, now: Temporal.Instant, limit: number): Promise<readonly DueLot[]>;
   dueHolds(

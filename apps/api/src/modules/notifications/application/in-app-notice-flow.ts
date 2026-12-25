@@ -4,6 +4,7 @@ import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shar
 import type { AccessDeclaration, AuthorisationCheck, PermissionKey } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { MARKETING_CAMPAIGN_VIEW } from '../../marketing';
+import { WALLET_SETTINGS_VIEW } from '../../wallet';
 import {
   CATALOG_OWN_PRODUCT_VIEW,
   CATALOG_PLATFORM_IMPORT_RUN,
@@ -57,6 +58,7 @@ import {
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
@@ -305,6 +307,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_CAMPAIGN_BUDGET_ALERT]: {
     name: 'notifications.see-admin-campaign-budget-notices',
     rule: { kind: 'permissions', allOf: [MARKETING_CAMPAIGN_VIEW.key] },
+  },
+  // The admins who see the wallet switch of the Market see that its books disagree.
+  [ADMIN_WALLET_BOOKS_MISMATCH]: {
+    name: 'notifications.see-admin-wallet-books-notices',
+    rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
   },
   // The admins who may publish pages (and so schedule them) see that a schedule needs them.
   [ADMIN_PAGE_SCHEDULE_ALERT]: {

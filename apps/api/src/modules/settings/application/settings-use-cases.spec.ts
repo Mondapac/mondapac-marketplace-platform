@@ -4313,6 +4313,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       'language-turned-off',
       'page-schedule-alert',
       'push-delivery-failing',
+      'wallet-books-mismatch',
       'system-request-overdue',
     ];
 
