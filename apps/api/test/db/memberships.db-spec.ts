@@ -1044,6 +1044,31 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
     }
   });
 
+  it('reads the ways in that had begun by a moment, ended ones too (marketing PR 6.1)', async () => {
+    const memberId = ids.next<'Account'>();
+    const at = (hours: number) => T0.add({ hours });
+    const grant = await wayIn({
+      member_id: memberId,
+      ended_at: at(5).toString(),
+      ended_reason: 'replaced',
+    });
+    await insert('member_sources', grant);
+    const later = await wayIn({ member_id: memberId, starts_at: at(5).toString() });
+    await insert('member_sources', later);
+    const key = { programId: grant.program_id as Id<'MembershipProgram'>, memberId };
+    const begunBy = async (instant: Temporal.Instant, target = market) => {
+      const read = await db.unitOfWork.run(target, async () =>
+        ok(await members().sourcesBegunBy(target, key, instant)),
+      );
+      return read.ok ? read.value.map(({ id, endedAt }) => [id, endedAt?.toString()]).sort() : null;
+    };
+    const first = [grant.id, at(5).toString()];
+    expect(await begunBy(at(0).subtract({ seconds: 1 }))).toEqual([]);
+    expect(await begunBy(at(0))).toEqual([first]);
+    expect(await begunBy(at(5))).toEqual([first, [later.id, undefined]].sort());
+    expect(await begunBy(at(5), other)).toEqual([]);
+  });
+
   it('refuses a way in that cannot be, a second open one, and a half-ended one', async () => {
     const good = await wayIn();
     await insert('member_sources', good);

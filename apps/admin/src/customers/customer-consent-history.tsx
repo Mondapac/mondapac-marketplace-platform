@@ -261,7 +261,8 @@ export function CustomerConsentHistory({
       : (answer.total ??
         (answer.page - 1) * answer.pageSize + answer.items.length + (answer.hasNext ? 1 : 0));
   const start = answer === null ? 0 : (answer.page - 1) * answer.pageSize;
-  const channelText = (channel: string) => (channel === 'email' ? ts('channel.email') : channel);
+  const channelText = (channel: string) =>
+    channel === 'email' || channel === 'push' ? ts(`channel.${channel}`) : channel;
   const sourceText = (source: string) =>
     ['sign-up', 'account', 'unsubscribe-link'].includes(source) ? t(`source.${source}`) : source;
   const rowName = (row: ConsentChange) =>

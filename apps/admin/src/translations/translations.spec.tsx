@@ -56,6 +56,7 @@ const row = (id: string, over: Partial<TranslationRow> = {}): TranslationRow => 
   updatedAt: null,
   mine: false,
   approvableByYou: false,
+  newClaim: false,
   ...over,
 });
 
@@ -179,7 +180,9 @@ describe('Translations list', () => {
     expect(screen.getAllByText('Many areas').length).toBeGreaterThan(0);
     expect(screen.getAllByText('To translate').length).toBeGreaterThan(0);
     await waitFor(() =>
-      expect(screen.getByText(/Draft · 87% done · 171 unique texts left/)).toBeTruthy(),
+      expect(
+        screen.getByText(/Draft · Site 87% done · 171 unique texts left everywhere/),
+      ).toBeTruthy(),
     );
     const paths = call.mock.calls.map((args) => String(args[1]));
     expect(
@@ -201,7 +204,7 @@ describe('Translations list', () => {
         .getAllByRole('option')
         .map((option) => option.textContent)
         .slice(1),
-    ).toEqual(['Site', 'Emails', 'Pages']);
+    ).toEqual(['Site', 'Emails', 'Pages', 'Admin panel', 'Seller panel']);
     fireEvent.change(value, { target: { value: 'email' } });
     click(within(panel).getByRole('button', { name: 'Apply' }));
     await waitFor(() => {
@@ -352,6 +355,7 @@ describe('Approve dialog', () => {
             version: 4,
             mine: false,
             approvableByYou: false,
+            newClaim: false,
             sensitive: true,
           },
         },
@@ -370,6 +374,7 @@ describe('Approve dialog', () => {
       <NextIntlClientProvider locale="en-AU" messages={messages}>
         <ApproveDialog
           rows={rows}
+          leftOut={0}
           language="fa"
           languageName="Persian"
           store={store}
@@ -390,5 +395,105 @@ describe('Approve dialog', () => {
     );
     expect(store.get('product.badge')?.status).toBe('reviewed');
     expect(await screen.findByText(/1 text could not be approved/)).toBeTruthy();
+  });
+
+  const dialog = (rows: readonly TranslationRow[], leftOut = 0) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ApproveDialog
+          rows={rows}
+          leftOut={leftOut}
+          language="fa"
+          languageName="Persian"
+          store={createRowStore()}
+          csrfToken="csrf-1"
+          onClose={vi.fn()}
+          onFinished={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+  it('never says that buyers see a text of a panel, and warns of a new claim word', () => {
+    dialog([
+      row('admin-panel.payouts.approve.title', {
+        kind: 'admin',
+        english: 'Pay the seller',
+        text: 'پرداخت حلال',
+        status: 'needs-approval',
+        newClaim: true,
+      }),
+    ]);
+    expect(screen.getByText(/This panel text needs a second person/)).toBeTruthy();
+    expect(screen.queryByText(/buyers see/)).toBeNull();
+    expect(screen.getByText(/holds a claim word that the English does not have/)).toBeTruthy();
+  });
+
+  it('says how many chosen texts a bulk approval left out', () => {
+    dialog([], 2);
+    expect(screen.getByText(/2 texts with a new claim word were left out/)).toBeTruthy();
+    expect(screen.queryByText(/None of the chosen texts waits/)).toBeNull();
+  });
+});
+
+describe('the texts of the panels in the list', () => {
+  it('names the area behind the prefix, and splits a name in capitals', () => {
+    expect(placeOf('admin-panel.serviceAreas.list.title')).toEqual({
+      area: 'Service areas',
+      where: 'List title',
+    });
+    expect(placeOf('seller-panel.catalog.offer')).toEqual({ area: 'Catalog', where: 'Offer' });
+    // The site has an area of its own called seller.
+    expect(placeOf('seller.badge')).toEqual({ area: 'Seller', where: 'Badge' });
+    expect(placeOf('checkout.payment-button')).toEqual({
+      area: 'Checkout',
+      where: 'Payment button',
+    });
+  });
+
+  it('says which panel a text is on, and leaves a new claim word out of a bulk approval', async () => {
+    const waiting = { status: 'needs-approval', approvableByYou: true, text: 'متن' } as const;
+    const rows = [
+      row('admin-panel.tax.save', { kind: 'admin', english: 'Save rate', ...waiting }),
+      row('seller-panel.payout.title', {
+        kind: 'seller',
+        english: 'Your bank account',
+        newClaim: true,
+        ...waiting,
+      }),
+    ];
+    call.mockReset();
+    call.mockImplementation((_method, path) => {
+      const p = String(path);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: p.includes('/counts')
+          ? { counts: {} }
+          : p.includes('/languages')
+            ? { languages: [FA] }
+            : {
+                items: rows,
+                total: 2,
+                page: 1,
+                pageSize: 25,
+                paging: 'pages',
+                hasNext: false,
+                areas: [],
+              },
+      } as never);
+    });
+    mount([TRANSLATION_EDIT_PERMISSION, TRANSLATION_APPROVE_PERMISSION]);
+    expect((await screen.findAllByText('Admin panel')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Seller panel').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('New claim word: the English has none').length).toBeGreaterThan(0);
+    click(
+      screen.getAllByRole('checkbox', { name: 'Select all texts on this page' })[0] as HTMLElement,
+    );
+    click(await screen.findByRole('button', { name: /Bulk action/ }));
+    click(await screen.findByRole('menuitem', { name: 'Approve…' }));
+    const opened = await screen.findByRole('dialog', { name: 'Approve 1 text?' });
+    expect(within(opened).getByText('Save rate')).toBeTruthy();
+    expect(within(opened).queryByText('Your bank account')).toBeNull();
+    expect(within(opened).getByText(/1 text with a new claim word was left out/)).toBeTruthy();
   });
 });

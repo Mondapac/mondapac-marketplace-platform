@@ -822,6 +822,14 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
       expect(await standingFaults(sellerA)).toHaveLength(1);
       expect(await standingFaults(sellerB)).toHaveLength(0);
       await expect(standingFaults(sellerA, 0)).rejects.toThrow(RangeError);
+      // The points program's sweep: decided on since an instant, in this Market only.
+      const lostSince = (since: Temporal.Instant, target = market) =>
+        value(target, () => disputes.sellerOrdersDecidedSince(target, since, 100));
+      const longAgo = Temporal.Instant.from('2000-01-01T00:00:00Z');
+      expect(await lostSince(longAgo)).toContain(soA);
+      expect(await lostSince(longAgo)).not.toContain(soB);
+      expect(await lostSince(longAgo, other)).not.toContain(soA);
+      expect(await lostSince(Temporal.Instant.from('2100-01-01T00:00:00Z'))).toEqual([]);
       expect(await decide(disputeId, soA, 'platform')).toMatchObject({
         ok: false,
         error: { code: 'commission-payouts.dispute.already-decided' },

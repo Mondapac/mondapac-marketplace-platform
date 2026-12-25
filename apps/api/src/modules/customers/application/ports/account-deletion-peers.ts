@@ -99,11 +99,17 @@ export interface PromotionsPeer {
   forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
 }
 
+/** loyalty: the points of the buyer end and the points account closes (marketing plan R22). */
+export interface LoyaltyPeer {
+  forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
+}
+
 export interface AccountDeletionPeers {
   readonly reviews: ReviewsPeer;
   readonly catalog: CatalogPeer;
   readonly memberships: MembershipsPeer;
   readonly promotions: PromotionsPeer;
+  readonly loyalty: LoyaltyPeer;
   readonly ordering: OrderingPeer;
   readonly wallet: WalletPeer;
   readonly identity: IdentityPeer;

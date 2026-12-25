@@ -53,10 +53,18 @@ describe.each([
   let store: MemoryAppearanceLookStore;
   let audit: { action: string; after?: unknown }[];
   let deps: AppearanceLookDependencies;
+  /** The Market's languages by state, the default first; null: the list cannot be read. */
+  let languages: [string, 'published' | 'draft' | 'turned-off'][] | null;
 
   beforeEach(() => {
     store = new MemoryAppearanceLookStore();
     audit = [];
+    languages = [
+      ['en', 'published'],
+      ['fa', 'published'],
+      ['ar', 'published'],
+      ['de', 'draft'],
+    ];
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       appearanceLooks: store,
@@ -67,6 +75,24 @@ describe.each([
         },
       },
       clock: new FixedClock(T0),
+      contentLanguages: {
+        contentLanguages: () =>
+          Promise.resolve(
+            languages?.map(([language, state], index) => ({
+              code: language,
+              nativeName: null,
+              englishName: null,
+              direction: null,
+              state,
+              isDefault: index === 0,
+              writable: state !== 'turned-off',
+            })) ?? null,
+          ),
+      },
+      locales: {
+        published: () =>
+          (languages ?? []).filter(([, state]) => state === 'published').map(([l]) => l),
+      },
     };
   });
 
@@ -296,6 +322,120 @@ describe.each([
     expect(text).not.toMatch(/changedBy|changedAt|fontChoices|accountId/u);
     const admin = await viewAdminLook(deps, contextIn(market));
     expect(admin.ok && admin.value.fontChoices).toBeDefined();
+  });
+
+  describe('the language picker of the store header', () => {
+    const offered = async () => {
+      const pub = await viewPublicLook(deps, contextIn(market, 'customer'));
+      return pub.ok ? pub.value.headerLanguages : null;
+    };
+    const ticks = async () => {
+      const admin = await viewAdminLook(deps, contextIn(market));
+      return admin.ok ? admin.value.pickerLanguages : null;
+    };
+
+    it('is off until an admin turns it on, and offers the default and the ticked languages', async () => {
+      expect(await offered()).toEqual([]);
+      const admin = await viewAdminLook(deps, contextIn(market));
+      expect(admin.ok && admin.value).toMatchObject({
+        languagePicker: false,
+        pickerLanguages: [],
+        siteLanguages: ['en', 'fa', 'ar'],
+      });
+      const saved = await save({ languagePicker: true, pickerLanguages: ['fa', 'ar'] });
+      expect(saved.ok && saved.value).toMatchObject({
+        version: 1,
+        languagePicker: true,
+        pickerLanguages: ['ar', 'fa'],
+      });
+      expect(audit[0]?.after).toEqual({ version: 1, changed: ['header'] });
+      expect(await offered()).toEqual(['en', 'fa', 'ar']);
+      // The other Market has its own switch.
+      const elsewhere = await viewPublicLook(deps, contextIn(other, 'customer'));
+      expect(elsewhere.ok && elsewhere.value.headerLanguages).toEqual([]);
+    });
+
+    it('takes only languages published on the site, never the default', async () => {
+      for (const language of ['de', 'zh', 'en']) {
+        const refused = await save({ languagePicker: true, pickerLanguages: ['fa', language] });
+        expect(fieldsOf(refused)).toEqual([{ path: 'pickerLanguages', code: 'value' }]);
+      }
+      expect(store.versions.size).toBe(0);
+    });
+
+    it('refuses what is not a list of language codes', async () => {
+      for (const [value, problemCode] of [
+        ['fa', 'type'],
+        [['fa', 'fa'], 'value'],
+        [['FA'], 'value'],
+        [['fa-IR'], 'value'],
+        [[7], 'value'],
+        [Array(51).fill('fa'), 'too-many'],
+      ] as const) {
+        expect(fieldsOf(await save({ pickerLanguages: value }))).toEqual([
+          { path: 'pickerLanguages', code: problemCode },
+        ]);
+      }
+      expect(fieldsOf(await save({ languagePicker: 'yes' }))).toEqual([
+        { path: 'languagePicker', code: 'type' },
+      ]);
+    });
+
+    it('keeps the tick of a language that is turned off and counts it again later', async () => {
+      expect((await save({ languagePicker: true, pickerLanguages: ['fa', 'ar'] })).ok).toBe(true);
+      languages = [
+        ['en', 'published'],
+        ['fa', 'turned-off'],
+        ['ar', 'published'],
+      ];
+      expect(await offered()).toEqual(['en', 'ar']);
+      const other = await save({
+        expectedVersion: 1,
+        languagePicker: true,
+        pickerLanguages: ['fa', 'ar'],
+        corners: 'round',
+      });
+      expect(other.ok).toBe(true);
+      languages[1] = ['fa', 'published'];
+      expect(await offered()).toEqual(['en', 'fa', 'ar']);
+    });
+
+    it('does not tick a newly published language by itself', async () => {
+      expect((await save({ languagePicker: true, pickerLanguages: ['fa'] })).ok).toBe(true);
+      languages![3] = ['de', 'published'];
+      expect(await offered()).toEqual(['en', 'fa']);
+    });
+
+    it('keeps the saved header when a save does not name it (an older panel)', async () => {
+      expect((await save({ languagePicker: true, pickerLanguages: ['fa'] })).ok).toBe(true);
+      expect((await save({ expectedVersion: 1, corners: 'round' })).ok).toBe(true);
+      expect(await ticks()).toEqual(['fa']);
+      expect(await offered()).toEqual(['en', 'fa']);
+    });
+
+    it('saves the rest, but no new tick, while the languages cannot be read', async () => {
+      expect((await save({ languagePicker: true, pickerLanguages: ['fa'] })).ok).toBe(true);
+      languages = null;
+      const rest = await save({
+        expectedVersion: 1,
+        languagePicker: true,
+        pickerLanguages: ['fa'],
+        corners: 'round',
+      });
+      expect(rest.ok && rest.value.siteLanguages).toBeNull();
+      const tick = await save({
+        expectedVersion: 2,
+        languagePicker: true,
+        pickerLanguages: ['fa', 'ar'],
+      });
+      expect(tick).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+    });
+
+    it('shows buyers neither the switch nor the ticks', async () => {
+      expect((await save({ languagePicker: true, pickerLanguages: ['fa'] })).ok).toBe(true);
+      const pub = await viewPublicLook(deps, contextIn(market, 'customer'));
+      expect(JSON.stringify(pub)).not.toMatch(/languagePicker|pickerLanguages|siteLanguages/u);
+    });
   });
 
   it('writes nothing and no audit when nothing changed', async () => {

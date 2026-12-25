@@ -1875,9 +1875,17 @@ const CLEAR: ReferralMatches = { address: 'different', phone: 'different', card:
 export class FakeReferralSignals implements ReferralSignals {
   matches: ReferralMatches = CLEAR;
   calls = 0;
-  compare() {
+  /** What the order shares with another friend of the referrer, by that friend's account. */
+  readonly friends = new Map<string, Partial<ReferralMatches>>();
+  /** The accounts that are friends here: they share nothing unless `friends` says so. */
+  isFriend: (accountId: Id<'Account'>) => boolean = () => false;
+  compare(...[, { otherAccountId }]: Parameters<ReferralSignals['compare']>) {
     this.calls += 1;
-    return Promise.resolve(this.matches);
+    return Promise.resolve(
+      this.isFriend(otherAccountId)
+        ? { ...CLEAR, ...this.friends.get(otherAccountId) }
+        : this.matches,
+    );
   }
 }
 
@@ -2409,6 +2417,10 @@ export class MemoryReferrals implements ReferralRepository {
       [...this.rows.values()].filter((r) => r.promotionId === promotionId && r.status === status)
         .length,
     );
+  }
+  async listOrderedByReferrer(market: MarketContext, referrer: Id<'Account'>, limit: number) {
+    const all = await this.listByReferrer(market, referrer, this.rows.size);
+    return all.filter((r) => r.qualifyingOrderId !== null).slice(0, limit);
   }
   listByReferrer(_market: MarketContext, referrerAccountId: Id<'Account'>, limit: number) {
     return Promise.resolve(

@@ -46,6 +46,15 @@ export class InMemoryMembers implements MembersRepository {
     return states;
   }
 
+  sourcesBegunBy(market: MarketContext, key: MemberKey, at: Temporal.Instant) {
+    return Promise.resolve(
+      this.sources
+        .filter(is(market, key))
+        .filter((row) => Temporal.Instant.compare(row.startsAt, at) <= 0)
+        .map((row) => ({ ...row, endedAt: row.ended?.at ?? null })),
+    );
+  }
+
   sourcesById(market: MarketContext, ids: readonly Id<'MembershipSource'>[]) {
     return Promise.resolve(
       this.sources.filter((row) => row.marketId === market.marketId && ids.includes(row.id)),

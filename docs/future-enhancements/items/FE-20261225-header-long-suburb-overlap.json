@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-header-long-suburb-overlap",
+  "area": "storefront",
+  "title": "A long delivery suburb covers the logo on a phone",
+  "desc": "Without the language picker the delivery pill of the buyer header does not shrink, so a long suburb (Upper Mount Gravatt 4122) reaches about 35px over the logo at 390px, and squeezes the search box near 1000px. The picker's own rule (.top-in[data-lang] .acts, max-width 100%) cures it while the picker is on. Give the header the same rule without the picker.",
+  "src": "Translation plan PR 3.2 (language picker), browser check",
+  "date": "2026-12-25",
+  "trig": "The next change to the buyer site header",
+  "prio": "پایین",
+  "status": "موکول"
+}

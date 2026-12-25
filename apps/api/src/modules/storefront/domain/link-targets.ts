@@ -64,6 +64,7 @@ const PAGE_TITLES: Readonly<Record<string, string>> = {
   about: 'About Mondapac',
   terms: 'Terms',
   privacy: 'Privacy',
+  cookies: 'Cookie policy',
   'seller-guidelines': 'Seller guidelines',
   'seller-terms': 'Seller terms',
   'review-policy': 'Review policy',

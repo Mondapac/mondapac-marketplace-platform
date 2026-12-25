@@ -3487,18 +3487,18 @@ const COUPON_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
 };
 
 const REFERRAL_REASON =
-  '(SAME_ADDRESS|SAME_PHONE|ADDRESS_UNKNOWN|PHONE_UNKNOWN|CARD_UNKNOWN|BUDGET_USED|REWARD_UNAVAILABLE)';
+  '(SAME_ADDRESS|SAME_PHONE|ADDRESS_UNKNOWN|PHONE_UNKNOWN|CARD_UNKNOWN|BUDGET_USED|REWARD_UNAVAILABLE|FRIENDS_SAME_ADDRESS|FRIENDS_SAME_PHONE|FRIENDS_SAME_CARD|FRIENDS_NOT_COMPARED)';
 const REFERRAL_REFUSAL =
   '(SAME_HOUSEHOLD|SAME_PAYMENT|CAP_REACHED|BUDGET_EXHAUSTED|OTHER_SOURCE|NOT_GENUINE|ORDER_RETURNED)';
 const REFERRAL_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   q: QUEUE_SEARCH_TEXT,
-  reason: new RegExp(`^${REFERRAL_REASON}(,${REFERRAL_REASON}){0,6}$`),
+  reason: new RegExp(`^${REFERRAL_REASON}(,${REFERRAL_REASON}){0,10}$`),
   refusal: new RegExp(`^${REFERRAL_REFUSAL}(,${REFERRAL_REFUSAL}){0,6}$`),
   customer: UUID,
 };
 const REFERRAL_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   ...REFERRAL_FILTER_SHAPES,
-  view: /^(all|waiting|review|rewarded|refused|expired)$/,
+  view: /^(all|waiting|return-period|review|rewarded|refused|expired)$/,
   sort: /^(created|held)$/,
   direction: /^(asc|desc)$/,
 };
@@ -4199,7 +4199,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'languages/admin/translations': {
     language: /^[a-z]{2,3}$/,
-    area: /^[a-z][a-z0-9-]{0,63}$/,
+    area: /^[A-Za-z][A-Za-z0-9-]{0,63}$/,
     search: /^.{1,200}$/s,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
@@ -4207,8 +4207,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     language: /^[a-z]{2,3}$/,
     view: /^(to-translate|needs-approval|english-changed|all|my-edits)$/,
     q: /^.{1,200}$/s,
-    area: /^[a-z][a-z0-9-]{0,63}$/,
-    kind: /^(site|email|page)$/,
+    area: /^[A-Za-z][A-Za-z0-9-]{0,63}$/,
+    kind: /^(site|email|page|admin|seller)$/,
     status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
     claim: /^yes$/,
     placeholders: /^yes$/,
@@ -4252,8 +4252,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'languages/admin/translation-list/counts': {
     language: /^[a-z]{2,3}$/,
     q: /^.{1,200}$/s,
-    area: /^[a-z][a-z0-9-]{0,63}$/,
-    kind: /^(site|email|page)$/,
+    area: /^[A-Za-z][A-Za-z0-9-]{0,63}$/,
+    kind: /^(site|email|page|admin|seller)$/,
     status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
     claim: /^yes$/,
     placeholders: /^yes$/,
@@ -4266,8 +4266,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}(,[A-Za-z0-9][A-Za-z0-9._-]{0,199}){0,199}$/,
     view: /^(to-translate|needs-approval|english-changed|all|my-edits)$/,
     q: /^.{1,200}$/s,
-    area: /^[a-z][a-z0-9-]{0,63}$/,
-    kind: /^(site|email|page)$/,
+    area: /^[A-Za-z][A-Za-z0-9-]{0,63}$/,
+    kind: /^(site|email|page|admin|seller)$/,
     status: /^(missing|draft|reviewed|needs-approval|changed|obsolete)$/,
     claim: /^yes$/,
     placeholders: /^yes$/,
