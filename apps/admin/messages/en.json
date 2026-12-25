@@ -33620,6 +33620,7 @@
       "icu-placeholder-type": "Placeholder “{name}” has the wrong kind.",
       "icu-select-branches": "The choices of “{name}” do not match the English.",
       "icu-plural-forms": "The plural forms of “{name}” do not fit this language.",
+      "icu-plural-one": "In this language the form “one” of “{name}” is also used for other numbers. Write # in it, and put words for exactly one in =1.",
       "icu-tags": "The tags do not match the English: “{name}”.",
       "claim-new-claim": "The translation makes a claim that the English does not make.",
       "claim-check-unavailable": "The claim check is not available. Try again shortly."
