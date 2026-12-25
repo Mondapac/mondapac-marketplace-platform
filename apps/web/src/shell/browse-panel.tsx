@@ -1,9 +1,10 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryArt } from '../icons/category-icon.tsx';
+import { lowerInSentence } from '../i18n/locale.ts';
 import { Icon } from '../icons/icon.tsx';
 import {
   DEFAULT_BROWSE_SHORTCUTS,
@@ -31,6 +32,7 @@ export function BrowsePanel({
   readonly links?: readonly LeftMenuLink[] | undefined;
 }) {
   const t = useTranslations('browse');
+  const locale = useLocale();
   const { browseOpen, setBrowseOpen } = useStore();
   const [current, setCurrent] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ export function BrowsePanel({
             </div>
             <div className="pb">
               <Link className="prow sub all" href={categoryHref(category.code)} onClick={close}>
-                {t('see-all', { name: category.name.toLowerCase() })}
+                {t('see-all', { name: lowerInSentence(category.name, locale) })}
                 <span className="rt">
                   <Icon name="chevr" />
                 </span>

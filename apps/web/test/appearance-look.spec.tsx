@@ -101,7 +101,7 @@ describe('fonts', () => {
     const look = lookOf(answer({ fonts }));
     expect(look.fonts).toEqual(fonts);
     expect(fontTokens(look)).toEqual({
-      '--sf-head-font': "var(--font-lora), 'Lora', Georgia, serif",
+      '--sf-head-font': "var(--font-lora), 'Lora', Georgia",
       '--sf-body-font': "var(--font-inter), 'Inter'",
       '--sf-fa-font': 'var(--font-plex-arabic)',
       '--sf-ar-font': 'var(--font-naskh)',

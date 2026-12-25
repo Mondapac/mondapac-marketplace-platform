@@ -13676,9 +13676,18 @@ button.login {
   overflow-wrap: break-word;
 }
 /* Letter spacing pulls the joined letters of Hindi apart and crowds or scatters full-width
-   characters. The rows of stars keep theirs. */
-:root:is(:lang(hi), :lang(zh), :lang(ja), :lang(ko)) body :not(.rv-stars, .rv-stars *) {
+   characters. The rows of stars and the payment
+   marks keep theirs. */
+:root:is(:lang(hi), :lang(zh), :lang(ja), :lang(ko)) body :not(.rv-stars, .rv-stars *, svg *) {
   letter-spacing: 0;
+}
+
+/* Hindi vowel signs stand above the line: these two places cut off what leaves a line. */
+:root:lang(hi) :is(.deliver small, .deliver b) {
+  line-height: calc(18px * var(--fs));
+}
+:root:lang(hi) .slide-text h2 {
+  line-height: 1.5;
 }
 
 /* Buyer mobile M3: the phone home search field, the sticky filter bar and "Load more".

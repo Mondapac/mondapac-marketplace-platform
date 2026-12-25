@@ -184,7 +184,7 @@ export function ProductReviews({
               onClick={() => chooseTag(view.tag === tag ? null : tag)}
             >
               <span>{t(`tag.${tag}`)}</span>
-              <span className="num">{count}</span>
+              <span className="num">{formatNumber(count, locale)}</span>
             </button>
           ))}
         </div>

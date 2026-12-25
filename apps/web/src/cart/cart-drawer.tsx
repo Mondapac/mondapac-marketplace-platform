@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatMoney } from '../format/money.ts';
+import { ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
 import { CartLinePackDate } from '../product/pack-date-line.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
@@ -130,7 +131,7 @@ export function CartDrawer() {
               {view.discount.amount > 0 ? (
                 <div className="dtot ddsc">
                   <span>{t('summary-discounts')}</span>
-                  <b className="num">−{formatMoney(view.discount, locale)}</b>
+                  <b className="num">{ltr(`−${formatMoney(view.discount, locale)}`, locale)}</b>
                 </div>
               ) : null}
               <div className="dtot">

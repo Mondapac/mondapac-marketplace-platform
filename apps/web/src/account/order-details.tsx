@@ -124,6 +124,7 @@ export function OrderDetails({
   const order = cancelledHere.reduce((current, id) => withPartCancelled(current, id), found);
   const totals = orderTotals(order);
   const money = (m: Parameters<typeof formatMoney>[0]) => formatMoney(m, locale);
+  const less = (m: Parameters<typeof formatMoney>[0]) => ltr(`−${money(m)}`, locale);
   const canCancel = cancellable(order);
   // Every part is collected from its seller: nothing is delivered, so no delivery address and no "Delivered".
   const allPickup = order.parts.every((x) => x.deliveryMethod === 'pickup');
@@ -281,7 +282,7 @@ export function OrderDetails({
             {part.deliveryDiscount ? (
               <div>
                 <dt>{t('order.delivery-discount')}</dt>
-                <dd className="num">−{money(part.deliveryDiscount)}</dd>
+                <dd className="num">{less(part.deliveryDiscount)}</dd>
               </div>
             ) : null}
           </dl>
@@ -297,7 +298,7 @@ export function OrderDetails({
           {totals.discount.amount > 0 ? (
             <div>
               <dt>{t('order.discount')}</dt>
-              <dd className="num">−{money(totals.discount)}</dd>
+              <dd className="num">{less(totals.discount)}</dd>
             </div>
           ) : null}
           <div>
@@ -307,7 +308,7 @@ export function OrderDetails({
           {totals.deliveryDiscount.amount > 0 ? (
             <div>
               <dt>{t('order.delivery-discount')}</dt>
-              <dd className="num">−{money(totals.deliveryDiscount)}</dd>
+              <dd className="num">{less(totals.deliveryDiscount)}</dd>
             </div>
           ) : null}
           <div className="tot">

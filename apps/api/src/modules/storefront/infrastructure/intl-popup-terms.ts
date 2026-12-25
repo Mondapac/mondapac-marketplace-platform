@@ -44,6 +44,8 @@ function lastDay(locale: string, endsAt: Temporal.Instant, timeZone: string): st
     month: 'short',
     year: 'numeric',
     timeZone,
+    calendar: 'gregory',
+    numberingSystem: 'latn',
   }).format(last);
 }
 

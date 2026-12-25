@@ -2,7 +2,7 @@
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import formatMessage from '@mondapac/ui/icu-messages';
 import { PLATFORM_LANGUAGES } from '@mondapac/ui/languages';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import nextConfig from '../next.config.ts';
 import { stripeLocale, useStripeCard } from '../src/checkout/stripe-card.ts';
@@ -52,6 +52,20 @@ describe('one number format', () => {
     const say = (text: string, n: number) => formatMessage('key', text, { n }, options);
     expect(say('{n, number}', 1_234_567.5)).toBe('1,234,567.5');
     expect(say('{n, plural, other {# x}}', 1_234_567)).toBe('1,234,567 x');
+  });
+
+  it('is the only way the source writes numbers', () => {
+    // Asking `Intl` how many decimals a currency has is not writing a number.
+    const own = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file))
+      .filter((file) => {
+        const text = readFileSync(`src/${file}`, 'utf8').replaceAll(
+          /new Intl\.NumberFormat\('en', \{ style: 'currency', currency[^}]*\}\)\s*\.?resolvedOptions/gu,
+          '',
+        );
+        return /new Intl\.NumberFormat|\buseFormatter\b|\bgetFormatter\b/.test(text);
+      });
+    expect(own).toEqual([]);
   });
 
   it('is built into the site, not only into this test', () => {

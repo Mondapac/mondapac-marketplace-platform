@@ -356,9 +356,12 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `@mondapac/ui/format`; `next.config.ts` brings the same rules to numbers inside translated texts. The
   site keeps "A$". Do not use `Intl.NumberFormat` or `useFormatter()` for something a buyer reads.
   Amounts in the emails and in the popup's own English terms use `numberLocale` of the shared kernel.
+  Dates in the identity emails and in the popup terms are always Gregorian with Latin digits.
 - **Line breaks** (end of `globals.css`): Chinese and Japanese break by their strict rules, Korean only
   between words, and German, Greek and Russian words of ten letters or more are divided by the
   browser's own rules. A German noun keeps its capital inside a sentence (`lowerInSentence`).
+  A letter-spacing reset for joined scripts leaves drawings (SVG) alone, and Hindi gets taller lines where a
+  card cuts its text.
 - `<html lang>` comes from the registry (`zh-Hans`); the API is still asked with the bare code.
 - **Card fields**: Stripe gets the page's language where it has it, English for Persian and Hindi, and
   no longer follows the browser's language on an English page.

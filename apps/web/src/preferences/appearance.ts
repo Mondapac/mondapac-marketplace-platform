@@ -49,7 +49,7 @@ const FONT_STACKS: Readonly<Record<string, string>> = {
   figtree: "var(--font-figtree), 'Figtree'",
   inter: "var(--font-inter), 'Inter'",
   'dm-sans': "var(--font-dm-sans), 'DM Sans'",
-  lora: "var(--font-lora), 'Lora', Georgia, serif",
+  lora: "var(--font-lora), 'Lora', Georgia",
   'source-sans-3': "var(--font-source-sans), 'Source Sans 3'",
   'noto-sans-arabic': 'var(--font-noto-arabic)',
   'plex-arabic': 'var(--font-plex-arabic)',
