@@ -1,7 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   PublishedReferralTerms,
-  ReferrerReward,
   SellerReferral,
   SellerReferralLink,
 } from '../../domain/seller-referral';
@@ -51,12 +50,12 @@ export interface SellerReferralRepository {
     countedMinor: bigint,
     at: Temporal.Instant,
   ): Promise<void>;
-  /** The next free place of the referring shop's year. */
-  nextSlot(
+  /** The places of the referring shop's year that are taken; a rejection gives its place back. */
+  takenSlots(
     market: MarketContext,
     referringSellerId: Id<'Seller'>,
     year: number,
-  ): Promise<ReferrerReward>;
+  ): Promise<readonly number[]>;
 }
 
 export const SELLER_REFERRAL_REPOSITORY = Symbol('MARKETING_SELLER_REFERRAL_REPOSITORY');

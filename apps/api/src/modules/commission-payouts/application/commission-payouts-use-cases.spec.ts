@@ -39,7 +39,7 @@ import { ConfigCommissionPolicy } from '../infrastructure/config-commission-poli
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { COMMISSION_RATE_SUBJECT_KIND } from './money-review';
 import { CommissionRateReverter, PayoutTermsReverter } from './money-reverters';
-import type { LedgerPage, LedgerRepository } from './ports/ledger.repository';
+import type { LedgerPage, LedgerRepository, PlatformBorneRefund } from './ports/ledger.repository';
 import type { SellerRateRecord, SellerRateRepository } from './ports/seller-rate.repository';
 import { ClearCommissionRate } from './use-cases/clear-commission-rate.use-case';
 import { CommissionRates } from './use-cases/commission-rates.use-case';
@@ -115,6 +115,13 @@ class MemoryRates implements SellerRateRepository {
  */
 class MemoryLedger implements LedgerRepository {
   readonly rows: LedgerEntry[] = [];
+  readonly platformBorne: PlatformBorneRefund[] = [];
+  recordPlatformBorne(_m: MarketContext, refund: PlatformBorneRefund) {
+    if (!this.platformBorne.some((one) => one.refundId === refund.refundId)) {
+      this.platformBorne.push(refund);
+    }
+    return Promise.resolve();
+  }
   listSellerOrder(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     return Promise.resolve(this.rows.filter((row) => row.sellerOrderId === sellerOrderId));
   }
@@ -1721,6 +1728,41 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         { ...ids, cause: 'paid', sourceId: null },
         { ...ids, cause: 'refund', sourceId: REFUND_1 },
       ]);
+    });
+
+    it('keeps what a refund the platform pays for took back, and posts nothing', async () => {
+      const rows = ledger.rows.length;
+      const line = { orderLineId: LINE_1, lineQuantity: 3, unitsBefore: 1, units: 2 };
+      const unknown = { ...line, orderLineId: id<'OrderLine'>(0x9ff) };
+      const facts = refunded({ lossBearer: 'platform', lines: [line, unknown] });
+      expect(await recordRefund(facts)).toEqual(ok('nothing-to-post'));
+      expect(await recordRefund(facts)).toEqual(ok('nothing-to-post'));
+      const fee = {
+        refundedBefore: 0n,
+        refundedAfter: 10n,
+        charge: 550n,
+        platformDelivered: true,
+      };
+      const feeOnly = { lossBearer: 'platform', lines: [], shipping: fee } as const;
+      expect(await recordRefund(refunded({ ...feeOnly, refundId: REFUND_2 }))).toEqual(
+        ok('nothing-to-post'),
+      );
+      expect(ledger.rows).toHaveLength(rows);
+      // What the first unit was worth stays sold.
+      expect(ledger.platformBorne).toEqual([
+        {
+          refundId: REFUND_1,
+          sellerId: SELLER_A,
+          orderId: ORDER,
+          sellerOrderId: SELLER_ORDER,
+          goods: money(1100n - reversedAmount(1100n, 1n, 3n), currency),
+          settledAt: T1,
+          recordedAt: expect.anything() as unknown,
+        },
+      ]);
+      expect(
+        await recordRefund(refunded({ ...facts, refundId: REFUND_3, sellerId: SELLER_B })),
+      ).toEqual(err({ code: 'commission-payouts.ledger-inconsistent' }));
     });
 
     it('reverses the stored sale and commission rows of a refunded line, with the original rate', async () => {

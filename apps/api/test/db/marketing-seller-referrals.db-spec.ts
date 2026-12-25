@@ -95,6 +95,10 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
   const shops = new Map<string, Shop>();
   let business: ReferralMatch | 'unavailable';
   let bank: ReferralMatch | 'unavailable';
+  let owner: ReferralMatch | 'unavailable';
+  /** When a shop last took another bank account, and which shops wait after a change. */
+  const accountChanges = new Map<string, Temporal.Instant>();
+  const coolingOff = new Set<string>();
   let salesDown: boolean;
   let enabled: boolean;
   let audited: { context: CallContext; entry: AuditEntry }[];
@@ -124,6 +128,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         selling: (_context, sellerIds) =>
           Promise.resolve(new Set(sellerIds.filter((id) => facts(id).selling))),
         sameBusiness: () => Promise.resolve(business),
+        sameOwner: () => Promise.resolve(owner),
       },
       sales: {
         releasedIn: (_context, { sellerId }) => {
@@ -131,7 +136,16 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
           return Promise.resolve(salesDown ? 'unavailable' : { soldMinor, waiting });
         },
       },
-      bankAccounts: { same: () => Promise.resolve(bank) },
+      bankAccounts: {
+        same: () => Promise.resolve(bank),
+        change: (_context, sellerId, since) => {
+          const at = accountChanges.get(sellerId);
+          return Promise.resolve({
+            changed: at !== undefined && at.epochMilliseconds > since.epochMilliseconds,
+            waiting: coolingOff.has(sellerId),
+          });
+        },
+      },
       // The Market's own settings with the switch on; AU's own is off until the owner turns it on.
       policy: {
         settings: (m) => {
@@ -158,6 +172,9 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     clock.set(T0);
     business = 'different';
     bank = 'different';
+    owner = 'different';
+    accountChanges.clear();
+    coolingOff.clear();
     salesDown = false;
     enabled = true;
     audited = [];
@@ -185,6 +202,14 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
   const codeOf = async (sellerId: Id<'Seller'>) => valueOf(await draw(sellerId)).link!.code;
   const mine = async (sellerId: Id<'Seller'>) =>
     valueOf(await new ViewOwnReferrals(gate, deps).execute(as('seller', sellerId), undefined));
+  /** The same list while the switch is off, which hides it from the shop. */
+  const mineEvenOff = async (sellerId: Id<'Seller'>) => {
+    const before = enabled;
+    enabled = true;
+    const { referrals } = await mine(sellerId);
+    enabled = before;
+    return referrals;
+  };
   const progress = async (sellerId: Id<'Seller'>) =>
     valueOf(
       await new ViewOwnReferralProgress(gate, deps).execute(as('seller', sellerId), undefined),
@@ -205,6 +230,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     readonly id: Id<'SellerReferral'>;
     readonly status: string;
     readonly hold_reasons: string[];
+    readonly identity_holds: string[];
     readonly reject_reason: string | null;
     readonly referrer_reward_year: number | null;
     readonly referrer_reward_slot: number | null;
@@ -226,6 +252,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       )
     ).rows.map((row) => row.source_id);
   const decide = async (sellerId: Id<'Seller'>, input: object) => {
+    stepUp.fresh = true;
     const { id: referralId, version: expectedVersion } = await rowOf(sellerId);
     return new DecideSellerReferral(gate, deps).execute(admin, {
       referralId,
@@ -456,14 +483,14 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect(await outcome(() => (bank = 'unavailable'))).toEqual(['RUNNING', null, []]);
     expect((await mine(referrer)).referrals.map((one) => one.progress)).toEqual([
       'on-the-way',
-      // Held first, then known at a later check: earned.
-      'reached',
-      'reached',
+      // Reached or held: the inviting shop cannot tell.
+      'on-the-way',
+      'on-the-way',
       'ended',
       'ended',
     ]);
     await check();
-    expect((await mine(referrer)).referrals[0]!.progress).toBe('reached');
+    expect((await mine(referrer)).referrals[0]!.progress).toBe('on-the-way');
   });
 
   it('compares a held one again every time, and approves only over a fresh comparison', async () => {
@@ -578,11 +605,10 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       reject_reason: 'SAME_OWNER',
       referrer_reward_slot: null,
     });
-    for (const done of [held, refused]) {
-      expect(await decide(done, { decision: 'reject', reason: 'FRAUD' })).toEqual(
-        refusal('marketing.invalid-state'),
-      );
-    }
+    expect(await decide(refused, { decision: 'reject', reason: 'FRAUD' })).toEqual(
+      refusal('marketing.invalid-state'),
+    );
+    expect(await decide(held, { decision: 'approve' })).toEqual(refusal('marketing.invalid-state'));
     const view = new ViewSellerReferral(gate, deps);
     const { id: referralId } = await rowOf(held);
     expect(valueOf(await view.execute(admin, { referralId })).terms.version).toBe(await version());
@@ -594,6 +620,151 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     ] as const) {
       expect(await view.execute(context, input)).toEqual(refusal('marketing.not-found'));
     }
+  });
+
+  it('leaves a doubt about who is behind the shops to an admin, whatever a later check finds', async () => {
+    const referrer = shop();
+    const cases: [string, () => void][] = [
+      ['BANK_ACCOUNT_UNKNOWN', () => (bank = 'unknown')],
+      ['BUSINESS_UNKNOWN', () => (business = 'unknown')],
+      ['OWNER_MAYBE_SAME', () => (owner = 'same')],
+      ['OWNER_UNKNOWN', () => (owner = 'unknown')],
+    ];
+    for (const [reason, setup] of cases) {
+      const sellerId = await running(referrer, 1000n);
+      await check();
+      setup();
+      await check();
+      [bank, business, owner] = ['different', 'different', 'different'];
+      await check();
+      expect(await rowOf(sellerId)).toMatchObject({
+        status: 'HELD',
+        hold_reasons: [reason],
+        identity_holds: [reason],
+      });
+      // Below the goal and back again: the doubt is still there.
+      facts(sellerId).sold = 10n;
+      await check();
+      expect(await rowOf(sellerId)).toMatchObject({
+        status: 'RUNNING',
+        hold_reasons: [],
+        identity_holds: [reason],
+      });
+      facts(sellerId).sold = 1000n;
+      await check();
+      expect(await rowOf(sellerId)).toMatchObject({ status: 'HELD', hold_reasons: [reason] });
+      // The database itself refuses the way round the admin.
+      await expect(
+        sql.query(
+          "UPDATE marketing.seller_referrals SET status = 'REACHED', decided_at = now() WHERE seller_id = $1",
+          [sellerId],
+        ),
+      ).rejects.toMatchObject({ code: CHECK });
+      valueOf(await decide(sellerId, { decision: 'approve' }));
+      expect(await rowOf(sellerId)).toMatchObject({ status: 'REACHED', identity_holds: [] });
+    }
+    // One the version before held, without the column: the next check keeps its doubt.
+    const old = await running(referrer, 1000n);
+    await check();
+    bank = 'unknown';
+    await check();
+    await sql.query(
+      "UPDATE marketing.seller_referrals SET identity_holds = '{}' WHERE seller_id = $1",
+      [old],
+    );
+    await check();
+    bank = 'different';
+    await check();
+    expect(await rowOf(old)).toMatchObject({
+      status: 'HELD',
+      identity_holds: ['BANK_ACCOUNT_UNKNOWN'],
+    });
+    owner = 'unavailable';
+    const blind = await running(referrer, 1000n);
+    await check();
+    await check();
+    expect((await rowOf(blind)).status).toBe('RUNNING');
+  });
+
+  it('holds a pair when either shop took another bank account after joining, or waits after one', async () => {
+    const referrer = shop();
+    accountChanges.set(referrer, T0.subtract({ hours: 1 }));
+    const [clean, changed] = [await running(referrer, 1000n), await running(referrer, 1000n)];
+    accountChanges.set(changed, T0.add({ hours: 1 }));
+    await check();
+    await check();
+    expect((await rowOf(clean)).status).toBe('REACHED');
+    expect(await rowOf(changed)).toMatchObject({ identity_holds: ['BANK_ACCOUNT_CHANGED'] });
+    coolingOff.add(referrer);
+    const waits = await running(referrer, 1000n);
+    await check();
+    await check();
+    expect(await rowOf(waits)).toMatchObject({
+      status: 'HELD',
+      hold_reasons: ['BANK_ACCOUNT_CHANGED'],
+    });
+  });
+
+  it('asks for a fresh two-step code to approve, not to close', async () => {
+    const referrer = shop();
+    owner = 'same';
+    const [held, closed] = [await running(referrer, 1000n), await running(referrer, 1000n)];
+    await check();
+    await check();
+    const { id: referralId, version: expectedVersion } = await rowOf(held);
+    const approve = () =>
+      new DecideSellerReferral(gate, deps).execute(admin, {
+        referralId,
+        expectedVersion,
+        decision: 'approve',
+      });
+    stepUp.fresh = false;
+    expect(await approve()).toMatchObject({
+      error: { code: 'second-factor.required', actionKey: 'marketing.seller-referral.decide' },
+    });
+    expect((await rowOf(held)).status).toBe('HELD');
+    stepUp.fresh = true;
+    valueOf(await approve());
+    const { entry } = audited.at(-1)!;
+    expect(entry.after).toMatchObject({ status: 'reached' });
+    expect((entry.after as { stepUpSessionId: string | null }).stepUpSessionId).not.toBeNull();
+    // The code was spent; closing needs none.
+    const row = await rowOf(closed);
+    stepUp.fresh = false;
+    valueOf(
+      await new DecideSellerReferral(gate, deps).execute(admin, {
+        referralId: row.id,
+        expectedVersion: row.version,
+        decision: 'reject',
+        reason: 'SAME_OWNER',
+      }),
+    );
+  });
+
+  it('closes a reached one until its reward is given, frees its place, also with the switch off', async () => {
+    const referrer = shop();
+    const joined = [await running(referrer, 1000n), await running(referrer, 1000n)];
+    await check();
+    await check();
+    const first = joined.find((_, n) => n === 0)!;
+    const slot = (await rowOf(first)).referrer_reward_slot;
+    enabled = false;
+    const { id: referralId } = await rowOf(first);
+    const seen = (await mineEvenOff(referrer)).map((one) => [one.progress, one.rewarded]);
+    expect(seen).toEqual([
+      ['on-the-way', false],
+      ['on-the-way', false],
+    ]);
+    expect((await new ViewSellerReferral(gate, deps).execute(admin, { referralId })).ok).toBe(true);
+    expect(await decide(first, { decision: 'approve' })).toEqual(refusal('marketing.unavailable'));
+    valueOf(await decide(first, { decision: 'reject', reason: 'FRAUD' }));
+    expect(await rowOf(first)).toMatchObject({ status: 'REJECTED', referrer_reward_slot: null });
+    enabled = true;
+    const later = await running(referrer, 1000n);
+    await check();
+    await check();
+    // The limit is two: the place that came free is the one it takes.
+    expect((await rowOf(later)).referrer_reward_slot).toBe(slot);
   });
 
   it('is closed to other populations and to a login-as session', async () => {
