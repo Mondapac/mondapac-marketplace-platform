@@ -395,7 +395,8 @@ enforces; no work now.
 | `form-descriptors.read` | `permissions [sellers.business-identity.edit]` (seller) and a twin under `sellers.seller.view` (admin) | allow | Address, phone and identifier descriptors of the actor's Market (Reza 2) |
 | `my-file.save-general`, `.save-address`, `.save-slug`, `.save-identifier`, `.check-slug` | same | allow | `save-general` refuses a first save without phone (SEL-11, AC 7). Refused on an approved file (`file.change-request-required`; Hassan L2). `save-slug` (Q-M25): body `{ slug }` only; answers `DraftSaved`; codes `slug.format`, `slug.reserved`, `slug.taken` (advisory; the submission insert is the authority), `file.not-found`, `file.change-request-required`, `conflict.stale`; no event and no audit row; the log carries the outcome code, never the slug. `check-slug` stays write-free and does not read `draft_slug` |
 | `my-file.save-tax-registration` | same | allow | The answer to the tax question (11.8). Body `{registered, effectiveFrom, expectedVersion}`; a problem with the date is `validation.failed` on `effectiveFrom` (`required`, `unexpected`, `range`, `future`, `format`) |
-| `my-file.submit` | same | allow | Covers "submit again" (3.1, 7.3). Refused in acting-as (6.4) |
+| `my-file.documents-read` | same | allow | The versions the seller agrees to when submitting (11.9). `legal` checks its own owner-only key as well |
+| `my-file.submit` | same | allow | Covers "submit again" (3.1, 7.3). Body: the three versions the seller ticked (11.9). Refused in acting-as (6.4) |
 | `my-file.withdraw` | same | allow | Explicit cancel of a pending revision |
 | `my-business-identity.request-change`, `.cancel-change` | same | deny | The request carries the new values; re-confirmation checked inside (R-2); refused in acting-as (6.4); audited (9) |
 | `my-tax-registration.record` | same | allow | V2 period; audited; refused in acting-as (6.4) |
@@ -895,6 +896,11 @@ has the measured pace of identity's slices.
 - The register comparison uses the draft's answer first, then the recorded period. A difference is a warning for the reviewer, never a block.
 - `sellers.tax-registration-recorded.v1` has an aggregate id of its own, derived from the seller id: the outbox key is (Market, aggregate id, version), and the file's events already use the seller id with their own versions. The payload still names the seller.
 - `promotions.gstRulingConfirmed` and `tax.invoice.enabled` are neither read nor changed.
+
+### 11.9 What the seller agrees to when submitting (VER-11; seller sign-up PR 0.5b)
+- The body of `POST /sellers/my-file/submit` names three versions: the Seller terms, the licence statement (both `legal`'s) and the details statement (`sellers`' own, `DETAILS_STATEMENT`). A missing one is `validation.failed`; an old one is `terms.outdated` with the document and its current version; without published Seller terms the answer is `terms.unavailable`.
+- `legal.acceptSellerDocuments` runs after the draft's own checks, before the content is sealed and the register is asked, and outside every unit of `sellers`. An acceptance without a submission is harmless and stays.
+- The revision keeps both acceptance ids and the details version in clear columns. Its author is the member who submitted; the member who accepted is in `legal`'s record, and the two may differ. A revision older than the ticks has none and stays approvable.
 
 ## 12. Dependencies (for the owner's bundled list, ADR-0018 decision 8)
 | Need | Standard library? | Recommendation |

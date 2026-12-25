@@ -33,7 +33,6 @@ type Resend =
 const privacyLink = (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>;
 const termsLinks = {
   terms: (chunks: ReactNode) => <Link href="/sell/terms">{chunks}</Link>,
-  privacy: privacyLink,
   guidelines: (chunks: ReactNode) => <Link href="/sell/guidelines">{chunks}</Link>,
 };
 
@@ -296,7 +295,7 @@ export function SellerSignUpCard({
         />
         <p className="sg-note">{t.rich('form.privacy-notice', { privacy: privacyLink })}</p>
         {sellerTermsLive ? (
-          <p className="sg-note">{t.rich('form.terms-notice', termsLinks)}</p>
+          <p className="sg-note">{t.rich('form.terms-later', termsLinks)}</p>
         ) : null}
         <button className="btn" type="submit" disabled={pending || blocked} aria-busy={pending}>
           {pending ? t('form.sending') : t('form.submit')}

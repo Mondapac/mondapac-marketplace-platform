@@ -37,6 +37,7 @@ import { registerCheckAfter } from '../../domain/register-check';
 import { SellerFile } from '../../domain/seller-file';
 import type { RegisterLookupSettings } from '../ports/register-lookup-policy';
 import { ReviewRead } from './review-read.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // The review page of slice 7a-read (sellers design 6.2, 8.3, 9; AC 1), on both Market fixtures, in
 // memory: the content in clear, the audit row, the hash check, the register state, and the refusals
@@ -186,6 +187,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
+        agreement: TEST_AGREEMENT,
         now: START,
       }),
       ...patch,

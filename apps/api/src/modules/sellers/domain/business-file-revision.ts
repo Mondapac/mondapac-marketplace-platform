@@ -21,6 +21,7 @@ import {
   type DraftRequirements,
   type SellerFileDraft,
 } from './seller-file';
+import type { SubmissionAgreement } from './submission-agreement';
 import { checkTaxAnswer, type SubmittedTaxAnswer } from './tax-answer';
 
 // The revisions of a seller's business file (sellers design 2.4, 3.1; data design 3.2; ADR-0009
@@ -308,6 +309,8 @@ export interface BusinessFileRevision extends SubmissionSnapshot {
    * revision written before the column existed.
    */
   readonly operatingPostcode: string | null;
+  /** What the seller agreed to when sending it (VER-11). Null only in a revision older than that. */
+  readonly agreement: SubmissionAgreement | null;
   readonly createdAt: Temporal.Instant;
   readonly statusChangedAt: Temporal.Instant;
   readonly decidedAt: Temporal.Instant | null;
@@ -349,6 +352,7 @@ export interface NewPendingRevisionInput {
   readonly register: RegisterSnapshot;
   /** The operating address's postcode, opened from the draft at submission. */
   readonly operatingPostcode: string;
+  readonly agreement: SubmissionAgreement;
   readonly now: Temporal.Instant;
 }
 
@@ -374,6 +378,10 @@ export function newPendingRevision(input: NewPendingRevisionInput): BusinessFile
   if (register.mismatches.length > 0 && register.outcome !== 'active') {
     throw new TypeError('newPendingRevision: mismatches only on an active outcome');
   }
+  const { agreement } = input;
+  if (agreement.sellerTermsAcceptanceId === agreement.licenceStatementAcceptanceId) {
+    throw new TypeError('newPendingRevision: one acceptance per document');
+  }
   return {
     ...input.snapshot,
     id: input.id,
@@ -387,6 +395,7 @@ export function newPendingRevision(input: NewPendingRevisionInput): BusinessFile
     contentHash: input.contentHash,
     register,
     operatingPostcode: input.operatingPostcode,
+    agreement: input.agreement,
     createdAt: input.now,
     statusChangedAt: input.now,
     decidedAt: null,

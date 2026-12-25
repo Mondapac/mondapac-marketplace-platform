@@ -48,6 +48,7 @@ import { SERVICE_AREAS } from '../src/modules/sellers/application/ports/seller-m
 import { SERVICE_AREA_SET_LOCK } from '../src/modules/sellers/application/ports/service-area-set-lock';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
+import { TEST_AGREEMENT } from './support/seller-agreement';
 
 // The reviewer's decision over HTTP (sellers design 3.1, 6.2, 7.3, 8.3; slice 7a-decide): approve,
 // reject and the manual register check under `/sellers/admin/:sellerId/review/…`, with the real
@@ -263,6 +264,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
+        agreement: TEST_AGREEMENT,
         now: START,
       }),
       sealed.value,

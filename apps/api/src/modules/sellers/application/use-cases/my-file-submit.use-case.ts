@@ -32,6 +32,7 @@ import { blocksSubmit, registerStateOf, type RegisterCheck } from '../../domain/
 import type { Sealed, SealedField } from '../../domain/sealed';
 import type { DraftPart } from '../../domain/seller-file';
 import { parseShopSlug } from '../../domain/shop-slug';
+import { DETAILS_STATEMENT, type SubmissionAgreement } from '../../domain/submission-agreement';
 import {
   draftRequirementsOf,
   logDraftOutcome,
@@ -48,6 +49,7 @@ import type { BusinessIdentifierSchemes } from '../ports/business-identifier-sch
 import type { RevisionContentSealer, SealedRevision } from '../ports/revision-content-sealer';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
+import type { SellerDocuments } from '../ports/seller-documents';
 import type { SellerFileCipher } from '../ports/seller-file-cipher';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
@@ -64,8 +66,16 @@ import {
   type RegisterLookupDependencies,
 } from '../register/register-lookup';
 
-/** The seller submits the saved draft; the request carries nothing but the origin of the call. */
+/** The versions of the texts the seller was shown and ticked; never a text or a hash. */
+export interface AgreedVersions {
+  readonly sellerTerms: number;
+  readonly licenceStatement: number;
+  readonly detailsStatement: number;
+}
+
+/** The seller submits the saved draft: what they agreed to, and the origin of the call. */
 export interface MyFileSubmitInput {
+  readonly agreed: AgreedVersions;
   /**
    * The network origin of the request (cut by the controller from the resolved client address,
    * never from the body), for the register lookup's per-origin quota. Null or absent when it
@@ -88,6 +98,14 @@ export type MyFileSubmitFailure =
   | { readonly code: 'address.outside-service-area' }
   /** The tax answer's date is after today in the zone of the address (ADR-0071 decision 4). */
   | { readonly code: 'tax.effective-from-future' }
+  /** No Seller terms are published, or they cannot be read now: nothing can be sent (VER-11). */
+  | { readonly code: 'terms.unavailable' }
+  /** The text the seller ticked is not the current one; nothing was sent. */
+  | {
+      readonly code: 'terms.outdated';
+      readonly document: 'seller-terms' | 'licence-statement' | 'details-statement';
+      readonly currentVersionNo: number;
+    }
   | { readonly code: 'file.already-submitted' }
   | { readonly code: 'file.change-request-required' }
   | { readonly code: 'seller-access.wrong-state' }
@@ -117,6 +135,7 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
   readonly cipher: SellerFileCipher;
   readonly sealer: RevisionContentSealer;
   readonly accessReader: SellerAccessReader;
+  readonly documents: SellerDocuments;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -139,6 +158,9 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
  *    `file.already-submitted`, a file with an approved revision `file.change-request-required`;
  * 4. completeness and the ServiceArea are judged against the Market's current configuration (not
  *    the stored hint) and the slug is parsed again against today's reserved words;
+ *    Then `legal` records in its own unit that the seller accepts the Seller terms and the licence
+ *    statement in the versions they were shown (VER-11). An acceptance stands by itself: it stays
+ *    when a later step refuses, and the next submission answers the same record;
  * 5. a definite negative of the register refuses (AC 31); a value with no current result is
  *    asked of the register under the same quotas as a save (AC 32: an unavailable answer does
  *    not block);
@@ -178,7 +200,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
     context: CallContext,
     input: MyFileSubmitInput,
   ): Promise<Result<MyFileSubmitted, MyFileSubmitFailure>> {
-    const result = await this.submit(context, input ?? {});
+    const result = await this.submit(context, input);
     logDraftOutcome(
       'my-file-submit',
       context,
@@ -352,6 +374,9 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
     }
     const place = evaluated.value;
 
+    const agreed = await this.agreementOf(context, input.agreed);
+    if (!agreed.ok) return agreed;
+
     // Sealed before the register is consulted: the keyed hash of the content tells whether the draft
     // is the one an earlier revision was submitted with (Ali A: no new lookup for an unchanged one).
     let sealed: SealedRevision;
@@ -433,7 +458,51 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       sealed,
       plan,
       reusedCheckedAt,
+      agreement: agreed.value,
     });
+  }
+
+  /**
+   * Has `legal` record both acceptances, outside any unit of this module (ADR-0004 decision 5), and
+   * answers what the revision keeps. The statement that the details are true is this module's own.
+   */
+  private async agreementOf(
+    context: CallContext,
+    agreed: AgreedVersions,
+  ): Promise<Result<SubmissionAgreement, MyFileSubmitFailure>> {
+    if (agreed.detailsStatement !== DETAILS_STATEMENT.versionNo) {
+      return err({
+        code: 'terms.outdated',
+        document: 'details-statement',
+        currentVersionNo: DETAILS_STATEMENT.versionNo,
+      });
+    }
+    let accepted;
+    try {
+      accepted = await this.deps.documents.acceptSellerDocuments(context, {
+        sellerTerms: agreed.sellerTerms,
+        licenceStatement: agreed.licenceStatement,
+      });
+    } catch (error) {
+      return this.unavailable(context, 'acceptance-failed', error);
+    }
+    if (accepted.ok) {
+      return ok({
+        sellerTermsAcceptanceId: accepted.value.sellerTerms.id,
+        licenceStatementAcceptanceId: accepted.value.licenceStatement.id,
+        detailsStatementVersionNo: agreed.detailsStatement,
+      });
+    }
+    switch (accepted.error.code) {
+      case 'terms.unavailable':
+      case 'terms.outdated':
+        return err(accepted.error);
+      case 'validation.failed':
+        // The controller has checked the numbers: a caller that skipped it is a programmer error.
+        throw new TypeError('my-file-submit: the agreed versions are not version numbers');
+      default:
+        return err({ code: 'access.denied' });
+    }
   }
 
   private async write(
@@ -449,6 +518,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       readonly plan: LookupPlan | null;
       /** The `checkedAt` of the stored row judged reusable for an unchanged draft, or null. */
       readonly reusedCheckedAt: Temporal.Instant | null;
+      readonly agreement: SubmissionAgreement;
     },
   ): Promise<Result<MyFileSubmitted, MyFileSubmitFailure>> {
     const { market } = context;
@@ -526,6 +596,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
         contentHash: judged.sealed.contentHash,
         register,
         operatingPostcode: judged.postcode,
+        agreement: judged.agreement,
         now,
       });
       const added = await revisions.add(market, revision, judged.sealed);

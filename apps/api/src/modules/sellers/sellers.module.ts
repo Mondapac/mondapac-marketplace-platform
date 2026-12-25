@@ -31,6 +31,7 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { changeTrailProvider, IdentityModule } from '../identity';
+import { LegalModule, SELLER_ACCEPTANCE_FACADE } from '../legal';
 import { ListsModule, registerLists } from '../lists';
 import { SELLERS_LISTS } from './application/saved-filters/list-definitions';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from './application/ports/business-file-revision.repository';
@@ -122,6 +123,7 @@ import { BackfillSellerFiles } from './application/use-cases/backfill-seller-fil
 import { CreateSellerFile } from './application/use-cases/create-seller-file.use-case';
 import { FormDescriptorsRead } from './application/use-cases/form-descriptors-read.use-case';
 import { MyFileCheckSlug } from './application/use-cases/my-file-check-slug.use-case';
+import { MyFileDocumentsRead } from './application/use-cases/my-file-documents-read.use-case';
 import { MyFileRead } from './application/use-cases/my-file-read.use-case';
 import { MyFileSaveAddress } from './application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from './application/use-cases/my-file-save-identifier.use-case';
@@ -498,6 +500,7 @@ const PORT = {
   serviceAreaStore: SERVICE_AREA_STORE,
   serviceAreaSeeds: ServiceAreaSeeds,
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
+  documents: SELLER_ACCEPTANCE_FACADE,
   sellerCounts: AREA_SELLER_COUNTS,
   areaStamps: SELLER_AREA_STAMPS,
   serviceAreaRules: SERVICE_AREA_RULES,
@@ -676,7 +679,7 @@ const REVIEW_DECISION_PORTS = {
  * case waits for the audit writer and the acting-as flag, see the slice 3 note in the data design).
  */
 @Module({
-  imports: [IdentityModule, ListsModule, LanguagesModule, SettingsModule],
+  imports: [IdentityModule, LegalModule, ListsModule, LanguagesModule, SettingsModule],
   controllers: [
     MyFileController,
     ReviewReadController,
@@ -1092,7 +1095,9 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     // Slice 5b: submit, withdraw, the handler that tells the reviewers, and the real zone read.
+    useCaseProvider(MyFileDocumentsRead, { documents: true }),
     useCaseProvider(MyFileSubmit, {
+      documents: true,
       unitOfWork: true,
       files: true,
       slugs: true,

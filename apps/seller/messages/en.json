@@ -1243,6 +1243,17 @@
       "tax": {
         "yes": "Registered since {date}",
         "no": "Not registered"
+      },
+      "agree": {
+        "title": "Before you submit",
+        "terms": "I agree to the Seller terms",
+        "read": "Read the Seller terms",
+        "terms-title": "Seller terms",
+        "version": "Version {version}, published {date}",
+        "close": "Close",
+        "all": "Tick all three boxes to submit.",
+        "outdated": "These texts were updated while this page was open. Read the new version and tick the boxes again.",
+        "unavailable": "You can't submit right now because the Seller terms aren't available. Your details are saved. Try again later."
       }
     },
     "edit-warning": {

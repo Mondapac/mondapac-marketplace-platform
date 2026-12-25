@@ -2571,7 +2571,7 @@
       "password": "Password",
       "password-hint": "{min} to {max} characters.",
       "privacy-notice": "We collect these details to create and protect your account. Read how we handle them in our <privacy>privacy policy</privacy>.",
-      "terms-notice": "By creating an account you agree to the <terms>Seller terms</terms> and <privacy>Privacy policy</privacy>. Read the <guidelines>Seller guidelines</guidelines> before you list products.",
+      "terms-later": "You agree to the <terms>Seller terms</terms> later, when you send your application. Read the <guidelines>Seller guidelines</guidelines> before you list products.",
       "submit": "Create account",
       "sending": "Creating your account…",
       "have-account": "Already have a seller account? <link>Sign in</link>",

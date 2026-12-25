@@ -273,6 +273,24 @@ answer leaves the module; what was opened is never returned, logged or audited.
 - The data loaders answer the question before they submit (`answerTaxRegistration`); a seller of a data set can
   carry `taxRegisteredFrom` (`YYYY-MM-DD`), otherwise it is not registered.
 
+## What the seller agrees to when sending the application (VER-11; seller sign-up PR 0.5b, 2026-12-25)
+
+- **Three ticks on the review step.** The Seller terms, the licence statement and "These details are true."
+  `GET /sellers/my-file/documents` answers the version of each; `POST /sellers/my-file/submit` takes the three
+  versions the seller ticked (`{sellerTerms, licenceStatement, detailsStatement}`). A missing one is
+  `validation.failed`, an old one `terms.outdated` with the document and its current version.
+- **Order.** After the draft's own checks and before the register is asked, `legal` records both acceptances in
+  its own unit; then the revision keeps their ids and the version of the details statement. An acceptance
+  stays when a later step refuses; the next submission answers the same record.
+- **Nobody can submit without published Seller terms** (`terms.unavailable`). A legal page needs a second admin to
+  publish it. `ops-data` and `demo-seed` publish a text that says it is a sample.
+- **The words.** The panel shows the whole source text of the published page. If it cannot draw a part of it, it
+  offers no ticks. New words for the details statement need a new number (`domain/submission-agreement.ts`).
+- **Older applications.** A revision from before has no agreement and can still be approved.
+- **Not shown to an admin yet.** The reviewer's page shows it in PR 2.4b (`legal`'s `sellerAcceptanceOf`).
+- **Deploy.** Publish the Seller terms, then migration, API and worker, then the seller panel at once: the panel
+  from before cannot submit.
+
 ## Preparing the store before approval (ADR-0071 decision 2; seller sign-up PR 3.1a, 2026-12-25)
 
 - **The contract.** `SellersFacade.draftingEligibility(context)` answers `approved`, `drafting` or `closed` for
