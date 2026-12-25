@@ -26,7 +26,9 @@ export type PromotionsFailure =
   | { readonly code: 'promotions.own-account' }
   /** The apology was approved, declined or closed before. */
   | { readonly code: 'promotions.apology-decided' }
-  /** The admin who asked for an apology above a limit cannot decide on it. */
+  /** The gift coupon was approved, declined or closed before. */
+  | { readonly code: 'promotions.gift-coupon-decided' }
+  /** The admin who asked for an apology or a gift above a limit cannot decide on it. */
   | { readonly code: 'promotions.approver-is-requester' }
   /** The seller already has the Market's maximum of active and pending promotions. */
   | { readonly code: 'promotions.too-many-active' }

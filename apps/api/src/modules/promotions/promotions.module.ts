@@ -58,6 +58,7 @@ import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledg
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
+import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
 import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
@@ -195,15 +196,18 @@ import { SetFreeShippingMode } from './application/use-cases/set-free-shipping-m
 import { SetSellerShippingThreshold } from './application/use-cases/set-seller-shipping-threshold.use-case';
 import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
 import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
+import { ApproveGiftCoupon } from './application/use-cases/approve-gift-coupon.use-case';
 import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
 import { PromotionViewProbe } from './application/use-cases/promotion-view-probe.use-case';
 import { ViewCouponFigures } from './application/use-cases/view-coupon-figures.use-case';
 import { CustomerDataProbe } from './application/use-cases/customer-data-probe.use-case';
 import { DeclineApologyCoupon } from './application/use-cases/decline-apology-coupon.use-case';
+import { DeclineGiftCoupon } from './application/use-cases/decline-gift-coupon.use-case';
 import { ExportAdminCoupons } from './application/use-cases/export-admin-coupons.use-case';
 import { GiveApologyCoupon } from './application/use-cases/give-apology-coupon.use-case';
 import { ListAdminCoupons } from './application/use-cases/list-admin-coupons.use-case';
 import { ListPendingApologyCoupons } from './application/use-cases/list-pending-apology-coupons.use-case';
+import { ListPendingGiftCoupons } from './application/use-cases/list-pending-gift-coupons.use-case';
 import { ViewApologyCouponOptions } from './application/use-cases/view-apology-coupon-options.use-case';
 import { ViewCouponOptions } from './application/use-cases/view-coupon-options.use-case';
 import { ViewReferralProgram } from './application/use-cases/view-referral-program.use-case';
@@ -249,6 +253,7 @@ import {
 } from './contracts';
 import { promotionsProviders } from './infrastructure/promotions-providers';
 import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
+import { AdminGiftCouponsController } from './presentation/admin-gift-coupons.controller';
 import { AdminReferralListController } from './presentation/admin-referral-list.controller';
 import { AdminReferralProgramController } from './presentation/admin-referral-program.controller';
 import { AdminCouponListController } from './presentation/admin-coupon-list.controller';
@@ -300,6 +305,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['codeTries', CODE_TRY_COUNTERS],
   ['apologies', APOLOGY_REPOSITORY],
   ['apologyOrders', APOLOGY_ORDERS],
+  ['gifts', GIFT_COUPON_REPOSITORY],
   ['flashSales', FLASH_SALES],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
@@ -528,6 +534,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminCouponsController,
     AdminCouponListController,
     AdminApologyCouponsController,
+    AdminGiftCouponsController,
     AdminReferralProgramController,
     AdminReferralListController,
     SellerPromotionListController,
@@ -577,6 +584,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     couponListUseCaseProvider(CountAdminCoupons),
     couponListUseCaseProvider(ExportAdminCoupons),
     couponListUseCaseProvider(ListPendingApologyCoupons),
+    couponListUseCaseProvider(ListPendingGiftCoupons),
+    couponListUseCaseProvider(ApproveGiftCoupon),
     listUseCaseProvider(ListAdminPromotions),
     listUseCaseProvider(CountAdminPromotions),
     listUseCaseProvider(ExportAdminPromotions),
@@ -641,6 +650,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       GiveApologyCoupon,
       ApproveApologyCoupon,
       DeclineApologyCoupon,
+      DeclineGiftCoupon,
       ListPromotionReviews,
       CountPromotionReviews,
       ViewCampaignMembers,
