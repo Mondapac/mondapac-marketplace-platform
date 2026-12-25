@@ -5,10 +5,14 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { OfferBadges } from '../../src/catalog/offer-badges.tsx';
 import { CertificateForm } from '../../src/certificates/certificate-form.tsx';
+import { CertificateReview } from '../../src/certificates/certificate-review.tsx';
+import { CertificateStatusPage } from '../../src/certificates/certificate-status.tsx';
 import { CertificateRequirements } from '../../src/certificates/certificate-requirements.tsx';
 import { CertificatesList } from '../../src/certificates/certificates-list.tsx';
 import type {
   CertificateActivities,
+  CertificateDetail,
+  CertificateRequirementsState,
   CertificateSummary,
   CertificateTypeOption,
 } from '../../src/certificates/types.ts';
@@ -147,6 +151,102 @@ const form = (suggestIssuer: boolean) => (
     suggestIssuer={suggestIssuer}
   />
 );
+// The form with the type's own requirements (PR 1.5): every kind of answer.
+const asks: CertificateTypeOption = {
+  ...full,
+  requirements: [
+    ...(full.requirements ?? []),
+    {
+      key: 'site',
+      kind: 'short-text',
+      required: true,
+      locales: {
+        en: { title: 'Name of the site it covers', help: 'As written on the certificate.' },
+      },
+      choices: [],
+    },
+    {
+      key: 'audit',
+      kind: 'date',
+      required: false,
+      locales: { en: { title: 'Date of the last audit', help: null } },
+      choices: [],
+    },
+    {
+      key: 'original',
+      kind: 'confirmation',
+      required: true,
+      locales: { en: { title: 'You keep the original certificate at your store', help: null } },
+      choices: [],
+    },
+  ],
+};
+const limits = {
+  mediaTypes: ['image/jpeg', 'image/png', 'application/pdf'],
+  maxBytes: 10 * 1024 * 1024,
+  maxFiles: 10,
+  maxFilesPerRequirement: 3,
+  maxPdfPages: 20,
+  draftQuotaBytes: 200 * 1024 * 1024,
+};
+const file = (documentId: string, requirementKey: string | null, pageCount: number) => ({
+  documentId,
+  position: 1,
+  mediaType: 'application/pdf',
+  byteSize: 840_000,
+  pageCount,
+  createdAt: '2026-12-20T01:00:00.000Z',
+  requirementKey,
+});
+const answers = { mixed: 'no', site: 'North kitchen', audit: '2026-10-12', original: true };
+const filled = (
+  over: Partial<CertificateSummary> = {},
+  requirements: Partial<CertificateRequirementsState> = {},
+  documents: CertificateDetail['documents'] = [file('d1', null, 2), file('d2', 'suppliers', 1)],
+): CertificateDetail => ({
+  certificate: { ...certificate, typeCode: 'kosher', ...over },
+  draft: {
+    issuerId: 'kosher-0',
+    certificateNumber: 'KC-20418',
+    issueDate: '2026-09-01',
+    expiryDate: '2027-08-31',
+    selfDeclared: null,
+    selfDeclarationNote: null,
+  },
+  documents,
+  requirements: {
+    publishedRevisionId: 'r2',
+    seenRevisionId: 'r2',
+    changed: false,
+    changes: [],
+    items: asks.requirements ?? [],
+    answers,
+    ...requirements,
+  },
+});
+const apply = (detail: CertificateDetail, canManage = true) => (
+  <CertificateForm
+    detail={detail}
+    type={asks}
+    canManage={canManage}
+    zone="Australia/Brisbane"
+    limits={limits}
+    csrfToken="c"
+  />
+);
+const changed = {
+  seenRevisionId: 'r1',
+  changed: true,
+  changes: [
+    { key: 'site', change: 'added' },
+    { key: 'original', change: 'changed' },
+    { key: 'gone', change: 'removed' },
+  ],
+  answers: { mixed: 'no', audit: '2026-10-12' },
+};
+const review = (detail: CertificateDetail) => (
+  <CertificateReview detail={detail} type={asks} zone="Australia/Brisbane" csrfToken="c" />
+);
 const scenes: Record<string, () => ReactNode> = {
   list: () => list([halal, full, organic, vegan], [approved]),
   empty: () => list([halal, full, organic]),
@@ -176,6 +276,32 @@ const scenes: Record<string, () => ReactNode> = {
   ),
   suggest: () => form(true),
   form: () => form(false),
+  apply: () => apply(filled()),
+  // Review was pressed with two items missing (run.mjs presses it).
+  'apply-missing': () => apply(filled({}, { answers: { original: true } }, [file('d1', null, 2)])),
+  'apply-changed': () => apply(filled({}, changed, [file('d1', null, 2), file('d3', 'gone', 1)])),
+  'apply-renew': () =>
+    apply(
+      filled({ status: 'approved-expiring', deletable: false, validUntil: '2027-01-14' }, changed),
+    ),
+  'apply-view-only': () => apply(filled(), false),
+  'review-answers': () => review(filled()),
+  'review-changed': () => review(filled({}, changed)),
+  'status-answers': () => (
+    <CertificateStatusPage
+      detail={filled({
+        status: 'awaiting-review',
+        editable: false,
+        deletable: false,
+        withdrawable: true,
+      })}
+      type={asks}
+      canManage
+      account="approved"
+      zone="Australia/Brisbane"
+      csrfToken="c"
+    />
+  ),
 };
 
 createRoot(document.getElementById('root')!).render(

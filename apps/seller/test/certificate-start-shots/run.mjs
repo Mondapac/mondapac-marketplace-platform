@@ -35,7 +35,7 @@ const browser = await chromium.launch({
 
 const VIEWS = (
   process.env.VIEWS ??
-  'list,empty,many,nothing,view-only,needs,needs-no-issuer,needs-closed,needs-exists,needs-view-only,needs-self,badges,suggest,form'
+  'list,empty,many,nothing,view-only,needs,needs-no-issuer,needs-closed,needs-exists,needs-view-only,needs-self,badges,suggest,form,apply,apply-missing,apply-changed,apply-renew,apply-view-only,review-answers,review-changed,status-answers'
 ).split(',');
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
@@ -52,6 +52,10 @@ for (const scheme of ['light', 'dark']) {
       await page
         .locator(view === 'suggest' ? 'dialog[open]' : view === 'badges' ? 'main h2' : 'main h1')
         .waitFor();
+      if (view === 'apply-missing') {
+        await page.getByRole('button', { name: 'Review', exact: true }).click();
+        await page.getByRole('alert').waitFor();
+      }
       await page.waitForTimeout(300);
       // The whole page in one window, so the phone's sticky bar sits at its end.
       const height = await page.evaluate(() => globalThis.document.documentElement.scrollHeight);

@@ -22,22 +22,46 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { DocumentsCard, WITHDRAW_QUERY } from './documents-card.tsx';
-import { formatDay } from './format.ts';
+import { formatDay, formatInstantTime } from './format.ts';
 import { certificateProblemOf, type CertificateProblem } from './errors.ts';
 import { IssuerRequestDialog } from './issuer-request-dialog.tsx';
+import {
+  OldFilesSection,
+  RequirementsChangedBanner,
+  RequirementsSection,
+  certificateFieldId,
+} from './requirement-fields.tsx';
+import {
+  OLD_FILES_FIELD,
+  answerOf,
+  answerPath,
+  answersBody,
+  fieldOfPath,
+  filesNotAsked,
+  filesOf,
+  itemsOf,
+  missingFields,
+  missingKeyOf,
+  requirementTitle,
+  type AnswerValues,
+} from './requirements.ts';
 import { formModeOf, nextStepKey } from './status.ts';
 import { CertificateStatusBadge } from './status-badge.tsx';
 import {
+  ANSWER_TEXT_MAX,
   CERTIFICATE_NUMBER_MAX,
   CERTIFICATES_PATH,
   DECLARATION_NOTE_MAX,
   certificateReviewPath,
   typeName,
+  type CertificateAnswer,
   type CertificateDecision,
   type CertificateDetail,
+  type CertificateDocument,
   type CertificateDocumentLimits,
   type CertificateDraft,
   type CertificateDraftSaved,
+  type CertificateRequirement,
   type CertificateSummary,
   type CertificateTypeOption,
 } from './types.ts';
@@ -96,8 +120,9 @@ export function zonePlace(zone: string): string {
 /**
  * The certificate form (design section 7, CS3): one page with the Details and Documents cards.
  * The header holds the title, the status and Delete draft (in "More" on a phone); Save draft and
- * Review are in the bar at the end, sticky on a phone. Review saves first, then opens the review
- * page. A file goes to the server the moment it is chosen (the Documents card).
+ * Review are in the bar at the end, sticky on a phone. Between the two cards are the type's own
+ * requirements, when it has any. Review saves first; with something missing it stays here and
+ * names each item, else it opens the review page. A file goes to the server the moment it is chosen (the Documents card).
  * Typed text lives only in the page's memory, never in browser storage; leaving with unsaved
  * changes asks first.
  */
@@ -128,14 +153,27 @@ export function CertificateForm({
   const [certificate, setCertificate] = useState<CertificateSummary>(detail.certificate);
   const [saved, setSaved] = useState<Values>(() => valuesOf(detail.draft));
   const [values, setValues] = useState<Values>(saved);
+  const items = itemsOf(detail);
+  const [savedAnswers, setSavedAnswers] = useState<AnswerValues>(
+    () => detail.requirements?.answers ?? {},
+  );
+  const [answers, setAnswers] = useState<AnswerValues>(savedAnswers);
+  /** The type revision the draft was last saved with: a submit is refused until it is the published one. */
+  const [seenRevision, setSeenRevision] = useState<string | null>(null);
+  /** The files by the place they are in: the certificate, a requirement, or no longer asked for. */
+  const [documents, setDocuments] = useState<readonly CertificateDocument[]>(detail.documents);
+  const [hadOldFiles, setHadOldFiles] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
   const [problem, setProblem] = useState<CertificateProblem | null>(null);
+  /** The problem is only what Review found missing: the summary counts missing items. */
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const [summarySignal, setSummarySignal] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploadingIn, setUploadingIn] = useState<ReadonlySet<string>>(() => new Set());
+  const uploading = uploadingIn.size > 0;
   const [requestOpen, setRequestOpen] = useState(
     suggestIssuer &&
       type?.requiresIssuerRegistry === true &&
@@ -164,17 +202,54 @@ export function CertificateForm({
   // Under review the first change withdraws the submission: it is asked for, then confirmed.
   const pending = editable && mode === 'pending';
   const changed = (field: (typeof FIELDS)[number]) => values[field] !== saved[field];
-  const dirtyCount = FIELDS.filter(changed).length;
+  const dirtyCount =
+    FIELDS.filter(changed).length +
+    items.filter((item) => answerOf(answers, item) !== answerOf(savedAnswers, item)).length;
   const dirty = editable && dirtyCount > 0;
+  // What a submission under review was sent with is its own; the published one matters after it.
+  const outdated =
+    editable &&
+    !pending &&
+    detail.requirements?.changed === true &&
+    seenRevision !== detail.requirements.publishedRevisionId;
+  const changes: ReadonlyMap<string, string> = new Map(
+    pending ? [] : (detail.requirements?.changes ?? []).map(({ key, change }) => [key, change]),
+  );
+  const oldFiles = pending ? [] : filesNotAsked(documents, items);
+  // Once shown, the card stays until the page is left, so removing the last file keeps its place.
+  if (oldFiles.length > 0 && !hadOldFiles) setHadOldFiles(true);
+  const errorText = (path: string, key: string) =>
+    t(key, { max: path.startsWith('answers.') ? ANSWER_TEXT_MAX : CERTIFICATE_NUMBER_MAX });
   const fieldError = (path: string) => {
     const key = problem?.fields[path];
-    return key === undefined ? undefined : t(key, { max: CERTIFICATE_NUMBER_MAX });
+    return key === undefined ? undefined : errorText(path, key);
   };
-  const set = <K extends keyof Values>(field: K, value: Values[K]) =>
+  /** A field that changed is no longer what the message was about. */
+  const clearError = (path: string) =>
+    setProblem((current) => {
+      if (current === null || !(path in current.fields)) return current;
+      const fields = Object.fromEntries(
+        Object.entries(current.fields).filter(([field]) => field !== path),
+      );
+      return Object.keys(fields).length === 0 ? null : { ...current, fields };
+    });
+  const set = <K extends keyof Values>(field: K, value: Values[K]) => {
     setValues((current) => ({ ...current, [field]: value }));
+    clearError(field);
+  };
+  const setAnswer = (key: string, value: CertificateAnswer) => {
+    setAnswers((current) => ({ ...current, [key]: value }));
+    clearError(answerPath(key));
+  };
 
-  function fail(found: CertificateProblem) {
-    setProblem(found);
+  function fail(found: CertificateProblem, missing = false) {
+    setProblem({
+      ...found,
+      fields: Object.fromEntries(
+        Object.entries(found.fields).map(([path, key]) => [fieldOfPath(path, items), key]),
+      ),
+    });
+    setOnlyMissing(missing);
     setSummarySignal((n) => n + 1);
     if (found.then === 'reload') router.refresh();
     if (found.then === 'list') router.push(CERTIFICATES_PATH);
@@ -214,7 +289,13 @@ export function CertificateForm({
     const result = await callApi<CertificateDraftSaved>(
       'PUT',
       `certification/seller/certificates/${certificate.certificateId}${withdraw ? WITHDRAW_QUERY : ''}`,
-      draftBody(values, type),
+      detail.requirements === undefined
+        ? draftBody(values, type)
+        : {
+            ...draftBody(values, type),
+            typeRevisionId: detail.requirements.publishedRevisionId,
+            answers: answersBody(answers, items),
+          },
       csrfToken,
     );
     busy.current = false;
@@ -224,6 +305,12 @@ export function CertificateForm({
       setCertificate(result.body.certificate);
       setSaved(next);
       setValues(next);
+      if (detail.requirements !== undefined) {
+        const stored = result.body.answers ?? answers;
+        setSavedAnswers(stored);
+        setAnswers(stored);
+        setSeenRevision(detail.requirements.publishedRevisionId);
+      }
       // "Draft saved" shows beside the button (a status region), so no toast repeats it.
       setSavedOnce(true);
       if (result.body.withdrawnSubmissionId !== null) {
@@ -239,20 +326,60 @@ export function CertificateForm({
     return false;
   }
 
-  /** Review: save what changed, then open the review page, which lists anything still missing. */
+  /** What the draft still misses, as a submit would name it; an issuer being checked is not listed. */
+  function missingNow(of: CertificateTypeOption): readonly string[] {
+    return missingFields(of, {
+      draft: draftBody(values, of),
+      documents,
+      requirements:
+        detail.requirements === undefined ? undefined : { ...detail.requirements, answers },
+    }).filter((field) => field !== 'issuerId' || certificate.status !== 'draft-issuer-not-listed');
+  }
+
+  /** Review: save what changed, name what is missing, or open the review page. */
   async function review() {
-    if (busy.current || !editable || pending || uploading) return;
+    if (busy.current || !editable || pending || uploading || type === undefined) return;
     setReviewing(true);
-    const ok = dirty ? await save() : true;
+    // A save with the published requirements also says that the seller has seen them.
+    const ok = dirty || outdated ? await save() : true;
     if (!ok) {
       setReviewing(false);
+      return;
+    }
+    const missing = missingNow(type);
+    if (missing.length > 0) {
+      setReviewing(false);
+      fail(
+        {
+          key: 'certification.error.validation',
+          fields: Object.fromEntries(missing.map((field) => [field, missingKeyOf(field, items)])),
+        },
+        true,
+      );
       return;
     }
     // Nothing is left to lose: the leave guard must not ask.
     router.push(certificateReviewPath(certificate.certificateId));
   }
 
-  const onBusyChange = useCallback((value: boolean) => setUploading(value), []);
+  const onBusyChange = useCallback((place: string, value: boolean) => {
+    setUploadingIn((current) => {
+      if (current.has(place) === value) return current;
+      const next = new Set(current);
+      if (value) next.add(place);
+      else next.delete(place);
+      return next;
+    });
+  }, []);
+
+  /** The files of one place as they are now; those of the other places stay. */
+  function onDocumentsChange(place: string, next: readonly CertificateDocument[]) {
+    setDocuments((current) => {
+      const own = new Set(placeFiles(current, place, items).map((file) => file.documentId));
+      return [...current.filter((file) => !own.has(file.documentId)), ...next];
+    });
+    clearError(place);
+  }
 
   async function remove() {
     if (busy.current) return;
@@ -311,9 +438,9 @@ export function CertificateForm({
     problem === null
       ? []
       : Object.entries(problem.fields).map(([path, key]) => ({
-          id: `certificate-${path}`,
-          label: fieldLabel(t, path),
-          reason: t(key, { max: CERTIFICATE_NUMBER_MAX }),
+          id: certificateFieldId(path),
+          label: fieldLabel(t, path, items, locale),
+          reason: errorText(path, key),
         }));
 
   const banners = [
@@ -352,6 +479,13 @@ export function CertificateForm({
           : t('certification.form.renew.banner', { date: validUntil })}
       </Banner>
     ) : null,
+    outdated && detail.requirements !== undefined ? (
+      <RequirementsChangedBanner
+        key="requirements"
+        state={detail.requirements}
+        typeCode={certificate.typeCode}
+      />
+    ) : null,
     certificate.status === 'draft-issuer-not-listed' ? (
       <Banner key="issuer-request" tone="info">
         {t('certification.issuer-request.status.open')}{' '}
@@ -366,7 +500,10 @@ export function CertificateForm({
     problem !== null && problemItems.length > 0 ? (
       <SettingsErrorSummary
         key="summary"
-        title={t('certification.form.error.summary', { count: problemItems.length })}
+        title={t(
+          onlyMissing ? 'certification.form.error.missing' : 'certification.form.error.summary',
+          { count: problemItems.length },
+        )}
         items={problemItems}
         focusSignal={summarySignal}
       />
@@ -381,11 +518,35 @@ export function CertificateForm({
   ].filter((node) => node !== null);
 
   const issuers = type?.issuers ?? [];
-  const status = dirty
-    ? t('certification.form.dirty')
-    : savedOnce
-      ? t('certification.form.saved')
-      : null;
+  // A draft opened again says when it was saved; one just started has not been saved yet.
+  const showsSaved =
+    savedOnce || (mode === 'draft' && certificate.lastChangedAt !== certificate.createdAt);
+  const savedAt = formatInstantTime(
+    (date, options) => format.dateTime(date, options),
+    certificate.lastChangedAt,
+    zone,
+  );
+  const status = dirty ? (
+    t('certification.form.dirty')
+  ) : showsSaved ? (
+    <>
+      <span>{t('certification.form.saved')}</span>
+      {savedAt === null ? null : (
+        <span> {t('certification.form.saved-at', { dateTime: savedAt })}</span>
+      )}
+    </>
+  ) : null;
+  const sharedFiles = {
+    certificateId: certificate.certificateId,
+    limits,
+    editable,
+    csrfToken,
+    confirmWithdraw: pending ? confirmWithdraw : undefined,
+    onWithdrawn: () => void onWithdrawn(),
+    onStale: () => router.refresh(),
+  };
+  const handlers = { onBusyChange, onDocumentsChange };
+  const certificateFiles = filesOf(documents, null);
 
   return (
     <SettingsPage
@@ -637,18 +798,37 @@ export function CertificateForm({
           </SettingRow>
         ) : null}
       </SettingsSection>
-      {showsDocuments(type, detail.documents.length) ? (
-        <DocumentsCard
-          certificateId={certificate.certificateId}
-          documents={detail.documents}
-          limits={limits}
+      {items.length === 0 ? null : (
+        <RequirementsSection
+          items={items}
+          changes={changes}
+          values={answers}
+          saved={savedAnswers}
           editable={editable}
+          errorOf={fieldError}
+          onAnswer={setAnswer}
+          documents={documents}
+          files={sharedFiles}
+          handlers={handlers}
+        />
+      )}
+      {showsDocuments(type, certificateFiles.length) ? (
+        <DocumentsCard
+          {...sharedFiles}
+          documents={certificateFiles}
+          otherFiles={documents.length - certificateFiles.length}
           required={type?.requiresDocument === true}
-          csrfToken={csrfToken}
           error={fieldError('documents')}
-          onBusyChange={onBusyChange}
-          confirmWithdraw={pending ? confirmWithdraw : undefined}
-          onWithdrawn={() => void onWithdrawn()}
+          onBusyChange={(value) => onBusyChange('documents', value)}
+          onDocumentsChange={(next) => onDocumentsChange('documents', next)}
+        />
+      ) : null}
+      {editable && !pending && hadOldFiles ? (
+        <OldFilesSection
+          own={oldFiles}
+          error={fieldError(OLD_FILES_FIELD)}
+          files={sharedFiles}
+          handlers={handlers}
         />
       ) : null}
     </SettingsPage>
@@ -683,7 +863,25 @@ function showsDocuments(type: CertificateTypeOption | undefined, count: number):
   return type.requiresDocument || type.verificationMode !== 'SELF_DECLARATION';
 }
 
-function fieldLabel(t: (key: string) => string, path: string): string {
+/** The files of one place on the form, by its field. */
+function placeFiles(
+  documents: readonly CertificateDocument[],
+  place: string,
+  items: readonly CertificateRequirement[],
+): readonly CertificateDocument[] {
+  if (place === 'documents') return filesOf(documents, null);
+  if (place === OLD_FILES_FIELD) return filesNotAsked(documents, items);
+  return documents.filter((file) => answerPath(file.requirementKey ?? '') === place);
+}
+
+function fieldLabel(
+  t: (key: string) => string,
+  path: string,
+  items: readonly CertificateRequirement[],
+  locale: string,
+): string {
+  const asked = items.find((item) => answerPath(item.key) === path);
+  if (asked !== undefined) return requirementTitle(asked, locale).text;
   switch (path) {
     case 'issuerId':
       return t('certification.form.issuer.label');
@@ -699,6 +897,8 @@ function fieldLabel(t: (key: string) => string, path: string): string {
       return t('certification.form.declaration.note');
     case 'documents':
       return t('certification.upload.title');
+    case OLD_FILES_FIELD:
+      return t('certification.form.old-files.title');
     default:
       return t('certification.form.title');
   }

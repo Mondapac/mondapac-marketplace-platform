@@ -117,10 +117,11 @@ Recorded so Jafar and the owners can accept or refuse them.
 5. **CS2 is a dialog (design v2 section 6).** With one or a few types, the type choice is a small dialog (the
    panel dialog at every width for now), not a page; a type with an open certificate is not a choice and the dialog
    links to it.
-6. **CS3 is one page (Q2).** The form is one page with a "Certificate details" card and a "Documents" card, then a
-   separate review page (CS4); the four steps and `add.step` ("Step n of m") are not used. Save draft and Review sit
+6. **CS3 is one page (Q2).** The form is one page with a "Certificate details" card, a "Requirements" card when the type asks
+   for something (PR 1.5) and a "Certificate file" card (called "Documents" before PR 1.5), then a separate review page (CS4); the four steps and `add.step` ("Step n of m") are not used. Save draft and Review sit
    only in the bar at the end of the form (sticky below 760 px); the header holds the title, the status and Delete
-   draft (in "More" on a phone).
+   draft (in "More" on a phone). Review names what is missing in the summary and stays on the form; it opens CS4
+   when nothing is missing (PR 1.5).
 7. **No HEIC.** The API takes JPEG, PNG and PDF only, so `upload.help` and `error.file.type-not-allowed` drop
    "HEIC" and `error.file.heic-not-supported` is not used.
 8. **New text without a key in section 5** (for legal, `certification.*` in the seller panel): `error.gone`,
@@ -131,7 +132,7 @@ Recorded so Jafar and the owners can accept or refuse them.
 9. **CS1 rows.** The account's own state is a line above the list ("Your seller account: …", CERT-12); the type
    name is the row's link and the row button is separate (the row is not a button); the actions column has a
    header read only by screen readers. Issuer and Valid until show "—" until the seller read sends them.
-10. **CS3 Documents card and CS4 (seller certificates PR 3).** A file goes to the server when chosen; each row
+10. **CS3 Certificate file card (before PR 1.5: Documents) and CS4 (seller certificates PR 3).** A file goes to the server when chosen; each row
    shows Uploading (bar and percent), "Checking this file…", Ready, or "Can't use this file." with the reason
    (design v2 replaces `upload.status.refused` "Not accepted"), announced through a polite live region. The help
    line takes the kinds, size, file count and PDF pages from `documentLimits` (`upload.help` becomes
@@ -175,7 +176,7 @@ Recorded so Jafar and the owners can accept or refuse them.
 | 2 | CS2: the type's guide, who can apply, what you need (the fixed fields, then the type's own requirements, each Required or Optional), accepted issuers, what happens after approval. "Start application" creates the draft and opens CS3 | `type.inactive` (race): "{type} certificates can't be added now." and the list refreshes. No active type: "No certificate types are open for new certificates." |
 | 3 | CS3 step 1 "Certificate details": fields come from the type revision's form settings: issuer (searchable list of **active** issuers of the type), certificate number, issue date, expiry date (when `requiresExpiry`). `SELF_DECLARATION` types show the tick and an optional note instead (3.1). "Save draft" is explicit | `issuer.not-active`; `certificate.already-expired` ("This certificate has already expired. Add a current one."); `seller.zone-missing` (blocks submit only; the reason links to SL-UX S3). A listed issuer missing: link "My issuer isn't listed" to FL2. **No active issuer for the type (the AU state at launch until the owner supplies the expert list):** CS2 says so before the start (`requirements.no-issuer.*`) and "Suggest an issuer" starts the draft with FL2 open; on the draft the issuer field shows `form.issuer.empty` ("We haven't approved an issuer for this certificate yet."), the draft can be saved, submit is blocked, and no review time is named |
 | 4 | Step 2 "Documents": upload (3.1 upload spec). A submission can hold several pages or photos | Each file shows its own state and refusal code (`file.*`); submit stays blocked while any file is not Ready |
-| 4a | The type's requirements (certificate structure PR 1.3 API, PR 1.5 screens): one field per requirement with its title and help, files under their own requirement. The API gives the items, the answers that still fit and what changed since the draft was saved | `certificate.requirements-changed` (409, on submit): the form shows what is new and asks the seller to save again. `certificate.incomplete` names each field as `answers.<key>`. `document.requirement-limit-reached`: at most 3 files for one requirement |
+| 4a | The type's requirements (certificate structure PR 1.3 API, PR 1.5 screens): one field per requirement with its title and help, files under their own requirement. The API gives the items, the answers that still fit and what changed since the draft was saved | `certificate.requirements-changed` (409, on submit): the form shows what is new and asks the seller to save again. `certificate.incomplete` names each field as `answers.<key>`. `document.requirement-limit-reached`: at most 3 files for one requirement. Files of a requirement that is gone are listed in "Files no longer needed" and block the submit until removed |
 | 5 | Step 3 (only when AI is on for the seller): "Fill from document" (3.1 CS7); skipped silently otherwise. The step list shows 3 steps then, not 4 | AI states never block (3.1) |
 | 6 | Step "Review": CS4 summary; "Submit for review" | `file.*` not clean; `issuer.not-active`; `certificate.already-expired`; `seller.zone-missing`; `request.throttled` or the daily limit ("You've reached today's limit for submissions of this certificate. Try again later.", 5 per 24 hours, proposal); `access.acting-as-refused` in acting-as (every seller certificate action returns it; the panel shows the acting-as banner, `error.access.acting-as-refused`: "This can't be done while you're signed in as the seller.") |
 | 7 | Done: CS5 "Awaiting review" and "Submitted on {dateTime}" in the seller's work time zone, named. No email. Reviewers are told (EM9) | Status unreadable: inline error with "Try again" |
@@ -542,7 +543,7 @@ certificate; manufacturer's certificate; seller's claim; confirmed with the issu
 | `form.number.label · issue-date.label · expiry-date.label · expiry-date.help · zone-line` | Certificate number · Issue date · Expiry date · The last day the certificate is valid. · We'll measure the expiry in your work time zone: {zoneName}. |
 | `form.claim.banner · declaration.note` | This will show as a seller's claim, not a certificate. · Note (optional) |
 | `form.correct.banner · renewal.banner` | Changes were requested. Your earlier answers are filled in. · Your current certificate stays valid until {date}. A renewal doesn't extend it until it's approved. |
-| `upload.title · help · choose · limit` | Documents · JPEG, PNG, HEIC or PDF. Up to {maxSize} per file, {maxFiles} files, {maxPages} pages per PDF. · Choose files · You've added the most files allowed. |
+| `upload.title · help · choose · limit` | Certificate file · JPEG, PNG, HEIC or PDF. Up to {maxSize} per file, {maxFiles} files, {maxPages} pages per PDF. · Choose files · You've added the most files allowed. |
 | `upload.status.uploading · checking · ready · refused · removed` | Uploading… · Checking this file… · Ready · Not accepted · Removed |
 | `upload.action.replace · remove · up · down · preview` | Replace · Remove · Move up · Move down · View |
 | `error.file.type-not-allowed` | We can't accept this type of file. Use a JPEG, PNG, HEIC or PDF. |

@@ -18,10 +18,11 @@ vi.mock('./upload.ts', async (original) => ({
 
 import { callApi } from '../api/client.ts';
 import { CertificateForm } from './certificate-form.tsx';
-import { CertificateReview, missingFields } from './certificate-review.tsx';
+import { CertificateReview } from './certificate-review.tsx';
 import { DocumentsCard } from './documents-card.tsx';
 import { certificateProblemOf } from './errors.ts';
 import { IssuerRequestDialog } from './issuer-request-dialog.tsx';
+import { missingFields } from './requirements.ts';
 import { mediaList, postWithProgress, sizeText } from './upload.ts';
 import type {
   CertificateDetail,
@@ -360,7 +361,7 @@ describe('certificate form with documents', () => {
 
   it('has the Documents card, the issuer link, and Save draft and Review in the bar', () => {
     form();
-    expect(screen.getByRole('heading', { name: 'Documents' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Certificate file' })).toBeTruthy();
     expect(screen.getByRole('button', { name: "My issuer isn't listed" })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
@@ -431,9 +432,7 @@ describe('review and submit', () => {
       'expiryDate',
       'documents',
     ]);
-    expect(
-      missingFields(selfType, { ...empty, certificate: summary({ typeCode: 'type-two' }) }),
-    ).toEqual(['selfDeclared']);
+    expect(missingFields(selfType, empty)).toEqual(['selfDeclared']);
     // An issuer that no longer takes certificates is not a choice.
     expect(missingFields({ ...docType, issuers: [] }, complete)).toEqual(['issuerId']);
   });

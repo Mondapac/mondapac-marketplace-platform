@@ -20,9 +20,11 @@ import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { zonePlace } from './certificate-form.tsx';
-import { orderedDocuments } from './documents-card.tsx';
+import { DocumentList } from './document-list.tsx';
 import { certificateProblemOf } from './errors.ts';
 import { formatDay } from './format.ts';
+import { requirementAnswer } from './requirement-answer.tsx';
+import { filesNotAsked, filesOf, itemsOf, requirementTitle } from './requirements.ts';
 import {
   formPathOf,
   nextStepKey,
@@ -32,7 +34,6 @@ import {
 } from './status.ts';
 import { CertificateStatusBadge } from './status-badge.tsx';
 import { SellerAccountLine } from './seller-account-line.tsx';
-import { mediaLabel } from './upload.ts';
 import {
   CERTIFICATES_PATH,
   typeName,
@@ -384,7 +385,7 @@ export function CertificateStatusPage({
             rows={
               approvedValues && inForce !== null
                 ? inForceRows(t, inForce, day)
-                : draftRows(t, detail.draft, detail, type, day)
+                : draftRows(t, detail.draft, detail, type, day, locale)
             }
             missing={t('certification.list.none')}
           />
@@ -533,12 +534,14 @@ function draftRows(
   detail: CertificateDetail,
   type: CertificateTypeOption | undefined,
   day: Day,
+  locale: string,
 ): { readonly label: string; readonly value: ReactNode | null }[] {
   const issuer =
     type?.issuers.find((item) => item.issuerId === draft.issuerId)?.displayName ??
     detail.certificate.issuerName ??
     null;
-  const documents = orderedDocuments(detail.documents);
+  const items = itemsOf(detail);
+  const documents = filesOf(detail.documents, null);
   const rows: { readonly label: string; readonly value: ReactNode | null }[] = [];
   if (type?.verificationMode === 'SELF_DECLARATION') {
     rows.push({
@@ -565,26 +568,29 @@ function draftRows(
   if (type === undefined || type.requiresExpiry) {
     rows.push({ label: t('certification.form.expiry-date.label'), value: day(draft.expiryDate) });
   }
+  for (const item of items) {
+    const title = requirementTitle(item, locale);
+    const value = requirementAnswer(detail, item, {
+      locale,
+      confirmed: t('certification.review.row.confirmed'),
+      day,
+    });
+    // The submission may have been sent under older requirements: one it was never asked is not
+    // shown as unanswered.
+    if (value === null && detail.requirements?.changed === true) continue;
+    rows.push({ label: title.text, value });
+  }
   if (documents.length > 0) {
     rows.push({
       label: t('certification.upload.title'),
-      value: (
-        <ul className="flex flex-col gap-1">
-          {documents.map((document, index) => (
-            <li key={document.documentId}>
-              {[
-                t('certification.upload.page', { number: index + 1 }),
-                mediaLabel(document.mediaType),
-                document.pageCount === null
-                  ? null
-                  : t('certification.upload.pages', { count: document.pageCount }),
-              ]
-                .filter((part): part is string => part !== null)
-                .join(' · ')}
-            </li>
-          ))}
-        </ul>
-      ),
+      value: <DocumentList documents={documents} named="page" />,
+    });
+  }
+  const oldFiles = filesNotAsked(detail.documents, items);
+  if (oldFiles.length > 0) {
+    rows.push({
+      label: t('certification.status.other-files'),
+      value: <DocumentList documents={oldFiles} named="file" />,
     });
   }
   return rows;

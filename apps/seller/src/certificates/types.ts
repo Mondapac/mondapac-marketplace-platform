@@ -100,6 +100,8 @@ export interface CertificateDocument {
   readonly byteSize: number;
   readonly pageCount: number | null;
   readonly createdAt: string;
+  /** The `file` requirement it answers; null, or absent from an older API, for the certificate itself. */
+  readonly requirementKey?: string | null;
 }
 
 /** The latest decision the seller has to act on (changes needed, declined, revoked). */
@@ -142,11 +144,33 @@ export interface CertificateDetail {
   readonly decision?: CertificateDecision | null;
   readonly history?: readonly CertificateHistoryEntry[];
   readonly inForce?: CertificateInForce | null;
+  /** What the type asks besides the certificate, with the answers; absent from an older API. */
+  readonly requirements?: CertificateRequirementsState;
+}
+
+/** An answer as the API carries it: `true` (confirmation), a text, a local date or a choice key. */
+export type CertificateAnswer = boolean | string;
+
+/** The requirements of the published type revision and what the draft answers (PR 1.3). */
+export interface CertificateRequirementsState {
+  readonly publishedRevisionId: string;
+  /** The revision the draft was last saved with; null for a draft older than the requirements. */
+  readonly seenRevisionId: string | null;
+  /** A submit is refused until the draft is saved with the published revision. */
+  readonly changed: boolean;
+  /** `added`, `changed` or `removed` per key; empty when only the type's other conditions changed. */
+  readonly changes: readonly { readonly key: string; readonly change: string }[];
+  /** In the order shown. */
+  readonly items: readonly CertificateRequirement[];
+  /** By requirement key, only those that still fit; a `file` requirement has documents instead. */
+  readonly answers: Readonly<Record<string, CertificateAnswer>>;
 }
 
 export interface CertificateDraftSaved {
   readonly certificate: CertificateSummary;
   readonly draft: CertificateDraft;
+  /** The answers as stored; absent from an older API. */
+  readonly answers?: Readonly<Record<string, CertificateAnswer>>;
   readonly withdrawnSubmissionId: string | null;
 }
 
@@ -217,6 +241,8 @@ export interface CertificateDocumentLimits {
   readonly maxBytes: number;
   /** Files on one certificate. */
   readonly maxFiles: number;
+  /** Files on one `file` requirement, within `maxFiles`; absent from an older API. */
+  readonly maxFilesPerRequirement?: number;
   /** Pages of one PDF. */
   readonly maxPdfPages: number;
   readonly draftQuotaBytes: number;
@@ -248,6 +274,8 @@ export const ISSUER_REQUEST_NAME_MAX = 200;
 export const CERTIFICATE_NUMBER_MAX = 64;
 /** The longest self-declaration note the API takes. */
 export const DECLARATION_NOTE_MAX = 1000;
+/** The longest text answer to a requirement the API takes. */
+export const ANSWER_TEXT_MAX = 300;
 
 /**
  * A text the Market wrote per locale, in the panel's language: the exact locale, then its language,

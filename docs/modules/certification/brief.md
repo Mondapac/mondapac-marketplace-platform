@@ -684,3 +684,9 @@ reviewed under the revision it was sent with, and a certificate already approved
 Answers and their files are read by the seller who owns them and by a reviewer only, every reviewer
 opening is recorded, text answers are encrypted, and none of it goes into an event, a log, an
 export or an AI input (R18). Details: `notes.md`, section "Answers to the requirements of a type".
+
+### Change log: the seller's form with the type's requirements (certificate structure PR 1.5, 2026-12-25)
+
+No change of scope or rule: the seller panel now shows the requirements of PR 1.3 in the form, the
+review page and the status page. The API still decides what is missing and when a seller must look
+again. Details: `notes.md`, "The form with the type's requirements".

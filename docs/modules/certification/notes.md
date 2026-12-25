@@ -304,7 +304,7 @@ without any.
   type's requirements.
 - Texts of the Market keep their language (`marketText` gives the locale for `lang`).
 - Not built: Covers (phase 4), business licences and the badge or licence filter (phase 3), "My
-  certificate isn't listed" (PR 2.1), the requirements inside the form (PR 1.5). Later:
+  certificate isn't listed" (PR 2.1). The requirements inside the form came with PR 1.5 (below). Later:
   FE-20261224-claim-word-refusal-requirements-link.
 - Screenshots: `apps/seller/test/certificate-start-shots`.
 
@@ -368,3 +368,31 @@ Limits, on purpose:
   ask for a personal date such as a date of birth. The admin form (PR 1.2) says so in its help.
 - A type can ask for more required files than the 10 per certificate allow, because the certificate
   takes one itself. Nothing stops an admin yet: FE item `certificate-required-files-over-limit`.
+
+## The form with the type's requirements (certificate structure PR 1.5)
+
+Seller panel only: no API change, route, permission or migration. It uses the API of PR 1.3.
+
+- **The form** (`certificate-form.tsx`) has a "Requirements" card between "Certificate details" and
+  "Certificate file" when the type asks for something. `requirement-fields.tsx` draws one field per
+  requirement by its kind; a choice is radio buttons up to 5 choices and a select from 6. Files sit
+  under their own requirement, with the limit per requirement and the shared limit of the
+  certificate. The rules without UI are in `requirements.ts`.
+- **Saving** sends `answers` with the published `typeRevisionId`. "Draft saved at {time}" shows after
+  a save and when a saved draft is opened. A file goes to the server when it is chosen.
+- **Review** saves first when something changed, then lists every missing item in the summary at the
+  top, each with a link to its field, and stays on the form. It opens the review page only when
+  nothing is missing. The server still decides at the submit.
+- **The requirements changed** (`requirements.changed`): a banner lists the new and changed items,
+  which carry a "New" or "Changed" badge, and how many are gone. A save records that the seller saw
+  them. Files of a requirement that is gone are in "Files no longer needed" and must be removed. The
+  review page blocks the submit until then and sends the seller back to the form.
+- **A renewal** opens with the earlier answers that still fit; the banner names what is new.
+- The review page and the status page list the answers with the other details.
+- Not built, on purpose: the banner has no date (FE-20261224-certificate-requirements-changed-date);
+  the status page of a waiting submission reads the titles of the published revision
+  (FE-20261224-certificate-status-own-revision); a stored file has no name, only "File n".
+- Before real use: try start, answers, a file, changed requirements, submit and renewal in a browser
+  on the real API. Tests and screenshots use fixtures.
+- Screenshots: `apps/seller/test/certificate-start-shots`, the `apply*`, `review-*` and
+  `status-answers` views.

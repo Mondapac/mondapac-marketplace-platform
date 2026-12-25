@@ -7556,7 +7556,14 @@
         "invalid-character": "Remove the characters that are not allowed.",
         "format": "Check this value.",
         "before-issue-date": "The expiry date must be after the issue date.",
-        "invalid": "Check this value."
+        "invalid": "Check this value.",
+        "missing": "{count, plural, one {# item is missing} other {# items are missing}}",
+        "choose": "Choose an answer.",
+        "choice-gone": "This answer is no longer offered. Choose another.",
+        "confirm": "Tick this to confirm it.",
+        "add-file": "Add a file.",
+        "not-asked": "Remove these files. They are no longer needed.",
+        "unknown-answer": "This is no longer asked. Reload the page."
       },
       "review": "Review",
       "review-wait": "Wait until your files have finished uploading.",
@@ -7564,6 +7571,33 @@
       "renew": {
         "banner": "Your current certificate stays valid until {date}. A renewal doesn't extend it until it's approved.",
         "banner-plain": "Your current certificate stays valid until its expiry date. A renewal doesn't extend it until it's approved."
+      },
+      "saved-at": "at {dateTime}",
+      "requirements": {
+        "title": "Requirements",
+        "required": "required",
+        "optional": "optional",
+        "confirm": "I confirm this",
+        "clear": "Clear answer",
+        "clear-named": "Clear answer: {title}",
+        "files": "{kinds}. Up to {count, plural, one {# file} other {# files}}.",
+        "add-file": "Add a file",
+        "no-files": "No files added yet.",
+        "choose": "Choose an answer",
+        "new": "New",
+        "changed": "Changed"
+      },
+      "requirements-changed": {
+        "title": "The requirements have changed",
+        "items": "{count, plural, one {Check the new or changed item before you submit:} other {Check the # new or changed items before you submit:}}",
+        "removed": "{count, plural, one {# item is no longer needed.} other {# items are no longer needed.}}",
+        "other": "We ask for the same items, but other conditions changed. Read them before you submit.",
+        "read": "See all requirements"
+      },
+      "old-files": {
+        "title": "Files no longer needed",
+        "help": "The requirements changed, so we don't need these files any more. Remove them before you submit.",
+        "empty": "All removed."
       }
     },
     "view-only": {
@@ -7605,7 +7639,8 @@
       "renewal-details": "Your renewal",
       "in-force": "Certificate in force",
       "declared": "Given",
-      "quote": "“{text}”"
+      "quote": "“{text}”",
+      "other-files": "Other files"
     },
     "error": {
       "type": {
@@ -7634,7 +7669,9 @@
         "scan-failed": "We couldn't check this file. Try uploading it again."
       },
       "upload": {
-        "limit": "You've added the most files allowed."
+        "limit": "You've added the most files allowed.",
+        "requirement-limit": "You've added the most files allowed for this item.",
+        "not-asked": "This file wasn't added because the requirements have changed. We've loaded the latest ones."
       },
       "request": {
         "throttled": "Too many requests. Wait a moment."
@@ -7656,7 +7693,8 @@
         "days-left": "This certificate expires too soon. It needs at least {min, plural, one {# day} other {# days}} left when you submit it.",
         "days-left-plain": "This certificate expires too soon. Add one with more time left.",
         "activity": "{type} certificates aren't open to your business activity."
-      }
+      },
+      "requirements-changed": "The requirements for this certificate have changed. Check them before you submit."
     },
     "issuer-request": {
       "title": "My issuer isn't listed",
@@ -7696,7 +7734,7 @@
       "line": "Certificates aren't needed to submit your application. You can add one now or later."
     },
     "upload": {
-      "title": "Documents",
+      "title": "Certificate file",
       "help": "{kinds}. Up to {maxSize} per file, {maxFiles} files, {maxPages} pages per PDF.",
       "help-plain": "Add a scan or photo of your certificate.",
       "drop": "Drop files here or",
@@ -7726,7 +7764,8 @@
         "cancel": "Cancel",
         "download": "Download",
         "download-named": "Download {name}"
-      }
+      },
+      "file": "File {number}"
     },
     "review": {
       "title": "Review your certificate",
@@ -7742,7 +7781,8 @@
       },
       "row": {
         "missing": "Missing",
-        "type": "Type"
+        "type": "Type",
+        "confirmed": "Confirmed"
       },
       "edit": "Edit",
       "edit-named": "Edit {field}",
@@ -7750,7 +7790,11 @@
       "expiry": "Valid until the end of {date}, {zoneName}",
       "expiry-plain": "Valid until the end of {date}",
       "submitting": "Submitting…",
-      "submitted": "Submitted for review"
+      "submitted": "Submitted for review",
+      "changed": {
+        "action": "Check the requirements",
+        "blocked": "Check the changed requirements first."
+      }
     },
     "awaiting": {
       "title": "We're reviewing your certificate",
