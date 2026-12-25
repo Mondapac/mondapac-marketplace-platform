@@ -31,6 +31,7 @@ import { MarketingModule } from '../marketing';
 import { PROMOTIONS_FACADE, PromotionsModule } from '../promotions';
 import { SHIPPING_FACADE, ShippingModule } from '../shipping';
 import { TAX_FACADE, TaxModule } from '../tax';
+import { WALLET_FACADE, WalletModule } from '../wallet';
 import type { OrderingDependencies } from './application/checkout-flow';
 import {
   MARKET_ZONES,
@@ -145,6 +146,8 @@ import { AdminReissuePickupCode } from './application/use-cases/admin-reissue-pi
 import type { PickupReissueDependencies } from './application/pickup-reissue-flow';
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
+import { FinishCreditOrders } from './application/use-cases/finish-credit-orders.use-case';
+import { SettleCancelledCredit } from './application/use-cases/settle-cancelled-credit.use-case';
 import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
 import { RemindUnansweredOrders } from './application/use-cases/remind-unanswered-orders.use-case';
 import { ExpireUnansweredOrders } from './application/use-cases/expire-unanswered-orders.use-case';
@@ -349,6 +352,7 @@ import { AdminOrdersController } from './presentation/admin-orders.controller';
 import { recordLedgerJob } from './presentation/jobs/record-ledger.job';
 import { recordRefundLedgerJob } from './presentation/jobs/record-refund-ledger.job';
 import { recordShipmentsJob } from './presentation/jobs/record-shipments.job';
+import { finishCreditOrdersJob } from './presentation/jobs/finish-credit-orders.job';
 import { settleRefundsJob } from './presentation/jobs/settle-refunds.job';
 import { remindUnansweredOrdersJob } from './presentation/jobs/remind-unanswered-orders.job';
 import { expireUnansweredOrdersJob } from './presentation/jobs/expire-unanswered-orders.job';
@@ -363,6 +367,7 @@ import { AdminCustomerRefunds } from './application/use-cases/admin-customer-ref
 import { AdminRefundLimitsController } from './presentation/admin-refund-limits.controller';
 import { OrderingFacadeImplementation } from './presentation/ordering.facade';
 import { carrierSubscriptions } from './presentation/subscribers/carrier.subscriptions';
+import { cancelledCreditSubscriptions } from './presentation/subscribers/cancelled-credit.subscriptions';
 import { deliverySubscriptions } from './presentation/subscribers/delivery.subscriptions';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: OrderingDependencies) => U;
@@ -383,6 +388,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['taxCategories', ORDER_TAX_CATEGORIES],
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
+  ['wallet', WALLET_FACADE],
   ['orderSources', ORDER_SOURCES],
   ['outbox', OUTBOX_WRITER],
   ['audit', AUDIT_WRITER],
@@ -649,6 +655,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     CommissionPayoutsModule,
     MarketingModule,
     PromotionsModule,
+    WalletModule,
     TaxModule,
     SettingsModule,
   ],
@@ -695,6 +702,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     // Payout eligibility (package 6b): a delivered seller order's facts go to commission-payouts.
     registerSubscriptionsFrom('ordering', [RecordDeliveryAnchor], (record: RecordDeliveryAnchor) =>
       deliverySubscriptions(record),
+    ),
+    // Marketing 3.1b: the store credit of a cancelled order goes back.
+    registerSubscriptionsFrom(
+      'ordering',
+      [SettleCancelledCredit],
+      (settle: SettleCancelledCredit) => cancelledCreditSubscriptions(settle),
     ),
     registerPermissions('ordering', ORDERING_PERMISSIONS),
     registerStepUpActions('ordering', ORDERING_STEP_UP_ACTIONS),
@@ -766,6 +779,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminViewRefundLimits,
       AdminCustomerRefunds,
       AdminOrderAccountOf,
+      FinishCreditOrders,
+      SettleCancelledCredit,
       SettleRefunds,
       ExpireUnansweredOrders,
       RemindUnansweredOrders,
@@ -1601,6 +1616,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RemindUnansweredOrders,
         CancelUnreadyOrders,
         CancelUncollectedPickups,
+        FinishCreditOrders,
       ],
       (
         shipments: RecordShipments,
@@ -1616,6 +1632,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         remindUnanswered: RemindUnansweredOrders,
         cancelUnready: CancelUnreadyOrders,
         cancelUncollected: CancelUncollectedPickups,
+        finishCredit: FinishCreditOrders,
       ) => [
         recordShipmentsJob(shipments),
         recordLedgerJob(ledger),
@@ -1630,6 +1647,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         remindUnansweredOrdersJob(remindUnanswered),
         cancelUnreadyOrdersJob(cancelUnready),
         cancelUncollectedPickupsJob(cancelUncollected),
+        finishCreditOrdersJob(finishCredit),
       ],
     ),
   ],

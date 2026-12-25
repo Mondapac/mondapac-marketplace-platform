@@ -1251,8 +1251,6 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         liveShowcasesSystem: ViewLiveShowcasesSystem,
         handPickedProducts: ViewHandPickedProducts,
         handPickedProductsSystem: ViewHandPickedProductsSystem,
-        ViewHandPickedProducts,
-        ViewHandPickedProductsSystem,
         liveShowcasesToCheck: LiveShowcasesToCheck,
         recordShowcaseHealth: RecordShowcaseHealth,
         redeemPagePreview: RedeemStorefrontPagePreview,

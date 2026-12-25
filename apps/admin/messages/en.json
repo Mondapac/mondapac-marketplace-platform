@@ -15646,6 +15646,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
+      "order-credit-stuck": "{step, select, payment {<strong>An order paid partly with store credit</strong> is not finished yet: the card holds the money, but the credit or the payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -31874,6 +31875,7 @@
       "page-schedule-alert": "A scheduled page needs attention",
       "push-delivery-failing": "Phone notifications aren't reaching sellers",
       "wallet-books-mismatch": "Store credit records do not match",
+      "order-credit-stuck": "Store credit of an order is stuck",
       "system-request-overdue": "A system request is overdue",
       "offer-queue-backlog": "The Offer review queue is too long",
       "price-hold-opened": "A price change is held",
@@ -34908,7 +34910,8 @@
       "CUSTOMER_GROUP": "Customer group",
       "STORE_FOLLOWER": "Store followers",
       "REFERRAL": "Referral",
-      "CASHBACK": "Cashback"
+      "CASHBACK": "Cashback",
+      "GIFT_WITH_PURCHASE": "Gift with purchase"
     },
     "funding": {
       "PLATFORM": "Platform",
@@ -35202,11 +35205,14 @@
         "RETURNING_CUSTOMER": "{discount} for customers who come back after {days, plural, one {# day} other {# days}} or more without an order.",
         "DELIVERY_ZONE": "{discount} for customers in the chosen delivery zones.",
         "MANUAL_GROUP": "{discount} for the customers of a customer group.",
-        "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link."
+        "SELLER_EXCLUSIVE": "{discount} for customers who joined through the seller’s invite link.",
+        "SELLER_NEW": "{discount} the customer’s first order from this store.",
+        "SELLER_RETURNING": "{discount} for customers who last ordered from this store {days, plural, one {# day} other {# days}} ago or longer."
       },
       "follower": "{discount} for customers who follow the store.",
       "referral": "{referrer} store credit for the person who refers, and {friend} for the new customer.",
       "cashback": "{percent} of the goods paid comes back as store credit after delivery.",
+      "gift": "Spend {spend} at the store, get {count, plural, one {the gift} other {# units of the gift}} free.",
       "goods": {
         "ALL": "Any product",
         "PRODUCT": "{count, plural, one {# chosen product} other {# chosen products}}",
@@ -35224,7 +35230,10 @@
       "pays-seller": "Seller",
       "pays-shared": "Platform {platform}, sellers {sellers}",
       "label": {
+        "USE_BY": "Use by",
+        "BEST_BEFORE": "Best before",
         "hours": "Runs only on",
+        "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
         "max-per-order": "Most off one order",
@@ -35379,6 +35388,7 @@
         "CART_CODE": "One code that buyers type in the cart, such as WELCOME10.",
         "CART_DISCOUNT": "Money off the cart on its own, with no code.",
         "TIERED_CART": "A bigger discount as the cart grows, up to 10 steps.",
+        "GIFT_WITH_PURCHASE": "Spend a set amount at one store and get one of its products free.",
         "BATCH_CODE": "Many unique codes, each good for one order.",
         "CO_FUNDED_CAMPAIGN": "Sellers who join share the cost with Mondapac.",
         "FLASH_SALE": "A short sale of chosen products with a limited number of units.",
@@ -35419,6 +35429,22 @@
       },
       "percent": "Percentage off (%)",
       "amount": "Amount off ({currency})",
+      "gift": {
+        "off": "Gifts with purchase are not switched on in this market yet.",
+        "title": "Gift",
+        "body": "The buyer adds the gift to the cart and pays nothing for it once the rest of the cart reaches the minimum spend.",
+        "product": "Gift product",
+        "product-help": "A product that the store sells. The buyer picks the size or type.",
+        "units": "Free units in one order",
+        "units-help": "From 1 to 10.",
+        "price": "Highest price of one gift ({currency})",
+        "price-help": "If the store sells the gift for more, nobody gets it free.",
+        "min-spend-help": "What the buyer must spend at the store, without the gift and after other discounts on the items.",
+        "store": "Store",
+        "store-add": "Add a store…",
+        "store-help": "The gift and the goods that earn it come from this store.",
+        "commission": "Mondapac gives the gift only when its commission on the order covers the whole price of the gift. Many small orders get nothing. Try a cart to check your minimum spend."
+      },
       "tier": {
         "title": "Step {number}",
         "threshold": "Cart from ({currency})",
@@ -35452,6 +35478,8 @@
       "min-spend": "Minimum spend ({currency})",
       "goods": {
         "label": "Applies to",
+        "label-gift": "Products that count",
+        "help-gift": "Only these products count towards the minimum spend.",
         "option": {
           "ALL": "Any product",
           "PRODUCT": "Products",
@@ -35505,6 +35533,7 @@
       "pays": {
         "title": "Who pays",
         "platform": "Mondapac pays the whole discount. Sellers are paid as if there were no discount.",
+        "platform-gift": "Mondapac pays for the gift. The seller is paid the full price of it.",
         "split": "Mondapac’s share (%)",
         "split-help": "Less than 100%. The sellers who join pay the rest.",
         "split-example": "Of a discount of {ten}, Mondapac pays {platform} and the seller {sellers}.",
@@ -35522,7 +35551,8 @@
       "ends-required": "A flash sale needs an end.",
       "summary": {
         "title": "Summary",
-        "empty": "Fill in the discount to see it in plain words."
+        "empty": "Fill in the discount to see it in plain words.",
+        "empty-gift": "Fill in the gift and the minimum spend to see it in plain words."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create promotion",
@@ -35543,6 +35573,11 @@
         "goods-BRAND": "Choose at least one brand.",
         "goods-COLLECTION": "Choose at least one collection.",
         "not-hand-picked": "Use only published collections whose products are picked by hand.",
+        "one-store": "Choose one store.",
+        "gift-units": "Enter a whole number from 1 to 10.",
+        "below-one-gift": "The budget must cover at least one order: the highest price times the free units.",
+        "gift": "Choose the gift.",
+        "not-sold": "The store does not sell this product now. Choose another one.",
         "zones": "Choose at least one zone.",
         "group": "Choose a customer group.",
         "date": "Enter a date and time.",
@@ -35580,10 +35615,12 @@
       "zone-in": "In a chosen zone",
       "zone-out": "Outside the chosen zones",
       "in-group": "The customer belongs to the group",
+      "gift-in": "The gift is in the cart",
       "action": "Try this cart",
       "old": "The promotion or the cart changed. Try it again.",
       "none": "This cart gets nothing from this promotion.",
       "commission": "The discount is limited to Mondapac’s commission, taken here as the market’s standard {rate}. Real carts use each seller’s own rate.",
+      "commission-gift": "Mondapac’s commission on this cart does not cover the gift, so the buyer gets nothing. The commission is taken here as the market’s standard {rate}.",
       "error": {
         "amount": "Enter an amount such as {example}.",
         "delivery": "Enter a delivery fee to try this promotion, such as {example}.",
@@ -35683,6 +35720,7 @@
         "products-all": "The discount covers every product of this store.",
         "products-more": "Show all {count, number}",
         "product-unnamed": "Product {id} (no published name)",
+        "product-gift": "(the gift)",
         "seller": "Seller",
         "store": "Store",
         "sells-since": "Sells here since",

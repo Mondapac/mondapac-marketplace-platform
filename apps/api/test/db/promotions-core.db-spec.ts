@@ -53,10 +53,12 @@ import {
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeSellerActivity,
   FakeStepUp,
   phase3Fakes,
+  withShopOffers,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -184,6 +186,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3Fakes(),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
@@ -717,7 +720,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
 
       const now = await prices();
       expect(now.ok && [...now.value]).toEqual([
-        [saleUnitKeyOf(units[0]!), { price: money(8000n, currency), endsAt: null }],
+        [saleUnitKeyOf(units[0]!), { price: money(8000n, currency), endsAt: null, packDate: null }],
       ]);
       const lines = units.map(({ offerId, productId, price }) => ({
         id: offerId,
@@ -760,6 +763,53 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(await runs(ids.next<'Seller'>(), 0)).toEqual([]);
       // Before it was made there is nothing to find.
       expect(await runs(sellerId, -30)).toEqual([]);
+    });
+
+    it('keeps the day on a pack as it was typed, through an edit too (PR 2.4)', async () => {
+      expect((await make(SetPromotionsStatus).execute(admin, { status: 'active' })).ok).toBe(true);
+      const flashSales = new FakeFlashSales();
+      const on = { ...deps, flashSales, policy: withShopOffers(policy) };
+      const timeZone = policy.settings(market)!.timeZone;
+      const today = clock.now().toZonedDateTimeISO(timeZone).toPlainDate();
+      const packDate = { kind: 'BEST_BEFORE', date: today.add({ days: 5 }).toString() };
+      const productId = ids.next<'Product'>();
+      const body = {
+        type: 'FLASH_SALE',
+        name: 'Last loaves',
+        funding: 'SELLER',
+        productIds: [productId],
+        startsAt: clock.now().subtract({ hours: 1 }).toString(),
+        endsAt: clock.now().add({ hours: 72 }).toString(),
+        reward: { kind: 'PERCENT', bps: 2000 },
+        flash: { unitLimit: 5, timeZone, packDate },
+      };
+      const made = await new CreateOwnPromotion(gate, on).execute(seller, body);
+      expect(made).toMatchObject({ ok: true, value: { flash: { packDate } } });
+      if (!made.ok) return;
+      const promotionId = made.value.id;
+      const edited = await new EditOwnPromotion(gate, on).execute(seller, {
+        ...body,
+        promotionId,
+        name: 'Last buns',
+      });
+      expect(edited).toMatchObject({ ok: true, value: { name: 'Last buns', flash: { packDate } } });
+      expect(
+        await rows(
+          `SELECT pack_date::text AS day, pack_date_kind AS kind FROM promotions.promotions WHERE id = $1`,
+          [promotionId],
+        ),
+      ).toEqual([{ day: packDate.date, kind: 'BEST_BEFORE' }]);
+      const unit = {
+        offerId: ids.next<'Offer'>(),
+        variantId: ids.next<'Variant'>(),
+        sellerId,
+        productId,
+        price: money(10000n, currency),
+      };
+      const anonymous = testCallContext(market, 'anonymous', 'promo-db-anon-001');
+      flashSales.sold = new Map([[promotionId, 0]]);
+      const sale = await new ListSalePrices(gate, on).execute(anonymous, { units: [unit] });
+      expect(sale.ok && sale.value.get(saleUnitKeyOf(unit))?.packDate).toEqual(packDate);
     });
 
     it('finds a promotion by its code whatever its status, in its own Market only', async () => {

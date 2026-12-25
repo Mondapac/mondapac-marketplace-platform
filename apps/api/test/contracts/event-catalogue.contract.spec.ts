@@ -196,6 +196,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-delivery-fallback-notice',
       'notifications.admin-language-turned-off-notice',
       // Page editor PR 4.1: a page schedule that ran late, failed or skipped its return.
+      // Marketing 3.1b: the store credit of a refund or a payment waits for a person.
+      'notifications.admin-order-credit-notice',
+      'notifications.admin-order-payment-notice',
       'notifications.admin-page-schedule-notice',
       'notifications.admin-platform-import-notice',
       'notifications.admin-price-hold-notice',
@@ -276,6 +279,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.record-carrier-progress',
       'ordering.record-delivery-anchor',
       'ordering.record-fallback-over-cap',
+      // Marketing 3.1b: the store credit of a cancelled order goes back.
+      'ordering.settle-cancelled-credit',
       // Net revenue PR 1.3: the Stripe fee of a paid order is queued to be read.
       'payments.enqueue-fee-read',
       // Risk-based Offer approval slice 6: pricing's R4 flag reaches catalog's post-publication list.

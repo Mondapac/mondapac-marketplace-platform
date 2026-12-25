@@ -2,6 +2,7 @@ import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { Reward } from '../domain/calculation/types';
 import type { DisplayStatus } from '../domain/display-status';
 import type { GoodsTargets } from '../domain/goods-target';
+import type { PackDate } from '../domain/pack-date';
 import type { PromotionHours } from '../domain/promotion-hours';
 import type {
   BundleItemDraft,
@@ -44,11 +45,17 @@ interface Common extends GoodsTargets {
   readonly tiers: readonly TierDraft[];
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  /** GIFT_WITH_PURCHASE: the free product (`getQty` units; `reward` is their highest price). */
+  readonly giftProductId: Id<'Product'> | null;
   readonly groupQty: number | null;
   readonly bundleItems: readonly BundleItemDraft[];
   readonly maxRepeatsPerOrder: number | null;
-  /** FLASH_SALE: the limit of units and the zone the window was written in. */
-  readonly flash: { readonly unitLimit: number; readonly timeZone: string } | null;
+  /** FLASH_SALE: the limit of units, the zone the window was written in, and the date on the pack. */
+  readonly flash: {
+    readonly unitLimit: number;
+    readonly timeZone: string;
+    readonly packDate: PackDate | null;
+  } | null;
   /** CUSTOMER_GROUP: the segment (DELIVERY_ZONE uses `zones`). */
   readonly segment: {
     readonly kind: SegmentKind;
@@ -142,13 +149,18 @@ function common(record: PromotionRecord): Common {
     tiers: record.tiers,
     buyQty: record.buyQty,
     getQty: record.getQty,
+    giftProductId: record.giftProductId,
     groupQty: record.groupQty,
     bundleItems: record.bundleItems,
     maxRepeatsPerOrder: record.maxRepeatsPerOrder,
     flash:
       record.flashUnitLimit === null || record.flashTimeZone === null
         ? null
-        : { unitLimit: record.flashUnitLimit, timeZone: record.flashTimeZone },
+        : {
+            unitLimit: record.flashUnitLimit,
+            timeZone: record.flashTimeZone,
+            packDate: record.packDate,
+          },
     segment:
       record.segmentKind === null
         ? null

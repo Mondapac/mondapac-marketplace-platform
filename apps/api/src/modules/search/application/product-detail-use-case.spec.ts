@@ -226,7 +226,8 @@ describe.each([
       images,
       sales,
       wasPrice: {
-        eligible: (_context, unit) => Promise.resolve(wasAllowed.has(unit.variantId)),
+        eligible: (_context, asks) =>
+          Promise.resolve(asks.map(({ variantId }) => wasAllowed.has(variantId))),
       },
     };
   });
@@ -256,18 +257,23 @@ describe.each([
 
   it('shows the sale of a unit, and orders the Offers by what they cost now', async () => {
     const ends = Temporal.Instant.from('2027-01-02T00:00:00Z');
+    const packDate = { kind: 'BEST_BEFORE', date: '2027-01-02' } as const;
     shelves.documents = [hit(1), hit(2)];
     price(1, 1, 900n);
     price(1, 2, 1200n);
     price(2, 1, 700n);
-    sales.set({ offerId: offer(1), variantId: variant(1) }, money(600n), ends);
+    sales.set({ offerId: offer(1), variantId: variant(1) }, money(600n), ends, packDate);
     wasAllowed.add(variant(1));
 
     const result = await run();
 
     expect(result.ok && result.value.offers.map((o) => o.offerId)).toEqual([offer(1), offer(2)]);
     expect(result.ok && result.value.offers[0]?.units).toMatchObject([
-      { price: money(900n), sale: { price: money(600n), endsAt: ends }, regularPrice: money(900n) },
+      {
+        price: money(900n),
+        sale: { price: money(600n), endsAt: ends, packDate },
+        regularPrice: money(900n),
+      },
       { price: money(1200n), sale: null, regularPrice: null },
     ]);
     expect(result.ok && result.value.offers[1]?.units[0]?.regularPrice).toBeNull();

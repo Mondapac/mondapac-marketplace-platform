@@ -1,12 +1,7 @@
 import { parseId } from '@mondapac/shared-kernel';
 import type { Id, Money } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
-import {
-  allowedWasPrices,
-  cardSalesOf,
-  SALE_DEADLINE_MS,
-  WAS_PRICE_CONCURRENCY,
-} from './sale-facts';
+import { allowedWasPrices, cardSalesOf, SALE_DEADLINE_MS } from './sale-facts';
 import type { SaleUnitRef } from './ports/sale-prices';
 import { StubSalePrices } from './testing/stub-sale-prices';
 
@@ -43,9 +38,9 @@ describe.each([
       {
         sales,
         wasPrice: {
-          eligible: (_context, _unit, price) => {
-            askedWas.push(price.amount);
-            return Promise.resolve(allowed);
+          eligible: (_context, asks) => {
+            askedWas.push(...asks.map(({ price }) => price.amount));
+            return Promise.resolve(asks.map(() => allowed));
           },
         },
       },
@@ -62,20 +57,30 @@ describe.each([
     sales.set(unit(1, 1000n), money(800n));
     const units = [unit(1, 1000n), unit(2, 1500n)];
     expect(await cards(units)).toEqual([
-      { from: money(800n), varies: true, was: money(1000n), endsAt: null },
+      { from: money(800n), varies: true, was: money(1000n), endsAt: null, packDate: null },
     ]);
     allowed = false;
     expect(await cards(units)).toEqual([
-      { from: money(800n), varies: true, was: null, endsAt: null },
+      { from: money(800n), varies: true, was: null, endsAt: null, packDate: null },
     ]);
   });
 
   it('does not strike a price that was not the lowest before the sale', async () => {
     sales.set(unit(2, 1500n), money(900n));
     expect(await cards([unit(1, 1000n), unit(2, 1500n)])).toEqual([
-      { from: money(900n), varies: true, was: null, endsAt: null },
+      { from: money(900n), varies: true, was: null, endsAt: null, packDate: null },
     ]);
     expect(askedWas).toEqual([]);
+  });
+
+  it('says the date on the pack of the units at that price, and of no others (PR 2.4)', async () => {
+    const packDate = { kind: 'USE_BY', date: '2026-12-31' } as const;
+    sales.set(unit(1, 1000n), money(500n), null, packDate);
+    sales.set(unit(2, 1500n), money(800n));
+    const dated = async (units: SaleUnitRef[]) => (await cards(units))[0]?.packDate;
+    expect(await dated([unit(1, 1000n), unit(2, 1500n)])).toEqual(packDate);
+    sales.set(unit(2, 1500n), money(400n));
+    expect(await dated([unit(1, 1000n), unit(2, 1500n)])).toBeNull();
   });
 
   it('is null when a unit without a sale is still the cheapest', async () => {
@@ -114,26 +119,53 @@ describe.each([
     }
   });
 
-  it('strikes nothing the rule has not answered in time, and asks no more after that', async () => {
-    let asked = 0;
+  it('asks the was-price rule once for a whole list and keeps the order', async () => {
+    const lists: number[] = [];
+    const asks = [unit(1, 1000n), null, unit(2, 2000n), unit(3, 3000n)];
+    const answer = await allowedWasPrices(
+      {
+        eligible: (_context, list) => {
+          lists.push(list.length);
+          return Promise.resolve([true, false, true]);
+        },
+      },
+      context,
+      asks,
+    );
+    expect(answer).toEqual([money(1000n), null, null, money(3000n)]);
+    expect(lists).toEqual([3]);
+  });
+
+  it('asks a list over the limit in parts', async () => {
+    const lists: number[] = [];
+    const asks = Array.from({ length: 201 }, (_, n) => unit(n, 1000n));
+    const answer = await allowedWasPrices(
+      {
+        eligible: (_context, list) => {
+          lists.push(list.length);
+          return Promise.resolve(list.map(() => true));
+        },
+      },
+      context,
+      asks,
+    );
+    expect(answer).toEqual(asks.map(() => money(1000n)));
+    expect(lists).toEqual([200, 1]);
+  });
+
+  it('strikes nothing when the rule fails or does not answer in time', async () => {
+    const asks = [unit(1, 1000n), unit(2, 1000n)];
+    const down = { eligible: () => Promise.reject(new Error('down')) };
+    expect(await allowedWasPrices(down, context, asks)).toEqual([null, null]);
     jest.useFakeTimers();
     try {
-      const asks = Array.from({ length: WAS_PRICE_CONCURRENCY * 2 }, (_, n) => unit(n, 1000n));
       const late = allowedWasPrices(
-        {
-          eligible: (_context, { variantId }) => {
-            asked += 1;
-            return variantId === asks[0]!.variantId
-              ? Promise.resolve(true)
-              : new Promise((resolve) => setTimeout(() => resolve(true), SALE_DEADLINE_MS * 2));
-          },
-        },
+        { eligible: () => new Promise(() => undefined) },
         context,
         asks,
       );
-      await jest.advanceTimersByTimeAsync(SALE_DEADLINE_MS * 3);
-      expect(await late).toEqual([money(1000n), ...asks.slice(1).map(() => null)]);
-      expect(asked).toBe(WAS_PRICE_CONCURRENCY);
+      await jest.advanceTimersByTimeAsync(SALE_DEADLINE_MS);
+      expect(await late).toEqual([null, null]);
     } finally {
       jest.useRealTimers();
     }

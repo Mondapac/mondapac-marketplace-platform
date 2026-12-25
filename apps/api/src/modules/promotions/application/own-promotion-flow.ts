@@ -83,6 +83,14 @@ export interface OwnPromotionFormOptions {
   /** Live and waiting promotions, and how many the Market allows. */
   readonly activeCount: number;
   readonly maxActive: number;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
+  /** Whether it has discounts for a shop's new and returning customers. */
+  readonly shopCustomerGroups: boolean;
+  /** The days that make a customer a returning one when the seller says none; null: they must say. */
+  readonly returningDays: number | null;
+  /** Whether it has flash sales with a use-by or best-before date. */
+  readonly nearExpirySale: boolean;
 }
 
 export async function ownFormOptions(
@@ -119,6 +127,10 @@ export async function ownFormOptions(
     newSellerDays: rules.newSellerDays,
     activeCount: count.value,
     maxActive: maxActivePromotionsPerSeller,
+    gifts: rules.giftWithPurchase === true,
+    shopCustomerGroups: rules.shopCustomerGroups === true,
+    returningDays: rules.customerGroupReturningDays ?? null,
+    nearExpirySale: rules.nearExpirySale === true,
   });
 }
 
@@ -276,6 +288,10 @@ export async function sampleOwnSale(
         daysSinceLastOrder: null,
         followedSellerIds: [seller.sellerId],
         exclusiveSellerId: seller.sellerId,
+        // New to the shop, or away for exactly as long as the discount asks.
+        daysSinceLastOrderBySeller: new Map([
+          [seller.sellerId, record.segmentKind === 'SELLER_NEW' ? null : record.segmentMinDays],
+        ]),
       },
       // Limits platform money only; there is none here.
       orderCommission: 0n,

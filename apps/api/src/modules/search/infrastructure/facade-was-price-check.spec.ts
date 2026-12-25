@@ -27,11 +27,11 @@ describe.each([
     'anonymous',
     'was-price-0001-abc',
   );
-  const PRICE = { amount: 1000n, currency };
+  const ASK = { ...UNIT, price: { amount: 1000n, currency } };
   const check = (behaviour: () => Promise<unknown>) => {
     const calls: unknown[][] = [];
     const promotions = {
-      wasPriceEligible: (...args: unknown[]) => {
+      wasPricesEligible: (...args: unknown[]) => {
         calls.push(args);
         return behaviour();
       },
@@ -39,16 +39,16 @@ describe.each([
     return { sut: new FacadeWasPriceCheck(promotions), calls };
   };
 
-  it('is yes for an eligible answer and passes the context, unit and price unchanged', async () => {
-    const { sut, calls } = check(() => Promise.resolve(ok({ eligible: true })));
+  it('is yes for an eligible answer and passes the context and the whole list unchanged', async () => {
+    const { sut, calls } = check(() => Promise.resolve(ok([true, false])));
 
-    expect(await sut.eligible(context, UNIT, PRICE)).toBe(true);
-    expect(calls).toEqual([[context, UNIT, PRICE]]);
+    expect(await sut.eligible(context, [ASK, ASK])).toEqual([true, false]);
+    expect(calls).toEqual([[context, [ASK, ASK]]]);
   });
 
-  it('is no for a not-eligible answer', async () => {
-    const { sut } = check(() => Promise.resolve(ok({ eligible: false })));
-    expect(await sut.eligible(context, UNIT, PRICE)).toBe(false);
+  it('is no for an ask without an answer', async () => {
+    const { sut } = check(() => Promise.resolve(ok([])));
+    expect(await sut.eligible(context, [ASK, ASK])).toEqual([false, false]);
   });
 
   it.each([
@@ -58,11 +58,17 @@ describe.each([
     { code: 'access.denied' },
   ])('is no for a refusal ($code)', async (error) => {
     const { sut } = check(() => Promise.resolve(err(error)));
-    expect(await sut.eligible(context, UNIT, PRICE)).toBe(false);
+    expect(await sut.eligible(context, [ASK, ASK])).toEqual([false, false]);
+  });
+
+  it('asks nothing for an empty list', async () => {
+    const { sut, calls } = check(() => Promise.resolve(ok([])));
+    expect(await sut.eligible(context, [])).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it('is no when promotions throws', async () => {
     const { sut } = check(() => Promise.reject(new Error('down')));
-    expect(await sut.eligible(context, UNIT, PRICE)).toBe(false);
+    expect(await sut.eligible(context, [ASK, ASK])).toEqual([false, false]);
   });
 });

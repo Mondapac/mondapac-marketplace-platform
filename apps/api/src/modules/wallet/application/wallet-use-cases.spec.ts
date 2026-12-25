@@ -1184,14 +1184,14 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
 
     it('finds nothing in good books, in every wallet state, and publishes nothing', async () => {
       expect(await dailyCheck()).toEqual(
-        ok({ mismatches: [], journalsRead: 0, complete: true, readFailed: false }),
+        ok({ mismatches: [], journalsRead: 0, complete: true, readError: null }),
       );
       await open();
       await grant(1000n);
       await hold(300n);
       await settle('capture');
       expect(await dailyCheck()).toEqual(
-        ok({ mismatches: [], journalsRead: 3, complete: true, readFailed: false }),
+        ok({ mismatches: [], journalsRead: 3, complete: true, readError: null }),
       );
       await turn('frozen', 'maintenance');
       expect(await dailyCheck()).toMatchObject({ ok: true, value: { mismatches: [] } });
@@ -1246,7 +1246,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       read.mockRestore();
       expect(result).toMatchObject({
         ok: true,
-        value: { complete: false, readFailed: true, journalsRead: 0 },
+        value: { complete: false, readError: 'Error', journalsRead: 0 },
       });
       expect(result.ok && result.value.mismatches.map((m) => m.subject)).toEqual([
         account,

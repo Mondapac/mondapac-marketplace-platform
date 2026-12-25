@@ -1,8 +1,8 @@
 {
   "id": "FE-20261224-store-offers-goods-groups",
   "area": "storefront",
-  "title": "Say on the sellers page that a store has an offer on a category or brand",
-  "desc": "The sellers page leaves out offers that name a category, a brand or a collection, because it cannot tell whether the store sells one of their products. It needs a read of the stores with a product in a group.",
+  "title": "Say on the sellers page and the Offers page that a store has an offer on a category or brand",
+  "desc": "The sellers page, the Offers page and the Offers tab of a store leave out offers that name a category, a brand or a collection, because it cannot tell whether the store sells one of their products. It needs a read of the stores with a product in a group.",
   "src": "Marketing plan PR 2.1",
   "date": "2026-12-24",
   "trig": "When sellers use category or brand discounts and ask for the badge",

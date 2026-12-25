@@ -25,10 +25,12 @@ import {
   type Owner,
   type PromotionRecord,
 } from '../domain/promotion';
+import { samePackDate } from '../domain/pack-date';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { collectionIssues } from './goods-facts';
-import { hoursOf } from './hours';
+import { giftIssues } from './gift-product';
+import { hoursOf, packZoneOf } from './hours';
 import { activeSettings, isStillActive } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, auditTerms, locked, spendPlatformFundingProof } from './shared';
@@ -132,6 +134,9 @@ const invalid = (fields: readonly { path: string; code: string }[]): PromotionsF
   fields,
 });
 
+/** A near-expiry sale is on its seller's own clock. */
+const PACK_ZONE = { path: 'flash.timeZone', code: 'not-allowed' } as const;
+
 /** Whole days since the seller became active, or null when that is not known. */
 export async function sellerActiveDays(
   deps: PromotionsDependencies,
@@ -184,8 +189,14 @@ export async function createPromotion(
   const collections = await collectionIssues(deps, context, draft);
   if (collections === null) return err({ code: 'promotions.unavailable' });
   if (collections.length > 0) return err(invalid(collections));
+  const gift = await giftIssues(deps, context, caller.owner, draft);
+  if (gift === null) return err({ code: 'promotions.unavailable' });
+  if (gift.length > 0) return err(invalid(gift));
   const hours = await hoursOf(deps, context, caller.owner, settings, draft);
   if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
+  const packZone = await packZoneOf(deps, context, caller.owner, settings, draft);
+  if (packZone === 'unavailable') return err({ code: 'promotions.unavailable' });
+  if (packZone !== null && draft.flashTimeZone !== packZone) return err(invalid([PACK_ZONE]));
 
   const now = deps.clock.now();
   // Asked of sellers before any unit opens (no outside call inside a unit).
@@ -302,8 +313,13 @@ export async function editPromotion(
   const collections = await collectionIssues(deps, context, draft);
   if (collections === null) return err({ code: 'promotions.unavailable' });
   if (collections.length > 0) return err(invalid(collections));
+  const gift = await giftIssues(deps, context, caller.owner, draft);
+  if (gift === null) return err({ code: 'promotions.unavailable' });
+  if (gift.length > 0) return err(invalid(gift));
   const hours = await hoursOf(deps, context, caller.owner, settings, draft);
   if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
+  const packZone = await packZoneOf(deps, context, caller.owner, settings, draft);
+  if (packZone === 'unavailable') return err({ code: 'promotions.unavailable' });
 
   const now = deps.clock.now();
   const days = await sellerActiveDays(deps, context, caller.owner, now);
@@ -336,7 +352,19 @@ export async function editPromotion(
     if (draft.type !== before.type) frozen.push({ path: 'type', code: 'immutable' });
     if (draft.funding !== before.funding) frozen.push({ path: 'funding', code: 'immutable' });
     if (draft.code !== before.code) frozen.push({ path: 'code', code: 'immutable' });
+    // Nor does the date on the pack: buyers were told it.
+    if (!samePackDate(draft.packDate, before.packDate)) {
+      frozen.push({ path: 'flash.packDate', code: 'immutable' });
+    }
     if (frozen.length > 0) return err(invalid(frozen));
+    // The clock it was made on stays good after the seller's own zone changed.
+    if (
+      packZone !== null &&
+      draft.flashTimeZone !== packZone &&
+      draft.flashTimeZone !== before.flashTimeZone
+    ) {
+      return err(invalid([PACK_ZONE]));
+    }
     if (
       as === 'admin' &&
       draft.budgetMinor !== null &&

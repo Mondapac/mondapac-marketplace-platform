@@ -4,7 +4,9 @@ import { MAX_SALE_UNITS, type PromotionsFacade } from '../../promotions';
 import {
   saleKeyOf,
   type SalePrices,
+  type SaleScopeRef,
   type SaleUnitRef,
+  type ToldSales,
   type UnitSale,
 } from '../application/ports/sale-prices';
 
@@ -17,12 +19,16 @@ import {
 export class FacadeSalePrices implements SalePrices {
   readonly #logger = new Logger('FacadeSalePrices');
 
-  constructor(private readonly promotions: Pick<PromotionsFacade, 'salePrices'>) {}
+  constructor(private readonly promotions: Pick<PromotionsFacade, 'salePrices' | 'saleScopes'>) {}
 
   async of(
     context: CallContext,
     units: readonly SaleUnitRef[],
   ): Promise<ReadonlyMap<string, UnitSale>> {
+    return (await this.told(context, units)).sales;
+  }
+
+  async told(context: CallContext, units: readonly SaleUnitRef[]): Promise<ToldSales> {
     const unique = [...new Map(units.map((unit) => [saleKeyOf(unit), unit])).values()];
     const out = new Map<string, UnitSale>();
     for (let at = 0; at < unique.length; at += MAX_SALE_UNITS) {
@@ -30,8 +36,9 @@ export class FacadeSalePrices implements SalePrices {
       try {
         const answer = await this.promotions.salePrices(context, batch);
         if (!answer.ok) {
-          if (answer.error.code !== 'promotions.disabled') this.warn(context, answer.error.code);
-          return out;
+          const off = answer.error.code === 'promotions.disabled';
+          if (!off) this.warn(context, answer.error.code);
+          return { sales: out, known: off };
         }
         for (const unit of batch) {
           const sale = answer.value.get(saleKeyOf(unit));
@@ -40,15 +47,31 @@ export class FacadeSalePrices implements SalePrices {
             sale.price.currency === unit.price.currency &&
             sale.price.amount < unit.price.amount
           ) {
-            out.set(saleKeyOf(unit), { price: sale.price, endsAt: sale.endsAt });
+            out.set(saleKeyOf(unit), {
+              price: sale.price,
+              endsAt: sale.endsAt,
+              packDate: sale.packDate,
+            });
           }
         }
       } catch {
         this.warn(context, 'thrown');
-        return out;
+        return { sales: out, known: false };
       }
     }
-    return out;
+    return { sales: out, known: true };
+  }
+
+  async scopes(context: CallContext): Promise<readonly SaleScopeRef[] | null> {
+    try {
+      const answer = await this.promotions.saleScopes(context);
+      if (answer.ok) return answer.value;
+      if (answer.error.code === 'promotions.disabled') return [];
+      this.warn(context, answer.error.code);
+    } catch {
+      this.warn(context, 'thrown');
+    }
+    return null;
   }
 
   private warn(context: CallContext, code: string): void {

@@ -21,11 +21,19 @@ import { validChatUrl, validSupportEmail, type AssistantBase } from '../assistan
 import { liveCartOf, type LiveCart } from '../cart/live-cart.ts';
 import { categoriesOf, loadHome, type HomeContent } from './home-source.ts';
 import { readOnce, treeOf } from './category-tree.ts';
-import { categoriesPath } from './language-query.ts';
 import { departmentsOf } from './departments.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { tileBackgroundOf } from './tile-background.ts';
-import { offersChunkOf, offersPath, type OffersPage } from './offers.ts';
+import {
+  offersChunkOf,
+  offersFacetsOf,
+  offersPath,
+  type OffersPage,
+  type StoreOffers,
+  withCurrentChoices,
+} from './offers.ts';
+import { storeOfferLinesOf } from './store-offers.ts';
+import { withOffersChoice, type OffersFilter } from '../offers/offers-filter.ts';
 import { sampleOffers } from './sample-offers.ts';
 import { sampleSuggestions } from './sample-suggest.ts';
 import { suggestOf } from './suggest-source.ts';
@@ -66,6 +74,7 @@ import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { localeParam } from '../i18n/locale.ts';
+import { categoriesPath } from './language-query.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
@@ -447,7 +456,7 @@ async function pageHoursOf(sellerId: string): Promise<SellerShop['hours']> {
  * The seller page's read: profile, terms, certificates and products, or undefined when there is
  * no such seller. With the API configured, `GET sellers/stores/:slug` gives name, area, year and
  * minimum order, and `GET search/products?store=<slug>` gives one page of its products (24 cards)
- * with their photos; the other parts stay absent until their public reads exist. Otherwise sample
+ * with their photos and `GET search/offers?store=<slug>` its live offers; the other parts stay absent until their public reads exist. Otherwise sample
  * data. Any answer but 200 or 404 for the store throws, so the page shows its error state; a
  * failed products read does not: the Products tab says so and the rest of the page stays.
  */
@@ -474,9 +483,12 @@ export async function loadSeller(
     throw new SellerReadFailed();
   }
   const store = publicStoreOf(answer.body);
-  const [areaName, storeProducts, hours] = await Promise.all([
+  // One read of the category tree for both lists.
+  const slugs = departmentSlugs();
+  const [areaName, storeProducts, offers, hours] = await Promise.all([
     areaNames(),
-    loadStoreProducts(store.slug, page, list),
+    loadStoreProducts(store.slug, page, list, slugs),
+    loadStoreOffers(store.slug, slugs),
     // Beside the products and with a short limit: the hours never slow the page.
     store.sellerId === undefined ? undefined : pageHoursOf(store.sellerId),
   ]);
@@ -489,6 +501,7 @@ export async function loadSeller(
     ...(rings === null ? {} : { ratings: rings }),
     ...(hours === undefined ? {} : { hours }),
     storeProducts,
+    ...(offers === undefined ? {} : { offers }),
   };
 }
 
@@ -560,29 +573,88 @@ export interface ProductsList {
 }
 
 /**
- * The Offers page's read (`GET search/specials`, in chunks of 24): page `page` of `pageSize`, or
- * `span` pages as one list. Sample specials while the API is off. Any failure is `failed`, never
- * an exception and never an empty page that says nothing is on special.
+ * The Offers page's read (`GET search/offers`, in chunks of 24): page `page` of `pageSize`, or
+ * `span` pages as one list, under `filter`. Sample specials, without filters, while the API is off.
+ * Any failure is `failed`, never an exception and never an empty page that says there are no
+ * offers. A category that the site does not know (any more) is taken off the filter.
  */
 export async function loadOffers(
   page = 1,
   { pageSize, span }: ProductsList = { pageSize: 24, span: 1 },
+  asked: OffersFilter = {},
 ): Promise<OffersPage> {
-  const [slugs, photo] = await Promise.all([departmentSlugs(), photoUrls()]);
-  let off = false;
+  const [tree, photo, areaName] = await Promise.all([
+    apiGet<unknown>(categoriesPath(await getLocale())),
+    photoUrls(),
+    areaNames(),
+  ]);
+  if (tree.kind === 'off') return sampleOffers(page, pageSize, span);
+  const failed = { kind: 'failed', filter: asked } as const;
+  // Without the tree a category cannot be asked for; the plain list still can.
+  if (tree.kind === 'failed' && asked.category !== undefined) return failed;
+  const { top, departments } = categoriesOf(tree.kind === 'ok' ? tree.body : null);
+  const category = top.find(({ code }) => code === asked.category);
+  const others = withOffersChoice(asked, 'category', undefined);
+  const filter: OffersFilter =
+    category === undefined ? others : { ...others, category: category.code };
+  const path = category === undefined ? others : { ...others, category: category.id };
+  let first: unknown;
   const walked = await walkPage(
     async (n) => {
-      const answer = await apiGet<unknown>(offersPath(n));
-      if (answer.kind === 'off') off = true;
-      return answer.kind === 'ok' ? offersChunkOf(answer.body, slugs, photo) : undefined;
+      const answer = await apiGet<unknown>(offersPath(n, path));
+      if (answer.kind !== 'ok') return undefined;
+      if (n === 1) first = answer.body;
+      return offersChunkOf(answer.body, departments, photo);
     },
     page,
     pageSize,
     span,
   );
-  if (off) return sampleOffers(page, pageSize, span);
-  if (walked === undefined) return { kind: 'failed' };
-  return { kind: 'ok', items: walked.items, page, pageSize, hasMore: walked.hasMore };
+  if (walked === undefined) return failed;
+  const lines = storeOfferLinesOf(first);
+  const storeName =
+    filter.store === undefined
+      ? undefined
+      : (lines[0]?.storeName ?? walked.first.cards[0]?.sellerName);
+  return {
+    kind: 'ok',
+    items: walked.items,
+    page,
+    pageSize,
+    hasMore: walked.hasMore,
+    filter,
+    facets: withCurrentChoices(offersFacetsOf(first, top, areaName), filter, {
+      category: top.find((one) => one.code === filter.category)?.name,
+      // A code without a name is no area of the site.
+      area:
+        filter.area === undefined || areaName(filter.area) === filter.area
+          ? undefined
+          : areaName(filter.area),
+    }),
+    lines,
+    ...(storeName === undefined ? {} : { storeName }),
+  };
+}
+
+/**
+ * What a store's page shows of its offers: its lines and the first 24 products that cost less now;
+ * undefined when it has none and when the read failed (the page then has no Offers tab).
+ */
+async function loadStoreOffers(
+  slug: string,
+  departments: Promise<ReadonlyMap<string, string>>,
+): Promise<StoreOffers | undefined> {
+  const [answer, slugs, photo] = await Promise.all([
+    apiGet<unknown>(offersPath(1, { store: slug })),
+    departments,
+    photoUrls(),
+  ]);
+  if (answer.kind !== 'ok') return undefined;
+  const chunk = offersChunkOf(answer.body, slugs, photo);
+  if (chunk === undefined) return undefined;
+  const lines = storeOfferLinesOf(answer.body);
+  if (lines.length === 0 && chunk.cards.length === 0) return undefined;
+  return { lines, items: chunk.cards, hasMore: chunk.hasMore };
 }
 
 /**
@@ -616,12 +688,13 @@ async function loadStoreProducts(
   slug: string,
   page: number,
   list: ProductsList,
+  slugs: Promise<ReadonlyMap<string, string>> = departmentSlugs(),
 ): Promise<StoreProducts> {
   return productsPage(
     (n) => apiGet<unknown>(storeProductsPath(slug, n, WALK_CHUNK)),
     page,
     list.pageSize,
-    departmentSlugs(),
+    slugs,
     photoUrls(),
     list.span,
   );
@@ -650,9 +723,13 @@ export async function loadMoreStoreProducts(
   return asProductPage(await loadStoreProducts(slug, page, { pageSize, span: 1 }), pageSize);
 }
 
-/** The next page of the specials shelf, as {@link loadMoreBrandProducts}. */
-export async function loadMoreOffers(page: number, pageSize: number): Promise<ProductPage | null> {
-  const offers = await loadOffers(page, { pageSize, span: 1 });
+/** The next page of the offers under a filter, as {@link loadMoreBrandProducts}. */
+export async function loadMoreOffers(
+  page: number,
+  pageSize: number,
+  filter: OffersFilter,
+): Promise<ProductPage | null> {
+  const offers = await loadOffers(page, { pageSize, span: 1 }, filter);
   if (offers.kind !== 'ok') return null;
   return { items: offers.items, page, pageSize, hasMore: offers.hasMore };
 }

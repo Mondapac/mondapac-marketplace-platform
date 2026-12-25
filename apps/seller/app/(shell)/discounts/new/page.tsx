@@ -7,9 +7,15 @@ import {
   duplicateOf,
   emptyForm,
   isFormType,
+  isOffered,
   zoneOf,
 } from '../../../../src/discounts/form/discount-form.ts';
-import { DISCOUNTS_MANAGE, OFFERS_VIEW, isForGroups } from '../../../../src/discounts/types.ts';
+import {
+  DISCOUNTS_MANAGE,
+  OFFERS_VIEW,
+  isForGroups,
+  typeOfTerms,
+} from '../../../../src/discounts/types.ts';
 import { catalogGate } from '../../../../src/server/catalog-page.ts';
 import { discountsPage } from '../../../../src/server/discounts-page.tsx';
 
@@ -34,7 +40,8 @@ export default async function NewDiscountPage({
       const zone = zoneOf(options, session.timezone, null);
       const now = new Date().toISOString();
       const forGroups = discount !== null && isForGroups(discount);
-      if (discount !== null && (forGroups || !canDuplicate(discount))) {
+      const shown = discount === null ? type : typeOfTerms(discount);
+      if (discount !== null && (forGroups || !canDuplicate({ type: typeOfTerms(discount) }))) {
         return (
           <EmptyState
             size="page"
@@ -44,13 +51,23 @@ export default async function NewDiscountPage({
           />
         );
       }
-      if (discount === null && !isFormType(type)) notFound();
+      if (!isFormType(shown)) notFound();
+      if (!isOffered(shown, options)) {
+        return (
+          <EmptyState
+            size="page"
+            icon="tag"
+            title={t('form.off.title', { type: t(`type.${shown}`) })}
+            body={t('form.off.body')}
+          />
+        );
+      }
       return (
         <DiscountFormPage
           initial={
             discount !== null
               ? duplicateOf(discount, zone, now, t('form.copy-name', { name: discount.name }))
-              : emptyForm(isFormType(type) ? type : notFound(), zone, now)
+              : emptyForm(shown, zone, now, options.returningDays)
           }
           saved={null}
           options={options}

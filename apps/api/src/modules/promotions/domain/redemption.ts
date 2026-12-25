@@ -157,12 +157,12 @@ export function sameDiscounts(a: DiscountSummary, b: DiscountSummary): boolean {
  * limited promotion the dearest lines first (ties: the line id) and covers at most the units left
  * on each, so the same walk over the lines it allocated to gives the units it counted.
  */
-export function limitedUnits(
+export function limitedUnitsByLine(
   lines: readonly CartLine[],
   output: CalculationOutput,
   promotionId: string,
   unitsLeft: number,
-): number {
+): ReadonlyMap<string, number> {
   const allocated = new Set(
     output.lines
       .filter((line) =>
@@ -176,14 +176,18 @@ export function limitedUnits(
       a.unitPrice === b.unitPrice ? byText(a.id, b.id) : a.unitPrice > b.unitPrice ? -1 : 1,
     );
   let left = unitsLeft;
-  let units = 0;
+  const units = new Map<string, number>();
   for (const line of ordered) {
     const covered = Math.min(line.quantity, left);
-    units += covered;
+    if (covered > 0) units.set(line.id, covered);
     left -= covered;
   }
   return units;
 }
+
+/** All the units of {@link limitedUnitsByLine}: what an order takes from the limit. */
+export const limitedUnits = (...args: Parameters<typeof limitedUnitsByLine>): number =>
+  [...limitedUnitsByLine(...args).values()].reduce((sum, units) => sum + units, 0);
 
 /**
  * What one discount of an order took from one seller's part of it. An order holds one seller order

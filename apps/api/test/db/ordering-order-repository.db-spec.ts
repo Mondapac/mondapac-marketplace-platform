@@ -177,6 +177,78 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(foreign).toBeNull();
   });
 
+  describe('an order paid partly with store credit (marketing 3.1b)', () => {
+    /** Checkout writes no credit yet: the owner role sets it on an order the card holds. */
+    const authorised = async (credit: bigint) => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      await owner.query('UPDATE ordering.orders SET credit_amount = $2 WHERE id = $1', [
+        order.id,
+        credit,
+      ]);
+      await value(market, () =>
+        repository.save(market, {
+          ...order,
+          paymentState: 'authorised',
+          stripePaymentIntentId: `pi_${order.id.replaceAll('-', '')}`,
+        }),
+      );
+      return order;
+    };
+    const due = async (at: Temporal.Instant, target = market) =>
+      value(target, () => repository.findCreditToFinish(target, at, 50));
+    const now = T0.add({ minutes: 10 });
+
+    it('reads the credit, and queues the order for the worker until it is settled', async () => {
+      const order = await authorised(1000n);
+      const mine = async (at: Temporal.Instant, target = market) =>
+        (await due(at, target)).filter((row) => row.orderId === order.id);
+      const found = await value(market, () => repository.findById(market, order.id));
+      expect(found?.credit).toBe(1000n);
+      expect(await mine(now)).toEqual([]);
+
+      await value(market, () => repository.scheduleCreditFinish(market, order.id, now));
+      expect(await mine(now.subtract({ seconds: 1 }))).toEqual([]);
+      expect(await mine(now, other)).toEqual([]);
+      const waiting = { orderId: order.id, attempts: 0 };
+      expect(await mine(now)).toEqual([waiting]);
+
+      // One of two runs at once gets it, and the version of the order stays.
+      const next = now.add({ minutes: 5 });
+      const claim = () => value(market, () => repository.claimCreditFinish(market, waiting, next));
+      expect((await Promise.all([claim(), claim()])).sort()).toEqual([false, true]);
+      expect(await mine(now)).toEqual([]);
+      expect(await mine(next)).toEqual([{ orderId: order.id, attempts: 1 }]);
+      const after = await value(market, () => repository.findById(market, order.id));
+      expect(after?.version).toBe(found!.version);
+
+      await value(market, () =>
+        repository.save(market, {
+          ...after!,
+          status: 'cancelled',
+          cancelReason: 'payment-failed',
+          paymentState: 'voided',
+          cancelledAt: now,
+        }),
+      );
+      expect(await mine(next)).toEqual([]);
+      expect(
+        await value(market, () =>
+          repository.claimCreditFinish(market, { orderId: order.id, attempts: 1 }, next),
+        ),
+      ).toBe(false);
+    });
+
+    it('never queues an order without credit', async () => {
+      const order = await authorised(0n);
+      await value(market, () => repository.scheduleCreditFinish(market, order.id, now));
+      expect((await due(now)).map((row) => row.orderId)).not.toContain(order.id);
+      await expect(
+        sql.query('UPDATE ordering.orders SET credit_finish_at = now() WHERE id = $1', [order.id]),
+      ).rejects.toMatchObject({ code: CHECK });
+    });
+  });
+
   it('keeps the frozen shipping tax with its rate and price basis', async () => {
     const base = newOrder();
     const order = {

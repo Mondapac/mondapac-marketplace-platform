@@ -83,19 +83,22 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
       });
       return key;
     };
-    return { ids, query, system, buyer, store, unitOfWork };
+    return { ids, query, system, buyer, store, unitOfWork, series };
   }
 
   const price = () => ({ amount: PRICE, currency });
+  type Key = { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> };
+  const ask = (key: Key, windowDays = 90, amount = PRICE) => ({
+    asks: [{ key, price: { amount, currency } }],
+    windowDays,
+  });
 
   it('counts the days of the window ending now, in one read-only unit', async () => {
     const { query, buyer, store, unitOfWork } = setup();
     const key = store(market, 40);
-    expect(await query.execute(buyer, { key, price: price(), windowDays: 90 })).toEqual(ok(40));
-    expect(await query.execute(buyer, { key, price: price(), windowDays: 28 })).toEqual(ok(28));
-    expect(
-      await query.execute(buyer, { key, price: { amount: PRICE + 1n, currency }, windowDays: 90 }),
-    ).toEqual(ok(0));
+    expect(await query.execute(buyer, ask(key))).toEqual(ok([40]));
+    expect(await query.execute(buyer, ask(key, 28))).toEqual(ok([28]));
+    expect(await query.execute(buyer, ask(key, 90, PRICE + 1n))).toEqual(ok([0]));
     expect(unitOfWork.units.every((unit) => unit.options.readOnly === true)).toBe(true);
   });
 
@@ -104,9 +107,9 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
     const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
     const foreign = store(other, 40);
     const unknown = { offerId: ids.next<'Offer'>(), variantId: ids.next<'Variant'>() };
-    const a = await query.execute(buyer, { key: unknown, price: price(), windowDays: 90 });
-    const b = await query.execute(buyer, { key: foreign, price: price(), windowDays: 90 });
-    expect(a).toEqual(ok(null));
+    const a = await query.execute(buyer, ask(unknown));
+    const b = await query.execute(buyer, ask(foreign));
+    expect(a).toEqual(ok([null]));
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   });
 
@@ -122,17 +125,45 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
   ])('refuses %s before any unit opens', async (_name, patch, path) => {
     const { query, buyer, store, unitOfWork } = setup();
     const key = store(market, 40);
-    const input = { key, price: price(), windowDays: 90, ...patch } as never;
+    const { windowDays, ...bad } = { windowDays: 90, ...patch };
+    const good = { key, price: price() };
+    const input = { asks: [good, { ...good, ...bad }], windowDays } as never;
     const result = await query.execute(buyer, input);
     expect(result).toEqual(err(expect.objectContaining({ code: 'validation.failed' })));
     expect(!result.ok && 'fields' in result.error && result.error.fields[0]?.path).toBe(path);
     expect(unitOfWork.units).toEqual([]);
   });
 
+  it('answers a whole list in order, in one unit and one query', async () => {
+    const { ids, query, buyer, store, unitOfWork, series } = setup();
+    const read = jest.spyOn(series, 'findByKeys');
+    const [a, b] = [store(market, 40), store(market, 10)];
+    const unknown = { offerId: ids.next<'Offer'>(), variantId: ids.next<'Variant'>() };
+    const asks = [b, unknown, a, a].map((key, n) => ({
+      key,
+      price: { amount: n === 3 ? PRICE + 1n : PRICE, currency },
+    }));
+    expect(await query.execute(buyer, { asks, windowDays: 90 })).toEqual(ok([10, null, 40, 0]));
+    expect(unitOfWork.units).toHaveLength(1);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a list over the limit or no list, and reads nothing for an empty one', async () => {
+    const { query, buyer, store, unitOfWork } = setup();
+    const one = { key: store(market, 40), price: price() };
+    const asks = Array.from({ length: 201 }, () => one);
+    expect(await query.execute(buyer, { asks, windowDays: 90 })).toEqual(
+      err({ code: 'batch.too-large' }),
+    );
+    expect((await query.execute(buyer, { windowDays: 90 } as never)).ok).toBe(false);
+    expect(await query.execute(buyer, { asks: [], windowDays: 90 })).toEqual(ok([]));
+    expect(unitOfWork.units).toEqual([]);
+  });
+
   it('accepts the longest window', async () => {
     const { query, buyer, store } = setup();
     const key = store(market, 400);
-    expect(await query.execute(buyer, { key, price: price(), windowDays: 366 })).toEqual(ok(366));
+    expect(await query.execute(buyer, ask(key, 366))).toEqual(ok([366]));
   });
 
   it('is reached through the facade, the pair chosen by the actor', async () => {
@@ -143,16 +174,16 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
       daysAtPriceSystem: system,
     } as unknown as ConstructorParameters<typeof PricingFacadeImplementation>[0]);
     const amount = money(PRICE, currency);
-    expect(await facade.daysAtPrice(buyer, key, amount, 90)).toEqual(ok(40));
-    expect(await facade.daysAtPrice(testCallContext(market, 'system'), key, amount, 90)).toEqual(
-      ok(40),
-    );
+    expect(await facade.daysAtPrice(buyer, [{ key, price: amount }], 90)).toEqual(ok([40]));
+    expect(
+      await facade.daysAtPrice(testCallContext(market, 'system'), [{ key, price: amount }], 90),
+    ).toEqual(ok([40]));
   });
 
   it('keeps the pair apart: the system case refuses a request actor', async () => {
     const { system, buyer, store } = setup();
     const key: { offerId: Id<'Offer'>; variantId: Id<'Variant'> } = store(market, 40);
-    const result = await system.execute(buyer, { key, price: price(), windowDays: 90 });
+    const result = await system.execute(buyer, ask(key));
     expect(result.ok).toBe(false);
   });
 });
