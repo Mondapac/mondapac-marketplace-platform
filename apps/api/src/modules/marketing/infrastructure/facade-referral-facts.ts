@@ -36,6 +36,11 @@ export class FacadeReferralShops implements ReferralShops {
     const read = await this.businesses.sameBusiness(context, first, second);
     return read.ok ? read.value : ('unavailable' as const);
   }
+
+  async sameOwner(context: CallContext, first: Id<'Seller'>, second: Id<'Seller'>) {
+    const read = await this.businesses.sameOwner(context, first, second);
+    return read.ok ? read.value : ('unavailable' as const);
+  }
 }
 
 /** {@link ReferralSales} over the seller ledger of commission-payouts. */
@@ -77,5 +82,11 @@ export class LateBoundReferralBankAccounts implements ReferralBankAccounts {
     return this.#bound === null
       ? ('unavailable' as const)
       : this.#bound.same(context, first, second);
+  }
+
+  async change(context: CallContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    return this.#bound === null
+      ? ('unavailable' as const)
+      : this.#bound.change(context, sellerId, since);
   }
 }

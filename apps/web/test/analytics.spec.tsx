@@ -126,6 +126,14 @@ describe('reported page path', () => {
     );
   });
 
+  it('never reports the words searched for, on any page', () => {
+    expect(reportedPath('/sellers', 'q=sara+bakery&sort=name')).toBe('/sellers?sort=name');
+    expect(reportedPath('/sellers', '?q=sara+bakery')).toBe('/sellers');
+    expect(reportedReferrer('https://shop.test/sellers?q=sara', 'https://shop.test')).toBe(
+      'https://shop.test/sellers',
+    );
+  });
+
   it.each([
     '/search',
     '/cart',
