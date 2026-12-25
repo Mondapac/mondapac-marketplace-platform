@@ -6572,8 +6572,8 @@
         "who": "Who",
         "dates": "Dates",
         "no-end": "no end date",
-        "pending": "This discount is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this discount. Only MondaPac can resume it.",
+        "pending": "This discount is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this discount. Only Mondapac can resume it.",
         "edit": "Edit…",
         "pause": "Pause…",
         "resume": "Resume…"
@@ -6598,10 +6598,10 @@
         "percent": "Cashback",
         "cap": "Most per order",
         "since": "Since",
-        "terms": "Credit is added after delivery from that store's order amount and can be spent at any MondaPac store. It is paid from your payout.",
+        "terms": "Credit is added after delivery from that store's order amount and can be spent at any Mondapac store. It is paid from your payout.",
         "wallet-off": "Cashback needs the customer wallet, which is off in your Market.",
-        "pending": "This cashback is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this cashback. Only MondaPac can resume it.",
+        "pending": "This cashback is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this cashback. Only Mondapac can resume it.",
         "form": {
           "title-create": "Create exclusive cashback",
           "title-edit": "Edit exclusive cashback",
@@ -6863,7 +6863,8 @@
         "about": "One order: what to pack, the delivery window and the customer's note. Mark it ready when it is packed.",
         "good": [
           "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
-          "Dates and times are in your store's time zone ({zone})."
+          "Dates and times are in your store's time zone ({zone}).",
+          "When the customer picks up, their order page shows your approved store address from payment until they collect it."
         ],
         "related": [
           {
@@ -7268,7 +7269,8 @@
         "title": "Exclusive perks",
         "about": "Perks for customers who joined through your invite link.",
         "good": [
-          "You choose the discount and the cashback; the lower commission is applied automatically."
+          "You choose the discount and the cashback; the lower commission is applied automatically.",
+          "A team member sees the discount and the cashback with access to promotions, and the commission with access to earnings."
         ],
         "related": []
       },
@@ -7397,7 +7399,7 @@
         "about": "Your discounts: which run now, which wait for approval, how often they were used and what is left of their budget.",
         "good": [
           "You pay for these discounts: they come out of what you receive.",
-          "Buyers see a discount in the cart only.",
+          "A sale on your products shows on product cards and product pages. A code, an offer for several items, a discount on the cart and a sale with a limit per customer or a maximum discount show in the cart.",
           "Mondapac paused a discount? Only Mondapac can resume it."
         ],
         "related": [
@@ -7463,7 +7465,7 @@
         "good": [
           "Choose one of your products under You receive to use its own price and tax rate.",
           "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again.",
-          "Buyers see the discount in the cart only."
+          "In most campaigns buyers see the discount in the cart. Product pages show it only when every buyer gets the same price."
         ],
         "related": [
           {
@@ -8603,6 +8605,8 @@
       "code": "{discount} the products from your store with the code {code}.",
       "exclusive": "{discount} for customers who joined through your invite link.",
       "products": "{count, plural, =0 {All your products} one {# chosen product} other {# chosen products}}",
+      "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
         "products": "Products",
         "min-spend": "Minimum spend",
@@ -8649,6 +8653,7 @@
       },
       "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
       "exclusive": "You change this discount in Settings, under Exclusive perks.",
+      "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
       "more-products": "{count, plural, one {and # more product} other {and # more products}}"
@@ -8754,8 +8759,7 @@
       "summary": {
         "title": "Summary",
         "empty": "Fill in the discount to see it in plain words.",
-        "pays": "You pay for this discount: it comes out of what you receive.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "pays": "You pay for this discount: it comes out of what you receive."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create discount",
@@ -8885,6 +8889,8 @@
       "of-each": "{amount} on each unit",
       "label-products": "Your products",
       "products-all": "All your products",
+      "products-categories": "Your products in {count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "products-brands": "Your products of {count, plural, one {# chosen brand} other {# chosen brands}}",
       "products": "{count, plural, =0 {None of your products} one {# of your products} other {# of your products}}",
       "products-unknown": "Chosen products. The number could not be loaded.",
       "order-limit": "Most off one order",
@@ -8912,7 +8918,7 @@
       "note-limit": "These are the most each side pays. In most campaigns Mondapac pays no more than its commission on the order. The discount can then be smaller, and your part gets smaller with it.",
       "note-own-sale": "If a product also has your own sale, the buyer gets the bigger of the two, not both.",
       "note-budget": "The campaign can stop early when its total budget is used up.",
-      "cart-only": "Buyers see this discount in the cart only, not on product pages.",
+      "note-where": "In most campaigns buyers see the discount in the cart, because its size depends on the whole order. Product pages show it only when every buyer gets the same price.",
       "product-gone": "Product no longer in your store",
       "product-unknown": "Product name not loaded",
       "product-loading": "Loading…",

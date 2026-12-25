@@ -5,7 +5,7 @@ import type { BatchCodeCrypto } from '../application/ports/batch-code-crypto';
 export const MIN_PEPPER_LENGTH = 32;
 
 /**
- * Single-use codes from the operating system's cryptographic random source: every character is
+ * Generated codes from the operating system's cryptographic random source: every character is
  * drawn with `crypto.randomInt`, which is uniform over the alphabet (no modulo bias). The stored
  * value is HMAC-SHA256 of the normalised code, keyed by a server-side pepper
  * (`PROMOTIONS_CODE_PEPPER`, never stored in the database), so a copy of the table alone cannot be

@@ -223,7 +223,8 @@ export function limitsDiff(before: TypeLimits, after: TypeLimits): readonly Diff
   const shared = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>) =>
     [...a.keys()].filter((key) => b.has(key)).join(', ');
   line('review-check-order', shared(was, now), shared(now, was));
-  // Last: a review request names a limited number of paths, and up to 200 ids hide nothing here.
+  // After the other limits: a review request names a limited number of paths, and up to 200 ids
+  // never push another limit out. The wording of the requirements, listed later, may fall out.
   for (const id of new Set([...before.eligibleActivityIds, ...after.eligibleActivityIds])) {
     const listed = before.eligibleActivityIds.includes(id);
     line(

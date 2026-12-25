@@ -2,7 +2,11 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_TYPE_VIEW } from '../../contracts/permissions';
-import type { TypeStatus } from '../../domain/registry';
+import {
+  DEFAULT_TYPE_APPROVAL_RULE,
+  type TypeApprovalRule,
+  type TypeStatus,
+} from '../../domain/registry';
 import type { TypeRevisionContent } from '../../domain/type-revision';
 import type { ChangeReasonRead } from '../ports/registry-cipher';
 import type { StoredProposal, StoredType, StoredTypeRevision } from '../ports/registry.repository';
@@ -64,6 +68,7 @@ interface Snapshot {
   readonly proposedRevision: StoredTypeRevision | null;
   readonly reactivation: StoredProposal | null;
   readonly creation: StoredProposal | null;
+  readonly rule: TypeApprovalRule;
   readonly activeIssuers: number | null;
 }
 
@@ -123,6 +128,7 @@ export class TypeRead extends UseCase<TypeReadInput, TypeReadOutput, TypeReadFai
             typeId,
           );
           const creation = await deps.registry.pendingProposal(market, 'type-creation', typeId);
+          const rule = (await deps.registry.typeApprovalRule(market)) ?? DEFAULT_TYPE_APPROVAL_RULE;
           const activeIssuers = published.content.requiresIssuerRegistry
             ? ((await deps.registry.activeIssuerCounts(market, [typeId])).get(typeId) ?? 0)
             : null;
@@ -133,6 +139,7 @@ export class TypeRead extends UseCase<TypeReadInput, TypeReadOutput, TypeReadFai
             proposedRevision,
             reactivation,
             creation,
+            rule,
             activeIssuers,
           });
         },
@@ -141,8 +148,16 @@ export class TypeRead extends UseCase<TypeReadInput, TypeReadOutput, TypeReadFai
       .catch((error: unknown) => registryFailure(context, 'certification.type-read', error));
     if (!read.ok) return read;
     if (read.value === null) return err({ code: 'type.not-found' });
-    const { type, published, revision, proposedRevision, reactivation, creation, activeIssuers } =
-      read.value;
+    const {
+      type,
+      published,
+      revision,
+      proposedRevision,
+      reactivation,
+      creation,
+      rule,
+      activeIssuers,
+    } = read.value;
     try {
       const reason =
         published.changeReasonCiphertext === null
@@ -173,17 +188,25 @@ export class TypeRead extends UseCase<TypeReadInput, TypeReadOutput, TypeReadFai
         pendingReactivation:
           reactivation === null
             ? null
-            : await proposalView(deps, market, reactivation, admin.accountId, {
-                based: null,
-                proposed: null,
-              }),
+            : await proposalView(
+                deps,
+                market,
+                reactivation,
+                admin.accountId,
+                { based: null, proposed: null },
+                rule,
+              ),
         pendingCreation:
           creation === null
             ? null
-            : await proposalView(deps, market, creation, admin.accountId, {
-                based: null,
-                proposed: null,
-              }),
+            : await proposalView(
+                deps,
+                market,
+                creation,
+                admin.accountId,
+                { based: null, proposed: null },
+                rule,
+              ),
         activeIssuers,
         review,
       });

@@ -69,7 +69,7 @@ export class FacadeSellerCommission implements SellerCommission {
 
 /**
  * {@link SellerCatalogue} over `catalog`'s facade, called with the seller's context unchanged.
- * Anything unreadable is null (or false for an ownership question): fail closed.
+ * Anything unreadable is null, as is a sell unit that is not the seller's: fail closed.
  */
 export class FacadeSellerCatalogue implements SellerCatalogue {
   constructor(private readonly catalog: CatalogFacade) {}
@@ -98,24 +98,24 @@ export class FacadeSellerCatalogue implements SellerCatalogue {
     return sold;
   }
 
-  async ownsSellUnit(
+  async productOfSellUnit(
     context: CallContext,
     sellerId: Id<'Seller'>,
     offerId: Id<'Offer'>,
     variantId: Id<'Variant'>,
-  ): Promise<boolean> {
+  ): Promise<Id<'Product'> | null> {
     try {
       const answer = await this.catalog.offerSellUnits(context, [offerId]);
-      if (!answer.ok) return false;
+      if (!answer.ok) return null;
       const offer = answer.value.get(offerId);
-      return (
+      const own =
         offer !== undefined &&
         offer.sellerId === sellerId &&
         offer.status !== 'deleted' &&
-        offer.sellUnits.some((unit) => unit.variantId === variantId)
-      );
+        offer.sellUnits.some((unit) => unit.variantId === variantId);
+      return own ? offer.productId : null;
     } catch {
-      return false;
+      return null;
     }
   }
 }

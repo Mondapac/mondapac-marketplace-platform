@@ -4,7 +4,7 @@ import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/test
 import type { CatalogFacade } from '../../catalog';
 import type { CommissionPayoutsFacade } from '../../commission-payouts';
 import type { TaxFacade } from '../../tax';
-import { FacadeSellerCommission } from './facade-seller-campaign-reads';
+import { FacadeSellerCatalogue, FacadeSellerCommission } from './facade-seller-campaign-reads';
 
 // The binding of promotions' seller-commission port to the catalog, tax and commission-payouts
 // facades, on both Market fixtures: the caller's context passes unchanged, the tax rate is the
@@ -103,5 +103,38 @@ describe.each(['AU', 'ZZ'] as const)('promotions seller commission reads in mark
       Promise.resolve(err({ code: 'access.denied' as const })),
     );
     expect(await refused.commissionOn(context, 1n, true, 0)).toBeNull();
+  });
+});
+
+describe('the product of a sell unit', () => {
+  const context = testCallContext(testMarketContext('AU', 'default'), 'anonymous');
+  const [seller, offer, variant, product] = [
+    id<'Seller'>(1),
+    id<'Offer'>(2),
+    id<'Variant'>(3),
+    id<'Product'>(4),
+  ];
+  const unit = {
+    sellerId: seller,
+    productId: product,
+    status: 'live',
+    listed: true,
+    sellUnits: [{ variantId: variant }],
+  };
+  const asked = (answer: () => Promise<unknown>, variantId = variant) =>
+    new FacadeSellerCatalogue({
+      offerSellUnits: answer,
+    } as unknown as CatalogFacade).productOfSellUnit(context, seller, offer, variantId);
+  const found = (patch: object) => () =>
+    Promise.resolve(ok(new Map([[offer, { ...unit, ...patch }]])));
+
+  it('is told to its own seller only, and is null for anything else or a fault', async () => {
+    expect(await asked(found({}))).toBe(product);
+    expect(await asked(found({}), id<'Variant'>(9))).toBeNull();
+    expect(await asked(found({ sellerId: id<'Seller'>(9) }))).toBeNull();
+    expect(await asked(found({ status: 'deleted' }))).toBeNull();
+    expect(await asked(() => Promise.resolve(ok(new Map())))).toBeNull();
+    expect(await asked(() => Promise.resolve(err({ code: 'access.denied' })))).toBeNull();
+    expect(await asked(() => Promise.reject(new Error('down')))).toBeNull();
   });
 });

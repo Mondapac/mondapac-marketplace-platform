@@ -602,6 +602,12 @@ from `ux.md`:
 - Not yet built: reading older revisions' rows (the history lists number, date and whether a
   reason exists, as the API returns them).
 
+### Change log: issuer readiness (certificate structure upgrade PR 0.4, 2026-12-24)
+
+No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
+earlier. The admin types list counts active issuers and marks an active type without one; a seller
+sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
+
 ### Change log: add a new certificate type from admin (FE-091, 2026-11-22)
 
 Scope added: a type can be proposed from the admin panel and goes live only when a second admin
@@ -651,12 +657,6 @@ the reminder days of the revision it was approved under. The review checks are n
 seller. This PR is the API only: the admin screens are PR 1.2, the seller's pages PR 1.4, the
 checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".
 
-### Change log: issuer readiness (certificate structure upgrade PR 0.4, 2026-12-24)
-
-No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
-earlier. The admin types list counts active issuers and marks an active type without one; a seller
-sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
-
 ### Change log: Available to you and the requirements page (certificate structure PR 1.4, 2026-12-24)
 
 No change of rule. The seller sees the certificates open to their business activity and reads what
@@ -668,8 +668,8 @@ page".
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
 as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
-unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
-section "Starting list of issuers".
+unchanged. AU starts with 18 halal and 4 organic bodies from the government's export lists. Details:
+`notes.md`, section "Starting list of issuers".
 
 ### Change log: a seller answers the requirements of a type (certificate structure PR 1.3, 2026-12-24)
 
@@ -684,6 +684,15 @@ reviewed under the revision it was sent with, and a certificate already approved
 Answers and their files are read by the seller who owns them and by a reviewer only, every reviewer
 opening is recorded, text answers are encrypted, and none of it goes into an event, a log, an
 export or an AI input (R18). Details: `notes.md`, section "Answers to the requirements of a type".
+
+### Change log: one admin may create or reactivate a type (2026-12-24)
+
+Owner decision (24 December 2026, Q2 of the certificate structure design). H1 changes for two subjects
+only: while the Market's new rule "New certificate types need a second admin" is off (default on),
+the admin who proposed a new type or a type's reactivation may approve it alone, with a reason and
+a two-step code given for that one proposal. Easing a type's conditions, a claim policy, an issuer's
+reactivation and product certificates still need a second admin. Details: `notes.md`, section "One
+admin creates or reactivates a type". Security review (Hassan): CERT-* enforcement path.
 
 ### Change log: the seller's form with the type's requirements (certificate structure PR 1.5, 2026-12-25)
 
