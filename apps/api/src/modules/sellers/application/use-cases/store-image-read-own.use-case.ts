@@ -3,13 +3,20 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { ImageContentType } from '../../../../platform/images/image-variant';
 import type { ObjectStore } from '../../../../platform/storage/object-store';
-import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_STORE_PROFILE_VIEW } from '../../contracts/permissions';
 import { isStoreImageSize } from '../../domain/store-image';
 import { logDraftOutcome, sellerActorOf } from '../draft/draft-support';
+import {
+  draftingStandingOf,
+  type DraftingEligibilityDependencies,
+} from '../drafting/drafting-eligibility';
 import type { StoreImageRepository } from '../ports/store-image.repository';
 import type { StoreProfileRepository } from '../ports/store-profile.repository';
-import { storeProfileLogger, type StoreProfileFailure } from '../store-profile/store-profile';
+import {
+  mayUseStoreProfile,
+  storeProfileLogger,
+  type StoreProfileFailure,
+} from '../store-profile/store-profile';
 
 export interface StoreImageReadOwnInput {
   readonly imageId?: unknown;
@@ -24,8 +31,7 @@ export interface StoreImageBytes {
 
 export type StoreImageReadFailure = StoreProfileFailure | { readonly code: 'image.not-found' };
 
-export interface StoreImageReadOwnDependencies {
-  readonly unitOfWork: UnitOfWork;
+export interface StoreImageReadOwnDependencies extends DraftingEligibilityDependencies {
   readonly storeProfiles: StoreProfileRepository;
   readonly storeImages: StoreImageRepository;
   readonly objectStore: ObjectStore;
@@ -33,7 +39,8 @@ export interface StoreImageReadOwnDependencies {
 
 /**
  * `store-image.read-own` (slice 12 part 2): the seller's own logo or banner for the panel's
- * preview. Rule `permissions [sellers.store-profile.view]`, approved sellers only. Only the
+ * preview. Rule `permissions [sellers.store-profile.view]`, for an approved seller, or one that
+ * waits with an application it sent (the drafting contract, ADR-0071 decision 2). Only the
  * seller's current image answers; a replaced, removed, unknown or another seller's id is the same
  * `image.not-found`. The size is `small` or `large`.
  */
@@ -45,7 +52,7 @@ export class StoreImageReadOwn extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'sellers.store-image-read-own',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_PROFILE_VIEW.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   constructor(
@@ -76,6 +83,8 @@ export class StoreImageReadOwn extends UseCase<
     sellerId: Parameters<StoreImageRepository['findCurrent']>[1],
     input: StoreImageReadOwnInput,
   ): Promise<Result<StoreImageBytes, StoreImageReadFailure>> {
+    const standing = await draftingStandingOf(this.deps, context, sellerId);
+    if (!standing.ok) return standing;
     const notFound = err({ code: 'image.not-found' } as const);
     const imageId = typeof input.imageId === 'string' ? parseId<'StoreImage'>(input.imageId) : null;
     if (imageId === null || !imageId.ok || !isStoreImageSize(input.size)) return notFound;
@@ -90,7 +99,7 @@ export class StoreImageReadOwn extends UseCase<
         async () => {
           const settings = await this.deps.storeProfiles.find(market, sellerId);
           if (settings === null) return err({ code: 'file.not-found' });
-          if (!settings.approved) return err({ code: 'access.denied' });
+          if (!mayUseStoreProfile(settings, standing.value)) return err({ code: 'access.denied' });
           return ok(await this.deps.storeImages.findCurrent(market, sellerId, imageId.value));
         },
         { readOnly: true },

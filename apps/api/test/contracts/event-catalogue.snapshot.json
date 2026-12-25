@@ -1117,6 +1117,22 @@
     }
   },
   {
+    "type": "languages.panel-language-published.v1",
+    "aggregateType": "panel-language",
+    "fields": {
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "surface": "enumOf(seller-panel|admin-panel)"
+    }
+  },
+  {
+    "type": "languages.panel-language-turned-off.v1",
+    "aggregateType": "panel-language",
+    "fields": {
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "surface": "enumOf(seller-panel|admin-panel)"
+    }
+  },
+  {
     "type": "marketing.campaign-budget-alert.v1",
     "aggregateType": "campaign-budget-alert",
     "fields": {

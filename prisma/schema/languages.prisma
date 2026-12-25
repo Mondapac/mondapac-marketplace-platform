@@ -25,8 +25,63 @@ model LanguagesMarketLanguage {
   updatedAt          DateTime  @map("updated_at") @db.Timestamptz(6)
   updatedByAccountId String    @map("updated_by_account_id") @db.Uuid
 
+  panels LanguagesPanelLanguage[]
+
   @@unique([marketId, language])
   @@map("market_languages")
+  @@schema("languages")
+}
+
+/// The state of an added language on one panel (ADR-0068 decision 4). `market_languages` is the
+/// state of the site; a panel without a row is a Draft nobody has looked at (version 0).
+model LanguagesPanelLanguage {
+  /// UUIDv7; the aggregate id of the panel language's events.
+  id                   String    @id @db.Uuid
+  marketId             String    @map("market_id") @db.VarChar(8)
+  tenantId             String    @map("tenant_id")
+  language             String    @db.VarChar(3)
+  /// `seller-panel` or `admin-panel` (CHECK).
+  surface              String    @db.VarChar(16)
+  /// `draft`, `published` or `turned-off` (CHECK).
+  state                String    @db.VarChar(16)
+  /// 1 when first written, +1 for each later change. A stale change is refused.
+  version              Int
+  /// Set on the first publish and never cleared (trigger).
+  firstPublishedAt     DateTime? @map("first_published_at") @db.Timestamptz(6)
+  /// A person looked at the panel's pages in the language; cleared by a turn-off.
+  pagesSeenAt          DateTime? @map("pages_seen_at") @db.Timestamptz(6)
+  pagesSeenByAccountId String?   @map("pages_seen_by_account_id") @db.Uuid
+  addedAt              DateTime  @map("added_at") @db.Timestamptz(6)
+  addedByAccountId     String    @map("added_by_account_id") @db.Uuid
+  updatedAt            DateTime  @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId   String    @map("updated_by_account_id") @db.Uuid
+
+  marketLanguage LanguagesMarketLanguage @relation(fields: [marketId, language], references: [marketId, language], onDelete: Restrict, onUpdate: Restrict, map: "panel_languages_market_language_fkey")
+
+  @@unique([marketId, language, surface])
+  @@map("panel_languages")
+  @@schema("languages")
+}
+
+/// What a translator's account may work on: these languages, on these surfaces. An account without a
+/// row is not limited only if it also manages the Market's languages (`languages.language.manage`);
+/// an account that holds the translation keys alone needs a row.
+model LanguagesTranslatorScope {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  accountId          String   @map("account_id") @db.Uuid
+  /// 1 to 50 language codes (CHECK).
+  languages          String[] @db.VarChar(3)
+  /// 1 to 3 of `site`, `seller-panel` and `admin-panel` (CHECK).
+  surfaces           String[] @db.VarChar(16)
+  version            Int
+  addedAt            DateTime @map("added_at") @db.Timestamptz(6)
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
+  /// Never the account itself (CHECK).
+  updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
+
+  @@id([marketId, accountId])
+  @@map("translator_scopes")
   @@schema("languages")
 }
 
@@ -36,7 +91,10 @@ model LanguagesMarketLanguageHistory {
   id                 String   @id @db.Uuid
   marketId           String   @map("market_id") @db.VarChar(8)
   tenantId           String   @map("tenant_id")
-  /// The row's id (`market_languages.id`); no foreign key, since a removed Draft's row is gone.
+  /// `site`, or the panel whose language changed (CHECK).
+  surface            String   @default("site") @db.VarChar(16)
+  /// The row's id (`market_languages.id` or `panel_languages.id`); no foreign key, since a removed
+  /// Draft's row is gone.
   languageId         String   @map("language_id") @db.Uuid
   language           String   @db.VarChar(3)
   /// The row's version after this change.
@@ -197,8 +255,8 @@ model LanguagesTranslationRevision {
   @@schema("languages")
 }
 
-/// The version of the catalogue a buyer site reads, per Market and language. A save marks the
-/// catalogue `pending`; changes within a few seconds share one new version (batch bump).
+/// The version of the site's texts a reader keeps, per Market and language. A save marks the catalogue
+/// `pending`; changes within a few seconds share one new version (batch bump).
 model LanguagesCatalogueVersion {
   marketId String   @map("market_id") @db.VarChar(8)
   tenantId String   @map("tenant_id")
@@ -211,6 +269,25 @@ model LanguagesCatalogueVersion {
 
   @@id([marketId, language])
   @@map("catalogue_versions")
+  @@schema("languages")
+}
+
+/// The same for the texts of one panel. A table of its own, because the release before it reads
+/// `catalogue_versions` by Market and language alone.
+model LanguagesPanelCatalogueVersion {
+  marketId String   @map("market_id") @db.VarChar(8)
+  tenantId String   @map("tenant_id")
+  language String   @db.VarChar(3)
+  /// `seller-panel` or `admin-panel` (CHECK).
+  surface  String   @db.VarChar(16)
+  version  Int
+  /// When `version` last moved.
+  bumpedAt DateTime @map("bumped_at") @db.Timestamptz(6)
+  /// True when a change is waiting for its batch window to close.
+  pending  Boolean
+
+  @@id([marketId, language, surface])
+  @@map("panel_catalogue_versions")
   @@schema("languages")
 }
 

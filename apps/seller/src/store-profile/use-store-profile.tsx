@@ -352,8 +352,10 @@ export function useStoreProfile({
         onLeave={live.touch}
       />
     ),
-    pictures: (canEdit: boolean) => (
+    /** `kinds`: the pictures to show, when not all of them are open yet. */
+    pictures: (canEdit: boolean, kinds: readonly ImageKind[] = KINDS) => (
       <PicturesSection
+        kinds={kinds}
         canEdit={canEdit}
         saving={form.saving}
         pictures={{ logo: pictureProps('logo'), banner: pictureProps('banner') }}

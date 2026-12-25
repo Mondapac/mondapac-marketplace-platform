@@ -7,6 +7,7 @@ import { LanguagePreviewStarted } from '../domain/audit';
 import { PREVIEW_LIFETIME_SECONDS, PREVIEW_SITE_PATH, PREVIEWABLE_STATES } from '../domain/preview';
 import type { SupportedLanguageCode } from '../domain/supported-languages';
 import { supportedLanguage } from '../domain/supported-languages';
+import { allowsLanguage, allowsSite } from '../domain/translator-scope';
 import { adminAccountId } from './languages-flow';
 import type { MarketDefaultLanguage } from './ports/market-default-language';
 import type { MarketLanguageRepository } from './ports/market-language.repository';
@@ -18,6 +19,7 @@ import type {
 import type { PreviewSite } from './ports/preview-site';
 import type { PreviewStaffCheck } from './ports/preview-staff-check';
 import type { TranslationRepository } from './ports/translation.repository';
+import type { TranslatorAccessReader } from './ports/translator-access';
 
 // The staff preview of a Draft language (ADR-0057 decision 10). Four steps, each its own use case:
 //   1. start (admin): a one-time link token bound to the admin's account and session, the Market and
@@ -41,6 +43,8 @@ export interface PreviewDependencies {
   readonly secrets: PreviewSecrets;
   readonly staff: PreviewStaffCheck;
   readonly site: PreviewSite;
+  /** A scoped translator previews only a language and a surface of their scope. */
+  readonly translators: TranslatorAccessReader;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
@@ -113,8 +117,14 @@ export async function startPreview(
   const adminId = adminAccountId(context);
   const actor = context.actor;
   if (adminId === null || actor.kind !== 'authenticated') return err({ code: 'access.denied' });
-  if (supportedLanguage(input?.language) === null) {
+  const asked = supportedLanguage(input?.language);
+  if (asked === null) {
     return err({ code: 'validation.failed', fields: [{ path: 'language', code: 'value' }] });
+  }
+  const limit = await deps.translators.limitOf(context);
+  if (!allowsLanguage(limit, asked.code) || !allowsSite(limit)) {
+    log(context, 'start', 'access.denied', asked.code);
+    return err({ code: 'access.denied' });
   }
   const origin = deps.site.originOf(context.market);
   if (origin === null) {

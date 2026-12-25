@@ -41,9 +41,11 @@ describe.each(TEST_MARKETS)('ChangePanelPreferences in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
   const gate = createUseCaseGate(markets, allow);
   let fakes: IdentityFakes;
+  let published: Record<'admin' | 'seller', readonly string[]>;
 
   beforeEach(() => {
     fakes = new IdentityFakes();
+    published = { admin: ['en'], seller: ['en'] };
   });
 
   function seed(
@@ -71,6 +73,7 @@ describe.each(TEST_MARKETS)('ChangePanelPreferences in market %s', (code) => {
     new ChangePanelPreferences(gate, {
       unitOfWork: fakes.unitOfWork,
       accounts: fakes.accountRepository,
+      panelLanguages: { published: (_, panel) => Promise.resolve(published[panel]) },
     });
   const contextOf = (population: 'admin' | 'seller' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
@@ -149,6 +152,35 @@ describe.each(TEST_MARKETS)('ChangePanelPreferences in market %s', (code) => {
       error: { code: 'validation.failed', fields: [{ path, code: 'invalid' }] },
     });
     expect(fakes.accounts.get(ADMIN_ID)!.timezone ?? null).toBeNull();
+  });
+
+  it('offers the languages published on the own panel only', async () => {
+    seed(ADMIN_ID, 'admin');
+    seed(SELLER_ACCOUNT_ID, 'seller');
+    published.seller = ['en', 'fa'];
+    const input = { timezone: null, locale: 'fa' };
+
+    await expect(
+      useCase().execute(contextOf('seller', SELLER_ACCOUNT_ID), input),
+    ).resolves.toMatchObject({ ok: true, value: { changed: true } });
+    await expect(useCase().execute(contextOf('admin', ADMIN_ID), input)).resolves.toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'locale', code: 'invalid' }] },
+    });
+    expect(fakes.accounts.get(SELLER_ACCOUNT_ID)).toMatchObject({ locale: 'fa' });
+    expect(fakes.accounts.get(ADMIN_ID)!.locale ?? null).toBeNull();
+  });
+
+  it('keeps the saved language while it is turned off, and takes no other one', async () => {
+    seed(ADMIN_ID, 'admin', { locale: 'fa' });
+
+    await expect(
+      useCase().execute(contextOf('admin', ADMIN_ID), { timezone: 'UTC', locale: 'fa' }),
+    ).resolves.toMatchObject({ ok: true, value: { changed: true } });
+    await expect(
+      useCase().execute(contextOf('admin', ADMIN_ID), { timezone: 'UTC', locale: 'ar' }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    expect(fakes.accounts.get(ADMIN_ID)).toMatchObject({ timezone: 'UTC', locale: 'fa' });
   });
 
   it('refuses a customer, an anonymous caller, a disabled account and another population', async () => {

@@ -73,6 +73,7 @@ export function StoreHours({
   canEdit,
   status,
   canClose,
+  beforeApproval = false,
 }: {
   readonly initial: StoreHoursView;
   /** Today on the store's own clock. */
@@ -82,6 +83,8 @@ export function StoreHours({
   /** What the store is doing now; null when it could not be read. */
   readonly status: StoreStatusView | null;
   readonly canClose: boolean;
+  /** The seller waits for its approval: nothing to close yet, and no buyer sees the hours. */
+  readonly beforeApproval?: boolean;
 }) {
   const t = useTranslations();
   const p = useTranslations('store-hours');
@@ -146,13 +149,15 @@ export function StoreHours({
   }
   const noOpenDay = draft.own && draft.week.every(({ open }) => !open);
   const weekError = noOpenDay
-    ? p.rich('error.no-open-day', {
-        link: (text) => (
-          <a href={`#${CLOSED_FOR_DAYS_ID}`} className="font-medium text-link underline">
-            {text}
-          </a>
-        ),
-      })
+    ? beforeApproval
+      ? p('error.no-open-day-before-approval')
+      : p.rich('error.no-open-day', {
+          link: (text) => (
+            <a href={`#${CLOSED_FOR_DAYS_ID}`} className="font-medium text-link underline">
+              {text}
+            </a>
+          ),
+        })
     : listed('week');
   const listError = listed('special');
   const errorCount =
@@ -203,6 +208,11 @@ export function StoreHours({
   }
 
   const banners = [
+    beforeApproval ? (
+      <Banner key="before-approval" tone="info">
+        {t('settings.before-approval')}
+      </Banner>
+    ) : null,
     canEdit ? null : (
       <SettingsViewOnlyBanner key="view-only" title={t('settings.view-only.title')}>
         {p('view-only')}
@@ -262,19 +272,21 @@ export function StoreHours({
             weekError={weekError}
             onChange={change}
           />
-          <CloseForDays
-            closing={closing}
-            readable={status !== null}
-            today={today}
-            zone={resolveZone(view.zone)}
-            limits={limits}
-            canClose={canClose}
-            csrfToken={csrfToken}
-            onChange={(next) => {
-              setClosing(next);
-              void refreshStoreStatus();
-            }}
-          />
+          {beforeApproval ? null : (
+            <CloseForDays
+              closing={closing}
+              readable={status !== null}
+              today={today}
+              zone={resolveZone(view.zone)}
+              limits={limits}
+              canClose={canClose}
+              csrfToken={csrfToken}
+              onChange={(next) => {
+                setClosing(next);
+                void refreshStoreStatus();
+              }}
+            />
+          )}
           <SpecialDays
             groups={draft.special}
             view={view}

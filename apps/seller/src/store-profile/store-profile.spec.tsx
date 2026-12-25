@@ -357,6 +357,15 @@ describe('StoreProfile pictures', () => {
     );
   };
 
+  it('before the approval offers the text and the logo only, and says that no buyer sees them', () => {
+    render(wrap(<StoreProfile initial={view()} csrfToken="csrf" canEdit beforeApproval />));
+    expect(screen.getByText(/Buyers can't see this until we approve your store/)).toBeTruthy();
+    expect(box()).toBeTruthy();
+    expect(screen.getByText('Logo')).toBeTruthy();
+    expect(screen.queryByText('Banner')).toBeNull();
+    expect(screen.queryByText(/Last changed/)).toBeNull();
+  });
+
   it('has a Pictures section with a Logo and a Banner row, and the spec help text', () => {
     mount();
     expect(screen.getByRole('heading', { name: 'Pictures' })).toBeTruthy();

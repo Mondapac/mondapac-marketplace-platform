@@ -17,6 +17,7 @@ import {
   type LanguageState,
   type LanguageTransition,
 } from '../domain/market-language';
+import { parseSurface } from '../domain/surfaces';
 import {
   SUPPORTED_LANGUAGES,
   supportedLanguage,
@@ -110,7 +111,7 @@ export function adminAccountId(context: CallContext): Id<'Account'> | null {
   return isActingAs(context) ? null : actor.accountId;
 }
 
-const registryOrder = (code: string): number => {
+export const registryOrder = (code: string): number => {
   const index = SUPPORTED_LANGUAGES.findIndex((entry) => entry.code === code);
   return index === -1 ? SUPPORTED_LANGUAGES.length : index;
 };
@@ -207,21 +208,26 @@ export function contentLanguagesOf(
     );
 }
 
-/** The newest changes of one language of the Market (at most 100). */
+/** The newest changes of one language of the Market on one surface (at most 100). */
 export const HISTORY_LIMIT = 100;
 
 export async function viewLanguageHistory(
   deps: LanguagesDependencies,
   context: CallContext,
-  input: { readonly language?: unknown },
+  input: { readonly language?: unknown; readonly surface?: unknown },
 ): Promise<Result<readonly MarketLanguageHistoryEntry[], LanguagesFailure>> {
   const entry = supportedLanguage(input?.language);
   if (entry === null) {
     return err({ code: 'validation.failed', fields: [{ path: 'language', code: 'value' }] });
   }
+  const surface = input.surface === undefined ? 'site' : parseSurface(input.surface);
+  if (surface === null) {
+    return err({ code: 'validation.failed', fields: [{ path: 'surface', code: 'value' }] });
+  }
   return deps.unitOfWork.run<readonly MarketLanguageHistoryEntry[], LanguagesFailure>(
     context.market,
-    async () => ok(await deps.languages.history(context.market, entry.code, HISTORY_LIMIT)),
+    async () =>
+      ok(await deps.languages.history(context.market, entry.code, surface, HISTORY_LIMIT)),
     { readOnly: true },
   );
 }
@@ -301,6 +307,7 @@ export async function addLanguage(
     async () => {
       const added = await deps.languages.add(context.market, record, adminId, {
         id: deps.ids.next<'MarketLanguageChange'>(),
+        surface: 'site',
         languageId: record.id,
         language: record.language,
         version: 1,
@@ -349,7 +356,7 @@ const EVENT_OF: Readonly<
   remove: LanguageRemoved,
 };
 
-function stepUpFailure(refusal: StepUpRefusal): LanguagesFailure {
+export function stepUpFailure(refusal: StepUpRefusal): LanguagesFailure {
   if (
     refusal.code === 'second-factor.required' ||
     refusal.code === 'second-factor.enrolment-required'
@@ -362,7 +369,8 @@ function stepUpFailure(refusal: StepUpRefusal): LanguagesFailure {
 /**
  * Publish, turn off or remove one added language (ADR-0057 decision 7). Publish asks the gate
  * before the unit and spends the admin's fresh two-step code inside it, after the version check;
- * turn-off takes a mandatory reason and no code; remove takes a Draft never published.
+ * turn-off takes a mandatory reason and no code; remove takes a Draft never published, on the site or on
+ * a panel (`market_languages` is the state of the site; panel-languages-flow.ts has the panels).
  */
 export async function changeLanguageState(
   deps: LanguagesDependencies,
@@ -425,6 +433,7 @@ export async function changeLanguageState(
       const toState: LanguageHistoryState = next.value;
       const history: MarketLanguageHistoryEntry = {
         id: deps.ids.next<'MarketLanguageChange'>(),
+        surface: 'site',
         languageId: row.id,
         language,
         version,
@@ -436,6 +445,17 @@ export async function changeLanguageState(
       };
       let after: MarketLanguageRecord | null;
       if (toState === 'removed') {
+        // Held first: no panel can get or publish a row of the language from here on.
+        if (!(await deps.languages.hold(context.market, row.id, seen))) {
+          return err({ code: 'languages.conflict' });
+        }
+        const onPanels = (await deps.panels.list(context.market)).filter(
+          (panel) => panel.language === language,
+        );
+        if (onPanels.some((panel) => panel.firstPublishedAt !== null)) {
+          return err({ code: 'languages.state-invalid' });
+        }
+        await deps.panels.removeDrafts(context.market, language);
         const removed = await deps.languages.remove(context.market, row.id, seen, history);
         if (!removed) return err({ code: 'languages.conflict' });
         after = null;
@@ -479,7 +499,7 @@ export async function changeLanguageState(
 }
 
 /** Ids and codes only: never a reason. */
-function logOutcome(
+export function logOutcome(
   context: CallContext,
   action: string,
   language: string,

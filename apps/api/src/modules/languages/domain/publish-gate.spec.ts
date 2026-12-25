@@ -4,16 +4,8 @@ import { evaluateGate, legalPageStatus, type GateInput } from './publish-gate';
 
 const LISTS = ['categories', 'tags'];
 const base = (over: Partial<GateInput> = {}): GateInput => ({
-  keys: [
-    { key: 'a', kind: 'site' },
-    { key: 'b', kind: 'site' },
-    { key: 'm', kind: 'email' },
-  ],
-  translations: [
-    { key: 'a', status: 'reviewed' },
-    { key: 'b', status: 'reviewed' },
-    { key: 'm', status: 'reviewed' },
-  ],
+  siteText: { done: 2, total: 2 },
+  buyerEmails: { done: 1, total: 1 },
   expectedLists: LISTS,
   fixedLists: [
     { list: 'categories', total: 2, translated: 2 },
@@ -37,14 +29,11 @@ describe('evaluateGate', () => {
     expect(evaluateGate(base())).toMatchObject({ ready: true, checksLeft: 0 });
   });
 
-  it('counts only Reviewed texts; a text waiting for approval is not done', () => {
+  it('is not done while one site text or one email is left', () => {
     const answer = evaluateGate(
       base({
-        translations: [
-          { key: 'a', status: 'reviewed' },
-          { key: 'b', status: 'needs-approval' },
-          { key: 'm', status: 'changed' },
-        ],
+        siteText: { done: 1, total: 2 },
+        buyerEmails: { done: 0, total: 1 },
       }),
     );
     expect(answer.checks.slice(0, 2)).toEqual([
@@ -55,7 +44,10 @@ describe('evaluateGate', () => {
   });
 
   it('is not done with nothing to count', () => {
-    expect(evaluateGate(base({ keys: [], translations: [] })).checksLeft).toBe(2);
+    expect(
+      evaluateGate(base({ siteText: { done: 0, total: 0 }, buyerEmails: { done: 0, total: 0 } }))
+        .checksLeft,
+    ).toBe(2);
   });
 
   it('fails closed on a fixed list nobody counted', () => {

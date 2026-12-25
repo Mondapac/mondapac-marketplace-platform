@@ -17,11 +17,12 @@ import type {
   SellersUnavailable,
 } from '../draft/draft-support';
 import type { DraftConflict, DraftValidationFailed, FileNotFound } from '../draft/draft-view';
+import type { DraftingFailure, DraftingStanding } from '../drafting/drafting-eligibility';
 import type { StoreImageRepository } from '../ports/store-image.repository';
 import type { StoreProfileContentRepository } from '../ports/store-profile-content.repository';
 import type { StoreProfileContentSealer } from '../ports/store-profile-content-sealer';
 import type { StoreProfileLocalesPolicy } from '../ports/store-profile-locales';
-import type { StoreProfileRepository } from '../ports/store-profile.repository';
+import type { StoreProfileRepository, StoreSettings } from '../ports/store-profile.repository';
 
 // What the use cases of the seller's own store profile share (sellers design 3.7, 6.2; slice 12
 // part 2): the view, the failures, and the one read behind the page and behind every save's answer.
@@ -42,7 +43,7 @@ export interface StoreProfileView {
 }
 
 export type StoreProfileFailure =
-  DraftAccessDenied | AccessUnavailable | SellersUnavailable | FileNotFound;
+  DraftAccessDenied | DraftingFailure | AccessUnavailable | SellersUnavailable | FileNotFound;
 
 export type StoreProfileWriteFailure =
   StoreProfileFailure | DraftValidationFailed | RequestThrottled | DraftConflict;
@@ -83,11 +84,19 @@ export const storeProfileChanges = (
   },
 });
 
+/**
+ * Whether the page is open to the seller of these settings: its file is approved, or it waits and
+ * may prepare its store (`drafting`, ADR-0071 decision 2). The public readers never ask this; they
+ * need an approved seller.
+ */
+export const mayUseStoreProfile = (settings: StoreSettings, standing: DraftingStanding): boolean =>
+  settings.approved || standing === 'drafting';
+
 export const storeProfileLogger = new Logger('SellerStoreProfile');
 
 /**
  * Reads the seller's own store profile: the settings row (a seller whose file is not approved is
- * `access.denied`, no row is `file.not-found`), the published pointer, the sealed content and the
+ * `access.denied` unless `standing` is `drafting`, no row is `file.not-found`), the published pointer, the sealed content and the
  * current images in one read-only unit; then the content is opened outside it. A destroyed key (an
  * erased seller) reads as no text. Any other fault is logged and answers `sellers.unavailable`:
  * there is no partial answer.
@@ -96,6 +105,7 @@ export async function loadStoreProfileView(
   deps: StoreProfileReadDependencies,
   context: CallContext,
   owner: SellerActor,
+  standing: DraftingStanding = 'approved',
 ): Promise<Result<StoreProfileView, StoreProfileFailure>> {
   const { market } = context;
   try {
@@ -112,7 +122,7 @@ export async function loadStoreProfileView(
       async () => {
         const settings = await deps.storeProfiles.find(market, owner.sellerId);
         if (settings === null) return err({ code: 'file.not-found' });
-        if (!settings.approved) return err({ code: 'access.denied' });
+        if (!mayUseStoreProfile(settings, standing)) return err({ code: 'access.denied' });
         const published = await deps.storeContent.published(market, owner.sellerId);
         return ok({
           revisionNo: published?.revisionNo ?? 0,

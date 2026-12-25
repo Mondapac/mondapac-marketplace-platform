@@ -2,6 +2,7 @@ import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
 import { LEGAL_PAGES } from './publish-gate';
 import { KEY_KINDS, TRANSLATION_STATUSES } from './translation';
+import { LANGUAGE_SURFACES, PANEL_SURFACES } from './surfaces';
 import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
 
 // The audited actions of the languages module, registered at boot with
@@ -149,6 +150,69 @@ export const NativeReviewSigned = defineAuditAction({
   after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES) },
 });
 
+/** The audit target type of a language on one panel; the target id is the panel row's id. */
+export const PANEL_LANGUAGE_TARGET = 'languages.panel-language';
+
+/** An admin ticked (or took back) that they looked at a panel's pages in a language. */
+export const PanelLanguagePagesSeen = defineAuditAction({
+  action: 'languages.panel-language.pages-seen',
+  targetType: PANEL_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    surface: auditField.enumOf(PANEL_SURFACES),
+    seen: auditField.boolean(),
+    version: auditField.integer(),
+  },
+});
+
+/** An admin published a language on a panel (with a fresh two-step code) or turned it off there. */
+export const PanelLanguageStateChanged = defineAuditAction({
+  action: 'languages.panel-language.state-changed',
+  targetType: PANEL_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { state: auditField.enumOf(LANGUAGE_STATES) },
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    surface: auditField.enumOf(PANEL_SURFACES),
+    state: auditField.enumOf(LANGUAGE_STATES),
+    version: auditField.integer(),
+  },
+});
+
+/** The audit target type of a translator's scope; the target id is the translator's account id. */
+export const TRANSLATOR_SCOPE_TARGET = 'languages.translator-scope';
+
+const SCOPE_FIELDS = {
+  languages: auditField.listOf(
+    auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    SUPPORTED_LANGUAGE_CODES.length,
+  ),
+  surfaces: auditField.listOf(auditField.enumOf(LANGUAGE_SURFACES), LANGUAGE_SURFACES.length),
+};
+
+/** An admin set the languages and surfaces an account may translate; empty lists before: no scope. */
+export const TranslatorScopeSet = defineAuditAction({
+  action: 'languages.translator-scope.set',
+  targetType: TRANSLATOR_SCOPE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: SCOPE_FIELDS,
+  after: { ...SCOPE_FIELDS, version: auditField.integer() },
+});
+
+/** An admin took an account's scope away. */
+export const TranslatorScopeRemoved = defineAuditAction({
+  action: 'languages.translator-scope.removed',
+  targetType: TRANSLATOR_SCOPE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: SCOPE_FIELDS,
+  after: { version: auditField.integer() },
+});
+
 export const LANGUAGES_AUDIT_ACTIONS = [
   MarketLanguageAdded,
   MarketLanguageStateChanged,
@@ -159,4 +223,8 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   LanguagePreviewStarted,
   LegalSignOffAdded,
   NativeReviewSigned,
+  PanelLanguagePagesSeen,
+  PanelLanguageStateChanged,
+  TranslatorScopeSet,
+  TranslatorScopeRemoved,
 ] as const;

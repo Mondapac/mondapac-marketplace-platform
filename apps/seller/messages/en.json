@@ -4766,6 +4766,7 @@
   },
   "security": {
     "title": "Security",
+    "before-approval": "You can turn this off or get new backup codes after we approve your store.",
     "page-title": "Security – Seller account – Mondapac",
     "error": {
       "unavailable": "We couldn't load this page. Try again."
@@ -6040,6 +6041,7 @@
       "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
       "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
       "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
+      "no-open-day-before-approval": "Turn on at least one day.",
       "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
       "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
       "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
@@ -6416,6 +6418,7 @@
   "settings": {
     "title": "Settings",
     "back-home": "Back to Dashboard",
+    "before-approval": "Buyers can't see this until we approve your store.",
     "errors": {
       "title": "{count, plural, one {# setting needs fixing} other {# settings need fixing}}"
     },
