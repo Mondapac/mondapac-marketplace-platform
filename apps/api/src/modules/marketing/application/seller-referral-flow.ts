@@ -315,6 +315,7 @@ export async function joinByReferralCode(
       countedAt: null,
       goalReachedAt: null,
       holdReasons: [],
+      identityHolds: [],
       rejectReason: null,
       referrerReward: null,
       decidedAt: null,

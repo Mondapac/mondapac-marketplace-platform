@@ -3,7 +3,7 @@ import {
   REFERRAL_CODE_ALPHABET,
   REFERRAL_STATUSES,
   daysAfter,
-  isOpenReferral,
+  canReject,
   normalizeReferralCode,
   progressOf,
   readTerms,
@@ -103,20 +103,24 @@ describe('one referral', () => {
   const FACTS: ReferralFacts = {
     business: 'different',
     bankAccount: 'different',
+    bankAccountChanged: false,
+    owner: 'different',
     shopSells: true,
     referrerSells: true,
   };
 
   it('is earned by two shops that are known to be different and that sell', () => {
-    expect(verdictOf(FACTS)).toEqual({ status: 'REACHED' });
+    expect(verdictOf(FACTS, [])).toEqual({ status: 'REACHED' });
   });
 
   it('is refused for one business or one bank account, whatever else is unknown', () => {
-    expect(verdictOf({ ...FACTS, business: 'same', bankAccount: 'unknown' })).toEqual({
+    expect(verdictOf({ ...FACTS, business: 'same', bankAccount: 'unknown' }, [])).toEqual({
       status: 'REJECTED',
       rejectReason: 'SAME_BUSINESS',
     });
-    expect(verdictOf({ ...FACTS, business: 'unknown', bankAccount: 'same' })).toEqual({
+    expect(
+      verdictOf({ ...FACTS, business: 'unknown', bankAccount: 'same' }, ['OWNER_UNKNOWN']),
+    ).toEqual({
       status: 'REJECTED',
       rejectReason: 'SAME_BANK_ACCOUNT',
     });
@@ -124,31 +128,61 @@ describe('one referral', () => {
 
   it('waits for a person when something cannot be compared or a shop does not sell', () => {
     expect(
-      verdictOf({
-        business: 'unknown',
-        bankAccount: 'unknown',
-        shopSells: false,
-        referrerSells: false,
-      }),
+      verdictOf(
+        {
+          business: 'unknown',
+          bankAccount: 'unknown',
+          bankAccountChanged: true,
+          owner: 'unknown',
+          shopSells: false,
+          referrerSells: false,
+        },
+        [],
+      ),
     ).toEqual({
       status: 'HELD',
       holdReasons: [
         'BUSINESS_UNKNOWN',
         'BANK_ACCOUNT_UNKNOWN',
+        'BANK_ACCOUNT_CHANGED',
+        'OWNER_UNKNOWN',
         'SHOP_NOT_SELLING',
         'REFERRER_NOT_SELLING',
       ],
+      identityHolds: [
+        'BUSINESS_UNKNOWN',
+        'BANK_ACCOUNT_UNKNOWN',
+        'BANK_ACCOUNT_CHANGED',
+        'OWNER_UNKNOWN',
+      ],
+    });
+    expect(verdictOf({ ...FACTS, owner: 'same' }, [])).toMatchObject({
+      holdReasons: ['OWNER_MAYBE_SAME'],
+    });
+  });
+
+  it('keeps a doubt that waits for an admin, also when a later comparison finds nothing', () => {
+    expect(verdictOf(FACTS, ['BANK_ACCOUNT_UNKNOWN'])).toEqual({
+      status: 'HELD',
+      holdReasons: ['BANK_ACCOUNT_UNKNOWN'],
+      identityHolds: ['BANK_ACCOUNT_UNKNOWN'],
+    });
+    // A shop that sells again needs nobody.
+    expect(verdictOf({ ...FACTS, shopSells: false }, [])).toEqual({
+      status: 'HELD',
+      holdReasons: ['SHOP_NOT_SELLING'],
+      identityHolds: [],
     });
   });
 
   it('tells the inviting shop the same for one on its way and one an admin looks at', () => {
     expect(
-      REFERRAL_STATUSES.map((status) => [status, progressOf(status), isOpenReferral(status)]),
+      REFERRAL_STATUSES.map((status) => [status, progressOf(status), canReject(status)]),
     ).toEqual([
       ['JOINED', 'waiting', true],
       ['RUNNING', 'on-the-way', true],
       ['HELD', 'on-the-way', true],
-      ['REACHED', 'reached', false],
+      ['REACHED', 'reached', true],
       ['EXPIRED', 'ended', false],
       ['REJECTED', 'ended', false],
     ]);

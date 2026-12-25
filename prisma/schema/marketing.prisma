@@ -349,6 +349,8 @@ model MarketingSellerReferral {
   countedAt          DateTime?                    @map("counted_at") @db.Timestamptz(6)
   goalReachedAt      DateTime?                    @map("goal_reached_at") @db.Timestamptz(6)
   holdReasons        String[]                     @map("hold_reasons")
+  /// The reasons only an admin may settle (R16); empty once one has. Never with REACHED (CHECK).
+  identityHolds      String[]                     @default([]) @map("identity_holds")
   rejectReason       String?                      @map("reject_reason")
   /// The referring shop's n-th rewarded referral of a calendar year; null when it earned none.
   referrerRewardYear Int?                         @map("referrer_reward_year")

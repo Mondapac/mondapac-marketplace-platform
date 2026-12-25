@@ -207,24 +207,30 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
 - **Joining** is possible before the new shop's first approval only, so a shop that sells can never
   be claimed. The one source (`seller_sources`, ADR-0065) and the referral are written in one unit:
   the first shop named stays. The caller sends the version of the terms it was shown.
-- **The goal** is what was delivered between the approval and the end of the goal days, less the refunds
-  the shop bore and lost chargebacks, and only once nobody can return it: the released sales of
+- **The goal** is what was delivered between the approval and the end of the goal days, less every refund
+  (also one Mondapac paid for) and lost chargebacks, and only once nobody can return it: the released sales of
   commission-payouts (`COMMISSION_PAYOUTS_RELEASED_SALES_FACADE`). The days are calendar days of the
   Market. When the time is over and something delivered in time still waits, the referral waits too,
   and it ends 7 days late at the earliest, because a delivery can reach the ledger late.
 - **The two shops are compared** when the goal is reached (R16): the business identifier
   (`SELLERS_BUSINESS_MATCH_FACADE`, the keyed index, never the number) and the bank account
   (`PAYMENTS_ACCOUNT_MATCH_FACADE`, Stripe's fingerprint, read then and never stored). The same one
-  is `REJECTED`. What cannot be compared, or a shop that does not sell now, is `HELD` for an admin.
+  is `REJECTED`. The approved files are compared too (phone, contact email, address: one owner?), and
+  whether either shop took another bank account after the new one joined, or waits after a change. What cannot be compared, or a shop that does not sell now, is `HELD` for an admin.
   What cannot be read now decides nothing; the next run asks again. A held one is compared
-  every hour too: the same shop is rejected, a goal lost to refunds opens it again, and what became
-  known is decided. An admin can approve only within 24 hours of the last whole comparison.
+  every hour too: the same shop is rejected and a goal lost to refunds opens it again. A shop that
+  sells again is decided by the check, but a doubt about **who is behind the shops**
+  (`identity_holds`: a business, bank account or owner that is not known, one owner's contact, a changed
+  bank account) stays until an admin settles it, whatever a later check finds and also while the goal is
+  lost again; the database refuses `REACHED` before that. An admin can approve only within 24 hours of
+  the last whole comparison, with a fresh two-step code (`marketing.seller-referral.approve`).
 - **The yearly limit** counts the inviting shop's rewards in a calendar year of the Market; each
   takes a numbered place under a unique key, so two at once never share one. Over the limit the new
   shop still has its reward and the inviting shop has none (`referrerRewarded: false`).
 - **States**: `JOINED` (waits for the approval, at most 365 days), `RUNNING`, then `HELD`, `REACHED`,
-  `EXPIRED` or `REJECTED`. An admin approves only a held one, and closes one that is not decided, with
-  a reason. A decided one never changes.
+  `EXPIRED` or `REJECTED`. An admin approves only a held one, and closes one that is not over, with a
+  reason; also a `REACHED` one until its reward is given, which frees its place of the year. Viewing
+  and closing work while the switch is off.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)
   and dates. Never the other shop's name or sales, and a held one looks like one on its way.
 - **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run

@@ -32,6 +32,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
   'marketing.seller-referral-terms.publish', // publishReferralTerms: every publication
+  'marketing.seller-referral.approve', // decideSellerReferral: every approval of a held one
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
   // AI Gateway (design section 8): each spends a code in its use case's unit, only for a change

@@ -51,7 +51,7 @@ export interface SellerReferralRepository {
     countedMinor: bigint,
     at: Temporal.Instant,
   ): Promise<void>;
-  /** The next free place of the referring shop's year. */
+  /** The lowest free place of the referring shop's year: a rejection gives its place back. */
   nextSlot(
     market: MarketContext,
     referringSellerId: Id<'Seller'>,

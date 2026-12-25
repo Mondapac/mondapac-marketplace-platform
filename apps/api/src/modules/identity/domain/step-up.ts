@@ -44,6 +44,7 @@ export const STEP_UP_ACTION_KEYS = [
   'languages.language.publish',
   'marketing.campaign-budget.approve',
   'marketing.seller-referral-terms.publish',
+  'marketing.seller-referral.approve',
   'memberships.member.export',
   'memberships.member.grant',
   'memberships.plan.change',

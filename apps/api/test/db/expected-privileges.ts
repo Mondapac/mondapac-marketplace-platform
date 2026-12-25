@@ -750,6 +750,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [],
     },
+    // Marketing 3.6: the goods of a refund Mondapac paid for; insert-only, like the ledger.
+    'commission_payouts.platform_borne_refunds': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Package 6b: the inbox is appended to; a seller's payout terms override is set, changed and
     // removed (back to the Market's terms); an eligibility anchor is written once (a trigger
     // refuses UPDATE and DELETE); a payout hold is inserted and released (a trigger allows only the
@@ -2000,6 +2005,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'goal_ends_at',
         'goal_reached_at',
         'hold_reasons',
+        'identity_holds',
         'referrer_reward_slot',
         'referrer_reward_year',
         'reject_reason',

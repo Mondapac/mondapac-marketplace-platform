@@ -6,6 +6,7 @@ import type {
   SellerReferralRepository,
 } from '../application/ports/seller-referral.repository';
 import type {
+  IdentityHoldReason,
   PublishedReferralTerms,
   ReferralHoldReason,
   ReferralRejectReason,
@@ -86,6 +87,7 @@ const toReferral = (row: ReferralRow): SellerReferral => ({
   countedAt: at(row.countedAt),
   goalReachedAt: at(row.goalReachedAt),
   holdReasons: row.holdReasons as ReferralHoldReason[],
+  identityHolds: row.identityHolds as IdentityHoldReason[],
   rejectReason: row.rejectReason as ReferralRejectReason | null,
   referrerReward:
     row.referrerRewardYear === null || row.referrerRewardSlot === null
@@ -105,6 +107,7 @@ const stateOf = (referral: SellerReferral) => ({
   countedAt: date(referral.countedAt),
   goalReachedAt: date(referral.goalReachedAt),
   holdReasons: [...referral.holdReasons],
+  identityHolds: [...referral.identityHolds],
   rejectReason: referral.rejectReason,
   referrerRewardYear: referral.referrerReward?.year ?? null,
   referrerRewardSlot: referral.referrerReward?.slot ?? null,
@@ -306,10 +309,13 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
   }
 
   async nextSlot(market: MarketContext, referringSellerId: Id<'Seller'>, year: number) {
-    const last = await this.prisma.tx(market).marketingSellerReferral.aggregate({
+    const rows = await this.prisma.tx(market).marketingSellerReferral.findMany({
       where: { marketId: market.marketId, referringSellerId, referrerRewardYear: year },
-      _max: { referrerRewardSlot: true },
+      select: { referrerRewardSlot: true },
     });
-    return { year, slot: (last._max.referrerRewardSlot ?? 0) + 1 };
+    const taken = new Set(rows.map((row) => row.referrerRewardSlot));
+    let slot = 1;
+    while (taken.has(slot)) slot += 1;
+    return { year, slot };
   }
 }

@@ -349,6 +349,7 @@ import {
   type SellersBusinessMatchFacade,
 } from './contracts/sellers-business-match.facade';
 import { SameBusiness } from './application/use-cases/same-business.use-case';
+import { SameOwner } from './application/use-cases/same-owner.use-case';
 import { SELLERS_BUSINESS_IDENTIFIER_CHECK } from './contracts/business-identifier-check';
 import { purgeExpiredJob } from './presentation/jobs/purge-expired.job';
 import { sweepOrphanStoreImageFilesJob } from './presentation/jobs/sweep-orphan-store-image-files.job';
@@ -1599,11 +1600,13 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(ActiveSince, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(ActiveSinceSystem, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(SameBusiness, { unitOfWork: true, businessMatch: true }),
+    useCaseProvider(SameOwner, { unitOfWork: true, revisions: true, sealer: true }),
     {
       provide: SELLERS_BUSINESS_MATCH_FACADE,
-      inject: [SameBusiness],
-      useFactory: (same: SameBusiness): SellersBusinessMatchFacade => ({
-        sameBusiness: (context, first, second) => same.execute(context, { first, second }),
+      inject: [SameBusiness, SameOwner],
+      useFactory: (business: SameBusiness, owner: SameOwner): SellersBusinessMatchFacade => ({
+        sameBusiness: (context, first, second) => business.execute(context, { first, second }),
+        sameOwner: (context, first, second) => owner.execute(context, { first, second }),
       }),
     },
     // Diet and allergen plan, decision P2: the allergens handled on site, read by catalog.

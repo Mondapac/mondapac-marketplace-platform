@@ -55,6 +55,7 @@ export async function reachReferral(
   const next: SellerReferral = {
     ...referral,
     status: 'REACHED',
+    identityHolds: [],
     referrerReward: reward.slot <= terms.yearlyLimit ? reward : null,
     decidedAt: now,
     decidedByAccountId: decidedBy,
