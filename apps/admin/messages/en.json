@@ -36317,7 +36317,7 @@
       "FRIENDS_SAME_ADDRESS": "The same buyer invited someone else at this address. It may be a family, or one person with several accounts.",
       "FRIENDS_SAME_PHONE": "The same buyer invited someone else with this phone number.",
       "FRIENDS_SAME_CARD": "The same buyer invited someone else who paid with this card. It may be one person with several accounts.",
-      "FRIENDS_NOT_COMPARED": "Some of the other people this buyer invited could not be compared with this order. Compare again later.",
+      "FRIENDS_NOT_COMPARED": "Some of the other people this buyer invited could not be compared with this order. Compare again, or decide yourself.",
       "SAME_CARD": "One card paid for both. This referral cannot be paid.",
       "OTHER_SOURCE": "A shop or another buyer invited the friend first.",
       "ORDER_RETURNED": "What the friend kept is below the smallest first order.",
