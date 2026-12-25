@@ -48,7 +48,7 @@ interface RecordCounts {
 }
 
 /** Every row that says something of these buyers: what they bought and the plans they are on. */
-async function removeBuyers(
+export async function removeBuyers(
   deps: CountingDependencies,
   market: MarketContext,
   accountIds: readonly Id<'Account'>[],

@@ -10,6 +10,8 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { registerEvents } from '../../platform/events/event-catalogue';
+import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
@@ -17,7 +19,13 @@ import { PROGRAM_POLICY } from './application/ports/loyalty-policy';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
 import { PROGRAM_PEERS } from './application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from './application/ports/program.repository';
+import {
+  REDEMPTION_REPOSITORY,
+  type RedemptionRepository,
+} from './application/ports/redemption.repository';
+import { REWARD_MAKERS } from './application/ports/reward-makers';
 import type { ProgramDependencies } from './application/program-dependencies';
+import type { RedeemDependencies } from './application/redemption-dependencies';
 import { CancelProgramChange } from './application/use-cases/cancel-program-change.use-case';
 import type { ChangeNoticeDependencies } from './application/change-notice-flow';
 import { CheckChangePending } from './application/use-cases/check-change-pending.use-case';
@@ -27,7 +35,11 @@ import { ForgetPointsBuyer } from './application/use-cases/forget-points-buyer.u
 import { ListProgramVersions } from './application/use-cases/list-program-versions.use-case';
 import { PreviewProgram } from './application/use-cases/preview-program.use-case';
 import { PublishProgram } from './application/use-cases/publish-program.use-case';
+import { RedeemPoints } from './application/use-cases/redeem-points.use-case';
 import { RenameProgram } from './application/use-cases/rename-program.use-case';
+import { SwitchRedemption } from './application/use-cases/switch-redemption.use-case';
+import { ViewMyPoints } from './application/use-cases/view-my-points.use-case';
+import { ViewMyRedemption } from './application/use-cases/view-my-redemption.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
 import {
   LOYALTY_NOTICE_FACADE,
@@ -38,12 +50,15 @@ import {
   type LoyaltyPrivacyFacade,
 } from './contracts';
 import { LOYALTY_AUDIT_ACTIONS } from './domain/audit';
+import { LOYALTY_EVENTS } from './domain/events';
 import { loyaltyInfrastructure } from './infrastructure/loyalty-providers';
 import { AdminProgramController } from './presentation/admin-program.controller';
+import { MyPointsController } from './presentation/my-points.controller';
 
 const PROGRAM_PORTS: readonly [keyof ProgramDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['programs', PROGRAM_REPOSITORY],
+  ['redemptions', REDEMPTION_REPOSITORY],
   ['peers', PROGRAM_PEERS],
   ['policy', PROGRAM_POLICY],
   ['stepUp', STEP_UP_CONSUMER],
@@ -61,17 +76,32 @@ const NOTICE_PORTS: readonly [keyof ChangeNoticeDependencies, InjectionToken][] 
   ['clock', CLOCK],
 ];
 
+const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['points', POINTS_REPOSITORY],
+  ['redemptions', REDEMPTION_REPOSITORY],
+  ['programs', PROGRAM_REPOSITORY],
+  ['policy', PROGRAM_POLICY],
+  ['makers', REWARD_MAKERS],
+  ['outbox', OUTBOX_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
 /**
  * The points program (marketing plan section 10; ADR-0065): its ledger, which counts points and
  * nothing else, and its published rates and rewards. A leaf: it imports no other module, because the
  * modules it needs answers from reach the ones that will ask it. `LoyaltyOrderEventsModule` gives the
- * points of a purchase; `LoyaltyProgramModule` binds what the admin side asks.
+ * points of a purchase; `LoyaltyProgramModule` binds what the admin side asks; here a buyer's points are
+ * taken for a reward, which `LoyaltyRedemptionModule` makes.
  */
 @Module({
   imports: [PersistenceModule],
-  controllers: [AdminProgramController],
+  controllers: [AdminProgramController, MyPointsController],
   providers: [
     PersistenceModule.auditWriterFor('loyalty'),
+    PersistenceModule.outboxWriterFor('loyalty'),
+    registerEvents('loyalty', LOYALTY_EVENTS),
     registerAuditActions('loyalty', LOYALTY_AUDIT_ACTIONS),
     registerPermissions('loyalty', LOYALTY_PERMISSIONS),
     registerStepUpActions('loyalty', LOYALTY_STEP_UP_ACTIONS),
@@ -83,6 +113,7 @@ const NOTICE_PORTS: readonly [keyof ChangeNoticeDependencies, InjectionToken][] 
       PublishProgram,
       CancelProgramChange,
       RenameProgram,
+      SwitchRedemption,
     ].map((type): FactoryProvider => ({
       provide: type,
       inject: [USE_CASE_GATE, ...PROGRAM_PORTS.map(([, token]) => token)],
@@ -92,6 +123,17 @@ const NOTICE_PORTS: readonly [keyof ChangeNoticeDependencies, InjectionToken][] 
           Object.fromEntries(
             PROGRAM_PORTS.map(([name], index) => [name, values[index]]),
           ) as unknown as ProgramDependencies,
+        ),
+    })),
+    ...[ViewMyPoints, RedeemPoints, ViewMyRedemption].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, ...REDEEM_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new type(
+          gate,
+          Object.fromEntries(
+            REDEEM_PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as RedeemDependencies,
         ),
     })),
     ...[ReadChangeNotice, CheckChangePending, ListBuyersWithPoints].map(
@@ -122,13 +164,14 @@ const NOTICE_PORTS: readonly [keyof ChangeNoticeDependencies, InjectionToken][] 
     },
     {
       provide: ForgetPointsBuyer,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, POINTS_REPOSITORY, CLOCK],
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, POINTS_REPOSITORY, REDEMPTION_REPOSITORY, CLOCK],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         points: PointsRepository,
+        redemptions: RedemptionRepository,
         clock: Clock,
-      ) => new ForgetPointsBuyer(gate, { unitOfWork, points, clock }),
+      ) => new ForgetPointsBuyer(gate, { unitOfWork, points, redemptions, clock }),
     },
     {
       provide: LOYALTY_PRIVACY_FACADE,
@@ -138,6 +181,14 @@ const NOTICE_PORTS: readonly [keyof ChangeNoticeDependencies, InjectionToken][] 
       }),
     },
   ],
-  exports: [LOYALTY_NOTICE_FACADE, LOYALTY_PRIVACY_FACADE, POINTS_REPOSITORY, PROGRAM_PEERS],
+  exports: [
+    LOYALTY_NOTICE_FACADE,
+    LOYALTY_PRIVACY_FACADE,
+    POINTS_REPOSITORY,
+    PROGRAM_PEERS,
+    PROGRAM_POLICY,
+    REDEMPTION_REPOSITORY,
+    REWARD_MAKERS,
+  ],
 })
 export class LoyaltyModule {}

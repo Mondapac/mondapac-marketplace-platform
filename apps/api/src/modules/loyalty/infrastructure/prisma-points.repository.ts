@@ -53,6 +53,12 @@ const givenAtColumns = ({ programVersion, plan, rate }: GivenAt) => ({
   rate,
 });
 
+function sourceColumns({ purchase, redemptionId, accountId }: PointEntry) {
+  if (purchase !== null) return { sourceKind: 'SELLER_ORDER', sourceId: purchase.sellerOrderId };
+  if (redemptionId !== null) return { sourceKind: 'REDEMPTION', sourceId: redemptionId };
+  return { sourceKind: 'ACCOUNT', sourceId: accountId };
+}
+
 /**
  * {@link PointsRepository} on the `loyalty` tables, scoped by `marketId` in every `where`. The
  * account lock is a no-change update (as wallet's balance lock), held until the unit ends.
@@ -131,6 +137,13 @@ export class PrismaPointsRepository implements PointsRepository {
     return row === undefined ? null : accountOf(row);
   }
 
+  async findAccount(market: MarketContext, accountId: Id<'Account'>) {
+    const row = await this.prisma.tx(market).loyaltyAccount.findFirst({
+      where: { marketId: market.marketId, accountId },
+    });
+    return row && accountOf(row);
+  }
+
   async saveMovement(
     market: MarketContext,
     account: PointsAccount,
@@ -151,9 +164,9 @@ export class PrismaPointsRepository implements PointsRepository {
           availableDelta: entry.availableDelta,
           pendingAfter: entry.pendingAfter,
           availableAfter: entry.availableAfter,
-          sourceKind: entry.purchase === null ? 'ACCOUNT' : 'SELLER_ORDER',
-          sourceId: entry.purchase?.sellerOrderId ?? entry.accountId,
+          ...sourceColumns(entry),
           sourceStep: entry.sourceStep,
+          redemptionId: entry.redemptionId,
           ...(entry.purchase === null
             ? {}
             : {

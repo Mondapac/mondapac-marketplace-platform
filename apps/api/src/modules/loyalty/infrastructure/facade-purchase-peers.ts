@@ -23,7 +23,7 @@ async function answerOf<T>(
 /** {@link PurchasePeers} on the facades of the modules that know. */
 export class FacadePurchasePeers implements PurchasePeers {
   constructor(
-    private readonly ordering: OrderingPurchasesFacade,
+    private readonly ordering: Omit<OrderingPurchasesFacade, 'moneyOnItsWayBack'>,
     private readonly payouts: Pick<
       CommissionPayoutsFacade,
       'sellerOrderRelease' | 'sellerOrdersLostToDisputes'

@@ -52,6 +52,16 @@ export interface SourceRecord {
   readonly reason: string | null;
   readonly createdAt: Temporal.Instant;
   readonly createdBy: Id<'Account'> | null;
+  /** Of a way in of the kind `points`, and only of that one. */
+  readonly points?: PointsGrant;
+}
+
+/** What months of a plan that were taken with points keep (marketing PR 6.3). */
+export interface PointsGrant {
+  /** The redemption in loyalty; one redemption gives one way in. */
+  readonly redemptionId: Id<'LoyaltyRedemption'>;
+  /** Takes the place of the plan's own number of free deliveries a month (R18); null: the plan's. */
+  readonly freeDeliveriesPerMonth: number | null;
 }
 
 export interface PlanChangeRecord {
@@ -97,6 +107,11 @@ export interface MembersRepository {
     market: MarketContext,
     ids: readonly Id<'MembershipSource'>[],
   ): Promise<readonly SourceRecord[]>;
+  /** The way in a redemption of points made, an ended one too; null when it made none. */
+  sourceOfRedemption(
+    market: MarketContext,
+    redemptionId: Id<'LoyaltyRedemption'>,
+  ): Promise<SourceRecord | null>;
   /** The newest plan changes of the member in every program. */
   changesOf(
     market: MarketContext,

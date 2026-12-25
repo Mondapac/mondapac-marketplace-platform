@@ -61,6 +61,14 @@ const sourceOf = (row: Prisma.MembershipsMemberSourceGetPayload<object>): Source
   reason: row.reason,
   createdAt: toInstant(row.createdAt),
   createdBy: row.createdByAccountId as Id<'Account'> | null,
+  ...(row.redemptionId === null
+    ? {}
+    : {
+        points: {
+          redemptionId: row.redemptionId as Id<'LoyaltyRedemption'>,
+          freeDeliveriesPerMonth: row.freeDeliveries,
+        },
+      }),
 });
 
 /** {@link MembersRepository} on the `memberships` schema, scoped by `marketId` in every `where`. */
@@ -114,6 +122,13 @@ export class PrismaMembersRepository implements MembersRepository {
       where: { marketId: market.marketId, id: { in: [...ids] } },
     });
     return rows.map(sourceOf);
+  }
+
+  async sourceOfRedemption(market: MarketContext, redemptionId: Id<'LoyaltyRedemption'>) {
+    const row = await this.prisma.tx(market).membershipsMemberSource.findFirst({
+      where: { marketId: market.marketId, redemptionId },
+    });
+    return row === null ? null : sourceOf(row);
   }
 
   async changesOf(market: MarketContext, memberId: MemberId, limit: number) {
@@ -186,6 +201,8 @@ export class PrismaMembersRepository implements MembersRepository {
         reason: record.reason,
         createdAt: toDate(record.createdAt),
         createdByAccountId: record.createdBy,
+        redemptionId: record.points?.redemptionId ?? null,
+        freeDeliveries: record.points?.freeDeliveriesPerMonth ?? null,
       },
     });
   }
