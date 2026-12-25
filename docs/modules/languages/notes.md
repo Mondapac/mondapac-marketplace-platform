@@ -5,8 +5,9 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 
 ## What the code does
 
-- The supported-language registry is code: `SUPPORTED_LANGUAGES` (`en`, `fa`, `ar`: font, direction,
-  plural forms, Stripe locale support). A new language is a code change, never a panel action.
+- The supported-language registry is code: `SUPPORTED_LANGUAGES` (`en` and the twelve languages of
+  ADR-0068: names, `lang` value, direction, font, plural forms, Stripe locale support, claim words
+  covered). A new language is a code change, never a panel action.
 - `languages.market_languages` holds each Market's added languages: one row per Market and language,
   state `draft`, `published` or `turned-off`, a version and `first_published_at`. The Market's
   default language (`defaultLocale` of its configuration) is never a row: it is always published.
@@ -46,8 +47,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `writable`, for an admin page that keeps a text per language (the brand page). An unreadable store
   or a caller who is not an admin answers null, never a shorter list; the asking module checks its
   own key first.
-- The storefront keeps one table of language names and directions (`apps/web/src/i18n/supported-languages.ts`)
-  that mirrors the registry until phase 8 reads it from the API (FE-20261206-language-site-registry-from-api).
+- The site and the panels read the registry from `@mondapac/ui/languages`, a generated file (see
+  "Twelve languages, one list" below).
   Mail layout direction and the assistant quick-prompt boot check still read config
   (FE-20261206-language-mail-quick-prompts-config).
 - The Viewer role now holds 40 keys, the cap of a seeded role (FE-20261206-role-seed-viewer-key-cap).
@@ -317,3 +318,22 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   storefront through `syncPageTexts`. `reviewedPageKeys(context, keys)` (at most 3,000 keys,
   `MAX_PAGE_KEYS_READ`) says which of them are Reviewed, for each Published language but the default
   one, in one query and without any text; a fault answers `null`.
+
+## Twelve languages, one list (translation plan 0.1, ADR-0068)
+
+- To add or change a language: edit `domain/supported-languages.ts`, run
+  `node scripts/generate-language-registry.mjs`, and commit both files. `pnpm boundaries` fails while
+  they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
+- `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
+  It becomes `true` per language together with its claim words, after a native reader's check.
+- `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
+  (Chinese, Japanese, Korean). The files arrive with the panel and site work.
+- `fil` has three letters. `apps/api/test/language-codes.spec.ts` reads every language and locale
+  pattern of the API, the apps and the migrations, and fails when one refuses a registry code.
+- Lists that hold one entry per language have room for all of them: plan names (`MAX_LANGUAGES`) and
+  slider pictures (`SLIDER_LIMITS.languages`) went from 10 to 20.
+- **Deploy notes.** The list of codes is closed in audit rows and events. Deploy the API and the
+  worker together, and add none of the new languages before every node runs this version: an old
+  worker refuses an event with a new code. The panels and the site may follow in any order. Before a
+  rollback, check that no new language was added
+  (`SELECT DISTINCT language FROM languages.market_languages`).

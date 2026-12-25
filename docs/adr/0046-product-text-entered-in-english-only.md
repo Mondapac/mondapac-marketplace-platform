@@ -7,6 +7,8 @@ once, never per language; no language picker on the product forms). Recorded at 
 the Add/Edit product pages (handoff `panels-designs-to-build.md`, page 5).
 **Amends:** CAT-11 (docs/features/02-catalog-inventory.md) and INTL-10
 (docs/features/09-internationalization.md) for product free text only.
+**Amended by:** ADR-0068 decision 9 — AI may draft the other languages of category, attribute, value
+and tag names (decision 3); a person approves each one. Certification type names stay with people.
 **Relates to:** ADR-0002 (Market dimension, `supported_locales`), ADR-0019 (AI as a cross-cutting
 capability; translation is AIS-12).
 
