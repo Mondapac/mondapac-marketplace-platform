@@ -37,14 +37,11 @@ export type NextStep =
 export function nextStepOf({
   coupons,
   wallet,
-  creditSpends,
   now,
   timeZone,
 }: {
   readonly coupons: readonly MyCoupon[];
   readonly wallet: WalletView | null;
-  /** Checkout takes store credit. */
-  readonly creditSpends: boolean;
   readonly now: number;
   readonly timeZone: string;
 }): NextStep | null {
@@ -55,7 +52,8 @@ export function nextStepOf({
       steps.push({ step: { kind: 'coupon', coupon, days }, end: Date.parse(coupon.endsAt!) });
     }
   }
-  if (creditSpends && wallet?.status === 'active') {
+  // Only credit that checkout takes in this Market.
+  if (wallet?.status === 'active' && wallet.spendsAtCheckout) {
     for (const credit of wallet.expiringSoon) {
       const days = daysLeft(credit.expiresAt, now, timeZone);
       if (days !== null) {

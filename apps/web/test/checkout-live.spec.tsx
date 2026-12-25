@@ -475,6 +475,222 @@ describe('live checkout', () => {
     },
   });
 
+  describe('store credit', () => {
+    const CONFIRM = 'POST identity/customer/credit-confirmation';
+    const withCredit = (over: Record<string, unknown> = {}) => {
+      const answer = summaryOf('3490', '0');
+      return {
+        status: 200,
+        body: {
+          ...answer.body,
+          credit: {
+            available: aud('1000'),
+            usable: aud('1000'),
+            cardAmount: aud('2490'),
+            held: aud('0'),
+            confirmation: 'not-needed',
+            lockedUntil: null,
+            ...over,
+          },
+        },
+      };
+    };
+    const whole = { available: aud('9000'), usable: aud('3490'), cardAmount: aud('0') };
+    const authorised = {
+      status: 200,
+      body: { orderId: ORDER, status: 'authorised', clientSecret: null },
+    };
+    const creditSwitch = () =>
+      screen.findByRole('switch', { name: 'Use store credit for this order' });
+    const creditPay = () => screen.getAllByRole('button', { name: 'Pay with store credit' });
+    const typeCode = (code: string) =>
+      fireEvent.paste(screen.getByLabelText('Digit 1 of 6'), {
+        clipboardData: { getData: () => code },
+      });
+
+    it('shows nothing about store credit while the server names none', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = summaryOf('3490', '0');
+      renderCard();
+      await readyToPay();
+      expect(screen.queryByRole('switch', { name: 'Use store credit for this order' })).toBeNull();
+      expect(document.body.textContent).not.toMatch(/store credit/i);
+    });
+
+    it('pays a part with credit when the buyer switches it on, and the rest by card', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit();
+      answers['POST orders/pay'] = authorised;
+      renderCard();
+      await readyToPay();
+      expect(payButtons()[0]!.textContent).toContain('A$34.90');
+      const toggle = await creditSwitch();
+      expect((toggle as HTMLInputElement).checked).toBe(false);
+      fireEvent.click(toggle);
+      expect(payButtons().every((b) => b.textContent!.includes('A$24.90'))).toBe(true);
+      expect(screen.getByText('A$10.00 from your credit and A$24.90 by card.')).toBeTruthy();
+      expect(screen.getAllByText('By card').length).toBeGreaterThan(0);
+      fireEvent.click(payButtons()[0]!);
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+      expect(posted('orders/pay')[0]!.body).toMatchObject({
+        confirmationToken: 'ctoken_live1',
+        expectedTotal: aud('3490'),
+        useCredit: true,
+        expectedCredit: aud('1000'),
+      });
+    });
+
+    it('sends no credit while the switch is off', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit();
+      answers['POST orders/pay'] = authorised;
+      renderCard();
+      await readyToPay();
+      await creditSwitch();
+      fireEvent.click(payButtons()[0]!);
+      await waitFor(() => expect(posted('orders/pay')).toHaveLength(1));
+      expect(posted('orders/pay')[0]!.body).not.toHaveProperty('useCredit');
+      expect(posted('orders/pay')[0]!.body).not.toHaveProperty('expectedCredit');
+    });
+
+    it('asks for no card when the credit pays the whole order', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit(whole);
+      answers['POST orders/pay'] = authorised;
+      renderCard();
+      await readyToPay();
+      fireEvent.click(await creditSwitch());
+      expect(screen.queryByLabelText('Name on card')).toBeNull();
+      fireEvent.click(creditPay()[0]!);
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+      const body = posted('orders/pay')[0]!.body;
+      expect(body).not.toHaveProperty('confirmationToken');
+      expect(body).toMatchObject({ useCredit: true, expectedCredit: aud('3490') });
+    });
+
+    it('confirms with the emailed code first, then pays the same amounts', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit({ ...whole, confirmation: 'needed' });
+      answers['POST orders/pay'] = authorised;
+      answers[CONFIRM] = {
+        status: 202,
+        body: { code: 'credit-confirmation.sent', expiresInSeconds: 600, resendAfterSeconds: 60 },
+      };
+      answers[`${CONFIRM}/verify`] = {
+        status: 400,
+        body: { code: 'code.invalid', details: { attemptsLeft: 4 } },
+      };
+      renderCard();
+      await readyToPay();
+      fireEvent.click(await creditSwitch());
+      fireEvent.click(creditPay()[0]!);
+      await screen.findByText(/we sent a 6-digit code to jo@example.com/);
+      // Pay again while the code is asked for sends neither a mail nor an order.
+      fireEvent.click(creditPay()[0]!);
+      expect(posted('identity/customer/credit-confirmation')).toHaveLength(1);
+      expect(posted('orders/pay')).toHaveLength(0);
+      expect(document.activeElement).toBe(screen.getByLabelText('Digit 1 of 6'));
+
+      typeCode('111111');
+      // The last digit pays nothing by itself.
+      expect(posted('identity/customer/credit-confirmation/verify')).toHaveLength(0);
+      const confirm = screen.getByRole('button', { name: 'Confirm and pay with store credit' });
+      fireEvent.click(confirm);
+      await screen.findByText('That code is not right. You have 4 tries left.');
+      expect(posted('orders/pay')).toHaveLength(0);
+
+      answers[`${CONFIRM}/verify`] = { status: 200, body: { code: 'credit-confirmed' } };
+      typeCode('222222');
+      fireEvent.click(confirm);
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+      expect(posted('orders/pay')).toHaveLength(1);
+      expect(posted('orders/pay')[0]!.body).toMatchObject({ expectedCredit: aud('3490') });
+    });
+
+    it('opens the code step when Pay itself asks for it', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit(whole);
+      answers['POST orders/pay'] = {
+        status: 409,
+        body: { code: 'ordering.credit-confirmation-required' },
+      };
+      answers[CONFIRM] = {
+        status: 202,
+        body: { code: 'credit-confirmation.sent', expiresInSeconds: 600, resendAfterSeconds: 60 },
+      };
+      renderCard();
+      await readyToPay();
+      fireEvent.click(await creditSwitch());
+      fireEvent.click(creditPay()[0]!);
+      expect(await screen.findByText('Confirm it is you')).toBeTruthy();
+      await screen.findByLabelText('Digit 1 of 6');
+      // Paying by card instead closes the step and gives the card back.
+      fireEvent.click(screen.getByRole('button', { name: 'Pay by card instead' }));
+      expect(screen.queryByText('Confirm it is you')).toBeNull();
+      expect(payButtons()[0]!.textContent).toContain('A$34.90');
+    });
+
+    it('turns the credit off and says until when it is locked', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit({ confirmation: 'needed' });
+      answers[CONFIRM] = {
+        status: 409,
+        body: { code: 'credit.locked', details: { until: '2099-01-03T01:00:00Z' } },
+      };
+      renderCard();
+      await readyToPay();
+      fireEvent.click(await creditSwitch());
+      answers['POST orders/summary'] = withCredit({ lockedUntil: '2099-01-03T01:00:00Z' });
+      fireEvent.click(payButtons()[0]!);
+      expect(await screen.findByText(/^Store credit is locked until .*January/)).toBeTruthy();
+      await waitFor(() =>
+        expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
+      );
+      const toggle = await creditSwitch();
+      expect((toggle as HTMLInputElement).disabled).toBe(true);
+      expect((toggle as HTMLInputElement).checked).toBe(false);
+      expect(payButtons()[0]!.textContent).toContain('A$34.90');
+      expect(posted('orders/pay')).toHaveLength(0);
+    });
+
+    it('asks for the amounts again when the credit changed', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit();
+      answers['POST orders/pay'] = {
+        status: 409,
+        body: {
+          code: 'ordering.credit-changed',
+          details: { credit: { available: aud('400'), usable: aud('400'), held: aud('600') } },
+        },
+      };
+      renderCard();
+      await readyToPay();
+      fireEvent.click(await creditSwitch());
+      answers['POST orders/summary'] = withCredit({
+        available: aud('400'),
+        usable: aud('400'),
+        cardAmount: aud('3090'),
+        held: aud('600'),
+      });
+      fireEvent.click(payButtons()[0]!);
+      expect(await screen.findByText('Your store credit changed.')).toBeTruthy();
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$30.90'));
+      expect(screen.getByText(/A\$6\.00 more is set aside/)).toBeTruthy();
+    });
+
+    it('never speaks of the card when a wholly credit payment is still being confirmed', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit(whole);
+      answers['POST orders/pay'] = { status: 504, body: {} };
+      renderCard();
+      await readyToPay();
+      fireEvent.click(await creditSwitch());
+      fireEvent.click(creditPay()[0]!);
+      expect(await screen.findByText(/your store credit may already be used/)).toBeTruthy();
+      expect(creditPay().every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    });
+  });
+
   it("shows the server's discount and pays the server's total (BUG-054)", async () => {
     stubStripe({});
     answers['POST orders/summary'] = summaryOf('3240', '250');

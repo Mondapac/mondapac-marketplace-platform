@@ -84,6 +84,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/customer/email-code',
     'identity/customer/email-code/verify',
     'identity/customer/email-code/sign-up',
+    // The signed-in buyer confirms with an emailed code before store credit is spent: ask, check.
+    // The session cookie and its CSRF token only, never the code cookie above.
+    'identity/customer/credit-confirmation',
+    'identity/customer/credit-confirmation/verify',
     // Forgot password: the mailed link (one answer for every address), then the new password with
     // the link's token. Neither reads a session.
     'identity/customer/password-reset-email',

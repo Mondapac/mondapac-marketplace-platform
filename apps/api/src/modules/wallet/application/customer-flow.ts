@@ -30,6 +30,8 @@ export interface MyWalletView {
     readonly expiresAt: Temporal.Instant;
     readonly amount: bigint;
   }[];
+  /** Whether checkout takes store credit in this Market. */
+  readonly spendsAtCheckout: boolean;
 }
 
 export interface HistoryEntryView {
@@ -82,6 +84,7 @@ export async function viewMyWallet(
           held: 0n,
           marketStatus: status,
           expiringSoon: [],
+          spendsAtCheckout: policy.spendsAtCheckout,
         });
       }
       const balance = await deps.wallet.readBalance(context.market, wallet.id);
@@ -99,6 +102,7 @@ export async function viewMyWallet(
         held: balance.heldMinor,
         marketStatus: status,
         expiringSoon: lots.map((lot) => ({ expiresAt: lot.expiresAt!, amount: lot.remaining })),
+        spendsAtCheckout: policy.spendsAtCheckout,
       });
     },
     { readOnly: true },

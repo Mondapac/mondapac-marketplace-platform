@@ -12,7 +12,7 @@ import { ClubBadge, ClubBar } from '../club/club-card.tsx';
 import { useClubWords } from '../club/use-club-words.ts';
 import { useOrdered } from '../club/you-club.tsx';
 import { useTranslations } from 'next-intl';
-import { CREDIT_SPENDS_AT_CHECKOUT, type WalletState } from '../wallet-api.ts';
+import type { WalletState } from '../wallet-api.ts';
 import { Medal } from './medal.tsx';
 import type { MyCoupon } from './rewards-api.ts';
 import { useRewardWords } from './use-reward-words.ts';
@@ -95,7 +95,7 @@ function CreditStat({
     );
   }
   if (wallet.kind !== 'ok') return null;
-  const { available, status, expiringSoon } = wallet.wallet;
+  const { available, status, expiringSoon, spendsAtCheckout } = wallet.wallet;
   const first = expiringSoon.find(({ expiresAt }) => Date.parse(expiresAt) > now);
   const day = first === undefined ? null : dayOf(first.expiresAt);
   return (
@@ -117,7 +117,7 @@ function CreditStat({
           ) : null}
           {status !== 'active' ? (
             <small>{t('credit-paused')}</small>
-          ) : CREDIT_SPENDS_AT_CHECKOUT ? null : (
+          ) : spendsAtCheckout ? null : (
             <small>{t('credit-not-yet')}</small>
           )}
         </>

@@ -128,6 +128,7 @@ describe('the dates of the summary', () => {
         code: null,
         codesOn: false,
         coupons: [],
+        credit: null,
         tax: BASE.total,
       }).packDates,
     ).toEqual(packDates);

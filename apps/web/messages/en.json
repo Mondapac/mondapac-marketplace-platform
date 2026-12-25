@@ -1724,7 +1724,9 @@
       "footer": "Based on the seller's information. Always check the label before eating.",
       "unknown": "We can't check your cart against your food preferences right now. Check the labels before eating.",
       "line-unknown": "Can't check this against your food preferences. Check the label."
-    }
+    },
+    "summary-credit": "Store credit",
+    "summary-card": "By card"
   },
   "checkout": {
     "title": "Checkout",
@@ -1944,7 +1946,36 @@
     "methods-closed-others": "This store can't take your order right now. Try again later, or remove its items to order from your other stores.",
     "schedule-none": "No delivery windows are left. Choose another method.",
     "pay-block-choose": "Choose a delivery method for each seller to pay.",
-    "pay-block-choose-above": "Choose a delivery method for each seller above to pay."
+    "pay-block-choose-above": "Choose a delivery method for each seller above to pay.",
+    "confirming-body-credit": "{has, select, yes {Order {reference}} other {Your order}} · {total}. We are taking your store credit and waiting for the final confirmation, which usually takes a few seconds. Please keep this page open.",
+    "credit": {
+      "title": "Store credit",
+      "switch": "Use store credit for this order",
+      "have": "You have {available}.",
+      "have-part": "You have {available}. This order can use {usable}.",
+      "held": "{held} more is set aside for an order you have not paid yet. If that order is not paid, it comes back to you.",
+      "locked": "Your sign-in details changed recently. For your safety, store credit works again on {when}. You can still pay by card.",
+      "pays-all": "Your credit pays the whole order ({used}). No card is needed.",
+      "pays-part": "{used} from your credit and {card} by card.",
+      "confirmed": "You are confirmed. Press Pay to place your order.",
+      "full-charge": "Your store credit is taken when you pay. If a seller cannot fill their part, the money for that part goes back to your store credit.",
+      "part-charge": "The full amount is taken when you pay. If a seller cannot fill their part, that part goes back the way you paid: to your card, your store credit, or both.",
+      "pay": "Pay with store credit",
+      "confirm-title": "Confirm it is you",
+      "confirm-body": "To keep your store credit safe, we sent a 6-digit code to {email}. Enter it here to go on.",
+      "confirm": "Confirm",
+      "confirm-pay": "Confirm and pay {amount}",
+      "confirm-pay-credit": "Confirm and pay with store credit",
+      "card-instead": "Pay by card instead",
+      "code-locked": "Too many wrong codes today. Try again in about {hours, plural, one {1 hour} other {# hours}}, or pay by card.",
+      "email-unverified": "Your email address is not confirmed yet, so store credit cannot be used. Pay by card, or confirm your email first.",
+      "unavailable": "Store credit cannot be used right now. Pay by card instead.",
+      "notice-changed": "<b>Your store credit changed.</b> This order can now use {now}. Check the amounts and press Pay again. Nothing has been charged.",
+      "notice-none": "<b>Store credit cannot be used right now.</b> Pay by card, or try again later. Nothing has been charged.",
+      "notice-locked": "<b>Store credit is locked for now.</b> Your sign-in details changed recently. You can pay by card. Nothing has been charged.",
+      "notice-locked-until": "<b>Store credit is locked until {when}.</b> Your sign-in details changed recently. You can pay by card now. Nothing has been charged.",
+      "notice-checking": "<b>We are still confirming your payment.</b> Please don't pay again: your store credit may already be used. Look at your orders in a few minutes. If the order is not there, contact support before you pay again."
+    }
   },
   "deliver": {
     "title": "Choose where to deliver",
