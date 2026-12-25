@@ -181,80 +181,84 @@ export function OccasionsPage({
           <EmptyState size="compact" icon="tag" title={to('empty')} />
         ) : (
           <>
-            <table className={CARD_TABLE.table}>
-              <caption className="sr-only">{to('list')}</caption>
-              <thead className={CARD_TABLE.head}>
-                <tr>
-                  {columns.map((label) => (
-                    <th key={label} scope="col" className="px-4 py-3 text-start font-medium">
-                      {label}
-                    </th>
-                  ))}
-                  {manager ? (
-                    <th scope="col" className="px-4 py-3">
-                      <span className="sr-only">{to('column.actions')}</span>
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody className={CARD_TABLE.body}>
-                {occasions.map((one) => {
-                  const shown = switching === one.key ? !one.shown : one.shown;
-                  return (
-                    <tr key={one.key} className={CARD_TABLE.row}>
-                      <th scope="row" className={`${CARD_TABLE.cell} text-start font-semibold`}>
-                        <span className="wrap-anywhere">{one.name}</span>
-                        <span className="block font-normal wrap-anywhere text-fg-muted">
-                          {one.when}
-                        </span>
+            <div className="overflow-x-auto max-lg:-mx-1 max-lg:px-1">
+              <table className={CARD_TABLE.table}>
+                <caption className="sr-only">{to('list')}</caption>
+                <thead className={CARD_TABLE.head}>
+                  <tr>
+                    {columns.map((label) => (
+                      <th key={label} scope="col" className="px-4 py-3 text-start font-medium">
+                        {label}
                       </th>
-                      <td data-label={columns[1]} className={CARD_TABLE.labelled}>
-                        <span>{dates(one)}</span>
-                      </td>
-                      <td data-label={columns[2]} className={CARD_TABLE.labelled}>
-                        <span className="tabular-nums">{one.campaigns}</span>
-                      </td>
-                      <td data-label={columns[3]} className={CARD_TABLE.labelled}>
-                        <Switch
-                          checked={shown}
-                          disabled={!manager}
-                          // Not `disabled` while one is saved: that would drop the keyboard focus.
-                          aria-disabled={switching !== null || undefined}
-                          aria-busy={switching === one.key || undefined}
-                          className={switching === null ? undefined : 'cursor-progress opacity-50'}
-                          aria-label={to('switch', { name: one.name })}
-                          onCheckedChange={(next) => void show(one, next)}
-                        />
-                      </td>
-                      {manager ? (
-                        <td className={`${CARD_TABLE.corner} text-end`}>
-                          <span className="inline-flex gap-1">
-                            <IconButton
-                              icon="pencil"
-                              data-edit
-                              label={to('edit', { name: one.name })}
-                              onClick={() => setEditing(one)}
-                            />
-                            <IconButton
-                              icon="trash"
-                              // One that campaigns have is hidden with its switch instead.
-                              disabled={one.campaigns > 0}
-                              label={to(one.campaigns > 0 ? 'remove.used' : 'remove.open', {
-                                name: one.name,
-                              })}
-                              onClick={() => {
-                                setRemoveFailed(null);
-                                setRemoving(one);
-                              }}
-                            />
+                    ))}
+                    {manager ? (
+                      <th scope="col" className="px-4 py-3">
+                        <span className="sr-only">{to('column.actions')}</span>
+                      </th>
+                    ) : null}
+                  </tr>
+                </thead>
+                <tbody className={CARD_TABLE.body}>
+                  {occasions.map((one) => {
+                    const shown = switching === one.key ? !one.shown : one.shown;
+                    return (
+                      <tr key={one.key} className={CARD_TABLE.row}>
+                        <th scope="row" className={`${CARD_TABLE.cell} text-start font-semibold`}>
+                          <span className="wrap-anywhere">{one.name}</span>
+                          <span className="block font-normal wrap-anywhere text-fg-muted">
+                            {one.when}
                           </span>
+                        </th>
+                        <td data-label={columns[1]} className={CARD_TABLE.labelled}>
+                          <span>{dates(one)}</span>
                         </td>
-                      ) : null}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td data-label={columns[2]} className={CARD_TABLE.labelled}>
+                          <span className="tabular-nums">{one.campaigns}</span>
+                        </td>
+                        <td data-label={columns[3]} className={CARD_TABLE.labelled}>
+                          <Switch
+                            checked={shown}
+                            disabled={!manager}
+                            // Not `disabled` while one is saved: that would drop the keyboard focus.
+                            aria-disabled={switching !== null || undefined}
+                            aria-busy={switching === one.key || undefined}
+                            className={
+                              switching === null ? undefined : 'cursor-progress opacity-50'
+                            }
+                            aria-label={to('switch', { name: one.name })}
+                            onCheckedChange={(next) => void show(one, next)}
+                          />
+                        </td>
+                        {manager ? (
+                          <td className={`${CARD_TABLE.corner} text-end`}>
+                            <span className="inline-flex gap-1">
+                              <IconButton
+                                icon="pencil"
+                                data-edit
+                                label={to('edit', { name: one.name })}
+                                onClick={() => setEditing(one)}
+                              />
+                              <IconButton
+                                icon="trash"
+                                // One that campaigns have is hidden with its switch instead.
+                                disabled={one.campaigns > 0}
+                                label={to(one.campaigns > 0 ? 'remove.used' : 'remove.open', {
+                                  name: one.name,
+                                })}
+                                onClick={() => {
+                                  setRemoveFailed(null);
+                                  setRemoving(one);
+                                }}
+                              />
+                            </span>
+                          </td>
+                        ) : null}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <p className="text-sm text-fg-muted">{to(manager ? 'used-help' : 'read-only')}</p>
           </>
         )}
