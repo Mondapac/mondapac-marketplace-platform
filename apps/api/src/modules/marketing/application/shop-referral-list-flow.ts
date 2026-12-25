@@ -1,6 +1,7 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
+  LIST_EXPORT_MAX_ROWS,
   buildExportFile,
   checkExportSize,
   parseExportColumns,
@@ -28,7 +29,6 @@ import {
 } from '../domain/seller-referral';
 import type { MarketingFailure } from './failures';
 import {
-  EXPORT_BATCH,
   absent,
   amountText,
   closedQuery,
@@ -127,37 +127,37 @@ export function readShopReferralSelector(query: Query, fields: FieldIssue[]): Sh
   };
 }
 
-/** What the search box means. A store name is asked of sellers, before the unit. */
-async function searchOf(
-  deps: SellerReferralDependencies,
-  context: CallContext,
-  q: string | null,
-): Promise<Result<ShopReferralCriteria['search'], MarketingFailure>> {
-  if (q === null) return ok(null);
-  const id = parseId<'Seller'>(q.toLowerCase());
-  if (id.ok) return ok({ id: id.value, shops: [id.value] });
-  const { length } = Array.from(q);
-  // No store name can be found by this, so nothing matches.
-  if (length < NAME_MIN || length > NAME_MAX) return ok({ id: null, shops: [] });
-  const shops = await deps.shops.named(context, q);
-  return shops === 'unavailable' ? err({ code: 'marketing.unavailable' }) : ok({ id: null, shops });
+interface Found {
+  readonly criteria: ShopReferralCriteria;
+  /** More shops have this name than were searched, so referrals can be missing. */
+  readonly searchCapped: boolean;
 }
 
+/** What the tab, search and filters mean. A store name is asked of sellers, before the unit. */
 async function criteriaOf(
   deps: SellerReferralDependencies,
   context: CallContext,
-  selector: ShopReferralSelector,
-): Promise<Result<ShopReferralCriteria, MarketingFailure>> {
-  const search = await searchOf(deps, context, selector.q);
-  if (!search.ok) return search;
-  return ok({
-    status: selector.view === 'all' ? null : VIEW_STATUS[selector.view],
-    holdReasons: selector.reasons,
-    rejectReasons: selector.refusals,
-    shop: selector.shop,
-    search: search.value,
+  { view, q, reasons, refusals, shop }: ShopReferralSelector,
+): Promise<Result<Found, MarketingFailure>> {
+  const criteria = {
+    status: view === 'all' ? null : VIEW_STATUS[view],
+    holdReasons: reasons,
+    rejectReasons: refusals,
+    shop,
     onlyIds: null,
-  });
+  };
+  const found = (search: ShopReferralCriteria['search'], searchCapped = false) =>
+    ok({ criteria: { ...criteria, search }, searchCapped });
+  if (q === null) return found(null);
+  const id = parseId<'Seller'>(q.toLowerCase());
+  if (id.ok) return found({ id: id.value, shops: [id.value] });
+  const { length } = Array.from(q);
+  // No store name can be found by this, so nothing matches.
+  if (length < NAME_MIN || length > NAME_MAX) return found({ id: null, shops: [] });
+  const named = await deps.shops.named(context, q);
+  return named === 'unavailable'
+    ? err({ code: 'marketing.unavailable' })
+    : found({ id: null, shops: named.sellerIds }, named.capped);
 }
 
 /** Who waits longest for a decision, and what ends first, come first. */
@@ -178,6 +178,7 @@ export interface ShopReferralRow extends ReferralDetails {
 }
 export interface ShopReferralPage extends ListPage<ShopReferralRow> {
   readonly view: ShopReferralView;
+  readonly searchCapped: boolean;
 }
 
 /** Each referral with its own terms, inside the unit that read it. */
@@ -230,8 +231,9 @@ export async function listShopReferralPage(
   });
   if (!paged.ok) return invalid([...fields, ...paged.error.fields]);
   if (fields.length > 0) return invalid(fields);
-  const criteria = await criteriaOf(deps, context, selector);
-  if (!criteria.ok) return criteria;
+  const found = await criteriaOf(deps, context, selector);
+  if (!found.ok) return found;
+  const { criteria, searchCapped } = found.value;
   const { sort, direction, page, pageSize, paging } = paged.value;
   const read = await deps.unitOfWork.run<
     { readonly rows: ReferralDetails[]; readonly total: number },
@@ -239,14 +241,14 @@ export async function listShopReferralPage(
   >(
     context.market,
     async () => {
-      const found = await deps.referrals.search(context.market, criteria.value, {
+      const { items, total } = await deps.referrals.search(context.market, criteria, {
         sort,
         descending: direction === 'desc',
         offset: (page - 1) * pageSize,
         // One more row than the page tells Previous and Next whether there is a next one.
         limit: paging === 'pages' ? pageSize : pageSize + 1,
       });
-      return ok({ rows: await withTerms(deps, context, found.items), total: found.total });
+      return ok({ rows: await withTerms(deps, context, items), total });
     },
     { readOnly: true },
   );
@@ -255,10 +257,14 @@ export async function listShopReferralPage(
   return ok({
     ...listPage(rows, paged.value, paging === 'pages' ? read.value.total : null),
     view: selector.view,
+    searchCapped,
   });
 }
 
-export type ShopReferralCounts = Readonly<Record<ShopReferralView, number>>;
+export interface ShopReferralCounts {
+  readonly counts: Readonly<Record<ShopReferralView, number>>;
+  readonly searchCapped: boolean;
+}
 
 /** How many referrals each tab holds under the same search and filters. */
 export async function countShopReferrals(
@@ -273,13 +279,14 @@ export async function countShopReferrals(
   if (fields.length > 0) return invalid(fields);
   const selector = readShopReferralSelector(query, fields);
   if (fields.length > 0) return invalid(fields);
-  const criteria = await criteriaOf(deps, context, selector);
-  if (!criteria.ok) return criteria;
+  const found = await criteriaOf(deps, context, selector);
+  if (!found.ok) return found;
+  const { criteria, searchCapped } = found.value;
   return deps.unitOfWork.run<ShopReferralCounts, MarketingFailure>(
     context.market,
     async () => {
-      const counted = await deps.referrals.countByStatus(context.market, criteria.value);
-      return ok({
+      const counted = await deps.referrals.countByStatus(context.market, criteria);
+      const counts = {
         all: Object.values(counted).reduce((sum, count) => sum + count, 0),
         waiting: counted.JOINED,
         running: counted.RUNNING,
@@ -287,7 +294,8 @@ export async function countShopReferrals(
         reached: counted.REACHED,
         expired: counted.EXPIRED,
         rejected: counted.REJECTED,
-      });
+      };
+      return ok({ counts, searchCapped });
     },
     { readOnly: true },
   );
@@ -415,37 +423,29 @@ export async function exportShopReferrals(
     if (!listed.ok) return listed;
     chosen = listed.value;
   }
-  const criteria = await criteriaOf(
+  const found = await criteriaOf(
     deps,
     context,
     chosen === null ? selector : readShopReferralSelector({}, []),
   );
-  if (!criteria.ok) return criteria;
+  if (!found.ok) return found;
+  // A file that misses rows would look complete.
+  if (found.value.searchCapped) return invalid([{ path: 'q', code: 'too-many' }]);
+  const criteria = { ...found.value.criteria, onlyIds: chosen };
   const read = await deps.unitOfWork.run<readonly ReferralDetails[], MarketingFailure>(
     context.market,
     async () => {
-      const rows: SellerReferral[] = [];
-      for (let offset = 0; ; offset += EXPORT_BATCH) {
-        const page = await deps.referrals.search(
-          context.market,
-          { ...criteria.value, onlyIds: chosen },
-          {
-            sort: paged.value.sort,
-            descending: paged.value.direction === 'desc',
-            offset,
-            limit: EXPORT_BATCH,
-          },
-        );
-        if (offset === 0) {
-          const size = checkExportSize(page.total, page.total);
-          if (!size.ok) return size;
-          if (chosen !== null && page.total !== chosen.length) {
-            return err({ code: 'marketing.not-found' });
-          }
-        }
-        rows.push(...page.items);
-        if (page.items.length < EXPORT_BATCH) return ok(await withTerms(deps, context, rows));
-      }
+      // One read of all rows: a referral that moves in the sort meanwhile is not written twice.
+      const { items, total } = await deps.referrals.search(context.market, criteria, {
+        sort: paged.value.sort,
+        descending: paged.value.direction === 'desc',
+        offset: 0,
+        limit: LIST_EXPORT_MAX_ROWS,
+      });
+      const size = checkExportSize(total, total);
+      if (!size.ok) return size;
+      if (chosen !== null && total !== chosen.length) return err({ code: 'marketing.not-found' });
+      return ok(await withTerms(deps, context, items));
     },
     { readOnly: true },
   );

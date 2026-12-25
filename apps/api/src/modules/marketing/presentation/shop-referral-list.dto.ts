@@ -33,10 +33,13 @@ export class ShopReferralPageBody {
   @ApiProperty() pageSize!: number;
   @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
   @ApiProperty() hasNext!: boolean;
+  @ApiProperty({ description: 'More than 200 shops have this name: ask for a longer one.' })
+  searchCapped!: boolean;
 }
 export class ShopReferralCountsBody {
   @ApiProperty({ type: Object, description: 'The count of each tab.' })
-  counts!: ShopReferralCounts;
+  counts!: ShopReferralCounts['counts'];
+  @ApiProperty() searchCapped!: boolean;
 }
 
 export class ShopReferralCostLineBody {
@@ -58,7 +61,8 @@ export class ShopReferralCostBody {
     nullable: true,
     type: String,
     description:
-      "What the goal's sales leave: the normal commission less card fees. Can be below zero; null " +
+      "What the goal's sales leave: the normal commission less card fees, as if every sale were " +
+      'taxed (tax-free goods leave more). Can be below zero; null ' +
       'when the Market does not say what an order leaves.',
   })
   leftMinor!: string | null;
@@ -85,6 +89,7 @@ export const shopReferralPageBody = (page: ShopReferralPage): ShopReferralPageBo
   pageSize: page.pageSize,
   paging: page.paging,
   hasNext: page.hasNext,
+  searchCapped: page.searchCapped,
 });
 export const shopReferralCostBody = (cost: ReferralTermsCost): ShopReferralCostBody => ({
   currency: cost.currency,

@@ -13,6 +13,7 @@ const MARGIN: OrderMargin = {
   exampleOrderMinor: 8_000n,
   paymentFeeBps: 165,
   paymentFeeFixedMinor: 30n,
+  includedTaxBps: 0,
 };
 const cost = (over: Partial<Terms> = {}, margin: OrderMargin | null = MARGIN, bps = 1500) =>
   shopReferralCost({ ...TERMS, ...over }, bps, margin);
@@ -28,6 +29,14 @@ describe('the cost check of the shop referral terms', () => {
       totalMinor: 12_500n,
       leftMinor: 12_960n,
       findings: [],
+    });
+  });
+
+  it('takes the tax out of the prices first, but not out of what the card fee is on', () => {
+    // 1,000.00 with 10% tax in it is 909.09 of sales; 15% of that is 136.36.
+    expect(cost({}, { ...MARGIN, includedTaxBps: 1000 })).toMatchObject({
+      leftMinor: 13_636n - 2_040n,
+      findings: ['MORE_THAN_LEFT'],
     });
   });
 

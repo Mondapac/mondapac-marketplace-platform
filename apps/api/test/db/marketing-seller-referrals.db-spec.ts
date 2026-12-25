@@ -114,6 +114,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
   /** What sellers calls each shop, and whether it can be asked now. */
   const names = new Map<string, string>();
   let namesDown: boolean;
+  let namesCapped: boolean;
   let enabled: boolean;
   /** The Market's tax answer, and what commission-payouts holds of each referral. */
   let rewardsAllowed: boolean;
@@ -150,9 +151,12 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
           Promise.resolve(
             namesDown
               ? 'unavailable'
-              : [...names].flatMap(([id, name]) =>
-                  name.toLowerCase().includes(term.toLowerCase()) ? [id as Id<'Seller'>] : [],
-                ),
+              : {
+                  sellerIds: [...names].flatMap(([id, name]) =>
+                    name.toLowerCase().includes(term.toLowerCase()) ? [id as Id<'Seller'>] : [],
+                  ),
+                  capped: namesCapped,
+                },
           ),
         storeOf: (_context, sellerId) =>
           Promise.resolve(facts(sellerId).selling ? { slug: 'al-noor', name: 'Al Noor' } : null),
@@ -232,6 +236,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     salesDown = false;
     names.clear();
     namesDown = false;
+    namesCapped = false;
     enabled = true;
     rewardsAllowed = false;
     rewardsDown = false;
@@ -1205,7 +1210,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         referral: { status: 'HELD', holdReasons: ['OWNER_MAYBE_SAME'] },
       });
       expect(all.items[0]!.shopName).toBeNull();
-      const none = {
+      const counts = {
         all: 3,
         waiting: 1,
         running: 0,
@@ -1215,7 +1220,10 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         rejected: 1,
       };
       const count = new CountShopReferrals(gate, deps);
-      expect(valueOf(await count.execute(admin, { query: { shop: referrer } }))).toEqual(none);
+      expect(valueOf(await count.execute(admin, { query: { shop: referrer } }))).toEqual({
+        counts,
+        searchCapped: false,
+      });
 
       const only = async (query: object) => (await list({ shop: referrer, ...query })).ids;
       expect(await only({ view: 'waiting' })).toEqual([waiting]);
@@ -1243,6 +1251,12 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         await new ListShopReferrals(gate, deps).execute(admin, { query: { q: 'zayt' } }),
       ).toEqual(refusal('marketing.unavailable'));
       namesDown = false;
+      // A name of too many shops says so, and a file that would miss rows is not made.
+      namesCapped = true;
+      expect(await list({ q: 'zayt' })).toMatchObject({ ids: [held], searchCapped: true });
+      expect(await file({ format: 'csv', q: 'zayt' })).toMatchObject({
+        fields: [{ path: 'q', code: 'too-many' }],
+      });
 
       // While the switch is off, too.
       enabled = false;

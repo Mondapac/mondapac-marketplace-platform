@@ -132,9 +132,7 @@ export class AdminShopReferralListController {
   ): Promise<ShopReferralCountsBody> {
     noStore(response);
     const result = await this.count.execute(context, { query: request.query });
-    return {
-      counts: settle(this.#logger, 'marketing.shop-referral-counts-route', context, result),
-    };
+    return settle(this.#logger, 'marketing.shop-referral-counts-route', context, result);
   }
 
   @Get('export')
@@ -144,7 +142,7 @@ export class AdminShopReferralListController {
       'Needs marketing.seller-referral.view. The id and the new shop are always there; `columns` adds ' +
       `${SHOP_REFERRAL_EXPORT_COLUMNS.join(', ')} (comma-separated). The rows are \`ids\` (at most 200; ` +
       'one that is not a referral of the Market refuses the whole file as not found) or the tab, ' +
-      'filters and sort of the list, at most 10,000. A CSV cell that starts like a formula is ' +
+      'filters and sort of the list, at most 10,000. A name of more than 200 shops is refused. A CSV cell that starts like a formula is ' +
       'guarded.',
   })
   @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })

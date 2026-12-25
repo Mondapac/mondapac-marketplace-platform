@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-buyer-referral-cost-tax",
+  "area": "admin",
+  "title": "Buyer referral cost check: commission without GST",
+  "desc": "The cost check of the buyer referral reward (referralCost in promotions/domain/referral-terms.ts) takes the commission on the whole price of the example order. The ledger takes it on the price without GST, so for taxed goods the check shows a little more left than there is. The check of the shop referral (marketing/domain/referral-cost.ts) already takes the tax out.",
+  "src": "Security review of marketing PR 3.7, docs/modules/marketing/notes.md",
+  "date": "2026-12-25",
+  "trig": "Before the buyer referral program goes from test mode to real rewards",
+  "prio": "متوسط",
+  "status": "موکول"
+}

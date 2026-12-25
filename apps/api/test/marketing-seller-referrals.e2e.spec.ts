@@ -295,7 +295,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
   });
 
   it('answers the list with the names of the shops, the counts and the file', async () => {
-    const page = { page: 1, pageSize: 25, paging: 'pages', hasNext: false };
+    const page = { page: 1, pageSize: 25, paging: 'pages', hasNext: false, searchCapped: false };
     const names = { shopName: 'Zaytoun', referringShopName: null };
     next = ok({ ...page, view: 'review', total: 1, items: [{ ...HELD, ...names }] });
     const listed = await call('get', `${LIST}?view=review&sort=reached`);
@@ -303,10 +303,10 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
       200,
       { ...page, view: 'review', total: 1, items: [{ ...HELD_BODY, ...names }] },
     ]);
-    const counts = { all: 1, review: 1 };
+    const counts = { counts: { all: 1, review: 1 }, searchCapped: true };
     next = ok(counts);
     const counted = await call('get', `${LIST}/counts?shop=${SHOP}`);
-    expect([counted.status, counted.body]).toEqual([200, { counts }]);
+    expect([counted.status, counted.body]).toEqual([200, counts]);
     next = ok({
       filename: 'shop-referrals-2026-12-25.csv',
       contentType: 'text/csv; charset=utf-8',

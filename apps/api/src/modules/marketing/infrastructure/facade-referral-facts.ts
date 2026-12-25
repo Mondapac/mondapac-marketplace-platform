@@ -24,7 +24,7 @@ export class FacadeReferralShops implements ReferralShops {
 
   async named(context: CallContext, term: string) {
     const read = await this.sellers.searchStoreNames(context, term);
-    return read.ok ? read.value.sellerIds : ('unavailable' as const);
+    return read.ok ? read.value : ('unavailable' as const);
   }
 
   async storeOf(context: CallContext, sellerId: Id<'Seller'>) {

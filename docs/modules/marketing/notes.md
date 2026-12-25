@@ -280,12 +280,13 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   and the hourly check does when that did not come through. A closed one never gets a reward again,
   also when the grant and the close meet. Taking a given reward away needs a fresh two-step code.
 - **The admin's list** (PR 3.7) is a super list with a tab per state and a search by the public store
-  name of either shop (asked of sellers, at most 200 shops), or by an id. A shop that is not approved
+  name of either shop (asked of sellers, at most 200 shops; `searchCapped` says there are more, and no file is made then), or by an id. A shop that is not approved
   yet has no public name: it is found by its id or its inviting shop. The names on the rows come from
   sellers with the caller's own rights; when sellers cannot say, the rows stay and the names are empty.
 - **The cost check** (R17, `domain/referral-cost.ts`) adds the most each part of the terms can cost one
-  referral and sets it next to what the goal's sales leave: the Market's normal commission less the card
-  fees of example orders (`promotions.referral.costCheck`). **Free delivery is not counted**, and the
+  referral and sets it next to what the goal's sales leave: the Market's normal commission, on
+  the sales without the tax in their prices as if all were taxed, less the card fees of example orders
+  (`promotions.referral.costCheck`). **Free delivery is not counted**, and the
   answer says so (`leftOut`). It warns (no limit, more than is left, a rate that is not lower, a rate that
   costs before the goal, nobody gets anything) and never blocks a publication.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)

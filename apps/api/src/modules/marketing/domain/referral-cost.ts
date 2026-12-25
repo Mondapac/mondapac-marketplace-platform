@@ -8,6 +8,8 @@ export interface OrderMargin {
   readonly exampleOrderMinor: bigint;
   readonly paymentFeeBps: number;
   readonly paymentFeeFixedMinor: bigint;
+  /** The tax the Market's prices hold, which no commission is taken on; 0 when they hold none. */
+  readonly includedTaxBps: number;
 }
 
 export const SHOP_REFERRAL_COST_PARTS = [
@@ -45,7 +47,7 @@ export interface ShopReferralCost {
   readonly totalMinor: bigint | null;
   /**
    * What the goal's sales leave: the normal commission less the card fees of example orders, before
-   * free delivery. Can be below zero. Null when the Market does not say what an order leaves.
+   * free delivery. As if every sale were taxed, so tax-free goods leave more. Can be below zero. Null when the Market does not say what an order leaves.
    */
   readonly leftMinor: bigint | null;
   readonly findings: readonly ShopReferralCostFinding[];
@@ -79,8 +81,10 @@ export function shopReferralCost(
   let leftMinor: bigint | null = null;
   if (margin !== null && margin.exampleOrderMinor > 0n) {
     const orders = (goalMinor + margin.exampleOrderMinor - 1n) / margin.exampleOrderMinor;
+    const taxed = 10_000n + BigInt(margin.includedTaxBps);
+    const base = (goalMinor * 10_000n * 2n + taxed) / (taxed * 2n);
     leftMinor =
-      share(goalMinor, commissionRateBps) -
+      share(base, commissionRateBps) -
       share(goalMinor, margin.paymentFeeBps) -
       orders * margin.paymentFeeFixedMinor;
   }
