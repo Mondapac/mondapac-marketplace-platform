@@ -1480,6 +1480,36 @@ export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
   ...FOOD_TEXT_CODES,
 ]);
 
+/**
+ * Which sign-in providers the buyer site offers (john, 25 Dec 2026; Settings › Storefront › Buyer
+ * sign-in): one switch per provider. The email ways (one-time code, password) have no switch, so
+ * no buyer is ever locked out: an account opened with a provider signs in with a code sent to its
+ * email when that provider is switched off. `identity` reads these through the settings facade and
+ * refuses a provider that is off, whatever the site shows. A switch that is on shows nothing until
+ * the server also holds the provider's keys and the Market its redirect URI.
+ *
+ * Google is on by default (as before this setting). Every provider is off when the store cannot
+ * be read.
+ */
+export const SIGN_IN_GOOGLE_CODE = 'buyer-sign-in-google';
+export const SIGN_IN_METHOD_VALUES = ['off', 'on'] as const;
+/** The switch of each provider, in page order. */
+export const SIGN_IN_METHOD_SWITCHES = Object.freeze({ google: SIGN_IN_GOOGLE_CODE });
+export type SwitchedSignInMethod = keyof typeof SIGN_IN_METHOD_SWITCHES;
+export const SIGN_IN_METHOD_CODES: readonly string[] = Object.freeze(
+  Object.values(SIGN_IN_METHOD_SWITCHES),
+);
+
+const SIGN_IN_METHOD_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: SIGN_IN_GOOGLE_CODE,
+    label: 'Buyer sign-in: Google',
+    values: SIGN_IN_METHOD_VALUES,
+    defaultValue: 'on',
+    safeValue: 'off',
+  },
+];
+
 const FOOD_DATA_DEFINITIONS: readonly SettingDefinition[] = [
   {
     code: FOOD_BUYER_DISPLAY_CODE,
@@ -2351,6 +2381,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   ...FOOD_DATA_DEFINITIONS,
   ...ORDER_ALERTS_DEFINITIONS,
   ...ADMIN_ALERTS_DEFINITIONS,
+  ...SIGN_IN_METHOD_DEFINITIONS,
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);

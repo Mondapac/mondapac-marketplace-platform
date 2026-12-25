@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { parseEmailAddress, type EmailAddress } from '../../domain/email-address';
+import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type {
   ProviderExchangeFailure,
   SignInProviderFlowSecrets,
@@ -38,20 +39,26 @@ export interface VerifiedProviderIdentity {
 
 /**
  * The checks every provider callback runs before it reads an account (social sign-in): the
- * provider is configured for the Market; the flow secret has its shape and the state is the one
+ * provider is configured for the Market and switched on (a switch turned off while the person was at
+ * the provider ends the flow here); the flow secret has its shape and the state is the one
  * derived from it for this Market, provider and intent (compared in constant time), so a
  * callback started in another browser, or for the other intent, is refused before the code is
  * spent; the code is exchanged with the PKCE verifier and the ID token checked (nonce included);
  * the provider verified the email and the email parses as an account email.
  */
 export async function verifyProviderCallback(
-  market: MarketContext,
+  context: CallContext,
   intent: SignInProviderIntent,
   input: ProviderCallbackInput,
   providers: SignInProviders,
+  switches: SignInMethodSwitches,
   secrets: SignInProviderFlowSecrets,
 ): Promise<Result<VerifiedProviderIdentity, ProviderCallbackFailure>> {
-  if (!providers.configured(market).includes(input.provider)) {
+  const { market } = context;
+  if (
+    !providers.configured(market).includes(input.provider) ||
+    !(await switches.switchedOn(context)).includes(input.provider)
+  ) {
     return err({ code: 'sign-in-provider.not-configured' });
   }
   if (

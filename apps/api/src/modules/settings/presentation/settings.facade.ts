@@ -25,6 +25,10 @@ import {
   type ReadOrderAlerts,
 } from '../application/use-cases/read-order-alerts.use-case';
 import type { ReadOrderAlertsSystem } from '../application/use-cases/read-order-alerts-system.use-case';
+import {
+  SIGN_IN_METHODS_SAFE,
+  type ReadSignInMethods,
+} from '../application/use-cases/read-sign-in-methods.use-case';
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
@@ -49,7 +53,18 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readOrderAlerts?: ReadOrderAlerts,
     private readonly readOrderAlertsSystem?: ReadOrderAlertsSystem,
     private readonly readStoreHoursLimits?: ReadStoreHoursLimits,
+    private readonly readSignInMethods?: ReadSignInMethods,
   ) {}
+
+  async signInMethods(context: CallContext) {
+    try {
+      const answer = await this.readSignInMethods?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Every provider off below.
+    }
+    return SIGN_IN_METHODS_SAFE;
+  }
 
   async storeHoursLimits(context: CallContext) {
     try {

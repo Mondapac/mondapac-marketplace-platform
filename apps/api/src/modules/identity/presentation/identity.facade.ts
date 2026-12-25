@@ -37,6 +37,7 @@ import type { CustomerSignInsRequest } from '../contracts/customer-security';
 import type { EndAllCustomerSessions } from '../application/use-cases/end-all-customer-sessions.use-case';
 import type { EndOtherCustomerSessions } from '../application/use-cases/end-other-customer-sessions.use-case';
 import type { EraseCustomerAccount } from '../application/use-cases/erase-customer-account.use-case';
+import type { DescribeSocialSignIn } from '../application/use-cases/describe-social-sign-in.use-case';
 import type { DescribeActor } from '../application/use-cases/describe-actor.use-case';
 import type { CheckCreditSpend } from '../application/use-cases/check-credit-spend.use-case';
 import type { RequireStepUp } from '../application/use-cases/require-step-up.use-case';
@@ -113,6 +114,7 @@ export interface IdentityFacadeUseCases {
   readonly adminRevealCustomerSignIn: AdminRevealCustomerSignIn;
   readonly adminSignOutCustomer: AdminSignOutCustomer;
   readonly adminSendCustomerPasswordReset: AdminSendCustomerPasswordReset;
+  readonly describeSocialSignIn: DescribeSocialSignIn;
 }
 
 /**
@@ -439,5 +441,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
 
   adminSendCustomerPasswordReset(context: CallContext, accountId: Id<'Account'>) {
     return this.useCases.adminSendCustomerPasswordReset.execute(context, { accountId });
+  }
+
+  async readySignInProviders(context: CallContext): Promise<readonly string[]> {
+    const result = await this.useCases.describeSocialSignIn.execute(context, {});
+    return result.ok ? result.value.ready : [];
   }
 }

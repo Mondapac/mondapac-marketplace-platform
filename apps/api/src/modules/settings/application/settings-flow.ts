@@ -56,6 +56,7 @@ import {
   SOCIAL_NONE,
   TEXT_VALUE_CODES,
   FOOD_TEXT_CODES,
+  SIGN_IN_METHOD_CODES,
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
@@ -103,6 +104,8 @@ const HIGH_RISK_CODES: ReadonlySet<string> = new Set([
   ...AI_IN_HOUSE_CODES,
   ...OFFER_REVIEW_CODES,
   OFFER_REVIEW_EMERGENCY_STOP_CODE,
+  // A way into buyers' accounts.
+  ...SIGN_IN_METHOD_CODES,
   // Buyer reviews (proposal section 2, risk high): who sees reviews, the stop, the publish mode.
   REVIEWS_STATUS_CODE,
   REVIEWS_EMERGENCY_STOP_CODE,
@@ -816,6 +819,9 @@ export async function revertSetting(
   if (definition.code === ORDER_ACCEPTANCE_STORE_HOURS_CODE && restore === 'on') {
     return 'not-permitted';
   }
+  // A way into buyers' accounts opens only with its page's key and a fresh two-step code; closing
+  // it goes ahead.
+  if (SIGN_IN_METHOD_CODES.includes(definition.code) && restore === 'on') return 'not-permitted';
   if (await passesSpecialPeriods(deps, context, definition.code, restore)) return 'not-permitted';
   const version = (row?.version ?? 0) + 1;
   const now = deps.clock.now();

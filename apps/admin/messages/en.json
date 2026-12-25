@@ -60,6 +60,7 @@
     "setting": {
       "support-email": "Support email address",
       "support-email-words": "contact, help, customer support, email address",
+      "buyer-sign-in-google": "Google sign-in for buyers",
       "food-buyer-display": "Diet and allergen data shown to buyers",
       "assistant-enabled": "Assistant switched on",
       "assistant-audience": "Show to",
@@ -71,6 +72,7 @@
       "wallet-state": "Wallet state",
       "wallet-state-words": "store credit, pause, freeze, turn off",
       "two-step": "Two-step sign-in",
+      "buyer-sign-in-google-words": "sign up, log in, social login, buyer accounts, on, off",
       "food-buyer-display-words": "allergens, allergy, diet, food preferences, buyer site, on, off",
       "assistant-enabled-words": "smart assistant, on, off, chat",
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
@@ -9728,6 +9730,7 @@
         "catalogue": "Catalogue",
         "food": "Food & diet",
         "storefront": "Storefront",
+        "buyers": "Buyer accounts",
         "money": "Money & tax",
         "marketing": "Marketing",
         "ai": "AI",
@@ -9756,6 +9759,7 @@
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
+        "buyer-sign-in": "Buyer sign-in",
         "food-data": "Food data",
         "order-acceptance": "Order acceptance",
         "order-alerts": "Order alerts",
@@ -9784,6 +9788,7 @@
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
+        "buyer-sign-in": "sign up,log in,login,register,Google,social login,buyer accounts",
         "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready,store hours,opening hours,pause,busy,closed days,special days",
         "order-alerts": "Sound,ring,alert,volume,repeat,silence,mute,new order,notification",
@@ -9821,6 +9826,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
+        "buyer-sign-in": "Which accounts buyers can sign up and log in with",
         "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, how long they have, and the stores' own opening hours",
         "order-alerts": "The sound of a new order in every shop, and how often it rings",
@@ -16201,6 +16207,9 @@
         },
         "content": {
           "change": "change the blocked words list"
+        },
+        "sign-in-methods": {
+          "change": "change the Buyer sign-in settings"
         },
         "food-data": {
           "change": "change the Food data settings"
@@ -30299,6 +30308,21 @@
         ],
         "related": []
       },
+      "settings-buyer-sign-in": {
+        "title": "Buyer sign-in",
+        "about": "Which accounts buyers can sign up and log in with on the store site.",
+        "good": [
+          "Email always works, so switching an account off locks nobody out.",
+          "A method shows to buyers only when it is on and its keys are on the server.",
+          "Saving asks for a fresh two-step code."
+        ],
+        "related": [
+          {
+            "label": "Account deletion",
+            "href": "/settings/account-deletion"
+          }
+        ]
+      },
       "settings-food-data": {
         "title": "Food data",
         "about": "Whether buyers see diet and allergen data and the Food preferences page, how sellers enter food facts, and the numbers behind the low sugar, low salt and low carb labels.",
@@ -31806,6 +31830,50 @@
       "unknown": "Something went wrong. Try again."
     },
     "categories-link": "Flagged categories"
+  },
+  "buyer-sign-in": {
+    "title": "Buyer sign-in",
+    "permission-view": "View the Buyer sign-in settings",
+    "load-failed": "The Buyer sign-in settings could not be loaded.",
+    "read-only": "You can see these settings but not change them.",
+    "version-defaults": "Starting values, never changed",
+    "changed-before": "Changed before",
+    "saved": "Buyer sign-in settings saved.",
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "setup": {
+      "ready": "Ready",
+      "missing": "Not set up",
+      "unknown": "Setup not known"
+    },
+    "section": {
+      "email": "Email",
+      "providers": "Other accounts"
+    },
+    "email-intro": "Email cannot be switched off, so no buyer is ever locked out.",
+    "email": {
+      "label": "Email code or password",
+      "help": "Buyers sign up with a code sent to their email. They log in with a new code or with their password.",
+      "always": "Always on"
+    },
+    "providers-intro": "Buyers can also use an account they already have. If you switch one off, buyers who joined with it log in with a code sent to their email.",
+    "google": {
+      "label": "Google",
+      "help": "Shows \"Continue with Google\" on the sign-up and log-in pages.",
+      "missing": "Buyers don't see it yet: the Google keys are not on the server."
+    },
+    "error": {
+      "invalid": "This change isn't allowed. Reload the page and try again.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
   },
   "food-data-settings": {
     "title": "Food data",

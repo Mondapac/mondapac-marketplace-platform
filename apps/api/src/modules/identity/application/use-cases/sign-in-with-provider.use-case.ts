@@ -19,6 +19,7 @@ import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { PasswordHasher } from '../ports/password-hasher';
 import type { SessionRepository } from '../ports/session.repository';
 import type { SessionTokens } from '../ports/session-secrets';
+import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type { SignInProviderFlowSecrets, SignInProviders } from '../ports/sign-in-providers';
 import type { SignInRecord, SignInRecordRepository } from '../ports/sign-in-record.repository';
 import {
@@ -66,6 +67,7 @@ export interface SignInWithProviderDependencies {
   readonly tokens: SessionTokens;
   readonly outbox: OutboxWriter;
   readonly signInProviders: SignInProviders;
+  readonly signInSwitches: SignInMethodSwitches;
   readonly flowSecrets: SignInProviderFlowSecrets;
   readonly policy: IdentityMarketPolicy;
   readonly clock: Clock;
@@ -124,10 +126,11 @@ export class SignInWithProvider extends UseCase<
     const lifetime = policy.sessionLifetime(market, 'customer');
     if (lifetime === null) return err(UNAVAILABLE);
     const verified = await verifyProviderCallback(
-      market,
+      context,
       'sign-in',
       input,
       this.deps.signInProviders,
+      this.deps.signInSwitches,
       this.deps.flowSecrets,
     );
     if (!verified.ok) return err(verified.error);
