@@ -22,8 +22,7 @@ if /i not "%MODE%"=="start" if /i not "%MODE%"=="build" if /i not "%MODE%"=="con
   goto :fail
 )
 where node >nul 2>nul || (echo Node.js is not installed. & goto :fail)
-where docker >nul 2>nul || (echo Docker is not installed. & goto :fail)
-docker info >nul 2>nul || (echo Docker is not running. Start Docker Desktop and run this again. & goto :fail)
+call "%~dp0check-docker.bat" || goto :fail
 if not exist ".env" (
   echo Creating .env from .env.example
   copy /y ".env.example" ".env" >nul

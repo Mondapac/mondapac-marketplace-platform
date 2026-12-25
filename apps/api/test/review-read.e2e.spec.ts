@@ -34,6 +34,7 @@ import {
 } from './support/sellers-submit-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
+import { TEST_AGREEMENT } from './support/seller-agreement';
 
 // The review page over HTTP (sellers design 6.2, 8.3, 9; slice 7a-read): `GET
 // /sellers/admin/:sellerId/review` with the real guards, controller, gate, default roles and use
@@ -183,6 +184,7 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
+        agreement: TEST_AGREEMENT,
         now: START,
       }),
       sealed.value,

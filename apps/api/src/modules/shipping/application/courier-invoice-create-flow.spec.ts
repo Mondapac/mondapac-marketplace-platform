@@ -51,6 +51,7 @@ const MAPPING = {
   },
   dateFormat: null,
   amountsIncludeGst: true,
+  noGst: false,
   kindWords: [],
 };
 

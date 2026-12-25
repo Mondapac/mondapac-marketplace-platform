@@ -108,6 +108,13 @@ const LIST = (): PopupRow[] => [
     views: null,
   }),
   listRow(7, 'Ramadan 2026', 'paused', -30, 5, { views: { shown: 12, used: 0 } }),
+  listRow(8, 'Guest sign-up', 'pending', 1, 9, {
+    layout: 'sign-up',
+    endsAt: '9999-12-31T00:00:00Z',
+    noEnd: true,
+    priority: 80,
+    where: [page('home'), page('category'), page('product')],
+  }),
 ];
 // The overlaps the API answers for LIST in the first span (popup-calendar-flow.ts): the later start
 // comes first, New year sale by its priority. A seller store and a paused popup meet nobody.
@@ -292,6 +299,43 @@ const design = (waiting: boolean): PopupDetail => {
   const none = { eyebrow: null, headline: null, body: null, ctaLabel: null, ctaPath: null };
   const content = { ...base.draft!.content!, ...none, layout: 'picture' as const, picture };
   return { ...base, draft: { ...base.draft!, content } };
+};
+/** A sign-up form for guests, without an end date, waiting for approval (guest sign-up PR 1.1). */
+const signUp = (): PopupDetail => {
+  const base = detail('pending');
+  const draft = base.draft!;
+  const end = { endsAt: '9999-12-31T00:00:00Z', noEnd: true };
+  const none = { eyebrow: null, body: null, ctaLabel: null, ctaPath: null, dismissLabel: null };
+  return {
+    ...base,
+    ...end,
+    internalName: 'Guest sign-up',
+    draft: {
+      ...draft,
+      ...end,
+      internalName: 'Guest sign-up',
+      priority: 80,
+      content: {
+        ...draft.content!,
+        ...none,
+        layout: 'sign-up',
+        headline: 'Make your next shop easier',
+        benefits: [
+          'Keep your cart on all your devices',
+          'Follow the stores you like',
+          'Track orders and buy again quickly',
+        ],
+      },
+      targeting: { ...draft.targeting!, audience: 'guests', holdoutPercent: 50 },
+      timing: {
+        trigger: 'page-number',
+        pageNumber: 3,
+        delaySeconds: 5,
+        restDays: 14,
+        maxViews: 3,
+      },
+    },
+  };
 };
 /** The first page of the slide library, for the library window. */
 const library = () => ({
@@ -638,39 +682,41 @@ createRoot(document.getElementById('root')!).render(
             popup={
               REVIEWED.includes(view)
                 ? reviewed()
-                : view === 'where'
-                  ? where()
-                  : view === 'pictures' || view === 'pictures-ready-only'
-                    ? pictures()
-                    : view === 'design' || view === 'design-review'
-                      ? design(view === 'design-review')
-                      : view === 'unserved'
-                        ? unserved()
-                        : view === 'top-bar'
-                          ? topBar()
-                          : view === 'extended'
-                            ? extended()
-                            : view === 'performance'
-                              ? live()
-                              : view === 'translated'
-                                ? { ...live(), attention: ['no-translation'] }
-                                : view === 'blocked'
-                                  ? {
-                                      ...detail('draft'),
-                                      blockedFields: ['content.headline', 'content.ctaLabel'],
-                                    }
-                                  : LINKED[view] !== undefined
-                                    ? withOffer(
-                                        detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                                        LINKED[view],
-                                      )
-                                    : detail(
-                                        view === 'draft' ||
-                                          view.startsWith('order') ||
-                                          view === 'offer-off'
-                                          ? 'draft'
-                                          : 'pending',
-                                      )
+                : view.startsWith('sign-up')
+                  ? signUp()
+                  : view === 'where'
+                    ? where()
+                    : view === 'pictures' || view === 'pictures-ready-only'
+                      ? pictures()
+                      : view === 'design' || view === 'design-review'
+                        ? design(view === 'design-review')
+                        : view === 'unserved'
+                          ? unserved()
+                          : view === 'top-bar'
+                            ? topBar()
+                            : view === 'extended'
+                              ? extended()
+                              : view === 'performance'
+                                ? live()
+                                : view === 'translated'
+                                  ? { ...live(), attention: ['no-translation'] }
+                                  : view === 'blocked'
+                                    ? {
+                                        ...detail('draft'),
+                                        blockedFields: ['content.headline', 'content.ctaLabel'],
+                                      }
+                                    : LINKED[view] !== undefined
+                                      ? withOffer(
+                                          detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                                          LINKED[view],
+                                        )
+                                      : detail(
+                                          view === 'draft' ||
+                                            view.startsWith('order') ||
+                                            view === 'offer-off'
+                                            ? 'draft'
+                                            : 'pending',
+                                        )
             }
             gates={gates}
             csrfToken="tok"
@@ -682,7 +728,13 @@ createRoot(document.getElementById('root')!).render(
               browse: view !== 'pictures-ready-only',
               upload: view !== 'pictures-ready-only',
             }}
-            startReview={['review', 'own', 'offer-approve', 'design-review'].includes(view)}
+            startReview={[
+              'review',
+              'own',
+              'offer-approve',
+              'design-review',
+              'sign-up-review',
+            ].includes(view)}
           />
         )}
       </main>

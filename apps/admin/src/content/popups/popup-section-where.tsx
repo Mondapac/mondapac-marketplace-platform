@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckboxRow, Select, SwitchRow } from '@mondapac/ui';
+import { CheckboxRow, Select, SwitchRow, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 import {
@@ -20,7 +20,7 @@ import { shortId } from '../../shared/short-id.ts';
 import { EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
 import { areaCodes, newRow, type PageRow, type RowErrors } from './popup-form.ts';
 import { pagesView, withPicks, withWhole, type PickedScope } from './popup-pages.ts';
-import { DEVICES, MAX_AREAS, MAX_PAGES } from './popup-types.ts';
+import { DEVICES, HOLDOUT_MAX, MAX_AREAS, MAX_PAGES } from './popup-types.ts';
 import { PopupWhereSummary } from './popup-where-summary.tsx';
 
 /**
@@ -89,7 +89,21 @@ export function PopupWhereSection({
         disabled={disabled}
         onChange={(areas) => change({ areas: areas.join('\n') }, 'areas')}
       />
-      <p className="m-0 text-sm text-fg-muted">{t('audience-note')}</p>
+      {form.layout === 'sign-up' ? (
+        <>
+          <p className="m-0 text-sm text-fg">{t('audience-guests')}</p>
+          <TextField
+            label={t('holdout')}
+            inputMode="numeric"
+            value={form.holdoutPercent}
+            error={errorOf('holdoutPercent')}
+            help={t('holdout-help', { max: HOLDOUT_MAX })}
+            onChange={(event) => change({ holdoutPercent: event.target.value }, 'holdoutPercent')}
+          />
+        </>
+      ) : (
+        <p className="m-0 text-sm text-fg-muted">{t('audience-note')}</p>
+      )}
       <PopupWhereSummary
         form={form}
         categories={categories}

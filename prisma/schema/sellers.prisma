@@ -517,6 +517,12 @@ model SellersBusinessFileRevision {
   registeredForIndirectTax Boolean?             @map("registered_for_indirect_tax")
   taxEffectiveFromLocal DateTime?               @map("tax_effective_from_local") @db.Date
   taxEffectiveZone     String?                  @map("tax_effective_zone")
+  /// VER-11. What the seller agreed to when submitting: plain ids of legal.seller_acceptances (no
+  /// cross-module FK) and the version of the "details are true" sentence. The member who agreed is
+  /// author_account_id. All NULL in a revision older than the ticks (CHECK). Never updated.
+  sellerTermsAcceptanceId String?               @map("seller_terms_acceptance_id") @db.Uuid
+  licenceStatementAcceptanceId String?          @map("licence_statement_acceptance_id") @db.Uuid
+  detailsStatementVersionNo Int?                @map("details_statement_version_no")
   /// Clear IANA zone derived from the operating address only, copied at submit; NULL for a
   /// backfill revision (fail closed for the claim path).
   addressTimezone      String?                  @map("address_timezone")

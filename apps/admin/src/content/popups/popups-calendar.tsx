@@ -136,7 +136,7 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
     };
   };
   const windowOf = (popup: PopupRow) =>
-    t('window', {
+    t(popup.noEnd === true ? 'window-no-end' : 'window', {
       from: shortInstantInZone(popup.startsAt, locale, zone),
       to: shortInstantInZone(popup.endsAt, locale, zone),
     });
@@ -147,7 +147,12 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
     ];
     return t('overlap', {
       pages: texts.pages(overlap.pages),
-      dates: range[0] === range[1] ? range[0]! : t('span', { from: range[0]!, to: range[1]! }),
+      dates:
+        overlap.noEnd === true
+          ? t('from-on', { from: range[0]! })
+          : range[0] === range[1]
+            ? range[0]!
+            : t('span', { from: range[0]!, to: range[1]! }),
       first: overlap.first.internalName,
       second: overlap.second.internalName,
     });

@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { PopupRecord } from '../../src/modules/storefront/application/ports/popup.repository';
+import { NO_END } from '../../src/modules/storefront/domain/popups';
 import { PrismaPopupRepository } from '../../src/modules/storefront/infrastructure/prisma-popup.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
@@ -259,6 +260,56 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
     expect(served.map((p) => p.id)).not.toContain(foreign.id);
   });
 
+  it('saves one version of each layout, and a sign-up form without an end', async () => {
+    const card = { ...content };
+    const picture = {
+      layout: 'picture',
+      picture: { desktop: { ref: ids.next() }, description: 'Eid offers, fresh every day' },
+    };
+    const signUp = {
+      layout: 'sign-up',
+      headline: 'Make your next shop easier',
+      benefits: ['Keep your cart on all your devices'],
+    };
+    for (const [layout, endsAt] of [
+      [card, T0.add({ hours: 48 })],
+      [picture, T0.add({ hours: 48 })],
+      [signUp, T0.add({ hours: 48 })],
+      [signUp, NO_END],
+    ] as const) {
+      const popup = popupRecord({ endsAt });
+      const row = { ...version(popup.id, 1), content: layout, endsAt };
+      await insert(popup);
+      await value(market, () => popups.insertVersion(market, row));
+      expect(await value(market, () => popups.findVersion(market, popup.id, row.id))).toMatchObject(
+        { content: layout, endsAt },
+      );
+      await value(market, () =>
+        popups.updatePopup(
+          market,
+          popup.id,
+          { state: 'approved', liveVersionId: row.id },
+          stamp(1, second),
+        ),
+      );
+    }
+    // The buyer read has the one without an end long after the others are over.
+    const later = await value(market, () =>
+      popups.servedAfter(market, T0.add({ hours: 24 * 400 }), 500),
+    );
+    expect(later.map(({ endsAt }) => endsAt)).toEqual([NO_END]);
+  });
+
+  it('refuses a version without an end that is no sign-up form', async () => {
+    const popup = popupRecord();
+    await insert(popup);
+    await expect(
+      value(market, () =>
+        popups.insertVersion(market, { ...version(popup.id, 1), endsAt: NO_END }),
+      ),
+    ).rejects.toThrow(/popup_versions_window_check/u);
+  });
+
   describe('the database defends itself', () => {
     const insertPopupRow = (overrides: Record<string, unknown> = {}) => {
       const r = {
@@ -301,17 +352,24 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       expect(await insertPopupRow({ ends_at: T0.toString() })).toBe(CHECK);
       expect(await insertPopupRow({ ends_at: T0.add({ hours: 2160 }).toString() })).toBe('allowed');
       expect(await insertPopupRow({ ends_at: T0.add({ hours: 2161 }).toString() })).toBe(CHECK);
+      expect(await insertPopupRow({ ends_at: NO_END.toString() })).toBe('allowed');
+      expect(await insertPopupRow({ format: 'top-bar', ends_at: NO_END.toString() })).toBe(CHECK);
+      expect(await insertPopupRow({ ends_at: '9999-12-30T00:00:00Z' })).toBe(CHECK);
       expect(await insertPopupRow({ market_id: 'au' })).toBe(CHECK);
     });
 
     it('refuses content without a headline, label or a site path, and a bad version number', async () => {
       const popup = popupRecord();
       await insert(popup);
-      const insertVersionRow = (patch: Record<string, unknown>, versionNo = 1) =>
+      const insertVersionRow = (
+        patch: Record<string, unknown>,
+        versionNo = 1,
+        { format = 'modal', endsAt = T0.add({ hours: 24 }) } = {},
+      ) =>
         codeOf(
           sql.query(
             `INSERT INTO storefront.popup_versions (id, market_id, tenant_id, popup_id, version_no, format, internal_name, content, targeting, timing, priority, starts_at, ends_at, created_at, created_by)
-             VALUES ($1, $2, $3, $4, $5, 'modal', 'N', $6, '{}', '{}', 50, $7, $8, now(), $9)`,
+             VALUES ($1, $2, $3, $4, $5, $10, 'N', $6, '{}', '{}', 50, $7, $8, now(), $9)`,
             [
               ids.next(),
               market.marketId,
@@ -320,8 +378,9 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
               versionNo,
               JSON.stringify({ ...content, ...patch }),
               T0.toString(),
-              T0.add({ hours: 24 }).toString(),
+              endsAt.toString(),
               by,
+              format,
             ],
           ),
         );
@@ -332,6 +391,33 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       expect(await insertVersionRow({ ctaPath: 'https://evil.example' }, 2)).toBe(CHECK);
       expect(await insertVersionRow({ ctaPath: '//evil.example' }, 2)).toBe(CHECK);
       expect(await insertVersionRow({ body: 'x'.repeat(161) }, 2)).toBe(CHECK);
+      // A layout without its own parts, or one nobody knows.
+      const signUp = { layout: 'sign-up', ctaLabel: undefined, ctaPath: undefined };
+      expect(await insertVersionRow({ layout: 'picture' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ layout: 'poster' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ layout: 'sign-up' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ...signUp, headline: undefined }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ...signUp, benefits: 'a' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ...signUp, benefits: ['a', 'b', 'c', 'd'] }, 2)).toBe(CHECK);
+      for (const benefits of [[], [1], [null], [{}], [['a']], [''], ['x'.repeat(61)], ['a', 1]]) {
+        expect(await insertVersionRow({ ...signUp, benefits }, 2)).toBe(CHECK);
+      }
+      expect(await insertVersionRow({ ...signUp, eyebrow: 'New' }, 2)).toBe(CHECK);
+      expect(await insertVersionRow({ ...signUp, benefits: ['x'.repeat(60), 'b'] }, 2)).toBe(
+        'allowed',
+      );
+      // Both are popup windows, and only the form may have no end.
+      const poster = {
+        layout: 'picture',
+        picture: { desktop: { ref: 'media/a.jpg' }, description: 'Ten percent off lamb' },
+      };
+      for (const layout of [signUp, poster]) {
+        expect(await insertVersionRow(layout, 3, { format: 'top-bar' })).toBe(CHECK);
+      }
+      expect(await insertVersionRow(poster, 3, { endsAt: NO_END })).toBe(CHECK);
+      expect(await insertVersionRow({}, 3, { endsAt: NO_END })).toBe(CHECK);
+      expect(await insertVersionRow(poster, 3)).toBe('allowed');
+      expect(await insertVersionRow(signUp, 4, { endsAt: NO_END })).toBe('allowed');
       expect(await insertVersionRow({}, 0)).toBe(CHECK);
       expect(await insertVersionRow({}, 101)).toBe(CHECK);
     });

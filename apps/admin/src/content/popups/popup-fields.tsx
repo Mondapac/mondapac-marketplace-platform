@@ -58,12 +58,13 @@ export function CountedHelp({
   text,
   value,
   max,
-  warnNumbers = false,
+  warnNumbers,
 }: {
   readonly text: string;
   readonly value: string;
   readonly max: number;
-  readonly warnNumbers?: boolean;
+  /** Whether the popup can link the offer that would write the number. */
+  readonly warnNumbers?: 'offer' | 'no-offer';
 }) {
   const t = useTranslations('content.popups.editor');
   const count = countOf(value);
@@ -75,8 +76,10 @@ export function CountedHelp({
           {t('counter', { count, max })}
         </span>
       </span>
-      {warnNumbers && hasNumbers(value) ? (
-        <span className="mt-1 block text-attention-fg">{t('numbers-warning')}</span>
+      {warnNumbers !== undefined && hasNumbers(value) ? (
+        <span className="mt-1 block text-attention-fg">
+          {t(warnNumbers === 'offer' ? 'numbers-warning' : 'numbers-warning-no-offer')}
+        </span>
       ) : null}
     </>
   );

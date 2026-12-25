@@ -45,7 +45,18 @@ export class InvoiceMappingBody {
   @ApiProperty({ type: InvoiceMappingColumnsBody }) columns!: InvoiceMappingColumnsBody;
   @ApiProperty({ nullable: true, type: String, enum: ['ymd', 'dmy', 'mdy'] })
   dateFormat!: string | null;
-  @ApiProperty() amountsIncludeGst!: boolean;
+  @ApiProperty({
+    description:
+      'With GST in the amounts, `columns.gst` is optional and says how much of them it is',
+  })
+  amountsIncludeGst!: boolean;
+  @ApiProperty({
+    required: false,
+    default: false,
+    description:
+      'The courier charged no GST; only with `amountsIncludeGst` false and no GST column',
+  })
+  noGst?: boolean;
   @ApiProperty({ type: [InvoiceKindWordBody] }) kindWords!: InvoiceKindWordBody[];
 }
 

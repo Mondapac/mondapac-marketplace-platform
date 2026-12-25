@@ -318,7 +318,8 @@ export const StorefrontPopupPublished = defineAuditAction({
     versionNo: auditField.integer(),
     pageCount: auditField.integer(),
     // The end it was given; it may come from the offer and differ from the draft's.
-    endsAt: auditField.instant(),
+    // Null: no end date (a sign-up form).
+    endsAt: auditField.optional(auditField.instant()),
     endsWithOffer: auditField.boolean(),
   },
 });

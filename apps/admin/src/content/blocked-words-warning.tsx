@@ -25,4 +25,7 @@ export function BlockedWordsWarning({ places }: { readonly places: readonly stri
 
 /** The key of a popup or slide field path in `content.blocked-words-warning.field`. */
 export const fieldKeyOf = (path: string): string =>
-  path.replace(/^content\./u, '').replace('.', '-');
+  path
+    .replace(/^content\./u, '')
+    .replace(/\[\d+\]$/u, '')
+    .replace('.', '-');

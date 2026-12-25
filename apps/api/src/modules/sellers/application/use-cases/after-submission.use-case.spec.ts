@@ -23,6 +23,7 @@ import { identifierIndexKeyOf } from '../../domain/business-identifier';
 import type { RevisionKind } from '../../domain/revision-kinds';
 import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys';
 import { AfterSubmission } from './after-submission.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // The reviewer notice after a submission (sellers design 7.5; data design 3.11; Ali R-3), on both
 // Market fixtures: two coalescing windows reserved in units of one counter each, kept only when
@@ -91,6 +92,7 @@ function submitted(
     contentHash: `hmac-sha256:${'a'.repeat(64)}` as never,
     register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
     operatingPostcode: '4109',
+    agreement: TEST_AGREEMENT,
     now: START,
   });
   const revision = {

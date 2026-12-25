@@ -26,6 +26,7 @@ import {
 } from '../../domain/business-file-revision';
 import { identifierIndexKeyOf } from '../../domain/business-identifier';
 import { ReviewerBusinessDetailsRead } from './reviewer-business-details.use-case';
+import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 
 // `reviewerBusinessDetails` (sellers design 7.1, 9; board 13 item 3) on both Market fixtures, in
 // memory: the names and addresses of the approved revision, the audit row without content, and the
@@ -115,6 +116,7 @@ describe.each(['AU', 'ZZ'] as const)('reviewerBusinessDetails in Market %s', (co
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
+        agreement: TEST_AGREEMENT,
         now: START,
       }),
       status,

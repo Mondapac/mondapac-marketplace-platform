@@ -5,7 +5,7 @@ import {
   type CampaignContentFacts,
   type CampaignContentRef,
 } from '../contracts/storefront-campaign.facade';
-import { popupStatusOf, readTargeting } from '../domain/popups';
+import { hasNoEnd, popupStatusOf, readTargeting } from '../domain/popups';
 import { showcaseStatusOf } from '../domain/showcases';
 import {
   slideEndOf,
@@ -132,7 +132,7 @@ export function campaignPopups(
           detail: null,
           status: popupStatusOf(popup, now),
           startsAt: popup.startsAt,
-          endsAt: popup.endsAt,
+          endsAt: hasNoEnd(popup.endsAt) ? null : popup.endsAt,
           placed: true,
           areas: targeting?.areas ?? [],
         });

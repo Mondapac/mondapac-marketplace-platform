@@ -373,3 +373,28 @@ model NotificationsPushDeliveryAlert {
   @@map("push_delivery_alerts")
   @@schema("notifications")
 }
+
+/// The first days of one approved seller (seller sign-up PR 3.4): written when `identity` reports
+/// the approval. The "first product is live" mail is taken for one event, so a retry of that event
+/// may send it again and no other product does; the reminder "no product yet" (a week after the
+/// approval) is taken before its send, so it goes out at most once. Ids and instants only: no
+/// address, no product. Rows leave a year after the approval. The CHECKs and the grants are
+/// hand-written in the migration.
+model NotificationsSellerFirstDays {
+  marketId         String    @map("market_id") @db.VarChar(8)
+  /// The approved seller (a plain id, no foreign key).
+  sellerId         String    @map("seller_id") @db.Uuid
+  tenantId         String    @map("tenant_id")
+  approvedAt       DateTime  @map("approved_at") @db.Timestamptz(6)
+  /// The `catalog.offer-published.v1` event the live mail was taken for, and when; both or neither.
+  firstLiveEventId String?   @map("first_live_event_id") @db.Uuid
+  firstLiveTakenAt DateTime? @map("first_live_taken_at") @db.Timestamptz(6)
+  /// When the reminder was taken, sent or no longer needed; null while it may still be due.
+  reminderTakenAt  DateTime? @map("reminder_taken_at") @db.Timestamptz(6)
+
+  @@id([marketId, sellerId])
+  /// The job's read by approval instant, and the retention purge.
+  @@index([marketId, approvedAt, sellerId])
+  @@map("seller_first_days")
+  @@schema("notifications")
+}

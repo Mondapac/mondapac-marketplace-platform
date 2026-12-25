@@ -26,8 +26,21 @@ import {
   approvalActivities,
   chooseMainActivity,
   sleep,
+  submitSellerFile,
 } from './lib.mjs';
-import { ADMIN, BUYER, HELD, OFFERS, PASSWORD, PRODUCTS, SELLERS, SPECIAL } from './data.mjs';
+import { ensureAdmin as ensureOperatorAdmin } from '../ops-data/packs/admin.mjs';
+import { ensureSellerTerms, sellerTermsPublished } from '../ops-data/packs/seller-terms.mjs';
+import {
+  ADMIN,
+  BUYER,
+  HELD,
+  OFFERS,
+  PASSWORD,
+  PRODUCTS,
+  REVIEWER,
+  SELLERS,
+  SPECIAL,
+} from './data.mjs';
 import { LOCALE, productContent } from './product-content.mjs';
 
 loadDotEnv();
@@ -37,6 +50,8 @@ assertLocalDevelopment({
     DEMO_API_URL: API,
     MAIL_CATCHER_URL: MAILPIT,
     ...(DB_URL ? { MIGRATION_DATABASE_URL: DB_URL } : {}),
+    // The operator command that invites an admin writes here.
+    ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL } : {}),
   },
 });
 if (!DB_URL) throw new Error('MIGRATION_DATABASE_URL is not set (copy .env.example to .env).');
@@ -205,6 +220,25 @@ async function ensureAdmin(state) {
   return adminSignIn(ADMIN.email, PASSWORD, enrolment.secret);
 }
 
+/**
+ * The sellers below agree to the Seller terms. The sample is written by the admin and published by a
+ * second one, because it is a legal page; the second admin is created only when it is needed.
+ */
+async function ensureTerms(admin, state) {
+  if (await sellerTermsPublished(admin)) return;
+  const reviewer = await ensureOperatorAdmin({
+    key: 'reviewer',
+    command: 'second-admin',
+    person: REVIEWER,
+    market: MARKET,
+    state,
+    save: () => writeState(state),
+    password: PASSWORD,
+    log,
+  });
+  await ensureSellerTerms({ admin, reviewer, reviewerSecret: state.reviewer.secret, log });
+}
+
 // 3. Sellers ------------------------------------------------------------------------------------
 async function sellerSignIn(seller) {
   const session = new Session('seller');
@@ -257,12 +291,7 @@ async function ensureSeller(admin, seller) {
   await s.ok('PUT', '/sellers/my-file/identifier', { identifier: seller.abn });
   await chooseMainActivity(admin, s, LOCALE);
   await answerTaxRegistration(s, seller.taxRegisteredFrom);
-  const submitted = await s.post('/sellers/my-file/submit', {});
-  if (submitted.status !== 200 && submitted.body?.code !== 'file.already-submitted') {
-    throw new Error(
-      `${seller.key}: submit -> ${submitted.status} ${JSON.stringify(submitted.body)}`,
-    );
-  }
+  await submitSellerFile(s, seller.key);
 
   if (seller.leaveInReview) return null;
   const list = await admin.ok('POST', '/sellers/admin/list', { tab: 'awaiting-review' });
@@ -606,6 +635,12 @@ function writeCredentials(state) {
     `  ${ADMIN.email}   (needs an authenticator code, see below)`,
     `  authenticator secret: ${state.admin.secret}`,
     `  or run:  node scripts/demo-seed/admin-code.mjs   to print the current 6-digit code`,
+    ...(state.reviewer?.accepted
+      ? [
+          `  second admin (publishes the legal pages): ${REVIEWER.email}`,
+          `  its authenticator secret: ${state.reviewer.secret}`,
+        ]
+      : []),
     '',
     `Seller panel  ${ORIGINS.seller}`,
     ...SELLERS.map(
@@ -634,6 +669,7 @@ try {
   log(`  Logins so far: ${CREDENTIALS_FILE}`);
 
   log('[3/8] Sellers');
+  await ensureTerms(admin, state);
   const sessions = new Map();
   for (const seller of SELLERS) {
     const session = await ensureSeller(admin, seller);

@@ -8,6 +8,8 @@ export interface CheckboxRowProps extends Omit<
 > {
   readonly label: string;
   readonly help?: string;
+  /** The id of a message elsewhere on the page that also describes this box, such as its error. */
+  readonly describedBy?: string;
   /**
    * Below 1024 px the label becomes a full-width tap target 48 px tall (14 px of padding around a
    * 20 px line; the box moves down with the first line). The padding is real, so rows never
@@ -20,16 +22,23 @@ export interface CheckboxRowProps extends Omit<
  * One checkbox with its label. The box and the label are the click target; the help text is
  * linked by aria-describedby and is not part of the target.
  */
-export function CheckboxRow({ label, help, touch = false, ...rest }: CheckboxRowProps) {
+export function CheckboxRow({
+  label,
+  help,
+  describedBy,
+  touch = false,
+  ...rest
+}: CheckboxRowProps) {
   const id = useId();
   const helpId = `${id}-help`;
+  const describedByIds = [help ? helpId : null, describedBy].filter(Boolean).join(' ');
   return (
     <div className="flex items-start gap-3">
       <input
         id={id}
         type="checkbox"
-        aria-describedby={help ? helpId : undefined}
-        className={`mt-1 size-4 shrink-0 accent-accent ${touch ? 'max-lg:mt-[18px]' : ''}`}
+        aria-describedby={describedByIds || undefined}
+        className={`mt-1 size-4 shrink-0 accent-accent aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-critical-solid ${touch ? 'max-lg:mt-[18px]' : ''}`}
         {...rest}
       />
       <div className={touch ? 'flex min-w-0 flex-1 flex-col' : 'flex flex-col'}>

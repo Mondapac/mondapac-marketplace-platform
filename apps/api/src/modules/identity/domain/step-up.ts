@@ -83,6 +83,7 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.seller-sign-up.change',
   'settings.sign-in-methods.change',
   'shipping.courier-invoice.confirm',
+  'shipping.courier-invoice.enter-gst',
   'shipping.courier-invoice.void',
   'storefront.legal-page.publish',
   'storefront.seo.change-protected',

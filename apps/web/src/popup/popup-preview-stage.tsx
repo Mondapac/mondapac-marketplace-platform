@@ -4,10 +4,11 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons/icon.tsx';
-import type { PopupView } from './popup-answer.ts';
+import type { PopupSignUp, PopupView } from './popup-answer.ts';
 import { PopupFrame } from './promo-popup.tsx';
 import { POPUP_PREVIEW_PATH } from './preview-path.ts';
 import type { PreviewOffer } from './preview-read.ts';
+import { SignUpPreview, type SignUpPreviewEnd } from './sign-up-preview.tsx';
 
 /**
  * Takes the one-time token out of the address once the page is drawn: it is spent, so the address
@@ -29,14 +30,15 @@ const OFFER_NOTES = ['hidden', 'missing', 'unavailable'] as const;
  * A previewed popup over a real page of the site (popup upgrade PR 2.3): the popup buyers get
  * (`PopupFrame`), open at once and again as often as asked. No memory, schedule, other panel or
  * count takes part, and its button stays here and says where it leads. The strip in the page says
- * this is a preview and what buyers do not get.
+ * this is a preview and what buyers do not get. A sign-up form can be walked through to its end
+ * (./sign-up-preview.tsx), and sends nothing.
  */
 export function PopupPreviewStage({
   popup,
   offer,
   pageMissing,
 }: {
-  readonly popup: PopupView;
+  readonly popup: PopupView | PopupSignUp;
   readonly offer: PreviewOffer;
   readonly pageMissing: boolean;
 }) {
@@ -45,6 +47,7 @@ export function PopupPreviewStage({
   const [host, setHost] = useState<Element | null>(null);
   const [open, setOpen] = useState(true);
   const [pressed, setPressed] = useState(false);
+  const [ended, setEnded] = useState<SignUpPreviewEnd>('closed');
 
   useEffect(() => {
     setHost(document.querySelector('.page') ?? document.body);
@@ -88,11 +91,13 @@ export function PopupPreviewStage({
           <p className="ac-note">
             <Icon name="info" />
             <span>
-              {pressed && popup.href !== undefined
-                ? t(popup.design === undefined ? 'leads-to' : 'picture-leads-to', {
-                    path: popup.href,
-                  })
-                : t('closed')}{' '}
+              {'signUp' in popup
+                ? t(ended === 'closed' ? 'closed' : `sign-up.${ended}`)
+                : pressed && popup.href !== undefined
+                  ? t(popup.design === undefined ? 'leads-to' : 'picture-leads-to', {
+                      path: popup.href,
+                    })
+                  : t('closed')}{' '}
               <button className="lnk" type="button" onClick={() => setOpen(true)}>
                 {t('show-again')}
               </button>
@@ -102,14 +107,24 @@ export function PopupPreviewStage({
       </div>
       {open && host !== null
         ? createPortal(
-            <PopupFrame
-              view={popup}
-              onClose={close}
-              onUse={used}
-              onUseInNewTab={(event) => {
-                if (event.button === 1) used(event);
-              }}
-            />,
+            'signUp' in popup ? (
+              <SignUpPreview
+                view={popup}
+                onEnd={(end) => {
+                  setEnded(end);
+                  setOpen(false);
+                }}
+              />
+            ) : (
+              <PopupFrame
+                view={popup}
+                onClose={close}
+                onUse={used}
+                onUseInNewTab={(event) => {
+                  if (event.button === 1) used(event);
+                }}
+              />
+            ),
             host,
           )
         : null}
