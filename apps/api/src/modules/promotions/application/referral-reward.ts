@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { creditKey, creditModeFor, type CreditMode } from '../domain/credit';
@@ -12,7 +13,12 @@ import {
   type ReferralReward,
   type ReferralTermsRecord,
 } from '../domain/referral-terms';
-import { couponRefusal, grantCouponInUnit, type CouponTerms } from './coupon-flow';
+import {
+  couponRefusal,
+  forgetCouponOwner,
+  grantCouponInUnit,
+  type CouponTerms,
+} from './coupon-flow';
 import { publishCreditChanges, type ChangedCredit } from './credit-events';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
 import type { UsageRecord } from './ports/promotion.repository';
@@ -31,6 +37,8 @@ import { locked } from './shared';
 //
 // The caller locks the REFERRAL promotion first (`lockProgram`): the caps and the month's budget
 // are counted under that lock, so two referrals decided together cannot both take the last place.
+
+const logger = new Logger('PromotionsReferralReward');
 
 export const isLive = (record: PromotionRecord, now: Temporal.Instant): boolean =>
   record.status === 'ACTIVE' &&
@@ -131,6 +139,60 @@ export function payFor(
     maxPerReferrer: promotion.maxUsesPerCustomer,
     costMinor: null,
   };
+}
+
+/** Who of the two is gone (their account erased); null when that cannot be read now. */
+export async function erasedOf(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  { referrerAccountId, refereeAccountId }: ReferralRecord,
+): Promise<ReadonlySet<Id<'Account'>> | null> {
+  const erased = new Set<Id<'Account'>>();
+  for (const accountId of [referrerAccountId, refereeAccountId]) {
+    const state = await deps.customerAccounts.isStillThere(context, accountId);
+    if (state === 'unknown') return null;
+    if (state === 'erased') erased.add(accountId);
+  }
+  return erased;
+}
+
+const NO_REWARD: ReferralReward = { creditMinor: null, coupon: null };
+
+/** The same for those who are still there: what a deleted account would get is nobody's cost. Null: nobody is left to pay. */
+export function payThoseThere(
+  pay: ReferralPay,
+  referral: ReferralRecord,
+  erased: ReadonlySet<Id<'Account'>>,
+): ReferralPay | null {
+  if (erased.size === 0) return pay;
+  const referrer = erased.has(referral.referrerAccountId) ? NO_REWARD : pay.referrer;
+  const referee = erased.has(referral.refereeAccountId) ? NO_REWARD : pay.referee;
+  const cost = rewardsCost({ referrer, referee });
+  if (cost === 0n) return null;
+  return { ...pay, referrer, referee, costMinor: pay.costMinor === null ? null : cost };
+}
+
+/**
+ * After the commit of a reward: a coupon given to an account that was deleted meanwhile is ended. The
+ * deletion ends the open coupons after it erased the
+ * account, so one that still sees the account here comes to this coupon too.
+ */
+export async function endCouponsOfErased(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  referral: ReferralRecord,
+): Promise<void> {
+  const erased = await erasedOf(deps, context, referral);
+  if (erased === null) {
+    logger.warn({
+      msg: 'promotions.referral.accounts-unknown',
+      referralId: referral.id,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return;
+  }
+  for (const accountId of erased) await forgetCouponOwner(deps, context, { accountId });
 }
 
 /** Whether the referrer (or the whole program) has all the rewarded friends it may have. */

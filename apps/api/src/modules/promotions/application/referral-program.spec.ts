@@ -752,6 +752,61 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       });
     });
 
+    describe('when an account was deleted', () => {
+      beforeEach(async () => {
+        await publish();
+        await joined(FRIEND);
+      });
+
+      it('pays the friend alone, and only that counts against the month', async () => {
+        p3.customerAccounts.erased.add(REFERRER);
+        expect(await deliver(FRIEND)).toBe('issued');
+        expect(wallet()).toEqual([]);
+        expect(couponsGiven()).toEqual([[FRIEND, 600n]]);
+        expect(referralOf(FRIEND)).toMatchObject({ status: 'QUALIFIED', costMinor: 600n });
+      });
+
+      it('pays the referrer alone when the friend is gone', async () => {
+        p3.customerAccounts.erased.add(FRIEND);
+        expect(await deliver(FRIEND)).toBe('issued');
+        expect(wallet()).toEqual([[REFERRER, 700n]]);
+        expect(couponsGiven()).toEqual([]);
+        expect(referralOf(FRIEND).costMinor).toBe(700n);
+      });
+
+      it('ends without a reward when nobody is left', async () => {
+        p3.customerAccounts.erased.add(REFERRER).add(FRIEND);
+        expect(await deliver(FRIEND)).toBe('rejected');
+        expect(referralOf(FRIEND)).toMatchObject({ status: 'EXPIRED', costMinor: null });
+        expect(wallet()).toEqual([]);
+        expect(couponsGiven()).toEqual([]);
+      });
+
+      it('tries again when the accounts cannot be read', async () => {
+        p3.customerAccounts.down = true;
+        expect(await deliver(FRIEND)).toBe('promotions.try-again');
+        expect(referralOf(FRIEND).status).toBe('PENDING');
+      });
+
+      it('ends the coupon when the account goes while the reward is written', async () => {
+        const seen = jest.spyOn(p3.customerAccounts, 'isStillThere');
+        for (const answer of ['there', 'there', 'there', 'erased'] as const) {
+          seen.mockResolvedValueOnce(answer);
+        }
+        expect(await deliver(FRIEND)).toBe('issued');
+        expect([...p3.coupons.rows.values()]).toMatchObject([
+          { customerAccountId: FRIEND, cancelledAt: clock.now() },
+        ]);
+      });
+
+      it('keeps the coupon when the accounts cannot be read afterwards', async () => {
+        const seen = jest.spyOn(p3.customerAccounts, 'isStillThere').mockResolvedValue('unknown');
+        seen.mockResolvedValueOnce('there').mockResolvedValueOnce('there');
+        expect(await deliver(FRIEND)).toBe('issued');
+        expect([...p3.coupons.rows.values()]).toMatchObject([{ cancelledAt: null }]);
+      });
+    });
+
     describe('while the order can still be returned', () => {
       const DAY = 24;
       const sellerOrderOf = (friend: Id<'Account'>) =>
@@ -938,6 +993,31 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         p3.payoutAnchors.broken = true;
         expect(await deliver(FRIEND)).toBe('promotions.try-again');
         expect(referralOf(FRIEND).status).toBe('PENDING');
+      });
+
+      it('waits when the accounts cannot be read, and pays only who is still there', async () => {
+        await deliverWithReturns(FRIEND);
+        pass(7 * DAY);
+        p3.customerAccounts.down = true;
+        expect(await decide()).toEqual({ postponed: 1 });
+        expect(referralOf(FRIEND).status).toBe('WAITING');
+        p3.customerAccounts.down = false;
+        p3.customerAccounts.erased.add(REFERRER);
+        pass(DAY);
+        expect(await decide()).toEqual({ rewarded: 1 });
+        expect(referralOf(FRIEND)).toMatchObject({ status: 'QUALIFIED', costMinor: 600n });
+        expect(wallet()).toEqual([]);
+        expect(couponsGiven()).toEqual([[FRIEND, 600n]]);
+      });
+
+      it('expires when both accounts were deleted while it waited', async () => {
+        await deliverWithReturns(FRIEND);
+        p3.customerAccounts.erased.add(REFERRER).add(FRIEND);
+        pass(7 * DAY);
+        expect(await decide()).toEqual({ rejected: 1 });
+        expect(referralOf(FRIEND)).toMatchObject({ status: 'EXPIRED', costMinor: null });
+        expect(wallet()).toEqual([]);
+        expect(couponsGiven()).toEqual([]);
       });
 
       it('gives a waiting friend one of the places, and shows both buyers no more than before', async () => {
@@ -1201,6 +1281,23 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         ok: false,
         error: { code: 'promotions.referral-decided' },
       });
+    });
+
+    it('pays only who still has an account, and nobody when both are gone', async () => {
+      const referralId = await held();
+      await release(referralId);
+      p3.customerAccounts.down = true;
+      expect(await work(referralId)).toBe('promotions.try-again');
+      p3.customerAccounts.down = false;
+      p3.customerAccounts.erased.add(REFERRER).add(FRIEND);
+      expect(await work(referralId)).toBe('held');
+      expect(referralOf(FRIEND).lastCheck?.findings).toContain('NOT_PAYABLE');
+      p3.customerAccounts.erased.delete(FRIEND);
+      await release(referralId);
+      expect(await work(referralId)).toBe('issued');
+      expect(referralOf(FRIEND)).toMatchObject({ status: 'QUALIFIED', costMinor: 600n });
+      expect(wallet()).toEqual([]);
+      expect(couponsGiven()).toEqual([[FRIEND, 600n]]);
     });
 
     it('pays over what two friends share, once a person has seen it', async () => {

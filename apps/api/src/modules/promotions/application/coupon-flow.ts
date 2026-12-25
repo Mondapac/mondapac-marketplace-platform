@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { CouponCancelled, CouponGranted, auditCode } from '../domain/audit';
@@ -33,6 +34,8 @@ import { activeSettings } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, locked, spendPlatformFundingProof } from './shared';
+
+const logger = new Logger('PromotionsCoupons');
 
 // Personal coupons (marketing phase 1, PR 1.2): giving one to a customer, taking it back, and the
 // lists of the customer and of an admin. Using one is not here: a coupon goes through the quote and
@@ -588,4 +591,31 @@ export async function forgetCouponOwner(
       });
     },
   );
+}
+
+/**
+ * After the commit of what an admin gave a customer, or asked to give: an account that was deleted
+ * meanwhile keeps nothing of it, no coupon and no note. The deletion ends the open coupons after it
+ * erased the account, so one that still sees the account here comes to these too. The admin is told
+ * the customer is not there, as if it had been seen before.
+ */
+export async function keptByCustomer<T>(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  customerAccountId: Id<'Account'>,
+  given: Result<T, PromotionsFailure>,
+): Promise<Result<T, PromotionsFailure>> {
+  if (!given.ok) return given;
+  const customer = await deps.customerAccounts.isActiveCustomer(context, customerAccountId);
+  if (customer === 'active') return given;
+  if (customer === 'unknown') {
+    logger.warn({
+      msg: 'promotions.coupon.owner-unknown',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return given;
+  }
+  const forgotten = await forgetCouponOwner(deps, context, { accountId: customerAccountId });
+  return forgotten.ok ? err(invalid('customerAccountId', 'not-found')) : forgotten;
 }

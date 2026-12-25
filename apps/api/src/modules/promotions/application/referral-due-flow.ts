@@ -16,7 +16,13 @@ import {
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { compareAccounts } from './referral-comparison';
-import { minFirstOrderOf, payFor, readProgram } from './referral-reward';
+import {
+  endCouponsOfErased,
+  erasedOf,
+  minFirstOrderOf,
+  payFor,
+  readProgram,
+} from './referral-reward';
 
 // The referrals whose order can no longer be returned (FE-20261225-referral-reward-after-refund-window).
 // A delivery only makes a referral WAITING until its seller order's payout release, which is the end
@@ -113,15 +119,18 @@ async function decideOne(
   }
   if (payFor(program.value, settings, order, now)?.mode !== 'REAL') return muchLater('not-payable');
 
+  const erased = await erasedOf(deps, context, referral);
+  if (erased === null) return soon('accounts-unknown');
   const check = await compareAccounts(deps, context, referral, orderId);
   const decided = await deps.unitOfWork.run(market, () =>
-    qualifyInUnit(deps, context, settings, referral, 'WAITING', order, check),
+    qualifyInUnit(deps, context, settings, referral, 'WAITING', order, check, erased),
   );
   if (!decided.ok) return soon('busy');
   if (decided.value.kind === 'nothing') return soon('changed');
   if (decided.value.kind === 'decided') {
     return decided.value.outcome === 'held' ? 'held' : 'rejected';
   }
+  await endCouponsOfErased(deps, context, referral);
   // The credits are reserved; what the wallet does not take now the grant job finishes.
   const settlements = await grantPending(deps, context, decided.value.credits);
   if (settlements !== null) await settleOnly(deps, context, settlements);

@@ -23,14 +23,15 @@ import { perUseOf } from '../domain/gift-coupon';
 import { instantOf, type PromotionRecord } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import {
-  ISSUE_KEY,
   couponRefusal,
+  type CouponTerms,
+  type CouponView,
   grantCouponInUnit,
   idOf,
   invalid,
+  ISSUE_KEY,
+  keptByCustomer,
   ownAccountRefusal,
-  type CouponTerms,
-  type CouponView,
 } from './coupon-flow';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
@@ -258,7 +259,7 @@ export async function giveApology(
   const now = deps.clock.now();
   const localMonth = localMonthOf(now, settings.timeZone);
   const { market } = context;
-  return deps.unitOfWork.run<ApologyView, PromotionsFailure>(market, async () => {
+  const given = await deps.unitOfWork.run<ApologyView, PromotionsFailure>(market, async () => {
     if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
     await deps.apologies.lockLimits(
       market,
@@ -326,6 +327,7 @@ export async function giveApology(
     );
     return ok({ apology, coupon: coupon.value });
   });
+  return keptByCustomer(deps, context, wish.customerAccountId, given);
 }
 
 /** The waiting apology, locked, that `adminId` may decide now; or the refusal. */
@@ -373,7 +375,7 @@ export async function approveApology(
   const refused = await customerRefusal(deps, context, seen.value.customerAccountId);
   if (refused !== null) return err(refused);
 
-  return deps.unitOfWork.run<ApologyView, PromotionsFailure>(market, async () => {
+  const given = await deps.unitOfWork.run<ApologyView, PromotionsFailure>(market, async () => {
     if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
     const found = await decidable(deps, context, adminId, id);
     if (!found.ok) return found;
@@ -418,6 +420,7 @@ export async function approveApology(
     );
     return ok({ apology: { ...waiting, ...decision }, coupon: coupon.value });
   });
+  return keptByCustomer(deps, context, seen.value.customerAccountId, given);
 }
 
 /** A second admin declines a waiting apology with a reason; its amount is free again. */

@@ -19,10 +19,13 @@ import type { DeliveredSellerOrderFacts } from './ports/order-facts';
 import { publishCreditChanges, type ChangedCredit } from './credit-events';
 import {
   capReached,
+  endCouponsOfErased,
+  erasedOf,
   isLive,
   lockProgram,
   minFirstOrderOf,
   payFor,
+  payThoseThere,
   readProgram,
   reserveRewards,
   shortageOf,
@@ -583,6 +586,8 @@ export async function qualifyInUnit(
   from: 'PENDING' | 'WAITING',
   facts: DeliveredSellerOrderFacts,
   check: ReferralCheck,
+  /** Who of the two has no account any more. */
+  erased: ReadonlySet<Id<'Account'>>,
   /** The delivery that decides it; none for the job that decides a WAITING one. */
   causedBy?: Id<'event'>,
 ): Promise<Result<Qualification, CreditFlowFailure>> {
@@ -593,10 +598,16 @@ export async function qualifyInUnit(
   if (program === null || facts.goodsPaid.amount < minFirstOrderOf(program)) {
     return ok({ kind: 'nothing' });
   }
-  const pay = payFor(program, settings, facts, now);
-  if (pay === null) return ok({ kind: 'nothing' });
+  const full = payFor(program, settings, facts, now);
+  if (full === null) return ok({ kind: 'nothing' });
   const { promotion } = program;
-  const record = pay.mode === 'RECORD';
+  const record = full.mode === 'RECORD';
+  const pay = payThoseThere(full, referral, erased);
+  if (pay === null) {
+    if (record) return ok({ kind: 'nothing' });
+    await deps.referrals.decide(market, referral.id, { status: 'EXPIRED' }, now, from);
+    return ok({ kind: 'decided', outcome: 'rejected' });
+  }
   // A test-mode run decides nothing about the referral, so it neither rejects nor qualifies it.
   const reject = async (reason: ReferralRejectReason) => {
     if (record) return ok({ kind: 'nothing' } as const);
@@ -854,6 +865,8 @@ export async function qualifyReferralOnDelivery(
 
   // The abuse check (R16): one card with the referrer is refused; a shared address may be a family,
   // and what could not be compared is not a guess, so both wait for a person.
+  const erased = await erasedOf(deps, context, referral);
+  if (erased === null) return tryAgain();
   const check = await compareAccounts(deps, context, referral, order.orderId);
 
   const decided = await deps.unitOfWork.run(market, () =>
@@ -865,6 +878,7 @@ export async function qualifyReferralOnDelivery(
       'PENDING',
       order,
       check,
+      erased,
       input.delivery.eventId,
     ),
   );
@@ -873,6 +887,7 @@ export async function qualifyReferralOnDelivery(
   if (result.kind === 'nothing') return handled(deps, context, input.delivery, 'pending');
   if (result.kind === 'decided') return handled(deps, context, input.delivery, result.outcome);
   if (result.mode === 'RECORD') return handled(deps, context, input.delivery, 'recorded');
+  await endCouponsOfErased(deps, context, referral);
   const settlements = await grantPending(deps, context, result.credits);
   if (settlements === null) return tryAgain();
   return settleAndHandle(deps, context, input.delivery, settlements, 'issued');
