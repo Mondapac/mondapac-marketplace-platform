@@ -1267,6 +1267,23 @@ store credit, coupons and added codes with the code box, and one next step. No m
 - **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
   cannot show the coupons.
 
+## What the automatic emails ask (marketing plan PR 5.4, 2026-12-25)
+
+`PromotionsMessagesFacade`, rule `system`, never over HTTP. Its answers follow the Rewards page, so an
+email never promises what the page or the checkout would not give:
+
+- `endingCouponOwners`: a page of the customers who may have a coupon or an added code that ends in a
+  window (a coupon's own end through `promotion_coupon_grants_open_ends_at_idx`, or its promotion's).
+- `endingCoupons`: how many of one customer's are ready and end in the window, and the first end.
+  Never which ones.
+- `firstOrderOffer`: the first-order discount by `firstOrderFor`. The job has no session of the
+  customer, so whether their earlier account was erased (R22) comes from identity's
+  `customerAccountReturned`; anything that cannot be read is no offer.
+
+The other two reads of the same emails: legal's `newMarketingEmailAgreements` (who agreed to
+marketing email for the first time in a window) and customers' `customersLastOrderedIn` (whose last
+order was in a window, without the customers who asked for their account to be deleted).
+
 ## Savings and activity (marketing plan PR 3.9, 2026-12-25)
 
 What a buyer saved this year and what they earned and used: a line and the three newest rows on

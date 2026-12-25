@@ -1,5 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { EmailMarks } from '../accounts/email-marks';
@@ -14,6 +14,24 @@ export interface OwnAccountReturnedDependencies {
   readonly accounts: AccountRepository;
   readonly emailMarks: EmailMarks;
   readonly clock: Clock;
+}
+
+/** Whether the account's address is that of an erased account; `access.unavailable` when it cannot be told. */
+export async function readAccountReturned(
+  deps: OwnAccountReturnedDependencies,
+  market: MarketContext,
+  accountId: Id<'Account'>,
+): Promise<Result<boolean, { readonly code: 'access.unavailable' }>> {
+  const read = await deps.unitOfWork.run<boolean | null, never>(
+    market,
+    async () => {
+      const account = await deps.accounts.findById(market, accountId);
+      if (account === null) return ok(null);
+      return ok(await deps.emailMarks.isReturned(market, account.state, deps.clock.now()));
+    },
+    { readOnly: true },
+  );
+  return read.ok && read.value !== null ? ok(read.value) : err({ code: 'access.unavailable' });
 }
 
 /**
@@ -52,17 +70,6 @@ export class OwnAccountReturned extends UseCase<
     ) {
       return err({ code: 'access.denied' });
     }
-    const read = await this.deps.unitOfWork.run<boolean | null, never>(
-      market,
-      async () => {
-        const account = await this.deps.accounts.findById(market, actor.accountId);
-        if (account === null) return ok(null);
-        return ok(
-          await this.deps.emailMarks.isReturned(market, account.state, this.deps.clock.now()),
-        );
-      },
-      { readOnly: true },
-    );
-    return read.ok && read.value !== null ? ok(read.value) : err({ code: 'access.unavailable' });
+    return readAccountReturned(this.deps, market, actor.accountId);
   }
 }
