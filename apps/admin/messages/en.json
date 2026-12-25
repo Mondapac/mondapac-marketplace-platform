@@ -34034,7 +34034,7 @@
         "name": {
           "area": "Area",
           "status": "Status",
-          "claim": "Has a claim word or legal text",
+          "claim": "Has a claim word",
           "placeholders": "Has a placeholder, plural or tag",
           "kind": "Where",
           "doubt": "AI draft with a doubt"

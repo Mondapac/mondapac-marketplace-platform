@@ -50,10 +50,11 @@ GRANT SELECT, INSERT ON TABLE "languages"."site_legal_sign_offs" TO "mondapac_ap
 -- Nobody translates a legal page any more, so its words are no texts of the translation store: the
 -- keys kept from before and their translations become obsolete, as when a sync drops a text, and no
 -- key can become active again (also not by a node of the release before: the lock keeps its sync
--- out until the CHECK stands). The words stay in the tables.
-LOCK TABLE "languages"."translation_keys" IN SHARE ROW EXCLUSIVE MODE;
+-- out until the CHECK stands, and is from the start the one the CHECK needs, so that a unit which has
+-- read a key and then writes it cannot deadlock with it). The words stay in the tables.
+LOCK TABLE "languages"."translation_keys" IN ACCESS EXCLUSIVE MODE;
 
-UPDATE "languages"."translation_keys" SET "state" = 'obsolete'
+UPDATE "languages"."translation_keys" SET "state" = 'obsolete', "updated_at" = greatest("updated_at", now())
   WHERE starts_with("key", 'legal.') AND "state" = 'active';
 
 UPDATE "languages"."translations"
