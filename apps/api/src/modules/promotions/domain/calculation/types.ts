@@ -38,6 +38,8 @@ export const PROMOTION_TYPES = [
   'CUSTOMER_GROUP',
   /** A seller's cart discount for the customers who follow its store. */
   'STORE_FOLLOWER',
+  /** Units of one product free from a minimum spend in the same store (a seller's or the platform's). */
+  'GIFT_WITH_PURCHASE',
 ] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];
 
@@ -186,6 +188,20 @@ export interface CalculationPromotion {
   readonly codeUsed?: boolean;
   /** Who the promotion is for; absent or null is every customer. */
   readonly audience?: Audience | null;
+  /**
+   * GIFT_WITH_PURCHASE: the gift. `minSpend` is measured on the goods that count without the gift
+   * units, `sellerIds` of a platform gift names its one store, and `reward` is not used.
+   */
+  readonly gift?: GiftTerms | null;
+}
+
+/** The gift of a gift with purchase. */
+export interface GiftTerms {
+  readonly productId: string;
+  /** The most units that are free in one order. */
+  readonly quantity: number;
+  /** The highest list price of one gift unit: a dearer unit of the product is not the gift. */
+  readonly maxUnitPrice: bigint;
 }
 
 /** One tier of a tiered cart discount. */
@@ -277,6 +293,26 @@ export interface AppliedPromotion {
   readonly platformShare: bigint;
 }
 
+/** A gift with purchase that was given; its amount is in the allocations of the lines it is spread over. */
+export interface AppliedGift {
+  readonly promotionId: string;
+  /** The store of the gift and of the goods that earned it. */
+  readonly sellerId: string;
+  readonly productId: string;
+  /** The free units, and what they cost before the gift. */
+  readonly units: number;
+  readonly amount: bigint;
+  /** The goods that count, without the gift units, as the minimum spend measured them. */
+  readonly spend: bigint;
+  /** The lines that hold the free units. */
+  readonly lines: readonly {
+    readonly lineId: string;
+    readonly units: number;
+    /** What they would count as spend: their price after the item discounts, before any gift. */
+    readonly value: bigint;
+  }[];
+}
+
 /** What became of the entered code. */
 export type CodeOutcome = 'NONE' | 'APPLIED' | 'NOT_APPLIED' | 'UNKNOWN';
 
@@ -298,6 +334,8 @@ export interface CalculationOutput {
   readonly lines: readonly LineResult[];
   readonly shipping: readonly ShippingResult[];
   readonly applied: readonly AppliedPromotion[];
+  /** The gifts with purchase among `applied`, by promotion id. */
+  readonly gifts: readonly AppliedGift[];
   readonly code: CodeOutcome;
   readonly totals: CalculationTotals;
 }

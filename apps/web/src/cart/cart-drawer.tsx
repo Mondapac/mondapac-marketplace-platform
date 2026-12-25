@@ -9,7 +9,7 @@ import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { useServerPricedView } from './cart-pricing.ts';
-import { ItemThumb, LineStepper, RemoveLine, groupAnchor } from './cart-parts.tsx';
+import { ItemThumb, LineStepper, RemoveLine, SellerGift, groupAnchor } from './cart-parts.tsx';
 
 /**
  * The cart drawer of the header's cart button and the Cart tab: a right-hand dialog (380px, full
@@ -98,6 +98,7 @@ export function CartDrawer() {
                         })}
                       </p>
                     ) : null}
+                    <SellerGift view={view} sellerId={seller.id} />
                     <ul className="dl">
                       {group.lines.map((line) => (
                         <li key={line.id}>

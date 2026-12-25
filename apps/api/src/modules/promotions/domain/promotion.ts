@@ -63,6 +63,8 @@ export const CREATABLE_TYPES = [
   'STORE_FOLLOWER',
   'REFERRAL',
   'CASHBACK',
+  // Marketing plan phase 2.
+  'GIFT_WITH_PURCHASE',
 ] as const satisfies readonly (PromotionType | CreditType)[];
 export type CreatableType = (typeof CREATABLE_TYPES)[number];
 /** A creatable type that is a discount (everything but the credit types). */
@@ -89,6 +91,8 @@ export interface PromotionRules {
   readonly newSellerDays: number;
   readonly platformBudgetStepUpMinor: bigint;
   readonly gstRulingConfirmed: boolean;
+  /** Market config `promotions.giftWithPurchase`: gifts may be made and given. Absent: they may not. */
+  readonly giftWithPurchase?: boolean;
   /**
    * Phase 3 (Market config `promotions.customerGroup`): the days a customer-group promotion uses
    * when its admin gives none. Absent or null: the admin must say.
@@ -164,7 +168,7 @@ export interface PromotionDraft extends GoodsTargets {
   readonly tiers: readonly TierDraft[];
   /** BUY_X_GET_Y: buy this many units... */
   readonly buyQty: number | null;
-  /** ...and the cheapest this many more get the reward. */
+  /** ...and the cheapest this many more get the reward. GIFT_WITH_PURCHASE: the free units. */
   readonly getQty: number | null;
   /** MULTI_BUY: units in one group. */
   readonly groupQty: number | null;
@@ -172,6 +176,11 @@ export interface PromotionDraft extends GoodsTargets {
   readonly bundleItems: readonly BundleItemDraft[];
   /** BUY_X_GET_Y, MULTI_BUY, BUNDLE: the most groups or sets in one order; null for no limit. */
   readonly maxRepeatsPerOrder: number | null;
+  /**
+   * GIFT_WITH_PURCHASE: the product that is free from `minSpendMinor` in its store. `reward` is
+   * FIXED: the highest list price one gift unit may have, not money off.
+   */
+  readonly giftProductId: Id<'Product'> | null;
   /** FLASH_SALE: the units the sale may sell in all. */
   readonly flashUnitLimit: number | null;
   /** FLASH_SALE: the IANA zone of the owning party, in which the window was written. */
@@ -260,6 +269,8 @@ export const MAX_TIERS = 10;
 export const MAX_BUNDLE_ITEMS = 20;
 /** The most units a group, a set, a repeat limit or a quantity in a bundle may name. */
 export const MAX_UNITS = 1000;
+/** The most free units a gift with purchase may give in one order. */
+export const MAX_GIFT_UNITS = 10;
 /** The most days a customer-group segment may name (about ten years). */
 export const MAX_SEGMENT_DAYS = 3650;
 /** Types only a seller makes, types only an admin makes (the rest either, with the owner's money). */
@@ -279,7 +290,7 @@ export const ADMIN_ONLY_TYPES: readonly CreatableType[] = [
   'REFERRAL',
   'CASHBACK',
 ];
-/** Every type a seller may own (the last two only for its own exclusive customers). */
+/** Every type a seller may own (CUSTOMER_GROUP, CASHBACK: only for its own exclusive customers). */
 export const SELLER_TYPES: readonly CreatableType[] = [
   ...SELLER_ONLY_TYPES,
   'CART_DISCOUNT',
@@ -287,6 +298,7 @@ export const SELLER_TYPES: readonly CreatableType[] = [
   'FLASH_SALE',
   'CUSTOMER_GROUP',
   'CASHBACK',
+  'GIFT_WITH_PURCHASE',
 ];
 /** Types an owner must aim at some goods (a seller's own; the platform's flash sale names them too). */
 const NEEDS_GOODS: readonly CreatableType[] = [
@@ -325,6 +337,7 @@ export function layerOf(
       return 'ITEM';
     case 'CART_DISCOUNT':
     case 'CART_CODE':
+    case 'GIFT_WITH_PURCHASE':
       return kind === 'seller' ? 'SELLER_CART' : 'PLATFORM_CART';
     case 'FIRST_ORDER':
     case 'TIERED_CART':
@@ -751,6 +764,13 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     issues,
     MAX_UNITS,
   );
+  let giftProductId: Id<'Product'> | null = null;
+  if (raw.giftProductId !== undefined && raw.giftProductId !== null) {
+    const parsed =
+      typeof raw.giftProductId === 'string' ? parseId<'Product'>(raw.giftProductId) : null;
+    if (parsed === null || !parsed.ok) issues.push({ path: 'giftProductId', code: 'value' });
+    else giftProductId = parsed.value;
+  }
   const bundleItems = parseBundleItems(raw.bundleItems, issues);
   if (type === 'BUNDLE' && raw.bundleItems === undefined) {
     issues.push({ path: 'bundleItems', code: 'required' });
@@ -832,6 +852,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     groupQty,
     bundleItems,
     maxRepeatsPerOrder,
+    giftProductId,
     flashUnitLimit,
     flashTimeZone,
     segmentKind,
@@ -845,13 +866,19 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
 /**
  * The reward the Market's percent limits are read against. A percent off a unit is that percent;
  * "buy X get Y" at a percent is the share of a full group it takes off (buy 2 get 1 free is
- * 3333 bps), so the limits mean the same for every type. A fixed amount, a group price and an
+ * 3333 bps), so the limits mean the same for every type. A gift with purchase is its highest price as
+ * a share of the smallest cart that earns it (rounded up). A fixed amount, a group price and an
  * amount off a set cannot be compared with a price here: the calculation holds them to the same
  * limits per line instead.
  */
 export function approvalRewardOf(
-  draft: Pick<PromotionDraft, 'type' | 'reward' | 'buyQty' | 'getQty'>,
+  draft: Pick<PromotionDraft, 'type' | 'reward' | 'buyQty' | 'getQty' | 'minSpendMinor'>,
 ): Reward {
+  if (draft.type === 'GIFT_WITH_PURCHASE' && draft.reward.kind === 'FIXED') {
+    const value = draft.reward.amount * BigInt(draft.getQty ?? 1);
+    const cart = (draft.minSpendMinor ?? 0n) + value;
+    return { kind: 'PERCENT', bps: Number((value * BigInt(MAX_BPS) + cart - 1n) / cart) };
+  }
   if (
     draft.type === 'BUY_X_GET_Y' &&
     draft.reward.kind === 'PERCENT' &&
@@ -902,7 +929,8 @@ function checkTypeFields(
   only(draft.refereeRewardMinor !== null, 'REFERRAL', 'refereeRewardMinor');
   only(draft.tiers.length > 0, 'TIERED_CART', 'tiers');
   only(draft.buyQty !== null, 'BUY_X_GET_Y', 'buyQty');
-  only(draft.getQty !== null, 'BUY_X_GET_Y', 'getQty');
+  only(draft.getQty !== null, ['BUY_X_GET_Y', 'GIFT_WITH_PURCHASE'], 'getQty');
+  only(draft.giftProductId !== null, 'GIFT_WITH_PURCHASE', 'giftProductId');
   only(draft.groupQty !== null, 'MULTI_BUY', 'groupQty');
   only(draft.bundleItems.length > 0, 'BUNDLE', 'bundleItems');
   only(draft.flashUnitLimit !== null, 'FLASH_SALE', 'flash');
@@ -955,6 +983,27 @@ function checkTypeFields(
       if (draft.bundleItems.length < 2) bad('bundleItems', 'too-few');
       if (draft.reward.kind !== 'FIXED') bad('reward.kind', 'value');
       break;
+    case 'GIFT_WITH_PURCHASE': {
+      if (rules.giftWithPurchase !== true) bad('type', 'unavailable');
+      if (draft.giftProductId === null) bad('giftProductId', 'required');
+      if (draft.getQty === null) bad('getQty', 'required');
+      else if (draft.getQty > MAX_GIFT_UNITS) bad('getQty', 'value');
+      if (draft.minSpendMinor === null) bad('minSpendMinor', 'required');
+      else if (draft.minSpendMinor < 1n) bad('minSpendMinor', 'value');
+      if (draft.reward.kind !== 'FIXED') bad('reward.kind', 'value');
+      // A gift is given whole or not at all, so nothing may hold its amount down.
+      if (draft.maxPerOrderMinor !== null) bad('maxPerOrderMinor', 'not-allowed');
+      if (
+        draft.budgetMinor !== null &&
+        draft.reward.kind === 'FIXED' &&
+        draft.budgetMinor < draft.reward.amount * BigInt(draft.getQty ?? 1)
+      ) {
+        bad('budgetMinor', 'below-one-gift');
+      }
+      // The gift and the goods that earn it are of one store: a seller's own, or the one named here.
+      if (draft.funding !== 'SELLER' && draft.sellerIds.length !== 1) bad('sellerIds', 'one-store');
+      break;
+    }
     case 'FLASH_SALE':
       if (draft.flashUnitLimit === null) bad('flash.unitLimit', 'required');
       if (draft.flashTimeZone === null) bad('flash.timeZone', 'required');
@@ -1181,7 +1230,14 @@ export function checkDraft(
     headline.kind === 'PERCENT' &&
     headline.bps > rules.sellerMaxDiscountBps
   ) {
-    bad(draft.type === 'BUY_X_GET_Y' ? 'getQty' : 'reward.bps', 'exceeds-seller-maximum');
+    bad(
+      draft.type === 'BUY_X_GET_Y'
+        ? 'getQty'
+        : draft.type === 'GIFT_WITH_PURCHASE'
+          ? 'reward.amountMinor'
+          : 'reward.bps',
+      'exceeds-seller-maximum',
+    );
   }
   // A co-funded percent reward: the seller pays what the platform does not, so the seller's share
   // of the discount (reward x (10000 - split)) must stay within the seller maximum too. A fixed

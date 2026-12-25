@@ -635,7 +635,10 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
         promotions.coupons = [coupon];
 
         expect(await summarise()).toMatchObject({ ok: true, value: { coupons: [coupon] } });
-        expect(promotions.couponAsks).toEqual([promotions.quotes.at(-1)!.request]);
+        // The same cart; what the buyer is told about gifts is asked of the quote alone.
+        const { giftHints, ...cart } = promotions.quotes.at(-1)!.request;
+        expect(giftHints).toBe(true);
+        expect(promotions.couponAsks).toEqual([cart]);
       });
 
       it('answers null when they cannot be read: the summary stands', async () => {

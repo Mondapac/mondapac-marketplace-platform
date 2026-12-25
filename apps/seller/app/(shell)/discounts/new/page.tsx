@@ -45,6 +45,16 @@ export default async function NewDiscountPage({
         );
       }
       if (discount === null && !isFormType(type)) notFound();
+      if ((discount?.type ?? type) === 'GIFT_WITH_PURCHASE' && !options.gifts) {
+        return (
+          <EmptyState
+            size="page"
+            icon="tag"
+            title={t('form.gift.off.title')}
+            body={t('form.gift.off.body')}
+          />
+        );
+      }
       return (
         <DiscountFormPage
           initial={

@@ -83,6 +83,8 @@ export interface OwnPromotionFormOptions {
   /** Live and waiting promotions, and how many the Market allows. */
   readonly activeCount: number;
   readonly maxActive: number;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
 }
 
 export async function ownFormOptions(
@@ -119,6 +121,7 @@ export async function ownFormOptions(
     newSellerDays: rules.newSellerDays,
     activeCount: count.value,
     maxActive: maxActivePromotionsPerSeller,
+    gifts: rules.giftWithPurchase === true,
   });
 }
 

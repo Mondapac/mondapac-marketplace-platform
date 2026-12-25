@@ -1146,6 +1146,7 @@
   },
   { "name": "promotions.list-public-offers", "rule": "anonymous" },
   { "name": "promotions.list-sale-prices", "rule": "anonymous" },
+  { "name": "promotions.list-sale-scopes", "rule": "anonymous" },
   { "name": "promotions.list-stale-redemptions", "rule": "system" },
   { "name": "promotions.list-store-offers", "rule": "anonymous" },
   { "name": "promotions.qualify-referral-on-delivery", "rule": "system" },
@@ -1274,6 +1275,7 @@
   { "name": "search.list-bought-together", "rule": "anonymous" },
   { "name": "search.list-for-you", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "search.list-for-you-guest", "rule": "anonymous" },
+  { "name": "search.list-offers", "rule": "anonymous" },
   {
     "name": "search.list-personal-showcase",
     "rule": "own-resources",

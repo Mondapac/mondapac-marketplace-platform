@@ -4,10 +4,12 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type {
   CartQuote,
   CodeRefusal,
+  GiftOffer,
   QuoteRequest,
   QuoteResult,
 } from '../contracts/promotions.facade';
 import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
+import { giftOffersOf, type GiftOffer as CalculatedGift } from '../domain/calculation/gift-offers';
 import { couponIdOf, isCouponOver, withCouponAmount, type CouponRecord } from '../domain/coupon';
 import { savedCodeIdOf } from '../domain/saved-code';
 import { wholeDaysBetween } from '../domain/credit';
@@ -35,6 +37,7 @@ import {
 import type { PromotionsFailure } from './failures';
 import { adminAccountId } from './caller';
 import { buyerDiscountsOf, codeRefusalOf, NOT_USABLE, refuse } from './code-answer';
+import { giftsOnSale } from './gift-product';
 import { readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import { budgetMonthOf } from '../domain/redemption';
@@ -63,6 +66,18 @@ export interface PromotionExtras {
   /** Which categories, brands and collections the products of the cart are in. */
   readonly goods?: GoodsFacts;
 }
+
+/**
+ * The largest share of a line a discount paid by the seller may take off: the Market's seller
+ * maximum, and until an admin has approved it the approval threshold too.
+ */
+export const sellerShareCapBps = (
+  record: Pick<PromotionRecord, 'priorApproved'>,
+  { rules }: PromotionsSettings,
+): number =>
+  record.priorApproved
+    ? rules.sellerMaxDiscountBps
+    : Math.min(rules.sellerMaxDiscountBps, rules.priorApprovalDiscountBps);
 
 /** A stored promotion that is a discount (the credit types never reach the calculation). */
 export type DiscountRecord = PromotionRecord & { readonly type: DiscountType };
@@ -168,14 +183,21 @@ export function calculationPromotionOf(
           }
         : null,
     unitLimit: extra.unitLimit ?? null,
+    gift:
+      record.type === 'GIFT_WITH_PURCHASE' &&
+      record.giftProductId !== null &&
+      record.getQty !== null &&
+      record.reward.kind === 'FIXED'
+        ? {
+            productId: record.giftProductId,
+            quantity: record.getQty,
+            maxUnitPrice: record.reward.amount,
+          }
+        : null,
     // A seller's promotion is held to the Market's seller maximum, and, until an admin has
     // approved or reviewed it, to the approval threshold too (a fixed amount cannot be compared
     // with a price when it is written).
-    maxShareBps: sellerFunded
-      ? record.priorApproved
-        ? settings.rules.sellerMaxDiscountBps
-        : Math.min(settings.rules.sellerMaxDiscountBps, settings.rules.priorApprovalDiscountBps)
-      : null,
+    maxShareBps: sellerFunded ? sellerShareCapBps(record, settings) : null,
     // A co-funded campaign is held to the seller maximum on the seller's own share of every line:
     // the seller pays what the platform does not, whatever the reward and the split.
     sellerMaxShareBps: record.funding === 'CO_FUNDED' ? settings.rules.sellerMaxDiscountBps : null,
@@ -239,6 +261,8 @@ export function promotionsForCart(args: {
     if (record.currency !== settings.currency) continue;
     if (record.testMode && !testMode) continue;
     if (record.funding !== 'SELLER' && !platformMoneyAllowed) continue;
+    // Switched off for the Market: the gifts that exist stop too.
+    if (record.type === 'GIFT_WITH_PURCHASE' && settings.rules.giftWithPurchase !== true) continue;
     const usage = args.usage.get(record.id);
     if (record.maxTotalUses !== null && (usage?.usesCount ?? 0) >= record.maxTotalUses) continue;
     if (record.maxUsesPerCustomer !== null && args.customerUses !== undefined) {
@@ -252,6 +276,12 @@ export function promotionsForCart(args: {
     if (record.type === 'BUY_X_GET_Y' && (record.buyQty === null || record.getQty === null))
       continue;
     if (record.type === 'MULTI_BUY' && record.groupQty === null) continue;
+    if (
+      record.type === 'GIFT_WITH_PURCHASE' &&
+      (record.giftProductId === null || record.getQty === null || record.minSpendMinor === null)
+    ) {
+      continue;
+    }
     if (needsAudience(record) && audienceOf(record) === null) {
       continue;
     }
@@ -633,11 +663,8 @@ export async function loadCart(
   };
 }
 
-/**
- * The calculation of a loaded cart: the quote and the redemption run this same function, so what
- * checkout shows and what the redemption writes cannot differ for the same facts.
- */
-export function priceCart(
+/** What the calculation is given for a loaded cart. */
+function cartInputOf(
   request: QuoteRequest,
   settings: PromotionsSettings,
   loaded: LoadedCart,
@@ -646,7 +673,7 @@ export function priceCart(
   customer: CustomerFacts | null,
   goods: GoodsFacts,
   code: string | null,
-): Result<QuoteResult, PromotionsFailure> {
+): CalculationInput {
   const zones = [...new Set(request.shipping.map((charge) => charge.zoneCode))].sort();
   // Units left of each flash sale: its limit less the units sold. A count that cannot be read is
   // unknown: the sale is left out of a real order (fail closed) and counts as sold 0 in a test
@@ -681,15 +708,23 @@ export function priceCart(
             used: isFoundUsed(loaded, loaded.found),
           },
   });
-  const result = calculateDiscounts(
-    toInput(
-      { ...request, code },
-      settings.currency,
-      promotions,
-      settings.lineDiscountCapBps,
-      customer,
-    ),
+  return toInput(
+    { ...request, code },
+    settings.currency,
+    promotions,
+    settings.lineDiscountCapBps,
+    customer,
   );
+}
+
+/**
+ * The calculation of a loaded cart: the quote and the redemption run this same function, so what
+ * checkout shows and what the redemption writes cannot differ for the same facts.
+ */
+export function priceCart(
+  ...cart: Parameters<typeof cartInputOf>
+): Result<QuoteResult, PromotionsFailure> {
+  const result = calculateDiscounts(cartInputOf(...cart));
   if (!result.ok) {
     return err({ code: 'validation.failed', fields: [{ path: result.error.path, code: 'value' }] });
   }
@@ -764,6 +799,7 @@ export async function quote(
           ...bare.value,
           codeRefusal: request.code === null ? null : NOT_USABLE,
           discounts: [],
+          giftOffers: [],
         })
       : bare;
   }
@@ -842,6 +878,103 @@ export async function quote(
       codePromotionId,
       new Map(cart.records.map((record) => [record.id, record.ownerSellerId])),
     ),
+    giftOffers:
+      request.giftHints !== true
+        ? []
+        : await giftHints(deps, context, request, settings, now, !strict, priced.value, {
+            loaded: cart,
+            sold,
+            customer,
+            goods,
+            code,
+          }).catch((error: unknown) => {
+            // A hint helps the buyer; it never fails a cart that is priced.
+            logger.warn({ msg: 'promotions.quote.gift-hints-failed', err: error });
+            return [];
+          }),
+  });
+}
+
+/**
+ * What the buyer is told about gifts. A gift that is not in the cart yet can meet promotions the
+ * cart has nothing for (a buy X get Y on its category), so when there is one, they and the groups
+ * of its product are read as if it were there. The quote itself never sees that second reading.
+ */
+async function giftHints(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  request: QuoteRequest,
+  settings: PromotionsSettings,
+  now: Temporal.Instant,
+  perCustomer: boolean,
+  priced: QuoteResult,
+  facts: {
+    readonly loaded: LoadedCart;
+    readonly sold: ReadonlyMap<Id<'Promotion'>, number> | null;
+    readonly customer: CustomerFacts | null;
+    readonly goods: GoodsFacts;
+    readonly code: string | null;
+  },
+): Promise<GiftOffer[]> {
+  if (settings.rules.giftWithPurchase !== true) return [];
+  const { sold, customer, code } = facts;
+  let { loaded, goods } = facts;
+  const sellers = new Set<string>(request.lines.map((line) => line.sellerId));
+  const inCart = new Set<string>(request.lines.map((line) => line.productId));
+  const gifts = loaded.records.flatMap((record) => {
+    const sellerId = record.ownerSellerId ?? record.sellerIds[0];
+    return record.giftProductId !== null && sellerId !== undefined && sellers.has(sellerId)
+      ? [{ productId: record.giftProductId, sellerId }]
+      : [];
+  });
+  if (gifts.length === 0) return [];
+  const missing = gifts.filter(({ productId }) => !inCart.has(productId));
+  if (missing.length > 0) {
+    const template = request.lines[0]!;
+    const withGifts = {
+      ...request,
+      lines: [...request.lines, ...missing.map((gift) => ({ ...template, ...gift }))],
+    };
+    const again = await deps.unitOfWork.run(
+      context.market,
+      async () => ok(await loadCart(deps, context, withGifts, settings, now, code, perCustomer)),
+      { readOnly: true },
+    );
+    if (!again.ok) return [];
+    loaded = again.value;
+    goods = await readGoodsFacts(
+      deps,
+      context,
+      withGifts.lines.map((line) => line.productId),
+      loaded.records,
+    );
+  }
+  const offers = giftOffersOf(
+    cartInputOf(request, settings, loaded, sold, customer, goods, code),
+    priced,
+    calculateDiscounts,
+  );
+  return namedGifts(deps, context, await giftsOnSale(deps, context, offers));
+}
+
+/**
+ * The gifts with their names. One that has no page now is left out, and so are all when the names
+ * cannot be read: the hint helps the buyer and never fails a cart.
+ */
+async function namedGifts(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  offers: readonly CalculatedGift[],
+): Promise<GiftOffer[]> {
+  if (offers.length === 0) return [];
+  const names = await deps.productNames.productNames(
+    context,
+    offers.map((offer) => offer.productId as Id<'Product'>),
+  );
+  if (names === 'unavailable') return [];
+  return offers.flatMap((offer) => {
+    const productName = names.get(offer.productId as Id<'Product'>);
+    return productName === undefined ? [] : [{ ...offer, productName }];
   });
 }
 
