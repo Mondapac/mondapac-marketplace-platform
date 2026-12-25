@@ -433,7 +433,7 @@ Category overrides and registration changes are audited by their owners (`catalo
 *ADR-0073: `MarketConfig.legalEntity` is not built, so nothing here needs it; Mondapac's status comes from `tax`'s own periods (4.9). `commissionTax` takes the values frozen at placement and no `at`. Delivery follows 4.5. `tax` stores its own records (7).*
 
 - Shared-file PR announced on the board: `MarketConfig.legalEntity` (AU with an empty registration list until the agent answers; ZZ with both states in fixtures) and the reserved `tax` section key (PL1). Slice 1.
-- `sellers` mini-review: ST1 (`taxRegistrationOf`, batch, `anonymous`/`system`, no number) and the batch form of `taxProfileOf` for `ordering`. Slice 2.
+- `sellers` mini-review: ST1 (`taxRegistrationOf`, batch, `anonymous` (as built, no `system` twin), no number) and the batch form of `taxProfileOf` for `ordering`. Slice 2.
 - Kernel `Money`, `scaleMoney`, `allocateMoney`: exist.
 - Identity permission registry (exists); outbox, inbox, scheduler and audit writer for slice 6.
 - `ordering` G2 accepts the facade of 6.2 and PD7; `commission-payouts` G2 accepts `commissionTax` and PD8.
@@ -519,7 +519,7 @@ AG-1 issuing customer tax invoices on the seller's behalf (name and ABN); AG-2 p
 - ADR-0036 (accepted by Ali 2026-10-08, Hassan accepted with the tax G2; owner informed): move into `docs/adr/`, with an "Amended by ADR-0036" line on ADR-0007's status.
 - Shared-file PR, announced on the board (Hassan H3): CODEOWNERS entries for the `tax` section of `config/markets/*.json` and the rule-set golden list.
 - Tax brief change log through a mini-review signed by Hadi and Ali: T1 (no `catalog` dependency), T3 (turnover through the `ordering` port; "data from day one" held by `ordering`'s documents), T4 (category list stays in `catalog`), ST1, brief s5 line 69 fix (Ali G1 ruling 2).
-- `sellers` mini-review (SMR thread; Hadi → Mohammad → Mojtaba → Hassan → Ali; before ordering and tax slice 2): ST1 `taxRegistrationOf` (batch, `anonymous`/`system` pair, no number), batch `taxProfileOf` (system), S-3 invoice identity as of an instant, S-2 `recordFirstSale`.
+- `sellers` mini-review (SMR thread; Hadi → Mohammad → Mojtaba → Hassan → Ali; before ordering and tax slice 2): ST1 `taxRegistrationOf` (batch, `anonymous` (as built, no `system` twin), no number), batch `taxProfileOf` (system), S-3 invoice identity as of an instant, S-2 `recordFirstSale`.
 - Platform shared-file PR, announced on the board: `legalEntity`, reserved `tax` section (PL1).
 - `ordering` G2: aligned in this revision (T7, PD7, PD3, the number read at issue, `SellerTurnoverSource` before slice 6).
 - `commission-payouts` G2: `commissionTax`, `reverseCommissionTax`, PD8 (with the reversal reference), behaviour on `tax.legal-entity-registration-unknown`.

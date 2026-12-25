@@ -54,7 +54,7 @@ describe('what sellers tells tax of a registration (tax design 6.1, H4)', () => 
       ({ file }) => file === 'modules/sellers/contracts/seller-tax-registration.contract.ts',
     )!.text;
     const answer = /export type SellerTaxRegistration =([\s\S]*?);\n\n/.exec(contract)![1]!;
-    expect([...answer.matchAll(/readonly (\w+):/g)].map(([, field]) => field)).toEqual([
+    expect([...answer.matchAll(/(\w+)\??:/g)].map(([, field]) => field)).toEqual([
       'registered',
       'periodId',
       'registered',

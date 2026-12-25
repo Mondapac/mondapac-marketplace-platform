@@ -304,7 +304,7 @@ One row per charge of a sub-order. Phase 5 has one kind, the flat shipping fee (
 | `tax_rate` | `numeric` | no | O2. `"0"` unless rated (TX 2.2); compared numerically (`0.10 = 0.1`, measured) |
 | `tax_gross_minor`, `tax_minor`, `tax_net_minor` | `bigint` | no | O1. CHECK `order_lines_tax_sum_check`: `tax_gross_minor = tax_net_minor + tax_minor` |
 | `tax_seller_registered` | `boolean` | no | TX PD7 `seller_registered` |
-| `tax_registration_period_id` | `uuid` | yes | TX PD7; opaque (Hassan H1). CHECK `order_lines_tax_period_check` `NOT tax_seller_registered OR tax_registration_period_id IS NOT NULL` (TX 4.4) |
+| `tax_registration_period_id` | `uuid` | yes | *(ADR-0073 decision 2: the pair is null together, and null means unknown; see 3.4.)* TX PD7; opaque (Hassan H1). CHECK `order_lines_tax_period_check` `NOT tax_seller_registered OR tax_registration_period_id IS NOT NULL` (TX 4.4) |
 | `tax_evaluated_at` | `timestamptz(6)` | no | TX PD7 `evaluated_at` |
 | `commission_rate` | `numeric` | no | O2 (Q7: AU 0.15 at launch; never a CHECK value) |
 | `commission_rate_record_id` | `uuid` | no | C-P's record (C4; T2 A) |
