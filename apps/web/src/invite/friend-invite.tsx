@@ -128,7 +128,18 @@ export function FriendPanel({ code, frame }: { readonly code: string; readonly f
         </p>
       )}
       <div className="ac-acts">
-        {isOpen ? (
+        {state === 'signed-out' ? (
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              setLoginOpen(true);
+              setState('ask');
+            }}
+          >
+            {t('sign-in')}
+          </button>
+        ) : isOpen ? (
           <button
             className="btn"
             type="button"
@@ -136,11 +147,6 @@ export function FriendPanel({ code, frame }: { readonly code: string; readonly f
             onClick={state === 'busy' ? undefined : () => void use()}
           >
             {t(state === 'busy' ? 'friend.using' : 'friend.use')}
-          </button>
-        ) : null}
-        {state === 'signed-out' ? (
-          <button className="btn ghost" type="button" onClick={() => setLoginOpen(true)}>
-            {t('sign-in')}
           </button>
         ) : null}
         {state === 'joined' ? (

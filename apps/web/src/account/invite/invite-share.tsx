@@ -25,11 +25,14 @@ export function InviteShare({ invites: { code, friend } }: { readonly invites: M
     setCanShare(typeof navigator.share === 'function');
   }, []);
 
-  const url = origin === '' ? '' : `${origin}/invite/friend/${code}`;
+  const path = `/invite/friend/${code}`;
+  const url = origin === '' ? '' : `${origin}${path}`;
+  // Read at the click: a tap before the page has set `origin` must not send a message without a link.
+  const linkNow = () => `${window.location.origin}${path}`;
   const message = t('message', { store, amount: moneyOf(friend.reward.total) });
   const copy = (what: 'link' | 'code') => {
     setSaid(null);
-    const written = navigator.clipboard?.writeText(what === 'link' ? url : code);
+    const written = navigator.clipboard?.writeText(what === 'link' ? linkNow() : code);
     if (written === undefined) return setSaid('failed');
     written.then(
       () => setSaid(what),
@@ -38,12 +41,12 @@ export function InviteShare({ invites: { code, friend } }: { readonly invites: M
   };
   // Buttons, not links: an analytics tag may report the address of a link that leaves the site, and
   // these hold the buyer's code.
-  const text = encodeURIComponent(`${message} ${url}`);
+  const text = () => encodeURIComponent(`${message} ${linkNow()}`);
   const whatsapp = () =>
-    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/?text=${text()}`, '_blank', 'noopener,noreferrer');
   const email = () =>
     window.open(
-      `mailto:?subject=${encodeURIComponent(t('subject', { store }))}&body=${text}`,
+      `mailto:?subject=${encodeURIComponent(t('subject', { store }))}&body=${text()}`,
       '_self',
     );
   const download = () => {

@@ -1075,7 +1075,8 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   (`gstRulingConfirmed`); the site then shows nothing.
 - **No reason is given.** A held referral is `waiting`, every other end is `ended`, and a refused code is one
   sentence. The page says that every invite is checked. `expiresAt` is null once there is no order left to place,
-  so a day gone by beside `waiting` tells of no check. `canJoin` leaves out the earlier account of R22 on
+  so the page shows no day gone by. A buyer whose invite still waits after that day can infer that it is being
+  checked (which the page says of every invite), never why. `canJoin` leaves out the earlier account of R22 on
   purpose. A signed-in buyer who had one can still infer it for themselves: `apply` answers `not-eligible`
   before it looks at the code. No friend is named, and the platform writes to no friend: the
   buyer shares the link.

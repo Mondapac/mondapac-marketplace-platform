@@ -1003,9 +1003,9 @@
       },
       "card-title": "Invite friends",
       "card-link": "Your invites",
-      "card-body": "A friend gets {give} after a first order, and you get {get}.",
+      "card-body": "A friend gets {give} after a first order is delivered, and you get {get}.",
       "step-title": "Invite a friend and get {get}",
-      "step-body": "Your friend gets {give} after a first order.",
+      "step-body": "Your friend gets {give} after a first order is delivered.",
       "step-button": "Share your invite"
     }
   },
@@ -2925,7 +2925,7 @@
       "new-only": "The invite is for people who are new here. We check every invite before a reward, so it can take a few days.",
       "sign-up-line": "You have a friend’s invite. You can use it when your account is ready.",
       "panel": "Your friend’s invite",
-      "prompt": "A friend invited you. Use the invite to get a reward after your first order.",
+      "prompt": "A friend invited you. Use the invite to get a reward after your first order is delivered.",
       "checking": "Checking the invite…",
       "use": "Use the invite",
       "using": "One moment…",

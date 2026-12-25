@@ -361,7 +361,6 @@ describe('the prompt after a sign-up', () => {
 
   it.each([
     ['a refusal', NOT_ELIGIBLE, 'This account can’t use this invite.', null],
-    ['a session that ended', signedOut, 'Sign in again to use the invite.', CODE],
     ['a code nobody has', NONE, 'This invite link is no longer valid.', null],
     ['an outage', { status: 503 }, 'We could not use the invite just now. Try again.', CODE],
     ['too many tries', { status: 429 }, 'Too many tries. Wait a moment and try again.', CODE],
@@ -374,6 +373,33 @@ describe('the prompt after a sign-up', () => {
     expect(await screen.findByText(text)).toBeTruthy();
     expect(readFriendCode()).toBe(kept);
     expect(screen.queryByRole('button', { name: 'Use the invite' }) !== null).toBe(kept !== null);
+  });
+
+  it('asks to sign in again when the session ended, and then offers the invite again', async () => {
+    keepFriendCode(CODE);
+    answers[INVITE] = received(null, true);
+    answers[APPLY] = signedOut;
+    show(<InviteJoiner />);
+    fireEvent.click(await button('Use the invite'));
+    expect(await screen.findByText('Sign in again to use the invite.')).toBeTruthy();
+    fireEvent.click(await button('Sign in'));
+    expect(screen.getByTestId('login').textContent).toBe('open');
+    expect(await button('Use the invite')).toBeTruthy();
+    expect(readFriendCode()).toBe(CODE);
+  });
+
+  it('refuses nothing while it cannot be read whether the invite was used already', async () => {
+    keepFriendCode(CODE);
+    answers[INVITE] = received(null, true);
+    answers[APPLY] = NOT_ELIGIBLE;
+    show(<InviteJoiner />);
+    const use = await button('Use the invite');
+    answers[INVITE] = { status: 503 };
+    fireEvent.click(use);
+    expect(
+      await screen.findByText('We could not use the invite just now. Try again.'),
+    ).toBeTruthy();
+    expect(readFriendCode()).toBe(CODE);
   });
 
   it('knows an invite whose answer was lost on the way', async () => {
@@ -641,7 +667,9 @@ describe('the Rewards page', () => {
     const step = await region('Invite a friend and get A$10');
     expect(within(step).getByRole('link').getAttribute('href')).toBe('/account/invite');
     const card = await region('Invite friends');
-    expect(card.textContent).toContain('A friend gets A$8 after a first order, and you get A$10.');
+    expect(card.textContent).toContain(
+      'A friend gets A$8 after a first order is delivered, and you get A$10.',
+    );
     expect(within(card).getByRole('link', { name: 'Your invites' })).toBeTruthy();
   });
 

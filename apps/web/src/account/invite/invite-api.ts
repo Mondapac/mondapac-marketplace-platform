@@ -130,7 +130,9 @@ export async function joinByFriend(code: string): Promise<JoinAnswer> {
   if (result.kind === 'signed-out' || result.kind === 'throttled') return result.kind;
   if (result.kind === 'invalid' && result.code === 'promotions.referral-not-eligible') {
     const own = await readReceived();
-    return own.kind === 'ok' && own.value.invite !== null ? 'joined' : 'not-eligible';
+    // Not known: the buyer tries again rather than lose an invite they may have used.
+    if (own.kind !== 'ok') return own.kind === 'signed-out' ? 'signed-out' : 'failed';
+    return own.value.invite === null ? 'not-eligible' : 'joined';
   }
   return result.kind === 'invalid' && (result.code === 'validation.failed' || isOff(result.code))
     ? 'not-found'

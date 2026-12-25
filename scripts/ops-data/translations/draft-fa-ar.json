@@ -4332,8 +4332,8 @@
       ["invite.friend.panel", "a71fd73a57ac", "دعوت دوست شما"],
       [
         "invite.friend.prompt",
-        "1c9431ae4405",
-        "یک دوست شما را دعوت کرده است. از دعوت استفاده کنید تا بعد از اولین سفارش پاداش بگیرید."
+        "f75bb9a3fe37",
+        "یک دوست شما را دعوت کرده است. از دعوت استفاده کنید تا بعد از تحویل اولین سفارش پاداش بگیرید."
       ],
       ["invite.friend.checking", "b37fd65e3535", "در حال بررسی دعوت…"],
       ["invite.friend.use", "69534daafe7c", "استفاده از دعوت"],
@@ -4447,11 +4447,15 @@
       ["account.invite.card-link", "7006e7bfc8a7", "دعوت‌های شما"],
       [
         "account.invite.card-body",
-        "476c98065611",
-        "دوست شما بعد از اولین سفارش {give} می‌گیرد و شما هم {get} می‌گیرید."
+        "0d848f14fb11",
+        "دوست شما بعد از تحویل اولین سفارش {give} می‌گیرد و شما هم {get} می‌گیرید."
       ],
       ["account.invite.step-title", "b28584c506e5", "یک دوست را دعوت کنید و {get} بگیرید"],
-      ["account.invite.step-body", "fcdb6e9848c2", "دوست شما بعد از اولین سفارش {give} می‌گیرد."],
+      [
+        "account.invite.step-body",
+        "22b325a410d7",
+        "دوست شما بعد از تحویل اولین سفارش {give} می‌گیرد."
+      ],
       ["account.invite.step-button", "26a82145214a", "فرستادن دعوت"],
       ["cart.summary-credit", "53c7548e8a05", "اعتبار فروشگاهی"],
       ["cart.summary-card", "d2eacf7b3ec2", "با کارت"],
@@ -8563,8 +8567,8 @@
       ["invite.friend.panel", "a71fd73a57ac", "دعوة صديقك"],
       [
         "invite.friend.prompt",
-        "1c9431ae4405",
-        "دعاك صديق. استخدم الدعوة لتحصل على مكافأة بعد أول طلب لك."
+        "f75bb9a3fe37",
+        "دعاك صديق. استخدم الدعوة لتحصل على مكافأة بعد تسليم أول طلب لك."
       ],
       ["invite.friend.checking", "b37fd65e3535", "جارٍ التحقق من الدعوة…"],
       ["invite.friend.use", "69534daafe7c", "استخدام الدعوة"],
@@ -8666,11 +8670,11 @@
       ["account.invite.card-link", "7006e7bfc8a7", "دعواتك"],
       [
         "account.invite.card-body",
-        "476c98065611",
-        "يحصل صديقك على {give} بعد أول طلب له، وتحصل أنت على {get}."
+        "0d848f14fb11",
+        "يحصل صديقك على {give} بعد تسليم أول طلب له، وتحصل أنت على {get}."
       ],
       ["account.invite.step-title", "b28584c506e5", "ادعُ صديقًا واحصل على {get}"],
-      ["account.invite.step-body", "fcdb6e9848c2", "يحصل صديقك على {give} بعد أول طلب له."],
+      ["account.invite.step-body", "22b325a410d7", "يحصل صديقك على {give} بعد تسليم أول طلب له."],
       ["account.invite.step-button", "26a82145214a", "شارك دعوتك"],
       ["cart.summary-credit", "53c7548e8a05", "رصيد المتجر"],
       ["cart.summary-card", "d2eacf7b3ec2", "بالبطاقة"],
