@@ -23,6 +23,7 @@ export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
 export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
+export const CANCELS_HELD = 'admin.cancels-held';
 export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
@@ -95,6 +96,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'marketing.campaign.view',
   'wallet.settings.view',
   'settings.order-alerts.view',
+  'settings.order-acceptance.view',
   'system-requests.people.review',
   'system-requests.money.review',
   'system-requests.delivery.review',
@@ -173,6 +175,8 @@ export interface AdminNoticeParams {
   readonly campaignId?: string;
   /** admin.wallet-books-mismatch: how many places disagree (at most 100). */
   readonly mismatches?: number;
+  /** admin.cancels-held (sellerId above too): what cannot be read. */
+  readonly cause?: 'store-hours' | 'acceptance-rules';
   /** admin.order-credit-stuck: the order, and what waits (the credit of a refund, or the payment). */
   readonly orderId?: string;
   readonly step?: 'refund' | 'payment';

@@ -634,7 +634,36 @@ export interface OrderRepository {
     now: Temporal.Instant,
     limit: number,
   ): Promise<
-    readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
+    readonly {
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly sellerId: Id<'Seller'>;
+      readonly acceptBy: Temporal.Instant;
+    }[]
+  >;
+
+  /**
+   * Moves one deadline of an open seller order to `until`, only ever later: `accept` while it waits
+   * for its seller's answer, `ready` while it is accepted and not ready. `stale` when it moved on or
+   * its deadline is that late already. Only for an order its seller could not answer (a fault).
+   */
+  postponeDeadline(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    deadline: 'accept' | 'ready',
+    until: Temporal.Instant,
+  ): Promise<'saved' | 'stale'>;
+
+  /**
+   * Accepted pickups not ready yet whose stored ready deadline is at or before `until`, soonest
+   * first, at most `limit`. One without a stored deadline is not in it. Read without a lock.
+   */
+  findPickupsReadyDueBy(
+    market: MarketContext,
+    until: Temporal.Instant,
+    limit: number,
+  ): Promise<
+    readonly { readonly sellerOrderId: Id<'SellerOrder'>; readonly sellerId: Id<'Seller'> }[]
   >;
 
   /**
@@ -688,7 +717,12 @@ export interface OrderRepository {
     graceHours: number,
     limit: number,
   ): Promise<
-    readonly { readonly orderId: Id<'Order'>; readonly sellerOrderId: Id<'SellerOrder'> }[]
+    readonly {
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+      readonly sellerId: Id<'Seller'>;
+      readonly pickup: boolean;
+    }[]
   >;
 
   /**

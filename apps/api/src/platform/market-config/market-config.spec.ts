@@ -2957,9 +2957,13 @@ describe('store credit at checkout (marketing 3.1)', () => {
     adminRequestExpiryDays: 7,
     expiringSoonDays: 30,
   };
-  const load = (spendAtCheckout?: object) =>
+  const load = (spendAtCheckout?: object, identity: unknown = VALID.identity) =>
     loadMarketConfigs(
-      [directoryWith({ 'QQ.json': { ...VALID, wallet: { ...WALLET, spendAtCheckout } } })],
+      [
+        directoryWith({
+          'QQ.json': { ...VALID, identity, wallet: { ...WALLET, spendAtCheckout } },
+        }),
+      ],
       [QQ],
     );
 
@@ -2971,10 +2975,7 @@ describe('store credit at checkout (marketing 3.1)', () => {
   });
 
   it.each([
-    [
-      'switched on before its safeguards are built',
-      { enabled: true, minimumCardMinor: 50, confirmAboveMinor: 20000 },
-    ],
+    ['switched on', { enabled: true, minimumCardMinor: 50, confirmAboveMinor: 20000 }],
     ['a zero card minimum', { enabled: false, minimumCardMinor: 0, confirmAboveMinor: 20000 }],
     ['no card minimum', { enabled: false, confirmAboveMinor: 20000 }],
     ['no confirmation limit', { enabled: false, minimumCardMinor: 50 }],
@@ -2982,6 +2983,28 @@ describe('store credit at checkout (marketing 3.1)', () => {
     ['an unknown key', { enabled: false, minimumCardMinor: 50, confirmAboveMinor: 20000, x: 1 }],
   ])('refuses %s', (_name, value) => {
     expect(() => load(value)).toThrow(InvalidMarketConfigError);
+  });
+
+  it('refuses the switch before a full try, with everything else in place', () => {
+    const au = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).get(testMarketId('AU'))!;
+    const identity = JSON.parse(
+      JSON.stringify({
+        ...IDENTITY,
+        challenges: au.identity.challenges,
+        emailCode: au.identity.emailCode,
+        creditConfirmation: {
+          enabled: true,
+          lifetimeMinutes: 1440,
+          freshMinutes: 10,
+          lockHours: 48,
+        },
+      }),
+    ) as unknown;
+    const rules = { minimumCardMinor: 50, confirmAboveMinor: 20000 };
+    expect(() => load({ ...rules, enabled: false }, identity)).not.toThrow();
+    expect(() => load({ ...rules, enabled: true }, identity)).toThrow(
+      /before a full try with Stripe/,
+    );
   });
 
   it("refuses the switch without the buyer's confirmation, whatever else stops it", () => {

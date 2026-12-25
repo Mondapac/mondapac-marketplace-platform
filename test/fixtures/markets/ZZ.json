@@ -143,6 +143,7 @@
     "unsubscribePage": "https://storefront.zz.test/email/unsubscribe",
     "oneClickUnsubscribeUrl": "https://api.zz.test/notifications/unsubscribe/ZZ",
     "emailKinds": { "enabled": true },
+    "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },
     "cartReminders": {
       "mode": "test",
       "cartPage": "https://storefront.zz.test/cart"
@@ -590,6 +591,18 @@
         "cooldownSeconds": 30
       }
     }
+  },
+  "mailLayout": {
+    "html": false,
+    "businessNumber": { "label": "ZBN", "groups": [4, 4, 3] },
+    "assetBaseUrl": "https://www.zz.test/email",
+    "linkOrigins": [
+      "https://storefront.zz.test",
+      "https://seller.zz.test",
+      "https://admin.zz.test",
+      "https://agent.zz.test",
+      "https://api.zz.test"
+    ]
   },
   "aiRouting": {
     "dataResidency": "in-market-region",

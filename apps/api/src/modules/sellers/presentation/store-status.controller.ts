@@ -286,7 +286,10 @@ export class StoreStatusController {
   @ApiBody({ type: SetStoreBusyRequest })
   @ApiOkResponse({ type: StoreStatusBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
-  @ApiConflictResponse({ type: SellersErrorBody, description: 'store-status.closed-now' })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description: 'store-status.closed-now or store-hours.switched-off',
+  })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
   @ApiTooManyRequestsResponse({ type: SellersErrorBody, description: 'request.throttled' })
   async setBusy(
@@ -313,7 +316,10 @@ export class StoreStatusController {
   @ApiBody({ type: PauseStoreRequest })
   @ApiOkResponse({ type: StoreStatusBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
-  @ApiConflictResponse({ type: SellersErrorBody, description: 'store-status.closed-now' })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description: 'store-status.closed-now or store-hours.switched-off',
+  })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
   @ApiTooManyRequestsResponse({ type: SellersErrorBody, description: 'request.throttled' })
   async pause(
@@ -396,7 +402,10 @@ export class StoreStatusController {
   @ApiBody({ type: CloseStoreRequest })
   @ApiOkResponse({ type: StoreStatusBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
-  @ApiConflictResponse({ type: SellersErrorBody, description: 'store-status.orders-changed' })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description: 'store-status.orders-changed or store-hours.switched-off',
+  })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
   @ApiTooManyRequestsResponse({ type: SellersErrorBody, description: 'request.throttled' })
   async closeForDays(

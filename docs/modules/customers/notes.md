@@ -1078,8 +1078,8 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 - The admin page leaves the column, the filter and the export column out for an admin without the
   key. The customer's page has the wallet tile ("Wallet off" when it is) and the Club card.
 - The points balance (Mondapoint, marketing PR 6.6) joins as a third peer, column, filter and tile.
-- Not built (register): `FE-20261224-customers-sort-by-club-and-credit`,
-  `FE-20261224-wallet-positive-balance-index` (before the wallet is switched on).
+- Not built (register): `FE-20261224-customers-sort-by-club-and-credit`. An index for "Has credit" was
+  measured and refused: see "Database design" in the wallet notes.
 
 ## A customer's last order per store (marketing plan PR 2.4, 2026-12-25)
 
