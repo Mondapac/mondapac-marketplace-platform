@@ -251,6 +251,7 @@ import { MembershipOf } from './application/use-cases/membership-of.use-case';
 import { NotifyAccessReviewers } from './application/use-cases/notify-access-reviewers.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { CustomerAccountIsOwn } from './application/use-cases/customer-account-is-own.use-case';
+import { CustomerAccountReturned } from './application/use-cases/customer-account-returned.use-case';
 import { OwnAccountReturned } from './application/use-cases/own-account-returned.use-case';
 import { OwnAccountTiedToSeller } from './application/use-cases/own-account-tied-to-seller.use-case';
 import { CustomerAccountsTiedToStaff } from './application/use-cases/customer-accounts-tied-to-staff.use-case';
@@ -1616,6 +1617,12 @@ function useCaseProvider<D, U>(
       emailMarks: true,
       clock: true,
     }),
+    useCaseProvider(CustomerAccountReturned, {
+      unitOfWork: true,
+      accounts: true,
+      emailMarks: true,
+      clock: true,
+    }),
     useCaseProvider(EraseCustomerAccount, {
       unitOfWork: true,
       accounts: true,
@@ -2631,6 +2638,7 @@ function useCaseProvider<D, U>(
         CustomerAccountIsOwn,
         OwnAccountTiedToSeller,
         OwnAccountReturned,
+        CustomerAccountReturned,
         CustomerAccountsTiedToStaff,
         EraseCustomerAccount,
         AdminRequestCustomerEmailChange,
@@ -2674,6 +2682,7 @@ function useCaseProvider<D, U>(
         customerAccountIsOwn: CustomerAccountIsOwn,
         ownAccountTiedToSeller: OwnAccountTiedToSeller,
         ownAccountReturned: OwnAccountReturned,
+        customerAccountReturned: CustomerAccountReturned,
         customerAccountsTiedToStaff: CustomerAccountsTiedToStaff,
         eraseCustomerAccount: EraseCustomerAccount,
         adminRequestCustomerEmailChange: AdminRequestCustomerEmailChange,
@@ -2717,6 +2726,7 @@ function useCaseProvider<D, U>(
           customerAccountIsOwn,
           ownAccountTiedToSeller,
           ownAccountReturned,
+          customerAccountReturned,
           customerAccountsTiedToStaff,
           eraseCustomerAccount,
           adminRequestCustomerEmailChange,

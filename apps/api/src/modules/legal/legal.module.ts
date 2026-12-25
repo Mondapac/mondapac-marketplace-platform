@@ -10,6 +10,7 @@ import type { LegalDependencies } from './application/legal-dependencies';
 import { CONSENT_POLICY } from './application/ports/consent-policy';
 import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-consent.repository';
 import { MarketingEmailConsentOf } from './application/use-cases/marketing-email-consent-of.use-case';
+import { ReadNewMarketingEmailAgreements } from './application/use-cases/read-new-marketing-email-agreements.use-case';
 import { ReadMarketingEmailAudience } from './application/use-cases/read-marketing-email-audience.use-case';
 import { SetEmailPreferences } from './application/use-cases/set-email-preferences.use-case';
 import { ViewEmailPreferences } from './application/use-cases/view-email-preferences.use-case';
@@ -71,6 +72,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SetEmailPreferences,
       MarketingEmailConsentOf,
       ReadMarketingEmailAudience,
+      ReadNewMarketingEmailAgreements,
       WithdrawMarketingEmailByLink,
       // Customers management phase 2b: the admin's reads of one customer's consent.
       AdminCustomerConsent,
@@ -78,16 +80,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: LEGAL_FACADE,
-      inject: [MarketingEmailConsentOf, ReadMarketingEmailAudience, WithdrawMarketingEmailByLink],
+      inject: [
+        MarketingEmailConsentOf,
+        ReadMarketingEmailAudience,
+        WithdrawMarketingEmailByLink,
+        ReadNewMarketingEmailAgreements,
+      ],
       useFactory: (
         marketingEmailConsentOf: MarketingEmailConsentOf,
         readMarketingEmailAudience: ReadMarketingEmailAudience,
         withdrawMarketingEmailByLink: WithdrawMarketingEmailByLink,
+        readNewMarketingEmailAgreements: ReadNewMarketingEmailAgreements,
       ) =>
         new LegalFacadeImplementation({
           marketingEmailConsentOf,
           readMarketingEmailAudience,
           withdrawMarketingEmailByLink,
+          readNewMarketingEmailAgreements,
         }),
     },
     {

@@ -22,6 +22,7 @@ import { CustomerAccountExists } from './customer-account-exists.use-case';
 import { EndAllCustomerSessions } from './end-all-customer-sessions.use-case';
 import { EndOtherCustomerSessions } from './end-other-customer-sessions.use-case';
 import { EraseCustomerAccount } from './erase-customer-account.use-case';
+import { CustomerAccountReturned } from './customer-account-returned.use-case';
 import { OwnAccountReturned } from './own-account-returned.use-case';
 
 // Customers package 5b on identity's side: a customer ends their other sessions, and the deletion
@@ -341,6 +342,21 @@ describe.each(TEST_MARKETS)(
         expect(await returned(customer(RETURNED), end)).toEqual(no);
         expect(await fakes.emailMarks.purgeExpired(market, end.subtract({ hours: 1 }))).toBe(0);
         expect(await fakes.emailMarks.purgeExpired(market, end)).toBe(1);
+      });
+
+      it('tells a job the same of one customer, and nobody else', async () => {
+        const asked = (context: CallContext, accountId = RETURNED) =>
+          new CustomerAccountReturned(gate, {
+            ...deps(),
+            emailMarks: fakes.emailMarks,
+            clock: new FixedClock(START),
+          }).execute(context, { accountId });
+        signUpAs(address(CUSTOMER));
+        expect(await asked(system())).toEqual(no);
+        await erase(CUSTOMER);
+        expect(await asked(system())).toEqual(yes);
+        expect(await asked(system(), CUSTOMER)).toEqual(unknown);
+        expect(await asked(customer(RETURNED))).toMatchObject({ error: { code: 'access.denied' } });
       });
 
       it('recognises a former address, of the erased account or of the new one', async () => {

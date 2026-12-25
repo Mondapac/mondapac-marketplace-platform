@@ -216,6 +216,9 @@ import { ExportReferrals } from './application/use-cases/export-referrals.use-ca
 import { REFERRAL_LIST_READER } from './application/ports/referral-list.reader';
 import { REFERRAL_TERMS_REPOSITORY } from './application/ports/referral-terms.repository';
 import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
+import { CountEndingCoupons } from './application/use-cases/count-ending-coupons.use-case';
+import { ListEndingCouponOwners } from './application/use-cases/list-ending-coupon-owners.use-case';
+import { ViewFirstOrderOfferOf } from './application/use-cases/view-first-order-offer-of.use-case';
 import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.use-case';
 import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from './application/use-cases/list-customer-coupons.use-case';
@@ -235,6 +238,8 @@ import {
   type PromotionsReferralFacade,
   PROMOTIONS_FACADE,
   type PromotionsFacade,
+  PROMOTIONS_MESSAGES_FACADE,
+  type PromotionsMessagesFacade,
   PROMOTIONS_PRIVACY_FACADE,
   type PromotionsPrivacyFacade,
   PROMOTIONS_REPORTING_FACADE,
@@ -611,6 +616,9 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListCustomerCoupons,
       ListCouponOffers,
       ForgetCouponOwner,
+      ListEndingCouponOwners,
+      CountEndingCoupons,
+      ViewFirstOrderOfferOf,
       SaveCode,
       ViewCouponOptions,
       ViewApologyCouponOptions,
@@ -762,6 +770,20 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
       }),
     },
+    // What the automatic emails to customers ask of promotions (marketing plan PR 5.4).
+    {
+      provide: PROMOTIONS_MESSAGES_FACADE,
+      inject: [ListEndingCouponOwners, CountEndingCoupons, ViewFirstOrderOfferOf],
+      useFactory: (
+        owners: ListEndingCouponOwners,
+        coupons: CountEndingCoupons,
+        firstOrder: ViewFirstOrderOfferOf,
+      ): PromotionsMessagesFacade => ({
+        endingCouponOwners: (context, page) => owners.execute(context, page),
+        endingCoupons: (context, input) => coupons.execute(context, input),
+        firstOrderOffer: (context, accountId) => firstOrder.execute(context, { accountId }),
+      }),
+    },
     // What a storefront popup advertises: promotions answers storefront's offers port.
     {
       provide: POPUP_OFFERS_REGISTRATION,
@@ -863,6 +885,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   // ordering's events (ordering imports promotions, so this module cannot).
   exports: [
     PROMOTIONS_FACADE,
+    PROMOTIONS_MESSAGES_FACADE,
     PROMOTIONS_PRIVACY_FACADE,
     PROMOTIONS_CAMPAIGN_FACADE,
     PROMOTIONS_REFERRAL_FACADE,

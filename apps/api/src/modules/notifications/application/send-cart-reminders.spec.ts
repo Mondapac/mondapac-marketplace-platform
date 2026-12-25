@@ -61,6 +61,9 @@ class FakeLegal implements LegalFacade {
   marketingEmailAudience() {
     return Promise.resolve(ok({ accountIds: [], nextAfter: null }));
   }
+  newMarketingEmailAgreements() {
+    return Promise.resolve(err({ code: 'access.denied' } as const));
+  }
   withdrawMarketingEmailByLink() {
     return Promise.resolve(ok({ withdrawn: false }));
   }

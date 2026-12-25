@@ -394,6 +394,15 @@ export interface IdentityFacade {
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**
+   * {@link ownAccountReturned} of one customer for a job with nobody signed in (marketing 5.4: what
+   * the welcome email promises). Rule `system`; any other caller is `access.denied`. A boolean only.
+   */
+  customerAccountReturned(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
    * The Market's customer accounts that share their sign-in address with a member of a seller's
    * team (any membership state; one entry per seller) or with an admin account (`sellerId` null),
    * for ordering's sales ranking job (showcases phase 1): their purchases are not counted, for that

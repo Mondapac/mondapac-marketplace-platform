@@ -1,6 +1,7 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { MarketingEmailConsentOf } from '../application/use-cases/marketing-email-consent-of.use-case';
 import type { ReadMarketingEmailAudience } from '../application/use-cases/read-marketing-email-audience.use-case';
+import type { ReadNewMarketingEmailAgreements } from '../application/use-cases/read-new-marketing-email-agreements.use-case';
 import type { WithdrawMarketingEmailByLink } from '../application/use-cases/withdraw-marketing-email-by-link.use-case';
 import type { LegalFacade } from '../contracts/legal.facade';
 import type { EmailKind } from '../domain/marketing-consent';
@@ -10,6 +11,7 @@ export interface LegalFacadeUseCases {
   readonly marketingEmailConsentOf: MarketingEmailConsentOf;
   readonly readMarketingEmailAudience: ReadMarketingEmailAudience;
   readonly withdrawMarketingEmailByLink: WithdrawMarketingEmailByLink;
+  readonly readNewMarketingEmailAgreements: ReadNewMarketingEmailAgreements;
 }
 
 /**
@@ -32,5 +34,12 @@ export class LegalFacadeImplementation implements LegalFacade {
 
   withdrawMarketingEmailByLink(context: CallContext, accountId: Id<'Account'>) {
     return this.useCases.withdrawMarketingEmailByLink.execute(context, { accountId });
+  }
+
+  newMarketingEmailAgreements(
+    context: CallContext,
+    page: Parameters<LegalFacade['newMarketingEmailAgreements']>[1],
+  ) {
+    return this.useCases.readNewMarketingEmailAgreements.execute(context, page);
   }
 }

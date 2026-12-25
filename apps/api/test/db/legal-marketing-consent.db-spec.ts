@@ -8,6 +8,7 @@ import {
 import { Client } from 'pg';
 import { MarketingEmailConsentOf } from '../../src/modules/legal/application/use-cases/marketing-email-consent-of.use-case';
 import { ReadMarketingEmailAudience } from '../../src/modules/legal/application/use-cases/read-marketing-email-audience.use-case';
+import { ReadNewMarketingEmailAgreements } from '../../src/modules/legal/application/use-cases/read-new-marketing-email-agreements.use-case';
 import { SetEmailPreferences } from '../../src/modules/legal/application/use-cases/set-email-preferences.use-case';
 import { WithdrawMarketingEmailByLink } from '../../src/modules/legal/application/use-cases/withdraw-marketing-email-by-link.use-case';
 import { PrismaMarketingConsentRepository } from '../../src/modules/legal/infrastructure/prisma-marketing-consent.repository';
@@ -254,6 +255,50 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
       limit: 5,
     });
     expect(asCustomer.ok).toBe(false);
+  });
+
+  it('pages the first agreements of a time window, whatever changed inside it', async () => {
+    const set = new SetEmailPreferences(gate, deps());
+    const lately = new ReadNewMarketingEmailAgreements(gate, deps());
+    const people = Array.from({ length: 4 }, () => ids.next<'Account'>()).sort();
+    const [first, changed, again, late] = people as [
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+    ];
+    const offers = (accountId: Id<'Account'>, news = false) =>
+      set.execute(customer(market, accountId), {
+        kinds: { offers: true, news },
+        wording: 'kinds-1',
+      });
+    await offers(again);
+    clock.advance(Temporal.Duration.from({ hours: 100 }));
+    await set.execute(customer(market, again), { marketing: false });
+    const from = clock.now();
+    await offers(first);
+    await offers(changed);
+    await offers(again);
+    clock.advance(Temporal.Duration.from({ hours: 5 }));
+    await offers(changed, true);
+    clock.advance(Temporal.Duration.from({ hours: 5 }));
+    const to = clock.now();
+    await offers(late);
+    const seen: Id<'Account'>[] = [];
+    let after: Id<'Account'> | null = null;
+    do {
+      const page = await lately.execute(testCallContext(market, 'system'), {
+        kind: 'offers',
+        from,
+        to,
+        after,
+        limit: 1,
+      });
+      if (!page.ok) throw new Error('refused');
+      seen.push(...page.value.accountIds);
+      after = page.value.nextAfter;
+    } while (after !== null);
+    expect(seen).toEqual([first, changed]);
   });
 
   it('keeps both kinds when two pages of one customer save at the same time', async () => {
