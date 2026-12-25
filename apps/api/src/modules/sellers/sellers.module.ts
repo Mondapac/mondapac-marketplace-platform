@@ -370,6 +370,8 @@ import { ReviewReadController } from './presentation/review-read.controller';
 import { ReviewRegisterCheckController } from './presentation/review-register-check.controller';
 import { SellerListController } from './presentation/seller-list.controller';
 import { ServiceAreaNamesController } from './presentation/service-area-names.controller';
+import { OnboardingArea } from './application/use-cases/onboarding-area.use-case';
+import { OnboardingAreaController } from './presentation/onboarding-area.controller';
 import { PublicStoreController } from './presentation/public-store.controller';
 import { PublishedStoreList } from './application/use-cases/published-store-list.use-case';
 import { PublishedStoreRead } from './application/use-cases/published-store-read.use-case';
@@ -703,6 +705,7 @@ const REVIEW_DECISION_PORTS = {
     StoreOpeningsController,
     OwnZoneController,
     PublicStoreController,
+    OnboardingAreaController,
     PublicStoreImageController,
     StoreProfileController,
   ],
@@ -1399,6 +1402,8 @@ const REVIEW_DECISION_PORTS = {
       audit: true,
       clock: true,
     }),
+    // The postcode check of the public sell page (rule `anonymous`), through OnboardingAreaController.
+    useCaseProvider(OnboardingArea, { addressFormats: true, areas: true }),
     useCaseProvider(FormDescriptorsRead, { addressFormats: true, zones: true, policy: true }),
     useCaseProvider(SellerSummariesSystem, {
       unitOfWork: true,

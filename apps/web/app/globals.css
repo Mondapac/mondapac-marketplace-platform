@@ -12247,6 +12247,59 @@ button.login {
   max-width: 56ch;
   color: var(--sf-slate);
 }
+/* The postcode check under the heading (seller sign-up journey PR 1.3). */
+.sg-area {
+  display: grid;
+  gap: 10px;
+  max-width: 480px;
+  margin-top: 6px;
+  padding: 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: 16px;
+}
+.sg-area h2 {
+  font-size: calc(18px * var(--fs));
+  line-height: calc(24px * var(--fs));
+  font-weight: 800;
+}
+.sg-area .ac-fld label {
+  font-size: inherit;
+  font-weight: 600;
+}
+.sg-area .ac-fld small {
+  font-size: calc(13px * var(--fs));
+}
+.sg-area .ac-fld.bad input:focus-visible {
+  outline-color: var(--sf-error);
+}
+.sg-area-row {
+  display: flex;
+  gap: 10px;
+}
+.sg-area-row input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 48px;
+  font-size: max(16px, 1em);
+}
+.sg-area-row .btn {
+  flex: none;
+  min-width: 112px;
+  min-height: 48px;
+}
+.sg-area .sg-area-st p {
+  color: var(--sf-ink);
+}
+.sg-area .sg-area-st .yes {
+  color: var(--sf-ok-ink);
+  font-weight: 600;
+}
+.sg-area-st a {
+  color: var(--sf-teal);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .sg-pts {
   display: grid;
   gap: 12px;
@@ -12288,6 +12341,7 @@ button.login {
   border-radius: 16px;
   background: var(--sf-white);
   box-shadow: 0 6px 24px var(--sf-shadow-soft);
+  scroll-margin-top: calc(var(--sf-header-height) + 16px);
 }
 .sg-form {
   display: grid;

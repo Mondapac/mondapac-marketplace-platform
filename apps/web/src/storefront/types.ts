@@ -1789,7 +1789,17 @@ export interface SellerSignUpSetup {
   readonly businessIdentifier: string | null;
   /** The seller panel's sign-in page (another host: seller and customer accounts are separate). */
   readonly sellerSignInUrl: string;
+  /** The on-screen keyboard of a postcode, as the address forms use it. */
+  readonly postcodeInput?: 'numeric' | 'text' | undefined;
 }
+
+/**
+ * Whether the Market takes new sellers at a postcode (`GET sellers/onboarding-area`). `unknown`:
+ * not a postcode of the Market. `throttled` and `failed` say nothing about the area.
+ */
+export type SellerAreaAnswer = {
+  readonly kind: 'open' | 'not-yet' | 'unknown' | 'throttled' | 'failed';
+};
 
 /** The fields of the seller sign-up form. */
 export type SellerSignUpField = 'name' | 'email' | 'password';
