@@ -103,6 +103,8 @@ export interface ReducedUnits {
   readonly known: boolean;
   /** How many sell units were priced. */
   readonly priced: number;
+  /** How long promotions took, in milliseconds. */
+  readonly salesMs: number;
 }
 
 /** The documents a buyer may see now, and whether that was told for all of them. */
@@ -258,7 +260,7 @@ export class OffersReader {
     hits: readonly OfferHit[],
     withSales = true,
   ): Promise<ReducedUnits | null> {
-    if (hits.length === 0) return { units: [], known: true, priced: 0 };
+    if (hits.length === 0) return { units: [], known: true, priced: 0, salesMs: 0 };
     const { market } = context;
     const read = await this.deps.unitOfWork.run(
       market,
@@ -290,9 +292,11 @@ export class OffersReader {
       }),
     );
     const asked = units.flat();
+    const started = performance.now();
     const { sales, known } = withSales
       ? await toldSalesOf(this.deps.sales, context, asked)
       : { sales: new Map<string, UnitSale>(), known: asked.length === 0 };
+    const salesMs = performance.now() - started;
     const cost = (unit: ReducedUnit): bigint => unit.sale?.price.amount ?? unit.price.amount;
     return {
       units: units.map((own) =>
@@ -304,6 +308,7 @@ export class OffersReader {
       ),
       known,
       priced: asked.length,
+      salesMs,
     };
   }
 
@@ -453,7 +458,7 @@ export class OffersReader {
     let cut = read.value.cut || sources.cut;
     let units = 0;
     let salesKnown = true;
-    const started = performance.now();
+    let salesMs = 0;
     for (let at = 0; at < inOrder.length; at += PRICE_PART) {
       if (units >= MAX_OFFER_UNITS) {
         cut = true;
@@ -461,10 +466,11 @@ export class OffersReader {
       }
       const part = inOrder.slice(at, at + PRICE_PART);
       // Promotions that did not answer once are not waited for again: the specials still are shown.
-      const withSales = salesKnown && performance.now() - started < SALES_BUDGET_MS;
+      const withSales = salesKnown && salesMs < SALES_BUDGET_MS;
       const reduced = await this.reducedUnits(context, part, withSales);
       if (reduced === null) return null;
       units += reduced.priced;
+      salesMs += reduced.salesMs;
       salesKnown &&= reduced.known;
       part.forEach((hit, index) => {
         if (reduced.units[index] !== null) entries.push({ hit, store: storeOf.get(hit.sellerId)! });

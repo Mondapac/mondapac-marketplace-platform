@@ -111,6 +111,8 @@ describe.each([
   let brandTruncated: boolean;
   /** Sellers' answer when a read of its own failed: nobody may sell. */
   let sellersDown: boolean;
+  /** Milliseconds one read of prices takes, on the clock that measures promotions. */
+  let pricingTakes: number;
   let list: ListOffers;
 
   const add = (
@@ -166,6 +168,7 @@ describe.each([
     brandProducts = [];
     brandTruncated = false;
     sellersDown = false;
+    pricingTakes = 0;
     const deps = {
       unitOfWork: new FakeUnitOfWork(),
       clock,
@@ -240,8 +243,9 @@ describe.each([
         specials: (
           _context: CallContext,
           keys: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
-        ) =>
-          Promise.resolve(
+        ) => {
+          jest.spyOn(performance, 'now').mockReturnValue(performance.now() + pricingTakes);
+          return Promise.resolve(
             pricingUp
               ? {
                   specials,
@@ -255,7 +259,8 @@ describe.each([
                   ),
                 }
               : null,
-          ),
+          );
+        },
       },
       sales,
       wasPrice: {
@@ -312,6 +317,8 @@ describe.each([
     } as unknown as OffersDependencies;
     list = new ListOffers(gate, deps, new OffersReader(deps));
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   const page = async (input: object = {}) => {
     const answer = await list.execute(visitor, input);
@@ -676,6 +683,16 @@ describe.each([
     const { items, total } = await page({ limit: 2 });
     expect([items.length, total]).toEqual([2, null]);
     expect(sales.asked).toHaveLength(2); // once for the list and once for the page
+  });
+
+  it('keeps every sale when pricing is slow and promotions are not', async () => {
+    for (let n = 0; n < 450; n += 1) {
+      add(0x100 + n);
+      sales.set(unit(0x100 + n), money(900n));
+    }
+    sales.scopes_ = [everything];
+    pricingTakes = 5000;
+    expect((await page()).total).toBe(450);
   });
 
   it('keeps a list no longer than what it is made from', async () => {
