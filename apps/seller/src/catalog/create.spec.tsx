@@ -456,6 +456,17 @@ describe('helpers', () => {
         details: { fields: [{ path: 'sellerSku', code: 'required' }] },
       }).fields,
     ).toEqual({ sellerSku: 'catalog.create.validation.required' });
+    expect(
+      createProblemOf({
+        status: 409,
+        code: 'product.before-approval-limit',
+        details: { max: 20 },
+      }),
+    ).toEqual({
+      form: 'catalog.create.error.before-approval-limit',
+      values: { max: 20 },
+      fields: {},
+    });
     expect(createProblemOf({ status: 422, code: 'setting.product-creation-off' }).form).toBe(
       'catalog.create.error.creation-off',
     );

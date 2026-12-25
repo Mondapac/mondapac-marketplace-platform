@@ -34,6 +34,7 @@ export function StatusCard({
   pending,
   onSubmit,
   replacePending,
+  beforeApproval = false,
 }: {
   readonly status: string;
   /** A revision is waiting for review. */
@@ -49,9 +50,21 @@ export function StatusCard({
     readonly checked: boolean;
     readonly onChange: (on: boolean) => void;
   } | null;
+  /** The seller waits for its approval: a product is prepared now and sent for review after it. */
+  readonly beforeApproval?: boolean;
 }) {
   const t = useTranslations('catalog.edit');
   const blockersId = useId();
+  if (beforeApproval) {
+    return (
+      <Card title={t('status.title')}>
+        <div>
+          <StatusBadge status={status} />
+        </div>
+        <p className="text-sm text-fg-muted">{t('status.before-approval-help')}</p>
+      </Card>
+    );
+  }
   return (
     <Card title={t('status.title')}>
       <div className="flex flex-wrap items-center gap-2">

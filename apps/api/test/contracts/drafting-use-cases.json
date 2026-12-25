@@ -1,5 +1,12 @@
 {
   "asksTheContract": [
+    "catalog.own-category-picker",
+    "catalog.own-product-create",
+    "catalog.own-product-delete",
+    "catalog.own-product-image-delete",
+    "catalog.own-product-image-upload",
+    "catalog.own-product-options",
+    "catalog.own-product-save-draft",
     "sellers.drafting-eligibility",
     "sellers.store-hours-read",
     "sellers.store-hours-save",

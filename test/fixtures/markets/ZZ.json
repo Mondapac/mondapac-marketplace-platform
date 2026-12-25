@@ -444,6 +444,7 @@
     "holdCoolDownHours": 12
   },
   "catalog": {
+    "maxProductsBeforeApproval": 2,
     "taxCategories": [
       {
         "code": "zz_standard",

@@ -292,6 +292,9 @@ conditions, review reasons, photo limits, import limits and the rest of 7.1.
   import file may hold (categories C7). More is refused before any row is read.
 - `maxCategoryImportBytes` (required, 1 KiB to 10 MiB; AU 5 MiB): the largest category tree import
   file. The platform-wide import ceiling (10 MiB, 5,000 rows) still applies above it.
+- `maxProductsBeforeApproval` (optional, 0 to 50; AU 20, ZZ 2; missing means none): the most
+  products a seller may hold while its application waits for a decision (ADR-0071 decision 2, seller
+  sign-up PR 3.1b). Exact: one seller's creates are serialised by a lock. The approval ends the limit.
 - `maxPendingCategoryProposals` (optional, 1 to 50; AU 5, ZZ 3; default 5): the most category
   proposals one seller may have waiting (CAT-54). Exact: one seller's proposals are serialised by a
   lock.

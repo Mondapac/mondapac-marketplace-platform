@@ -1429,6 +1429,13 @@
       "pending": "Waiting for review",
       "back": "Back to products",
       "subtitle": "{count, plural, one {# product} other {# products}} in your store",
+      "before-approval": {
+        "about": "Prepare your products now. Buyers can't see them, and you can send them for review after we approve your store.",
+        "count": "{count} of {max} products prepared.",
+        "full": "Delete one to add another.",
+        "empty-title": "No products yet",
+        "empty-body": "You can prepare up to {max} products while we check your application."
+      },
       "add": "Add product",
       "import": "Import",
       "view-only": {
@@ -1992,6 +1999,7 @@
         "type-not-offered": "This product type isn't offered in your market.",
         "creation-off": "Your market does not let sellers add products yet.",
         "sku-taken": "You already have an open offer with this SKU.",
+        "before-approval-limit": "You can prepare up to {max} products before we approve your store. Delete one to add another.",
         "not-eligible": "Your seller account can't add products right now.",
         "throttled": "Too many requests. Wait a moment and try again.",
         "unavailable": "Products are unavailable right now. Try again later."
@@ -1999,6 +2007,24 @@
     },
     "edit": {
       "title": "Edit product",
+      "delete": {
+        "button": "Delete product",
+        "title": "Delete {name}?",
+        "body": "This deletes the draft with its offer and photos. You can't undo this.",
+        "confirm": "Delete product",
+        "cancel": "Cancel",
+        "done": "Product deleted.",
+        "error": {
+          "not-a-draft": "You sent this product for review before, so you can't delete it.",
+          "not-found": "This product is no longer there. Go back to your products.",
+          "stale": "This product changed. Reload the page and try again.",
+          "not-eligible": "Your seller account can't change products right now.",
+          "denied": "You don't have permission to edit products.",
+          "throttled": "Too many requests. Wait a moment and try again.",
+          "unavailable": "Products are unavailable right now. Try again later.",
+          "unknown": "Something went wrong. Try again."
+        }
+      },
       "field": {
         "name": "Title",
         "name-help": "In English. It is translated when a new buyer language is published.",
@@ -2428,6 +2454,7 @@
         "title": "Status",
         "waiting": "Waiting for review",
         "draft-help": "We check your product before buyers can find it. Save draft keeps your work.",
+        "before-approval-help": "Save draft keeps your work. You can send this product for review after we approve your store.",
         "published-help": "Changes you submit are checked before they replace what buyers see.",
         "pending-help": "Your latest version is waiting for review. You can still edit and submit again.",
         "blockers": "To submit: {items}.",

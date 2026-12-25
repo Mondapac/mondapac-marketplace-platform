@@ -331,5 +331,8 @@ answer leaves the module; what was opened is never returned, logged or audited.
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
   is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that.
+- **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
+  seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
+  nothing that submits or sells does.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
   API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).
