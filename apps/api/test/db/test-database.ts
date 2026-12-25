@@ -86,6 +86,8 @@ function exported(
     | 'TEST_SELLERS_LIST_OWNER_DATABASE_URL'
     | 'TEST_ORDERING_ORDERS_DATABASE_URL'
     | 'TEST_ORDERING_ORDERS_OWNER_DATABASE_URL'
+    | 'TEST_ORDERING_REPORTING_READS_DATABASE_URL'
+    | 'TEST_ORDERING_SHIPMENTS_DATABASE_URL'
     | 'TEST_DASHBOARD_PAYMENTS_QUEUE_DATABASE_URL'
     | 'TEST_SEARCH_DOCUMENTS_DATABASE_URL'
     | 'TEST_SEARCH_FILTERS_DATABASE_URL'
@@ -449,6 +451,22 @@ export function dashboardPaymentsQueueTestDatabaseUrl(): string {
 
 export function orderingOrdersOwnerTestDatabaseUrl(): string {
   return exported('TEST_ORDERING_ORDERS_OWNER_DATABASE_URL');
+}
+
+/**
+ * The copy that ordering-reporting-reads.db-spec.ts pages the captured payments of whole Markets on
+ * (global-setup.ts): no other file's order lives there.
+ */
+export function orderingReportingReadsTestDatabaseUrl(): string {
+  return exported('TEST_ORDERING_REPORTING_READS_DATABASE_URL');
+}
+
+/**
+ * The copy that ordering-shipment-list.db-spec.ts compares the stage counts of whole Markets on
+ * (global-setup.ts): no other file's order lives there.
+ */
+export function orderingShipmentsTestDatabaseUrl(): string {
+  return exported('TEST_ORDERING_SHIPMENTS_DATABASE_URL');
 }
 
 /**

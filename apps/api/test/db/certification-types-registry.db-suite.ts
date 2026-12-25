@@ -860,7 +860,7 @@ export function registerTypesRegistrySuite(): void {
         created_at: T0,
         ...overrides,
       });
-      /** The proposer approved their own type reactivation (migration 20261225141000). */
+      /** The proposer approved their own type reactivation (migration 20261225161880). */
       const SINGLE = {
         subject_kind: 'type-reactivation',
         proposed_revision_id: null,

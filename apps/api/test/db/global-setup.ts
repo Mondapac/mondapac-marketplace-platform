@@ -78,6 +78,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'PAYOUT_RUN');
   await createCopy(name, 'SELLERS_LIST');
   await createCopy(name, 'ORDERING_ORDERS');
+  await createCopy(name, 'ORDERING_REPORTING_READS');
+  await createCopy(name, 'ORDERING_SHIPMENTS');
   await createCopy(name, 'DASHBOARD_PAYMENTS_QUEUE');
   await createCopy(name, 'SEARCH_DOCUMENTS');
   await createCopy(name, 'SEARCH_FILTERS');
@@ -166,6 +168,12 @@ export default async function globalSetup(): Promise<void> {
  *   Markets (its own and the other fixture) before and after inserting its own orders, and other
  *   files (pickup codes, paid outbox, offer pairs, storefront reads) insert and confirm orders in
  *   both Markets in parallel, so no other file's order lives there.
+ * - `ordering_reporting_reads`: ordering-reporting-reads.db-spec.ts pages every captured payment of a
+ *   Market in a window by order id and expects exact pages. The document, refund and shipment list
+ *   specs start from the same fixed time and move their own clocks on, so their paid orders fell in
+ *   the window with a later id and joined the last page. No other file's order lives there.
+ * - `ordering_shipments`: ordering-shipment-list.db-spec.ts compares the Needs action count of a whole
+ *   Market before and after one cancellation, so no other file flags a seller order between the two.
  * - `dashboard_payments_queue`: dashboard-payments-queue-counts.db-spec.ts counts whole-Market work
  *   queues (restricted accounts, holds, disputes, failed webhooks and payouts) and expects exact
  *   overdue numbers, while other files seed old rows in the same tables, so none live there.
@@ -239,6 +247,8 @@ async function createCopy(
     | 'PAYOUT_RUN'
     | 'SELLERS_LIST'
     | 'ORDERING_ORDERS'
+    | 'ORDERING_REPORTING_READS'
+    | 'ORDERING_SHIPMENTS'
     | 'DASHBOARD_PAYMENTS_QUEUE'
     | 'SEARCH_DOCUMENTS'
     | 'SEARCH_FILTERS'
