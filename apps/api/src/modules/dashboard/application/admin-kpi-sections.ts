@@ -7,6 +7,7 @@ import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../../commission-payouts';
+import { MARKETING_CAMPAIGN_VIEW } from '../../marketing';
 import { ORDERING_ORDER_VIEW } from '../../ordering';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../promotions';
 import { REPORTING_DELIVERY_REPORT_VIEW } from '../../reporting';
@@ -38,6 +39,11 @@ export const ADMIN_KPI_SECTION_KEYS = {
   'running-discounts': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
   // Its apology line also needs the key of the coupons list: promotions leaves it out without it.
   coupons: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key],
+  'campaign-link-sales': [
+    COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+    PROMOTIONS_PROMOTION_MANAGE.key,
+    MARKETING_CAMPAIGN_VIEW.key,
+  ],
   'delivery-costs': [REPORTING_DELIVERY_REPORT_VIEW.key],
   // Every part of net revenue: seller ledger, delivery costs and promotion spend together. Read only
   // by name, like `commission`, which is what is left for a viewer without all three keys.

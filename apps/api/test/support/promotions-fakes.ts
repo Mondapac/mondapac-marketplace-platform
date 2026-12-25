@@ -1012,6 +1012,20 @@ export class MemoryCoupons implements CouponRepository {
   findForUpdate(market: MarketContext, id: Id<'Coupon'>) {
     return this.find(market, id);
   }
+  referrerCouponTotal(_market: MarketContext, referrerAccountId: Id<'Account'>) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (row) =>
+            row.source === 'INVITE' &&
+            row.customerAccountId === referrerAccountId &&
+            row.issueKey.endsWith(':referrer') &&
+            !row.testMode &&
+            row.cancelledAt === null,
+        )
+        .reduce((sum, row) => sum + (row.amountMinor ?? 0n), 0n),
+    );
+  }
   findByIssueKey(_market: MarketContext, source: string, issueKey: string) {
     return Promise.resolve(this.where((row) => row.source === source && row.issueKey === issueKey));
   }
@@ -1964,6 +1978,23 @@ export class FakeWalletCredit implements WalletCredit {
  */
 export class MemoryCredits implements CreditRepository {
   readonly rows = new Map<Id<'PromotionCredit'>, CreditRecord>();
+  referrerCreditTotal(
+    _market: MarketContext,
+    promotionId: Id<'Promotion'>,
+    referrerAccountId: Id<'Account'>,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (c) =>
+            c.promotionId === promotionId &&
+            c.recipientAccountId === referrerAccountId &&
+            c.kind === 'REFERRER_REWARD' &&
+            c.status === 'GRANTED',
+        )
+        .reduce((sum, c) => sum + c.amountMinor, 0n),
+    );
+  }
   readonly clawbacks: ClawbackRecord[] = [];
   listClawbacks(_market: MarketContext, creditId: Id<'PromotionCredit'>) {
     return Promise.resolve(

@@ -45,11 +45,13 @@ describe('FacadeOrderSources', () => {
     answer = () => Promise.resolve(ok({ recorded: true }));
   });
 
-  it('passes the facts on, and asks nothing for an order from neither a code nor a link', async () => {
+  it('passes the facts on, also of an order with neither a code nor a link', async () => {
     await sources.record(context, ORDER);
     expect(told).toEqual([ORDER]);
-    await sources.record(context, { ...ORDER, promotionIds: [], campaignLink: null });
-    expect(told).toHaveLength(1);
+    // A friend's invite may have brought the buyer: only marketing knows.
+    const plain = { ...ORDER, promotionIds: [], campaignLink: null };
+    await sources.record(context, plain);
+    expect(told).toEqual([ORDER, plain]);
   });
 
   it('never fails the order when marketing refuses or breaks', async () => {

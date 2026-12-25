@@ -6,6 +6,7 @@ import type { PromotionRecord } from '../domain/promotion';
 import {
   cappedReward,
   monthStart,
+  referralCouponKey,
   rewardsCost,
   type ReferralCouponReward,
   type ReferralReward,
@@ -276,13 +277,13 @@ export async function reserveRewards(
   const sides = [
     {
       kind: 'REFERRER_REWARD' as const,
-      key: 'referrer',
+      key: 'referrer' as const,
       recipient: referral.referrerAccountId,
       reward: pay.referrer,
     },
     {
       kind: 'REFEREE_REWARD' as const,
-      key: 'referee',
+      key: 'referee' as const,
       recipient: referral.refereeAccountId,
       reward: pay.referee,
     },
@@ -323,7 +324,7 @@ export async function reserveRewards(
         customerAccountId: recipient,
         source: 'INVITE',
         sourceRef: referral.id,
-        issueKey: `referral:${referral.id}:${key}`,
+        issueKey: referralCouponKey(referral.id, key),
         maxUses: 1,
         amountMinor: reward.coupon.amountMinor,
         capMinor: null,

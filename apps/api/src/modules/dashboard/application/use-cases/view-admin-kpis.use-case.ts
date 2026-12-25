@@ -20,6 +20,7 @@ import {
   type SellersWorkQueueFacade,
 } from '../../../sellers';
 import type {
+  CampaignLinkSalesAnswer,
   CouponsAnswer,
   DeliveryCostsAnswer,
   DiscountCostAnswer,
@@ -222,6 +223,11 @@ export interface AdminKpisAnswer {
   /** How codes and coupons did (marketing plan PR 1.6); null without the same two keys. */
   readonly coupons: KpiSection<CouponsAnswer> | null;
   /**
+   * What campaign links, partner codes and friends' invites brought (marketing plan PR 4.5); null
+   * without the same two keys and `marketing.campaign.view`.
+   */
+  readonly campaignLinkSales: KpiSection<CampaignLinkSalesAnswer> | null;
+  /**
    * What the period's courier deliveries brought in and cost (the delivery cost report's totals);
    * null without `reporting.delivery-report.view`, which the Viewer role does not hold.
    */
@@ -349,6 +355,7 @@ export class ViewAdminKpis extends UseCase<
       newBuyers,
       runningDiscounts,
       coupons,
+      campaignLinkSales,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,
@@ -371,6 +378,7 @@ export class ViewAdminKpis extends UseCase<
       ask('new-buyers', () => reporting.marketplaceNewBuyers(context, input)),
       ask('running-discounts', () => reporting.marketplaceRunningDiscounts(context, input)),
       ask('coupons', () => reporting.marketplaceCoupons(context, input)),
+      ask('campaign-link-sales', () => reporting.marketplaceCampaignLinkSales(context, input)),
       ask('abandoned-carts', () => reporting.marketplaceAbandonedCarts(context, input)),
       ask('delivery-costs', () => reporting.marketplaceDeliveryCosts(context, input)),
       may('delivery-costs') && held.has(ORDERING_ORDER_VIEW.key)
@@ -397,6 +405,7 @@ export class ViewAdminKpis extends UseCase<
       newBuyers,
       runningDiscounts,
       coupons,
+      campaignLinkSales,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,

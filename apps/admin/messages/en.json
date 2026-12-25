@@ -368,6 +368,32 @@
           "ending": "End within {days, plural, one {# day} other {# days}}"
         }
       },
+      "link-sales": {
+        "title": "Sales by campaign link",
+        "action": "View campaigns",
+        "definition": "Orders paid in the period that a campaign link, a partner code or a friend's invite brought. Each order counts once: a partner code comes first, then a friend's invite if it is the buyer's first order, then the last campaign link opened in the 7 days before the order. Sales are goods with GST, less refunds; cancelled and fully refunded orders are not counted. Up to five links are named; the rest, and links with fewer than 5 orders, are under Other links. The results of a campaign also count orders that only used its discounts, so do not add up the results of campaigns.",
+        "of-gmv": "{share} of GMV",
+        "orders": "{count, plural, one {# order} other {# orders}}",
+        "source": {
+          "link": "Campaign link",
+          "other-links": "Other links",
+          "partner-codes": "Partner codes",
+          "friend-invites": "Friend invites"
+        },
+        "held-back": "Held back",
+        "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small.",
+        "links-off": "Link counting is off in this market, so sales from campaign links are not included.",
+        "links-off-earlier": "Link counting is off in this market. Orders that links brought earlier are still included.",
+        "links-off-maybe": "Link counting is off in this market. Only orders that links brought earlier can be included.",
+        "none": "No order came from a link, a partner code or a friend's invite in this period.",
+        "none-links-off": "No order came from a partner code or a friend's invite in this period.",
+        "not-enough": "Not enough data yet",
+        "not-enough-hint": "Shown once {minimum} or more orders came from a link, a code or an invite.",
+        "not-enough-hint-links-off": "Shown once {minimum} or more orders came from a partner code or an invite.",
+        "too-many": "Too many orders to add up",
+        "too-many-hint": "Choose a shorter period.",
+        "off": "Campaigns are not available in this market."
+      },
       "running": {
         "title": "Running discounts and campaigns",
         "action": "View all",
@@ -28655,11 +28681,12 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, which discounts running now sell the most, and how coupons are used.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, and how coupons are used.",
         "good": [
           "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
           "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
+          "Sales by campaign link counts every order once, under one source: a partner code, then a friend's invite for a first order, then the last campaign link of the 7 days before. It needs access to campaigns.",
           "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
           "Near limit means a discount used 80% or more of its budget.",
           "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",

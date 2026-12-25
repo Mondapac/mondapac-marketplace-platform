@@ -214,6 +214,8 @@ async function callOnce<T>(
       // Follow limit and "this link cannot be used" are 409s the screens word.
       path.startsWith('customers/me/followed-stores') ||
       path === 'customers/me/store-invitation' ||
+      // A friend's code this account cannot use.
+      path === 'promotions/referral/apply' ||
       // Store credit is locked after a change of the sign-in details: until when is shown.
       path === CREDIT_CONFIRMATION ||
       path === `${CREDIT_CONFIRMATION}/verify` ||
