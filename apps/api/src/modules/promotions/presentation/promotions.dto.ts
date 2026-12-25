@@ -1198,8 +1198,13 @@ const myReferralRewardBody = ({
 });
 
 export class MyReferralBody {
-  @ApiProperty({ description: "The customer's own referral code (made on the first ask)." })
-  code!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The customer's own referral code (made on the first ask). Null until their own first order is paid: only then may they invite.",
+  })
+  code!: string | null;
   @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
   referrerRewardMinor!: string;
   @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })

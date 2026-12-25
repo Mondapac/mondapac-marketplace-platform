@@ -1,5 +1,7 @@
 import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type {
+  CampaignPushMessage,
+  PushDelivery,
   PushDevice,
   PushMessage,
   PushOutcome,
@@ -83,8 +85,15 @@ export const PUSH_SUBSCRIPTION_SEALER = Symbol('NOTIFICATIONS_PUSH_SUBSCRIPTION_
 export interface PushTransport {
   /** The VAPID public key a browser subscribes with, or null: phone notifications are off. */
   readonly publicKey: string | null;
-  /** Sends one encrypted notification. Never throws, never logs the address or a key. */
-  send(subscription: PushSubscriptionData, message: PushMessage): Promise<PushOutcome>;
+  /**
+   * Sends one encrypted notification. Never throws, never logs the address, a key or a text. Without
+   * `delivery` it is kept and replaced as the sellers' order notifications are.
+   */
+  send(
+    subscription: PushSubscriptionData,
+    message: PushMessage | CampaignPushMessage,
+    delivery?: PushDelivery,
+  ): Promise<PushOutcome>;
 }
 
 export const PUSH_TRANSPORT = Symbol('NOTIFICATIONS_PUSH_TRANSPORT');

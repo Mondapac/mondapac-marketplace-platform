@@ -9,9 +9,10 @@ export const SYNC_TRANSLATION_KEYS_JOB = 'languages.sync-translation-keys';
 /**
  * `languages.sync-translation-keys`: the key sync of ADR-0057 decision 9, per hosted Market, when a
  * worker of a new release starts and then daily. It is a release step, not an API start-up task:
- * under the Market's database lock, and only a manifest whose release is newer than the recorded
- * one changes anything, so a worker of an older release, a second worker and the daily run are
- * no-ops. A refusal throws, so the scheduler logs that Market's run as failed and goes on.
+ * in short batches under the Market's database lock, and only a manifest whose release is newer than
+ * the recorded one changes keys. A worker of an older release changes nothing, a second worker of the
+ * same release shares the batches, and the daily run finishes a run that stopped half way and
+ * repairs the facts the Translations list filters by. A refusal throws, so the scheduler logs that Market's run as failed and goes on.
  */
 export function syncTranslationKeysJob(sync: SyncTranslationKeys): JobDefinition {
   const logger = new Logger('SyncTranslationKeysJob');

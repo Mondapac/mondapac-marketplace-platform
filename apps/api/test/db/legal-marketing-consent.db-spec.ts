@@ -7,6 +7,8 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { MarketingEmailConsentOf } from '../../src/modules/legal/application/use-cases/marketing-email-consent-of.use-case';
+import { SetPushConsent } from '../../src/modules/legal/application/use-cases/set-push-consent.use-case';
+import { ReadMarketingPushAudience } from '../../src/modules/legal/application/use-cases/read-marketing-push-audience.use-case';
 import { ReadMarketingEmailAudience } from '../../src/modules/legal/application/use-cases/read-marketing-email-audience.use-case';
 import { ReadNewMarketingEmailAgreements } from '../../src/modules/legal/application/use-cases/read-new-marketing-email-agreements.use-case';
 import { SetEmailPreferences } from '../../src/modules/legal/application/use-cases/set-email-preferences.use-case';
@@ -226,6 +228,21 @@ describe.each(TEST_MARKETS)('marketing consent store in market %s (database)', (
     // Another Market's customer never counts, whatever the id.
     const foreign = ids.next<'Account'>();
     await set.execute(customer(other, foreign), { marketing: true, source: 'sign-up' });
+
+    // An agreement to notifications is another channel: it adds nobody here.
+    const phoneOnly = ids.next<'Account'>();
+    await new SetPushConsent(gate, deps()).execute(customer(market, phoneOnly), {
+      granted: true,
+      wording: 'phone-1',
+    });
+    const phones = await new ReadMarketingPushAudience(gate, deps()).execute(
+      testCallContext(market, 'system'),
+      { kind: 'news', after: null, limit: 500 },
+    );
+    expect(phones).toMatchObject({ ok: true, value: { nextAfter: null } });
+    const reached = phones.ok ? phones.value.accountIds : [];
+    expect(reached).toContain(phoneOnly);
+    expect(reached.filter((one) => people.includes(one))).toEqual([]);
 
     const found = async (kind: 'offers' | 'news', limit: number) => {
       const seen: Id<'Account'>[] = [];

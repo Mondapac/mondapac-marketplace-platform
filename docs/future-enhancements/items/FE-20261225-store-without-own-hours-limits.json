@@ -2,10 +2,10 @@
   "id": "FE-20261225-store-without-own-hours-limits",
   "area": "orders",
   "title": "Decide what the checkout offers for a store that has no hours of its own",
-  "desc": "A store that never set its own hours follows the Market's week. Its page and the seller panel say when it is open, but the checkout keeps the answers of before (docs/modules/ordering/notes.md): it offers delivery windows on a closed Sunday and after closing time, and pickup without a 'from' time. Closing for days and special days do limit it. Either apply the Market's week to these stores too, or tell sellers and buyers that these hours are only a guide.",
+  "desc": "A store that never set its own hours follows the Market's week. Its page and the seller panel say when it is open, but the checkout keeps the answers of before (docs/modules/ordering/notes.md): it offers delivery windows on a closed Sunday and after closing time, and pickup without a 'from' time. Closing for days and special days do limit it. Either apply the Market's week to these stores too, or tell sellers and buyers that these hours are only a guide. Done on 25 Dec 2026: the owner chose to apply the Market's week (ADR-0069).",
   "src": "Second browser try on the real API, 25 Dec 2026",
   "date": "2026-12-25",
   "trig": "Before the store hours switch goes on in any Market",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

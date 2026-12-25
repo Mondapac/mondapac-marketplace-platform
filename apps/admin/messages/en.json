@@ -32035,7 +32035,7 @@
     },
     "turn-on": {
       "title": "Turn on stores' own opening hours?",
-      "effect": "New orders in this Market follow each store's own hours from now on: what buyers can order, how long a store has to answer, and when an order must be ready.",
+      "effect": "New orders in this Market follow each store's own hours from now on: what buyers can order, how long a store has to answer, and when an order must be ready. A store that hasn't set its hours follows the business hours above, and stops selling delivery times outside them.",
       "before": "Turn it on only when all of this is done:",
       "servers": "Every API and worker server runs a version that counts order deadlines in store hours.",
       "open-items": "The technical team has confirmed that no open work on store hours is left.",
@@ -33495,7 +33495,13 @@
           "area": "Area",
           "status": "Status",
           "claim": "Has a claim word or legal text",
-          "placeholders": "Has a placeholder, plural or tag"
+          "placeholders": "Has a placeholder, plural or tag",
+          "kind": "Where"
+        },
+        "kind": {
+          "site": "Site",
+          "email": "Emails",
+          "page": "Pages"
         }
       },
       "sort": {
@@ -36796,7 +36802,9 @@
       "NOT_JUSTIFIED": "No good reason for it",
       "AMOUNT_TOO_HIGH": "The amount is too high",
       "DUPLICATE": "The order already got one",
+      "DUPLICATE-gift": "The customer already got one",
       "WRONG_ORDER": "Wrong order",
+      "WRONG_CUSTOMER": "Wrong customer",
       "OTHER": "Other"
     },
     "problem": {
@@ -36852,7 +36860,8 @@
       "optional": "Optional",
       "action": {
         "gift": "Give coupon",
-        "apology": "Give apology coupon"
+        "apology": "Give apology coupon",
+        "approval": "Send for approval"
       },
       "loading": "Loading the promotions",
       "load-failed": "The promotions could not be loaded.",
@@ -36860,7 +36869,7 @@
       "kind": {
         "legend": "Why are you giving it?",
         "gift": "As a gift",
-        "gift-help": "A coupon for one customer.",
+        "gift-help": "A coupon for one customer. Limits apply.",
         "apology": "To say sorry for an order",
         "apology-help": "For a paid order that went wrong. Limits apply."
       },
@@ -36895,12 +36904,17 @@
         "label": "Amount ({currency})",
         "label-optional": "A smaller amount ({currency}), optional",
         "help-gift": "Leave it empty for {most}.",
-        "help-apology": "Up to {order} for one order and {month} a month need no approval. You have given {used} this month."
+        "help-apology": "Up to {order} for one order and {month} a month need no approval. The month counts your gifts too: you have given {used}."
       },
       "over": {
         "none": "Within your limits. The customer gets the coupon at once, unless earlier apology coupons for this order take it over the limit.",
+        "none-gift": "The customer gets the coupon at once, unless earlier gifts to this customer this month take it over the limit.",
         "ORDER": "Above the limit for one order: a second admin has to approve it first.",
-        "MONTH": "Above your limit for this month: a second admin has to approve it first."
+        "CUSTOMER": "Above the monthly limit for one customer: a second admin has to approve it first. Say in the note what it is for.",
+        "MONTH": "Above your limit for this month: a second admin has to approve it first.",
+        "limits-gift": "This coupon can cost up to {worth}. Without approval: {customer} a month for one customer, and {month} a month from you, gifts and apologies together. You have given {used} this month.",
+        "MONTH-gift": "Above your limit for this month: a second admin has to approve it first. Say in the note what it is for.",
+        "earlier-gift": "Above a limit, counting what was given earlier this month: a second admin has to approve it first. Say in the note what it is for."
       },
       "reason": {
         "label": "What went wrong?",
@@ -36943,6 +36957,7 @@
         },
         "note": {
           "required": "Say what went wrong.",
+          "required-gift": "Say what it is for. This coupon is above a limit, so a second admin has to approve it.",
           "value": "Use at most 500 characters, without special symbols."
         },
         "uses": {
@@ -36961,49 +36976,79 @@
       }
     },
     "pending": {
-      "title": "{count, plural, one {# apology coupon waits for a second admin} other {# apology coupons wait for a second admin}}",
-      "body": "They are above a limit, so the customer has no coupon yet.",
-      "failed": "The apology coupons that wait could not be loaded.",
       "more": "and {count, number} more, newer than these",
-      "row-name": "{amount} for order {id}",
       "col": {
         "amount": "Amount",
-        "why": "What went wrong",
         "limit": "Limit passed",
-        "order": "Order",
         "asked": "Asked by",
         "decide": "Decision"
       },
       "limit": {
         "ORDER": "Limit for one order",
+        "CUSTOMER": "Monthly limit for one customer",
         "MONTH": "Monthly limit of the admin"
       },
       "order": "Order {id}",
       "customer": "Customer",
+      "one-customer": "One customer",
+      "uses": "{count, plural, one {in all, for # order} other {in all, for # orders}}",
       "you": "You",
       "another-admin": "Another admin",
       "own": "Another admin decides",
       "approve": "Approve…",
       "decline": "Decline…",
-      "approve-for": "Approve {amount} for order {id}",
-      "decline-for": "Decline {amount} for order {id}",
       "cancel": "Cancel",
-      "approve-dialog": {
-        "title": "Approve an apology coupon of {amount}?",
-        "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets the coupon at once. You will be asked for a two-step code.",
-        "action": "Approve"
-      },
-      "decline-dialog": {
-        "title": "Decline an apology coupon of {amount}?",
-        "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets no coupon and is not told.",
-        "reason": "Why are you declining?",
-        "action": "Decline"
-      },
       "done": {
         "approve": "Approved: the customer got the coupon",
         "decline": "Declined: no coupon was given"
       },
-      "note": "Note: {note}"
+      "note": "Note: {note}",
+      "apology": {
+        "title": "{count, plural, one {# apology coupon waits for a second admin} other {# apology coupons wait for a second admin}}",
+        "body": "Above a limit, so the customer has no coupon yet.",
+        "failed": "The apology coupons that wait could not be loaded.",
+        "row-name": "{amount} for order {id}",
+        "why": "What went wrong",
+        "for": "Order",
+        "approve-for": "Approve {amount} for order {id}",
+        "decline-for": "Decline {amount} for order {id}",
+        "approve-dialog": {
+          "title": "Approve an apology coupon of {amount}?",
+          "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets the coupon at once. You will be asked for a two-step code.",
+          "action": "Approve"
+        },
+        "decline-dialog": {
+          "title": "Decline an apology coupon of {amount}?",
+          "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets no coupon and is not told.",
+          "reason": "Why are you declining?",
+          "action": "Decline"
+        }
+      },
+      "gift": {
+        "title": "{count, plural, one {# gift coupon waits for a second admin} other {# gift coupons wait for a second admin}}",
+        "body": "Above a limit, so the customer has no coupon yet.",
+        "failed": "The gift coupons that wait could not be loaded.",
+        "row-name": "{amount} from {promotion}, asked by {admin}",
+        "why": "What it is for",
+        "for": "Customer",
+        "approve-for": "Approve {amount} from {promotion}, asked by {admin}",
+        "decline-for": "Decline {amount} from {promotion}, asked by {admin}",
+        "approve-dialog": {
+          "title": "Approve a gift coupon of up to {amount} in all?",
+          "body": "From the promotion {promotion}, for {uses, plural, one {# order} other {# orders}}, asked by {admin}. The customer gets the coupon at once. You will be asked for a two-step code.",
+          "action": "Approve"
+        },
+        "decline-dialog": {
+          "title": "Decline a gift coupon of up to {amount} in all?",
+          "body": "From the promotion {promotion}, for {uses, plural, one {# order} other {# orders}}, asked by {admin}. The customer gets no coupon and is not told.",
+          "reason": "Why are you declining?",
+          "action": "Decline"
+        }
+      },
+      "customer-of": "Customer of {row}",
+      "limit-passed": "Limit passed: {limit}",
+      "ends": "The coupon ends {when}.",
+      "needs-customers": "To approve a gift you need permission to see customers."
     },
     "card": {
       "title": "Coupons",

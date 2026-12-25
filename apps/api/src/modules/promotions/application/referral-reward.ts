@@ -327,6 +327,7 @@ export async function reserveRewards(
         issueKey: referralCouponKey(referral.id, key),
         maxUses: 1,
         amountMinor: reward.coupon.amountMinor,
+        capMinor: null,
         endsAt: couponEnd(reward.coupon, promotion, now),
       };
       const given = await grantCouponInUnit(deps, context, settings, terms, null);

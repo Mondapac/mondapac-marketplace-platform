@@ -57,7 +57,7 @@ export class PrismaCustomerPushDeviceRepository implements CustomerPushDeviceRep
   }
 
   async renew(market: MarketContext, device: CustomerPushDevice) {
-    await this.prisma.tx(market).notificationsCustomerPushDevice.updateMany({
+    const renewed = await this.prisma.tx(market).notificationsCustomerPushDevice.updateMany({
       where: { marketId: market.marketId, id: device.id, accountId: device.accountId },
       data: {
         sessionId: device.sessionId,
@@ -66,6 +66,7 @@ export class PrismaCustomerPushDeviceRepository implements CustomerPushDeviceRep
         renewedAt: date(device.renewedAt),
       },
     });
+    return renewed.count > 0;
   }
 
   async remove(market: MarketContext, accountId: Id<'Account'>, id: Id<'CustomerPushDevice'>) {
@@ -73,6 +74,41 @@ export class PrismaCustomerPushDeviceRepository implements CustomerPushDeviceRep
       where: { marketId: market.marketId, id, accountId },
     });
     return deleted.count > 0;
+  }
+
+  async accountsWithDevices(
+    market: MarketContext,
+    accountIds: readonly Id<'Account'>[],
+    since: Temporal.Instant,
+  ) {
+    if (accountIds.length === 0) return new Set<Id<'Account'>>();
+    const rows = await this.prisma.tx(market).notificationsCustomerPushDevice.findMany({
+      where: {
+        marketId: market.marketId,
+        accountId: { in: [...accountIds] },
+        renewedAt: { gte: date(since) },
+      },
+      select: { accountId: true },
+    });
+    return new Set(rows.map((row) => row.accountId as Id<'Account'>));
+  }
+
+  async removeSeen(
+    market: MarketContext,
+    seen: readonly Pick<CustomerPushDevice, 'id' | 'accountId' | 'renewedAt'>[],
+  ) {
+    if (seen.length === 0) return 0;
+    const deleted = await this.prisma.tx(market).notificationsCustomerPushDevice.deleteMany({
+      where: {
+        marketId: market.marketId,
+        OR: seen.map(({ id, accountId, renewedAt }) => ({
+          id,
+          accountId,
+          renewedAt: date(renewedAt),
+        })),
+      },
+    });
+    return deleted.count;
   }
 
   async removeAll(market: MarketContext, accountId: Id<'Account'>) {

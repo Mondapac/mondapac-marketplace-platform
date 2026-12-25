@@ -223,12 +223,12 @@ export function SettingsHistoryList({
       {items.map((item) => {
         const time = (
           <time dateTime={item.dateTime} title={item.whenHint}>
-            {item.when}
+            <bdi>{item.when}</bdi>
           </time>
         );
         const whoWhen = (
           <>
-            <span>{item.who}</span>
+            <bdi>{item.who}</bdi>
             <span aria-hidden="true"> · </span>
             {time}
           </>

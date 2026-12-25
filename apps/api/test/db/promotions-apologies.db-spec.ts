@@ -25,6 +25,7 @@ import { PrismaApologyRepository } from '../../src/modules/promotions/infrastruc
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
 import { PrismaCouponListReader } from '../../src/modules/promotions/infrastructure/prisma-coupon-list.reader';
 import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
+import { PrismaGiftCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-gift-coupon.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
@@ -49,6 +50,7 @@ import {
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -74,7 +76,8 @@ const RESTRICT = '23001';
 
 describe.each(TEST_MARKETS)('apologies and the coupon list in market %s (database)', (code) => {
   const market = marketOf(code);
-  const policy = new ConfigPromotionsPolicy(markets);
+  // The limits of a gift have their own file (promotions-gift-coupons.db-spec.ts).
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
   const settings = policy.settings(market)!;
   const { perOrderMinor, monthlyPerStaffMinor } = settings.apologyLimits!;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
@@ -129,6 +132,7 @@ describe.each(TEST_MARKETS)('apologies and the coupon list in market %s (databas
       productNames: new FakeProductNames(),
       ...phase3,
       apologies: new PrismaApologyRepository(db.service),
+      gifts: new PrismaGiftCouponRepository(db.service),
       coupons: new PrismaCouponRepository(db.service),
       redemptions: new PrismaRedemptionRepository(db.service),
       stepUp,
@@ -381,7 +385,7 @@ describe.each(TEST_MARKETS)('apologies and the coupon list in market %s (databas
       const { coupon } = await valueOf(
         make(GrantCoupon).execute(admin, { promotionId, customerAccountId, issueKey, ...extra }),
       );
-      return coupon;
+      return coupon!.coupon;
     };
     /** Takes `uses` uses of the coupon by orders that are not paid yet. */
     const use = async (codeHash: string, accountId: Id<'Account'>, uses: number) => {

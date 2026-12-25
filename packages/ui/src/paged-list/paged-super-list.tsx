@@ -49,6 +49,7 @@ import {
   type PagedListConfig,
   type PagedQuery,
 } from './types.ts';
+import { formatNumber } from '../format/index.ts';
 
 /** Rows that can be ticked one by one; "Select all matching" has no such limit. */
 const SELECTION_MAX = 200;
@@ -317,7 +318,7 @@ export function PagedSuperList<Row>({
     }
   }, [answer, loading, failure, goToPage]);
 
-  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const number = (value: number) => formatNumber(value, locale);
   const saveColumns = (next: readonly string[]) => {
     setColumns(next);
     writeIds(browserStorage(), storageKey, next);

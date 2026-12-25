@@ -200,6 +200,40 @@ describe.each(TEST_MARKETS)('customer push devices in market %s (database)', (co
     expect(await rowsOf(neighbour.accountId)).toHaveLength(1);
   });
 
+  it('knows who has a device, and spares one that was renewed since it was read', async () => {
+    const [who, without] = [await customer(), await customer()];
+    const elsewhere = await customer(other);
+    await turnOn(elsewhere, browserOf());
+    for (const browser of [browserOf(), browserOf()]) await turnOn(who, browser);
+    const run = async <T>(work: () => Promise<T>) => {
+      const result = await db.unitOfWork.run(market, async () => ok(await work()));
+      if (!result.ok) throw new Error('unit failed');
+      return result.value;
+    };
+    const { customerDevices } = deps;
+    const since = clock.now();
+    const asked = [who.accountId, without.accountId, elsewhere.accountId];
+    expect(await run(() => customerDevices.accountsWithDevices(market, asked, since))).toEqual(
+      new Set([who.accountId]),
+    );
+    const later = since.add({ seconds: 1 });
+    expect(await run(() => customerDevices.accountsWithDevices(market, asked, later))).toEqual(
+      new Set(),
+    );
+    const seen = await run(() => customerDevices.ofAccount(market, who.accountId, since));
+    await run(() => customerDevices.renew(market, { ...seen[0]!, renewedAt: later }));
+    expect(await run(() => customerDevices.removeSeen(market, seen))).toBe(1);
+    expect(await rowsOf(who.accountId)).toHaveLength(1);
+    expect(await run(() => customerDevices.renew(market, seen[1]!))).toBe(false);
+    // Another Market's row is not ours to delete, even by its id.
+    const theirs = await db.unitOfWork.run(other, async () =>
+      ok(await customerDevices.ofAccount(other, elsewhere.accountId, since)),
+    );
+    if (!theirs.ok) throw new Error('unit failed');
+    expect(theirs.value).toHaveLength(1);
+    expect(await run(() => customerDevices.removeSeen(market, theirs.value))).toBe(0);
+  });
+
   it('purges the devices not confirmed for 90 days in this Market', async () => {
     const old = await customer();
     const elsewhere = await customer(other);
