@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isKnownStatus } from '../content/popups/popup-types.ts';
 import {
@@ -91,7 +91,7 @@ export function CampaignContentDialog({
   // The dialog scrolls and its buttons stay over its end, where the problem stands: `nearest` would
   // leave it under them.
   const problemRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (problem !== null) problemRef.current?.scrollIntoView?.({ block: 'center' });
   }, [problem]);
   const stale = problem === 'changed';
