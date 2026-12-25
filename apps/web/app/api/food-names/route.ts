@@ -21,8 +21,8 @@ export async function GET() {
   }
   return Response.json(
     { allergens: names.allergens, diets: names.diets, groups: names.groups ?? {} },
-    // The words follow the buyer's locale cookie, so only the buyer's own browser keeps them, for
-    // five minutes; nothing of the buyer is in them.
-    { headers: { 'cache-control': 'private, max-age=300', vary: 'cookie' } },
+    // The words follow the buyer's language, which can change on the account without any cookie
+    // changing, so nobody keeps them (ADR-0068 decision 8); nothing of the buyer is in them.
+    { headers: { 'cache-control': 'private, no-store' } },
   );
 }

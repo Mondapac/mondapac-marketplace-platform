@@ -1,5 +1,5 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -19,6 +19,7 @@ import { InMemoryMarketingConsents } from './testing/in-memory-marketing-consent
 import { RecordingLegalOutbox } from './testing/recording-legal-outbox';
 import { MarketingPushConsentOf } from './use-cases/marketing-push-consent-of.use-case';
 import { MarketingEmailConsentOf } from './use-cases/marketing-email-consent-of.use-case';
+import { ReadNewMarketingEmailAgreements } from './use-cases/read-new-marketing-email-agreements.use-case';
 import { SetEmailPreferences } from './use-cases/set-email-preferences.use-case';
 import { SetPushConsent } from './use-cases/set-push-consent.use-case';
 import { ViewEmailPreferences } from './use-cases/view-email-preferences.use-case';
@@ -63,6 +64,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
   let units: FakeUnitOfWork;
   let outbox: RecordingLegalOutbox;
   let choosesKinds: boolean;
+  let deps: LegalDependencies;
   let uc: {
     view: ViewEmailPreferences;
     set: SetEmailPreferences;
@@ -79,7 +81,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
     units = new FakeUnitOfWork();
     outbox = new RecordingLegalOutbox();
     choosesKinds = false;
-    const deps: LegalDependencies = {
+    deps = {
       unitOfWork: units,
       consents: store,
       policy: { emailKindsEnabled: () => choosesKinds },
@@ -247,6 +249,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
       marketingEmailConsentOf: uc.consentOf,
       withdrawMarketingEmailByLink: uc.withdraw,
       readMarketingEmailAudience: undefined as never,
+      readNewMarketingEmailAgreements: undefined as never,
       viewPushConsent: uc.viewPush,
       setPushConsent: uc.setPush,
       marketingPushConsentOf: uc.pushConsentOf,
@@ -345,6 +348,64 @@ describe.each([['AU'], ['ZZ']] as const)('marketing email consent in market %s',
         expect(await uc.setPush.execute(context, agree)).toMatchObject({ ok: false });
       }
       expect(store.changes).toHaveLength(0);
+    });
+  });
+
+  describe('who agreed for the first time lately', () => {
+    const hours = (n: number) => T0.add({ hours: n });
+    const agreed = async (
+      window = { from: hours(-72), to: hours(-1) },
+      context: CallContext = system,
+      kind: EmailKind = 'offers',
+    ) => {
+      const page = await new ReadNewMarketingEmailAgreements(gate, deps).execute(context, {
+        kind,
+        ...window,
+        after: null,
+        limit: 500,
+      });
+      return page.ok ? page.value.accountIds : page.error.code;
+    };
+    let changes = 0;
+    const change = (accountId: Id<'Account'>, at: number, kinds: readonly EmailKind[] | null) => {
+      const row = {
+        accountId,
+        channel: 'email',
+        granted: kinds !== null,
+        source: 'account',
+        kinds,
+        wording: kinds === null ? null : 'kinds-1',
+      } as const;
+      changes += 1;
+      return store.record(
+        market,
+        { ...row, id: id(0x400 + changes), changedAt: hours(at), createdAt: hours(at) },
+        { ...row, id: id(0x500 + changes), occurredAt: hours(at) },
+      );
+    };
+
+    it('names a first agreement inside the window that covers the kind', async () => {
+      await change(ALICE, -2, ['offers', 'news']);
+      await change(BOB, -2, ['news']);
+      expect(await agreed()).toEqual([ALICE]);
+      expect(await agreed(undefined, system, 'news')).toEqual([ALICE, BOB]);
+      expect(await agreed({ from: hours(-72), to: hours(-2) })).toEqual([]);
+      expect(await agreed({ from: hours(-2), to: hours(-1) })).toEqual([ALICE]);
+    });
+
+    it('leaves out one who agreed before, and one who withdrew', async () => {
+      await change(ALICE, -500, ['offers']);
+      await change(ALICE, -400, null);
+      await change(ALICE, -2, ['offers']);
+      await change(BOB, -3, ['offers']);
+      await change(BOB, -2, null);
+      expect(await agreed()).toEqual([]);
+    });
+
+    it('refuses a customer, a window that is no window and one that is too long', async () => {
+      expect(await agreed(undefined, alice)).toBe('access.denied');
+      expect(await agreed({ from: hours(0), to: hours(0) })).toBe('validation.failed');
+      expect(await agreed({ from: hours(-31 * 24 - 1), to: hours(0) })).toBe('validation.failed');
     });
   });
 

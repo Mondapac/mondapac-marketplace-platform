@@ -1,4 +1,4 @@
--- Reverses 20261225180100_seller_referral_rewards. The version before it can close a referral but not
+-- Reverses 20261225182150_seller_referral_rewards. The version before it can close a referral but not
 -- take its rewards back, so the down refuses while one was given and is not taken back: an admin
 -- closes it first, or the rewards end by themselves and the row is settled by hand.
 SET lock_timeout = '5s';

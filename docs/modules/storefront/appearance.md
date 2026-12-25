@@ -38,6 +38,9 @@ A saved custom palette cannot be left out of a later save (buyers may hold its c
 Corner radii in pixels (card, tile, hero): Sharp 2, 6, 8; Soft 5, 14, 18 (today); Round 10, 20, 24. Larger
 text multiplies the text scale by 1.08.
 
+`language_picker` (default `false`) and `picker_languages` (default empty; bare codes, at most 50, by
+CHECK) hold the Store header card. A version saved without them reads as "off".
+
 ## API
 
 | Route                                  | Key               | Use                                                                                                                                    |
@@ -45,6 +48,13 @@ text multiplies the text scale by 1.08.
 | `GET storefront/admin/appearance/look` | appearance.view   | The look, all palettes (archived too), font choices                                                                                    |
 | `PUT storefront/admin/appearance/look` | appearance.manage | Save the whole look; `expectedVersion`; audited (`storefront.appearance.changed`)                                                      |
 | `GET storefront/appearance`            | none              | `{ logo, version, defaultPalette, buyerChoice, palettes, shape, fonts }`, no archived palettes, `no-store` (the buyer app caches 60 s) |
+
+The admin answer also has `languagePicker`, `pickerLanguages` (the ticks, without the default language)
+and `siteLanguages` (published, the default first; `null` when they could not be read). In the PUT both
+fields may be left out, which keeps what is saved. A language that is ticked now but was not before must
+be published, else `validation.failed` on `pickerLanguages`; when the published list cannot be read a new
+tick answers `access.unavailable`, and everything else can still be saved. The public answer has only
+`headerLanguages`: the default language and the ticked ones that are published, or empty for no picker.
 
 No step-up: the look changes no money or access. Future ideas are in `docs/future-enhancements`
 (`FE-20261217-appearance-*`).
@@ -130,3 +140,33 @@ files we ship are the publisher's own, so they keep the name. The font-id column
   `fonts.ts`, an id in `FONT_IDS` and `FONT_STACKS`, the API's `FONT_CHOICES`, the admin name.
 - Specimen picture of every font in the three scripts:
   `/mnt/project-files/design/storefront/appearance/shots-phase4/fonts-specimen.webp`.
+
+## Store header: the language picker (translation plan 3.2, ADR-0068 decision 8)
+
+Off by default. With it off, or with nothing but the default language to offer, the header is exactly as
+before: every rule that changes it is under `[data-lang]` in `src/shell/language-picker.css`.
+
+- **Admin card** (`store-header-card.tsx`): the switch, and one tick per published language. The default
+  language is ticked and locked. A newly published language arrives unticked. A ticked language that is
+  turned off leaves the picker by itself and keeps its tick, so it is back when it is published again.
+- **Which language a page is in** (`src/i18n/request.ts`): the account's language when there is one, ticked
+  or not; else the guest's choice, only while it is ticked and published; else English. An account language
+  that was turned off reads in English and the guest's cookie is not looked at. No address, redirect or
+  `Accept-Language` is involved, so crawlers and shared links get English, and `proxy.ts` keeps every
+  page `private, no-store` once a second language is published.
+- **Guest cookie** `sf-language` (`src/i18n/language-choice.ts`): a bare code, one year, `Secure`,
+  `SameSite=Lax`, a necessary cookie named on `/cookies`. It is set only by a choice in the picker.
+  Choosing the default language removes it, and so does saving a language on the account.
+- **Signed in**: the picker saves the same account value as Settings > Language. A buyer who picked a
+  language as a guest and has none on the account sees it preselected in Settings and can save it.
+  English is stored on the account as "no choice", so a buyer who chose it on one device still sees the
+  language a guest picked in another browser until they choose there too.
+- **Failure**: the page changes only after the choice was kept. A refused save, a browser without cookies,
+  no connection, or a language that was turned off a moment ago leaves the old language with a message.
+- **Layout**: globe and name from 1100px, the globe alone below, a sheet from the bottom under 700px. While
+  the picker is there the delivery pill gives way: no chevron on a phone, the pin alone on a header row of
+  310px or less (382px with the mega menu button), at most 220px wide between 900 and 1339px.
+- **Deploy**: migration, then API, then panel and buyer site (the panel's save sends two fields that an
+  older API refuses). Rollback in the reverse order; a look
+  saved by an older API turns the picker off and drops its ticks. Do not switch it on before the site's fonts and
+  catalogue memory (plan 3.1), the cookie policy text (0.5b) and plan 3.3 are live.

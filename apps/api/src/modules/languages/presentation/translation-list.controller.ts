@@ -116,6 +116,7 @@ export class AdminTranslationListController {
         updatedAt: row.updatedAtMs === null ? null : new Date(row.updatedAtMs).toISOString(),
         mine: row.mine,
         approvableByYou: row.approvableByYou,
+        newClaim: row.newClaim,
       })),
       total: page.total,
       page: page.page,

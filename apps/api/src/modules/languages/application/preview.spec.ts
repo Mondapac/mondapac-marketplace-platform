@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { panelOfKey } from '@mondapac/translation-kit';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -20,6 +21,7 @@ import { ConfigPreviewSite } from '../infrastructure/config-preview-site';
 import { RandomPreviewSecrets } from '../infrastructure/random-preview-secrets';
 import type { PreviewDependencies } from './preview-flow';
 import type { PreviewHolder } from './ports/preview-staff-check';
+import type { TranslationKeyRecord } from './ports/translation.repository';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemoryPreviewSessions } from './testing/in-memory-preview-sessions';
 import { InMemoryTranslations } from './testing/in-memory-translations';
@@ -279,6 +281,22 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
       text: 'شرایط',
       status: 'needs-approval',
     });
+    // The texts of the panels are private: a preview of the site holds none of them.
+    for (const [index, key] of ['admin-panel.nav.home', 'seller-panel.nav.home'].entries()) {
+      kept.set(`fa\u0000${key}`, {
+        ...base,
+        id: id(5 + index),
+        key,
+        text: 'متن پنل',
+        status: 'reviewed',
+      });
+    }
+    const keyRows = new Map<string, TranslationKeyRecord>();
+    for (const { key } of kept.values() as Iterable<{ key: string }>) {
+      const kind = panelOfKey(key) ?? 'site';
+      keyRows.set(key, { key, kind, english: 'x', fingerprint: '000000000000', state: 'active' });
+    }
+    translations.keyRows.set(market.marketId, keyRows);
     const value = ok(await read(await cookie()));
     expect(value.language).toBe('fa');
     expect(value.messages).toEqual({

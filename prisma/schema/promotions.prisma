@@ -283,6 +283,7 @@ model PromotionsCouponGrant {
   @@unique([marketId, id])
   /// The coupons of one customer, newest first (the ids are in time order).
   @@index([marketId, customerAccountId, id(sort: Desc)])
+  /// Partial (open, not of a test) over (market, ends_at) in the migration: the coupons that end soon.
   @@map("promotion_coupon_grants")
   @@schema("promotions")
 }

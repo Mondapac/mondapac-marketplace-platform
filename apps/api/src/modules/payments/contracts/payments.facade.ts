@@ -122,7 +122,8 @@ export interface CardComparisonRequest {
   readonly otherAccountId: string;
 }
 
-export type CardMatch = 'same' | 'different' | 'unknown';
+/** `unknown`: there is too little to tell. `unread`: Stripe did not answer (in time); later it may. */
+export type CardMatch = 'same' | 'different' | 'unknown' | 'unread';
 
 export type CardComparisonFailure = AccountComparisonFailure;
 

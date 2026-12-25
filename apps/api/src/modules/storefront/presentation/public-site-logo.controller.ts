@@ -41,10 +41,12 @@ export class PublicSiteLogoController {
       'null unless the footer has its own logo (then the footer shows `main`). `altText` null ' +
       'means: read the store name. Picture paths carry the picture id, which changes with each ' +
       'upload. `palettes` (not archived), `defaultPalette`, `buyerChoice`, `shape` and `fonts` are the ' +
-      'look an admin set (the code values until one is saved). Not cacheable here (`no-store`); the buyer app caches for a minute.',
+      'look an admin set (the code values until one is saved). `headerLanguages` lists the languages of ' +
+      'the header’s language picker, the default first; empty means no picker. Not cacheable here (`no-store`); the buyer app caches for a minute.',
   })
   @ApiOkResponse({
-    description: '{ logo, version, defaultPalette, buyerChoice, palettes, shape, fonts }',
+    description:
+      '{ logo, version, defaultPalette, buyerChoice, palettes, shape, fonts, headerLanguages }',
   })
   async read(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
     response.setHeader('Cache-Control', 'no-store');

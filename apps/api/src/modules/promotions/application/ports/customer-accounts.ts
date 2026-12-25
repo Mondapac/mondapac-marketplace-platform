@@ -21,6 +21,8 @@ export interface CustomerAccounts {
    * customer is not told why.
    */
   isNewPerson(context: CallContext): Promise<boolean>;
+  /** {@link isNewPerson} of one customer, for the system actor (the automatic welcome email). */
+  isNewAccount(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
 }
 
 export const CUSTOMER_ACCOUNTS = Symbol('PROMOTIONS_CUSTOMER_ACCOUNTS');

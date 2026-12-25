@@ -1,5 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { PublicOffer } from '../contracts/promotions.facade';
 import { budgetMonthOf } from '../domain/redemption';
 import { effectiveFirstOrder } from './admin-settings-flow';
@@ -41,7 +41,8 @@ export async function viewMyRewards(
   deps: MyRewardsDependencies,
   context: CallContext,
 ): Promise<Result<MyRewards, PromotionsFailure>> {
-  if (checkoutCustomerOf(context) === null) return err({ code: 'access.denied' });
+  const accountId = checkoutCustomerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
   const switched = await activeSettings(deps, context);
   if (!switched.ok) {
     return switched.error.code === 'promotions.disabled'
@@ -55,7 +56,9 @@ export async function viewMyRewards(
     deps.publicStores.storesOf(context, [
       ...new Set(coupons.flatMap(({ sellerId }) => (sellerId === null ? [] : [sellerId]))),
     ]),
-    firstOrderFor(deps, context, switched.value),
+    firstOrderFor(deps, context, switched.value, accountId, () =>
+      deps.customerAccounts.isNewPerson(context),
+    ),
   ]);
   return ok({
     coupons: coupons.map((coupon) => ({
@@ -73,13 +76,13 @@ export async function viewMyRewards(
  * unpaid one does), and the customer known to have never ordered.
  * Anything that cannot be read is null: the page then promises nothing.
  */
-async function firstOrderFor(
+export async function firstOrderFor(
   deps: PromotionsDependencies,
   context: CallContext,
   settings: PromotionsSettings,
+  accountId: Id<'Account'>,
+  isNewPerson: () => Promise<boolean>,
 ): Promise<MyFirstOrder | null> {
-  const accountId = checkoutCustomerOf(context);
-  if (accountId === null) return null;
   try {
     const read = await deps.unitOfWork.run<PublicOffer | null, never>(
       context.market,
@@ -102,7 +105,7 @@ async function firstOrderFor(
     if (!read.ok || read.value === null) return null;
     const last = await deps.orderHistory.lastOrderAt(context, accountId);
     if (!last.known || last.value !== null) return null;
-    if (!(await deps.customerAccounts.isNewPerson(context))) return null;
+    if (!(await isNewPerson())) return null;
     const { reward, cap, minSpend } = read.value;
     return { reward, cap, minSpend, currency: settings.currency };
   } catch {

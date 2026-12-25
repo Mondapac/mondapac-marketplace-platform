@@ -44,6 +44,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     lists: ['USAGE'],
     memberships: ['USAGE'],
     agents: ['USAGE'],
+    loyalty: ['USAGE'],
     marketing: ['USAGE'],
     settings: ['USAGE'],
     promotions: ['USAGE'],
@@ -2018,6 +2019,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'marketing.seller_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Marketing PR 3.5: published terms and a drawn invite code never change; a referral keeps its
     // two shops, link, terms and joining time.
+    // Marketing PR 6.1: versions, decisions and entries are append-only; nothing is ever deleted.
+    'loyalty.program_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.order_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.accounts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['available', 'closed_at', 'last_seq', 'pending'],
+    },
+    'loyalty.order_points': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['check_at', 'reversed', 'settled_at', 'state'],
+    },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
       table: ['INSERT', 'SELECT'],
@@ -2359,6 +2372,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'notifications.marketing_mail_slots': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['latest_at', 'previous_at', 'version'],
+    },
+    // Marketing PR 5.4: an automatic email, taken before its send; its state and instant change; it is
+    // deleted when it surely did not leave and by retention (30 days). A switch is never deleted.
+    'notifications.automatic_mails': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['state', 'taken_at'],
+    },
+    'notifications.automatic_mail_switches': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['changed_at', 'changed_by_account_id', 'is_on', 'version'],
     },
     // Reviews v2 phase 5: a review request is inserted once per delivered seller order; only its
     // two taken instants are updated; deleted by retention (30 days after delivery).

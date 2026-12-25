@@ -162,7 +162,7 @@ refuses or pays anything, and no partner is paid automatically.
 - **The question**: `sf-consent` gains a third part (`.c1` or `.c0`). The site reads
   `GET marketing/campaign-links/counting` and asks only where it is true; there a buyer who chose
   before is asked once more. Refusing later removes `sf-campaign`.
-- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, and try one
+- **Before the switch goes on**: publish the Cookie policy page of the Market, which names this cookie (`/cookie-policy`), and try one
   order through a link on the real site.
 - **Switch**: Market config `marketing.campaignLinks.enabled`, off when absent (AU is off). Off,
   nothing is counted and no link is tied to an order; partner codes work, because the buyer typed
@@ -287,7 +287,7 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   (`payments-binding.module.ts`) binds the bank comparison at start. Not bound, nothing is decided.
 - **No AI use**: no AI tool may create, approve or change a referral or its terms (ADR-0019 R2).
 - **Deploy**: migration, then API and worker together. Before the switch goes on: every API and worker on
-  the version of 20261225180100 (one before it loses the refunds Mondapac pays for, and does not take
+  the version of 20261225182150 (one before it loses the refunds Mondapac pays for, and does not take
   rewards back), the pages,
   and the owner's terms.
 

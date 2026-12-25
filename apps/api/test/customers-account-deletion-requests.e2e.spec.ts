@@ -89,6 +89,7 @@ describe.each(TEST_MARKETS)('buyer deletion request routes over HTTP in market %
     catalog: { forgetDietReporter: () => Promise.resolve(ok({})) },
     memberships: { forgetBuyer: () => Promise.resolve(ok({})) },
     promotions: { forgetBuyer: () => Promise.resolve(ok({})) },
+    loyalty: { forgetBuyer: () => Promise.resolve(ok({})) },
   });
 
   async function boot() {

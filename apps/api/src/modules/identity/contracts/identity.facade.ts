@@ -70,6 +70,8 @@ export type ContactEmailTarget =
 /** Which members of a seller's team count: the active ones, or those of any state (removed too). */
 export type TeamMembersAsked = 'active' | 'ever';
 
+export type CustomerOwnSellersFailure = AccessDenied | { readonly code: 'validation.failed' };
+
 /** An active customer account of the context's Market ({@link IdentityFacade.customerAccountOf}). */
 export interface CustomerAccountRef {
   readonly accountId: Id<'Account'>;
@@ -403,6 +405,16 @@ export interface IdentityFacade {
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**
+   * Of these shops, the ones whose team this customer's sign-in address belongs to, now or before:
+   * {@link ownAccountTiedToSeller} with `ever`, for work without a session (rule `system`).
+   */
+  customerOwnSellers(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<readonly Id<'Seller'>[], CustomerOwnSellersFailure>>;
+
+  /**
    * Whether the signed-in customer's address is that of an account erased within the Market's
    * retention (marketing 3.2, R22). Only for refusing a second welcome or friend reward; never tell
    * the customer. The account is the session's; an acting-as session is `access.denied`.
@@ -410,6 +422,15 @@ export interface IdentityFacade {
    */
   ownAccountReturned(
     context: CallContext,
+  ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
+   * {@link ownAccountReturned} of one customer for a job with nobody signed in (marketing 5.4: what
+   * the welcome email promises). Rule `system`; any other caller is `access.denied`. A boolean only.
+   */
+  customerAccountReturned(
+    context: CallContext,
+    accountId: Id<'Account'>,
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**

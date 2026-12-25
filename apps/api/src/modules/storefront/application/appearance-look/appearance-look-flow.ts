@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, isLanguageCode, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { StorefrontAppearanceChanged } from '../../domain/audit';
 import {
@@ -12,6 +12,7 @@ import {
   FONT_CHOICES,
   FONT_ROLES,
   MAX_CUSTOM_PALETTES,
+  MAX_PICKER_LANGUAGES,
   ON_ACCENT_CHOICES,
   PALETTE_ROLES,
   TEXT_SCALE,
@@ -21,6 +22,7 @@ import {
   isCustomCode,
   isHexColour,
   normalisePaletteName,
+  offeredLanguages,
   type AppearanceLook,
   type CornerStyle,
   type CustomPalette,
@@ -32,8 +34,8 @@ import { closedObject, isRecord, problem, type Problems } from '../../domain/fie
 import { adminOf } from '../page-flow';
 import type { AppearanceLookDependencies } from '../storefront-dependencies';
 
-// The look of the buyer site (Appearance tab, john 16 Dec 2026): palettes, corners, text size and
-// fonts. An admin saves the whole look at once; it is an insert-only version, so two admins cannot
+// The look of the buyer site (Appearance tab, john 16 Dec 2026): palettes, corners, text size,
+// fonts and the language picker of the store header. An admin saves the whole look at once; it is an insert-only version, so two admins cannot
 // overwrite each other, and buyers see it at once (the buyer app caches it for a minute).
 
 const logger = new Logger('StorefrontAppearanceLook');
@@ -70,7 +72,19 @@ export interface AppearanceLookView {
   readonly fonts: FontChoices;
   /** The closed list of font ids per role, for the admin card. */
   readonly fontChoices?: Readonly<Record<string, readonly string[]>>;
+  /** Admin only: the language picker switch and its ticks (without the default language). */
+  readonly languagePicker?: boolean;
+  readonly pickerLanguages?: readonly string[];
+  /** Admin only: the published languages, the default first; null when they cannot be read. */
+  readonly siteLanguages?: readonly string[] | null;
+  /** Public only: what the store header offers, the default first; empty means no picker. */
+  readonly headerLanguages?: readonly string[];
 }
+
+/** Who the view is for, with the languages that reader needs. */
+type Audience =
+  | { readonly kind: 'admin'; readonly siteLanguages: readonly string[] | null }
+  | { readonly kind: 'public'; readonly published: readonly string[] };
 
 /** A stored font id that is no longer in the closed list answers `default`, never a missing font. */
 function knownFonts(stored: FontChoices): FontChoices {
@@ -81,7 +95,8 @@ function knownFonts(stored: FontChoices): FontChoices {
   return out as unknown as FontChoices;
 }
 
-function viewOf(version: number, look: AppearanceLook, forPublic: boolean): AppearanceLookView {
+function viewOf(version: number, look: AppearanceLook, reader: Audience): AppearanceLookView {
+  const forPublic = reader.kind === 'public';
   const choosable = new Set(look.buyerPalettes);
   const all: PaletteView[] = [
     ...BUILT_IN_PALETTES.map((p) => ({
@@ -113,8 +128,28 @@ function viewOf(version: number, look: AppearanceLook, forPublic: boolean): Appe
       textScale: TEXT_SCALE[look.textSize],
     },
     fonts: knownFonts(look.fonts),
-    ...(forPublic ? {} : { fontChoices: FONT_CHOICES }),
+    ...(reader.kind === 'public'
+      ? { headerLanguages: offeredLanguages(look, reader.published) }
+      : {
+          fontChoices: FONT_CHOICES,
+          languagePicker: look.languagePicker,
+          pickerLanguages: look.pickerLanguages,
+          siteLanguages: reader.siteLanguages,
+        }),
   };
+}
+
+/** The languages published on the site, the default first; null when they cannot be read. */
+async function siteLanguagesOf(
+  deps: AppearanceLookDependencies,
+  context: CallContext,
+): Promise<readonly string[] | null> {
+  try {
+    const languages = await deps.contentLanguages.contentLanguages(context);
+    return languages?.filter((l) => l.state === 'published').map((l) => l.code) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function current(deps: AppearanceLookDependencies, context: CallContext) {
@@ -127,14 +162,14 @@ async function current(deps: AppearanceLookDependencies, context: CallContext) {
 async function read(
   deps: AppearanceLookDependencies,
   context: CallContext,
-  forPublic: boolean,
+  reader: Audience,
 ): Promise<Result<AppearanceLookView, AppearanceLookFailure>> {
   try {
     return await deps.unitOfWork.run<AppearanceLookView, AppearanceLookFailure>(
       context.market,
       async () => {
         const { version, look } = await current(deps, context);
-        return ok(viewOf(version, look, forPublic));
+        return ok(viewOf(version, look, reader));
       },
       { readOnly: true },
     );
@@ -144,17 +179,23 @@ async function read(
 }
 
 /** The look in force with its palettes, for the admin tab. */
-export function viewAdminLook(
+export async function viewAdminLook(
   deps: AppearanceLookDependencies,
   context: CallContext,
 ): Promise<Result<AppearanceLookView, AppearanceLookFailure>> {
-  if (adminOf(context) === null) return Promise.resolve(err({ code: 'access.denied' }));
-  return read(deps, context, false);
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  return read(deps, context, {
+    kind: 'admin',
+    siteLanguages: await siteLanguagesOf(deps, context),
+  });
 }
 
 /** The look the buyer site renders, with no session; archived palettes are left out. */
 export function viewPublicLook(deps: AppearanceLookDependencies, context: CallContext) {
-  return read(deps, context, true);
+  return read(deps, context, {
+    kind: 'public',
+    published: deps.locales.published(context.market),
+  });
 }
 
 const SAVE_KEYS = [
@@ -166,6 +207,8 @@ const SAVE_KEYS = [
   'corners',
   'textSize',
   'fonts',
+  'languagePicker',
+  'pickerLanguages',
 ] as const;
 
 function parseColours(fields: Problems, path: string, raw: unknown): PaletteColors | null {
@@ -241,7 +284,39 @@ function parseFonts(fields: Problems, raw: unknown): FontChoices | null {
   return good ? (out as unknown as FontChoices) : null;
 }
 
-function parseLook(body: Record<string, unknown>, fields: Problems): AppearanceLook | null {
+type HeaderLook = Pick<AppearanceLook, 'languagePicker' | 'pickerLanguages'>;
+
+/** What a save says about the store header; a part that is left out keeps the saved value. */
+function parseHeader(body: Record<string, unknown>, fields: Problems): Partial<HeaderLook> {
+  const picker = body['languagePicker'];
+  if (picker !== undefined && typeof picker !== 'boolean') {
+    problem(fields, 'languagePicker', 'type');
+  }
+  const raw = body['pickerLanguages'];
+  const languages: string[] = [];
+  if (raw !== undefined && !Array.isArray(raw)) problem(fields, 'pickerLanguages', 'type');
+  else if (raw !== undefined && raw.length > MAX_PICKER_LANGUAGES) {
+    problem(fields, 'pickerLanguages', 'too-many');
+  } else {
+    for (const code of (raw ?? []) as unknown[]) {
+      if (typeof code !== 'string' || !isLanguageCode(code) || languages.includes(code)) {
+        problem(fields, 'pickerLanguages', 'value');
+        break;
+      }
+      languages.push(code);
+    }
+  }
+  return {
+    ...(typeof picker === 'boolean' ? { languagePicker: picker } : {}),
+    // Sorted, so the same ticks in another order are not a change.
+    ...(raw === undefined ? {} : { pickerLanguages: languages.sort() }),
+  };
+}
+
+function parseLook(
+  body: Record<string, unknown>,
+  fields: Problems,
+): Omit<AppearanceLook, keyof HeaderLook> | null {
   const custom = parseCustom(fields, body['customPalettes']);
   const fonts = parseFonts(fields, body['fonts']);
   const corners = body['corners'];
@@ -326,17 +401,26 @@ export async function saveLook(
   if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0) {
     problem(fields, 'expectedVersion', expected === undefined ? 'required' : 'type');
   }
-  const next = parseLook(input, fields);
-  if (fields.length > 0 || next === null || typeof expected !== 'number') {
+  const parsed = parseLook(input, fields);
+  const header = parseHeader(input, fields);
+  if (fields.length > 0 || parsed === null || typeof expected !== 'number') {
     return err({ code: 'validation.failed', fields });
   }
   const now = deps.clock.now();
+  // A read-only unit of the languages module, so it runs before this one opens.
+  const siteLanguages = await siteLanguagesOf(deps, context);
+  const reader: Audience = { kind: 'admin', siteLanguages };
   try {
     return await deps.unitOfWork.run<AppearanceLookView, AppearanceLookFailure>(
       context.market,
       async () => {
         const { version: currentVersion, look: before } = await current(deps, context);
         if (expected !== currentVersion) return err({ code: 'storefront.conflict' } as const);
+        const next: AppearanceLook = {
+          ...parsed,
+          languagePicker: header.languagePicker ?? before.languagePicker,
+          pickerLanguages: header.pickerLanguages ?? before.pickerLanguages,
+        };
         const kept = new Set(next.customPalettes.map((p) => p.code));
         const dropped = before.customPalettes.filter((p) => !kept.has(p.code));
         if (dropped.length > 0) {
@@ -345,8 +429,20 @@ export async function saveLook(
             fields: [{ path: 'customPalettes', code: 'removed' }],
           } as const);
         }
+        // A language can be ticked only while it is published; a saved tick stays allowed after its
+        // language is turned off. The default language is always shown and is never ticked.
+        const ticked = next.pickerLanguages.filter((l) => !before.pickerLanguages.includes(l));
+        if (ticked.length > 0) {
+          if (siteLanguages === null) return err({ code: 'access.unavailable' } as const);
+          if (ticked.some((language) => !siteLanguages.slice(1).includes(language))) {
+            return err({
+              code: 'validation.failed',
+              fields: [{ path: 'pickerLanguages', code: 'value' }],
+            } as const);
+          }
+        }
         const sections = changedSections(before, next);
-        if (sections.length === 0) return ok(viewOf(currentVersion, before, false));
+        if (sections.length === 0) return ok(viewOf(currentVersion, before, reader));
         const version = currentVersion + 1;
         const written = await deps.appearanceLooks.append(context.market, {
           version,
@@ -362,7 +458,7 @@ export async function saveLook(
             after: { version, changed: sections },
           }),
         );
-        return ok(viewOf(version, next, false));
+        return ok(viewOf(version, next, reader));
       },
     );
   } catch (error) {

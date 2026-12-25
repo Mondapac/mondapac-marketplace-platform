@@ -321,6 +321,50 @@ export async function marketingAudience(
   );
 }
 
+/** The longest time {@link newMarketingEmailAgreements} looks at. */
+export const MAX_AGREEMENT_WINDOW_HOURS = 31 * 24;
+
+/**
+ * One page of the customer accounts that agreed to marketing email for the first time from `from`
+ * until before `to` and agree to the kind now. An account that had agreed before, withdrew and
+ * agrees again is not in it, nor one that only changed its kinds: their history shows the earlier
+ * agreement. Ids only.
+ */
+export async function newMarketingEmailAgreements(
+  deps: LegalDependencies,
+  context: CallContext,
+  input: {
+    readonly kind: EmailKind;
+    readonly from: Temporal.Instant;
+    readonly to: Temporal.Instant;
+    readonly after: Id<'Account'> | null;
+    readonly limit: number;
+  },
+): Promise<Result<MarketingAudiencePage, { readonly code: 'validation.failed' }>> {
+  const { from, to } = input;
+  const length = to.epochMilliseconds - from.epochMilliseconds;
+  if (length <= 0 || length > MAX_AGREEMENT_WINDOW_HOURS * 3_600_000) {
+    return err({ code: 'validation.failed' });
+  }
+  const limit = Math.min(Math.max(Math.trunc(input.limit), 1), MAX_AUDIENCE_PAGE);
+  return deps.unitOfWork.run<MarketingAudiencePage, never>(
+    context.market,
+    async () => {
+      const { market } = context;
+      const rows = await deps.consents.grantedPage(market, EMAIL, input.after, limit, { from, to });
+      const agreed = rows
+        .filter((row) => kindsOf(row).includes(input.kind))
+        .map((row) => row.accountId);
+      const earlier = await deps.consents.agreedBefore(market, EMAIL, agreed, from);
+      return ok({
+        accountIds: agreed.filter((accountId) => !earlier.has(accountId)),
+        nextAfter: rows.length < limit ? null : (rows.at(-1)?.accountId ?? null),
+      });
+    },
+    { readOnly: true },
+  );
+}
+
 /**
  * Withdraws the marketing email consent, every kind of it, of the account named by a verified unsubscribe link
  * (notifications checks the link's signature before it calls). Answers whether anything changed;

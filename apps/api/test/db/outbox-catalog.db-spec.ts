@@ -55,6 +55,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Customers phase 2b, part 4: legal's outbox (consent changed).
   'languages.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON languages.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Legal: who agreed to marketing in a time (the welcome email).
+  'legal.marketing_consents_granted_changed_at_idx':
+    'CREATE INDEX marketing_consents_granted_changed_at_idx ON legal.marketing_consents USING btree (market_id, channel, changed_at) WHERE granted',
   'legal.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON legal.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'reviews.outbox_market_id_event_id_unpublished_idx':
@@ -602,6 +605,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'marketing.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON marketing.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Marketing PR 3.5: one live invite code per shop, and the referrals the hourly check walks.
+  // Marketing PR 6.1: the points the settling job looks at again, by time.
+  'loyalty.order_points_waiting_idx':
+    "CREATE INDEX order_points_waiting_idx ON loyalty.order_points USING btree (market_id, check_at, seller_order_id) WHERE (state = 'WAITING'::text)",
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':
@@ -757,6 +763,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: the uses of one generated code that an account holds (its limit per account).
   'promotions.promotion_code_uses_account_live_idx':
     "CREATE INDEX promotion_code_uses_account_live_idx ON promotions.promotion_code_uses USING btree (market_id, code_hash, customer_account_id) WHERE (status <> 'RELEASED'::text)",
+  // Promotions: the coupons of customers that end soon.
+  'promotions.promotion_coupon_grants_open_ends_at_idx':
+    'CREATE INDEX promotion_coupon_grants_open_ends_at_idx ON promotions.promotion_coupon_grants USING btree (market_id, ends_at) WHERE ((cancelled_at IS NULL) AND (NOT test_mode) AND (ends_at IS NOT NULL))',
   // Promotions: a single-use code added to an account is that account's alone.
   'promotions.promotion_saved_codes_exclusive_key':
     'CREATE UNIQUE INDEX promotion_saved_codes_exclusive_key ON promotions.promotion_saved_codes USING btree (market_id, code_hash) WHERE exclusive',
