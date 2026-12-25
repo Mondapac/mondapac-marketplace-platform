@@ -307,7 +307,7 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
         identity: { ownAccountTiedToSeller: () => Promise.resolve(ok(false)) },
         engagement: { followStore: () => Promise.resolve(ok({ following: true })) },
         sellers: {
-          publishedStoreSlugs: (_context, sellerIds) =>
+          publishedStoreSlugs: (_context: CallContext, sellerIds: readonly Id<'Seller'>[]) =>
             Promise.resolve(ok(new Map(sellerIds.map((id) => [id, 'shop'] as const)))),
         },
       },
@@ -372,7 +372,13 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
 
   it('guards the tables: scope, kinds, nobody their own source, never deleted', async () => {
     const [a, b] = [ids.next(), ids.next()];
-    const put = (table: string, subject: string, kind: string, source: string, marketId = mk) =>
+    const put = (
+      table: string,
+      subject: string,
+      kind: string,
+      source: string,
+      marketId: string = mk,
+    ) =>
       sql
         .query(
           `INSERT INTO marketing.${table} VALUES ($1, 'default', $2, $3, $4, now()) ON CONFLICT DO NOTHING`,
