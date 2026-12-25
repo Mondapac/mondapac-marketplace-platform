@@ -208,7 +208,8 @@ export class StoreHoursController {
       'path: overlap (periods run into each other), overlap-day-before and overlap-day-after (a ' +
       'special day against its neighbour), no-open-day, closed-too-long (closed special days in a ' +
       'row, over limits.closedDaysMax) and too-little-open-time (an order could not reach the end of ' +
-      'its acceptance time). A stale expectedVersion is conflict.stale. Needs ' +
+      'its acceptance time). A stale expectedVersion is conflict.stale; store-hours.switched-off ' +
+      "while the Market's store hours are off. Needs " +
       'sellers.store-hours.manage. Audited; no event.',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
@@ -217,7 +218,10 @@ export class StoreHoursController {
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: 'session.invalid' })
   @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
-  @ApiConflictResponse({ type: SellersErrorBody, description: 'conflict.stale (read and retry)' })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description: 'conflict.stale (read and retry) or store-hours.switched-off',
+  })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
   @ApiTooManyRequestsResponse({ type: SellersErrorBody, description: 'request.throttled' })
   @ApiServiceUnavailableResponse({

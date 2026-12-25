@@ -343,8 +343,10 @@ export async function setCampaignPromotions(
     if (!offers.ok) return err(UNREAD[offers.error]);
     const fields = added.flatMap((one): FieldIssue[] => {
       const offer = offers.value.get(one);
-      if (offer?.platformOwned === true) return [];
-      const code = offer === undefined ? 'not-found' : 'not-platform';
+      // The buyer referral reward runs on its own page and budget: a campaign could not stop it.
+      const own = offer?.type === 'REFERRAL';
+      if (offer?.platformOwned === true && !own) return [];
+      const code = offer === undefined ? 'not-found' : own ? 'not-allowed' : 'not-platform';
       return [{ path: `promotionIds.${wanted.value.indexOf(one)}`, code }];
     });
     if (fields.length > 0) return invalid(fields);

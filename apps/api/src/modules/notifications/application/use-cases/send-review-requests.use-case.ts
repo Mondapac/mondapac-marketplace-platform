@@ -6,10 +6,12 @@ import type { ReviewsFacade } from '../../../reviews';
 import { renderTemplate, type TemplateId } from '../../domain/message-templates';
 import { buyerTexts } from '../buyer-texts';
 import {
+  noMarketingMailOutcomes,
   sendMarketingMail,
   type MarketingDependencies,
   type MarketingMailOutcome,
 } from '../marketing-mail-flow';
+import { marketingMailHold, type MarketingMailHold } from '../marketing-mail-limits-flow';
 import type {
   ReviewRequest,
   ReviewRequestRepository,
@@ -45,7 +47,6 @@ export const MAX_REVIEW_REQUEST_PURGE_BATCHES = 10;
 export interface ReviewRequestDependencies extends MarketingDependencies {
   readonly reviews: ReviewsFacade;
   readonly requests: ReviewRequestRepository;
-  readonly clock: Clock;
 }
 
 /** What happened to one due request: a mail outcome, or why no mail was tried. */
@@ -53,6 +54,8 @@ export type ReviewRequestOutcome = MarketingMailOutcome | 'reviewed' | 'closed';
 
 export interface SendReviewRequestsOutput {
   readonly mode: 'off' | 'test' | 'live';
+  /** What kept all marketing mail back in this run (or from some point on); null when nothing did. */
+  readonly held: MarketingMailHold | null;
   readonly outcomes: Readonly<Record<ReviewRequestOutcome, number>>;
   readonly purged: number;
 }
@@ -97,11 +100,7 @@ export class SendReviewRequests extends UseCase<
     const { market } = context;
     const { requests, unitOfWork, policy, clock } = this.deps;
     const outcomes: Record<ReviewRequestOutcome, number> = {
-      sent: 0,
-      'no-consent': 0,
-      'no-address': 0,
-      'unsubscribe-unconfigured': 0,
-      'contact-unconfigured': 0,
+      ...noMarketingMailOutcomes(),
       reviewed: 0,
       closed: 0,
     };
@@ -113,7 +112,11 @@ export class SendReviewRequests extends UseCase<
     // `test` reads only the test accounts' requests; with none listed it reads nothing.
     const accountIds =
       mode === 'test' ? (settings?.testAccountIds ?? []).map((id) => id as Id<'Account'>) : null;
-    if (settings !== null && mode !== 'off' && (accountIds === null || accountIds.length > 0)) {
+    const sends =
+      settings !== null && mode !== 'off' && (accountIds === null || accountIds.length > 0);
+    // Asked before any stage is taken: a stage held back now is still due when mail may go again.
+    let held = sends ? await marketingMailHold(this.deps, context) : null;
+    if (sends && held === null) {
       // The first failure ends the run: a systemic one (reviews, legal, identity or the transport
       // down) must not take, and so lose, every stage due in this run.
       run: for (const stage of REVIEW_REQUEST_STAGES) {
@@ -140,12 +143,19 @@ export class SendReviewRequests extends UseCase<
             break run;
           }
           for (const request of due.value) {
+            held = await marketingMailHold(this.deps, context);
+            if (held !== null) break run;
             const outcome = await this.ask(context, stage, request, settings.reviewsPage, now);
             if (outcome === 'failed') {
               failed = true;
               break run;
             }
             if (outcome !== 'taken-before') outcomes[outcome] += 1;
+            // The hold began between the check above and the send: only this stage is used up.
+            if (outcome === 'quiet-hours' || outcome === 'sender-unconfigured') {
+              held = outcome;
+              break run;
+            }
           }
           if (due.value.length < REVIEW_REQUEST_PAGE_SIZE) break;
           after = due.value[due.value.length - 1]!;
@@ -172,7 +182,7 @@ export class SendReviewRequests extends UseCase<
       failed = true;
     }
     if (failed) return err({ code: 'notifications.review-requests-failed' });
-    return ok({ mode, outcomes, purged });
+    return ok({ mode, held, outcomes, purged });
   }
 
   /** Asks reviews, takes one stage of one seller order, then sends it. No id leaves in an error. */

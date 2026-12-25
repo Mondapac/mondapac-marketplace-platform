@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-referral-reward-after-refund-window",
+  "area": "infra",
+  "title": "Pay a friend referral after the refund window",
+  "desc": "A referral is decided and paid when the friend's first order is delivered. The marketing plan pays it once the refund time is over. A friend who sends the goods back after that leaves both rewards paid: nothing waits and nothing is taken back. Missing: the credit and the coupon wait like cashback does (grant_after, the payout anchor of the seller order), or a refund claws them back.",
+  "src": "Marketing plan PR 3.3, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "before a refer-a-friend program pays real credit in any Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Population, Result, Temporal } from '@mondapac/shared-kernel';
+import type { TeamMembersAsked } from '../../contracts/identity.facade';
 import type { Account } from '../../domain/account';
 
 /**
@@ -117,14 +118,15 @@ export interface AccountRepository {
 
   /**
    * Whether the customer account with this id has the same normalised sign-in address as an
-   * account with an active membership of this seller (a person with a customer account and a
-   * seller-side account on one address). False for an unknown id or another population's account.
+   * account with a membership of this seller (a person with a customer account and a seller-side
+   * account on one address): an active one, or with `ever` one in any state. False for an unknown id or another population's account.
    * Reads no personal data out: a boolean only.
    */
   customerSharesAddressWithSellerMember(
     market: MarketContext,
     customerId: Id<'Account'>,
     sellerId: Id<'Seller'>,
+    members: TeamMembersAsked,
   ): Promise<boolean>;
 
   /**

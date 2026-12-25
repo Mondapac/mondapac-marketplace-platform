@@ -352,7 +352,7 @@ export class OrdersController {
       'ordering.credit-locked (details.until: the sign-in details changed lately, so no store ' +
       'credit before then; paying by card alone works), ordering.credit-confirmation-required ' +
       '(ask for a code at POST /identity/customer/credit-confirmation, verify it, then Pay again; ' +
-      'nothing was reserved or charged), ' +
+      'nothing was charged and no credit held), ' +
       'ordering.stock-insufficient (details.lines), ordering.cart-not-ready (details.sellers: ' +
       'sellerId, reason below-minimum or check-unavailable, minimum), ' +
       'ordering.delivery-quote-changed (details.quotes: sellerId, quoteId, total, validUntil; ' +

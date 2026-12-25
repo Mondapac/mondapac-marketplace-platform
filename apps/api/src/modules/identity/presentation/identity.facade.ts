@@ -62,6 +62,7 @@ import type {
   SellerMembershipSummary,
   TeamMemberLabel,
   ChangeActorLabel,
+  TeamMembersAsked,
 } from '../contracts/identity.facade';
 import type { StepUpFailure } from '../contracts/step-up';
 
@@ -349,8 +350,12 @@ export class IdentityFacadeImplementation implements IdentityFacade {
   async ownAccountTiedToSeller(
     context: CallContext,
     sellerId: Id<'Seller'>,
+    members: TeamMembersAsked = 'active',
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>> {
-    const result = await this.useCases.ownAccountTiedToSeller.execute(context, { sellerId });
+    const result = await this.useCases.ownAccountTiedToSeller.execute(context, {
+      sellerId,
+      members,
+    });
     return result.ok ? ok(result.value) : err(result.error);
   }
 

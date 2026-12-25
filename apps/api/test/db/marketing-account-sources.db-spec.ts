@@ -35,7 +35,6 @@ import { FacadeEarlierSources } from '../../src/modules/marketing/infrastructure
 import { PrismaSourceRepository } from '../../src/modules/marketing/infrastructure/prisma-source.repository';
 import type { PromotionsDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
 import { ApplyReferralCode } from '../../src/modules/promotions/application/use-cases/apply-referral-code.use-case';
-import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
 import { ListReferredCustomers } from '../../src/modules/promotions/application/use-cases/list-referred-customers.use-case';
 import { QualifyReferralOnDelivery } from '../../src/modules/promotions/application/use-cases/qualify-referral-on-delivery.use-case';
 import { ReadOwnReferral } from '../../src/modules/promotions/application/use-cases/read-own-referral.use-case';
@@ -54,6 +53,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import { olderReferralPromotion } from '../support/older-referral';
 import { FakeStepUp, phase3Fakes } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -67,7 +67,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { promotionsRedemptionsTestDatabaseUrl } from './test-database';
 
 // Marketing plan PR 3.2 (ADR-0065) as the application role in both Market fixtures: one source per
 // buyer account and per shop. The real doors (a friend's code in promotions, a shop's invite in
@@ -190,6 +190,11 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       referrerAccountId,
       refereeAccountId,
       status: 'PENDING',
+      termsId: null,
+      decidedBy: null,
+      costMinor: null,
+      releaseRequest: null,
+      lastCheck: null,
       rejectReason: null,
       holdReasons: null,
       heldAt: null,
@@ -257,8 +262,9 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
     ).rows as { status: string; reject_reason: string | null }[];
 
   beforeAll(async () => {
-    db = createPersistence();
-    sql = new Client({ connectionString: testDatabaseUrl() });
+    // Not the shared copy: promotions-phase3.db-spec.ts ends every referral program there.
+    db = createPersistence({ databaseUrl: promotionsRedemptionsTestDatabaseUrl() });
+    sql = new Client({ connectionString: promotionsRedemptionsTestDatabaseUrl() });
     await sql.connect();
     facts = phase3Fakes();
     directory = new PrismaCustomerReadModelRepository(db.service);
@@ -350,8 +356,8 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
     valueOf(await new SetPromotionsStatus(gate, promotions).execute(admin, { status: 'active' }));
     // Another spec file may leave a live program behind: the first live one by id is used, so the
     // tests read the one a new referral gets.
-    valueOf(
-      await new CreatePromotion(gate, promotions).execute(admin, {
+    const older = olderReferralPromotion(
+      {
         type: 'REFERRAL',
         name: 'Account sources',
         funding: 'PLATFORM',
@@ -361,7 +367,16 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
         reward: { kind: 'FIXED', amountMinor: '1000' },
         refereeRewardMinor: '800',
         maxUsesPerCustomer: 2,
-      }),
+      },
+      {
+        id: ids.next<'Promotion'>(),
+        currency: promotions.policy.settings(market)!.currency,
+        createdByAccountId: ids.next<'Account'>(),
+        createdAt: T0,
+      },
+    );
+    await db.unitOfWork.run(market, async () =>
+      ok(await promotions.promotions.insert(market, older)),
     );
     program = (
       await inUnit(() => promotions.promotions.listLiveOfTypes(market, T0, ['REFERRAL']))

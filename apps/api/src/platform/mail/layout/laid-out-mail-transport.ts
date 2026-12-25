@@ -2,8 +2,18 @@ import { Logger } from '@nestjs/common';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import { marketIntlLocale } from '../../market-config/market-config';
 import type { MarketRegistry } from '../../market-config/market-registry';
-import type { MailAdapter, MailMessage, MailTransport } from '../mail-transport';
-import { companyLineOf, type MailCompanyDetailsSource } from './company-details';
+import {
+  MailSendError,
+  type MailAdapter,
+  type MailMessage,
+  type MailTransport,
+} from '../mail-transport';
+import {
+  companyLineOf,
+  namesTheSender,
+  type MailCompanyDetailsSource,
+  type MailSenderIdentity,
+} from './company-details';
 import { readMailText } from './mail-document';
 import { renderHtml, renderPlainText, type MailLayoutSettings } from './render-mail';
 
@@ -23,6 +33,9 @@ const logger = new Logger('MailLayout');
  * read, it is the configured `companyLine`, so a mail never goes out without one because of a
  * read failure. A failed read is logged with the Market and the error's class only (Hassan and
  * Mohammad, PR 1936): a mail sent inside a unit of work, or a lasting reader fault, shows up.
+ *
+ * A marketing mail is the exception (marketing plan PR 5.3): unless Business details name the
+ * sender in full it is refused as `mail.transport-unconfigured`, whoever sends it.
  */
 export async function mailLayoutSettings(
   markets: MarketRegistry,
@@ -32,10 +45,12 @@ export async function mailLayoutSettings(
   const market = markets.get(message.marketId);
   const layout = market.mailLayout;
   let companyLine = layout?.companyLine ?? null;
+  let identified = false;
   const context = layout === undefined ? null : (company?.marketOf(message) ?? null);
   if (company !== null && context !== null) {
     try {
       const details = await company.details.read(context);
+      identified = namesTheSender(details, layout?.businessNumber ?? null);
       if (details !== null) {
         companyLine = companyLineOf(
           details,
@@ -51,6 +66,9 @@ export async function mailLayoutSettings(
       });
     }
   }
+  if (message.family === 'marketing' && company !== null && !identified) {
+    throw new MailSendError('mail.transport-unconfigured');
+  }
   return {
     // `lang` of the HTML part: the Market's language with its region (ADR-0057 decision 3).
     locale: marketIntlLocale(market),
@@ -59,6 +77,29 @@ export async function mailLayoutSettings(
     supportEmail: layout?.supportEmail ?? null,
     companyLine,
     linkOrigins: layout?.linkOrigins ?? [],
+  };
+}
+
+/** {@link MailSenderIdentity} by the same rule and the same read as the footer's company line. */
+export function mailSenderIdentity(
+  markets: MarketRegistry,
+  details: MailCompanyDetailsSource,
+): MailSenderIdentity {
+  return {
+    async isIdentified(market) {
+      const layout = markets.get(market.marketId).mailLayout;
+      if (layout === undefined) return false;
+      try {
+        return namesTheSender(await details.read(market), layout.businessNumber ?? null);
+      } catch (error) {
+        logger.warn({
+          msg: 'mail.company-line.read-failed',
+          marketId: market.marketId,
+          error: error instanceof Error ? error.name : 'unknown',
+        });
+        return false;
+      }
+    },
   };
 }
 
@@ -76,6 +117,10 @@ export class LaidOutMailTransport implements MailTransport {
   ) {}
 
   async send(message: MailMessage): Promise<void> {
+    // No marketing mail without its one-click unsubscribe, whoever sends it.
+    if (message.family === 'marketing' && message.listUnsubscribe === undefined) {
+      throw new MailSendError('mail.transport-unconfigured');
+    }
     const settings = await this.settingsOf(message);
     const doc = readMailText(message.text, message.family, message.subject);
     const html = renderHtml(doc, message.subject, settings, message.marketingTopic);

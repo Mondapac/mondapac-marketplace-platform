@@ -24,16 +24,19 @@ import {
   type SellerActor,
 } from '../draft/draft-support';
 import type { DraftConflict, DraftValidationFailed } from '../draft/draft-view';
-import { NO_STORE_HOURS, type StoredStoreHours } from '../ports/store-hours.repository';
+import type { StoredStoreHours } from '../ports/store-hours.repository';
 import { guarded } from '../store-settings/order-alerts';
 import {
   approvedZoneOf,
   calendarOf,
   localDateAt,
   scheduleOf,
+  storedHoursOf,
   storeHoursView,
+  switchedOff,
   type StoreHoursFailure,
   type StoreHoursReadDependencies,
+  type StoreHoursSwitchedOff,
   type StoreHoursView,
 } from '../store-settings/store-hours';
 import { publicLineProblems, type PublicLineDependencies } from '../store-settings/public-lines';
@@ -47,7 +50,12 @@ export interface StoreHoursSaveInput {
 }
 
 export type StoreHoursSaveFailure =
-  StoreHoursFailure | AccessUnavailable | DraftValidationFailed | RequestThrottled | DraftConflict;
+  | StoreHoursFailure
+  | StoreHoursSwitchedOff
+  | AccessUnavailable
+  | DraftValidationFailed
+  | RequestThrottled
+  | DraftConflict;
 
 export interface StoreHoursSaveDependencies
   extends StoreHoursReadDependencies, RateLimitDependencies, PublicLineDependencies {
@@ -64,6 +72,7 @@ const refused = (fields: readonly HoursProblem[]) =>
  * no two periods overlap, chosen closed days stay within the Market's closing limit, and an order
  * paid at any time finds the Market's acceptance minutes. A stale `expectedVersion` is
  * `conflict.stale`; a save that changes nothing writes and audits nothing. No admin approves it.
+ * While the Market's switch is off nothing is saved: hours no page shows would take effect later.
  */
 export class StoreHoursSave extends UseCase<
   StoreHoursSaveInput,
@@ -122,6 +131,7 @@ export class StoreHoursSave extends UseCase<
     const limits = await this.deps.storeHoursLimits.limits(context);
     const marketHours = await this.deps.marketHours.read(context);
     if (limits === null || marketHours === null) return err({ code: 'sellers.unavailable' });
+    if (!marketHours.enabled) return switchedOff;
     const now = clock.now();
     const read = await unitOfWork.run<
       { readonly zone: string; readonly stored: StoredStoreHours },
@@ -132,8 +142,10 @@ export class StoreHoursSave extends UseCase<
         const zone = await approvedZoneOf(revisions, market, owner.sellerId);
         if (zone === null) return err({ code: 'sellers.unavailable' });
         const from = localDateAt(now, zone);
-        const found = await storeHours.findMany(market, [owner.sellerId], from);
-        return ok({ zone, stored: found.get(owner.sellerId) ?? NO_STORE_HOURS });
+        return ok({
+          zone,
+          stored: await storedHoursOf(storeHours, market, owner.sellerId, from),
+        });
       },
       { readOnly: true },
     );
@@ -165,8 +177,7 @@ export class StoreHoursSave extends UseCase<
         return err({ code: 'conflict.stale' });
       }
       const yesterday = today.subtract({ days: 1 });
-      const found = await storeHours.findMany(market, [owner.sellerId], yesterday);
-      const stored = found.get(owner.sellerId) ?? NO_STORE_HOURS;
+      const stored = await storedHoursOf(storeHours, market, owner.sellerId, yesterday);
       const isPast = (day: { readonly date: Temporal.PlainDate }) => day.date.equals(yesterday);
       // Yesterday's special day may still be running past midnight, so it stays one more day.
       const kept = stored.specialDays.filter(isPast);

@@ -43,7 +43,12 @@ export interface MailMessage {
   readonly marketingTopic?: MarketingTopic;
 }
 
-/** Why a send failed: a code, never a server message or a value. */
+/**
+ * Why a send failed: a code, never a server message or a value. `unconfigured`, `unreachable` and
+ * `refused` mean that the mail was not accepted, so a caller may count it as not sent (the weekly
+ * limit of marketing mail does). A provider adapter answers `timeout` whenever the mail may have
+ * been accepted: a connection lost after the request was written, a 502 or a 504 of a gateway.
+ */
 export type MailSendFailure =
   | 'mail.transport-unconfigured'
   | 'mail.transport-unreachable'

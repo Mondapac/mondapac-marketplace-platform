@@ -29,7 +29,8 @@ export type StoreStatusEndFailure =
  * `store-status.end` (ADR-0064; seller panel upgrade PR 1.1): ends a busy time, a pause or a closing
  * (in force or planned) now. It names the one the member saw: when that has passed or another took
  * its place, it is `conflict.stale` and nothing changes. The hours of the store decide whether it
- * is open then. Rule `permissions [sellers.store-status.manage]`, approved sellers only.
+ * is open then. Rule `permissions [sellers.store-status.manage]`, approved sellers only. The one
+ * change allowed while the Market's switch is off: it only takes away what would stop orders later.
  */
 export class StoreStatusEnd extends UseCase<
   StoreStatusEndInput,

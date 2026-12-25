@@ -1,11 +1,15 @@
-import { Temporal, type Clock, type Id, type MarketContext } from '@mondapac/shared-kernel';
+import { err, Temporal, type Clock, type Id, type MarketContext } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { StoreHours, StoreHoursLimits } from '../../domain/store-hours';
 import type { SpecialDay, StoreSchedule, WeeklyPeriod } from '../../domain/store-schedule';
 import type { DraftAccessDenied, SellersUnavailable } from '../draft/draft-support';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { MarketHours, MarketHoursSource } from '../ports/market-hours';
-import type { StoredStoreHours, StoreHoursRepository } from '../ports/store-hours.repository';
+import {
+  NO_STORE_HOURS,
+  type StoredStoreHours,
+  type StoreHoursRepository,
+} from '../ports/store-hours.repository';
 import type {
   SpecialDayCalendar,
   StoreHoursLimitsPolicy,
@@ -31,6 +35,15 @@ export interface StoreHoursView {
 
 export type StoreHoursFailure = DraftAccessDenied | SellersUnavailable;
 
+/**
+ * The Market's switch (R18) is off, so no page shows store hours. Hours or a status saved now would
+ * be forgotten, and stop orders on the day the switch goes on. Only ending a status stays allowed.
+ */
+export interface StoreHoursSwitchedOff {
+  readonly code: 'store-hours.switched-off';
+}
+export const switchedOff = err<StoreHoursSwitchedOff>({ code: 'store-hours.switched-off' });
+
 export interface StoreHoursReadDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly storeHours: StoreHoursRepository;
@@ -51,6 +64,18 @@ export async function approvedZoneOf(
 ): Promise<string | null> {
   const zones = await revisions.approvedZones(market, [sellerId]);
   return zones.get(sellerId)?.operatingTimezone ?? null;
+}
+
+/** One store's hours as stored. Damaged ones throw: the page fails and never shows a guess. */
+export async function storedHoursOf(
+  storeHours: StoreHoursRepository,
+  market: MarketContext,
+  sellerId: Id<'Seller'>,
+  from: Temporal.PlainDate,
+): Promise<StoredStoreHours> {
+  const stored = (await storeHours.findMany(market, [sellerId], from)).get(sellerId);
+  if (stored === 'unreadable') throw new Error('the stored hours of the store do not agree');
+  return stored ?? NO_STORE_HOURS;
 }
 
 export const storeHoursView = (

@@ -373,6 +373,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
           orderId: order.id,
           amount: money(1000n, currency),
           expiresAt: order.paymentExpiresAt.add({ hours: 3 }),
+          withoutPromo: true,
           idempotencyKey: `ordering:${order.id}:credit-hold`,
         },
       ]);
@@ -429,6 +430,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
             available: money(1000n, currency),
             usable: money(1000n, currency),
             held: money(0n, currency),
+            withoutPromo: true,
           },
         }),
       );
@@ -538,6 +540,126 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
         guard.answer = { code: 'confirmation-required' };
         await summary();
         expect(guard.aboveLimit).toEqual([above]);
+      });
+    });
+
+    describe('the limit of a day, read again once the order is stored', () => {
+      /** Another order of the buyer, with another cart, is paid while this one takes its stock. */
+      const paidMeanwhile = (credit: bigint) => {
+        const insert = orders.insert.bind(orders);
+        orders.insert = async (m, order) => {
+          orders.insert = insert;
+          await insert(m, {
+            ...order,
+            id: id<'Order'>(0xb7),
+            status: 'confirmed',
+            paymentState: 'captured',
+            credit,
+            // Not the same cart: a repeat of a paid one has its own answer.
+            lines: order.lines.map((line) => ({ ...line, variantId: id<'Variant'>(0xb8) })),
+          });
+          return insert(m, order);
+        };
+        return () => [...orders.rows.values()].find((order) => order.id !== id<'Order'>(0xb7))!;
+      };
+      /** Identity asks for a code above the limit only. */
+      const asksAboveLimit = (then: Awaited<FakeCreditGuard['answer']>) => {
+        const check = guard.creditSpendCheck.bind(guard);
+        guard.creditSpendCheck = (context, input) => {
+          guard.answer = input.aboveLimit ? then : { code: 'allowed' };
+          return check(context, input);
+        };
+      };
+
+      it.each([
+        [
+          'needs a code now',
+          { code: 'confirmation-required' } as const,
+          { code: 'ordering.credit-confirmation-required' } as const,
+        ],
+        [
+          'is locked now',
+          { code: 'locked', until: T0 } as const,
+          { code: 'ordering.credit-locked', until: T0 } as const,
+        ],
+        ['cannot be checked now', 'down', { code: 'ordering.payment-unavailable' } as const],
+      ] as const)('gives the order up when the credit %s', async (_name, then, refusal) => {
+        const ours = paidMeanwhile(501n);
+        asksAboveLimit(then);
+        expect(await withCredit(1000n)).toEqual(err(refusal));
+        expect(guard.aboveLimit).toEqual([false, true]);
+        expect(ours()).toMatchObject({ status: 'cancelled', cancelReason: 'superseded' });
+        expect(inventory.calls).toEqual(['reserve', 'release-own']);
+        expect(wallet.heldRequests).toEqual([]);
+        expect(gateway.cardPayments).toEqual([]);
+      });
+
+      it('goes on at the limit, counting the stored order once', async () => {
+        paidMeanwhile(500n);
+        asksAboveLimit({ code: 'confirmation-required' });
+        expect((await withCredit(1000n)).ok).toBe(true);
+        expect(guard.aboveLimit).toEqual([false, false]);
+      });
+
+      it('goes on above the limit when the buyer confirmed a moment ago', async () => {
+        paidMeanwhile(501n);
+        expect((await withCredit(1000n)).ok).toBe(true);
+        expect(guard.aboveLimit).toEqual([false, true]);
+      });
+    });
+
+    describe('in a shop the buyer belongs to (R7)', () => {
+      const lastSeller = () => cart.lines.at(-1)!.sellerId!;
+      beforeEach(() => {
+        // 1000 to spend: 700 of it promo credit.
+        wallet.promo = 700n;
+      });
+
+      it('uses the promo credit in the shops of others', async () => {
+        guard.tiedTo = [id<'Seller'>(0xfe)];
+        expect(await summary()).toMatchObject({
+          value: { credit: { available: money(1000n, currency) } },
+        });
+        expect((await withCredit(1000n)).ok).toBe(true);
+        expect(wallet.heldRequests).toMatchObject([{ withoutPromo: false }]);
+      });
+
+      it('offers and holds only credit from refunds when one shop of the order is theirs', async () => {
+        guard.tiedTo = [lastSeller()];
+        expect(await summary()).toMatchObject({
+          value: {
+            credit: { available: money(300n, currency), usable: money(300n, currency) },
+          },
+        });
+        expect(await withCredit(1000n)).toMatchObject({
+          error: { code: 'ordering.credit-changed', credit: { usable: money(300n, currency) } },
+        });
+        nothingHappened();
+        expect((await withCredit(300n)).ok).toBe(true);
+        expect(wallet.heldRequests).toMatchObject([
+          { amount: money(300n, currency), withoutPromo: true },
+        ]);
+        expect(gateway.cardPayments).toEqual([expect.objectContaining({ amount: TOTAL - 300n })]);
+      });
+
+      it('leaves nothing to use when all of it is promo credit; the card still pays', async () => {
+        wallet.promo = 1000n;
+        guard.tiedTo = [lastSeller()];
+        expect(await withCredit(1000n)).toMatchObject({
+          error: { code: 'ordering.credit-changed', credit: { usable: money(0n, currency) } },
+        });
+        nothingHappened();
+        expect((await pay()).ok).toBe(true);
+      });
+
+      it('refuses the credit when identity cannot say, and the summary shows none', async () => {
+        guard.tiedTo = 'down';
+        expect(await withCredit(1000n)).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect(await summary()).toMatchObject({ ok: true, value: { credit: null } });
+        nothingHappened();
+        // Without promo credit there is nothing to ask.
+        wallet.promo = 0n;
+        expect((await withCredit(1000n)).ok).toBe(true);
       });
     });
 

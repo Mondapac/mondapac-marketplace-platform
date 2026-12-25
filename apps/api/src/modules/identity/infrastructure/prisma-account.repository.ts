@@ -15,6 +15,7 @@ import type {
   CustomerDirectoryRow,
   CustomerSummaryRow,
 } from '../application/ports/account.repository';
+import type { TeamMembersAsked } from '../contracts/identity.facade';
 import { Account, type AccountState } from '../domain/account';
 import {
   parseStorefrontPalette,
@@ -277,6 +278,7 @@ export class PrismaAccountRepository implements AccountRepository {
     market: MarketContext,
     customerId: Id<'Account'>,
     sellerId: Id<'Seller'>,
+    members: TeamMembersAsked,
   ): Promise<boolean> {
     const tx = this.prisma.tx(market);
     const customer = await tx.identityAccount.findFirst({
@@ -288,7 +290,7 @@ export class PrismaAccountRepository implements AccountRepository {
       where: {
         marketId: market.marketId,
         sellerId,
-        state: 'active',
+        ...(members === 'active' ? { state: 'active' as const } : {}),
         account: {
           marketId: market.marketId,
           population: 'seller',

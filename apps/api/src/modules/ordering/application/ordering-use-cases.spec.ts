@@ -1402,6 +1402,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     it('believes a refused capture only when Stripe says where the money stands', async () => {
       const order = await withCredit();
       gateway.captureFails = { code: 'payment.provider-rejected' };
+      // The charge is on its way: Stripe refuses to void it.
+      gateway.voidFails = { code: 'payment.provider-rejected' };
       gateway.intentStates.set('pi_test_1', 'money-moving');
       expect(await confirm(order.id, cardDue(order))).toEqual(err({ code: 'ordering.try-again' }));
       gateway.intentReadFails = { code: 'payment.provider-unavailable' };
