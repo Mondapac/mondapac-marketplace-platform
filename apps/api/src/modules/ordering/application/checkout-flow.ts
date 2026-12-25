@@ -79,6 +79,7 @@ import type { OrderProducts } from './ports/order-products';
 import type { OrderSources } from './ports/order-sources';
 import type { OrderingPolicy } from './ports/ordering-policy';
 import type { OrderRepository } from './ports/order.repository';
+import type { WalletFacade } from '../../wallet';
 import type { OrderReferenceSource } from './ports/order-reference-source';
 import type { RefundRepository } from './ports/refund.repository';
 import type { ShipToCipher } from './ports/ship-to-cipher';
@@ -104,6 +105,8 @@ export interface OrderingDependencies {
   readonly products: OrderProducts;
   /** The discounts of the order: quoted before the total, redeemed once the order is stored. */
   readonly promotions: PromotionsFacade;
+  /** The store credit of an order, taken or given back (marketing 3.1b); the system actor only. */
+  readonly wallet: Pick<WalletFacade, 'captureHold' | 'releaseHold' | 'returnCredit'>;
   /** Where the order came from, for marketing (advisory; never inside a unit). */
   readonly orderSources: OrderSources;
   readonly outbox: OutboxWriter;

@@ -25,6 +25,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeOrderWallet,
   FakeCart,
   FakeGateway,
   FakeInventory,
@@ -105,6 +106,9 @@ import {
   MAX_BULK_DOCUMENTS,
   SellerViewOrderDocuments,
 } from './use-cases/seller-view-order-documents.use-case';
+import { finishWait } from './finish-credit-orders';
+import { FinishCreditOrders } from './use-cases/finish-credit-orders.use-case';
+import { SettleCancelledCredit } from './use-cases/settle-cancelled-credit.use-case';
 import { OrderPaymentRefQuery } from './use-cases/order-payment-ref.use-case';
 import { SellerViewOrder } from './use-cases/seller-view-order.use-case';
 import { ViewOrderDocument } from './use-cases/view-order-document.use-case';
@@ -239,6 +243,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       refunds: NO_REFUNDS,
       audit: NO_AUDIT,
       gateway,
+      wallet: new FakeOrderWallet(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,
@@ -1148,6 +1153,278 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         status: 'cancelled',
         paymentState: 'voided',
       });
+    });
+  });
+
+  describe('an order paid partly with store credit (marketing 3.1b)', () => {
+    let wallet: FakeOrderWallet;
+    let ownClock: FixedClock;
+    beforeEach(() => {
+      wallet = new FakeOrderWallet();
+      // Not the shared clock: these tests move hours ahead.
+      ownClock = new FixedClock(T0);
+      deps = { ...deps, wallet, clock: ownClock };
+    });
+    const CREDIT = 1000n;
+    /** Checkout writes no credit yet: the test sets it, with its hold, on a pending order. */
+    const withCredit = async () => {
+      const order = { ...(await placed()), credit: CREDIT };
+      orders.rows.set(order.id, order);
+      wallet.holds.set(order.id, { amount: money(CREDIT, currency), status: 'held' });
+      return order;
+    };
+    const cardDue = (order: OrderState) => order.total.amount - CREDIT;
+    const rowOf = (order: OrderState) => orders.rows.get(order.id)!;
+    const holdOf = (order: OrderState) => wallet.holds.get(order.id)?.status;
+    const later = (duration: Temporal.DurationLike) =>
+      ownClock.advance(Temporal.Duration.from(duration));
+    const finish = async () => {
+      const done = await new FinishCreditOrders(gate, deps).execute(system, {});
+      if (!done.ok) throw new Error('refused');
+      return done.value;
+    };
+    const settleCancelled = (order: OrderState, context = system) =>
+      new SettleCancelledCredit(gate, deps).execute(context, { orderId: order.id });
+    const cancelledEvents = () =>
+      written.filter((event) => event.type === 'ordering.order-cancelled.v1');
+    const alerts = () => written.filter((e) => e.type === 'ordering.order-payment-stuck.v1');
+
+    it('takes the credit after the stock and before the card, then confirms', async () => {
+      const order = await withCredit();
+      let atCapture: string | undefined;
+      const capture = gateway.capture.bind(gateway);
+      gateway.capture = (intent, key) => {
+        atCapture = `${inventory.calls.at(-1)}, ${holdOf(order)}`;
+        return capture(intent, key);
+      };
+
+      expect(await confirm(order.id, cardDue(order))).toEqual(ok('confirmed'));
+      expect(atCapture).toBe('commit, captured');
+      expect(wallet.steps).toEqual([`system:ordering:${order.id}:credit-capture`]);
+      expect(rowOf(order)).toMatchObject({ status: 'confirmed', paymentState: 'captured' });
+      // A repeat of Stripe's event changes nothing.
+      expect(await confirm(order.id, cardDue(order))).toEqual(ok('already-confirmed'));
+      expect(wallet.steps).toHaveLength(1);
+      later({ hours: 1 });
+      expect(await finish()).toEqual({ confirmed: 0, voided: 0, waiting: 0 });
+    });
+
+    it('voids a card that holds the whole total instead of its own part', async () => {
+      const order = await withCredit();
+      expect(await confirm(order.id, order.total.amount)).toEqual(ok('voided'));
+      expect(gateway.captured).toEqual([]);
+      expect(holdOf(order)).toBe('held');
+      expect(cancelledEvents()).toHaveLength(1);
+      expect(await settleCancelled(order)).toEqual(ok('released'));
+      expect(await settleCancelled(order)).toEqual(ok('released'));
+    });
+
+    it.each([
+      'wallet.hold-expired',
+      'wallet.hold-not-held',
+      'wallet.not-found',
+      'wallet.frozen',
+      'wallet.disabled',
+      'wallet.account-not-active',
+    ] as const)(
+      'releases the card and gives the stock back when the wallet says %s',
+      async (code) => {
+        const order = await withCredit();
+        wallet.refuses = { code };
+        expect(await confirm(order.id, cardDue(order))).toEqual(ok('voided'));
+        expect(gateway.captured).toEqual([]);
+        expect(gateway.voided).toHaveLength(1);
+        expect(inventory.calls.filter((c) => c.startsWith('cancel-line:'))).toHaveLength(
+          order.lines.length,
+        );
+        expect(rowOf(order)).toMatchObject({
+          status: 'cancelled',
+          cancelReason: 'payment-failed',
+          paymentState: 'voided',
+        });
+        expect(cancelledEvents()).toHaveLength(1);
+      },
+    );
+
+    it('cancels nothing when the card could not be released', async () => {
+      const order = await withCredit();
+      wallet.refuses = { code: 'wallet.hold-expired' };
+      gateway.voidFails = { code: 'payment.provider-unavailable' };
+      expect(await confirm(order.id, cardDue(order))).toEqual(err({ code: 'ordering.try-again' }));
+      expect(rowOf(order).status).toBe('pending-payment');
+      // Stripe refuses a second cancel: the hold on the card is gone already.
+      gateway.voidFails = { code: 'payment.provider-rejected' };
+      gateway.intentStates.set('pi_test_1', 'cancelled');
+      expect(await confirm(order.id, cardDue(order))).toEqual(ok('voided'));
+    });
+
+    it.each([
+      ['does not answer', () => (wallet.down = true)],
+      ['says it is unavailable', () => (wallet.refuses = { code: 'wallet.unavailable' })],
+      ['finds a fault of ours', () => (wallet.refuses = { code: 'idempotency.key-reused' })],
+    ])('decides nothing while the wallet %s, and the worker finishes it', async (_, fail) => {
+      const order = await withCredit();
+      fail();
+      expect(await confirm(order.id, cardDue(order))).toEqual(err({ code: 'ordering.try-again' }));
+      expect(rowOf(order)).toMatchObject({ status: 'pending-payment', paymentState: 'authorised' });
+      expect(gateway.captured).toEqual([]);
+      expect(gateway.voided).toEqual([]);
+
+      wallet.down = false;
+      wallet.refuses = null;
+      later({ minutes: 9 });
+      expect(await finish()).toEqual({ confirmed: 0, voided: 0, waiting: 0 });
+      later({ minutes: 1 });
+      expect(await finish()).toEqual({ confirmed: 1, voided: 0, waiting: 0 });
+      expect(rowOf(order).status).toBe('confirmed');
+    });
+
+    it('never confirms on a hold of another amount', async () => {
+      const order = await withCredit();
+      wallet.holds.set(order.id, { amount: money(CREDIT - 1n, currency), status: 'held' });
+      expect(await confirm(order.id, cardDue(order))).toEqual(err({ code: 'ordering.try-again' }));
+      expect(gateway.captured).toEqual([]);
+    });
+
+    it('finishes an order whose credit was taken before a crash, with the same keys', async () => {
+      const order = await withCredit();
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      await confirm(order.id, cardDue(order));
+      expect(holdOf(order)).toBe('captured');
+      gateway.captureFails = null;
+      later({ minutes: 10 });
+      expect(await finish()).toEqual({ confirmed: 1, voided: 0, waiting: 0 });
+      expect(gateway.captured).toEqual([['pi_test_1', `capture-${order.id}`]]);
+      expect(new Set(wallet.steps).size).toBe(1);
+    });
+
+    it('gives taken credit back when the card refuses after it', async () => {
+      const order = await withCredit();
+      gateway.captureFails = { code: 'payment.provider-rejected' };
+      gateway.intentStates.set('pi_test_1', 'cancelled');
+      expect(await confirm(order.id, cardDue(order))).toEqual(ok('voided'));
+      expect(rowOf(order)).toMatchObject({ status: 'cancelled', cancelReason: 'payment-failed' });
+      expect(inventory.calls.filter((c) => c.startsWith('cancel-line:'))).toHaveLength(
+        order.lines.length,
+      );
+      expect(cancelledEvents()).toHaveLength(1);
+      expect(await settleCancelled(order)).toEqual(ok('returned'));
+      expect(wallet.returns.map((r) => r.request)).toEqual([
+        {
+          customerAccountId: ACCOUNT,
+          orderId: order.id,
+          amount: money(CREDIT, currency),
+          reasonCode: 'order-cancelled',
+          idempotencyKey: `ordering:${order.id}:credit-return`,
+        },
+      ]);
+    });
+
+    it('believes a refused capture only when Stripe says where the money stands', async () => {
+      const order = await withCredit();
+      gateway.captureFails = { code: 'payment.provider-rejected' };
+      gateway.intentStates.set('pi_test_1', 'money-moving');
+      expect(await confirm(order.id, cardDue(order))).toEqual(err({ code: 'ordering.try-again' }));
+      gateway.intentReadFails = { code: 'payment.provider-unavailable' };
+      expect(await confirm(order.id, cardDue(order))).toEqual(err({ code: 'ordering.try-again' }));
+      expect(rowOf(order).status).toBe('pending-payment');
+      // Taken more than a day ago, before a crash: Stripe forgot the key and refuses a second capture.
+      gateway.intentReadFails = null;
+      gateway.intentStates.set('pi_test_1', 'taken');
+      later({ hours: 30 });
+      expect(await finish()).toEqual({ confirmed: 1, voided: 0, waiting: 0 });
+      expect(inventory.calls.some((c) => c.startsWith('cancel-line:'))).toBe(false);
+    });
+
+    it('undoes a repeat of the same cart also after its stock was committed', async () => {
+      const order = await withCredit();
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      await confirm(order.id, cardDue(order));
+      gateway.captureFails = null;
+      // Another tab paid the same cart meanwhile.
+      const twinId = id<'Order'>(0x9999);
+      orders.rows.set(twinId, {
+        ...order,
+        id: twinId,
+        status: 'confirmed',
+        paymentState: 'captured',
+        confirmedAt: T0.add({ minutes: 1 }),
+        stripePaymentIntentId: 'pi_twin',
+      });
+      inventory.releaseCommitted = true;
+      later({ minutes: 10 });
+      expect(await finish()).toEqual({ confirmed: 0, voided: 1, waiting: 0 });
+      expect(rowOf(order)).toMatchObject({ status: 'cancelled', cancelReason: 'superseded' });
+      expect(gateway.captured).toEqual([]);
+      expect(await settleCancelled(order)).toEqual(ok('returned'));
+    });
+
+    it('tells the admins once after ten runs, then goes on less and less often', async () => {
+      const order = await withCredit();
+      wallet.down = true;
+      await confirm(order.id, cardDue(order));
+      later({ minutes: 10 });
+      for (let run = 1; run <= 10; run += 1) {
+        expect(await finish()).toEqual({ confirmed: 0, voided: 0, waiting: 1 });
+        expect(await finish()).toEqual({ confirmed: 0, voided: 0, waiting: 0 });
+        later({ minutes: 5 });
+      }
+      expect(alerts()).toEqual([]);
+      await finish();
+      expect(alerts().map((e) => e.payload)).toEqual([{ orderId: order.id }]);
+      for (let run = 0; run < 5; run += 1) {
+        later({ hours: 6 });
+        expect((await finish()).waiting).toBe(1);
+      }
+      expect(alerts()).toHaveLength(1);
+      expect(rowOf(order).status).toBe('pending-payment');
+      expect([0, 9, 10, 11, 12, 16, 17, 500].map((n) => finishWait(n).total('minutes'))).toEqual([
+        5, 5, 5, 10, 20, 320, 360, 360,
+      ]);
+      wallet.down = false;
+      later({ hours: 6 });
+      expect((await finish()).confirmed).toBe(1);
+    });
+
+    it('goes on with the next order when one fails', async () => {
+      const first = await withCredit();
+      wallet.down = true;
+      await confirm(first.id, cardDue(first));
+      wallet.down = false;
+      later({ minutes: 10 });
+      const claim = orders.claimCreditFinish.bind(orders);
+      orders.claimCreditFinish = () => Promise.reject(new Error('refused'));
+      expect(await finish()).toEqual({ confirmed: 0, voided: 0, waiting: 1 });
+      orders.claimCreditFinish = claim;
+      expect((await finish()).confirmed).toBe(1);
+    });
+
+    it('settles the credit of a cancelled order only, and asks again on a refusal', async () => {
+      const order = await withCredit();
+      // Pending or paid: not this subscriber's.
+      expect(await settleCancelled(order)).toEqual(ok('nothing'));
+      expect(wallet.steps).toEqual([]);
+      await new CancelPayment(gate, deps).execute(system, { orderId: order.id, cause: 'expired' });
+      wallet.down = true;
+      expect(await settleCancelled(order)).toEqual(err({ code: 'wallet.unavailable' }));
+      wallet.down = false;
+      expect(await settleCancelled(order)).toEqual(ok('released'));
+
+      // The hold ended by itself, or was never placed.
+      wallet.holds.set(order.id, { amount: money(CREDIT, currency), status: 'expired' });
+      wallet.returnCredit = () => Promise.resolve(err({ code: 'wallet.hold-not-captured' }));
+      expect(await settleCancelled(order)).toEqual(ok('nothing'));
+      wallet.holds.delete(order.id);
+      expect(await settleCancelled(order)).toEqual(ok('nothing'));
+    });
+
+    it('is the system only, and never asks the wallet for an order without credit', async () => {
+      const order = await placed();
+      await confirm(order.id);
+      expect(wallet.steps).toEqual([]);
+      expect(orders.creditFinish.size).toBe(0);
+      expect((await settleCancelled(order, customer)).ok).toBe(false);
+      expect((await new FinishCreditOrders(gate, deps).execute(customer, {})).ok).toBe(false);
     });
   });
 
@@ -3235,6 +3512,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         sellerId: SELLER_A,
         currency,
         gross: 100n,
+        credit: 0n,
         tax: 0n,
         shipping: null,
         reason: 'damaged',
@@ -3244,6 +3522,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         state,
         stripeIdempotencyKey: `r-${n}`,
         stripeRefundId: null,
+        cardSettledAt: null,
         attempts: 0,
         requestedAt: T0,
         settledAt: null,

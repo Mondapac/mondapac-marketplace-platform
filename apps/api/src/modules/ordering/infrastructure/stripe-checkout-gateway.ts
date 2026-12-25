@@ -48,6 +48,8 @@ function intentState(status: unknown): PaymentIntentState {
       return 'unpaid';
     case 'canceled':
       return 'cancelled';
+    case 'succeeded':
+      return 'taken';
     default:
       return 'money-moving';
   }

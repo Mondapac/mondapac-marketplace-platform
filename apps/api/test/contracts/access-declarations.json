@@ -1010,6 +1010,7 @@
   { "name": "ordering.delivery-quotes", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.delivery-report-facts", "rule": "system" },
   { "name": "ordering.expire-unanswered-orders", "rule": "system" },
+  { "name": "ordering.finish-credit-orders", "rule": "system" },
   { "name": "ordering.list-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "ordering.my-delivered-seller-orders",
@@ -1063,6 +1064,7 @@
   { "name": "ordering.seller-order-report-facts", "rule": "system" },
   { "name": "ordering.seller-orders-changed", "rule": "system" },
   { "name": "ordering.seller-popularity", "rule": "anonymous" },
+  { "name": "ordering.settle-cancelled-credit", "rule": "system" },
   { "name": "ordering.settle-refunds", "rule": "system" },
   { "name": "ordering.settle-stale-redemptions", "rule": "system" },
   { "name": "ordering.shipment-notice", "rule": "system" },

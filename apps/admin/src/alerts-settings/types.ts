@@ -111,6 +111,7 @@ export const ALERT_KINDS = [
   'page-schedule-alert',
   'push-delivery-failing',
   'wallet-books-mismatch',
+  'order-credit-stuck',
   'system-request-overdue',
   'offer-queue-backlog',
   'price-hold-opened',
