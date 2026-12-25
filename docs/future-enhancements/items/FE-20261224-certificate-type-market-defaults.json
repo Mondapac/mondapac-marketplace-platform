@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-certificate-type-market-defaults",
+  "area": "admin",
+  "title": "Show the Market's reminder days and standard checks on a certificate type",
+  "desc": "The certificate type form says that empty reminder days use the Market's days, and that the extra checks add to the standard ones, but it cannot show either: new-options does not give them. Add both to new-options and show them next to the fields.",
+  "src": "Certificate structure PR 1.2",
+  "date": "2026-12-24",
+  "trig": "The next change to certification new-options or to the type form",
+  "prio": "پایین",
+  "status": "موکول"
+}

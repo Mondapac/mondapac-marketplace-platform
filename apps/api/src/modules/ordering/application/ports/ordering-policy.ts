@@ -43,9 +43,10 @@ export interface OrderingPolicy {
   acceptanceRules(context: CallContext): Promise<AcceptanceRules | null>;
   /**
    * Within how many local days a closed store must open to take a pickup order (ADR-0064 decision
-   * 4; the Market's `sellers.storeHours`). Null when the Market has no such section.
+   * 4), as the admin set it. Null when it cannot be read: checkout then answers unavailable. For a
+   * request of the Market, read only while the stores' own hours are on; no job reads it.
    */
-  pickupDaysAhead(market: MarketContext): number | null;
+  pickupDaysAhead(context: CallContext): Promise<number | null>;
 }
 
 export const ORDERING_POLICY = Symbol('ORDERING_POLICY');

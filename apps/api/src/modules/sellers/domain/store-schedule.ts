@@ -201,6 +201,31 @@ export function nextOpeningAt(
 }
 
 /**
+ * The open time from `at`, as if no busy time or pause ran: every stretch up to and including the
+ * first that ends after `until`. With it a reader can say when the store is back after any pause that
+ * ends by `until`. Spans that touch are one stretch; the first may have begun before `at`. Empty when
+ * the walk finds none.
+ */
+export function openTimesPast(
+  schedule: StoreSchedule,
+  at: Temporal.Instant,
+  until: Temporal.Instant,
+): readonly OpenSpan[] {
+  const stretches: OpenSpan[] = [];
+  for (const span of walkFrom({ ...schedule, shortStatus: null }, at)) {
+    const last = stretches.at(-1);
+    if (last !== undefined && compare(last.end, span.start) === 0) {
+      stretches[stretches.length - 1] = { start: last.start, end: span.end };
+    } else if (last !== undefined && compare(last.end, until) > 0) {
+      break;
+    } else {
+      stretches.push(span);
+    }
+  }
+  return stretches;
+}
+
+/**
  * The first opening that starts on a local date after the date of `at`: the latest a pause may
  * last (ADR-0064 decision 2). A pause in force is left out, closed days are not.
  */

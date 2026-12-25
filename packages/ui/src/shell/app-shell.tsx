@@ -166,7 +166,7 @@ export function AppShell({
               aria-label={labels.menu}
               aria-expanded={open}
               onClick={() => setOpen(true)}
-              className="flex min-h-12 min-w-12 items-center justify-center text-fg md:hidden"
+              className="flex h-(--mp-size-topbar-phone) min-w-12 items-center justify-center text-fg md:hidden"
             >
               <Icon name="menu" />
             </button>

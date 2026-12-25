@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-type-approved-sellers-count",
+  "area": "admin",
+  "title": "ستون Approved sellers در فهرست نوع‌های گواهی",
+  "desc": "نمونهٔ ۱ طرح ساختار گواهی‌ها ستونی برای تعداد فروشنده‌های دارای گواهی تأییدشدهٔ هر نوع دارد. PR 0.4 فقط ستون Active issuers را ساخت.",
+  "src": "طرح certificate-structure v3، نمونهٔ ۱؛ docs/modules/certification/notes.md، بخش Issuer readiness",
+  "date": "2026-12-24",
+  "trig": "همراه PR 1.2 یا وقتی ادمین برای تصمیم دربارهٔ یک نوع به این عدد نیاز دارد",
+  "prio": "پایین",
+  "status": "موکول"
+}

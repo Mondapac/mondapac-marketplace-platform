@@ -1,6 +1,6 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { CatalogActivitiesFacade } from '../../catalog';
 import type { CertificationFacade } from '../../certification';
 import type { OrderingRankingFacade } from '../../ordering';
@@ -8,6 +8,7 @@ import type { PricingSpecialsFacade } from '../../pricing';
 import type { PromotionsFacade } from '../../promotions';
 import type { ReviewsFacade } from '../../reviews';
 import type { SellersFacade } from '../../sellers';
+import type { SettingsFacade } from '../../settings';
 import type { ShippingFacade } from '../../shipping';
 import { FacadeStoreDirectorySources } from './facade-store-directory-sources';
 
@@ -37,6 +38,7 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
     ranking?: Partial<OrderingRankingFacade>;
     promotions?: Partial<PromotionsFacade>;
     specials?: Partial<PricingSpecialsFacade>;
+    settings?: Partial<SettingsFacade>;
   }) =>
     new FacadeStoreDirectorySources(
       (over.sellers ?? {}) as SellersFacade,
@@ -48,6 +50,8 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
       (over.ranking ?? {}) as OrderingRankingFacade,
       (over.promotions ?? {}) as PromotionsFacade,
       (over.specials ?? {}) as PricingSpecialsFacade,
+      (over.settings ?? {}) as SettingsFacade,
+      new FixedClock(Temporal.Instant.from('2027-01-05T02:00:00Z')),
     );
 
   beforeEach(() => {
@@ -292,6 +296,67 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
       expect(await sources.storeOffers(context)).toBeNull();
       expect(await sources.freeDelivery(context, stores)).toBeNull();
     }
+  });
+
+  it('gives the open times of the stores around now, and leaves out a store without hours', async () => {
+    const zone = code === 'AU' ? 'Australia/Brisbane' : 'Asia/Tokyo';
+    const schedule = {
+      zone,
+      weekOf: 'store',
+      week: [1, 2, 3, 4, 5, 6, 7].map((startDay) => ({
+        startDay,
+        startMinute: 540,
+        lengthMinutes: 480,
+      })),
+      specialDays: [],
+      closedDays: null,
+      shortStatus: null,
+      version: 1,
+    };
+    const sources = sourcesWith({
+      settings: { orderAcceptance: () => Promise.resolve({ storeHoursEnabled: true }) } as never,
+      sellers: {
+        storeSchedulesOf: () =>
+          Promise.resolve(
+            ok(
+              new Map<unknown, unknown>([
+                [a, { kind: 'schedule', schedule }],
+                [b, { kind: 'unreadable' }],
+              ]),
+            ),
+          ),
+      } as never,
+    });
+    const times = await sources.openTimes(context, [a, b]);
+    if (times === null || times === 'off') throw new Error('no times');
+    expect([...times.keys()]).toEqual([a]);
+    const local = (at: number) =>
+      Temporal.Instant.fromEpochMilliseconds(at)
+        .toZonedDateTimeISO(zone)
+        .toPlainDateTime()
+        .toString({ smallestUnit: 'minute' });
+    expect(times.get(a)!.map(({ from, to }) => [local(from), local(to)])).toEqual([
+      ['2027-01-04T09:00', '2027-01-04T17:00'],
+      ['2027-01-05T09:00', '2027-01-05T17:00'],
+      ['2027-01-06T09:00', '2027-01-06T17:00'],
+    ]);
+  });
+
+  it('reads no hours while the switch is off, and answers null when anything fails', async () => {
+    const down = () => Promise.reject(new Error('down'));
+    const on = () => Promise.resolve({ storeHoursEnabled: true });
+    const off = () => Promise.resolve({ storeHoursEnabled: false });
+    const refused = () => Promise.resolve(err({ code: 'sellers.unavailable' }));
+    const answer = (orderAcceptance: unknown, storeSchedulesOf: unknown) =>
+      sourcesWith({
+        settings: { orderAcceptance } as never,
+        sellers: { storeSchedulesOf } as never,
+      }).openTimes(context, [a]);
+    expect(await answer(off, down)).toBe('off');
+    expect(await answer(on, down)).toBeNull();
+    expect(await answer(on, refused)).toBeNull();
+    expect(await answer(down, refused)).toBeNull();
+    expect(await answer(() => Promise.resolve(null), refused)).toBeNull();
   });
 
   it('answers null for the stores when sellers refuses or throws', async () => {

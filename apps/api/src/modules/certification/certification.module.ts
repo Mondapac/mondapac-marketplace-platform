@@ -9,7 +9,8 @@ import {
 import { CertificationWorkQueueFacadeImplementation } from './presentation/certification-work-queue.facade';
 import { CERTIFICATION_WORK_QUEUE_FACADE } from './contracts/certification-work-queue.facade';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
-import { registerPermissions } from '../../platform/authz';
+import { registerPermissions, registerStepUpActions } from '../../platform/authz';
+import { CERTIFICATION_STEP_UP_ACTIONS } from './contracts/step-up';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
@@ -113,6 +114,7 @@ import { productCertificationProviders } from './infrastructure/product-certific
 import { AdminClaimPolicyController } from './presentation/admin-claim-policy.controller';
 import { AdminProductCertificateController } from './presentation/admin-product-certificate.controller';
 import { AdminCertificationTypeController } from './presentation/admin-certification-type.controller';
+import { AdminTypeApprovalRuleController } from './presentation/admin-type-approval-rule.controller';
 import { AdminIssuerRegistryController } from './presentation/admin-issuer-registry.controller';
 import { derecognitionMailSubscriptions } from './presentation/subscribers/derecognition-mail.subscriptions';
 
@@ -201,6 +203,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
     OwnIssuerRequestController,
     AdminIssuerRequestController,
     AdminCertificationTypeController,
+    AdminTypeApprovalRuleController,
     AdminIssuerRegistryController,
     AdminClaimPolicyController,
     AdminProductCertificateController,
@@ -251,6 +254,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
     PersistenceModule.outboxWriterFor('certification'),
     registerEvents('certification', CERTIFICATION_EVENTS),
     registerPermissions('certification', CERTIFICATION_PERMISSIONS),
+    registerStepUpActions('certification', CERTIFICATION_STEP_UP_ACTIONS),
     registerLists('certification', CERTIFICATION_LISTS),
     PersistenceModule.auditWriterFor('certification'),
     registerAuditActions('certification', CERTIFICATION_AUDIT_ACTIONS),

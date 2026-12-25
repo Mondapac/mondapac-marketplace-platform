@@ -22,6 +22,8 @@ export const CERTIFICATE_FIELD_LABELS = Object.freeze({
   'scope-text': fieldLabel('certification.scope-reading.scope'),
   'confirmation-reference': fieldLabel('certification.issuer-confirmation.reference'),
   'issuer-request-typed-name': fieldLabel('certification.issuer-request.typed-name'),
+  'draft-answer-text': fieldLabel('certification.seller-certification.draft-answer-text'),
+  'submission-answer-text': fieldLabel('certification.submission.answer-text'),
 } satisfies Record<CertificateField, ReturnType<typeof fieldLabel>>);
 
 /** The label under which a file's data key is wrapped (data design 4.2). */
@@ -41,6 +43,11 @@ export const EXPERT_REFERENCE_LABELS = Object.freeze({
 });
 
 export const CHANGE_REASON_LABEL = fieldLabel('certification.registry-change.reason');
+
+/** The reason of a proposer's own approval, under the same key as the proposal's change reason. */
+export const DECISION_REASON_LABEL = fieldLabel(
+  'certification.relaxation-proposal.decision-reason',
+);
 
 /**
  * A manufacturer certificate's number (data design 3.15, 3.16; slice 14), under the Market's

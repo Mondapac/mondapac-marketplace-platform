@@ -32,6 +32,7 @@ import {
 } from '../../../../test/support/ordering-fakes';
 import {
   testAcceptance,
+  testPickupDays,
   testAreas,
   TEST_ACCEPTANCE_RULES,
 } from '../../../../test/support/ordering-policy';
@@ -115,7 +116,7 @@ const closedFrom = (startsAt: Temporal.Instant, days: number): Partial<StoreSche
 class Rules extends ConfigOrderingPolicy {
   unreadable = false;
   constructor(private readonly changes: Partial<AcceptanceRules>) {
-    super(markets, new FixedServiceAreaReader(testAreas), testAcceptance);
+    super(markets, new FixedServiceAreaReader(testAreas), testAcceptance, testPickupDays(markets));
   }
   override async acceptanceRules(context: CallContext): Promise<AcceptanceRules | null> {
     const rules = await super.acceptanceRules(context);

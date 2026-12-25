@@ -5,6 +5,17 @@ import {
   type StoredStoreHours,
   type StoreHoursRepository,
 } from '../../src/modules/sellers/application/ports/store-hours.repository';
+import type { StoreHoursLimitsPolicy } from '../../src/modules/sellers/application/ports/store-hours-limits-policy';
+import { SettingsStoreHoursLimits } from '../../src/modules/sellers/infrastructure/settings-store-hours-limits';
+import type { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import type { PastPause } from '../../src/modules/sellers/domain/store-pauses';
+
+/** The limits with no setting saved: each at the Market's config value. */
+export const configStoreHoursLimits = (markets: MarketRegistry): StoreHoursLimitsPolicy =>
+  new SettingsStoreHoursLimits(markets, {
+    storeHoursLimits: ({ market }) =>
+      Promise.resolve(markets.get(market.marketId).sellers?.storeHours ?? null),
+  });
 
 /** One open row as the read shows it. */
 const shown = (status: NewStoreStatus): Partial<StoredStoreHours> => {
@@ -17,11 +28,12 @@ const shown = (status: NewStoreStatus): Partial<StoredStoreHours> => {
 
 /**
  * `StoreHoursRepository` over a map the test holds, so that its unit of work can roll it back.
- * `broken` makes every read fail. PostgreSQL is in test/db/seller-store-hours.db-spec.ts.
+ * `broken` makes every read fail; `pauses` is what the history read answers. PostgreSQL is in test/db/seller-store-hours.db-spec.ts.
  */
 export function inMemoryStoreHours(
   rows: () => Map<string, StoredStoreHours>,
   broken: () => boolean = () => false,
+  pauses: () => readonly PastPause[] = () => [],
 ): StoreHoursRepository {
   const rowOf = (sellerId: string) => rows().get(sellerId) ?? NO_STORE_HOURS;
   const put = (sellerId: string, change: Partial<StoredStoreHours>) =>
@@ -42,6 +54,12 @@ export function inMemoryStoreHours(
               }),
             ),
           ),
+    pausesSince: (_market, _sellerId, from, limit) =>
+      Promise.resolve(
+        pauses()
+          .filter((pause) => Temporal.Instant.compare(pause.until, from) > 0)
+          .slice(0, limit),
+      ),
     claim: (_market, sellerId, { expectedVersion }) => {
       const { version, hoursVersion } = rowOf(sellerId);
       if (hoursVersion !== expectedVersion) return Promise.resolve(false);

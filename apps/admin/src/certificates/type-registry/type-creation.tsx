@@ -4,6 +4,8 @@ import { absoluteTime, Banner, Button, Dialog, relativeTime } from '@mondapac/ui
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { ImpactLine, useImpactCount } from './impact-count.tsx';
+import { OnlyApproverNote } from './only-approver-note.tsx';
+import { SelfApproveDialog } from './self-approve-dialog.tsx';
 import { API_TYPES, type TypeContent, type TypeProposal } from './types.ts';
 import { useTypeCall } from './use-type-call.ts';
 
@@ -15,26 +17,36 @@ const NO_OTHER_ADMIN = 'review.no-other-admin';
 /**
  * A proposed new type: who proposed it and why, the count of texts its claim terms will match, and
  * what this admin may do. The proposer may withdraw and change it but not approve or reject; any
- * other admin with the edit permission may approve or reject. The server decides again on each call.
+ * other admin with the edit permission may approve or reject. While the Market's rule lets one admin
+ * decide (`selfApproval`), the proposer activates it in a dialog of its own. The server decides again
+ * on each call.
  */
 export function TypeCreationCard({
   typeId,
   proposal,
   content,
   code,
+  name,
   accountId,
   canEdit,
   hasActiveIssuer,
+  onlyApprover,
+  canOpenRule,
   csrfToken,
 }: {
   readonly typeId: string;
   readonly proposal: TypeProposal;
   readonly content: TypeContent;
   readonly code: string;
+  readonly name: string;
   readonly accountId: string;
   readonly canEdit: boolean;
   /** Whether an issuer of this type is active; null when the read failed. */
   readonly hasActiveIssuer: boolean | null;
+  /** No other admin may approve certificate types. */
+  readonly onlyApprover: boolean;
+  /** The admin may open Settings, Approval rules. */
+  readonly canOpenRule: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('certificates.types.creation');
@@ -43,9 +55,13 @@ export function TypeCreationCard({
   const call = useTypeCall(csrfToken);
   const cancel = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<Answer | null>(null);
+  const [activating, setActivating] = useState(false);
   const { approve, reject, withdraw } = proposal.actions;
+  const alone = approve.allowed && (proposal.selfApproval ?? null) !== null;
   const proposer =
-    proposal.proposer?.accountId === accountId || approve.code === 'review.second-admin-required';
+    alone ||
+    proposal.proposer?.accountId === accountId ||
+    approve.code === 'review.second-admin-required';
   const termsByLocale = Object.fromEntries(
     Object.entries(content.locales ?? {}).map(([name, text]) => [name, text.claimTerms ?? []]),
   );
@@ -76,13 +92,14 @@ export function TypeCreationCard({
       : null;
   const mayWithdraw = canEdit && (withdraw.allowed || proposer);
   const mayAnswer = canEdit && !proposer;
+  const stuck = proposer && !approve.allowed && (onlyApprover || approve.code === NO_OTHER_ADMIN);
   return (
     <section
       aria-labelledby="creation-title"
       className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"
     >
       <h3 id="creation-title" className="text-base font-semibold">
-        {t('waiting')}
+        {t(alone ? 'waiting-self' : 'waiting')}
       </h3>
       <p className="text-sm">{t('hidden')}</p>
       <p className="text-sm wrap-anywhere">
@@ -114,32 +131,34 @@ export function TypeCreationCard({
           </a>
         </Banner>
       ) : null}
-      {approve.code === NO_OTHER_ADMIN ? <Banner tone="info">{t('no-other-admin')}</Banner> : null}
+      {stuck ? <OnlyApproverNote canOpenRule={canOpenRule} /> : null}
       {canEdit ? (
         <>
           {proposer ? (
             <p id="creation-own" className="text-sm text-fg-muted">
-              {t('own')}
+              {t(alone ? 'own-self' : 'own')}
             </p>
           ) : null}
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Button
               className="max-sm:w-full"
-              disabled={!mayAnswer || !approve.allowed}
+              disabled={!alone && (!mayAnswer || !approve.allowed)}
               aria-describedby={proposer ? 'creation-own' : undefined}
-              onClick={() => setAsking('approve')}
+              onClick={() => (alone ? setActivating(true) : setAsking('approve'))}
             >
-              {t('approve')}
+              {t(alone ? 'activate' : 'approve')}
             </Button>
-            <Button
-              variant="destructive"
-              className="max-sm:w-full"
-              disabled={!mayAnswer || !reject.allowed}
-              aria-describedby={proposer ? 'creation-own' : undefined}
-              onClick={() => setAsking('reject')}
-            >
-              {t('reject')}
-            </Button>
+            {alone ? null : (
+              <Button
+                variant="destructive"
+                className="max-sm:w-full"
+                disabled={!mayAnswer || !reject.allowed}
+                aria-describedby={proposer ? 'creation-own' : undefined}
+                onClick={() => setAsking('reject')}
+              >
+                {t('reject')}
+              </Button>
+            )}
             {mayWithdraw ? (
               <Button
                 variant="destructive"
@@ -159,6 +178,17 @@ export function TypeCreationCard({
             ) : null}
           </div>
         </>
+      ) : null}
+      {activating ? (
+        <SelfApproveDialog
+          typeId={typeId}
+          kind="creation"
+          proposal={proposal}
+          name={name}
+          words={{ terms: [...new Set(Object.values(termsByLocale).flat())], impact }}
+          csrfToken={csrfToken}
+          onClose={() => setActivating(false)}
+        />
       ) : null}
       {asking === null ? null : (
         <Dialog

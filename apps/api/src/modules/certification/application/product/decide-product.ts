@@ -16,7 +16,13 @@ import {
   statusAfterProductDecision,
   type ProductApprovalRefusal,
 } from '../../domain/product-certification';
-import { latestChecks, missingChecks, reasonFor, type ReviewPolicy } from '../../domain/review';
+import {
+  checkCodesFor,
+  latestChecks,
+  missingChecks,
+  reasonFor,
+  type ReviewPolicy,
+} from '../../domain/review';
 import {
   adminOf,
   invalid,
@@ -157,7 +163,10 @@ export async function decideProduct(
         missingChecks:
           checkPolicy === null
             ? []
-            : missingChecks(checkPolicy, 'THIRD_PARTY_DOCUMENT', latestChecks(pending.checks)),
+            : missingChecks(
+                checkCodesFor(checkPolicy, 'THIRD_PARTY_DOCUMENT'),
+                latestChecks(pending.checks),
+              ),
         documentMissing: pending.typeRequiresDocument && pending.documents.length < 1,
       });
       // A rejection is by another person too (design 7.1: approve, reject, reinstate); the other

@@ -12,7 +12,7 @@ import {
   type SaveResult,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { resolveZone, zoneName } from '../price/zone-time.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
@@ -36,6 +36,7 @@ import {
   type ServerProblem,
   type SpecialGroup,
 } from './hours.ts';
+import { refreshStoreStatus, useSharedStoreStatus } from '../store-status/use-store-status.ts';
 import { SpecialDays } from './special-days.tsx';
 import { STORE_HOURS_PATH, storeHoursOf, type StoreHoursView } from './types.ts';
 import { WeeklyHours } from './weekly-hours.tsx';
@@ -87,6 +88,11 @@ export function StoreHours({
   const words = useHoursWords();
   const chrome = useSettingsChrome();
   const [closing, setClosing] = useState(status?.closedDays ?? null);
+  // The status in the top bar can close or open the store too: both always say the same.
+  const inBar = useSharedStoreStatus();
+  useEffect(() => {
+    if (inBar !== null) setClosing(inBar.closedDays);
+  }, [inBar]);
   const [problem, setProblem] = useState<string | null>(null);
   /** What the API refused, for the draft it was about: the next change takes it away. */
   const [refused, setRefused] = useState<{
@@ -189,8 +195,10 @@ export function StoreHours({
       }
       return { status: 'failed' };
     });
-    if (result.status === 'saved') toast.success(p('saved'));
-    else if (result.status === 'conflict' && result.reloaded === false) setProblem('stale');
+    if (result.status === 'saved') {
+      toast.success(p('saved'));
+      void refreshStoreStatus();
+    } else if (result.status === 'conflict' && result.reloaded === false) setProblem('stale');
   }
 
   const banners = [
@@ -261,7 +269,10 @@ export function StoreHours({
             limits={limits}
             canClose={canClose}
             csrfToken={csrfToken}
-            onChange={setClosing}
+            onChange={(next) => {
+              setClosing(next);
+              void refreshStoreStatus();
+            }}
           />
           <SpecialDays
             groups={draft.special}

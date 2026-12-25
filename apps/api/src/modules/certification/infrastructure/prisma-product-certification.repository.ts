@@ -29,7 +29,7 @@ import {
   type CoverageEntry,
 } from '../domain/product-certification';
 import type { IssuerState, ProductCertificationStatus } from '../domain/validity';
-import { fromDay, toDay } from './prisma-seller-certificate.repository';
+import { fromDay, toDay } from './certificate-dates';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>

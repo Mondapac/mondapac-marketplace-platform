@@ -36,6 +36,12 @@ import {
   sellerPhotoStudioPath,
   type SellerPhotoStudio,
 } from '../../../../src/sellers/photo-studio-types.ts';
+import { StoreHoursCard } from '../../../../src/sellers/store-hours-card.tsx';
+import {
+  storeHoursOf,
+  storeHoursPath,
+  type SellerStoreHours,
+} from '../../../../src/sellers/store-hours-types.ts';
 import {
   BLOG_ACCESS_PERMISSION,
   blogAccessOf,
@@ -228,6 +234,21 @@ async function loadBlogAccess(sellerId: string, canView: boolean): Promise<BlogA
   const read = await serverGet<unknown>(blogAccessPath(sellerId));
   if (read.kind === 'signed-out') redirect('/session-ended');
   return read.kind === 'ok' ? blogAccessOf(read.body) : null;
+}
+
+/**
+ * The store's opening hours, status and pauses. `none`: the role cannot see them, or the seller has no
+ * approved file and so no store yet. `hours` null: they could not be read, and the card says so.
+ */
+async function loadStoreHours(
+  sellerId: string,
+  canView: boolean,
+): Promise<'none' | { readonly hours: SellerStoreHours | null }> {
+  if (!canView) return 'none';
+  const read = await serverGet<unknown>(storeHoursPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  if (read.kind === 'not-found' || read.kind === 'forbidden') return 'none';
+  return { hours: read.kind === 'ok' ? storeHoursOf(read.body) : null };
 }
 
 /** The seller's payout terms, or null when the role cannot see them or they cannot be read. */
@@ -468,21 +489,30 @@ export default async function SellerReviewPage({
         </div>
       );
     } else if (tab === 'selling') {
-      const [methods, activities, refundLimits, reviewFlags, reviewStanding, extraCategories] =
-        await Promise.all([
-          loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),
-          loadActivities(sellerId, permissionKeys),
-          loadRefundLimits(sellerId, permissionKeys.includes(REFUND_LIMITS_VIEW_PERMISSION)),
-          loadReviewFlags(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
-          loadStanding(
-            sellerId,
-            STANDING_VIEW_PERMISSIONS.every((key) => permissionKeys.includes(key)),
-          ),
-          loadExtraCategories(sellerId, permissionKeys),
-        ]);
+      const [
+        methods,
+        activities,
+        refundLimits,
+        reviewFlags,
+        reviewStanding,
+        extraCategories,
+        storeHours,
+      ] = await Promise.all([
+        loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),
+        loadActivities(sellerId, permissionKeys),
+        loadRefundLimits(sellerId, permissionKeys.includes(REFUND_LIMITS_VIEW_PERMISSION)),
+        loadReviewFlags(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
+        loadStanding(
+          sellerId,
+          STANDING_VIEW_PERMISSIONS.every((key) => permissionKeys.includes(key)),
+        ),
+        loadExtraCategories(sellerId, permissionKeys),
+        loadStoreHours(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
+      ]);
       const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
       panel = (
         <>
+          {storeHours === 'none' ? null : <StoreHoursCard hours={storeHours.hours} />}
           <SaveGroup kind="now" {...groupText('now')}>
             {reviewFlags === null && reviewStanding === null ? null : (
               <OfferReviewCard

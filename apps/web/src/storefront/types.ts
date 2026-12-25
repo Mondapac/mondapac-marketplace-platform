@@ -1,4 +1,5 @@
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
+import type { StoreHoursAnswer } from '../store-hours/store-hours.ts';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
 import type { PictureSet, PictureSource } from './picture-set.ts';
@@ -897,6 +898,8 @@ export interface SellerDeliveryOptions {
    * without its pauses and closed days); null: no limit.
    */
   readonly scheduledOpenTimes: readonly OpenTime[] | null;
+  /** ISO instant: from about when a pickup can be collected; null: nothing to say. */
+  readonly collectFrom: string | null;
   /**
    * The Market's methods in the fixed order; a method the Market switched off is absent, and so
    * are instant and same day outside the seller's business hours while acceptance is Manual.
@@ -1373,6 +1376,11 @@ export interface SellerShop {
    * read is real: the tab then pages through the cards and shows a failed read inside the tab.
    */
   readonly storeProducts?: StoreProducts;
+  /**
+   * When the store is open. Absent while the Market does not use store hours; `failed` when they
+   * could not be read in time: the open page then asks for them itself.
+   */
+  readonly hours?: StoreHoursAnswer | 'failed';
 }
 
 /**
@@ -1625,6 +1633,8 @@ export interface SellerFacets {
   readonly freeDelivery?: number;
   /** Stores with a special price or an offer now. Absent when the read does not count them. */
   readonly offers?: number;
+  /** Stores open now. Absent while the Market does not use store hours: the option stays hidden. */
+  readonly openNow?: number;
   /** Stores the buyer follows. Only in a signed-in buyer's own read: a visitor has no such option. */
   readonly following?: number;
   /** Only when the buyer's location is inside the delivery area. */

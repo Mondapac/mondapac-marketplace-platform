@@ -11,6 +11,8 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { ConditionFields, useConditionErrors } from './condition-fields.tsx';
+import { conditionsContent, conditionsOf, guideOf, type ConditionsDraft } from './conditions.ts';
 import {
   ErrorSummary,
   RulesFields,
@@ -22,7 +24,7 @@ import {
   type RulesDraft,
 } from './type-fields.tsx';
 import { TypeReviewDialog, type NewTypeSummary } from './type-review-dialog.tsx';
-import { API_TYPES, type TypeCreated, type TypeNewOptions } from './types.ts';
+import { API_TYPES, type ActivityOption, type TypeCreated, type TypeNewOptions } from './types.ts';
 import { useTypeCall } from './use-type-call.ts';
 
 const CODE_START = /^[a-z]/;
@@ -33,6 +35,7 @@ interface Draft {
   code: string;
   mode: string;
   rules: RulesDraft;
+  conditions: ConditionsDraft;
   locales: Readonly<Record<string, LocaleDraft>>;
   reason: string;
 }
@@ -51,6 +54,7 @@ function emptyDraft(options: TypeNewOptions): Draft {
       autoApprove: false,
       icon: options.badgeArtworkKeys.includes(TEXT_ARTWORK) ? TEXT_ARTWORK : '',
     },
+    conditions: conditionsOf({}, options.locales),
     locales,
     reason: '',
   };
@@ -62,6 +66,7 @@ function filled(draft: Draft, empty: Draft): number {
   if (draft.code !== '') count += 1;
   if (draft.mode !== '') count += 1;
   if (JSON.stringify(draft.rules) !== JSON.stringify(empty.rules)) count += 1;
+  if (JSON.stringify(draft.conditions) !== JSON.stringify(empty.conditions)) count += 1;
   for (const text of Object.values(draft.locales)) {
     if (text.name !== '' || text.description !== '' || text.terms !== '') count += 1;
   }
@@ -71,9 +76,12 @@ function filled(draft: Draft, empty: Draft): number {
 
 export function TypeNewForm({
   options,
+  activities = null,
   csrfToken,
 }: {
   readonly options: TypeNewOptions;
+  /** The business activities by name; null when they could not be read. */
+  readonly activities?: readonly ActivityOption[] | null;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('certificates.types.fields');
@@ -102,7 +110,8 @@ export function TypeNewForm({
   if (draft.mode === '') problems.mode = 'mode';
   if (!ICON_KEY.test(draft.rules.icon) || !options.badgeArtworkKeys.includes(draft.rules.icon))
     problems.icon = 'icon';
-  if (draft.reason.trim().length > limits.reasonMaxLength) problems.reason = 'reason';
+  const conditionErrors = useConditionErrors(draft.conditions, draft.rules.requiresExpiry, limits);
+  for (const field of Object.keys(conditionErrors)) problems[field] = 'condition';
   let anyTerm = false;
   for (const [locale, text] of Object.entries(draft.locales)) {
     const name = text.name.trim();
@@ -119,6 +128,7 @@ export function TypeNewForm({
     if (terms.length > 0) anyTerm = true;
   }
   if (!anyTerm) problems.terms = 'terms-missing';
+  if (draft.reason.trim().length > limits.reasonMaxLength) problems.reason = 'reason';
 
   const text = (kind: string) =>
     t(
@@ -134,7 +144,9 @@ export function TypeNewForm({
       } as never,
     );
   const errors: Record<string, string | undefined> = {};
-  if (shown) for (const [key, kind] of Object.entries(problems)) errors[key] = text(kind);
+  if (shown)
+    for (const [key, kind] of Object.entries(problems))
+      errors[key] = conditionErrors[key] ?? text(kind);
   const summary = Object.entries(errors).flatMap(([field, message]) =>
     message === undefined
       ? []
@@ -166,6 +178,8 @@ export function TypeNewForm({
       ...current,
       rules: normaliseRules(current.mode, { ...current.rules, ...patch }),
     }));
+  const setConditions = (patch: Partial<ConditionsDraft>) =>
+    setDraft((current) => ({ ...current, conditions: { ...current.conditions, ...patch } }));
   const setLocale = (locale: string, patch: Partial<LocaleDraft>) =>
     setDraft((current) => ({
       ...current,
@@ -193,6 +207,7 @@ export function TypeNewForm({
     defaultBasis: rules.defaultBasis,
     autoApproveSelfDeclaration: draft.mode === 'SELF_DECLARATION' ? rules.autoApprove : false,
     badgeIconKey: rules.icon,
+    ...conditionsContent(draft.conditions, rules.requiresExpiry, limits),
     locales: Object.fromEntries(
       Object.entries(draft.locales).map(([locale, value]) => [
         locale,
@@ -200,6 +215,7 @@ export function TypeNewForm({
           name: value.name.trim(),
           customerDescription: value.description.trim(),
           claimTerms: termsOf(value.terms),
+          sellerGuide: guideOf(draft.conditions, locale),
         },
       ]),
     ),
@@ -213,6 +229,7 @@ export function TypeNewForm({
     mode: draft.mode,
     rules,
     termsByLocale,
+    content,
   };
 
   async function send() {
@@ -289,6 +306,23 @@ export function TypeNewForm({
         bases={options.defaultBases}
         errors={{ icon: errors.icon }}
       />
+      <ConditionFields
+        mode={draft.mode}
+        issuer={rules.requiresIssuerRegistry}
+        document={rules.requiresDocument}
+        requiresExpiry={rules.requiresExpiry}
+        onExpiryChange={(requiresExpiry) => setRules({ requiresExpiry })}
+        value={draft.conditions}
+        onChange={setConditions}
+        locales={options.locales}
+        names={Object.fromEntries(
+          Object.entries(draft.locales).map(([locale, value]) => [locale, value.name]),
+        )}
+        activities={activities}
+        kinds={options.requirementKinds}
+        limits={limits}
+        errors={errors}
+      />
       <div className="flex flex-col gap-3">
         <p className="text-sm text-fg-muted">{t('wording-intro')}</p>
         <WordingFields
@@ -320,6 +354,7 @@ export function TypeNewForm({
       {reviewing ? (
         <TypeReviewDialog
           summary={view}
+          activities={activities}
           csrfToken={csrfToken}
           pending={call.pending}
           problem={call.problem?.codeField === true ? null : call.problem}

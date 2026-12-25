@@ -9,7 +9,6 @@ import {
   ownerOf,
   parseCertificateId,
   storeFailure,
-  expiringWithinDaysOf,
   summaryOf,
   type CertificateSummary,
   type OwnCertificateDependencies,
@@ -107,7 +106,7 @@ export class OwnCertificateWithdraw extends UseCase<
             after,
             isDraftEditable(after.status, after.pendingSubmissionId),
             now,
-            expiringWithinDaysOf(this.deps.expiryPolicies.policyFor(context.market)),
+            this.deps.expiryPolicies.policyFor(context.market),
           ),
         );
       })

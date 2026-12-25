@@ -14,15 +14,17 @@ export interface ChoiceChipsProps {
   readonly value: string;
   readonly options: readonly ChoiceChipOption[];
   readonly onChange: (value: string) => void;
+  /** Wraps on phones too, for a few choices that must all be seen, such as in a dialog. */
+  readonly wrap?: boolean;
 }
 
 /**
  * One choice among several, drawn as chips (a settings history's "which setting"). A WAI-ARIA
  * radio group, as {@link SegmentedControl} is but for any number of choices: the chosen chip is
  * the one tab stop and carries a check, the arrow keys move and choose, Home and End go to the
- * ends. The chips wrap on a wide screen and scroll in one row on a phone.
+ * ends. The chips wrap on a wide screen and scroll in one row on a phone, unless `wrap` is set.
  */
-export function ChoiceChips({ label, value, options, onChange }: ChoiceChipsProps) {
+export function ChoiceChips({ label, value, options, onChange, wrap = false }: ChoiceChipsProps) {
   const group = useRef<HTMLDivElement>(null);
   const chosen = options.findIndex((option) => option.value === value);
   const tabStop = chosen >= 0 ? chosen : 0;
@@ -42,7 +44,7 @@ export function ChoiceChips({ label, value, options, onChange }: ChoiceChipsProp
       ref={group}
       role="radiogroup"
       aria-label={label}
-      className="flex gap-2 max-sm:overflow-x-auto max-sm:pb-1 sm:flex-wrap"
+      className={`flex gap-2 ${wrap ? 'flex-wrap' : 'max-sm:overflow-x-auto max-sm:pb-1 sm:flex-wrap'}`}
     >
       {options.map((option, index) => {
         const on = index === chosen;

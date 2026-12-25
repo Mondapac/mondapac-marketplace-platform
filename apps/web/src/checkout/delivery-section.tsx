@@ -8,6 +8,9 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { StoreStatus, useWhen } from '../store-hours/store-hours-view.tsx';
+import type { StoreHours } from '../store-hours/store-hours.ts';
+import { useStoreHours } from '../store-hours/use-store-hours.ts';
 import type {
   DeliveryMethod,
   DeliveryOptionsAnswer,
@@ -226,6 +229,7 @@ export function DeliverySection({
 }) {
   const t = useTranslations('checkout');
   const heading = useId();
+  const hours = useStoreHours(view.groups.map((g) => g.seller.id));
   return (
     <section className="cks" aria-labelledby={heading}>
       <h2 id={heading}>{t('delivery-method')}</h2>
@@ -238,6 +242,8 @@ export function DeliverySection({
           key={g.seller.id}
           group={g}
           state={states[g.seller.id] ?? { kind: 'loading' }}
+          hours={hours[g.seller.id.toLowerCase()]}
+          single={view.groups.length === 1}
           onRetry={onRetry}
         />
       ))}
@@ -248,10 +254,16 @@ export function DeliverySection({
 function DeliveryCard({
   group,
   state,
+  hours,
+  single,
   onRetry,
 }: {
   readonly group: CartGroup;
   readonly state: OptionsState;
+  /** When the store is open; absent while the Market does not use store hours. */
+  readonly hours: StoreHours | undefined;
+  /** The only store of the basket. */
+  readonly single: boolean;
   readonly onRetry: () => void;
 }) {
   const t = useTranslations('checkout');
@@ -275,6 +287,7 @@ function DeliveryCard({
           <small>
             {tcart('items', { count: group.count })} · {money(group.subtotal)}
           </small>
+          <StoreStatus hours={hours} />
         </div>
       </header>
       {state.kind === 'failed' ? (
@@ -291,6 +304,10 @@ function DeliveryCard({
         </div>
       ) : state.kind === 'no-address' ? (
         <p className="dhint">{t('methods-no-address')}</p>
+      ) : state.kind === 'options' && state.options.methods.length === 0 && hours ? (
+        <p className="dhint" role="status">
+          {t(single ? 'methods-closed' : 'methods-closed-others')}
+        </p>
       ) : (
         <div
           className="dgrp"
@@ -354,6 +371,7 @@ function MethodDetail({
 }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
+  const when = useWhen();
   if (!option.available) {
     switch (option.reason) {
       case 'past-cut-off':
@@ -376,6 +394,16 @@ function MethodDetail({
   const price = option.price;
   if (price?.state === 'no-fleet') return <>{t('detail-no-fleet')}</>;
   if (price?.state === 'failed') return <>{t('detail-failed')}</>;
+  if (option.method === 'pickup' && options.collectFrom !== null) {
+    const from = when(options.collectFrom, options.zone, new Date().toISOString());
+    return (
+      <>
+        {options.pickupPostcode === null
+          ? t('detail-pickup-from', { when: from })
+          : t('detail-pickup-at-from', { postcode: options.pickupPostcode, when: from })}
+      </>
+    );
+  }
   if (option.method === 'pickup')
     return (
       <>

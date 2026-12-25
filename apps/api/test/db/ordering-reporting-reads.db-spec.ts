@@ -1,5 +1,5 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance } from '../support/ordering-policy';
+import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -132,7 +132,12 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       refunds: new PrismaRefundRepository(db.service),
       gateway,
       wallet: new FakeOrderWallet(),
-      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      policy: new RefundsOn(
+        markets,
+        new FixedServiceAreaReader(testAreas),
+        testAcceptance,
+        testPickupDays(markets),
+      ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),

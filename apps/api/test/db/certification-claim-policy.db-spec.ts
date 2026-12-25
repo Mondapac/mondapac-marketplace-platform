@@ -461,4 +461,36 @@ describe.each(TEST_MARKETS)('claim basis policy in market %s (database)', (code)
       ),
     ).rejects.toBeInstanceOf(RangeError);
   });
+
+  it("answers only the Market's own active business activities, and refuses an oversized call", async () => {
+    const activity = async (status: string, m: MarketContext = market) => {
+      const id = uuid7() as Id<'BusinessActivity'>;
+      await sql.query(
+        `INSERT INTO catalog.business_activities
+           (id, market_id, tenant_id, code, status, created_by, created_at, updated_at, version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, 1)`,
+        [id, m.marketId, m.tenantId, `a${id.slice(-12)}`, status, uuid7(), T0.toString()],
+      );
+      return id;
+    };
+    const active = await activity('active');
+    const inactive = await activity('inactive');
+    const elsewhere = await activity('active', other);
+    const unknown = uuid7() as Id<'BusinessActivity'>;
+    const found = await catalog.activeBusinessActivities(market, [
+      active,
+      inactive,
+      elsewhere,
+      unknown,
+      active,
+    ]);
+    expect([...found]).toEqual([active]);
+    expect(await catalog.activeBusinessActivities(market, [])).toEqual(new Set());
+    await expect(
+      catalog.activeBusinessActivities(
+        market,
+        Array.from({ length: 501 }, () => uuid7() as Id<'BusinessActivity'>),
+      ),
+    ).rejects.toBeInstanceOf(RangeError);
+  });
 });

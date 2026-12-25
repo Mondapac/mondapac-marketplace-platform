@@ -5,6 +5,7 @@ import {
   isStoreOpenAt,
   nextOpeningAt,
   openSpans,
+  openTimesPast,
   storeStateAt,
   weekOfBusinessHours,
   type ClosedDays,
@@ -224,6 +225,45 @@ describe('busy and paused', () => {
     expect(local(firstOpeningOnLaterDate(paused, at('2027-01-04T10:30')))).toBe('2027-01-05T09:00');
     // Friday before the opening: Monday, not the same day.
     expect(local(firstOpeningOnLaterDate(paused, at('2027-01-08T07:00')))).toBe('2027-01-11T09:00');
+  });
+});
+
+describe('the open time any pause can end in', () => {
+  const shown = (store: StoreSchedule, from: string, until: string) =>
+    openTimesPast(store, at(from), at(until)).map((span) => [local(span.start), local(span.end)]);
+  const twice = [...every(9 * 60, 3 * 60), ...every(14 * 60, 4 * 60)];
+
+  it('goes up to the first stretch that ends after the given instant', () => {
+    const day = '2027-01-04';
+    expect(shown(schedule({ week: twice }), `${day}T10:00`, `${day}T11:00`)).toEqual([
+      [`${day}T09:00`, `${day}T12:00`],
+    ]);
+    // A pause that ends in the break, or at the closing itself, needs the stretch after it.
+    for (const until of ['12:00', '13:00', '17:59']) {
+      expect(shown(schedule({ week: twice }), `${day}T10:00`, `${day}T${until}`)).toHaveLength(2);
+    }
+  });
+
+  it('leaves the pause out and the closed days in', () => {
+    const paused = {
+      kind: 'paused' as const,
+      startsAt: at('2027-01-04T10:00'),
+      until: at('2027-01-04T11:00'),
+    };
+    const store = schedule({
+      shortStatus: paused,
+      closedDays: closing('2027-01-05', '2027-01-06'),
+    });
+    expect(shown(store, '2027-01-04T10:30', '2027-01-07T09:00')).toEqual([
+      ['2027-01-04T09:00', '2027-01-04T17:00'],
+      ['2027-01-07T09:00', '2027-01-07T17:00'],
+    ]);
+  });
+
+  it('is one stretch where periods touch, and empty when the store never opens', () => {
+    const night = schedule({ week: every(0, 24 * 60) });
+    expect(shown(night, '2027-01-04T10:00', '2027-01-04T11:00')).toHaveLength(1);
+    expect(shown(schedule({ week: [] }), '2027-01-04T10:00', '2027-01-04T11:00')).toEqual([]);
   });
 });
 

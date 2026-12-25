@@ -77,6 +77,8 @@
       "assistant-welcome-words": "smart assistant, greeting",
       "promotions-switch": "Promotions switched on",
       "promotions-switch-words": "discounts, offers, codes, campaigns, turn off",
+      "type-approval-rule": "New certificate types need a second admin",
+      "type-approval-rule-words": "certificate, type, approve, single admin, activate, halal",
       "mega-menu-enabled": "Show the mega menu in the header",
       "mega-menu-enabled-words": "header, bar, navigation, turn on",
       "mega-menu-default": "Default mega menu"
@@ -434,16 +436,17 @@
         "what": "What is {name}?",
         "gmv": "Goods of paid orders on the day they were paid, with GST and without delivery fees. Refunds are shown separately. Days are Market days.",
         "orders": "Seller orders paid in the period. A cart bought from three stores is three seller orders. Orders cancelled later are still counted.",
-        "net": "Commission plus delivery margin, minus discounts and cashback the platform paid and fleet fees, without GST. It is shown once the commission ledger has matched a week of sales, and never as a total while a part is not recorded.",
+        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. An order here is one checkout, which can hold several seller orders. Everything about an order counts on the day it was paid, so a month that has ended can still change. It is before GST on Mondapac's own fees and costs. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
+        "commission": "Commission of the orders paid in the period, after what refunds gave back, without GST. It counts on the day the order was paid, so a month that has ended can still change.",
         "aov": "GMV divided by the seller orders paid in the period, with GST.",
         "chart": "One point per Market day, against the same number of days before. Refunded is goods refunded on their refund day.",
         "categories": "Goods sold with GST, before refunds, grouped by category. The five biggest are named; the rest are one Other slice.",
         "categories-change": "Change is what a category sold less what the same category sold in the period before, wherever it ranked then.",
         "refunded": "Goods refunded in the period, with GST, counted on the day of the refund. The order can be from an earlier period.",
-        "take": "Mondapac net revenue as a share of GMV without GST. While a part of net revenue is not recorded, the rate is worked out only from the parts named under it, so it is not the full take rate.",
+        "take": "Mondapac net revenue as a share of GMV without GST, both of the orders that are counted in net revenue.",
         "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
         "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
-        "breakdown": "Net revenue is commission plus delivery margin, less discounts and cashback Mondapac paid and fleet fees, all without GST. Commission is after what refunds gave back. A part that is not recorded yet has no amount, and net revenue has none until every part is recorded.",
+        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Stripe's account and payout fees and fixed costs are not in it.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
@@ -452,7 +455,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue subtracts the platform-funded part without GST, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -467,13 +470,25 @@
       },
       "net": {
         "label": "Mondapac net revenue",
-        "scope": "Take rate {rate} of GMV excl. GST",
-        "scope-partial": "Take rate {rate}, from {basis} only",
-        "scope-none": "Take rate: no sales in the period",
-        "scope-empty": "Without GST, from the commission ledger",
+        "scope": "Take rate {rate} · {counted}",
+        "counted": "{counted, number} of {orders, plural, one {# order} other {# orders}} counted",
+        "scope-none": "No sales in the period",
+        "scope-missing": "Shown once every part is recorded",
+        "scope-failed": "Before GST on Mondapac's own fees and costs",
         "not-ready": "Shown after a week of matching ledger records.",
-        "partial": "Not complete yet: {missing} not recorded.",
+        "missing": "Not complete yet: {missing}.",
+        "history": "Not complete yet: past orders are still being added.",
+        "too-early": "Too early to tell: {counted, number} of {orders, plural, one {# order has} other {# orders have}} all their costs.",
+        "too-few": "Not enough to tell: {counted, number} of {orders, plural, one {# order has} other {# orders have}} all their costs.",
+        "too-early-unread": "Too early to tell: the orders of this period are still being added.",
         "failed": "Net revenue could not be loaded. Reload the page to try again."
+      },
+      "commission": {
+        "label": "Mondapac commission",
+        "scope": "After refunded commission",
+        "scope-part": "After refunded commission · known for {known, number} of {orders, plural, one {# order} other {# orders}}",
+        "too-few": "Not enough to tell: the commission of {known, number} of {orders, plural, one {# order} other {# orders}} is known.",
+        "failed": "The commission could not be loaded. Reload the page to try again."
       },
       "aov": {
         "label": "Average order (incl. GST)",
@@ -487,8 +502,8 @@
       },
       "take": {
         "label": "Take rate",
-        "scope": "Of GMV excl. GST",
-        "scope-partial": "From {basis} only, of GMV excl. GST",
+        "scope": "Of GMV excl. GST, counted orders",
+        "withheld": "Shown once net revenue has an amount.",
         "none": "No sales in this period yet."
       },
       "holds": {
@@ -504,30 +519,46 @@
       },
       "breakdown": {
         "title": "Net revenue breakdown",
-        "scope": "Excl. GST",
+        "scope": "Before GST on Mondapac's own fees and costs",
         "col": {
           "part": "Part",
           "amount": "Amount"
         },
         "part": {
           "commission": "Commission",
-          "deliveryMargin": "Delivery margin",
-          "platformFundedDiscounts": "Discounts Mondapac paid",
-          "platformFundedCashback": "Cashback Mondapac paid",
-          "fleetFees": "Fleet fees"
+          "deliveryResult": "Delivery result",
+          "platformDiscounts": "Discounts Mondapac paid",
+          "cashbackAndCredits": "Cashback and credits",
+          "platformRefunds": "Refunds Mondapac paid",
+          "fees": "Card and dispute fees",
+          "lostDisputes": "Lost disputes"
         },
-        "commission-hint": "After refunded commission",
-        "not-recorded": "Not recorded yet",
+        "hint": {
+          "commission": "After refunded commission",
+          "deliveryResult": "After free delivery, refunds and courier costs",
+          "estimates": "{count, plural, one {# cost is an estimate} other {# costs are estimates}}",
+          "report": "View report",
+          "platformDiscounts": "On goods only. Free delivery is in Delivery result",
+          "credits": "{amount} of it is credit given in this period without an order",
+          "lostDisputes": "After what stores paid back"
+        },
         "total": "Net revenue",
-        "total-hint": "Shown as an amount once every part above is recorded",
-        "not-complete": "Not complete"
+        "left-out": {
+          "lead": "{count, plural, one {# order} other {# orders}} left out: {reasons}.",
+          "waiting": "{count, plural, one {# is} other {# are}} waiting for costs",
+          "disputed": "{count, plural, one {# has} other {# have}} an open dispute",
+          "unknown": "{count, plural, one {# has} other {# have}} a cost that will never be known",
+          "notRecorded": "{count, plural, one {# was} other {# were}} paid before costs were recorded"
+        }
       },
       "component": {
         "commission": "commission",
-        "deliveryMargin": "delivery margin",
-        "platformFundedDiscounts": "discounts Mondapac paid",
-        "platformFundedCashback": "cashback Mondapac paid",
-        "fleetFees": "fleet fees"
+        "deliveryResult": "delivery result",
+        "platformDiscounts": "discounts Mondapac paid",
+        "cashbackAndCredits": "cashback and credits",
+        "platformRefunds": "refunds Mondapac paid",
+        "fees": "card and dispute fees",
+        "lostDisputes": "lost disputes"
       },
       "chart": {
         "title": "Revenue analytics",
@@ -2671,6 +2702,57 @@
         "an-admin": "an admin",
         "truncated": "Only the latest decisions are shown."
       }
+    },
+    "store-hours": {
+      "title": "Opening hours",
+      "unreadable": "This store's opening hours could not be read.",
+      "off": "Stores' own opening hours are off in this Market (Settings › Order acceptance), so these don't affect orders yet.",
+      "row": {
+        "now": "Now",
+        "planned": "Planned closing",
+        "message": "Message to buyers",
+        "pauses": "Paused in the last 30 days"
+      },
+      "status": {
+        "open": "Open",
+        "busy": "Busy, +{minutes} min",
+        "paused": "Paused",
+        "closed": "Closed",
+        "closed-days": "Closed for days"
+      },
+      "until": "until {when}",
+      "reason": "Reason: {reason}",
+      "reasons": {
+        "too-many-orders": "Too many orders",
+        "short-staffed": "Not enough staff",
+        "out-of-stock": "Out of stock",
+        "equipment": "Equipment problem",
+        "other": "Another reason"
+      },
+      "pauses": {
+        "none": "Not paused",
+        "total": "{time} in {count, plural, one {# pause} other {# pauses}}",
+        "more": "At least {time} in {count, plural, one {# pause} other {# pauses}}",
+        "open": "{time} of it in opening hours, by today's hours",
+        "reason": "{reason}: {time} ({count, plural, one {# pause} other {# pauses}})"
+      },
+      "duration": {
+        "minutes": "{minutes} min",
+        "hours": "{hours} h",
+        "both": "{hours} h {minutes} min"
+      },
+      "week": "Week",
+      "market-week": "The store has no hours of its own. It follows the Market's hours.",
+      "closed": "Closed",
+      "same-day": "{start} to {end}",
+      "next-day": "{start} to {end} (next day)",
+      "all-day": "Open 24 hours",
+      "day-long": "24 hours from {start}",
+      "special": "Special days ahead",
+      "no-special": "None",
+      "labelled": "{hours} · {label}",
+      "show-all": "Show all {count} days",
+      "zone": "Times are on the store's clock ({zone})."
     }
   },
   "certificates": {
@@ -2812,6 +2894,7 @@
       "unavailable": "Issuers could not be loaded.",
       "none-active": "No issuer is active yet, so no certificate that needs an issuer can be approved. Activate one with the expert's approval.",
       "empty": "No issuers yet. Add one, then activate it with the expert's approval.",
+      "empty-type": "No issuers to show for this type. Add one, or choose another filter.",
       "empty-page": "Nothing on this page. Go back to the first page.",
       "actions-for": "Actions for {name}",
       "open-issuer": "Open issuer",
@@ -2825,7 +2908,10 @@
       },
       "filter": {
         "label": "Filter by state",
-        "all": "All"
+        "all": "All",
+        "type": "Issuers for {name}",
+        "type-unknown": "one type",
+        "all-types": "Show all types"
       },
       "state": {
         "proposed": "Proposed",
@@ -3038,7 +3124,7 @@
       "documents": {
         "title": "Documents",
         "none": "No file was sent.",
-        "file": "File {n} · {type} · {pages, plural, one {# page} other {# pages}} · {size} MB",
+        "file": "File {n} · {type}{pages, plural, =0 {} one { · # page} other { · # pages}} · {size}",
         "note": "Each download is recorded."
       },
       "business": {
@@ -3049,8 +3135,19 @@
         "denied": "You can't see the seller's business details.",
         "unavailable": "The seller's business details could not be loaded."
       },
+      "answers": {
+        "title": "Seller's answers",
+        "optional": "optional",
+        "not-answered": "Not answered",
+        "confirmed": "Confirmed",
+        "unreadable": "This answer can't be opened any more."
+      },
       "checks": {
         "title": "Checks",
+        "group": {
+          "standard": "Standard checks, {done} of {total} required checks settled",
+          "type": "Checks for this certificate type, {done} of {total} required checks settled"
+        },
         "none": "This Market has no checks.",
         "required": "required",
         "result": {
@@ -3117,6 +3214,7 @@
         "closed": "No decision can be recorded on this submission.",
         "no-role": "Your role can't decide certificates.",
         "checks-missing": "Record {count, plural, one {# required check} other {# required checks}} first.",
+        "checks-problem": "{count, plural, one {# required check has} other {# required checks have}} a problem. Request changes or decline.",
         "approve": "Approve",
         "request-changes": "Request changes",
         "decline": "Decline",
@@ -3215,6 +3313,7 @@
       "status": {
         "draft": "Draft",
         "awaiting-review": "Awaiting review",
+        "in-review": "Awaiting review",
         "changes-needed": "Changes needed",
         "declined": "Declined",
         "approved": "Approved",
@@ -3432,16 +3531,22 @@
       "col": {
         "name": "Name",
         "status": "Status",
+        "issuers": "Active issuers",
         "code": "Code",
         "mode": "Check method",
         "revision": "Revision"
       },
       "status": {
         "active": "Active",
+        "active-no-issuer": "Active, no issuer",
         "inactive": "Inactive",
         "proposed": "Proposed",
         "rejected": "Rejected",
         "withdrawn": "Withdrawn"
+      },
+      "issuers": {
+        "not-needed": "Not needed",
+        "open": "{count, plural, one {# active issuer} other {# active issuers}} for {name}. Open issuers."
       },
       "mode": {
         "THIRD_PARTY_DOCUMENT": "Certificate from an issuer",
@@ -3462,6 +3567,7 @@
         "unavailable": "This type could not be loaded.",
         "status": {
           "active": "Active",
+          "active-no-issuer": "Active, no issuer",
           "inactive": "Inactive",
           "proposed": "Proposed",
           "rejected": "Rejected",
@@ -3474,6 +3580,8 @@
         "no": "No",
         "mode-unknown": "-",
         "needs-issuer": "Needs an issuer from the registry",
+        "active-issuers": "Active issuers",
+        "open-issuers": "Open issuers",
         "needs-document": "Needs a document",
         "needs-expiry": "Needs an expiry date",
         "default-basis": "Default basis",
@@ -3490,8 +3598,9 @@
         "revise": "Change this type",
         "policy": "Claim basis policy",
         "inactive-note": "No new certificates of this type can be added. Existing certificates and badges stay.",
+        "no-issuer-note": "No issuer is active for this type, so sellers can't send a certificate of it yet.",
         "revision-waiting": "A change to this type is waiting for a second admin.",
-        "reactivation-waiting": "A reactivation is waiting for a second admin.",
+        "reactivation-waiting": "A reactivation is waiting for approval.",
         "view-only": "Your role can't change certificate types.",
         "done": {
           "deactivated": "Type deactivated.",
@@ -3504,6 +3613,10 @@
           "proposed": "Type sent. Another admin has to approve it before sellers and customers see it.",
           "proposal-changed": "Proposal changed. Another admin has to approve it.",
           "type-approved": "Type approved. Sellers can now add certificates of this type.",
+          "activated": "Type activated. Sellers can now add certificates of this type.",
+          "type-approved-no-issuer": "Type approved.",
+          "activated-no-issuer": "Type activated.",
+          "sent-self": "Saved. Sellers can't use this type until you activate it below.",
           "type-rejected": "Type rejected.",
           "type-withdrawn": "Proposal withdrawn."
         },
@@ -3511,7 +3624,7 @@
           "rejected": "This proposal was rejected. The type is read-only.",
           "withdrawn": "This proposal was withdrawn. The type is read-only."
         },
-        "proposed-waiting": "This type is waiting for a second admin. Sellers and customers don't see it yet."
+        "proposed-waiting": "This type is waiting for approval. Sellers and customers don't see it yet."
       },
       "revise": {
         "title": "Change a certificate type",
@@ -3526,7 +3639,7 @@
         "terms-help": "One term per line, up to {term} characters each and {terms} terms. Removing a term needs a second admin.",
         "reason": "Reason",
         "optional": "optional",
-        "reason-help": "Up to {max} characters. A second admin sees it.",
+        "reason-help": "Up to {max} characters. Whoever approves it sees it.",
         "review": "Review changes",
         "problem": {
           "icon": "Use lowercase letters, digits and hyphens, starting with a letter.",
@@ -3550,18 +3663,42 @@
           "issuer": "A seller's own declaration can't need an issuer from the registry.",
           "forbidden-word": "A name or description uses a word that isn't allowed.",
           "term-common": "A claim term is too common to use.",
-          "mode-invalid": "The check method is not valid."
+          "mode-invalid": "The check method is not valid.",
+          "guide": "The guide has characters that are not allowed, a word that isn't allowed, or is too long.",
+          "requirements-too-many": "There are too many requirements.",
+          "requirement-key": "This requirement could not be saved. Remove it and add it again.",
+          "requirement-kind": "The answer type is not valid.",
+          "requirement-choices": "The number of choices is not valid.",
+          "requirement-locale-missing": "The title is missing in this language.",
+          "requirement-locale-extra": "This language is not one the Market supports.",
+          "requirement-text": "A title, help text or choice is empty, too long, repeated, or has characters that are not allowed.",
+          "activities": "The list of business activities is not valid.",
+          "activity-unknown": "A business activity you added is no longer active. Reload the page.",
+          "max-validity": "The longest validity is not valid.",
+          "min-days": "The fewest days left is not valid.",
+          "min-days-exceeds": "The days left can't be more than the longest validity.",
+          "reminders": "The reminder days are not valid.",
+          "limits-need-expiry": "Validity limits and reminders need an expiry date.",
+          "checks-too-many": "There are too many review checks.",
+          "check-text": "The text is empty, too long or has characters that are not allowed."
         },
         "confirm": {
           "title": "Save this change?",
           "body": "These changes will be saved as a new revision:",
           "from": "Now:",
           "to": "New:",
-          "second-admin": "If a change weakens a rule, removes a claim term or drops a language, it waits for a second admin and the published revision stays in use.",
+          "second-admin": "{count, plural, one {# change needs} other {# changes need}} a second admin. The whole save waits until another admin approves it. The published version stays in use until then.",
           "back": "Back to the form",
           "save": "Save the change",
-          "reload": "Reload the page"
-        }
+          "reload": "Reload the page",
+          "at-once": "No second admin is needed. The changes are published at once.",
+          "proposed": "This type has to be approved, with these changes, before sellers see it. Another admin approves it, unless your approval rules let you do it yourself.",
+          "waits": "Needs a second admin"
+        },
+        "blocked": "A change or a reactivation of this type is waiting for approval. You can't save another change until it is answered.",
+        "issue-at": "{where}: {issue}",
+        "issue-check": "Check {n}",
+        "blocked-short": "waiting for approval"
       },
       "actions": {
         "deactivate": "Deactivate",
@@ -3578,10 +3715,10 @@
       },
       "reactivate": {
         "title": "Ask for reactivation",
-        "note": "A second admin has to approve this. {name} stays inactive until then.",
+        "note": "{name} stays inactive until this is approved. A second admin approves it, unless your approval rules let you do it yourself.",
         "reason": "Reason",
         "optional": "optional",
-        "reason-help": "Up to {max} characters. The second admin sees it.",
+        "reason-help": "Up to {max} characters. Whoever approves it sees it.",
         "reason-long": "Use {max} characters or fewer.",
         "confirm": "Send for approval"
       },
@@ -3589,6 +3726,7 @@
         "title": {
           "revision": "A change waiting for a second admin",
           "reactivation": "Reactivation waiting for a second admin",
+          "reactivation-self": "Reactivation waiting for you",
           "policy": "A policy change waiting for a second admin"
         },
         "sent": "Asked on",
@@ -3605,6 +3743,8 @@
         "cancel": "Cancel",
         "reload": "Reload the page",
         "second-admin": "You proposed this, so a different admin has to answer it.",
+        "own-self": "You asked for this. Your approval rules let you activate it yourself, with a reason and a two-step code.",
+        "activate": "Activate type",
         "no-actions": "Nothing can be done with this proposal from your account right now.",
         "confirm": {
           "approve": {
@@ -3718,7 +3858,7 @@
       "error": {
         "invalid": "Check the details and try again.",
         "unchanged": "Nothing has changed since the published revision.",
-        "revision-invalid": "The API refused the change. Check the wording and the settings.",
+        "revision-invalid": "The change wasn't saved. Check the wording and the settings.",
         "policy-invalid": "The API refused the rows. Check them and try again.",
         "gone": "This type no longer exists. Reload the page.",
         "already-inactive": "This type is already inactive. Reload the page.",
@@ -3733,12 +3873,14 @@
         "acting-as": "This can't be done while you're signed in as the seller.",
         "throttled": "Too many requests. Try again in a minute.",
         "csrf": "Your session needs a refresh. Reload the page.",
+        "code-again": "Your two-step code ran out before this was saved. Try again.",
         "unavailable": "The service is not available right now. Try again in a few minutes.",
         "unknown": "Something went wrong. Try again.",
         "not-proposer": "Only the admin who proposed this can withdraw it.",
         "code-taken": "This code is already used by another type, including rejected and withdrawn ones. Choose a different code.",
         "code-reserved": "This code is kept for a type that comes with the platform. Choose a different code.",
-        "not-proposed": "This type is not waiting for approval any more. Reload the page."
+        "not-proposed": "This type is not waiting for approval any more. Reload the page.",
+        "too-large": "The text is too long to save in one go. Shorten the guide, the help texts or the claim terms."
       },
       "new": "New type",
       "show-closed": "Show closed proposals",
@@ -3796,7 +3938,7 @@
         "send": "Send for approval",
         "terms": "Claim terms ({locale}):",
         "terms-none": "none",
-        "second-admin": "Another admin has to approve it.",
+        "second-admin": "Another admin has to approve it, unless your approval rules let you do it yourself.",
         "needs-issuer": "issuer",
         "needs-document": "document",
         "needs-expiry": "expiry",
@@ -3813,6 +3955,28 @@
         "failed-send": "We couldn't count the affected texts. You can still send it.",
         "failed-view": "We couldn't count the affected texts."
       },
+      "self": {
+        "title": "Activate {name}?",
+        "alone": "You're activating this without a second admin.",
+        "effect-new": "Sellers will be able to apply for it.",
+        "effect-again": "Sellers will be able to apply for it again.",
+        "words": "Text that uses these words can't be saved any more:",
+        "impact": "{products, plural, =0 {No products} one {# product} other {# products}} and {offers, plural, =0 {no offers} one {# offer} other {# offers}} use them now.",
+        "impact-at-least": "At least {products, plural, one {# product} other {# products}} and {offers, plural, one {# offer} other {# offers}} use them now.",
+        "impact-loading": "Counting the products that use them…",
+        "impact-failed": "We couldn't count the products that use them.",
+        "reason": "Reason (required)",
+        "reason-help": "Up to {max} characters. It is kept with this decision.",
+        "reason-missing": "Write a reason.",
+        "reason-long": "Use {max} characters or fewer.",
+        "code-next": "Next, we ask for your two-step code.",
+        "activate": "Activate"
+      },
+      "only-approver": {
+        "body": "No one else can approve this yet. It needs a second admin, and you are the only one who can approve certificate types.",
+        "open-rule": "Change this in Approval rules",
+        "ask": "Ask an admin who manages the approval rules."
+      },
       "creation": {
         "waiting": "Waiting for a second admin.",
         "hidden": "Sellers and customers don't see this type yet.",
@@ -3822,8 +3986,10 @@
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",
-        "no-other-admin": "No one else can approve this yet. Ask the Platform Administrator to give another admin the certificate type edit permission.",
+        "waiting-self": "Waiting for you to activate it.",
         "own": "You proposed this. Another admin has to approve it.",
+        "own-self": "You proposed this. Your approval rules let you activate it yourself, with a reason and a two-step code.",
+        "activate": "Activate type",
         "approve": "Approve type",
         "reject": "Reject type",
         "withdraw": "Withdraw proposal",
@@ -3848,6 +4014,152 @@
           }
         },
         "utc": "{time} UTC"
+      },
+      "conditions": {
+        "who": "Who can apply",
+        "everyone": "All sellers",
+        "activities": "Business activities",
+        "activities-help": "Only sellers with one of these activities can apply. Leave it empty for all sellers.",
+        "activities-unread": "The business activities can't be read right now, or your role can't see them. The saved choice stays as it is.",
+        "activities-search": "Search activities",
+        "activities-none": "No activity matches",
+        "activity-unknown": "Activity {id}",
+        "activity-retired": "{name} (inactive)",
+        "provide": "What the seller must provide",
+        "applies-to": "Changes apply to new applications. Approved certificates stay as they are.",
+        "language": "Language",
+        "optional": "optional",
+        "none": "None",
+        "guide": "Guide for the seller",
+        "guide-help": "Up to {max} characters. Sellers read it before they apply.",
+        "always-title": "Always asked",
+        "always-choose": "Choose a check method to see what is always asked.",
+        "always-word": "Always",
+        "always": {
+          "declaration": "The seller's own declaration",
+          "issuer": "Issuer",
+          "document": "Certificate file (PDF or image)",
+          "number": "Certificate number",
+          "issue-date": "Issue date",
+          "expiry": "Expiry date"
+        },
+        "requirements": "Extra requirements",
+        "requirements-help": "Sellers answer these in the application. Only reviewers see the answers.",
+        "no-requirements": "No extra requirements.",
+        "required": "Required",
+        "optional-answer": "Optional",
+        "missing-in": "No title in {list}",
+        "edit": "Edit {name}",
+        "add": "Add requirement",
+        "count": "{count} of {max}",
+        "kind": {
+          "confirmation": "Confirmation",
+          "short-text": "Short text",
+          "date": "Date",
+          "choice": "Choice",
+          "file": "File"
+        },
+        "validity": "Validity",
+        "no-expiry": "Certificates of this type don't expire.",
+        "max-validity": "Longest validity (months)",
+        "max-validity-help": "Counted from the issue date. Leave it empty for no limit.",
+        "min-days": "Fewest days left when applying",
+        "min-days-help": "A certificate that expires sooner can't be sent. Leave it empty for no limit.",
+        "reminders": "Reminder days before expiry",
+        "reminders-help": "Up to {count} numbers with commas, for example 30, 14, 1. Leave it empty to use the Market's days.",
+        "checks": "Extra review checks",
+        "checks-help": "The reviewer ticks these as well as the standard checks. Sellers don't see them.",
+        "check-n": "Check {n}",
+        "check-text": "What to check",
+        "check-add": "Add check",
+        "problem": {
+          "max-validity": "Longest validity: enter whole months from 1 to {months}, or leave it empty.",
+          "min-days": "Fewest days left: enter whole days from 1 to {days}, or leave it empty.",
+          "min-days-exceeds": "Fewest days left: it can't be more than the longest validity.",
+          "reminders": "Reminder days: enter up to {count} different numbers from 1 to {reminderMax}, with commas between them.",
+          "check": "Check {n}: write what to check, or remove it."
+        },
+        "dialog": {
+          "add-title": "Add requirement",
+          "edit-title": "Edit requirement",
+          "cancel": "Cancel",
+          "add": "Add",
+          "done": "Done",
+          "languages-done": "Written in every language.",
+          "languages-missing": "Still to write: {list}",
+          "title": "Title",
+          "help": "Help text",
+          "help-help": "Tell the seller what to give and where to find it.",
+          "kind": "Answer type",
+          "kind-choose": "Choose an answer type",
+          "kind-waits": "Another answer type needs a second admin.",
+          "choices": "Choices",
+          "choice": "Choice {n}",
+          "choice-add": "Add choice",
+          "choice-up": "Move choice {n} up",
+          "choice-down": "Move choice {n} down",
+          "choice-remove": "Remove choice {n}",
+          "required": "Required",
+          "required-help": "The seller can't send the application without it.",
+          "privacy": "Ask only for what the reviewer needs. Don't ask for identity documents, bank details, health information or personal dates such as a date of birth.",
+          "problem": {
+            "title": "Enter a title.",
+            "kind": "Choose an answer type.",
+            "choices": "Add at least {min} choices.",
+            "choice": "Enter a label, or remove this choice.",
+            "choice-same": "Another choice has this label."
+          },
+          "leave": {
+            "title": "Discard your changes?",
+            "body": "What you wrote for this requirement will be lost.",
+            "stay": "Keep editing",
+            "confirm": "Discard"
+          }
+        },
+        "preview": {
+          "open": "Preview as seller",
+          "title": "Preview as seller",
+          "close": "Close",
+          "note": {
+            "draft": "This is what a seller reads before applying. It includes changes you haven't saved.",
+            "published": "This is what a seller reads before applying.",
+            "published-waiting": "This is what a seller reads before applying now. The change that waits for a second admin isn't in it.",
+            "inactive": "This is what a seller will read before applying, if this type is active again.",
+            "proposed": "This is what a seller will read before applying, once this type is approved."
+          },
+          "no-name": "No name yet",
+          "need": "What you need",
+          "min-days": "At least {days, plural, one {# day} other {# days}} left when you apply",
+          "max-validity": "Valid for {months, plural, one {# month} other {# months}} at most",
+          "issuers": "Accepted issuers",
+          "issuers-note": "The seller chooses from the active issuers of this type."
+        },
+        "change": {
+          "requirement": "Requirement: {name}",
+          "removed": "Removed",
+          "requirement-kind": "Answer type of {name}",
+          "requirement-required": "Required or optional: {name}",
+          "requirement-title": "Title of {name} ({locale})",
+          "requirement-help": "Help text of {name} ({locale})",
+          "requirement-choices": "Choices of {name} ({locale})",
+          "requirement-choice": "Choice {choice} of {name} ({locale})",
+          "requirement-choice-order": "Order of the choices of {name}",
+          "requirement-order": "Order of the requirements",
+          "everyone": "All sellers",
+          "activities": "Who can apply",
+          "activity": "Sellers with the activity {name}",
+          "listed-only": "Only the listed activities",
+          "can": "Can apply",
+          "cannot": "Not listed",
+          "guide": "Guide for the seller ({locale})",
+          "no-limit": "No limit",
+          "max-validity": "Longest validity (months)",
+          "min-days": "Fewest days left when applying",
+          "market-days": "The Market's days",
+          "reminders": "Reminder days before expiry",
+          "check": "Extra review check",
+          "check-order": "Order of the review checks"
+        }
       }
     }
   },
@@ -9326,7 +9638,7 @@
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
-        "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
+        "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready,store hours,opening hours,pause,busy,closed days,special days",
         "order-alerts": "Sound,ring,alert,volume,repeat,silence,mute,new order,notification",
         "admin-alerts": "Sound,ring,alert,urgent,notification,bell,volume",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
@@ -9363,7 +9675,7 @@
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
         "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
-        "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
+        "order-acceptance": "Whether sellers accept each order by hand, how long they have, and the stores' own opening hours",
         "order-alerts": "The sound of a new order in every shop, and how often it rings",
         "admin-alerts": "Which notifications of this panel ring as urgent, and how many times",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
@@ -15531,6 +15843,14 @@
       "agents": {
         "join-code": {
           "issue": "issue an agent join code"
+        }
+      },
+      "certification": {
+        "type": {
+          "self-approve": "approve this certificate type yourself"
+        },
+        "type-approval-rule": {
+          "change": "change whether new certificate types need a second admin"
         }
       },
       "languages": {
@@ -25641,9 +25961,10 @@
     "policy": {
       "title": "Approval rules",
       "permission-view": "View approval rules",
-      "always-reviewed": "Changes to this policy are always reviewed, at high risk, by the people reviewers.",
+      "always-reviewed": "Changes to the areas and the review period are always reviewed, at high risk, by the people reviewers.",
       "reviewer-key": "Reviewer permission:",
       "view-only": "You can view the policy but not change it.",
+      "view-only-areas": "You can view the areas and the review period but not change them.",
       "conflict": "Someone else changed this policy first. The latest values were loaded; check them and save again.",
       "load-failed": "The approval rules could not be loaded. Try again.",
       "areas": {
@@ -25700,6 +26021,23 @@
         "saved": "Saved. Review request {number} opened.",
         "open": "Open request",
         "nothing": "Nothing changed."
+      },
+      "type-rule": {
+        "title": "Certificate types",
+        "label": "New certificate types need a second admin",
+        "help-on": "Someone other than the admin who proposed it approves a new or reactivated type.",
+        "help-off": "An admin can activate a type they proposed, with a reason and a two-step code. Turn this back on when a second admin joins.",
+        "view-only": "Your role can't change this.",
+        "load-failed": "This rule could not be loaded. Try again.",
+        "only-one": "You are the only admin who can approve certificate types, so nobody can approve a type you propose while this is on.",
+        "turn-on": "{count, plural, one {# admin} other {# admins}} can approve certificate types now. Turn this on so nobody activates a type alone.",
+        "summary-off": "New certificate types need a second admin: On to Off",
+        "summary-on": "New certificate types need a second admin: Off to On",
+        "effect-off": "An admin will be able to activate a new or reactivated type alone. Every other certificate change that needs a second admin still does.",
+        "effect-on": "A type that waits now will need a second admin too.",
+        "warning": "This change goes live now. You will be asked for your two-step code.",
+        "confirm": "Save",
+        "saved": "Saved."
       },
       "bar": {
         "region": "Unsaved changes",
@@ -28168,8 +28506,9 @@
         "title": "Finance analytics",
         "about": "What Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.",
         "good": [
-          "Net revenue has no amount until every part of it is recorded. The breakdown says which parts are missing.",
-          "Until then the take rate comes only from the parts named under it.",
+          "Net revenue counts everything about an order on the day it was paid, so a month that has ended can still change.",
+          "An order with a cost still to come is left out whole. The breakdown says how many are left out and why.",
+          "Net revenue, the take rate and the breakdown need access to payouts, delivery costs and promotions management. Without all three you see the commission.",
           "Payouts on hold is the count right now. It does not follow the period you choose.",
           "Dispute rate is the disputes opened in the period out of the seller orders paid in it.",
           "Each card shows only what your role can open."
@@ -28240,7 +28579,8 @@
         "good": [
           "Business details are shown in clear for review. Each view is recorded in the audit log.",
           "A new seller cannot sell until an admin approves the application.",
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
+          "Dates and times are in your time zone ({zone}). Change it in My profile.",
+          "Selling & delivery shows the store's opening hours, its status now and how long it was paused in the last 30 days, on the store's own clock. Only the store changes them."
         ],
         "related": [
           {
@@ -28347,8 +28687,12 @@
       },
       "certificates-types-typeId": {
         "title": "Certificate type",
-        "about": "One certificate type: its name, the words sellers may use for it, and its review policy.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "about": "One certificate type: who can apply, what the seller must provide, how long a certificate runs, the extra review checks and its wording.",
+        "good": [
+          "Preview as seller shows what a seller reads before applying.",
+          "A change that eases a rule needs a second admin. A new type does too, unless Approval rules turn that off.",
+          "A type that needs an issuer can be used only once at least one of its issuers is active."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -28358,8 +28702,12 @@
       },
       "certificates-types-new": {
         "title": "New certificate type",
-        "about": "Propose a new certificate type. It goes live after another admin approves it.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "about": "Propose a new certificate type with its rules, requirements, validity, review checks and wording. It goes live after it is approved.",
+        "good": [
+          "Sellers see the guide and the requirements before they apply. Use Preview as seller to check them.",
+          "Ask only for what the reviewer needs.",
+          "A new type needs a second admin to approve it, unless Approval rules turn that off."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -28369,8 +28717,11 @@
       },
       "certificates-types-typeId-edit": {
         "title": "Edit certificate type",
-        "about": "Change a certificate type's name, description or claim words.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "about": "Change who can apply, what sellers must provide, the validity, the review checks and the wording of a certificate type.",
+        "good": [
+          "Before you save, the page shows which changes need a second admin.",
+          "Changes apply to new applications. Approved certificates stay as they are."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -28379,9 +28730,9 @@
         ]
       },
       "certificates-types-typeId-policy": {
-        "title": "Review policy",
-        "about": "How certificates of this type are reviewed and how long an approval lasts.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "title": "Claim basis policy",
+        "about": "Which basis applies to claims of this certificate type, by platform category and handling type.",
+        "good": ["A change that eases a rule needs a second admin."],
         "related": [
           {
             "label": "Review queue",
@@ -29609,11 +29960,13 @@
       },
       "settings-order-acceptance": {
         "title": "Order acceptance",
-        "about": "Whether sellers accept each paid order by hand (Manual) or it is accepted at payment (Automatic), how long sellers have to answer, and the business hours those minutes count in.",
+        "about": "Whether sellers accept each paid order by hand (Manual) or it is accepted at payment (Automatic), how long sellers have to answer, and the business hours those minutes count in. The stores' own opening hours and their limits are here too.",
         "good": [
           "Saving asks for a fresh two-step code.",
           "An order a seller doesn't accept in time is cancelled and the buyer is refunded.",
-          "Each change is kept in the history and the audit log."
+          "Each change is kept in the history and the audit log.",
+          "Orders follow the stores' own hours only while that switch is on. Turning it on asks first.",
+          "A lower limit counts from a store's next change. It never cuts short a pause or closing that is already set."
         ],
         "related": []
       },
@@ -29740,7 +30093,8 @@
         "title": "Approval rules",
         "about": "Which kinds of changes need another admin's review.",
         "good": [
-          "Changes still go live at once; a reviewer approves them or puts the previous value back."
+          "Changes still go live at once; a reviewer approves them or puts the previous value back.",
+          "While you are the only admin, turn off \"New certificate types need a second admin\" to activate a type yourself."
         ],
         "related": [
           {
@@ -30489,7 +30843,9 @@
           {
             "label": "Types",
             "text": "The kinds of certificate the platform accepts, such as Halal or Organic, and the rules for each.",
-            "points": ["A new type proposed by an admin needs a second admin to approve it."],
+            "points": [
+              "A new type needs a second admin to approve it, unless Approval rules turn that off."
+            ],
             "related": [
               {
                 "label": "Review queue",
@@ -31228,7 +31584,9 @@
       "times": "Time to accept",
       "targets": "Target to accept",
       "hours": "Business hours",
-      "ready": "Orders not ready"
+      "ready": "Orders not ready",
+      "store-hours": "Stores' own opening hours",
+      "store-limits": "Limits for stores"
     },
     "order-acceptance-mode": {
       "label": "Order acceptance",
@@ -31286,7 +31644,51 @@
       "time": "Enter a time such as 09:00.",
       "hours": "Business hours must close after they open.",
       "reminder": "The reminder must be shorter than both times to accept. Use 0 to turn it off.",
-      "target": "A target can't be longer than its time to accept."
+      "target": "A target can't be longer than its time to accept.",
+      "busy-steps": "Enter up to {count} whole numbers from {min} to {max}, smallest first, with commas between them.",
+      "special-periods": "Too many together: special days times opening times per day can't be more than 256."
+    },
+    "store-hours-intro": "Each store sets its own opening hours, special days and status (busy, paused, closed for days) in its panel. While this is off, orders follow the business hours above for every store, and stores and buyers see none of it.",
+    "store-limits-intro": "How far a store can go when it sets its hours and status. A new limit counts from a store's next change: what a store has already set stays as it is.",
+    "order-acceptance-store-hours": {
+      "label": "Orders follow each store's hours",
+      "help": "Checkout, the time to accept and the ready-by times use each store's own hours, and buyers see whether a store is open.",
+      "on": "On",
+      "off": "Off"
+    },
+    "store-hours-pickup-days-ahead": {
+      "label": "Pickup from a closed store (days ahead)",
+      "help": "A closed store still takes Pickup orders if it opens again within this many days. From {min} to {max}."
+    },
+    "store-hours-pause-max-hours": {
+      "label": "Longest pause or busy time (hours)",
+      "help": "How long a store can pause new orders, or stay busy, at one go. From {min} to {max}."
+    },
+    "store-hours-busy-steps": {
+      "label": "Extra minutes when busy",
+      "help": "The choices a busy store has for its extra preparation time. Up to {count} whole numbers from {min} to {max}, smallest first, with commas between them."
+    },
+    "store-hours-closed-days-max": {
+      "label": "Longest closing (days)",
+      "help": "How many days in a row a store can close for, closed special days included. From {min} to {max}."
+    },
+    "store-hours-periods-per-day": {
+      "label": "Opening times per day",
+      "help": "How many times a store can open and close in one day. From {min} to {max}."
+    },
+    "store-hours-special-days": {
+      "label": "Special days a store can plan",
+      "help": "How many holidays and other special days a store can have ahead. From {min} to {max}."
+    },
+    "turn-on": {
+      "title": "Turn on stores' own opening hours?",
+      "effect": "New orders in this Market follow each store's own hours from now on: what buyers can order, how long a store has to answer, and when an order must be ready.",
+      "before": "Turn it on only when all of this is done:",
+      "servers": "Every API and worker server runs a version that counts order deadlines in store hours.",
+      "open-items": "The technical team has confirmed that no open work on store hours is left.",
+      "tried": "It has been tried on a test system with the real API.",
+      "confirm": "Turn on and save",
+      "cancel": "Cancel"
     }
   },
   "alerts-settings": {

@@ -17,6 +17,8 @@ import {
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  RULE_OFF,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -127,6 +129,7 @@ describe.each(['AU', 'ZZ'] as const)('claim basis policy in market %s', (code) =
       policies,
       catalog,
       cipher,
+      stepUp: new SubjectStepUp(),
       audit,
       outbox,
       clock,
@@ -556,6 +559,8 @@ describe.each(['AU', 'ZZ'] as const)('claim basis policy in market %s', (code) =
 
     it('the proposer never approves their own relaxation (review.second-admin-required)', async () => {
       const r = rig();
+      // The Market's type approval rule never reaches this subject: off, the refusal is the same.
+      r.registry.state.rules.set(market.marketId, RULE_OFF);
       const proposer = r.admin();
       const saved = await pending(r, proposer);
       expect(

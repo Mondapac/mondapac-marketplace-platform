@@ -7,9 +7,11 @@ import messages from '../../../messages/en.json';
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../../api/client.ts';
+import { StepUpProvider } from '../../step-up/step-up.tsx';
 import { TypeDetailView } from './type-detail.tsx';
 import { TypeNewForm } from './type-new-form.tsx';
 import { TypesToolbar } from './types-toolbar.tsx';
+import { DEFAULT_CONDITION_LIMITS } from './types.ts';
 import type { ImpactCount, TypeDetail, TypeNewOptions, TypeProposal } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -17,7 +19,7 @@ const TYPE = '0190a000-0000-7000-8000-0000000000b1';
 const wrap = (node: React.ReactNode) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      {node}
+      <StepUpProvider>{node}</StepUpProvider>
     </NextIntlClientProvider>,
   );
 
@@ -26,7 +28,9 @@ const options: TypeNewOptions = {
   verificationModes: ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'],
   defaultBases: ['SELLER_REQUIRED', 'NOT_APPLICABLE'],
   badgeArtworkKeys: ['text', 'halal'],
+  requirementKinds: ['confirmation', 'short-text', 'date', 'choice', 'file'],
   limits: {
+    ...DEFAULT_CONDITION_LIMITS,
     codeMinLength: 2,
     codeMaxLength: 32,
     nameMaxLength: 80,
@@ -146,7 +150,9 @@ describe('New type form', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Send this type for approval?')).toBeTruthy();
     expect(within(dialog).getByText(/organic, certified organic/)).toBeTruthy();
-    expect(within(dialog).getByText('Another admin has to approve it.')).toBeTruthy();
+    expect(
+      within(dialog).getByText(/Another admin has to approve it, unless your approval rules/),
+    ).toBeTruthy();
     await within(dialog).findByText(/37 published texts that use these terms/);
     expect(call).toHaveBeenCalledWith(
       'POST',
@@ -252,19 +258,30 @@ const proposed = (pending: TypeProposal | null, status: TypeDetail['status'] = '
     pendingRevision: null,
     pendingReactivation: null,
     pendingCreation: pending,
+    activeIssuers: 1,
   }) satisfies TypeDetail;
 const view = (
   type: TypeDetail,
-  extra: { accountId?: string; canEdit?: boolean; hasActiveIssuer?: boolean | null } = {},
+  extra: {
+    accountId?: string;
+    canEdit?: boolean;
+    activeIssuers?: number;
+    onlyApprover?: boolean;
+    canOpenRule?: boolean;
+    done?: string;
+  } = {},
 ) =>
   wrap(
     <TypeDetailView
-      type={type}
+      type={{ ...type, activeIssuers: extra.activeIssuers ?? 1 }}
       name="Organic"
       canEdit={extra.canEdit ?? true}
       csrfToken="c"
       accountId={extra.accountId ?? 'me'}
-      hasActiveIssuer={extra.hasActiveIssuer ?? true}
+      canViewIssuers
+      onlyApprover={extra.onlyApprover ?? false}
+      canOpenRule={extra.canOpenRule ?? false}
+      done={extra.done ?? null}
     />,
   );
 
@@ -347,7 +364,7 @@ describe('Proposed type page', () => {
   });
 
   it('warns, without blocking, when a type that needs an issuer has no active one', () => {
-    view(proposed(proposal()), { hasActiveIssuer: false });
+    view(proposed(proposal()), { activeIssuers: 0 });
     expect(screen.getByText(/No issuer of this type is active/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add an issuer' }).getAttribute('href')).toBe(
       '/certificates/issuers',
@@ -369,6 +386,18 @@ describe('Proposed type page', () => {
     expect(screen.getByText(/No one else can approve this yet/)).toBeTruthy();
   });
 
+  it('says why nobody can approve when the proposer is the only one who can, and links the rule', () => {
+    const { rerender } = view(proposed(proposal()), { onlyApprover: true, canOpenRule: true });
+    expect(screen.getByText(/No one else can approve this yet/)).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Change this in Approval rules' }).getAttribute('href'),
+    ).toBe('/settings/review-policy#setting-type-approval-rule');
+    rerender(<></>);
+    view(proposed(proposal()), { onlyApprover: true });
+    expect(screen.queryByRole('link', { name: 'Change this in Approval rules' })).toBeNull();
+    expect(screen.getByText(/Ask an admin who manages the approval rules/)).toBeTruthy();
+  });
+
   it('shows the artwork by its label and no Published row before the type is live', () => {
     view(proposed(proposal()));
     expect(screen.getByText('Text badge')).toBeTruthy();
@@ -379,13 +408,158 @@ describe('Proposed type page', () => {
   it('shows a rejected or withdrawn type read-only without buttons', () => {
     view(proposed(null, 'rejected'));
     expect(screen.getByText('Rejected')).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    // Only the preview, which changes nothing.
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual([
+      'Preview as seller',
+    ]);
     expect(screen.queryByRole('link', { name: 'Change this type' })).toBeNull();
   });
 
   it('keeps the buttons from a viewer without the edit permission', () => {
     view(proposed(proposal()), { canEdit: false });
     expect(screen.queryByRole('button', { name: 'Approve type' })).toBeNull();
+  });
+});
+
+describe('One admin activates a type', () => {
+  const self = { actionKey: 'certification.type.self-approve', subject: `${TYPE}:prop-1:4` };
+  const own = () =>
+    proposal({
+      actions: {
+        approve: { allowed: true },
+        reject: { allowed: false, code: 'review.proposer-cannot-reject' },
+        withdraw: { allowed: true },
+      },
+      selfApproval: self,
+    });
+  const APPROVE = `certification/admin/types/${TYPE}/creations/prop-1/approve`;
+  const required = {
+    ok: false as const,
+    failure: {
+      status: 403,
+      code: 'second-factor.required',
+      details: { actionKey: self.actionKey },
+    },
+  };
+  const ok = { ok: true as const, status: 200, body: {} };
+  const answer = (approve: ApiResult<unknown>[], verify: ApiResult<unknown> = ok) =>
+    call.mockImplementation((_method, path) =>
+      Promise.resolve(
+        (path.endsWith('impact-count')
+          ? count()
+          : path.endsWith('step-up/verify')
+            ? verify
+            : approve.shift()) as never,
+      ),
+    );
+  const sent = () => call.mock.calls.filter(([, path]) => !String(path).endsWith('impact-count'));
+  const dialog = () => screen.getByRole('dialog', { name: 'Activate Organic?' });
+  const activate = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Activate type' }));
+    return dialog();
+  };
+
+  it('warns, names the words with their count, and needs a reason before it sends anything', async () => {
+    answer([]);
+    view(proposed(own()));
+    expect(screen.getByText('Waiting for you to activate it.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reject type' })).toBeNull();
+    const box = activate();
+    expect(within(box).getByText("You're activating this without a second admin.")).toBeTruthy();
+    expect(within(box).getByText('“organic”')).toBeTruthy();
+    expect(await within(box).findByText(/30 products and 7 offers use them now/)).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'Activate' }));
+    expect(within(box).getByText('Write a reason.')).toBeTruthy();
+    expect(document.activeElement).toBe(within(box).getByLabelText('Reason (required)'));
+    type('Reason (required)', 'x'.repeat(501));
+    fireEvent.click(within(box).getByRole('button', { name: 'Activate' }));
+    expect(within(box).getByText('Use 500 characters or fewer.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('asks for a code for this proposal only, then activates', async () => {
+    answer([required, ok]);
+    view(proposed(own()));
+    const box = activate();
+    type('Reason (required)', ' Three sellers asked ');
+    fireEvent.click(within(box).getByRole('button', { name: 'Activate' }));
+    await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0]!, {
+      clipboardData: { getData: () => '123456' },
+    });
+    await waitFor(() => expect(assigned).toBe(`/certificates/types/${TYPE}?done=activated`));
+    const body = { version: 4, reason: 'Three sellers asked' };
+    expect(sent()).toEqual([
+      ['POST', APPROVE, body, 'c'],
+      ['POST', 'identity/admin/step-up/verify', { ...self, code: '123456' }, 'c'],
+      ['POST', APPROVE, body, 'c'],
+    ]);
+  });
+
+  it('keeps the dialog and the reason when the code dialog is closed', async () => {
+    answer([required]);
+    view(proposed(own()));
+    const box = activate();
+    type('Reason (required)', 'Because');
+    fireEvent.click(within(box).getByRole('button', { name: 'Activate' }));
+    const code = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    fireEvent.click(within(code).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).toBeNull(),
+    );
+    expect(within(dialog()).getByLabelText<HTMLTextAreaElement>('Reason (required)').value).toBe(
+      'Because',
+    );
+    expect(within(dialog()).queryByRole('alert')).toBeNull();
+    expect(assigned).toBe('');
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('offers a reload when the proposal changed meanwhile', async () => {
+    answer([fail(409, 'conflict.stale')]);
+    view(proposed(own()));
+    const box = activate();
+    type('Reason (required)', 'Because');
+    fireEvent.click(within(box).getByRole('button', { name: 'Activate' }));
+    expect(await within(box).findByText(/This type changed while you were looking/)).toBeTruthy();
+    expect(within(box).getByRole('button', { name: 'Reload the page' })).toBeTruthy();
+  });
+
+  it.each(['activated', 'type-approved'])(
+    'does not say sellers can add certificates while no issuer is active (%s)',
+    (done) => {
+      view(proposed(null, 'active'), { done });
+      expect(screen.getByText(/Sellers can now add certificates of this type/)).toBeTruthy();
+      cleanup();
+      view(proposed(null, 'active'), { done, activeIssuers: 0 });
+      expect(screen.queryByText(/Sellers can now add certificates of this type/)).toBeNull();
+      expect(screen.getByText(/^Type (activated|approved)\.$/)).toBeTruthy();
+      expect(screen.getByText(/No issuer is active for this type/)).toBeTruthy();
+    },
+  );
+
+  it('activates an inactive type on its own path, without the line about words', async () => {
+    answer([ok]);
+    view(
+      { ...proposed(null, 'inactive'), pendingReactivation: own() },
+      { done: 'reactivation-asked' },
+    );
+    expect(screen.getByText(/until you activate it below/)).toBeTruthy();
+    expect(screen.queryByText(/A second admin has to approve it/)).toBeNull();
+    const box = activate();
+    expect(within(box).queryByText(/Text that uses these words/)).toBeNull();
+    type('Reason (required)', 'Back again');
+    fireEvent.click(within(box).getByRole('button', { name: 'Activate' }));
+    await waitFor(() => expect(assigned).toBe(`/certificates/types/${TYPE}?done=activated`));
+    expect(sent()[0]?.slice(1, 3)).toEqual([
+      `certification/admin/types/${TYPE}/reactivations/prop-1/approve`,
+      { version: 4, reason: 'Back again' },
+    ]);
+  });
+
+  it('never offers it for a change of an active type', () => {
+    view({ ...proposed(null, 'active'), pendingRevision: own() });
+    expect(screen.queryByRole('button', { name: 'Activate type' })).toBeNull();
   });
 });
 
