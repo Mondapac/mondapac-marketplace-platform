@@ -95,16 +95,26 @@ describe('lookOf', () => {
   });
 });
 
+describe('the languages of the store header', () => {
+  it('reads bare codes, each once, and no picker from an answer without them', () => {
+    const of = (headerLanguages: unknown) => lookOf(answer({ headerLanguages })).headerLanguages;
+    expect(of(['en', 'fa', 'fa', 'FA', 7, '<b>', 'fil'])).toEqual(['en', 'fa', 'fil']);
+    expect(of(undefined)).toEqual([]);
+    expect(of('fa')).toEqual([]);
+    expect(DEFAULT_LOOK.headerLanguages).toEqual([]);
+  });
+});
+
 describe('fonts', () => {
   const fonts = { enHeading: 'lora', enBody: 'inter', fa: 'plex-arabic', ar: 'noto-naskh' };
   it('reads the chosen fonts and writes their stacks, and nothing for the shipped ones', () => {
     const look = lookOf(answer({ fonts }));
     expect(look.fonts).toEqual(fonts);
     expect(fontTokens(look)).toEqual({
-      '--sf-head-font': "var(--font-lora), 'Lora', Georgia, serif",
+      '--sf-head-font': "var(--font-lora), 'Lora', Georgia",
       '--sf-body-font': "var(--font-inter), 'Inter'",
-      '--sf-fa-font': "var(--font-plex-arabic), 'IBM Plex Sans Arabic'",
-      '--sf-ar-font': "var(--font-naskh), 'Noto Naskh Arabic'",
+      '--sf-fa-font': 'var(--font-plex-arabic)',
+      '--sf-ar-font': 'var(--font-naskh)',
     });
     expect(fontTokens(DEFAULT_LOOK)).toEqual({});
     expect(fontTokens(lookOf(answer()))).toEqual({});

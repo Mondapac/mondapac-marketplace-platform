@@ -164,6 +164,7 @@ export function TranslationsView({
         dialog === null ? null : (
           <ApproveDialog
             rows={dialog.rows}
+            leftOut={dialog.leftOut}
             language={language.code}
             languageName={language.englishName}
             store={store}

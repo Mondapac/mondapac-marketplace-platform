@@ -7,6 +7,8 @@ import type { RecordSellerOrderPaid } from '../application/use-cases/record-sell
 import type { RecordSellerCashback } from '../application/use-cases/record-seller-cashback.use-case';
 import type { RecordSellerCashbackReturn } from '../application/use-cases/record-seller-cashback-return.use-case';
 import type { SellerOrderPayoutAnchorQuery } from '../application/use-cases/seller-order-payout-anchor.use-case';
+import type { SellerOrderReleaseQuery } from '../application/use-cases/seller-order-release.use-case';
+import type { SellerOrdersLostToDisputes } from '../application/use-cases/seller-orders-lost-to-disputes.use-case';
 import type { SellerLostDisputes } from '../application/use-cases/seller-lost-disputes.use-case';
 import type {
   CommissionPayoutsFacade,
@@ -30,7 +32,17 @@ export class CommissionPayoutsFacadeImplementation implements CommissionPayoutsF
     private readonly recordCashback: RecordSellerCashback,
     private readonly payoutAnchor: SellerOrderPayoutAnchorQuery,
     private readonly recordCashbackReturn: RecordSellerCashbackReturn,
+    private readonly release: SellerOrderReleaseQuery,
+    private readonly lostToDisputes: SellerOrdersLostToDisputes,
   ) {}
+
+  sellerOrderRelease(context: CallContext, sellerOrderId: Id<'SellerOrder'>) {
+    return this.release.execute(context, sellerOrderId);
+  }
+
+  sellerOrdersLostToDisputes(context: CallContext, since: Temporal.Instant) {
+    return this.lostToDisputes.execute(context, { since });
+  }
 
   recordSellerCashbackReturn(context: CallContext, returned: SellerCashbackReturn) {
     return this.recordCashbackReturn.execute(context, returned);

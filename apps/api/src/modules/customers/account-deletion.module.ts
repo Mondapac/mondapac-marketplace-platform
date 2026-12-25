@@ -2,6 +2,7 @@ import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { CATALOG_PRIVACY_FACADE, CatalogModule, type CatalogPrivacyFacade } from '../catalog';
 import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../engagement';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
+import { LOYALTY_PRIVACY_FACADE, LoyaltyModule, type LoyaltyPrivacyFacade } from '../loyalty';
 import {
   MEMBERSHIPS_PRIVACY_FACADE,
   MembershipsModule,
@@ -29,7 +30,7 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
  * its own because `ordering` imports `customers`: `CustomersModule` provides the use cases, the
  * routes and the job with peers that refuse (fail closed) until this module binds the real
  * `ordering`, `wallet`, `identity`, `engagement`, `reviews` and the privacy facades of catalog,
- * memberships and promotions at start, and this module (which imports them all) is registered beside them in
+ * memberships, promotions and loyalty at start, and this module (which imports them all) is registered beside them in
  * `modules/index.ts`. It is not exported from the customers entry point, so no file cycle forms.
  */
 @Module({
@@ -43,6 +44,7 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
     CatalogModule,
     MembershipsModule,
     PromotionsModule,
+    LoyaltyModule,
   ],
   providers: [
     // A requested deletion cancels a pending sign-in email change in identity (Hassan R6, L2).
@@ -65,6 +67,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
     @Inject(CATALOG_PRIVACY_FACADE) private readonly catalog: CatalogPrivacyFacade,
     @Inject(MEMBERSHIPS_PRIVACY_FACADE) private readonly memberships: MembershipsPrivacyFacade,
     @Inject(PROMOTIONS_PRIVACY_FACADE) private readonly promotions: PromotionsPrivacyFacade,
+    @Inject(LOYALTY_PRIVACY_FACADE) private readonly loyalty: LoyaltyPrivacyFacade,
   ) {}
 
   onModuleInit(): void {
@@ -79,6 +82,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
       catalog: this.catalog,
       memberships: this.memberships,
       promotions: this.promotions,
+      loyalty: this.loyalty,
     });
   }
 }

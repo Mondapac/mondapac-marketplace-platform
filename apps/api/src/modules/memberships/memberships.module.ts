@@ -75,6 +75,7 @@ import { ListProgramChoices } from './application/use-cases/list-program-choices
 import { MoveSellerPlans } from './application/use-cases/move-seller-plans.use-case';
 import { ReadBuyerLevel } from './application/use-cases/read-buyer-level.use-case';
 import { ReadMemberBenefits } from './application/use-cases/read-member-benefits.use-case';
+import { ReadBuyerPlanAt } from './application/use-cases/read-buyer-plan-at.use-case';
 import { ReadBuyerPlans } from './application/use-cases/read-buyer-plans.use-case';
 import { ReadBuyersOnPlan } from './application/use-cases/read-buyers-on-plan.use-case';
 import { ReadOwnBuyerLevel } from './application/use-cases/read-own-buyer-level.use-case';
@@ -297,6 +298,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReviewMembers,
       ReadOwnBuyerLevel,
       ReadBuyerLevel,
+      ReadBuyerPlanAt,
       ReadOwnMemberBenefits,
       ReadMemberBenefits,
       ViewOwnClub,
@@ -366,6 +368,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ListProgramChoices,
         ReadBuyerPlans,
         ReadBuyersOnPlan,
+        ReadBuyerPlanAt,
       ],
       useFactory: (
         own: ReadOwnEntitlements,
@@ -379,6 +382,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         choices: ListProgramChoices,
         buyerPlans: ReadBuyerPlans,
         buyersOnPlan: ReadBuyersOnPlan,
+        planAt: ReadBuyerPlanAt,
       ) =>
         new MembershipsFacadeImplementation({
           own,
@@ -392,6 +396,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           choices,
           buyerPlans,
           buyersOnPlan,
+          planAt,
         }),
     },
     ...[MemberGrantProbe, PlanManageProbe].map((type) => ({

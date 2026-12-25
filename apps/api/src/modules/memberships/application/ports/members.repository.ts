@@ -86,6 +86,12 @@ export interface MembersRepository {
     programId: Id<'MembershipProgram'>,
     memberIds: readonly MemberId[],
   ): Promise<readonly MemberState[]>;
+  /** The ways in that began at or before `at`, ended ones too, with when they ended. */
+  sourcesBegunBy(
+    market: MarketContext,
+    key: MemberKey,
+    at: Temporal.Instant,
+  ): Promise<readonly (SourceRecord & { readonly endedAt: Temporal.Instant | null })[]>;
   /** Ways in by id, ended ones too. */
   sourcesById(
     market: MarketContext,

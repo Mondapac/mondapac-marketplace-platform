@@ -17,7 +17,7 @@ import {
 import { UNIT_SALE_TYPES, type SaleRun } from '../domain/was-price';
 import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
 import type { PackDateKind } from '../domain/pack-date';
-import { CREDIT_TYPES } from '../domain/promotion';
+import { CODE_TYPES, CREDIT_TYPES } from '../domain/promotion';
 import { isOpenAt, WEEKDAYS, type PromotionHours } from '../domain/promotion-hours';
 import type {
   CreatableType,
@@ -501,6 +501,24 @@ export class PrismaPromotionRepository implements PromotionRepository {
       include: WITH_CHILDREN,
     });
     return rows.map(toRecord);
+  }
+
+  async codesEndingBetween(
+    market: MarketContext,
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+  ): Promise<readonly Id<'Promotion'>[]> {
+    const rows = await this.prisma.tx(market).promotionsPromotion.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'ACTIVE',
+        type: { in: [...CODE_TYPES] },
+        testMode: false,
+        endsAt: { gte: toDate(from), lt: toDate(to) },
+      },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id as Id<'Promotion'>);
   }
 
   async list(market: MarketContext, filter: PromotionFilter): Promise<readonly PromotionRecord[]> {

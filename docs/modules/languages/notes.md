@@ -237,8 +237,9 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   the English changes the page reads `english-changed`, and when a text of the page is edited
   (even approved again) it reads `translation-changed`; either needs a new sign-off. A
   sign-off is refused while the page has no English (`languages.legal-english-missing`) or a text
-  of it is not Reviewed (`languages.legal-translation-incomplete`). The English legal pages do not
-  exist yet, so no language can pass the gate until they are written (design D4).
+  of it is not Reviewed (`languages.legal-translation-incomplete`). Each
+  page has a system page in storefront that writes its keys when it is published (`cookies` since
+  translation plan PR 0.5b); no language passes the gate before the three are published (design D4).
 - The gate is asked at publish time only: a Live language stays Live when a later change (new
   English, an edited legal text, a fixed-list entry added) would fail the gate; the language page
   shows the open checks again and the next publish needs them done. Fixed lists count an entry as
@@ -351,6 +352,36 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   event of `languages.outbox` is delivered. Check also that no plan and no slider holds more than ten
   languages: the old code refuses them.
 
+## The buyer site in twelve languages (translation plan 3.1)
+
+- **Fonts** (`apps/web/src/i18n/fonts.ts`, end of `globals.css`): a script font stands first on its page
+  and is held to its own letters by `unicode-range`; Latin letters, digits and prices stay in the brand
+  fonts. It must not stand second: `next/font` puts an Arial stand-in behind each brand font, and Arial
+  has Arabic, Cyrillic and Greek letters, so on a computer with Arial the script font was never used
+  (Persian and Arabic had this fault too). Hindi, Russian and Greek use the panels' files; Chinese,
+  Japanese and Korean the device's own fonts, named per language. None is preloaded.
+- **Numbers and money** (`src/format/number.ts`, `money.ts`): 1,234,567.50 in every language, by
+  `@mondapac/ui/format`; `next.config.ts` brings the same rules to numbers inside translated texts. The
+  site keeps "A$". Do not use `Intl.NumberFormat` or `useFormatter()` for something a buyer reads.
+  Amounts in the emails and in the popup's own English terms use `numberLocale` of the shared kernel.
+  Dates in the identity emails and in the popup terms are always Gregorian with Latin digits.
+- **Line breaks** (end of `globals.css`): Chinese and Japanese break by their strict rules, Korean only
+  between words, and German, Greek and Russian words of ten letters or more are divided by the
+  browser's own rules. A German noun keeps its capital inside a sentence (`lowerInSentence`).
+  A letter-spacing reset for joined scripts leaves drawings (SVG) alone, and Hindi gets taller lines where a
+  card cuts its text.
+- `<html lang>` comes from the registry (`zh-Hans`); the API is still asked with the bare code.
+- **Card fields**: Stripe gets the page's language where it has it, English for Persian and Hindi, and
+  no longer follows the browser's language on an English page.
+- `catalogue-source.ts` keeps two versions of every registry language for each Market in memory.
+
+## A guest's language (translation plan 3.2)
+
+A guest can choose a language only in the store header's picker, which an admin switches on in Settings >
+Storefront > Appearance and fills from the published languages. Turning a language off here needs no step
+there: the picker and the guest's cookie follow the published list. See
+`docs/modules/storefront/appearance.md`, "Store header".
+
 ## Ready for 37,000 texts (translation plan 0.3)
 
 - **The list reads one statement.** `languages.translation-groups` (raw read port, ADR-0030) joins the
@@ -370,13 +401,13 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   it), the CHECK of `translation_keys.kind`, `TRANSLATION_KINDS` and `translations.list.filter.kind` in
   the admin, and the shape of `kind` in the admin relay (`apps/admin/src/server/bff.ts`, three routes).
   Decide also: `CATALOGUE_KINDS` lists the kinds the public catalogue and the preview serve, so a new
-  one stays private until it is added there; `coverage` counts every kind, but the publish gate
-  (`evaluateGate`) counts only `site` and `email`, so a new kind needs its own check there or a language
-  can be published without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
+  one stays private until it is added there; `SITE_KINDS` lists those that count as the site (publish
+  gate, coverage, translator file), and the publish gate (`evaluateGate`) checks only `site` and
+  `email` texts, so a new kind of the site needs its own check there or a language can be published
+  without it; a kind that comes with the release also goes in `TRANSLATION_KINDS` of
   `packages/translation-kit/src/manifest.ts`, and one that does not must be left out of `planKeySync`,
   as `page` is, or the next release turns it obsolete, and needs a sync of its own (`planPageSync` handles
-  only `page`);
-  and the relay's shape of `area` takes no capital letter, which some panel areas have.
+  only `page`).
 - **A save holds its key** (`holdKey`): it locks the key's row and checks that the English is still the one
   the text was judged against. A sync waits for it, and a save that comes after a sync answers
   `translations.conflict`, so no text stays Reviewed for English that is gone.
@@ -403,3 +434,46 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
 - **Rollback**: old code runs on the new columns; run `down.sql` only after every node is old. If a release
   is withdrawn while its sync is half done, the texts it already moved stay Changed (buyers read
   English) and the release before cannot move them back: go forward with a newer release.
+
+## Panel texts in the key list (translation plan 0.2, ADR-0068 decisions 3 and 6)
+- **Two more kinds, `admin` and `seller`:** every text of `apps/admin/messages/en.json` and
+  `apps/seller/messages/en.json` is a key of the release manifest, about 34,100 beside the site's 3,000.
+  No panel reads them yet: that is 1.2 to 1.4. The panels stay English and look as before.
+- **Key prefix `admin-panel.` and `seller-panel.`** (`PANEL_KEY_PREFIX`). The panels and the site share
+  names, and a key is one key in the store. The plan said `admin.` and `seller.`, but the site has 74 keys
+  of its own that start with `seller.`, so a key could not say where it belongs. `buildManifest` refuses
+  a site or mail key under a panel prefix, and the CHECK `translation_keys_panel_prefix_check` ties the
+  prefix to the kind in the database. `areaOf` answers the segment after the prefix.
+- **Lists.** Panel messages hold lists; the site's may not. `flattenPanelMessages` names an item by its
+  place (`help.steps.0`); `panelMessages(panel, english, texts)` is the way back, for 1.2 to 1.4. It
+  walks the English tree, so a text without a translation stays English and an object with number names
+  stays an object. The outermost list is one unit: when one text in it has no translation, or the
+  translations hold an item the English does not have, the whole list stays English. Pass only texts
+  that may be shown.
+- **Private.** Panel texts are left out by kind of the public catalogue and the staff preview
+  (`CATALOGUE_KINDS`), and of the publish gate, the legal sign-off, the coverage and the translator file
+  (`SITE_KINDS`; `keys`, `ofLanguage` and `coverage` take the kinds, so a new caller has to choose). The
+  Translations page shows every kind. Its "Site 87% done" is the site alone; the texts left count all
+  kinds. The file of a panel comes with 0.6: until then an import refuses a panel key as `unknown-key`.
+- **Which panel texts need a second person** is a list, not the claim-word rule:
+  `domain/panel-sensitive.ts`, with key prefixes for seller declarations, certificate decisions and
+  money, and one rule for every text about deleting or removing, so new dialogs are covered by
+  themselves; the few places whose key does not say that they delete are listed too. The spec also reads
+  the English for questions about deleting and payouts. About one text in thirteen. The owner of the project decides what is on it: adding is free, taking away
+  needs the owner's word. A renamed section fails `panel-sensitive.spec.ts` until its prefix follows.
+- **A new claim word in a panel is a warning**, not a refusal (`hasNewClaim`, `newClaim` in the list and
+  in the answer of a save): the status column says so and the bulk Approve leaves the row out. If the
+  claim check cannot run, the save is refused as before. The site, mails and pages keep the refusal.
+  The list has no filter for such rows yet, and one that needs no second person is Done at once
+  (FE-20261225-translations-new-claim-filter).
+- A saved panel text also moves the language's catalogue version, so the site reads an unchanged
+  catalogue once more. 1.2 makes the version one per surface.
+- **Deploy**: migration `20261225178120`, then API and worker, then the sync job at the worker's start adds the
+  keys (about 15 s per Market). Translate no panel text before the last old node is gone: a node of before 0.3
+  leaves only pages out of the public catalogue.
+- **Rollback**: go back by running the older image; the rows stay as they are. Until the newer release is
+  back, translate no panel text: the older code has no list of sensitive panel texts, so it would store one as
+  checked after one person's save, and it stays so. It also counts panel texts in the "% done" and puts them in
+  the translator file. A revert commit is not the same: it is a newer release without panel keys, so its sync
+  marks them obsolete, and their translations have to be checked again when they return. `down.sql` fails while
+  a panel key exists, because no key is ever deleted.

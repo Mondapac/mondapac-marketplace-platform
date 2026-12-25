@@ -7,6 +7,7 @@ import type {
   EngagementPeer,
   IdentityPeer,
   OrderingPeer,
+  LoyaltyPeer,
   PromotionsPeer,
   ReviewsPeer,
   CatalogPeer,
@@ -52,6 +53,7 @@ export interface AccountDeletionDependencies {
   readonly catalog: CatalogPeer;
   readonly memberships: MembershipsPeer;
   readonly promotions: PromotionsPeer;
+  readonly loyalty: LoyaltyPeer;
   /**
    * Spends the admin step-up proof of an admin request or cancel once, inside the unit that saves it
    * (package 5c; identity implements it, the same consumer the setting change uses).

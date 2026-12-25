@@ -236,13 +236,14 @@ handled without reading anything.
 
 ### The check of a friend referral (marketing 3.2, R16)
 
-- The module that owns the data compares it, and only `same`, `different` or `unknown` comes out.
+- The module that owns the data compares it, and only `same`, `different` or `unknown` comes out
+  (or `unread`: the comparison did not happen).
   `ordering.compareOrderContact`: the address and phone of the referred customer's qualifying order against
   the referrer's newest 20 paid orders (opened in memory). The match is generous: spelling, a missing or added
   unit and a country code do not hide a match, since it only leads to a person.
   `payments.compareOrderCard`: Stripe's card fingerprint of the same order against the referrer's newest 10
   payments, read from Stripe at that moment (6 s for the whole check) and never stored. "Different" needs every
-  one of them to be readable; one that is not makes the answer "unknown". Older orders are not looked at: a
+  one of them to be readable; one that Stripe does not answer makes the answer `unread`. Older orders are not looked at: a
   referrer could push a card out of view with ten paid orders, which costs more than the reward (accepted). Nothing is answered about whom or what matched.
 - One card for both is `REJECTED`, `SAME_PAYMENT`. A shared address or phone may be a family, so it is `HELD`;
   so is anything unknown: a referrer who never ordered, a pickup or purged address, an erased account, Stripe out
@@ -260,8 +261,16 @@ handled without reading anything.
   promised no first-order discount and gets none in a quote or a redemption (`CustomerAccounts.isNewPerson` on
   identity's `ownAccountReturned`). It is asked only when the Market gives a first-order discount. Not knowing is
   no reward. The buyer sees the words of any other refusal, never that there was an earlier account.
-- **Before a program goes live:** FE-20261225-referral-compare-referred-accounts is decided (several new
-  accounts that share a card or address with each other, not with the referrer, are not noticed).
+- **The friends of one referrer** are compared with each other too, because one person with several new accounts
+  shares nothing with the referrer: the order against the paid orders of 10 of the referrer's other friends who came to
+  an order, the paid ones first, then the held and waiting ones, then the rest, by the same two facade calls (3 at a time, no more after 8 s;
+  `referral-comparison.ts`). Something shared holds the referral (`FRIENDS_SAME_ADDRESS`, `FRIENDS_SAME_PHONE`,
+  `FRIENDS_SAME_CARD`), and so does a friend who was left out or a comparison that did not happen
+  (`FRIENDS_NOT_COMPARED`): doubts a person may overrule, because it can be a family. Too little to tell between
+  friends is no doubt. A friend paid earlier stays paid. Migration
+  `20261225178130_promotions_referral_friends_compared`. Not noticed: a chain, where each friend invites the next, and a
+  friend refused before an order was kept (FE-20261225-referral-chains-of-accounts); and two friends of a replayed
+  delivery, more than a return period late, that are decided at the same moment.
 - How a held referral is decided: "The buyer referral reward and its review" below.
 - Migration `20261225173000_promotions_referral_hold`; its `down` puts held referrals back to PENDING.
 
@@ -1116,8 +1125,7 @@ promotion that carries the program links here and has no Pause or Change budget.
 older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
 PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
 
-**Before a real program goes live**: FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
-(`testMode` of `GET promotions/referral/me`) to buyers.
+**For PR 3.4**: do not offer a program in test mode (`testMode` of `GET promotions/referral/me`) to buyers.
 
 ## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)
 
@@ -1258,6 +1266,23 @@ store credit, coupons and added codes with the code box, and one next step. No m
   discount.
 - **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
   cannot show the coupons.
+
+## What the automatic emails ask (marketing plan PR 5.4, 2026-12-25)
+
+`PromotionsMessagesFacade`, rule `system`, never over HTTP. Its answers follow the Rewards page, so an
+email never promises what the page or the checkout would not give:
+
+- `endingCouponOwners`: a page of the customers who may have a coupon or an added code that ends in a
+  window (a coupon's own end through `promotion_coupon_grants_open_ends_at_idx`, or its promotion's).
+- `endingCoupons`: how many of one customer's are ready and end in the window, and the first end.
+  Never which ones.
+- `firstOrderOffer`: the first-order discount by `firstOrderFor`. The job has no session of the
+  customer, so whether their earlier account was erased (R22) comes from identity's
+  `customerAccountReturned`; anything that cannot be read is no offer.
+
+The other two reads of the same emails: legal's `newMarketingEmailAgreements` (who agreed to
+marketing email for the first time in a window) and customers' `customersLastOrderedIn` (whose last
+order was in a window, without the customers who asked for their account to be deleted).
 
 ## Savings and activity (marketing plan PR 3.9, 2026-12-25)
 

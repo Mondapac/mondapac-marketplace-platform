@@ -13,8 +13,8 @@ const KINDS = ['sale', 'refund-sale', 'dispute-debit', 'dispute-reinstate'] as c
 
 /**
  * {@link ReleasedSalesReader} on the anchors, holds, dispute decisions and ledger rows of the
- * module. A refund the platform paid for has no ledger row, so it is not taken off. The rules are
- * those of `SellerOrderPayoutAnchorQuery`: held or not yet eligible waits, a
+ * module. A refund the platform paid for has no ledger row; its goods are taken off from
+ * `platform_borne_refunds`. The rules are those of `SellerOrderPayoutAnchorQuery`: held or not yet eligible waits, a
  * chargeback that was lost or decided takes the seller order out.
  */
 export class PrismaReleasedSalesReader implements ReleasedSalesReader {
@@ -89,15 +89,31 @@ export class PrismaReleasedSalesReader implements ReleasedSalesReader {
       },
       _sum: { amount: true },
     });
+    const borne = await this.prisma.tx(market).commissionPayoutsPlatformBorneRefund.groupBy({
+      by: ['sellerOrderId'],
+      where: {
+        marketId: market.marketId,
+        sellerId: query.sellerId,
+        sellerOrderId: { in: [...sellerOrderIds] },
+        currency: query.currency,
+      },
+      _sum: { goodsAmount: true },
+    });
+    const refundedByPlatform = new Map(
+      borne.map((sum) => [sum.sellerOrderId, sum._sum.goodsAmount ?? 0n]),
+    );
     const orders = new Map<string, Partial<Record<string, bigint>>>();
     for (const sum of sums) {
       const kinds = orders.get(sum.sellerOrderId) ?? {};
       orders.set(sum.sellerOrderId, { ...kinds, [sum.kind]: sum._sum.amount ?? 0n });
     }
     let sold = 0n;
-    for (const order of orders.values()) {
+    for (const [sellerOrderId, order] of orders) {
       if ((order['dispute-debit'] ?? 0n) > (order['dispute-reinstate'] ?? 0n)) continue;
-      const net = (order.sale ?? 0n) - (order['refund-sale'] ?? 0n);
+      const net =
+        (order.sale ?? 0n) -
+        (order['refund-sale'] ?? 0n) -
+        (refundedByPlatform.get(sellerOrderId) ?? 0n);
       if (net > 0n) sold += net;
     }
     return sold;

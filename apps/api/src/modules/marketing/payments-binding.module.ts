@@ -27,6 +27,10 @@ export class MarketingPaymentsModule implements OnModuleInit {
         const read = await this.payments.samePayoutAccount(context, first, second);
         return read.ok ? read.value : 'unavailable';
       },
+      change: async (context, sellerId, since) => {
+        const read = await this.payments.payoutAccountChange(context, sellerId, since);
+        return read.ok ? read.value : 'unavailable';
+      },
     });
   }
 }

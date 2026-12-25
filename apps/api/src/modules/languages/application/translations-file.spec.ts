@@ -57,8 +57,11 @@ class RecordingAudit implements AuditWriter {
   }
 }
 
+// The translator's file is the site's: no row of a panel goes out in it or comes in with it.
+const PANELS = { admin: { nav: { home: 'Home' } }, seller: { nav: { home: 'Home' } } };
+
 const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
-  buildManifest({ site, identityMail: {}, notifications: new Map(), release });
+  buildManifest({ site, identityMail: {}, notifications: new Map(), panels: PANELS, release });
 
 const SITE = {
   header: {
@@ -438,13 +441,24 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           '',
         ]);
         sheet.addRow(['101', 'site', 'nav.back', '- Back', '', 'بازگشت', '', '']);
+        sheet.addRow([
+          '102',
+          'admin',
+          'admin-panel.nav.home',
+          'Home',
+          '',
+          'خانه',
+          fingerprintOf('Home'),
+          '',
+        ]);
       });
       const report = ok(await importFile({ language: 'fa', data: asBase64(file) }));
-      expect(report).toMatchObject({ reviewed: 1, refused: 3 });
+      expect(report).toMatchObject({ reviewed: 1, refused: 4 });
       expect(report.refusedRows.map((row) => row.code)).toEqual([
         'unknown-key',
         'duplicate-key',
         'incomplete-row',
+        'unknown-key',
       ]);
       expect((await store.find(market, 'fa', 'header.search'))?.text).toBe('جستجو');
     });

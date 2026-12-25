@@ -4,7 +4,6 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import {
   cashbackAmount,
-  checkReferral,
   creditKey,
   keptPart,
   creditModeFor,
@@ -28,6 +27,7 @@ import {
   reserveRewards,
   shortageOf,
 } from './referral-reward';
+import { compareAccounts, type ReferralCheck } from './referral-comparison';
 import { locked } from './shared';
 
 // Wallet credit after a delivery (promotions phase 3): cashback and the refer-a-friend reward.
@@ -582,7 +582,7 @@ export async function qualifyInUnit(
   referral: ReferralRecord,
   from: 'PENDING' | 'WAITING',
   facts: DeliveredSellerOrderFacts,
-  check: ReturnType<typeof checkReferral>,
+  check: ReferralCheck,
   /** The delivery that decides it; none for the job that decides a WAITING one. */
   causedBy?: Id<'event'>,
 ): Promise<Result<Qualification, CreditFlowFailure>> {
@@ -852,15 +852,9 @@ export async function qualifyReferralOnDelivery(
     }
   }
 
-  // The abuse check (R16): one card for both is refused; a shared address or phone may be a family,
+  // The abuse check (R16): one card with the referrer is refused; a shared address may be a family,
   // and what could not be compared is not a guess, so both wait for a person.
-  const check = checkReferral(
-    await deps.referralSignals.compare(context, {
-      referrerAccountId: referral.referrerAccountId,
-      refereeAccountId: referral.refereeAccountId,
-      orderId: order.orderId,
-    }),
-  );
+  const check = await compareAccounts(deps, context, referral, order.orderId);
 
   const decided = await deps.unitOfWork.run(market, () =>
     qualifyInUnit(

@@ -12,6 +12,7 @@ import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-cons
 import { MarketingEmailConsentOf } from './application/use-cases/marketing-email-consent-of.use-case';
 import { MarketingPushConsentOf } from './application/use-cases/marketing-push-consent-of.use-case';
 import { ReadMarketingPushAudience } from './application/use-cases/read-marketing-push-audience.use-case';
+import { ReadNewMarketingEmailAgreements } from './application/use-cases/read-new-marketing-email-agreements.use-case';
 import { ReadMarketingEmailAudience } from './application/use-cases/read-marketing-email-audience.use-case';
 import { SetEmailPreferences } from './application/use-cases/set-email-preferences.use-case';
 import { SetPushConsent } from './application/use-cases/set-push-consent.use-case';
@@ -75,6 +76,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SetEmailPreferences,
       MarketingEmailConsentOf,
       ReadMarketingEmailAudience,
+      ReadNewMarketingEmailAgreements,
       WithdrawMarketingEmailByLink,
       // Marketing plan PR 5.5: notifications on the customer's devices.
       ViewPushConsent,
@@ -91,6 +93,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         MarketingEmailConsentOf,
         ReadMarketingEmailAudience,
         WithdrawMarketingEmailByLink,
+        ReadNewMarketingEmailAgreements,
         ViewPushConsent,
         SetPushConsent,
         MarketingPushConsentOf,
@@ -100,6 +103,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         marketingEmailConsentOf: MarketingEmailConsentOf,
         readMarketingEmailAudience: ReadMarketingEmailAudience,
         withdrawMarketingEmailByLink: WithdrawMarketingEmailByLink,
+        readNewMarketingEmailAgreements: ReadNewMarketingEmailAgreements,
         viewPushConsent: ViewPushConsent,
         setPushConsent: SetPushConsent,
         marketingPushConsentOf: MarketingPushConsentOf,
@@ -109,6 +113,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           marketingEmailConsentOf,
           readMarketingEmailAudience,
           withdrawMarketingEmailByLink,
+          readNewMarketingEmailAgreements,
           viewPushConsent,
           setPushConsent,
           marketingPushConsentOf,

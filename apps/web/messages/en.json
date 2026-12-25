@@ -14,6 +14,8 @@
     "cart": "{count, plural, =0 {Cart, empty} one {Cart, # item, {total}} other {Cart, # items, {total}}}",
     "search": "Search",
     "search-placeholder": "Search products, stores",
+    "language": "Site language: {language}",
+    "language-changing": "Changing the language",
     "log-out": "Log out"
   },
   "mega-menu": {
@@ -1554,6 +1556,8 @@
   "cookies": {
     "title": "Cookie settings",
     "intro": "Choose which cookies Mondapac may use on this device. Necessary cookies are always on because the shop does not work without them. Your choice is kept for one year.",
+    "policy": "Our <policy>Cookie policy</policy> names each cookie and says how long it stays.",
+    "change": "Change your choice in <settings>Cookie settings</settings>.",
     "necessary": "Necessary",
     "always-on": "Always on",
     "necessary-body": "These keep the shop working. They hold no record of what you look at.",
@@ -1566,6 +1570,8 @@
       "palette-body": "Remembers the colours you chose in Personalization.",
       "text-size": "Text size",
       "text-size-body": "Remembers the text size you chose.",
+      "language": "Language",
+      "language-body": "Remembers the language you chose for the site.",
       "delivery": "Delivery location",
       "delivery-body": "Remembers the suburb and postcode you deliver to, not your exact address.",
       "consent": "Your cookie choice",
@@ -2860,6 +2866,7 @@
       "about": "About us",
       "terms": "Terms of use",
       "privacy": "Privacy policy",
+      "cookie-policy": "Cookie policy",
       "sell-guidelines": "Seller guidelines",
       "sell-terms": "Seller terms"
     }

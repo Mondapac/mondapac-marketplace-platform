@@ -1,7 +1,8 @@
 'use client';
 
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { formatMoney } from '../format/money.ts';
+import { formatBps } from '../format/number.ts';
 import { dateLocale } from '../i18n/locale.ts';
 import type { SlideOfferLine } from '../storefront/types.ts';
 
@@ -13,7 +14,6 @@ import type { SlideOfferLine } from '../storefront/types.ts';
  */
 export function SlideOffer({ line }: { readonly line: SlideOfferLine }) {
   const t = useTranslations('slider');
-  const format = useFormatter();
   const locale = useLocale();
   const money = (value: { amount: number; currency: string }) => formatMoney(value, locale);
   const ends =
@@ -45,10 +45,7 @@ export function SlideOffer({ line }: { readonly line: SlideOfferLine }) {
   const reward =
     line.reward.kind === 'percent'
       ? t('offer-percent', {
-          percent: format.number(line.reward.bps / 10_000, {
-            style: 'percent',
-            maximumFractionDigits: 2,
-          }),
+          percent: formatBps(line.reward.bps, locale),
         })
       : t('offer-fixed', { amount: money(line.reward.amount) });
   const conditions = [

@@ -18,7 +18,9 @@ import { nonceOf } from '../src/security/nonce.ts';
 import { loadLinkCounting } from '../src/campaign-link/link-counting.ts';
 import { CONSENT_COOKIE, consentOf } from '../src/consent/consent.ts';
 import { fontClassNames } from '../src/i18n/fonts.ts';
-import { directionOf, languageTag } from '../src/i18n/locale.ts';
+import { readPublishedLocales } from '../src/i18n/catalogue-source.ts';
+import { offeredLanguages, pickerRows } from '../src/i18n/language-choice.ts';
+import { directionOf, htmlLang, languageTag } from '../src/i18n/locale.ts';
 import { PreviewBar } from '../src/i18n/preview-bar.tsx';
 import { readPreview } from '../src/i18n/preview-source.ts';
 import { DELIVER_TO_COOKIE, deliverToOf } from '../src/delivery/deliver-to.ts';
@@ -48,6 +50,7 @@ import './globals.css';
 // After globals.css: the store pictures refine the logo tile and the banner it defines.
 import '../src/account/notices.css';
 import '../src/shell/mega-menu.css';
+import '../src/shell/language-picker.css';
 import '../src/account/food-preferences.css';
 import '../src/reviews/reviews.css';
 import '../src/seller/store-images.css';
@@ -96,6 +99,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     site,
     megaMenu,
     campaignsAvailable,
+    published,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -115,6 +119,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     loadSiteSeo(),
     loadMegaMenu(),
     loadLinkCounting(),
+    readPublishedLocales(),
   ]);
   const ga4Id = analyticsIdOf(site, incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);
@@ -126,6 +131,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     : null;
   const consent = consentOf(jar.get(CONSENT_COOKIE)?.value);
   const lang = languageTag(locale);
+  // A staff preview fixes the language of its pages, so it has no picker.
+  const languages =
+    preview === null ? pickerRows(offeredLanguages(look.headerLanguages, published), lang) : [];
   // The palette: the buyer's kept choice while the admin still offers it, else the admin's default.
   const kept = jar.get(PALETTE_COOKIE)?.value;
   const palette = effectivePalette(look, isPaletteCode(kept) ? kept : null);
@@ -136,7 +144,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const textSize = textSizeOf(jar.get(TEXT_SIZE_COOKIE)?.value);
   return (
     <html
-      lang={lang}
+      lang={htmlLang(lang)}
       dir={directionOf(lang)}
       className={fontClassNames(lang, look.fonts)}
       data-palette={paletteAttribute(palette)}
@@ -169,6 +177,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               live={storefrontIsLive()}
               assistant={assistant}
               megaMenu={megaMenu}
+              languages={languages}
             >
               {children}
             </StoreShell>

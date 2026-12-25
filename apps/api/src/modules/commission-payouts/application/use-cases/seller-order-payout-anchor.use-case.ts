@@ -3,6 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CommissionPayoutsFailure, SellerOrderPayoutAnchor } from '../../contracts';
 import type { CommissionPayoutsDependencies } from '../commission-payouts-dependencies';
+import { releaseOf } from '../release-facts';
 
 /**
  * `commission-payouts.seller-order-payout-anchor`: when a delivered seller order's money is released
@@ -39,34 +40,18 @@ export class SellerOrderPayoutAnchorQuery extends UseCase<
     return this.deps.unitOfWork.run<SellerOrderPayoutAnchor, CommissionPayoutsFailure>(
       context.market,
       async () => {
-        const seller = await this.deps.ledger.sellerOfSellerOrder(
-          context.market,
-          sellerOrderId.value,
-        );
-        const anchor = await this.deps.anchors.find(context.market, sellerOrderId.value);
-        if (seller === null || anchor === null || anchor.sellerId !== seller) {
+        const release = await releaseOf(this.deps, context.market, sellerOrderId.value);
+        if (release === null || release.anchor === null) {
           return err({ code: 'commission-payouts.not-anchored' } as const);
         }
-        const rows = await this.deps.ledger.listSellerOrder(context.market, sellerOrderId.value);
-        const sum = (kind: string) =>
-          rows.reduce((total, row) => (row.kind === kind ? total + row.amount.amount : total), 0n);
-        const onHold = await this.deps.holds.hasActiveCovering(
-          context.market,
-          seller,
-          sellerOrderId.value,
-        );
-        // A lost chargeback the platform chose to bear writes no ledger row, but has a decision on
-        // the seller order all the same (Hassan L-6).
-        const decided = (await this.deps.disputes.decisionsForSeller(context.market, seller)).some(
-          (decision) => decision.sellerOrderId === sellerOrderId.value,
-        );
+        const { anchor, onHold, disputeLost } = release;
         return ok({
           orderId: anchor.orderId,
           sellerOrderId: anchor.sellerOrderId,
           sellerId: anchor.sellerId,
           eligibleAt: anchor.eligibleAt,
           onHold,
-          disputeLost: sum('dispute-debit') > sum('dispute-reinstate') || decided,
+          disputeLost,
         });
       },
       { readOnly: true },

@@ -2367,7 +2367,8 @@ const marketSchema = z
      * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
      * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
-     * be created and applied in test mode only. `giftWithPurchase` (absent means off): gifts with
+     * be created and applied in test mode only. The same answer opens the points of a purchase
+     * (`loyalty`), so it must cover them before this is set. `giftWithPurchase` (absent means off): gifts with
      * purchase may be made and are given; off also stops the ones that exist. `shopCustomerGroups`
      * and `nearExpirySale` (absent means off) are the same switch for a seller's discounts for its new
      * and returning customers, and for its flash sales with a use-by or best-before date; before
@@ -2518,6 +2519,12 @@ const marketSchema = z
         'giftCoupons needs apologyCoupons, whose monthlyPerStaffMinor must be at least perCustomerMonthlyMinor',
       )
       .optional(),
+    /**
+     * The points program (marketing plan section 10), owned by `loyalty`. `enabled` (PR 6.1): a paid
+     * order earns points; off (false or absent) it earns none, also not later. It needs
+     * `promotions.gstRulingConfirmed` as well. The program's name is never here: an admin sets it.
+     */
+    loyalty: z.strictObject({ enabled: z.boolean() }).optional(),
     /**
      * Marketing campaigns (marketing plan PR 4.1), owned by `marketing`; without this section
      * campaigns are unavailable (fail closed). `budgetStepUpMinor`: planning a campaign with a
@@ -2685,6 +2692,24 @@ const marketSchema = z
           .strictObject({
             mode: z.enum(['off', 'test', 'live']),
             reviewsPage: pageUrl,
+            testAccountIds: z.array(z.uuid()).max(50).optional(),
+          })
+          .optional(),
+        /**
+         * The automatic emails (marketing plan PR 5.4): a welcome, a coupon that ends soon and a
+         * customer who has been away; marketing mails to customers who agreed to offers. `mode`:
+         * `off` sends nothing; `test` only to the accounts in `testAccountIds` (staff test
+         * accounts); `live` to every customer with consent. Each message is also off until an admin
+         * switches it on. `shopPage` and `rewardsPage`: the storefront pages the mails link to (no
+         * personal data in the URL). `holdOutBps`: the share of customers who get none, to compare
+         * with later. Without this section the Market sends none.
+         */
+        automaticMails: z
+          .strictObject({
+            mode: z.enum(['off', 'test', 'live']),
+            shopPage: pageUrl,
+            rewardsPage: pageUrl,
+            holdOutBps: z.number().int().min(0).max(5000),
             testAccountIds: z.array(z.uuid()).max(50).optional(),
           })
           .optional(),

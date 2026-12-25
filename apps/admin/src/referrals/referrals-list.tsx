@@ -76,6 +76,7 @@ export function ReferralsList({
   readonly refreshKey: number;
 }) {
   const t = useTranslations('buyer-referral');
+  // messages: by caller
   const tl = useTranslations((queue ? QUEUE : LIST).ns);
   const locale = useLocale();
   const router = useRouter();

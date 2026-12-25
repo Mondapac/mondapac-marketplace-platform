@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import type { RecordingCpOutbox } from '../../../../test/support/commission-payouts-dispute-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { expectSystemOnly } from '../../../../test/support/system-only-denial';
 import { RecordingReview } from '../../../../test/support/system-request-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -39,7 +40,7 @@ import { ConfigCommissionPolicy } from '../infrastructure/config-commission-poli
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { COMMISSION_RATE_SUBJECT_KIND } from './money-review';
 import { CommissionRateReverter, PayoutTermsReverter } from './money-reverters';
-import type { LedgerPage, LedgerRepository } from './ports/ledger.repository';
+import type { LedgerPage, LedgerRepository, PlatformBorneRefund } from './ports/ledger.repository';
 import type { SellerRateRecord, SellerRateRepository } from './ports/seller-rate.repository';
 import { ClearCommissionRate } from './use-cases/clear-commission-rate.use-case';
 import { CommissionRates } from './use-cases/commission-rates.use-case';
@@ -47,6 +48,7 @@ import { OwnCommissionOn } from './use-cases/own-commission-on.use-case';
 import { RecordRefund } from './use-cases/record-refund.use-case';
 import { RecordSellerCashbackReturn } from './use-cases/record-seller-cashback-return.use-case';
 import { RecordSellerCashback } from './use-cases/record-seller-cashback.use-case';
+import { SellerOrderReleaseQuery } from './use-cases/seller-order-release.use-case';
 import { SellerOrderPayoutAnchorQuery } from './use-cases/seller-order-payout-anchor.use-case';
 import { RecordSellerOrderPaid } from './use-cases/record-seller-order-paid.use-case';
 import { SetCommissionRate } from './use-cases/set-commission-rate.use-case';
@@ -115,6 +117,13 @@ class MemoryRates implements SellerRateRepository {
  */
 class MemoryLedger implements LedgerRepository {
   readonly rows: LedgerEntry[] = [];
+  readonly platformBorne: PlatformBorneRefund[] = [];
+  recordPlatformBorne(_m: MarketContext, refund: PlatformBorneRefund) {
+    if (!this.platformBorne.some((one) => one.refundId === refund.refundId)) {
+      this.platformBorne.push(refund);
+    }
+    return Promise.resolve();
+  }
   listSellerOrder(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     return Promise.resolve(this.rows.filter((row) => row.sellerOrderId === sellerOrderId));
   }
@@ -1650,6 +1659,33 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       expect((await read())?.lost).toBe(false);
     });
 
+    it('tells the points program the same, and a normal answer before the delivery (marketing PR 6.1)', async () => {
+      const releaseOf = (context: CallContext = system) =>
+        new SellerOrderReleaseQuery(gate, deps).execute(context, SELLER_ORDER);
+      const waiting = { eligibleAt: null, onHold: false, disputeLost: false };
+      expect(await releaseOf()).toEqual(ok(waiting));
+      await record();
+      expect(await releaseOf()).toEqual(ok(waiting));
+      // A lost chargeback is told although nothing was delivered.
+      const sale = ledger.rows.find((r) => r.kind === 'sale')!;
+      await deps.ledger.append(market, [
+        {
+          ...sale,
+          id: id<'LedgerEntry'>(0x951),
+          kind: 'dispute-debit',
+          orderLineId: null,
+          sourceId: id<'Dispute'>(0x960),
+        },
+      ]);
+      expect(await releaseOf()).toEqual(ok({ ...waiting, disputeLost: true }));
+      await deps.anchors.insertIfAbsent(market, anchor());
+      expect(await releaseOf()).toMatchObject({
+        ok: true,
+        value: { eligibleAt: T0.add({ hours: 24 * 14 }), disputeLost: true },
+      });
+      await expectSystemOnly(code, releaseOf);
+    });
+
     it('is not anchored without the ledger rows, without an anchor, or with another seller', async () => {
       const notAnchored = err({ code: 'commission-payouts.not-anchored' });
       await deps.anchors.insertIfAbsent(market, anchor());
@@ -1721,6 +1757,41 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         { ...ids, cause: 'paid', sourceId: null },
         { ...ids, cause: 'refund', sourceId: REFUND_1 },
       ]);
+    });
+
+    it('keeps what a refund the platform pays for took back, and posts nothing', async () => {
+      const rows = ledger.rows.length;
+      const line = { orderLineId: LINE_1, lineQuantity: 3, unitsBefore: 1, units: 2 };
+      const unknown = { ...line, orderLineId: id<'OrderLine'>(0x9ff) };
+      const facts = refunded({ lossBearer: 'platform', lines: [line, unknown] });
+      expect(await recordRefund(facts)).toEqual(ok('nothing-to-post'));
+      expect(await recordRefund(facts)).toEqual(ok('nothing-to-post'));
+      const fee = {
+        refundedBefore: 0n,
+        refundedAfter: 10n,
+        charge: 550n,
+        platformDelivered: true,
+      };
+      const feeOnly = { lossBearer: 'platform', lines: [], shipping: fee } as const;
+      expect(await recordRefund(refunded({ ...feeOnly, refundId: REFUND_2 }))).toEqual(
+        ok('nothing-to-post'),
+      );
+      expect(ledger.rows).toHaveLength(rows);
+      // What the first unit was worth stays sold.
+      expect(ledger.platformBorne).toEqual([
+        {
+          refundId: REFUND_1,
+          sellerId: SELLER_A,
+          orderId: ORDER,
+          sellerOrderId: SELLER_ORDER,
+          goods: money(1100n - reversedAmount(1100n, 1n, 3n), currency),
+          settledAt: T1,
+          recordedAt: expect.anything() as unknown,
+        },
+      ]);
+      expect(
+        await recordRefund(refunded({ ...facts, refundId: REFUND_3, sellerId: SELLER_B })),
+      ).toEqual(err({ code: 'commission-payouts.ledger-inconsistent' }));
     });
 
     it('reverses the stored sale and commission rows of a refunded line, with the original rate', async () => {

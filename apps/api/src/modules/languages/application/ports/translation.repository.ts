@@ -125,7 +125,8 @@ export interface TranslationRepository {
   /** Takes the Market's key-sync lock until the unit ends (a second sync waits and then sees the first). */
   lockKeySync(market: MarketContext): Promise<void>;
   recordedRelease(market: MarketContext): Promise<RecordedRelease | null>;
-  keys(market: MarketContext): Promise<readonly TranslationKeyRecord[]>;
+  /** The keys of these kinds, of every state, in key order. */
+  keys(market: MarketContext, kinds: readonly KeyKind[]): Promise<readonly TranslationKeyRecord[]>;
   /**
    * The keys after `after` (null: from the first) in key order, at most `limit`: a sync reads the
    * whole catalogue in such pages.
@@ -210,13 +211,23 @@ export interface TranslationRepository {
   }>;
   /** The areas of the active keys and of the keys the language has a translation of, in order. */
   areas(market: MarketContext, language: string): Promise<readonly string[]>;
-  /** The active keys, and per language the translations of them that are not Obsolete, by status. */
-  coverage(market: MarketContext): Promise<{
+  /**
+   * The active keys of these kinds, and per language the translations of them that are not
+   * Obsolete, by status.
+   */
+  coverage(
+    market: MarketContext,
+    kinds: readonly KeyKind[],
+  ): Promise<{
     readonly activeKeys: number;
     readonly byLanguage: ReadonlyMap<string, ReadonlyMap<TranslationStatus, number>>;
   }>;
-  /** Every translation of a language, whatever its status. */
-  ofLanguage(market: MarketContext, language: string): Promise<readonly TranslationRecord[]>;
+  /** Every translation of a language for the keys of these kinds, whatever its status. */
+  ofLanguage(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<readonly TranslationRecord[]>;
   /**
    * Holds an active key whose English is still `fingerprint` until the unit ends, so that no sync
    * moves its English between this check and the save; false when it moved already.
@@ -254,13 +265,14 @@ export interface TranslationRepository {
     keys: readonly string[],
   ): Promise<ReadonlyMap<string, readonly string[]>>;
   /**
-   * The text of every Reviewed translation of a language, by key, page texts left out: what a
-   * buyer site's catalogue holds.
+   * The text of every Reviewed translation of a language, by key, page and panel texts left out:
+   * what a buyer site's catalogue holds.
    */
   reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
   /**
    * The text of every saved translation of a language that is not Obsolete (Draft, Reviewed, Needs
-   * approval, Changed), by key, page texts left out: what a staff preview shows (ADR-0057 decision 10). Never a buyer's.
+   * approval, Changed), by key, page and panel texts left out: what a staff preview shows (ADR-0057 decision 10).
+   * Never a buyer's.
    */
   previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
   /**

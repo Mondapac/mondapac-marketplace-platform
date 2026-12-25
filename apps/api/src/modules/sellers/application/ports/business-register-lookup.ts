@@ -16,6 +16,19 @@ export interface RegisterLookupRequest {
   readonly identifier: NormalisedIdentifier;
 }
 
+/** What the register says the business is: a person trading as themselves, or anything else. */
+export type BusinessEntityKind = 'individual' | 'organisation';
+
+/**
+ * The values of an `active` answer: what the comparison reads, and two facts it does not use. Each
+ * is null when the register did not tell it.
+ */
+export interface RegisterFacts extends RegisterValues {
+  readonly entityKind: BusinessEntityKind | null;
+  /** The local date (`YYYY-MM-DD`) the standing indirect-tax registration began. */
+  readonly indirectTaxRegisteredFrom: string | null;
+}
+
 /**
  * What the register answered, already reduced to the design's closed outcomes (3.4). `values`
  * is what the register said about the business, for the comparison only: it is never stored,
@@ -23,7 +36,7 @@ export interface RegisterLookupRequest {
  * refusal, a malformed, too large or redirected answer) is `unavailable` (AC 32).
  */
 export type RegisterAnswer =
-  | { readonly outcome: 'active'; readonly values: RegisterValues }
+  | { readonly outcome: 'active'; readonly values: RegisterFacts }
   | { readonly outcome: 'not-found' | 'cancelled' | 'unavailable' };
 
 export interface BusinessRegisterLookup {

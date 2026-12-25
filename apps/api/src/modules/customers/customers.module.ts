@@ -218,6 +218,7 @@ import {
   RecordCustomerTimeline,
   type TimelineRecordDependencies,
 } from './application/use-cases/record-customer-timeline.use-case';
+import { ReadCustomersLastOrderedIn } from './application/use-cases/read-customers-last-ordered-in.use-case';
 import { ReadCustomerGroupMembersAmong } from './application/use-cases/read-customer-group-members-among.use-case';
 import { ReadCustomerGroupMembership } from './application/use-cases/read-customer-group-membership.use-case';
 import { ReadOwnCustomerGroupMembership } from './application/use-cases/read-own-customer-group-membership.use-case';
@@ -898,10 +899,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new ReadCustomerGroupMembersAmong(gate, { unitOfWork, groups, clock }),
     },
     {
+      provide: ReadCustomersLastOrderedIn,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMER_READ_MODEL_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ReadModelDependencies['unitOfWork'],
+        readModels: ReadModelDependencies['readModels'],
+      ) => new ReadCustomersLastOrderedIn(gate, { unitOfWork, readModels }),
+    },
+    {
       provide: CUSTOMER_GROUP_AUDIENCE_FACADE,
-      inject: [ReadCustomerGroupMembersAmong],
-      useFactory: (read: ReadCustomerGroupMembersAmong): CustomerGroupAudienceFacade => ({
-        groupMembersAmong: (context, input) => read.execute(context, input),
+      inject: [ReadCustomerGroupMembersAmong, ReadCustomersLastOrderedIn],
+      useFactory: (
+        among: ReadCustomerGroupMembersAmong,
+        lastOrdered: ReadCustomersLastOrderedIn,
+      ): CustomerGroupAudienceFacade => ({
+        groupMembersAmong: (context, input) => among.execute(context, input),
+        customersLastOrderedIn: (context, input) => lastOrdered.execute(context, input),
       }),
     },
     {

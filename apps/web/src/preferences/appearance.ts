@@ -40,18 +40,22 @@ export const FONT_IDS: Readonly<Record<FontRole, readonly string[]>> = {
   ar: ['default', 'vazirmatn', 'plex-arabic', 'cairo', 'noto-naskh'],
 };
 
-/** The font stack of each non-default id: the variable `next/font` sets plus its own name. */
+/**
+ * The font stack of each non-default id: the variable `next/font` sets, plus its own name for a Latin
+ * font. An Arabic font stands first on its page (globals.css) and must draw nothing but its script, so
+ * a copy installed on the device, which may have Latin letters too, is not named.
+ */
 const FONT_STACKS: Readonly<Record<string, string>> = {
   figtree: "var(--font-figtree), 'Figtree'",
   inter: "var(--font-inter), 'Inter'",
   'dm-sans': "var(--font-dm-sans), 'DM Sans'",
-  lora: "var(--font-lora), 'Lora', Georgia, serif",
+  lora: "var(--font-lora), 'Lora', Georgia",
   'source-sans-3': "var(--font-source-sans), 'Source Sans 3'",
-  'noto-sans-arabic': "var(--font-noto-arabic), 'Noto Sans Arabic'",
-  'plex-arabic': "var(--font-plex-arabic), 'IBM Plex Sans Arabic'",
-  vazirmatn: "var(--font-vazirmatn), 'Vazirmatn'",
-  cairo: "var(--font-cairo), 'Cairo'",
-  'noto-naskh': "var(--font-naskh), 'Noto Naskh Arabic'",
+  'noto-sans-arabic': 'var(--font-noto-arabic)',
+  'plex-arabic': 'var(--font-plex-arabic)',
+  vazirmatn: 'var(--font-vazirmatn)',
+  cairo: 'var(--font-cairo)',
+  'noto-naskh': 'var(--font-naskh)',
 };
 
 /** The style-sheet variable each role's font stack is written to (globals.css reads them). */
@@ -72,6 +76,8 @@ export interface Look {
   readonly textScale: number;
   /** The font id per role; `default` is the font the site ships with. */
   readonly fonts: FontPicks;
+  /** The languages of the store header's picker, the default first; empty: no picker. */
+  readonly headerLanguages: readonly string[];
 }
 
 /** The palette tokens a custom palette writes, by role (the same ones globals.css sets for A to D). */
@@ -134,6 +140,7 @@ export const DEFAULT_LOOK: Look = Object.freeze({
   radii: { card: 5, tile: 14, hero: 18 },
   textScale: 1,
   fonts: Object.freeze({ enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' }),
+  headerLanguages: Object.freeze([]),
 });
 
 function coloursOf(value: unknown): PaletteColours | null {
@@ -161,6 +168,17 @@ function fontsOf(value: unknown): FontPicks {
     out[role] = typeof id === 'string' && FONT_IDS[role].includes(id) ? id : 'default';
   }
   return out as unknown as FontPicks;
+}
+
+const LANGUAGE = /^[a-z]{2,3}$/u;
+
+/** The picker's languages: bare codes, each once; an answer without them has no picker. */
+function headerLanguagesOf(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return [];
+  const codes = (value.slice(0, 51) as unknown[]).filter(
+    (code): code is string => typeof code === 'string' && LANGUAGE.test(code),
+  );
+  return [...new Set(codes)];
 }
 
 /** The look from an API answer; anything unusable is today's look (one bad palette is dropped). */
@@ -209,6 +227,7 @@ export function lookOf(body: unknown): Look {
     },
     textScale: typeof scale === 'number' && scale >= 1 && scale <= 1.3 ? scale : 1,
     fonts: fontsOf(body.fonts),
+    headerLanguages: headerLanguagesOf(body.headerLanguages),
   };
 }
 

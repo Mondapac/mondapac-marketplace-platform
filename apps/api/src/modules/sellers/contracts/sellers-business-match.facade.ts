@@ -18,6 +18,17 @@ export interface SellersBusinessMatchFacade {
     first: Id<'Seller'>,
     second: Id<'Seller'>,
   ): Promise<Result<BusinessMatch, BusinessMatchFailure>>;
+
+  /**
+   * Whether the approved files of two shops name the same phone, contact email or address, a sign
+   * that one person owns both (PR 3.6). `unknown`: a file is missing or cannot be opened. Rule
+   * `system`. Never inside a unit.
+   */
+  sameOwner(
+    context: CallContext,
+    first: Id<'Seller'>,
+    second: Id<'Seller'>,
+  ): Promise<Result<BusinessMatch, BusinessMatchFailure>>;
 }
 
 /** Nest token of the {@link SellersBusinessMatchFacade}, exported by `SellersModule`. */

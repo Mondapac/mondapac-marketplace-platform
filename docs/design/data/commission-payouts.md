@@ -286,6 +286,13 @@ off, with `amount + reward_amount + saved_amount` never more than the base. Lock
 holds by seller order id, rewards by id; the ledger and the movements are read after it. For each reward,
 `taken_minor` = the sum of `HOLD` less `RELEASE` and `RETURN`.
 
+### 3.12 Refunds Mondapac paid for (marketing 3.6; migration 20261225178100)
+
+`platform_borne_refunds` holds one row per refund whose loss the platform bears: the goods it took back,
+by the reversal rule of the ledger, in minor units. The ledger has no row of such a refund (the seller
+keeps its full share), so the released sales read the goods from here. Written by `recordRefund`, once per
+refund (key `market_id, refund_id`); insert-only by trigger and grant. No payout, balance or report reads it.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |

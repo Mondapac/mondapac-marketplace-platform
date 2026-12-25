@@ -9,6 +9,9 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 
 export const NOTIFICATIONS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
+  'notifications.automatic-mail-not-found': 404,
   'notifications.conflict': 409,
   'notifications.notice-not-found': 404,
   'notifications.push-device-limit': 409,
@@ -63,6 +66,10 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  // The panel asks for the two-step code of this action and sends the request again.
+  if (typeof error.actionKey === 'string') {
+    return fail(status, error.code, { actionKey: error.actionKey });
+  }
   // A conflict names who saved first and when (the winning save), or null when it cannot say.
   if (error.lastChanged !== undefined) {
     return fail(status, error.code, {

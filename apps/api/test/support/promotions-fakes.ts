@@ -198,6 +198,20 @@ export class MemoryPromotions implements PromotionRepository {
   findMany(_market: MarketContext, ids: readonly Id<'Promotion'>[]) {
     return Promise.resolve(ids.flatMap((id) => this.records.get(id) ?? []));
   }
+  codesEndingBetween(_market: MarketContext, from: Temporal.Instant, to: Temporal.Instant) {
+    return Promise.resolve(
+      [...this.records.values()]
+        .filter((r) => r.status === 'ACTIVE' && !r.testMode)
+        .filter((r) => ['CART_CODE', 'BATCH_CODE'].includes(r.type))
+        .filter(
+          ({ endsAt }) =>
+            endsAt !== null &&
+            endsAt.epochMilliseconds >= from.epochMilliseconds &&
+            endsAt.epochMilliseconds < to.epochMilliseconds,
+        )
+        .map((r) => r.id),
+    );
+  }
   list(_market: MarketContext, filter: PromotionFilter) {
     return Promise.resolve(
       [...this.records.values()]
@@ -965,6 +979,12 @@ export class MemorySavedCodes implements SavedCodeRepository {
     const rows = this.own(accountId).sort((a, b) => (a.id < b.id ? 1 : -1));
     return Promise.resolve(rows.slice(0, limit).map((row) => this.now(row)));
   }
+  ownersOf(...[, promotionIds, after, limit]: Parameters<SavedCodeRepository['ownersOf']>) {
+    const owners = [...this.rows.values()]
+      .filter((row) => promotionIds.includes(row.promotionId))
+      .map((row) => row.customerAccountId);
+    return Promise.resolve(accountPage(owners, after, limit));
+  }
   forget(_market: MarketContext, accountId: Id<'Account'>) {
     const rows = this.own(accountId).filter(
       ({ codeHash }) => codeHash === null || !this.codes.tied.has(codeHash),
@@ -1076,7 +1096,29 @@ export class MemoryCoupons implements CouponRepository {
         .map((row) => this.now(row)),
     );
   }
+  ownersOfEnding(...[, ending, after, limit]: Parameters<CouponRepository['ownersOfEnding']>) {
+    const within = (at: Temporal.Instant | null) =>
+      at !== null &&
+      at.epochMilliseconds >= ending.from.epochMilliseconds &&
+      at.epochMilliseconds < ending.to.epochMilliseconds;
+    const owners = [...this.rows.values()]
+      .filter((row) => row.cancelledAt === null && !row.testMode)
+      .filter((row) => within(row.endsAt) || ending.promotionIds.includes(row.promotionId))
+      .map((row) => row.customerAccountId);
+    return Promise.resolve(accountPage(owners, after, limit));
+  }
 }
+
+/** One page of the distinct accounts, by id. */
+const accountPage = (
+  accountIds: readonly Id<'Account'>[],
+  after: Id<'Account'> | null,
+  limit: number,
+) =>
+  [...new Set(accountIds)]
+    .filter((id) => after === null || id > after)
+    .sort()
+    .slice(0, limit);
 
 /** The reads of the admin list of coupons over the promotions and coupons in memory. */
 export class MemoryCouponList implements CouponListReader {
@@ -1174,6 +1216,9 @@ export class FakeCustomerAccounts implements CustomerAccounts {
   /** False for a person whose earlier account was erased, or when it cannot be told. */
   newPerson = true;
   isNewPerson() {
+    return Promise.resolve(this.newPerson);
+  }
+  isNewAccount() {
     return Promise.resolve(this.newPerson);
   }
 }
@@ -1875,9 +1920,17 @@ const CLEAR: ReferralMatches = { address: 'different', phone: 'different', card:
 export class FakeReferralSignals implements ReferralSignals {
   matches: ReferralMatches = CLEAR;
   calls = 0;
-  compare() {
+  /** What the order shares with another friend of the referrer, by that friend's account. */
+  readonly friends = new Map<string, Partial<ReferralMatches>>();
+  /** The accounts that are friends here: they share nothing unless `friends` says so. */
+  isFriend: (accountId: Id<'Account'>) => boolean = () => false;
+  compare(...[, { otherAccountId }]: Parameters<ReferralSignals['compare']>) {
     this.calls += 1;
-    return Promise.resolve(this.matches);
+    return Promise.resolve(
+      this.isFriend(otherAccountId)
+        ? { ...CLEAR, ...this.friends.get(otherAccountId) }
+        : this.matches,
+    );
   }
 }
 
@@ -2409,6 +2462,10 @@ export class MemoryReferrals implements ReferralRepository {
       [...this.rows.values()].filter((r) => r.promotionId === promotionId && r.status === status)
         .length,
     );
+  }
+  async listOrderedByReferrer(market: MarketContext, referrer: Id<'Account'>, limit: number) {
+    const all = await this.listByReferrer(market, referrer, this.rows.size);
+    return all.filter((r) => r.qualifyingOrderId !== null).slice(0, limit);
   }
   listByReferrer(_market: MarketContext, referrerAccountId: Id<'Account'>, limit: number) {
     return Promise.resolve(

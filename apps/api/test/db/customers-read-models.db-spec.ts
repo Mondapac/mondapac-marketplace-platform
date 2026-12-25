@@ -127,6 +127,56 @@ describe.each(TEST_MARKETS)('customers read models in market %s (database)', (co
     expect(await inUnit(market, () => repository.hasDirectory(market, kept))).toBe(true);
   });
 
+  it('pages the active customers by the time of their last order, and marks who is leaving', async () => {
+    const people = Array.from({ length: 5 }, () => ids.next<'Account'>()).sort();
+    const [here, leaving, back, disabled, early] = people as [
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+      Id<'Account'>,
+    ];
+    // A day no other test of the file uses.
+    const day = T0.subtract({ hours: 24 * 100 });
+    await inUnit(market, async () => {
+      for (const account of people) {
+        const status = account === disabled ? ('disabled' as const) : ('active' as const);
+        await repository.upsertDirectory(market, entry(account, { status }), T0);
+        const at = account === early ? day.subtract({ hours: 1 }) : day;
+        await repository.upsertStats(
+          market,
+          stats(account, { firstOrderAt: at, lastOrderAt: at }),
+          T0,
+        );
+      }
+    });
+    for (const [account, status] of [
+      [leaving, 'pending'],
+      [back, 'cancelled'],
+    ]) {
+      await sql.query(
+        `INSERT INTO customers.account_deletion_requests (id, market_id, tenant_id, account_id,
+           status, waiting_period_days, requested_at, scheduled_for, cancelled_at, cancel_reason)
+         VALUES ($1, $2, $3, $4, $5, 30, $6::timestamptz, $6::timestamptz + interval '30 days',
+           CASE WHEN $5 = 'cancelled' THEN $6::timestamptz END,
+           CASE WHEN $5 = 'cancelled' THEN 'customer' END)`,
+        [ids.next(), market.marketId, market.tenantId, account, status, T0.toString()],
+      );
+    }
+    const window = { from: day, to: day.add({ hours: 1 }) };
+    const page = (after: Id<'Account'> | null, limit: number, target = market) =>
+      inUnit(target, () => repository.lastOrderedPage(target, window, after, limit));
+    const row = (accountId: Id<'Account'>, isLeaving = false) => ({
+      accountId,
+      lastOrderAt: day,
+      leaving: isLeaving,
+    });
+    expect(await page(null, 10)).toEqual([row(here), row(leaving, true), row(back)]);
+    expect(await page(here, 1)).toEqual([row(leaving, true)]);
+    const elsewhere = await page(null, 500, other);
+    expect(elsewhere.filter((one) => people.includes(one.accountId))).toEqual([]);
+  });
+
   it('refuses a status, a count and an order instant pair the application never writes', async () => {
     const account = ids.next<'Account'>();
     await expect(

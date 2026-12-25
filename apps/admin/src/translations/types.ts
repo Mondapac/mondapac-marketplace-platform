@@ -33,9 +33,15 @@ export const TRANSLATION_STATUSES = [
 ] as const;
 export type TranslationStatus = (typeof TRANSLATION_STATUSES)[number];
 
-/** Where a text is shown: the buyer site, an email or a storefront page (the Where filter). */
-export const TRANSLATION_KINDS = ['site', 'email', 'page'] as const;
+/** Where a text is shown: the buyer site, an email, a storefront page or a panel (the Where filter). */
+export const TRANSLATION_KINDS = ['site', 'email', 'page', 'admin', 'seller'] as const;
 export type TranslationKind = (typeof TRANSLATION_KINDS)[number];
+
+/** What the keys of a panel start with; the API's `PANEL_KEY_PREFIX`. */
+const PANEL_KEY_PREFIX = /^(?:admin|seller)-panel\./;
+
+export const isPanelKind = (kind: TranslationKind): kind is 'admin' | 'seller' =>
+  kind === 'admin' || kind === 'seller';
 
 export interface TranslationKey {
   readonly key: string;
@@ -57,6 +63,8 @@ export interface TranslationRow {
   readonly updatedAt: string | null;
   readonly mine: boolean;
   readonly approvableByYou: boolean;
+  /** A panel text with a claim word that its English does not have: a warning, never in bulk. */
+  readonly newClaim: boolean;
 }
 
 /** A language the page can work on: added to the Market and not its default language. */
@@ -79,18 +87,27 @@ export interface TranslationKeyAnswer {
     readonly version: number;
     readonly mine: boolean;
     readonly approvableByYou: boolean;
+    readonly newClaim: boolean;
     readonly sensitive: boolean;
   };
 }
 
-/** "payment-button" becomes "Payment button". */
+/** "payment-button" becomes "Payment button", and "serviceAreas" "Service areas". */
 export function humanize(segment: string): string {
-  const spaced = segment.replace(/[-_]+/g, ' ').trim();
+  const spaced = segment
+    .replace(/([a-z0-9])([A-Z])(?=[a-z])/g, (_, before: string, letter: string) => {
+      return `${before} ${letter.toLowerCase()}`;
+    })
+    .replace(/[-_]+/g, ' ')
+    .trim();
   return spaced === '' ? segment : spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-/** The area of a key and where it sits: `checkout.payment.button` is "Checkout", "Payment button". */
+/**
+ * The area of a key and where it sits: `checkout.payment.button` is "Checkout", "Payment button".
+ * The prefix of a panel key is no part of it: the row says which panel.
+ */
 export function placeOf(key: string): { readonly area: string; readonly where: string } {
-  const [area = key, ...rest] = key.split('.');
+  const [area = key, ...rest] = key.replace(PANEL_KEY_PREFIX, '').split('.');
   return { area: humanize(area), where: humanize(rest.join(' ')) };
 }

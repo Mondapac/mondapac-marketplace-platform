@@ -204,6 +204,9 @@ interface StoreState {
   /** The Deliver to modal of the header button. */
   readonly deliverOpen: boolean;
   readonly setDeliverOpen: (open: boolean) => void;
+  /** The language list of the header (./language-picker.tsx). */
+  readonly languageOpen: boolean;
+  readonly setLanguageOpen: (open: boolean) => void;
   /** The confirmed delivery location; null shows the storefront's default area. */
   readonly deliverTo: DeliverTo | null;
   readonly setDeliverTo: (to: DeliverTo) => void;
@@ -336,6 +339,7 @@ export function StoreProvider({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deliverOpen, setDeliverOpen] = useState(false);
+  const [languageOpen, setLanguageShown] = useState(false);
   const [deliverTo, setDeliverTo] = useState<DeliverTo | null>(initialDeliverTo);
   const [loginOpen, setLoginOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -343,6 +347,11 @@ export function StoreProvider({
   // reverse cannot happen: the header is inert behind an overlay.)
   const [megaItem, setMegaOpen] = useState<string | null>(null);
   const [megaDrawerOpen, setMegaDrawerOpen] = useState(false);
+  // The header stays usable beside the mega menu panel, so opening the list closes that panel.
+  const setLanguageOpen = useCallback((open: boolean) => {
+    if (open) setMegaOpen(null);
+    setLanguageShown(open);
+  }, []);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [pageWindows, setPageWindows] = useState(0);
   const openPageWindow = useCallback(() => {
@@ -360,6 +369,7 @@ export function StoreProvider({
       login: loginOpen,
       account: accountOpen,
       deliver: deliverOpen,
+      language: languageOpen,
       dialog: dialogOpen,
       pageWindow: pageWindows > 0,
       assistant: assistantOpen,
@@ -375,6 +385,7 @@ export function StoreProvider({
     loginOpen,
     accountOpen,
     deliverOpen,
+    languageOpen,
     dialogOpen,
     pageWindows,
     assistantOpen,
@@ -771,6 +782,8 @@ export function StoreProvider({
       setDialogOpen,
       deliverOpen,
       setDeliverOpen,
+      languageOpen,
+      setLanguageOpen,
       deliverTo,
       setDeliverTo,
       deliverGuess,
@@ -829,6 +842,8 @@ export function StoreProvider({
       filtersOpen,
       dialogOpen,
       deliverOpen,
+      languageOpen,
+      setLanguageOpen,
       deliverTo,
       deliverGuess,
       loginOpen,

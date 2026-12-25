@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { platformLanguage } from '@mondapac/ui/languages';
+import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
 import type { Money } from '../storefront/types.ts';
 
 // The Card tile's fields: Stripe's Payment Element, loaded from js.stripe.com (Stripe requires
@@ -135,6 +137,16 @@ export interface StripeCardKeys {
 }
 
 /**
+ * The language of Stripe's own texts in the card fields: the page's where Stripe has it, English
+ * otherwise (Persian and Hindi). The registry says which (`stripeCardSupported`); its codes are
+ * Stripe's too. Stripe lays its fields out in the direction of that language.
+ */
+export function stripeLocale(locale: string): string {
+  const entry = platformLanguage(languageTag(locale));
+  return entry?.stripeCardSupported === true ? entry.code : DEFAULT_LOCALE;
+}
+
+/**
  * Mounts the Payment Element (cards, and Apple Pay or Google Pay where the buyer's browser offers
  * them) into the returned ref while `keys` is set, and turns it into a confirmation token on Pay.
  * A wallet is a card to Stripe: its token carries the card behind it, so the API's brand check,
@@ -143,7 +155,8 @@ export interface StripeCardKeys {
  * uses that configuration with automatic payment methods, and Stripe refuses (400) a confirmation
  * token collected under `paymentMethodTypes` for such an intent (BUG-040).
  */
-export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) {
+export function useStripeCard(keys: StripeCardKeys | null, total: Money | null, locale: string) {
+  const fieldLocale = stripeLocale(locale);
   const publishableKey = keys?.publishableKey ?? null;
   const paymentMethodConfiguration = keys?.paymentMethodConfiguration ?? null;
   const country = keys?.country ?? null;
@@ -181,9 +194,8 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
           captureMethod: 'manual',
           paymentMethodConfiguration,
           appearance: appearance(),
-          // A right-to-left page keeps the card fields left to right (language module design):
-          // Stripe lays out its fields in the direction of its own language.
-          ...(document.documentElement.dir === 'rtl' ? { locale: 'en' } : {}),
+          // Always named: without it Stripe follows the browser's language, not the page's.
+          locale: fieldLocale,
         });
         element = elements.create('payment', {
           layout: 'tabs',
@@ -209,7 +221,7 @@ export function useStripeCard(keys: StripeCardKeys | null, total: Money | null) 
       element?.destroy();
       stripe.current = null;
     };
-  }, [publishableKey, paymentMethodConfiguration, country, attempt]);
+  }, [publishableKey, paymentMethodConfiguration, country, fieldLocale, attempt]);
 
   const amount = total?.amount;
   const currency = total?.currency;

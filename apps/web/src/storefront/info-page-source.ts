@@ -10,7 +10,7 @@ import { storefrontApiConfig } from './config.ts';
 import { tallPictureOf, widePictureOf, type ModulePicture } from './module-pictures.ts';
 
 // The footer's information pages (help, delivery, returns, contact, certificate labels, about,
-// terms, privacy, seller guidelines, seller terms; footer pages design v3, phase 0). Their text is
+// terms, privacy, cookie policy, seller guidelines, seller terms; footer pages design v3, phase 0). Their text is
 // written in the admin panel (Content › Pages, template `system.info`) and read here from
 // `GET storefront/pages/<key>`. A page nobody published yet answers its template's empty defaults
 // (versionNo null): the route then shows "coming soon". Every value is checked here before it
@@ -27,6 +27,7 @@ export const INFO_PAGES = {
   about: '/about',
   terms: '/terms',
   privacy: '/privacy',
+  cookies: '/cookie-policy',
   'seller-guidelines': '/sell/guidelines',
   'seller-terms': '/sell/terms',
   // Not a footer "coming soon" page: until an admin publishes it, the route shows the approved
@@ -40,6 +41,7 @@ export type InfoPageKey = keyof typeof INFO_PAGES;
 export const LEGAL_INFO_PAGES: ReadonlySet<InfoPageKey> = new Set([
   'terms',
   'privacy',
+  'cookies',
   'seller-terms',
 ]);
 

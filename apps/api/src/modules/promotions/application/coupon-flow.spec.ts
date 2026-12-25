@@ -52,6 +52,7 @@ import {
   listMyCoupons,
   type GrantCouponInput,
 } from './coupon-flow';
+import { couponOwnersOfEnding, endingCouponsOf, firstOrderOfferOf } from './customer-messages-flow';
 import { giveGiftCoupon } from './gift-coupon-flow';
 import { viewMyRewards } from './my-rewards-flow';
 import type { FirstOrderSettings } from './ports/promotions-policy';
@@ -235,6 +236,32 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
     const result = await ask(input);
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.value.coupon!.coupon;
+  };
+  /** A coupon made below the use case of the admin, who gives only the platform's money. */
+  const grantedFrom = async (
+    promotionId: Id<'Promotion'>,
+    issueKey: string,
+    { amountMinor, endsAt }: Partial<GrantCouponInput> = {},
+  ): Promise<CouponRecord> => {
+    const granted = await grantCouponInUnit(
+      deps,
+      system,
+      settings,
+      {
+        promotionId,
+        customerAccountId: OWNER,
+        source: 'GIFT',
+        sourceRef: null,
+        issueKey,
+        maxUses: 1,
+        amountMinor: typeof amountMinor === 'string' ? BigInt(amountMinor) : null,
+        capMinor: null,
+        endsAt: typeof endsAt === 'string' ? Temporal.Instant.from(endsAt) : null,
+      },
+      null,
+    );
+    if (!granted.ok) throw new Error(JSON.stringify(granted.error));
+    return granted.value.coupon;
   };
   const cart = (
     coupon: CouponRecord | string | null,
@@ -806,6 +833,110 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
     });
   });
 
+  describe('what the automatic emails ask', () => {
+    const at = (hours: number) => T0.add({ hours });
+    const SOON = { from: at(12), to: at(72) };
+    const real = (extra: Partial<PromotionRecord> = {}) =>
+      stored({ testMode: false, funding: 'SELLER', budgetMinor: null, ...extra });
+    const owners = async (context = system, window = SOON) => {
+      const result = await couponOwnersOfEnding(deps, context, {
+        ...window,
+        after: null,
+        limit: 500,
+      });
+      return result.ok ? result.value.accountIds : result.error.code;
+    };
+    const ending = async (accountId = OWNER, context = system) => {
+      const result = await endingCouponsOf(deps, context, { ...SOON, accountId });
+      return result.ok ? result.value : result.error.code;
+    };
+
+    it('counts the coupons that are ready and end in the window, and names the first end', async () => {
+      await real();
+      await grantedFrom(PROMOTION, 'gift-0001', { endsAt: at(60).toString() });
+      await grantedFrom(PROMOTION, 'gift-0002', { endsAt: at(24).toString() });
+      await grantedFrom(PROMOTION, 'gift-0003', { endsAt: at(11).toString() });
+      await grantedFrom(PROMOTION, 'gift-0004', { endsAt: at(72).toString() });
+      await grantedFrom(PROMOTION, 'gift-0005');
+      expect(await owners()).toEqual([OWNER]);
+      expect(await ending()).toEqual({ count: 2, firstEndsAt: at(24) });
+      expect(await ending(OTHER)).toEqual({ count: 0, firstEndsAt: null });
+    });
+
+    it('follows the end of the promotion, and says nothing of one that cannot be used', async () => {
+      await real({ endsAt: at(30) });
+      const coupon = await grantedFrom(PROMOTION, 'gift-0001');
+      expect(await owners()).toEqual([OWNER]);
+      expect(await ending()).toEqual({ count: 1, firstEndsAt: at(30) });
+      await placed(id<'Order'>(0x71), coupon);
+      expect(await ending()).toMatchObject({ count: 0 });
+      await settled(id<'Order'>(0x71), 'cancelled');
+      expect(await ending()).toMatchObject({ count: 1 });
+      await real({ endsAt: at(30), status: 'PAUSED' });
+      expect(await ending()).toMatchObject({ count: 0 });
+    });
+
+    it('counts an added code too', async () => {
+      await real({ type: 'CART_CODE', code: 'SPRING10', endsAt: at(30) });
+      expect(await saveCode(deps, as('customer', OTHER), { code: 'SPRING10' })).toMatchObject({
+        value: { refusal: null },
+      });
+      expect(await owners()).toEqual([OTHER]);
+      expect(await ending(OTHER)).toEqual({ count: 1, firstEndsAt: at(30) });
+    });
+
+    it('knows nobody and nothing while promotions are off, and answers the system only', async () => {
+      await real({ endsAt: at(30) });
+      await grantedFrom(PROMOTION, 'gift-0001');
+      for (const context of [admin, as('customer', OWNER)]) {
+        expect(await owners(context)).toBe('access.denied');
+        expect(await ending(OWNER, context)).toBe('access.denied');
+        expect(await firstOrderOfferOf(deps, context, { accountId: OWNER })).toMatchObject({
+          error: { code: 'access.denied' },
+        });
+      }
+      expect(await owners(system, { from: at(1), to: at(1) })).toBe('validation.failed');
+      expect(await owners(system, { from: at(0), to: at(31 * 24 + 1) })).toBe('validation.failed');
+      setting.row = null;
+      expect(await owners()).toEqual([]);
+      expect(await ending()).toEqual({ count: 0, firstEndsAt: null });
+      expect(await firstOrderOfferOf(deps, system, { accountId: OWNER })).toEqual(ok(null));
+    });
+
+    it('offers the first-order discount only to one who would get it', async () => {
+      (deps.firstOrder as MemoryFirstOrder).row = {
+        enabled: true,
+        kind: 'FIXED',
+        percentBps: null,
+        amountMinor: 800n,
+        capMinor: null,
+        minSpendMinor: 3000n,
+        monthlyBudgetMinor: 100_000n,
+      };
+      phase3.orderHistory.lastOrder.set(OWNER, null);
+      const offer = () => firstOrderOfferOf(deps, system, { accountId: OWNER });
+      expect(await offer()).toEqual(
+        ok(
+          gstRulingConfirmed
+            ? {
+                reward: { kind: 'fixed', amount: money(800n, currency) },
+                cap: null,
+                minSpend: money(3000n, currency),
+                currency,
+              }
+            : null,
+        ),
+      );
+      phase3.customerAccounts.newPerson = false;
+      expect(await offer()).toEqual(ok(null));
+      phase3.customerAccounts.newPerson = true;
+      phase3.orderHistory.lastOrder.set(OWNER, T0);
+      expect(await offer()).toEqual(ok(null));
+      phase3.orderHistory.lastOrder.delete(OWNER);
+      expect(await offer()).toEqual(ok(null));
+    });
+  });
+
   describe('a code added to the account', () => {
     /** The seller's money, so that both Markets give it to real orders: 5.00 off. */
     const sellers = (extra: Partial<PromotionRecord> = {}) =>
@@ -1009,32 +1140,6 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
   });
 
   describe('against a cart', () => {
-    /** A coupon made below the use case of the admin, who gives only the platform's money. */
-    const grantedFrom = async (
-      promotionId: Id<'Promotion'>,
-      issueKey: string,
-      { amountMinor, endsAt }: Partial<GrantCouponInput> = {},
-    ): Promise<CouponRecord> => {
-      const granted = await grantCouponInUnit(
-        deps,
-        system,
-        settings,
-        {
-          promotionId,
-          customerAccountId: OWNER,
-          source: 'GIFT',
-          sourceRef: null,
-          issueKey,
-          maxUses: 1,
-          amountMinor: typeof amountMinor === 'string' ? BigInt(amountMinor) : null,
-          capMinor: null,
-          endsAt: typeof endsAt === 'string' ? Temporal.Instant.from(endsAt) : null,
-        },
-        null,
-      );
-      if (!granted.ok) throw new Error(JSON.stringify(granted.error));
-      return granted.value.coupon;
-    };
     /** A seller's coupon promotion, whose money needs no tax ruling, and one coupon of it. */
     const sellerCoupon = async (
       n: number,

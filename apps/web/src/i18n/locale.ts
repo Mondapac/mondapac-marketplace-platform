@@ -1,9 +1,10 @@
 // Which language a request is served in (ADR-0002; buyer i18n base). The site is English for
-// everyone until a Market publishes another language; a language is chosen only in the signed-in
-// buyer's profile. No URL prefix, no switcher, no Accept-Language: guests and crawlers get English.
-// ADR-0068 decision 8 amends this for guests: a picker in the store header, off by default, comes in
-// its own change. Until then guests get English; crawlers and addresses stay as they are after it.
+// everyone until a Market publishes another language; a language is chosen in the signed-in
+// buyer's profile or, for a guest, in the store header's picker (ADR-0068 decision 8, off by default;
+// ./language-choice.ts). No URL prefix, no redirect and no Accept-Language: a crawler, a shared link
+// and a guest who picked nothing get English.
 
+import { platformLanguage } from '@mondapac/ui/languages';
 import { registryDirection } from './supported-languages.ts';
 
 export const DEFAULT_LOCALE = 'en';
@@ -63,6 +64,24 @@ export function directionOf(locale: string): 'ltr' | 'rtl' {
 /** The language tag without Unicode extensions: what `lang` and the catalogue name carry. */
 export function languageTag(locale: string): string {
   return locale.replace(/-u-.*$/i, '');
+}
+
+/**
+ * The value of an HTML `lang` attribute: the registry's own (`zh-Hans` for `zh`, so a browser and a
+ * screen reader take the Simplified shapes and voice), else the bare tag.
+ */
+export function htmlLang(locale: string): string {
+  const tag = languageTag(locale);
+  return platformLanguage(tag)?.htmlLang ?? tag;
+}
+
+/**
+ * A name as it stands inside a sentence: lower case, except in German, which writes every noun with a
+ * capital ("enthält Milch").
+ */
+export function lowerInSentence(text: string, locale: string): string {
+  const tag = languageTag(locale);
+  return new Intl.Locale(tag).language === 'de' ? text : text.toLocaleLowerCase(tag);
 }
 
 /**

@@ -1,5 +1,4 @@
 import 'server-only';
-import { formatMoney } from '../format/money.ts';
 import { apiGet, type ApiRead } from './api.ts';
 import { isObject, textOf, safeHref } from './checks.ts';
 import { storefrontApiConfig } from './config.ts';
@@ -581,11 +580,8 @@ const SELLERS_LIMIT_MAX = 12;
 const storesPath = (config: Json): string =>
   `sellers/stores?pageSize=${limitOf(config.limit, 8, SELLERS_LIMIT_MAX)}`;
 
-/** The locale minimum-order lines are formatted in (one English catalogue, src/i18n). */
-const LOCALE = 'en';
-
 /**
- * The store list as the home page's seller tiles: slug, name and the minimum-order line. The API
+ * The store list as the home page's seller tiles: slug, name and the minimum order (null: none). The API
  * gives no delivery window, so the tile shows none; a store without a logo shows its initials. A
  * minimum that cannot be told now (absent) shows no line, never "No minimum order".
  */
@@ -611,11 +607,7 @@ export function storesOf(body: unknown): HomeSeller[] {
       name,
       initials,
       ...(logoImage === undefined ? {} : { logoImage }),
-      ...(item.minimumOrder === null
-        ? { minimumOrder: 'No minimum order' }
-        : minimum === undefined || minimum === null
-          ? {}
-          : { minimumOrder: `${formatMoney(minimum, LOCALE, { whole: true })} minimum order` }),
+      ...(minimum === undefined ? {} : { minimumOrder: minimum }),
     });
   }
   return stores;
