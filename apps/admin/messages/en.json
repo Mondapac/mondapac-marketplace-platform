@@ -31047,6 +31047,20 @@
           }
         ]
       },
+      "automatic-emails": {
+        "title": "Automatic emails",
+        "about": "Three emails that go to a customer by themselves: a welcome, a coupon that ends soon, and a reminder after a while without an order.",
+        "good": [
+          "They go only to customers who agreed to offers by email.",
+          "A customer gets at most two marketing emails a week, campaigns included, and none at night.",
+          "A small part of the customers is left out of each email, so that its effect can be measured later.",
+          "Switching one on asks for a two-step code. Switching one off does not."
+        ],
+        "related": [
+          { "label": "Campaigns", "href": "/campaigns" },
+          { "label": "Coupons", "href": "/coupons" }
+        ]
+      },
       "campaigns": {
         "title": "Campaigns",
         "about": "A campaign puts promotions of the platform under one name, one time, one goal and one budget.",
