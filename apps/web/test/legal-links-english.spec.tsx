@@ -111,6 +111,7 @@ const PLACES: readonly (readonly [string, ReactNode, (() => void) | null, number
       onSignedIn={nothing}
       finishSignIn={() => Promise.resolve('ok')}
       onUsePassword={nothing}
+      onResetPassword={nothing}
       onUnavailable={nothing}
     />,
     null,
