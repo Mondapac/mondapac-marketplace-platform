@@ -188,6 +188,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         timeZone: 'Australia/Sydney',
         maxRewardMinor: 2000n,
         maxReturnBps: 1000,
+        lossNoticeOn: false,
         minDeliveryPoints: 300,
         minPlanMonthPoints: 200,
       },
@@ -207,6 +208,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         limits: {
           maxRewardMinor: '2000',
           maxReturnBps: 1000,
+          lossNoticeOn: false,
           minDeliveryPoints: 300,
           minPlanMonthPoints: 200,
         },

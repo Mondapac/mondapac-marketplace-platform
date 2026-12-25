@@ -299,6 +299,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
   it('formats a lifetime as hours when whole, else minutes', () => {
     expect(formatDuration('en-AU', 60)).toBe('1 hour');
     expect(formatDuration('en-AU', 90)).toBe('90 minutes');
+    expect(formatDuration('fa-AU', 1440)).toContain('24');
   });
 });
 

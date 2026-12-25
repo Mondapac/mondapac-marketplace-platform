@@ -385,13 +385,15 @@ export class CatalogueMailComposer implements IdentityMailComposer {
 
 /**
  * An instant as a date and time in the locale and zone, with the zone's name ("8 October 2026 at
- * 10:00:00 am AEST"): a notice's "when" (`ux.md` 3.4; ADR-0005 decision 3).
+ * 10:00:00 am AEST"): a notice's "when" (`ux.md` 3.4; ADR-0005 decision 3). Latin digits and the Gregorian calendar in every language.
  */
 export function formatInstant(locale: string, timeZone: string, instant: Temporal.Instant): string {
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'long',
     timeStyle: 'long',
     timeZone,
+    calendar: 'gregory',
+    numberingSystem: 'latn',
   }).format(new Date(instant.epochMilliseconds));
 }
 
@@ -401,5 +403,10 @@ export function formatInstant(locale: string, timeZone: string, instant: Tempora
  */
 export function formatDuration(locale: string, minutes: number): string {
   const [value, unit] = minutes % 60 === 0 ? [minutes / 60, 'hour'] : [minutes, 'minute'];
-  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'long',
+    numberingSystem: 'latn',
+  }).format(value);
 }

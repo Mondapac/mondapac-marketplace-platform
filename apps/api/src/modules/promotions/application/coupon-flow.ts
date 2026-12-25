@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { CouponCancelled, CouponGranted, auditCode } from '../domain/audit';
@@ -33,6 +34,8 @@ import { activeSettings } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, locked, spendPlatformFundingProof } from './shared';
+
+const logger = new Logger('PromotionsCoupons');
 
 // Personal coupons (marketing phase 1, PR 1.2): giving one to a customer, taking it back, and the
 // lists of the customer and of an admin. Using one is not here: a coupon goes through the quote and
@@ -588,4 +591,46 @@ export async function forgetCouponOwner(
       });
     },
   );
+}
+
+/** {@link forgetCouponOwner} after a commit: a failure is the caller's to log, never to throw. */
+export async function forgetGone(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+): Promise<boolean> {
+  try {
+    return (await forgetCouponOwner(deps, context, { accountId })).ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * After the commit of what an admin gave a customer, or asked to give: an account that was deleted
+ * meanwhile keeps nothing of it, no coupon and no note. The deletion ends the open coupons after it
+ * erased the account, so one that still sees the account here comes to these too. The admin is told
+ * the customer is not there, as if it had been seen before.
+ *
+ * An account that is only closed can be opened again, so it keeps its coupons.
+ */
+export async function keptByCustomer<T>(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  customerAccountId: Id<'Account'>,
+  given: Result<T, PromotionsFailure>,
+): Promise<Result<T, PromotionsFailure>> {
+  if (!given.ok) return given;
+  const { market, correlationId } = context;
+  const account = await deps.customerAccounts.isStillThereForAdmin(context, customerAccountId);
+  if (account === 'there') return given;
+  const about = { marketId: market.marketId, correlationId };
+  if (account === 'unknown') {
+    logger.warn({ msg: 'promotions.coupon.owner-unknown', ...about });
+    return given;
+  }
+  if (!(await forgetGone(deps, context, customerAccountId))) {
+    logger.error({ msg: 'promotions.coupon.owner-not-forgotten', ...about });
+  }
+  return err(invalid('customerAccountId', 'not-found'));
 }

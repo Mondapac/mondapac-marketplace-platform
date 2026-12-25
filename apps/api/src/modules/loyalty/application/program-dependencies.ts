@@ -35,5 +35,7 @@ export type ProgramFailure =
   | { readonly code: 'loyalty.change-scheduled' }
   /** Nothing is published before the points have a name. */
   | { readonly code: 'loyalty.name-missing' }
+  /** The change takes something away, and this Market does not yet tell buyers about it. */
+  | { readonly code: 'loyalty.loss-notice-off' }
   /** This version does not wait to start. */
   | { readonly code: 'loyalty.not-scheduled' };

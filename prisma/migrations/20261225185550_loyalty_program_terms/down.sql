@@ -1,7 +1,7 @@
--- Reverses 20261225194000_loyalty_program_terms. The name of the points is lost.
--- By hand: psql --single-transaction, as LOCK TABLE needs a transaction.
+-- Reverses 20261225185550_loyalty_program_terms. The name of the points is lost.
 SET lock_timeout = '5s';
 
+BEGIN;
 -- Before the check, so that nothing is published between the check and the change.
 LOCK TABLE "loyalty"."program_versions" IN ACCESS EXCLUSIVE MODE;
 
@@ -23,3 +23,4 @@ ALTER TABLE "loyalty"."program_versions"
   DROP COLUMN "worse",
   DROP COLUMN "rewards",
   DROP COLUMN "expiry_months";
+COMMIT;

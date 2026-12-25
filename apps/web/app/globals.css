@@ -13623,16 +13623,81 @@ button.login {
   text-align: end;
 }
 
-/* Fonts for scripts the brand fonts do not cover. Figtree and Plus Jakarta Sans stay first, so
-   Latin digits and brand text keep the brand look; the script font fills the other glyphs. The
-   font for it is applied only in these languages (src/i18n/fonts.ts). */
+/* Fonts for scripts the brand fonts do not cover. A script font stands first and draws only the
+   letters of its script (unicode-range, src/i18n/fonts.ts, which also says why it cannot stand
+   second), so Latin digits and brand text keep the brand look. Chinese, Japanese and Korean use the
+   device's own fonts, named so that each language gets its own shapes of the shared characters;
+   system-ui comes after them, because on a device set to another of these languages it would draw
+   that language's shapes. */
 :root:lang(fa) {
-  --sf-font-head: var(--sf-head-font), var(--sf-fa-font), system-ui, sans-serif;
-  --sf-font-body: var(--sf-body-font), var(--sf-fa-font), system-ui, sans-serif;
+  --sf-script-font: var(--sf-fa-font);
 }
 :root:lang(ar) {
-  --sf-font-head: var(--sf-head-font), var(--sf-ar-font), system-ui, sans-serif;
-  --sf-font-body: var(--sf-body-font), var(--sf-ar-font), system-ui, sans-serif;
+  --sf-script-font: var(--sf-ar-font);
+}
+:root:lang(hi) {
+  --sf-script-font: var(--font-noto-devanagari);
+}
+:root:lang(ru) {
+  --sf-script-font: var(--font-noto-cyrillic);
+}
+:root:lang(el) {
+  --sf-script-font: var(--font-noto-greek);
+}
+:root:is(:lang(fa), :lang(ar), :lang(hi), :lang(ru), :lang(el)) {
+  --sf-font-head: var(--sf-script-font), var(--sf-head-font), system-ui, sans-serif;
+  --sf-font-body: var(--sf-script-font), var(--sf-body-font), system-ui, sans-serif;
+}
+:root:lang(zh) {
+  --sf-device-font:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC';
+}
+:root:lang(ja) {
+  --sf-device-font:
+    'Hiragino Sans', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'Source Han Sans JP';
+}
+:root:lang(ko) {
+  --sf-device-font:
+    'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', 'Source Han Sans KR';
+}
+:root:is(:lang(zh), :lang(ja), :lang(ko)) {
+  --sf-font-head: var(--sf-head-font), var(--sf-device-font), system-ui, sans-serif;
+  --sf-font-body: var(--sf-body-font), var(--sf-device-font), system-ui, sans-serif;
+}
+
+/* Line breaks. Chinese and Japanese have no spaces and break between characters, never before a
+   closing mark or a small kana. Korean has spaces: a word stays whole. German, Greek and Russian
+   words are long: from 10 letters on they are divided by the language's own rules where the browser
+   knows them. In all of them a word wider than its place breaks rather than running out of it. */
+:root:is(:lang(zh), :lang(ja)) body {
+  line-break: strict;
+}
+:root:lang(ja) :is(h1, h2, h3) {
+  word-break: auto-phrase;
+}
+:root:lang(ko) body {
+  word-break: keep-all;
+}
+:root:is(:lang(de), :lang(el), :lang(ru)) body {
+  hyphens: auto;
+  hyphenate-limit-chars: 10 4 4;
+}
+:root:not(:lang(en), :lang(fa), :lang(ar)) body {
+  overflow-wrap: break-word;
+}
+/* Letter spacing pulls the joined letters of Hindi apart and crowds or scatters full-width
+   characters. The rows of stars and the payment
+   marks keep theirs. */
+:root:is(:lang(hi), :lang(zh), :lang(ja), :lang(ko)) body :not(.rv-stars, .rv-stars *, svg *) {
+  letter-spacing: 0;
+}
+
+/* Hindi vowel signs stand above the line: these two places cut off what leaves a line. */
+:root:lang(hi) :is(.deliver small, .deliver b) {
+  line-height: calc(18px * var(--fs));
+}
+:root:lang(hi) .slide-text h2 {
+  line-height: 1.5;
 }
 
 /* Buyer mobile M3: the phone home search field, the sticky filter bar and "Load more".

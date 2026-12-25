@@ -21,6 +21,8 @@ export interface ProgramSettings extends LoyaltySettings {
   /** The least points of a free delivery, and of one month of a plan. */
   readonly minDeliveryPoints: number;
   readonly minPlanMonthPoints: number;
+  /** Whether buyers are told of a loss before it starts; without that none is published (R20). */
+  readonly lossNoticeOn: boolean;
   /** The most of a purchase the points may give back, in hundredths of a percent. */
   readonly maxReturnBps: number;
 }

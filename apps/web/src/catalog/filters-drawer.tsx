@@ -1,8 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { formatNumber } from '../format/number.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 
@@ -110,11 +111,12 @@ export function FilterSwitch({
   readonly on: boolean;
   readonly onChange: () => void;
 }) {
+  const locale = useLocale();
   const locked = count === 0 && !on;
   return (
     <label className={locked ? 'opt fsw zero' : 'opt fsw'}>
       <span dir="auto">{label}</span>
-      <small className="num">{`(${count})`}</small>
+      <small className="num">{`(${formatNumber(count, locale)})`}</small>
       <input type="checkbox" role="switch" checked={on} disabled={locked} onChange={onChange} />
     </label>
   );
@@ -138,13 +140,16 @@ export function FilterOption({
   readonly on: boolean;
   readonly onChange: () => void;
 }) {
+  const locale = useLocale();
   // A ticked option can always go, so a filter in use is never stuck.
   return (
     <label className={showZero && count === 0 && !on ? 'opt zero' : 'opt'}>
       <input type="checkbox" checked={on} disabled={count === 0 && !on} onChange={onChange} />
       <span dir="auto">{label}</span>
       {typeof count === 'number' ? (
-        <small className="num">{showZero ? `(${count})` : count}</small>
+        <small className="num">
+          {showZero ? `(${formatNumber(count, locale)})` : formatNumber(count, locale)}
+        </small>
       ) : null}
     </label>
   );

@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { panelMessageAliases } from '@mondapac/ui/panel-messages';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -10,6 +11,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      // As in next.config.ts, for the numbers inside translated texts.
+      ...panelMessageAliases(fileURLToPath(new URL('.', import.meta.url))),
       // The real module only works inside the Next.js compiler (self-hosted local fonts, src/i18n/fonts.ts).
       'next/font/local': fileURLToPath(new URL('./test/next-font-local.ts', import.meta.url)),
       // The real package throws outside React Server Components; the marker means nothing in tests.

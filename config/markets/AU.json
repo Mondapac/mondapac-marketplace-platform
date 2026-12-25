@@ -184,6 +184,7 @@
     "enabled": false,
     "maxRewardMinor": 2000,
     "maxReturnBps": 1000,
+    "lossNoticeOn": false,
     "minDeliveryPoints": 300,
     "minPlanMonthPoints": 300
   },
@@ -281,6 +282,12 @@
     "reviewRequests": {
       "mode": "test",
       "reviewsPage": "https://storefront.au.mondapac.test/account/reviews"
+    },
+    "automaticMails": {
+      "mode": "off",
+      "shopPage": "https://storefront.au.mondapac.test/",
+      "rewardsPage": "https://storefront.au.mondapac.test/account/rewards",
+      "holdOutBps": 500
     }
   },
   "search": {

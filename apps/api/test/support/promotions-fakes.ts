@@ -198,6 +198,20 @@ export class MemoryPromotions implements PromotionRepository {
   findMany(_market: MarketContext, ids: readonly Id<'Promotion'>[]) {
     return Promise.resolve(ids.flatMap((id) => this.records.get(id) ?? []));
   }
+  codesEndingBetween(_market: MarketContext, from: Temporal.Instant, to: Temporal.Instant) {
+    return Promise.resolve(
+      [...this.records.values()]
+        .filter((r) => r.status === 'ACTIVE' && !r.testMode)
+        .filter((r) => ['CART_CODE', 'BATCH_CODE'].includes(r.type))
+        .filter(
+          ({ endsAt }) =>
+            endsAt !== null &&
+            endsAt.epochMilliseconds >= from.epochMilliseconds &&
+            endsAt.epochMilliseconds < to.epochMilliseconds,
+        )
+        .map((r) => r.id),
+    );
+  }
   list(_market: MarketContext, filter: PromotionFilter) {
     return Promise.resolve(
       [...this.records.values()]
@@ -965,6 +979,12 @@ export class MemorySavedCodes implements SavedCodeRepository {
     const rows = this.own(accountId).sort((a, b) => (a.id < b.id ? 1 : -1));
     return Promise.resolve(rows.slice(0, limit).map((row) => this.now(row)));
   }
+  ownersOf(...[, promotionIds, after, limit]: Parameters<SavedCodeRepository['ownersOf']>) {
+    const owners = [...this.rows.values()]
+      .filter((row) => promotionIds.includes(row.promotionId))
+      .map((row) => row.customerAccountId);
+    return Promise.resolve(accountPage(owners, after, limit));
+  }
   forget(_market: MarketContext, accountId: Id<'Account'>) {
     const rows = this.own(accountId).filter(
       ({ codeHash }) => codeHash === null || !this.codes.tied.has(codeHash),
@@ -1076,7 +1096,29 @@ export class MemoryCoupons implements CouponRepository {
         .map((row) => this.now(row)),
     );
   }
+  ownersOfEnding(...[, ending, after, limit]: Parameters<CouponRepository['ownersOfEnding']>) {
+    const within = (at: Temporal.Instant | null) =>
+      at !== null &&
+      at.epochMilliseconds >= ending.from.epochMilliseconds &&
+      at.epochMilliseconds < ending.to.epochMilliseconds;
+    const owners = [...this.rows.values()]
+      .filter((row) => row.cancelledAt === null && !row.testMode)
+      .filter((row) => within(row.endsAt) || ending.promotionIds.includes(row.promotionId))
+      .map((row) => row.customerAccountId);
+    return Promise.resolve(accountPage(owners, after, limit));
+  }
 }
+
+/** One page of the distinct accounts, by id. */
+const accountPage = (
+  accountIds: readonly Id<'Account'>[],
+  after: Id<'Account'> | null,
+  limit: number,
+) =>
+  [...new Set(accountIds)]
+    .filter((id) => after === null || id > after)
+    .sort()
+    .slice(0, limit);
 
 /** The reads of the admin list of coupons over the promotions and coupons in memory. */
 export class MemoryCouponList implements CouponListReader {
@@ -1168,12 +1210,26 @@ export class FakeCustomerAccounts implements CustomerAccounts {
   isActiveCustomer() {
     return Promise.resolve(this.answer);
   }
+  /** The accounts that were erased, for the platform itself. */
+  readonly erased = new Set<string>();
+  /** Whether an account is there cannot be read. */
+  down = false;
+  isStillThereForAdmin(context: CallContext, accountId: Id<'Account'>) {
+    return this.isStillThere(context, accountId);
+  }
+  isStillThere(_context: CallContext, accountId: Id<'Account'>) {
+    if (this.down) return Promise.resolve('unknown' as const);
+    return Promise.resolve(this.erased.has(accountId) ? ('erased' as const) : ('there' as const));
+  }
   isOwnAccount() {
     return Promise.resolve(this.own);
   }
   /** False for a person whose earlier account was erased, or when it cannot be told. */
   newPerson = true;
   isNewPerson() {
+    return Promise.resolve(this.newPerson);
+  }
+  isNewAccount() {
     return Promise.resolve(this.newPerson);
   }
 }

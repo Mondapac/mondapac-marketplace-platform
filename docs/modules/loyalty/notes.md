@@ -92,7 +92,8 @@ unit that writes; naming the points asks for none.
   (`domain/program-losses.ts`): any lower rate at any order amount, a reward that is gone, off, dearer or
   worse, or a shorter life. Such a version starts on a Market day at least 61 days later (one day is for
   sending the notices). The CHECK `program_versions_notice_check` holds 60 days, whoever writes. The admin
-  is never asked whether it is a loss. The notices themselves are not in this part.
+  is never asked whether it is a loss. The mail to buyers comes with part 2; until then `loyalty.lossNoticeOn` is
+  false and a loss is refused (`loyalty.loss-notice-off`). It is the emergency stop of losses too.
 - **One change waits at a time** (`loyalty.change-scheduled`), so every change is compared with what buyers
   have today. A waiting version can be cancelled (`program_cancellations`); its number is never used again
   and it is never in force. One that began cannot be cancelled: publish another.
@@ -102,7 +103,8 @@ unit that writes; naming the points asks for none.
 - **Limits** are Market config: `loyalty.maxRewardMinor` (one reward) and `loyalty.maxReturnBps` (what the
   points of a purchase may give back, also of the points buyers hold from earlier, higher rates). A free
   delivery and a month of a plan have no price, so they cost at least `loyalty.minDeliveryPoints` and
-  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the 60 days of a loss. The cost check prices points by the reward that gives the most money
+  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the 60 days of a loss. Every rate that was ever in force counts, also while the program was off, so a
+  mistyped high rate keeps cheap rewards out for good: this fails safe. The cost check prices points by the reward that gives the most money
   for them; free deliveries and plan months have no fixed price and are not in it. The month's figure uses
   reporting's sales of the last 30 days and is left out when those are unknown or not for this admin.
 - **The name** is `loyalty.program_names`, the highest version. It counts at once. Nothing can be published

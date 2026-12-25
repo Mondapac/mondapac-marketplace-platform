@@ -27,6 +27,12 @@ export type GrantedConsent = Pick<
   'accountId' | 'granted' | 'source' | 'kinds'
 >;
 
+/** From `from` until before `to`. */
+export interface InstantWindow {
+  readonly from: Temporal.Instant;
+  readonly to: Temporal.Instant;
+}
+
 /** One change, appended to the history and never changed. */
 export interface MarketingConsentChange {
   readonly id: Id<'MarketingConsentChange'>;
@@ -51,13 +57,25 @@ export interface MarketingConsentRepository {
     channel: MarketingChannel,
   ): Promise<MarketingConsentRecord | null>;
 
-  /** The consents given now on a channel, by account id, after the account given. */
+  /**
+   * The consents given now on a channel, by account id, after the account given; with `changed`,
+   * only those last changed from its start until before its end.
+   */
   grantedPage(
     market: MarketContext,
     channel: MarketingChannel,
     after: Id<'Account'> | null,
     limit: number,
+    changed?: InstantWindow,
   ): Promise<readonly GrantedConsent[]>;
+
+  /** Which of these accounts had agreed on the channel at some time before `before`. */
+  agreedBefore(
+    market: MarketContext,
+    channel: MarketingChannel,
+    accountIds: readonly Id<'Account'>[],
+    before: Temporal.Instant,
+  ): Promise<ReadonlySet<Id<'Account'>>>;
 
   /**
    * One account's changes of the Market, of the channels given (null: all), by time then id in

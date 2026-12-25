@@ -17,6 +17,7 @@ const STATUS: Readonly<
   'loyalty.change-scheduled': 409,
   'loyalty.name-missing': 409,
   'loyalty.not-scheduled': 409,
+  'loyalty.loss-notice-off': 409,
   'loyalty.unavailable': 503,
 };
 

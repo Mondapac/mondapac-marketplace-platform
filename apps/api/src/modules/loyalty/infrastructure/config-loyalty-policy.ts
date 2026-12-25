@@ -30,6 +30,7 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
       maxRewardMinor: BigInt(loyalty.maxRewardMinor),
       minDeliveryPoints: loyalty.minDeliveryPoints,
       minPlanMonthPoints: loyalty.minPlanMonthPoints,
+      lossNoticeOn: loyalty.lossNoticeOn,
       maxReturnBps: loyalty.maxReturnBps,
     };
   }

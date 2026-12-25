@@ -330,6 +330,7 @@ export async function publishProgram(
     if (issues.length > 0) return invalid(issues);
     if (current !== null && unchanged) return ok(current);
     const worse = losses.length > 0;
+    if (worse && !settings.lossNoticeOn) return err({ code: 'loyalty.loss-notice-off' });
     const start = readStart(input.startsOn, worse, now, settings.timeZone);
     if ('issue' in start) return invalid([start.issue]);
     const proof = await spendProof(deps, context);

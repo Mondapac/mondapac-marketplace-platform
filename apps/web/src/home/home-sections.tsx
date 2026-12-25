@@ -1,7 +1,8 @@
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { SAMPLE_SELLER_ART } from '../icons/seller-art.tsx';
 import { LogoPicture } from '../seller/store-picture.tsx';
+import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import type {
@@ -377,6 +378,8 @@ function Sellers({
   readonly sellers: readonly HomeSeller[];
 }) {
   const t = useTranslations('home');
+  const tSeller = useTranslations('seller');
+  const locale = useLocale();
   return (
     <section>
       <SectionHead title={title} href={href} />
@@ -399,7 +402,15 @@ function Sellers({
                   <LogoPicture image={s.logoImage} fallback={tile} />
                 )}
                 <b>{s.name}</b>
-                {s.minimumOrder === undefined ? null : <span className="mn">{s.minimumOrder}</span>}
+                {s.minimumOrder === undefined ? null : (
+                  <span className="mn">
+                    {s.minimumOrder === null
+                      ? tSeller('no-minimum')
+                      : tSeller('minimum', {
+                          amount: formatMoney(s.minimumOrder, locale, { whole: true }),
+                        })}
+                  </span>
+                )}
               </Link>
             );
           })}

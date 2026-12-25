@@ -131,8 +131,9 @@ files we ship are the publisher's own, so they keep the name. The font-id column
 
 - `apps/web/src/preferences/appearance.ts` reads `fonts` (a closed list again, `FONT_IDS`; an id outside it
   is `default`) and writes the chosen stacks inline on `<html>` as `--sf-head-font`, `--sf-body-font`,
-  `--sf-fa-font`, `--sf-ar-font`; `app/globals.css` builds `--sf-font-head/body` from them (script font after
-  the English font, so Latin letters and prices keep the English fonts on fa and ar pages).
+  `--sf-fa-font`, `--sf-ar-font`; `app/globals.css` builds `--sf-font-head/body` from them (script font
+  first but held to its own letters, so Latin letters and prices keep the English fonts on fa and ar pages;
+  docs/modules/languages/notes.md, "The buyer site in twelve languages").
 - `src/i18n/fonts.ts` declares every font with `next/font/local` (files and licence text in
   `src/i18n/font-files`), none preloaded except the shipped ones, and `fontClassNames(locale, picks)` puts
   only the chosen fonts' variables on `<html>`: a font that is not chosen is never downloaded.

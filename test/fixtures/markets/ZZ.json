@@ -98,6 +98,7 @@
     "enabled": true,
     "maxRewardMinor": 2000,
     "maxReturnBps": 1000,
+    "lossNoticeOn": true,
     "minDeliveryPoints": 300,
     "minPlanMonthPoints": 300
   },
@@ -167,6 +168,12 @@
     "reviewRequests": {
       "mode": "test",
       "reviewsPage": "https://storefront.zz.test/account/reviews"
+    },
+    "automaticMails": {
+      "mode": "test",
+      "shopPage": "https://storefront.zz.test/",
+      "rewardsPage": "https://storefront.zz.test/account/rewards",
+      "holdOutBps": 1000
     }
   },
   "customers": {

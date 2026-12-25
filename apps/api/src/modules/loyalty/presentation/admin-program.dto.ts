@@ -153,6 +153,11 @@ export class ProgramLimitsBody {
   @ApiProperty({ description: 'The least points of a free delivery.' }) minDeliveryPoints!: number;
   @ApiProperty({ description: 'The least points of one month of a plan.' })
   minPlanMonthPoints!: number;
+  @ApiProperty({
+    description:
+      'False: a change that takes something away is refused, as buyers are not told yet.',
+  })
+  lossNoticeOn!: boolean;
 }
 
 export class ProgramBody {
@@ -253,6 +258,7 @@ export const programBody = (view: ProgramView): ProgramBody => ({
     maxReturnBps: view.settings.maxReturnBps,
     minDeliveryPoints: view.settings.minDeliveryPoints,
     minPlanMonthPoints: view.settings.minPlanMonthPoints,
+    lossNoticeOn: view.settings.lossNoticeOn,
   },
   earliestWorseStart: view.earliestWorseStart.toString(),
   enabled: view.settings.enabled,

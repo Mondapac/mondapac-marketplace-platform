@@ -39,9 +39,12 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 import { compareAccounts, type ReferralCheck } from './referral-comparison';
 import {
   capReached,
+  endCouponsOfErased,
+  erasedOf,
   lockProgram,
   minFirstOrderOf,
   payFor,
+  payThoseThere,
   reserveRewards,
   shortageOf,
 } from './referral-reward';
@@ -236,6 +239,8 @@ interface Facts {
   readonly anchor: PayoutAnchor;
   readonly broughtBy: 'yes' | 'no';
   readonly check: ReferralCheck;
+  /** Who of the two has no account any more. */
+  readonly erased: ReadonlySet<Id<'Account'>>;
 }
 
 /** Decides in one unit: pays when a release is wanted and nothing stands against it. */
@@ -244,7 +249,7 @@ async function lookInUnit(
   context: CallContext,
   settings: PromotionsSettings | null,
   id: Id<'Referral'>,
-  { order, anchor, broughtBy, check }: Facts,
+  { order, anchor, broughtBy, check, erased }: Facts,
   causedBy: Id<'event'>,
 ): Promise<Result<readonly CreditRecord[] | null, CreditFlowFailure>> {
   const { market } = context;
@@ -272,10 +277,11 @@ async function lookInUnit(
   if (kept < 1n || (program !== null && kept < minFirstOrderOf(program))) {
     findings.push('ORDER_RETURNED');
   }
-  const pay =
+  const full =
     program === null || settings === null || order.goodsPaid.currency !== settings.currency
       ? null
       : payFor(program, settings, order, now);
+  const pay = full === null ? null : payThoseThere(full, referral, erased);
   if (program === null || settings === null || pay === null || pay.mode !== 'REAL') {
     findings.push('NOT_PAYABLE');
   } else {
@@ -352,8 +358,8 @@ export async function checkHeldReferral(
   if (id === null) return err({ code: 'validation.failed' });
   const { delivery } = input;
   const { market } = context;
-  const pay = async (credits: readonly CreditRecord[]) => {
-    const settlements = await grantPending(deps, context, credits);
+  const pay = async (credits: readonly CreditRecord[], gone?: ReadonlySet<Id<'Account'>>) => {
+    const settlements = await grantPending(deps, context, credits, gone);
     return settlements === null
       ? tryAgain()
       : settleAndHandle(deps, context, delivery, settlements, 'issued');
@@ -398,7 +404,8 @@ export async function checkHeldReferral(
   const order = await deps.orderFacts.read(context, { orderId, sellerOrderId });
   const anchor = await deps.payoutAnchors.anchorOf(context, sellerOrderId);
   const broughtBy = await broughtByReferrer(deps, context, referral);
-  if (!order.known || !anchor.known || broughtBy === 'unknown') {
+  const erased = await erasedOf(deps, context, referral);
+  if (!order.known || !anchor.known || broughtBy === 'unknown' || erased === null) {
     logger.warn({
       msg: 'promotions.referral-check.facts-unknown',
       referralId: id,
@@ -414,10 +421,11 @@ export async function checkHeldReferral(
       context,
       switched === 'off' ? null : switched,
       id,
-      { order: order.value, anchor: anchor.value, broughtBy, check },
+      { order: order.value, anchor: anchor.value, broughtBy, check, erased },
       delivery.eventId,
     ),
   );
   if (!looked.ok) return looked;
-  return looked.value === null ? handled(deps, context, delivery, 'held') : pay(looked.value);
+  if (looked.value === null) return handled(deps, context, delivery, 'held');
+  return pay(looked.value, await endCouponsOfErased(deps, context, referral));
 }

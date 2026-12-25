@@ -62,6 +62,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   let audited: AuditEntry[];
   let plans: readonly PlanColumn[] | null;
   let sales: bigint | null;
+  let lossNoticeOn: boolean;
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -70,6 +71,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     audited = [];
     plans = [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }];
     sales = null;
+    lossNoticeOn = true;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       programs,
@@ -78,7 +80,12 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
         salesOfLastMonth: () => Promise.resolve(sales),
         adminNames: () => Promise.resolve(new Map()),
       },
-      policy: new ConfigLoyaltyPolicy(markets),
+      policy: {
+        program: (of) => {
+          const settings = new ConfigLoyaltyPolicy(markets).program(of);
+          return settings === null ? null : { ...settings, lossNoticeOn };
+        },
+      },
       stepUp,
       audit: {
         record: (_context, entry) => {
@@ -259,6 +266,17 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     expect(await publish(rich)).toEqual(wrong('rates', 'return-too-high'));
     expect((await preview({})).fields).toHaveLength(3);
     expect(programs.versions).toHaveLength(1);
+  });
+
+  it('takes nothing away while buyers are not told about it', async () => {
+    await rename('Mondapoint');
+    await publish(draft());
+    lossNoticeOn = false;
+    const startsOn = (await view()).earliestWorseStart.toString();
+    expect(await publish({ ...again(50), startsOn })).toEqual(
+      err({ code: 'loyalty.loss-notice-off' }),
+    );
+    expect(await publish(again(150))).toMatchObject({ ok: true });
   });
 
   it('prices a cheaper reward by the points buyers hold from higher rates', async () => {
