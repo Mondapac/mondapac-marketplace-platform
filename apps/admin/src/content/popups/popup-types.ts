@@ -184,6 +184,7 @@ export const POPUP_OFFER_HOLDS = [
   'promotions-off',
   'first-order-off',
   'tax-ruling',
+  'outside-hours',
   'test-mode',
 ] as const;
 

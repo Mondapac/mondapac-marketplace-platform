@@ -5104,7 +5104,8 @@
           "pending-approval": "The offer waits for approval: the slide waits.",
           "promotions-off": "Promotions are off in this Market: the slide waits.",
           "first-order-off": "The first order discount is off: the slide waits.",
-          "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then."
+          "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then.",
+          "outside-hours": "The offer runs only on certain days or hours: the slide waits for them."
         },
         "line": {
           "example": "The line will say: {line}, with its conditions and end date",
@@ -6890,6 +6891,7 @@
           "promotions-off": "Hidden on the site: promotions are off in this Market.",
           "first-order-off": "Hidden on the site: the first-order discount is off (Settings › Promotions).",
           "tax-ruling": "Hidden on the site: platform-funded offers wait for the GST ruling (Settings › Promotions). You can send the popup for approval; it shows by itself afterwards.",
+          "outside-hours": "Hidden on the site: the offer runs only on certain days or hours. The popup shows by itself in them.",
           "test-mode": "Hidden on the site: the offer is in test mode, so buyers do not get it.",
           "unknown": "Hidden on the site: the offer is not running now."
         },
@@ -6899,6 +6901,7 @@
           "promotions-off": "Promotions off",
           "first-order-off": "Off",
           "tax-ruling": "Waits for the GST ruling",
+          "outside-hours": "Outside its hours",
           "test-mode": "Test mode",
           "unknown": "Not running",
           "scheduled": "Starts {at}",
@@ -30321,6 +30324,7 @@
         "about": "Create or change a promotion of the platform: what it gives, who can use it, its limits and its dates.",
         "good": [
           "Try a cart shows what a buyer would pay before you save. Nothing is saved by it.",
+          "Only on certain days or hours: outside them a cart gets no discount and the code does not work. Try a cart counts the discount as running.",
           "The type, the code and who pays cannot be changed after creation. Duplicate the promotion to change them.",
           "What Mondapac pays on an item never goes above its own commission on that item.",
           "A change applies to new orders only."
@@ -34783,6 +34787,7 @@
       "pays-seller": "Seller",
       "pays-shared": "Platform {platform}, sellers {sellers}",
       "label": {
+        "hours": "Runs only on",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
         "max-per-order": "Most off one order",

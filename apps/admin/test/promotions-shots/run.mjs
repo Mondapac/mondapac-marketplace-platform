@@ -69,6 +69,8 @@ const views = [
   ['form-campaign', 'form&type=CO_FUNDED_CAMPAIGN', 'Try a cart', async () => undefined, true],
   ['form-group', 'form&type=CUSTOMER_GROUP', 'Try a cart', async () => undefined, true],
   ['form-delivery', 'form&type=FREE_SHIPPING', 'Try a cart', async () => undefined, true],
+  ['form-hours', 'form&type=CART_DISCOUNT', 'Try a cart', hours, true],
+  ['form-hours-errors', 'form&type=CART_DISCOUNT', 'Try a cart', hoursErrors, true],
   ['form-flash', 'form&type=FLASH_SALE', 'Try a cart', async () => undefined, true],
   ['form-category', 'form&type=CART_CODE', 'Try a cart', goods('Categories', 'Spices'), true],
   ['form-brand', 'form&type=CART_DISCOUNT', 'Try a cart', goods('Brands', 'Zar'), true],
@@ -140,6 +142,20 @@ async function budget(page) {
   await page.getByRole('tab', { name: 'Overview' }).click();
   await page.getByRole('button', { name: 'Change budget…' }).click();
   await page.getByRole('textbox', { name: 'New total budget (AUD)' }).fill('4000');
+}
+async function hours(page) {
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Tuesday night');
+  await page.getByRole('textbox', { name: 'Percentage off (%)' }).fill('10');
+  await page.getByRole('switch', { name: 'Only on certain days or hours' }).click();
+  for (const day of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
+    await page.getByRole('checkbox', { name: day }).click();
+  }
+  await page.getByLabel('From', { exact: true }).fill('22:00');
+  await page.getByLabel('To', { exact: true }).fill('02:00');
+}
+async function hoursErrors(page) {
+  await page.getByRole('switch', { name: 'Only on certain days or hours' }).click();
+  await create(page);
 }
 const only = process.argv[3]?.split(',');
 const page = await browser.newPage({ deviceScaleFactor: 1 });

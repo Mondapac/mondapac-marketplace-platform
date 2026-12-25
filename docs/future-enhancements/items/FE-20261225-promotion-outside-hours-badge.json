@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-promotion-outside-hours-badge",
+  "area": "admin",
+  "title": "Show that a promotion is outside its hours now",
+  "desc": "The promotions list, the seller's discounts list and their pages show Active for a promotion with hours, also while it is closed. A small mark with the next opening would say why no buyer gets it now.",
+  "src": "Marketing plan PR 2.2",
+  "date": "2026-12-25",
+  "trig": "When promotions with hours are in regular use",
+  "prio": "متوسط",
+  "status": "موکول"
+}

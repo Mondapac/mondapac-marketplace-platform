@@ -50,6 +50,8 @@ const views = [
   ['form-errors', 'form&type=CART_CODE', 'You receive', create, true],
   ['form-new-seller', 'form&type=SELLER_SALE&new=1', 'You receive', products, false],
   ['form-buy-get', 'form&type=BUY_X_GET_Y', 'You receive', async () => undefined, true],
+  ['form-hours', 'form&type=CART_DISCOUNT', 'You receive', hours, true],
+  ['form-hours-errors', 'form&type=CART_DISCOUNT', 'You receive', hoursErrors, true],
   ['form-flash', 'form&type=FLASH_SALE', 'You receive', async () => undefined, true],
   ['form-bundle', 'edit', 'Units of Raw honey 500 g', async () => undefined, true],
 ];
@@ -73,6 +75,20 @@ async function create(page) {
 async function products(page) {
   await page.getByRole('combobox', { name: /^Products/ }).click();
   await page.getByText('Medjool dates 1 kg').first().waitFor();
+}
+async function hours(page) {
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Tuesday night');
+  await page.getByRole('textbox', { name: 'Percentage off (%)' }).fill('10');
+  await page.getByRole('switch', { name: 'Only on certain days or hours' }).click();
+  for (const day of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
+    await page.getByRole('checkbox', { name: day }).click();
+  }
+  await page.getByLabel('From', { exact: true }).fill('22:00');
+  await page.getByLabel('To', { exact: true }).fill('02:00');
+}
+async function hoursErrors(page) {
+  await page.getByRole('switch', { name: 'Only on certain days or hours' }).click();
+  await create(page);
 }
 const only = process.argv[3]?.split(',');
 const page = await browser.newPage({ deviceScaleFactor: 1 });

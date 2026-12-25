@@ -103,6 +103,7 @@ import type {
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
 import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
+import { isOpenAt } from '../../src/modules/promotions/domain/promotion-hours';
 import { UNIT_SALE_TYPES } from '../../src/modules/promotions/domain/was-price';
 
 // The promotions tables in memory, with the rules the tables enforce: a Market-unique code, one
@@ -292,6 +293,7 @@ export class MemoryPromotions implements PromotionRepository {
           r.status === 'ACTIVE' &&
           r.startsAt.epochMilliseconds <= now.epochMilliseconds &&
           (r.endsAt === null || r.endsAt.epochMilliseconds > now.epochMilliseconds) &&
+          isOpenAt(r.hours, now) &&
           (r.ownerSellerId === null || scope.sellerIds.includes(r.ownerSellerId)) &&
           (r.productIds.length === 0 || r.productIds.some((p) => scope.productIds.includes(p))),
       ),
@@ -333,7 +335,8 @@ export class MemoryPromotions implements PromotionRepository {
             types.includes(r.type) &&
             r.status === 'ACTIVE' &&
             r.startsAt.epochMilliseconds <= now.epochMilliseconds &&
-            (r.endsAt === null || r.endsAt.epochMilliseconds > now.epochMilliseconds),
+            (r.endsAt === null || r.endsAt.epochMilliseconds > now.epochMilliseconds) &&
+            isOpenAt(r.hours, now),
         )
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     );
@@ -662,6 +665,12 @@ export class FakeSellerActivity implements SellerActivity {
   readonly since = new Map<Id<'Seller'>, Temporal.Instant>();
   activeSince(_context: CallContext, sellerId: Id<'Seller'>) {
     return Promise.resolve(this.since.get(sellerId) ?? null);
+  }
+  /** Null: no approved file. */
+  zone: string | null = null;
+  zoneUnreadable = false;
+  operatingZone() {
+    return Promise.resolve(this.zoneUnreadable ? null : { zone: this.zone });
   }
 }
 
