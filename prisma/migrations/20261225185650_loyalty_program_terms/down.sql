@@ -1,4 +1,4 @@
--- Reverses 20261225185550_loyalty_program_terms. The name of the points is lost.
+-- Reverses 20261225185650_loyalty_program_terms. The name of the points is lost.
 SET lock_timeout = '5s';
 
 BEGIN;
