@@ -26,11 +26,14 @@ const templates = await import(
 const BUYER_FAMILIES = new Set(['order', 'refund', 'cancelled', 'marketing']);
 const notifications = new Map();
 for (const [id, family] of Object.entries(templates.TEMPLATE_FAMILY)) {
-  if (!BUYER_FAMILIES.has(family)) continue;
+  if (!BUYER_FAMILIES.has(family) && !templates.BUYER_ACCOUNT_TEMPLATES.includes(id)) continue;
   const text = templates.templateFor(id, 'en');
   if (typeof text.subject === 'string')
     notifications.set(`notifications.${id}.subject`, text.subject);
   notifications.set(`notifications.${id}.body`, text.body);
+}
+for (const [row, english] of Object.entries(templates.POINTS_CHANGE_ROWS)) {
+  notifications.set(`notifications.points-change.${row}`, english);
 }
 
 function releaseOrdinal() {

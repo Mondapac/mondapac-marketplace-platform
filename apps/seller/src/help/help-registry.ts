@@ -31,6 +31,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/campaigns/[campaignId]', slug: 'campaigns-campaignId' },
     { route: '/invite-customers', slug: 'invite-customers' },
     { route: '/exclusive-perks', slug: 'exclusive-perks' },
+    { route: '/refer-a-seller', slug: 'refer-a-seller' },
     { route: '/customers', slug: 'customers' },
     { route: '/customers/[code]', slug: 'customers-code' },
     { route: '/reviews', slug: 'reviews' },

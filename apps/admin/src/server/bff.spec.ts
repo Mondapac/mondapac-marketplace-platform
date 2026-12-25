@@ -7640,6 +7640,53 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     expect(upstream).toHaveBeenCalledTimes(7);
   });
 
+  it('relays the three places of a language, its panels and the translators (ADR-0068)', async () => {
+    const upstream = upstreamOk();
+    const account = signOff;
+    for (const target of [
+      'languages/admin/language-surfaces',
+      'languages/admin/translator-scopes',
+      'languages/admin/languages/fa/panels/seller-panel/gate',
+      'languages/admin/languages/fa/panels/admin-panel/gate',
+    ]) {
+      expect((await relay(config, get(target), path(target), upstream)).status).toBe(200);
+    }
+    for (const target of [
+      'languages/admin/languages/fa/panels/seller-panel/pages-seen',
+      'languages/admin/languages/fa/panels/admin-panel/publish',
+      'languages/admin/languages/fa/panels/seller-panel/turn-off',
+      `languages/admin/translator-scopes/${account}`,
+      `languages/admin/translator-scopes/${account}/remove`,
+    ]) {
+      expect((await relay(config, send(target), path(target), upstream)).status).toBe(200);
+      const plain = post(target, { host: 'admin.localhost:3002' });
+      expect((await relay(config, plain, path(target), upstream)).status).toBe(403);
+    }
+    expect(upstream).toHaveBeenCalledTimes(9);
+    // The site has routes of its own; the texts of a panel are not this page's to read.
+    for (const target of [
+      'languages/admin/languages/fa/panels/site/gate',
+      'languages/admin/languages/FA/panels/seller-panel/gate',
+      'languages/admin/translator-scopes/me',
+      'languages/admin/panel-texts/fa',
+    ]) {
+      expect((await relay(config, get(target), path(target), upstream)).status).toBe(404);
+      expect((await relay(config, send(target), path(target), upstream)).status).toBe(404);
+    }
+    expect(upstream).toHaveBeenCalledTimes(9);
+  });
+
+  it('passes the place of a history, and drops one it does not know', async () => {
+    const upstream = upstreamOk();
+    const target = 'languages/admin/languages/fa/history';
+    for (const query of ['?surface=seller-panel&page=2', '?surface=shop']) {
+      await relay(config, get(`${target}${query}`), path(target), upstream);
+    }
+    expect(
+      upstream.mock.calls.map(([url]) => (url instanceof Request ? url.url : String(url))),
+    ).toEqual([`http://api.test/${target}?surface=seller-panel`, `http://api.test/${target}`]);
+  });
+
   it('refuses a malformed language or sign-off id, and a write without the same origin', async () => {
     const upstream = upstreamOk();
     for (const target of [
@@ -8072,6 +8119,50 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     ['POST', 'promotions/admin/apology-coupons/all/approve'],
     ['POST', 'promotions/admin/gift-coupons'],
     ['POST', 'promotions/admin/gift-coupons/all/decline'],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});
+
+describe('relay of the points program (marketing plan PR 6.2)', () => {
+  const program = 'loyalty/admin/program';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    ['GET', program],
+    ['GET', `${program}/versions?before=21`],
+    ['POST', `${program}/preview`],
+    ['POST', `${program}/publish`],
+    ['POST', `${program}/cancel`],
+    ['PUT', `${program}/name`],
+  ])('passes %s %s', async (method, target) => {
+    const { status, address } = await send(method, target);
+    expect(status).toBe(200);
+    expect(address).toMatch(new RegExp(`/${target.replace('?', '[?]')}$`));
+  });
+
+  it('refuses a page of versions it cannot read', async () => {
+    expect((await send('GET', `${program}/versions?before=x`)).address).toBeUndefined();
+  });
+
+  it.each([
+    ['PUT', program],
+    ['DELETE', `${program}/versions`],
+    ['POST', `${program}/name`],
+    ['GET', `${program}/publish`],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });

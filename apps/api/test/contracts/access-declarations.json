@@ -432,6 +432,11 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "commission-payouts.view-own-commission-rewards",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "commission-payouts.view-own-exclusive-commission",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
@@ -971,8 +976,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "loyalty.check-change-pending", "rule": "system" },
   { "name": "loyalty.earn-order-points", "rule": "system" },
   { "name": "loyalty.forget-points-buyer", "rule": "system" },
+  { "name": "loyalty.list-buyers-with-points", "rule": "system" },
+  { "name": "loyalty.read-change-notice", "rule": "system" },
   { "name": "loyalty.settle-due-points", "rule": "system" },
   { "name": "loyalty.settle-order-points", "rule": "system" },
   { "name": "loyalty.sweep-points", "rule": "system" },
@@ -1029,6 +1037,7 @@
   { "name": "memberships.move-seller-plans", "rule": "system" },
   { "name": "memberships.read-buyer-level", "rule": "system" },
   { "name": "memberships.read-buyer-plan-at", "rule": "system" },
+  { "name": "memberships.read-buyer-plan-names", "rule": "system" },
   { "name": "memberships.read-member-benefits", "rule": "system" },
   {
     "name": "memberships.read-own-buyer-level",
@@ -1101,6 +1110,7 @@
   { "name": "notifications.send-order-push", "rule": "system" },
   { "name": "notifications.send-order-ready-mail", "rule": "system" },
   { "name": "notifications.send-order-shipped-mail", "rule": "system" },
+  { "name": "notifications.send-points-change-notices", "rule": "system" },
   { "name": "notifications.send-review-helpful-notices", "rule": "system" },
   { "name": "notifications.send-review-requests", "rule": "system" },
   { "name": "notifications.send-seller-new-order-mail", "rule": "system" },

@@ -92,8 +92,13 @@ unit that writes; naming the points asks for none.
   (`domain/program-losses.ts`): any lower rate at any order amount, a reward that is gone, off, dearer or
   worse, or a shorter life. Such a version starts on a Market day at least 61 days later (one day is for
   sending the notices). The CHECK `program_versions_notice_check` holds 60 days, whoever writes. The admin
-  is never asked whether it is a loss. The mail to buyers comes with part 2; until then `loyalty.lossNoticeOn` is
-  false and a loss is refused (`loyalty.loss-notice-off`). It is the emergency stop of losses too.
+  is never asked whether it is a loss. `loyalty.lossNoticeOn` (AU true) is
+  the emergency stop of losses: off, one is refused (`loyalty.loss-notice-off`).
+- **Buyers are told by email** (`notifications.points-change-notices`, every 15 minutes, while the change
+  waits): every open account with points, waiting or usable, once per version. Loyalty says what gets worse
+  (`domain/change-notice.ts`, `LOYALTY_NOTICE_FACADE`); the texts and the sending are described in
+  `docs/modules/notifications/points-change-mail.md`. Cancelling the change stops the mails that have not left; nobody is told of the
+  cancellation (FE-20261225-points-change-cancelled-mail).
 - **One change waits at a time** (`loyalty.change-scheduled`), so every change is compared with what buyers
   have today. A waiting version can be cancelled (`program_cancellations`); its number is never used again
   and it is never in force. One that began cannot be cancelled: publish another.

@@ -184,7 +184,7 @@
     "enabled": false,
     "maxRewardMinor": 2000,
     "maxReturnBps": 1000,
-    "lossNoticeOn": false,
+    "lossNoticeOn": true,
     "minDeliveryPoints": 300,
     "minPlanMonthPoints": 300
   },
@@ -273,6 +273,7 @@
     "unsubscribePage": "https://storefront.au.mondapac.test/email/unsubscribe",
     "sellerMissingDetailsPage": "https://seller.au.mondapac.test/products",
     "oneClickUnsubscribeUrl": "https://api.au.mondapac.test/notifications/unsubscribe/AU",
+    "pointsPage": "https://storefront.au.mondapac.test/account/rewards",
     "emailKinds": { "enabled": false },
     "customerPush": { "enabled": false },
     "marketingMail": { "quietFrom": "20:00", "quietUntil": "09:00" },

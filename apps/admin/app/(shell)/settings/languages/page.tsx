@@ -2,17 +2,23 @@ import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { LanguagesPanel } from '../../../../src/languages/languages-panel.tsx';
+import { readTranslatorPeople } from '../../../../src/languages/read-translators.ts';
 import {
-  COVERAGE_PATH,
+  LANGUAGE_SURFACES_PATH,
   LANGUAGES_MANAGE_PERMISSION,
   LANGUAGES_PATH,
   LANGUAGES_VIEW_PERMISSION,
+  TRANSLATOR_SCOPES_PATH,
+  type LanguageSurfaces,
   type MarketLanguages,
-  type TranslationCoverage,
+  type TranslatorScopes,
 } from '../../../../src/languages/types.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
+
+/** Lists the admin accounts, to name the translators (`GET identity/admin/team`). */
+const PEOPLE_PERMISSION = 'identity.admin-account.view';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -26,7 +32,7 @@ export default async function LanguagesPage() {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
   const title = t('languages.title');
-  const { permissionKeys, csrfToken } = gate.session;
+  const { accountId, permissionKeys, csrfToken } = gate.session;
   const shell = (body: React.ReactNode) => (
     <SettingsShell session={gate.session} linkId="languages" title={title}>
       {body}
@@ -45,7 +51,15 @@ export default async function LanguagesPage() {
       />,
     );
   }
-  const read = await serverGet<MarketLanguages>(LANGUAGES_PATH);
+  const canManage = permissionKeys.includes(LANGUAGES_MANAGE_PERMISSION);
+  // Only the list itself has to load: without the states the table shows dashes and Try again, and
+  // the Translators card says what is missing.
+  const [read, surfaces, scopes, people] = await Promise.all([
+    serverGet<MarketLanguages>(LANGUAGES_PATH),
+    serverGet<LanguageSurfaces>(LANGUAGE_SURFACES_PATH),
+    canManage ? serverGet<TranslatorScopes>(TRANSLATOR_SCOPES_PATH) : null,
+    canManage && permissionKeys.includes(PEOPLE_PERMISSION) ? readTranslatorPeople(t) : null,
+  ]);
   if (read.kind === 'signed-out') redirect('/session-ended');
   if (read.kind !== 'ok') {
     return shell(
@@ -58,14 +72,21 @@ export default async function LanguagesPage() {
       </SettingsPage>,
     );
   }
-  // A failed coverage read only leaves dashes in the Coverage column.
-  const coverage = await serverGet<TranslationCoverage>(COVERAGE_PATH);
   return shell(
     <LanguagesPanel
       initial={read.body}
-      initialCoverage={coverage.kind === 'ok' ? coverage.body : null}
+      initialSurfaces={surfaces.kind === 'ok' ? surfaces.body : null}
+      translators={
+        scopes === null
+          ? null
+          : {
+              scopes: scopes.kind === 'ok' ? scopes.body : null,
+              people,
+              ownAccountId: accountId,
+            }
+      }
       csrfToken={csrfToken}
-      canManage={permissionKeys.includes(LANGUAGES_MANAGE_PERMISSION)}
+      canManage={canManage}
     />,
   );
 }

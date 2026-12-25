@@ -7,7 +7,7 @@ import type { ProgramPeers } from '../application/ports/program-peers';
 /** {@link ProgramPeers} on the facades of memberships, reporting and identity, with the admin's own context. */
 export class FacadeProgramPeers implements ProgramPeers {
   constructor(
-    private readonly memberships: Pick<MembershipsFacade, 'programChoices'>,
+    private readonly memberships: Pick<MembershipsFacade, 'programChoices' | 'buyerPlanNames'>,
     private readonly reporting: Pick<ReportingKpiFacade, 'marketplaceFinance'>,
     private readonly actors: ChangeActorSource,
   ) {}
@@ -36,6 +36,10 @@ export class FacadeProgramPeers implements ProgramPeers {
     } catch {
       return null;
     }
+  }
+
+  planNames(context: CallContext) {
+    return this.memberships.buyerPlanNames(context);
   }
 
   /** Without names the history is still shown. */

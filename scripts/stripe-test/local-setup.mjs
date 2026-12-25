@@ -17,6 +17,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, loadDotEnv } from '../ops-data/guard.mjs';
+import {
+  STAND_IN_CONFIGURATION,
+  STAND_IN_PUBLISHABLE_KEY,
+  STAND_IN_SECRET_KEY,
+} from './stand-in/names.mjs';
 import { stripe } from './stripe-test-kit.mjs';
 
 export const STRIPE_ENV = resolve(ROOT, '.local/stripe.env');
@@ -98,7 +103,48 @@ function sayOn() {
   console.log(`  Test cards: ${GUIDE}`);
 }
 
+/** Writes what the start script reads; a webhook secret made before stays the same. */
+function writeStripeEnv(values) {
+  const before = existsSync(STRIPE_ENV) ? readValues(readFileSync(STRIPE_ENV, 'utf8')) : {};
+  const secretOf = (name) =>
+    (process.env[name] ?? '').trim() || before[name] || `whsec_${randomBytes(24).toString('hex')}`;
+  const all = {
+    ...values,
+    STRIPE_WEBHOOK_SECRET: secretOf('STRIPE_WEBHOOK_SECRET'),
+    STRIPE_CONNECT_WEBHOOK_SECRET: secretOf('STRIPE_CONNECT_WEBHOOK_SECRET'),
+  };
+  mkdirSync(resolve(ROOT, '.local'), { recursive: true });
+  rmSync(STRIPE_ENV, { force: true });
+  writeFileSync(
+    STRIPE_ENV,
+    Object.entries(all)
+      .map(([name, value]) => `${name}=${value}\n`)
+      .join(''),
+    { mode: 0o600 },
+  );
+}
+
+/**
+ * `--stand-in` (scripts/pilot-stand-in.bat): no key and no call to Stripe. The file names the stand-in's
+ * fixed keys, which win over keys in .env, and the module that sends Stripe's calls to it.
+ */
+function useStandIn() {
+  writeStripeEnv({
+    STRIPE_SECRET_KEY: STAND_IN_SECRET_KEY,
+    STRIPE_TEST_PUBLISHABLE_KEY: STAND_IN_PUBLISHABLE_KEY,
+    STRIPE_PAYMENT_METHOD_CONFIGURATION: STAND_IN_CONFIGURATION,
+    STRIPE_STAND_IN_IMPORT: new URL('./stand-in/redirect.mjs', import.meta.url).href,
+  });
+  console.log('Card payments: STAND-IN, not Stripe. No card is charged and no money moves.');
+  console.log(`  Test cards: ${GUIDE}`);
+}
+
 async function main() {
+  if (process.argv.includes('--stand-in')) {
+    loadDotEnv();
+    useStandIn();
+    return;
+  }
   // A codespace's keys come from its secrets, never from .env, so --check looks only there.
   if (!checkOnly) loadDotEnv();
   const key = keyOf(process.env.STRIPE_SECRET_KEY);
@@ -145,24 +191,10 @@ async function main() {
     return;
   }
 
-  const before = existsSync(STRIPE_ENV) ? readValues(readFileSync(STRIPE_ENV, 'utf8')) : {};
-  const secretOf = (name) =>
-    (process.env[name] ?? '').trim() || before[name] || `whsec_${randomBytes(24).toString('hex')}`;
-  const values = {
+  writeStripeEnv({
     STRIPE_PAYMENT_METHOD_CONFIGURATION: configuration,
     STRIPE_TEST_PUBLISHABLE_KEY: publishable,
-    STRIPE_WEBHOOK_SECRET: secretOf('STRIPE_WEBHOOK_SECRET'),
-    STRIPE_CONNECT_WEBHOOK_SECRET: secretOf('STRIPE_CONNECT_WEBHOOK_SECRET'),
-  };
-  mkdirSync(resolve(ROOT, '.local'), { recursive: true });
-  rmSync(STRIPE_ENV, { force: true });
-  writeFileSync(
-    STRIPE_ENV,
-    Object.entries(values)
-      .map(([name, value]) => `${name}=${value}\n`)
-      .join(''),
-    { mode: 0o600 },
-  );
+  });
   sayOn();
 }
 
