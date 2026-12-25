@@ -19,7 +19,10 @@ export interface CommissionRate {
 /**
  * `refund-sale` and `refund-shipping` give goods and delivery fees back (debits);
  * `refund-commission` returns the commission on refunded goods (a credit); the dispute kinds are
- * a debit and its reinstatement.
+ * a debit and its reinstatement; `cashback-seller` is the cashback the seller funds for its
+ * exclusive customers (a debit) and `refund-cashback-seller` what a refund returned of it;
+ * `commission-tax` is the tax on the commission (a debit) and `refund-commission-tax` what a
+ * refund returned of it.
  */
 export type LedgerKind =
   | 'sale'
@@ -30,7 +33,10 @@ export type LedgerKind =
   | 'refund-commission'
   | 'dispute-debit'
   | 'dispute-reinstate'
-  | 'cashback-seller';
+  | 'cashback-seller'
+  | 'refund-cashback-seller'
+  | 'commission-tax'
+  | 'refund-commission-tax';
 
 export const LEDGER_KINDS: readonly LedgerKind[] = [
   'sale',
@@ -42,6 +48,9 @@ export const LEDGER_KINDS: readonly LedgerKind[] = [
   'dispute-debit',
   'dispute-reinstate',
   'cashback-seller',
+  'refund-cashback-seller',
+  'commission-tax',
+  'refund-commission-tax',
 ];
 
 export interface LedgerEntry {
@@ -53,9 +62,12 @@ export interface LedgerEntry {
   readonly direction: 'credit' | 'debit';
   /** Minor units, never negative. */
   readonly amount: string;
-  /** Commission and its refund only, in basis points. */
+  /** In basis points: the commission rate, or the tax rate of a commission tax row; else null. */
   readonly rateBps: number | null;
-  /** Commission and its refund only: the line amount without GST, in minor units. */
+  /**
+   * In minor units: the line amount without GST of a commission row and its refund, the commission
+   * taxed of a commission tax row and its refund; else null.
+   */
   readonly baseAmount: string | null;
   /**
    * Commission and its refund only: the part a commission reward took off, or that went back to it,
@@ -84,6 +96,10 @@ export interface Ledger {
     readonly disputeReinstated: string;
     /** Minor units; cashback the seller funded for its exclusive customers (a debit). */
     readonly sellerCashback: string;
+    /** Minor units; the tax on the commission (a debit). Absent from an older API: read it as 0. */
+    readonly commissionTax?: string;
+    /** Minor units; tax on the commission returned on refunds (a credit). Absent: read it as 0. */
+    readonly refundedCommissionTax?: string;
     /** Minor units; may be negative (a refund after the money was counted). */
     readonly balance: string;
   };

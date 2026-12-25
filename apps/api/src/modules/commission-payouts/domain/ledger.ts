@@ -18,6 +18,11 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
  * `cashback-seller` (debit, customers phase 4c): the cashback a seller funds for its exclusive
  * customer, credited to the customer's wallet when the seller order was delivered; its source is
  * the promotions credit.
+ *
+ * `commission-tax` (debit) is the tax on the platform's own commission, added on top of it, and
+ * `refund-commission-tax` (credit) what a refund gives back of it (ADR-0073 decision 7): at most
+ * one row per commission row, with the tax rate and the commission it applies to. Read everywhere,
+ * written nowhere yet ({@link READ_ONLY_KINDS}).
  */
 export type LedgerKind =
   | 'sale'
@@ -29,7 +34,9 @@ export type LedgerKind =
   | 'dispute-debit'
   | 'dispute-reinstate'
   | 'cashback-seller'
-  | 'refund-cashback-seller';
+  | 'refund-cashback-seller'
+  | 'commission-tax'
+  | 'refund-commission-tax';
 
 export const LEDGER_KINDS: readonly LedgerKind[] = [
   'sale',
@@ -42,10 +49,31 @@ export const LEDGER_KINDS: readonly LedgerKind[] = [
   'dispute-reinstate',
   'cashback-seller',
   'refund-cashback-seller',
+  'commission-tax',
+  'refund-commission-tax',
 ];
 
+/**
+ * The kinds the ledger reads but nothing may write yet (ADR-0073 decision 11): the tax on the
+ * commission waits for the tax adviser's answer. The slice that writes them empties this list.
+ */
+export const READ_ONLY_KINDS: readonly LedgerKind[] = ['commission-tax', 'refund-commission-tax'];
+
+/** Refuses a row of a {@link READ_ONLY_KINDS} kind before anything is written (a programming error). */
+export function assertWritable(entries: readonly Pick<LedgerEntry, 'kind'>[]): void {
+  const refused = entries.find((entry) => READ_ONLY_KINDS.includes(entry.kind));
+  if (refused !== undefined) {
+    throw new RangeError(`commission-payouts: nothing writes a ${refused.kind} row yet (ADR-0073)`);
+  }
+}
+
 /** The kinds written when a seller order is paid; they carry no source id. */
-export const ORIGINAL_KINDS: readonly LedgerKind[] = ['sale', 'shipping', 'commission'];
+export const ORIGINAL_KINDS: readonly LedgerKind[] = [
+  'sale',
+  'shipping',
+  'commission',
+  'commission-tax',
+];
 
 const DEBITS: ReadonlySet<LedgerKind> = new Set([
   'commission',
@@ -53,6 +81,7 @@ const DEBITS: ReadonlySet<LedgerKind> = new Set([
   'refund-shipping',
   'dispute-debit',
   'cashback-seller',
+  'commission-tax',
 ]);
 
 /** Credits add to the seller's balance, debits take from it. */
@@ -68,7 +97,10 @@ export interface LedgerEntry {
   readonly kind: LedgerKind;
   /** Never negative; the kind says whether it is a credit or a debit. */
   readonly amount: Money;
-  /** `commission` and `refund-commission` only: the frozen rate and the base it applies to. */
+  /**
+   * The commission kinds: the frozen commission rate and the goods it applies to. The
+   * commission tax kinds: the tax rate and the commission it applies to. Null on every other kind.
+   */
   readonly rateBps: number | null;
   readonly baseAmount: bigint | null;
   /**
@@ -86,7 +118,7 @@ export interface LedgerEntry {
   readonly rewardAmount?: bigint | null;
   /**
    * The refund (or dispute) a reversal comes from, or the promotions credit of a seller's
-   * cashback; null for the three original kinds.
+   * cashback; null for {@link ORIGINAL_KINDS}.
    */
   readonly sourceId:
     Id<'Refund'> | Id<'Dispute'> | Id<'PromotionCredit'> | Id<'CreditClawback'> | null;
@@ -110,9 +142,14 @@ export interface LedgerTotals {
   readonly disputeReinstated: bigint;
   /** Cashback the seller funded for its exclusive customers (a debit). */
   readonly sellerCashback: bigint;
+  /** Tax on the commission (a debit). Not the platform's income. */
+  readonly commissionTax: bigint;
+  /** Tax on the commission given back to the seller on refunded goods (a credit). */
+  readonly refundedCommissionTax: bigint;
   /**
    * sales + shipping − commission − refunded sales − refunded shipping + refunded commission −
-   * dispute debits + dispute reinstated − seller cashback. May be negative.
+   * dispute debits + dispute reinstated − seller cashback − commission tax + refunded commission
+   * tax. May be negative.
    */
   readonly balance: bigint;
 }
@@ -128,6 +165,8 @@ export function totalsOf(sums: Readonly<Partial<Record<LedgerKind, bigint>>>): L
   const disputeReinstated = sums['dispute-reinstate'] ?? 0n;
   // Net of what refunds took back from the customer and returned to the seller (phase 4c-2).
   const sellerCashback = (sums['cashback-seller'] ?? 0n) - (sums['refund-cashback-seller'] ?? 0n);
+  const commissionTax = sums['commission-tax'] ?? 0n;
+  const refundedCommissionTax = sums['refund-commission-tax'] ?? 0n;
   return {
     sales,
     shipping,
@@ -138,6 +177,8 @@ export function totalsOf(sums: Readonly<Partial<Record<LedgerKind, bigint>>>): L
     disputeDebits,
     disputeReinstated,
     sellerCashback,
+    commissionTax,
+    refundedCommissionTax,
     balance:
       sales +
       shipping -
@@ -147,7 +188,9 @@ export function totalsOf(sums: Readonly<Partial<Record<LedgerKind, bigint>>>): L
       refundedCommission -
       disputeDebits +
       disputeReinstated -
-      sellerCashback,
+      sellerCashback -
+      commissionTax +
+      refundedCommissionTax,
   };
 }
 

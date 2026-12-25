@@ -36,6 +36,7 @@ import { PrismaLedgerKpiReader } from '../../src/modules/reporting/infrastructur
 import { PrismaOrderNetRevenueStore } from '../../src/modules/reporting/infrastructure/prisma-order-net-revenue-store';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import { TEST_MARKETS } from '../support/test-config';
+import { insertCommissionTaxRows } from './commission-tax-rows';
 import {
   createPersistence,
   gate,
@@ -395,6 +396,102 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
     await expect(
       db.unitOfWork.run(market, async () => ok(await deps.recorder.record(market, foreign))),
     ).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it('records the tax on the commission apart: off the earnings, in no sale and no commission', async () => {
+    const sellerId = idOf<'Seller'>();
+    const order = paidSellerOrder(sellerId);
+    const refund = order.refund(2_000n);
+    await append(market, [...order.paid, refund]);
+    await deliver(order.ids.sellerOrderId);
+    const earnings = async () => {
+      const read = await db.unitOfWork.run(
+        market,
+        async () => ok(await kpis.rangeSums(market, currency, february, sellerId)),
+        { readOnly: true },
+      );
+      if (!read.ok) throw new Error('read failed');
+      return sellerNetEarningsOf(read.value.sums, currency);
+    };
+    const before = await earnings();
+    expect(before).toMatchObject({ commission: 1200n, commissionTax: 0n, netEarnings: 6800n });
+
+    const commission = order.paid[1]!;
+    await insertCommissionTaxRows(owner, market, [
+      {
+        ...commission,
+        id: idOf<'LedgerEntry'>(),
+        kind: 'commission-tax',
+        amount: money(150n, currency),
+        rateBps: 1000,
+        baseAmount: 1500n,
+      },
+      {
+        ...refund,
+        id: idOf<'LedgerEntry'>(),
+        kind: 'refund-commission-tax',
+        amount: money(30n, currency),
+        rateBps: 1000,
+        baseAmount: 300n,
+      },
+    ]);
+    // The facade hands each row over with the commission it applies to.
+    const read = await facade.ledgerReportEntries(system(), {
+      sellerOrderIds: [order.ids.sellerOrderId],
+    });
+    expect(read.ok && read.value.map((e) => [e.kind, e.amount, e.baseAmount]).sort()).toEqual([
+      ['commission', 1500n, 10_000n],
+      ['commission-tax', 150n, 1500n],
+      ['refund-commission', 300n, 2_000n],
+      ['refund-commission-tax', 30n, 300n],
+    ]);
+    expect(await deliver(order.ids.sellerOrderId)).toEqual(ok({ handled: true, entries: 4 }));
+    expect((await rollup(sellerId)).map((row) => [row.kind, row.amount])).toEqual([
+      ['commission', '1500'],
+      ['commission-tax', '150'],
+      ['refund-commission', '300'],
+      ['refund-commission-tax', '30'],
+    ]);
+    // 6800 - 150 + 30; the sales and the commission do not move.
+    expect(await earnings()).toEqual({ ...before, commissionTax: 120n, netEarnings: 6680n });
+  });
+
+  it("holds reporting's own checks on the commission tax kinds", async () => {
+    const refusedBy = (promise: Promise<unknown>) =>
+      promise.then(
+        () => 'allowed',
+        (error: { constraint?: string }) => error.constraint,
+      );
+    const fact = (kind: string, amount: number, base: number | null) =>
+      refusedBy(
+        owner.query(
+          `INSERT INTO reporting.ledger_entries (market_id, tenant_id, entry_id, seller_order_id,
+             seller_id, kind, currency, amount, base_amount, occurred_at, market_day, recorded_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), '2031-01-20', now())`,
+          [market.marketId, market.tenantId, idOf(), idOf(), idOf(), kind, currency, amount, base],
+        ),
+      );
+    const day = (kind: string, amount: number, base: number) =>
+      refusedBy(
+        owner.query(
+          `INSERT INTO reporting.daily_ledger (market_id, tenant_id, market_day, seller_id, currency,
+             kind, entries, seller_orders, amount, base_amount, refreshed_at)
+           VALUES ($1, $2, '2031-01-20', $3, $4, $5, 1, 1, $6, $7, now())`,
+          [market.marketId, market.tenantId, idOf(), currency, kind, amount, base],
+        ),
+      );
+    for (const kind of ['commission-tax', 'refund-commission-tax']) {
+      expect(await fact(kind, 15, 150)).toBe('allowed');
+      expect(await fact(kind, 0, 0)).toBe('allowed');
+      expect(await fact(kind, 15, null)).toBe('ledger_entries_base_check');
+      expect(await fact(kind, 151, 150)).toBe('ledger_entries_base_check');
+      expect(await day(kind, 15, 150)).toBe('allowed');
+      expect(await day(kind, 15, -1)).toBe('daily_ledger_amounts_check');
+    }
+    expect(await fact('cashback-seller', 15, 150)).toBe('ledger_entries_base_check');
+    expect(await fact('sale', 15, null)).toMatch(/^ledger_entries_(kind|base)_check$/);
+    expect(await day('cashback-seller', 15, 150)).toBe('daily_ledger_amounts_check');
+    expect(await day('sale', 15, 0)).toBe('daily_ledger_kind_check');
   });
 
   it('pages recorded rows by entry id, the reportable kinds only', async () => {

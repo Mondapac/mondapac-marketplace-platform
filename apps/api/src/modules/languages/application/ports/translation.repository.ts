@@ -58,12 +58,13 @@ export interface TranslationRevision {
   readonly language: string;
   readonly key: string;
   readonly version: number;
-  readonly action: 'save' | 'approve';
+  /** `rejudge`: the system took a Reviewed text back, because the claim words of a release find a claim in it. */
+  readonly action: 'save' | 'approve' | 'rejudge';
   readonly text: string;
   readonly status: TranslationStatus;
   readonly englishFingerprint: string;
   readonly changedAt: Temporal.Instant;
-  /** Null for an AI draft: then `ai` names its source. */
+  /** Null for an AI draft (then `ai` names its source) and for a `rejudge`, which no person did. */
   readonly changedBy: Id<'Account'> | null;
   readonly ai: Pick<AiSource, 'model' | 'run'> | null;
 }
@@ -93,6 +94,10 @@ export interface KeySyncState {
   readonly recorded: RecordedRelease | null;
   /** The newest release whose sync has started and not ended; null when none is under way. */
   readonly syncing: number | null;
+  /** The release whose claim words last judged every Reviewed text; null when none did yet. */
+  readonly claimsJudged: number | null;
+  /** How often a node of an older release than the catalogue's saved a text of the site. */
+  readonly olderSaves: number;
 }
 
 export type StatusCounts = Readonly<Record<TranslationListStatus, number>>;
@@ -158,6 +163,20 @@ export interface AiDraftQuery {
   readonly limit: number;
 }
 
+/** One page of the Reviewed texts of a language. */
+export interface ReviewedPageQuery {
+  readonly language: string;
+  readonly kinds: readonly KeyKind[];
+  readonly after: string | null;
+  readonly limit: number;
+}
+
+/** A key with the language's translation of it. */
+export interface StoredText {
+  readonly key: TranslationKeyRecord;
+  readonly row: TranslationRecord;
+}
+
 /** The rows of one translator file: active keys in key order, from `offset`. */
 export interface TranslationFileQuery {
   readonly language: string;
@@ -215,6 +234,21 @@ export interface TranslationRepository {
     release: RecordedRelease,
     at: Temporal.Instant,
   ): Promise<void>;
+  /**
+   * Notes that every Reviewed text was judged with the claim words of `release`, the recorded one; false,
+   * and nothing noted, when a node of an older release saved a text since `olderSaves` was read.
+   */
+  recordClaimsJudged(market: MarketContext, release: number, olderSaves: number): Promise<boolean>;
+  /**
+   * A node of `release` saved or approved a text of the site. When the catalogue is, or is becoming, that
+   * of a newer release: takes the note above back and counts the save, so that a run under way sees it.
+   */
+  noteOlderSave(market: MarketContext, release: number): Promise<void>;
+  /**
+   * The active keys of these kinds with a Reviewed text in the language, in key order from after the
+   * key `after` (null: from the first), at most `limit`.
+   */
+  reviewedPage(market: MarketContext, query: ReviewedPageQuery): Promise<readonly StoredText[]>;
   /** Stores the facts of existing keys; nothing else of a key moves. */
   storeFacts(
     market: MarketContext,

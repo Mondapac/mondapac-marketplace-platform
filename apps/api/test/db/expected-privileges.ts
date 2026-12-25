@@ -1842,7 +1842,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'languages.translation_release': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['manifest_hash', 'release', 'synced_at', 'syncing_release'],
+      columnUpdate: [
+        'claims_release',
+        'manifest_hash',
+        'older_saves',
+        'release',
+        'synced_at',
+        'syncing_release',
+      ],
     },
     'languages.translations': {
       table: ['INSERT', 'SELECT'],

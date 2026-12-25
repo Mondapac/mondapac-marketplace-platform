@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import { Client } from 'pg';
 import type { PayoutHoldRecord } from '../../src/modules/commission-payouts/application/ports/payout-hold.repository';
 import type { LedgerEntry } from '../../src/modules/commission-payouts/domain/ledger';
 import {
@@ -15,12 +16,14 @@ import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts
 import { PrismaSellerPageListReader } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-page-list.reader';
 import { MemorySellerPageLists } from '../support/commission-payouts-seller-page-fakes';
 import { TEST_MARKETS } from '../support/test-config';
+import { insertCommissionTaxRows } from './commission-tax-rows';
 import {
   createPersistence,
   marketOf,
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { testDatabaseUrl } from './test-database';
 
 // The seller page's two lists (super lists 27 and 28) on PostgreSQL, as the application role,
 // for both Market fixtures: the filters, the sorts with their tie, the Previous/Next cursor over
@@ -140,6 +143,41 @@ describe.each(TEST_MARKETS)('the seller page lists in market %s (database)', (co
       ),
     ).toEqual([sale.id]);
     expect(await read(other, () => reader.ledgerByIds(other, s, [sale.id]))).toEqual([]);
+  });
+
+  it('lists the tax on the commission by kind, with its rate, base and source', async () => {
+    const s = seller();
+    const sale = await entryOf(s, { amount: 500n });
+    const charged: LedgerEntry = {
+      ...sale,
+      id: randomUUID() as Id<'LedgerEntry'>,
+      kind: 'commission-tax',
+      amount: money(8n, CURRENCY[code]),
+      rateBps: 1000,
+      baseAmount: 75n,
+    };
+    const returned: LedgerEntry = {
+      ...charged,
+      id: randomUUID() as Id<'LedgerEntry'>,
+      kind: 'refund-commission-tax',
+      sourceId: randomUUID() as Id<'Refund'>,
+    };
+    const sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+    try {
+      await insertCommissionTaxRows(sql, market, [charged, returned]);
+    } finally {
+      await sql.end();
+    }
+    for (const row of [charged, returned]) {
+      const filter = ledgerFilter(s, { kinds: [row.kind] });
+      expect(
+        await read(market, () =>
+          reader.ledgerPage(market, filter, { key: 'recorded', direction: 'desc' }, 0, 10),
+        ),
+      ).toEqual([row]);
+    }
+    expect(await read(market, () => reader.ledgerCount(market, ledgerFilter(s)))).toBe(3);
   });
 
   it('walks the ledger cursor over one instant and across two, ties by id', async () => {

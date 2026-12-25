@@ -12,7 +12,8 @@ export const SYNC_TRANSLATION_KEYS_JOB = 'languages.sync-translation-keys';
  * in short batches under the Market's database lock, and only a manifest whose release is newer than
  * the recorded one changes keys. A worker of an older release changes nothing, a second worker of the
  * same release shares the batches, and the daily run finishes a run that stopped half way and
- * repairs the facts the Translations list filters by. A refusal throws, so the scheduler logs that Market's run as failed and goes on.
+ * repairs the facts the Translations list filters by. Every run ends by judging the live texts again with the claim words of the release
+ * (`claim-rejudge-flow.ts`). A refusal throws, so the scheduler logs that Market's run as failed and goes on.
  */
 export function syncTranslationKeysJob(sync: SyncTranslationKeys): JobDefinition {
   const logger = new Logger('SyncTranslationKeysJob');
