@@ -23,6 +23,7 @@ describe('the sections the dashboard asks for', () => {
     ).toEqual([
       'operations',
       'finance',
+      'net-revenue',
       'market-target',
       'highlight-sales',
       'highlight-orders',
@@ -42,10 +43,22 @@ describe('the sections the dashboard asks for', () => {
       'highlight-sellers',
       'highlight-customers',
     ]);
-    expect(dashboardSections([MONEY])).toEqual(['finance', 'highlight-sales']);
+    expect(dashboardSections([MONEY])).toEqual(['finance', 'commission', 'highlight-sales']);
     expect(dashboardSections(['catalog.product.view'])).toEqual(['highlight-catalogue']);
     expect(dashboardSections(['reporting.delivery-report.view'])).toEqual([
       'highlight-delivery-costs',
+    ]);
+  });
+
+  it('are net revenue with its three keys, else the commission, never both', () => {
+    const three = [MONEY, 'reporting.delivery-report.view', 'promotions.promotion.manage'];
+    const figure = (keys: readonly string[]) =>
+      dashboardSections(keys).filter((name) => name === 'net-revenue' || name === 'commission');
+    expect(figure(three)).toEqual(['net-revenue']);
+    expect(three.map((left) => figure(three.filter((key) => key !== left)))).toEqual([
+      [],
+      ['commission'],
+      ['commission'],
     ]);
   });
 

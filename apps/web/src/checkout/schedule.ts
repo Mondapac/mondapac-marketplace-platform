@@ -54,6 +54,12 @@ export function localDay(zone: string, now: Date): string {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
 }
 
+/** The clock time (`HH:MM`) in the zone at an instant. */
+export function localClock(zone: string, at: Date): string {
+  const p = partsIn(zone, at.getTime());
+  return `${pad(p.hour)}:${pad(p.minute)}`;
+}
+
 /** The date `days` after `day` (calendar arithmetic, no zone). */
 export function addDays(day: string, days: number): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];

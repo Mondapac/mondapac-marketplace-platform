@@ -666,6 +666,13 @@ a second admin approves, shows every condition in every language, and the differ
 rule changed and no route was added. Purpose, coverage and templates are later phases. Details:
 `notes.md`, section "Conditions in the admin panel".
 
+### Change log: Available to you and the requirements page (certificate structure PR 1.4, 2026-12-24)
+
+No change of rule. The seller sees the certificates open to their business activity and reads what
+each one asks for before starting; the start dialog is replaced by that page. The API still decides
+who can apply and what a submit needs. Details: `notes.md`, "Available to you and the requirements
+page".
+
 ### Change log: starting list of issuers (2026-12-24)
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
@@ -709,3 +716,9 @@ revision is recorded as Done or Not applicable, and the server refuses it otherw
 and declining never wait for a check. Answers and files are read only with the review permission,
 and each file opened is recorded. Details: `notes.md`, section "Answers and extra checks on the
 review page".
+
+### Change log: the seller's form with the type's requirements (certificate structure PR 1.5, 2026-12-25)
+
+No change of scope or rule: the seller panel now shows the requirements of PR 1.3 in the form, the
+review page and the status page. The API still decides what is missing and when a seller must look
+again. Details: `notes.md`, "The form with the type's requirements".

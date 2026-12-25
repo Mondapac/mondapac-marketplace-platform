@@ -11,6 +11,10 @@ export const CERTIFICATES_PATH = '/settings/certificates';
 export const certificatePath = (certificateId: string): string =>
   `${CERTIFICATES_PATH}/${certificateId}`;
 
+/** What a type asks for, before the start ("See requirements"). */
+export const certificateRequirementsPath = (typeCode: string): string =>
+  `${CERTIFICATES_PATH}/requirements/${encodeURIComponent(typeCode)}`;
+
 /** A draft's form with "My issuer isn't listed" already open ("Suggest an issuer"). */
 export const certificateSuggestIssuerPath = (certificateId: string): string =>
   `${certificatePath(certificateId)}?suggest-issuer=1`;
@@ -96,6 +100,8 @@ export interface CertificateDocument {
   readonly byteSize: number;
   readonly pageCount: number | null;
   readonly createdAt: string;
+  /** The `file` requirement it answers; null, or absent from an older API, for the certificate itself. */
+  readonly requirementKey?: string | null;
 }
 
 /** The latest decision the seller has to act on (changes needed, declined, revoked). */
@@ -138,17 +144,55 @@ export interface CertificateDetail {
   readonly decision?: CertificateDecision | null;
   readonly history?: readonly CertificateHistoryEntry[];
   readonly inForce?: CertificateInForce | null;
+  /** What the type asks besides the certificate, with the answers; absent from an older API. */
+  readonly requirements?: CertificateRequirementsState;
+}
+
+/** An answer as the API carries it: `true` (confirmation), a text, a local date or a choice key. */
+export type CertificateAnswer = boolean | string;
+
+/** The requirements of the published type revision and what the draft answers (PR 1.3). */
+export interface CertificateRequirementsState {
+  readonly publishedRevisionId: string;
+  /** The revision the draft was last saved with; null for a draft older than the requirements. */
+  readonly seenRevisionId: string | null;
+  /** A submit is refused until the draft is saved with the published revision. */
+  readonly changed: boolean;
+  /** `added`, `changed` or `removed` per key; empty when only the type's other conditions changed. */
+  readonly changes: readonly { readonly key: string; readonly change: string }[];
+  /** In the order shown. */
+  readonly items: readonly CertificateRequirement[];
+  /** By requirement key, only those that still fit; a `file` requirement has documents instead. */
+  readonly answers: Readonly<Record<string, CertificateAnswer>>;
 }
 
 export interface CertificateDraftSaved {
   readonly certificate: CertificateSummary;
   readonly draft: CertificateDraft;
+  /** The answers as stored; absent from an older API. */
+  readonly answers?: Readonly<Record<string, CertificateAnswer>>;
   readonly withdrawnSubmissionId: string | null;
 }
 
 export interface CertificateIssuerOption {
   readonly issuerId: string;
   readonly displayName: string;
+}
+
+/** One thing a type asks for besides the certificate itself (certificate structure PR 1.1a). */
+export interface CertificateRequirement {
+  readonly key: string;
+  /** `confirmation`, `short-text`, `date`, `choice` or `file`. */
+  readonly kind: string;
+  readonly required: boolean;
+  readonly locales: Readonly<
+    Record<string, { readonly title: string; readonly help: string | null }>
+  >;
+  /** Empty unless the kind is `choice`. */
+  readonly choices: readonly {
+    readonly key: string;
+    readonly labels: Readonly<Record<string, string>>;
+  }[];
 }
 
 export interface CertificateTypeOption {
@@ -161,6 +205,33 @@ export interface CertificateTypeOption {
   readonly requiresDocument: boolean;
   readonly requiresExpiry: boolean;
   readonly issuers: readonly CertificateIssuerOption[];
+  // The conditions of the type (certificate structure PRs 1.1a and 1.1b). An API older than those
+  // sends none of them: the type then has no conditions.
+  /** What to know before applying, by locale; plain text with line breaks. */
+  readonly guides?: Readonly<Record<string, string>>;
+  /** In the order shown. */
+  readonly requirements?: readonly CertificateRequirement[];
+  /** The longest a certificate may run, in months; null is no limit. */
+  readonly maxValidityMonths?: number | null;
+  /** The fewest days it must have left when it is submitted; null is no limit. */
+  readonly minDaysLeft?: number | null;
+  /** The business activities that can apply; empty is every seller. */
+  readonly eligibleActivityIds?: readonly string[];
+  /**
+   * Whether this seller can apply for a first certificate of the type: `eligible`, `not-eligible`,
+   * or `unknown` when the seller's activities could not be read (the submit then checks them).
+   */
+  readonly eligibility?: string;
+}
+
+/** The business activities in words, for the types that only some activities can apply for. */
+export interface CertificateActivities {
+  /** The names of the activities the seller has; empty when they could not be read. */
+  readonly held: readonly string[];
+  /** Activity id to its name; an activity that is no longer offered is absent. */
+  readonly names: Readonly<Record<string, string>>;
+  /** The member may ask MondaPac for other activities (the Store profile page). */
+  readonly canAskForChange: boolean;
 }
 
 /** The file limits of the Market's certificate intake (seller certificates PR 1). */
@@ -170,6 +241,8 @@ export interface CertificateDocumentLimits {
   readonly maxBytes: number;
   /** Files on one certificate. */
   readonly maxFiles: number;
+  /** Files on one `file` requirement, within `maxFiles`; absent from an older API. */
+  readonly maxFilesPerRequirement?: number;
   /** Pages of one PDF. */
   readonly maxPdfPages: number;
   readonly draftQuotaBytes: number;
@@ -201,24 +274,35 @@ export const ISSUER_REQUEST_NAME_MAX = 200;
 export const CERTIFICATE_NUMBER_MAX = 64;
 /** The longest self-declaration note the API takes. */
 export const DECLARATION_NOTE_MAX = 1000;
+/** The longest text answer to a requirement the API takes. */
+export const ANSWER_TEXT_MAX = 300;
 
 /**
- * The type's name in the panel's language: the exact locale, then its language, then English,
- * then any name the Market gave, then the code itself.
+ * A text the Market wrote per locale, in the panel's language: the exact locale, then its language,
+ * then English, then any other. The locale it is in goes on the element (`lang`).
  */
+export function marketText<T>(
+  texts: Readonly<Record<string, T>> | undefined,
+  locale: string,
+): { readonly locale: string; readonly text: T } | null {
+  const entries = Object.entries(texts ?? {});
+  const language = locale.split('-')[0] ?? locale;
+  const found =
+    entries.find(([key]) => key === locale) ??
+    entries.find(([key]) => key === language) ??
+    entries.find(([key]) => key.split('-')[0] === language) ??
+    entries.find(([key]) => key === 'en') ??
+    entries[0];
+  return found === undefined ? null : { locale: found[0], text: found[1] };
+}
+
+/** The type's name in the panel's language ({@link marketText}), then the code itself. */
 export function typeName(
   names: Readonly<Record<string, string>> | undefined,
   code: string,
   locale: string,
 ): string {
-  if (names === undefined) return code;
-  const language = locale.split('-')[0] ?? locale;
-  const pick =
-    names[locale] ??
-    names[language] ??
-    Object.entries(names).find(([key]) => key.split('-')[0] === language)?.[1] ??
-    names['en'] ??
-    Object.values(names)[0];
+  const pick = marketText(names, locale)?.text;
   return typeof pick === 'string' && pick.trim() !== '' ? pick : code;
 }
 

@@ -346,3 +346,14 @@ describe('keeping the screen on', () => {
     expect(screen.getByText(/This browser can't keep the screen on/)).toBeTruthy();
   });
 });
+
+describe('the store status on the Counter screen', () => {
+  it('stands beside the other buttons, and not on the red screen', async () => {
+    await start({ status: <p>Paused</p> });
+    expect(screen.getByText('Paused')).toBeTruthy();
+    list = { status: 401, code: 'identity.session-required' };
+    await pass(60);
+    expect(document.querySelector('[data-state="broken"]')).not.toBeNull();
+    expect(screen.queryByText('Paused')).toBeNull();
+  });
+});

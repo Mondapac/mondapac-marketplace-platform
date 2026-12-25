@@ -28,7 +28,7 @@ export default async function CertificatePage({
   readonly searchParams?: Promise<{ readonly 'suggest-issuer'?: string | string[] }>;
 }) {
   const { certificateId } = await params;
-  // "Suggest an issuer" from the start dialog opens the request on the new draft.
+  // "Suggest an issuer" from the requirements page opens the request on the new draft.
   const suggest = (await searchParams)?.['suggest-issuer'] === '1';
   const t = await getTranslations();
   const locale = await getLocale();

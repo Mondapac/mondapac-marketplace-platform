@@ -54,6 +54,11 @@ vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
     </header>
   ),
 }));
+vi.mock('../../../../src/sellers/store-hours-card.tsx', () => ({
+  StoreHoursCard: ({ hours }: { hours: { zone: string } | null }) => (
+    <section data-zone={hours === null ? 'unreadable' : hours.zone}>store hours card</section>
+  ),
+}));
 vi.mock('../../../../src/sellers/category-proposals-card.tsx', () => ({
   CategoryProposalsCard: ({ canSeeQueue }: { canSeeQueue: boolean }) => (
     <section data-can-see-queue={String(canSeeQueue)}>category proposals card</section>
@@ -289,6 +294,69 @@ describe('admin seller page: May propose categories', () => {
     expect(screen.getByText('category proposals card').getAttribute('data-can-see-queue')).toBe(
       'true',
     );
+  });
+});
+
+describe('admin seller page: the store’s opening hours', () => {
+  const HOURS = {
+    enabled: false,
+    zone: 'Australia/Perth',
+    week: null,
+    marketWeek: [{ startDay: 1, startMinute: 540, lengthMinutes: 480 }],
+    specialDays: [],
+    status: 'open',
+    openNow: true,
+    changesAt: null,
+    shortStatus: null,
+    closedDays: null,
+    pauses: { count: 0, minutes: 0, openMinutes: 0, reasons: [], more: false },
+  };
+  const path = /\/store-hours$/;
+  const answer = (read: unknown) =>
+    mocks.get.mockImplementation((asked: string) =>
+      Promise.resolve(path.test(asked) ? read : { kind: 'ok', body: READ }),
+    );
+  beforeEach(() => {
+    mocks.get.mockReset();
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view', 'sellers.seller.view']),
+    });
+  });
+  afterEach(cleanup);
+
+  it('shows them on Selling & delivery only', async () => {
+    answer({ kind: 'ok', body: HOURS });
+    await show('selling');
+    expect(screen.getByText('store hours card').getAttribute('data-zone')).toBe('Australia/Perth');
+    cleanup();
+    mocks.get.mockClear();
+    await show();
+    expect(screen.queryByText('store hours card')).toBeNull();
+    expect(mocks.get.mock.calls.some(([asked]) => path.test(String(asked)))).toBe(false);
+  });
+
+  it('says so when they cannot be read, and shows nothing for a seller without a store yet', async () => {
+    for (const read of [{ kind: 'unavailable' }, { kind: 'ok', body: { zone: 1 } }]) {
+      answer(read);
+      await show('selling');
+      expect(screen.getByText('store hours card').getAttribute('data-zone')).toBe('unreadable');
+      cleanup();
+    }
+    answer({ kind: 'not-found' });
+    await show('selling');
+    expect(screen.queryByText('store hours card')).toBeNull();
+  });
+
+  it('does not ask for them without the key', async () => {
+    answer({ kind: 'ok', body: HOURS });
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view']),
+    });
+    await show('selling');
+    expect(screen.queryByText('store hours card')).toBeNull();
+    expect(mocks.get.mock.calls.some(([asked]) => path.test(String(asked)))).toBe(false);
   });
 });
 

@@ -2,18 +2,15 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
 import { AnalyticsHighlightsBody, analyticsHighlightsBody } from './analytics-highlights.dto';
 import { DeliveryCostsHistoryBody, DeltaBody, MoneyBody, money } from './kpi-values.dto';
+import {
+  CommissionSectionBody,
+  NetRevenueSectionBody,
+  commissionSection,
+  netRevenueSection,
+} from './net-revenue.dto';
 import type { WorkQueueAnswer } from '../application/use-cases/view-admin-work-queue.use-case';
 import type { AdminKpisAnswer } from '../application/use-cases/view-admin-kpis.use-case';
-import type {
-  FinanceAnswer,
-  FinanceKpis,
-  FinanceNet,
-  FunnelStep,
-  LedgerReadiness,
-  NetRevenue,
-  SameDayShare,
-  TakeRate,
-} from '../../reporting';
+import type { FinanceAnswer, FinanceKpis, FunnelStep, SameDayShare } from '../../reporting';
 
 export class WorkQueueItemBody {
   @ApiProperty({ description: '`<module>.<queue>`; the panel maps it to its label and link.' })
@@ -152,112 +149,6 @@ export class FinancePointBody {
   @ApiProperty() refundedWithTax!: string;
 }
 
-export class LedgerWindowBody {
-  @ApiProperty({ example: '2026-11-17' }) from!: string;
-  @ApiProperty({ example: '2026-11-23' }) to!: string;
-}
-
-export class LedgerMatchDayBody {
-  @ApiProperty() day!: string;
-  @ApiProperty() paidSellerOrders!: number;
-  @ApiProperty() ledgerSellerOrders!: number;
-  @ApiProperty() missingInLedger!: number;
-  @ApiProperty() missingInSales!: number;
-  @ApiProperty() matches!: boolean;
-}
-
-export class LedgerReadinessBody {
-  @ApiProperty({ description: 'Net figures show only when true (one week of matching ledger).' })
-  ready!: boolean;
-  @ApiProperty({
-    enum: [
-      'ready',
-      'backfill-not-finished',
-      'backfill-refused-rows',
-      'days-not-matching',
-      'insufficient-activity',
-    ],
-  })
-  reason!: string;
-  @ApiProperty() backfillFinished!: boolean;
-  @ApiProperty() backfillFailedFacts!: number;
-  @ApiProperty() matchedSellerOrders!: number;
-  @ApiProperty({ type: LedgerWindowBody, description: 'The 7 Market days ending yesterday.' })
-  window!: LedgerWindowBody;
-  @ApiProperty({ type: [LedgerMatchDayBody] }) days!: LedgerMatchDayBody[];
-}
-
-export class NetRevenueComponentBody {
-  @ApiProperty({ enum: ['available', 'not-available'] }) status!: string;
-  @ApiProperty({ required: false, type: MoneyBody, description: 'Only when available.' })
-  amount?: MoneyBody;
-  @ApiProperty({
-    required: false,
-    enum: ['not-reported', 'not-recorded'],
-    description: 'Only when not available: never show it as 0.',
-  })
-  reason?: string;
-}
-
-export class NetRevenueTotalBody {
-  @ApiProperty({
-    enum: ['complete', 'partial'],
-    description: '`partial`: no amount at all; show the components under their own labels.',
-  })
-  status!: string;
-  @ApiProperty({ required: false, type: MoneyBody, description: 'Only when complete.' })
-  amount?: MoneyBody;
-  @ApiProperty({ required: false, type: [String], description: 'Only when partial.' })
-  missing?: string[];
-}
-
-export class NetRevenueBody {
-  @ApiProperty() currency!: string;
-  @ApiProperty({ type: MoneyBody, description: 'Commission charged, without GST.' })
-  commissionCharged!: MoneyBody;
-  @ApiProperty({ type: MoneyBody, description: 'Commission given back by seller-borne refunds.' })
-  commissionRefunded!: MoneyBody;
-  @ApiProperty({
-    description:
-      'commission, deliveryMargin, platformFundedDiscounts, platformFundedCashback, fleetFees: ' +
-      'each a NetRevenueComponentBody.',
-  })
-  components!: Record<string, NetRevenueComponentBody>;
-  @ApiProperty({ type: NetRevenueTotalBody }) total!: NetRevenueTotalBody;
-}
-
-export class TakeRateBody {
-  @ApiProperty({
-    enum: ['complete', 'partial', 'no-sales'],
-    description:
-      'Net revenue ÷ GMV without GST. `partial`: from the `basis` components only (label it so); ' +
-      '`no-sales`: no GMV in the range.',
-  })
-  status!: string;
-  @ApiProperty({ required: false, type: Number, description: 'Basis points (1320 is 13.2%).' })
-  rateBp?: number;
-  @ApiProperty({ required: false, type: [String] }) basis?: string[];
-  @ApiProperty({ required: false, type: [String] }) missing?: string[];
-}
-
-export class TakeRatePairBody {
-  @ApiProperty({ type: TakeRateBody, nullable: true }) current!: TakeRateBody | null;
-  @ApiProperty({ type: TakeRateBody, nullable: true }) previous!: TakeRateBody | null;
-}
-
-export class FinanceNetBody {
-  @ApiProperty({ type: LedgerReadinessBody }) readiness!: LedgerReadinessBody;
-  @ApiProperty({ type: NetRevenueBody, nullable: true, description: 'Null until ready.' })
-  current!: NetRevenueBody | null;
-  @ApiProperty({ type: NetRevenueBody, nullable: true, description: 'Null until ready.' })
-  previous!: NetRevenueBody | null;
-  @ApiProperty({ type: TakeRatePairBody }) takeRate!: TakeRatePairBody;
-  @ApiProperty({
-    description: 'commission, total (na unless both complete) and takeRateBp (basis points).',
-  })
-  deltas!: Record<string, DeltaBody>;
-}
-
 export class FinanceKpiBody {
   @ApiProperty() currency!: string;
   @ApiProperty({ type: FinanceKpiValuesBody }) current!: FinanceKpiValuesBody;
@@ -267,12 +158,6 @@ export class FinanceKpiBody {
   @ApiProperty({ type: [FinancePointBody], description: 'Minor units as strings.' })
   series!: FinancePointBody[];
   @ApiProperty({ type: [FinancePointBody] }) previousSeries!: FinancePointBody[];
-  @ApiProperty({
-    type: FinanceNetBody,
-    nullable: true,
-    description: 'Net revenue and take rate; null when only this read failed (GMV still shows).',
-  })
-  net!: FinanceNetBody | null;
 }
 
 export class OperationsSectionBody {
@@ -1254,6 +1139,22 @@ export class AdminKpisBody {
   })
   deliveryCosts!: DeliveryCostsSectionBody | null;
   @ApiProperty({
+    type: NetRevenueSectionBody,
+    nullable: true,
+    description:
+      'Null unless `sections` names `net-revenue`, and without all three of ' +
+      '`commission-payouts.settlement.view`, `reporting.delivery-report.view` and ' +
+      '`promotions.promotion.manage`: ask for `commission` instead.',
+  })
+  netRevenue!: NetRevenueSectionBody | null;
+  @ApiProperty({
+    type: CommissionSectionBody,
+    nullable: true,
+    description:
+      'Null unless `sections` names `commission`, and without `commission-payouts.settlement.view`.',
+  })
+  commission!: CommissionSectionBody | null;
+  @ApiProperty({
     type: AbandonedCartsSectionBody,
     nullable: true,
     description: 'Null without `ordering.order.view`: leave the card out.',
@@ -1330,65 +1231,6 @@ function operationsSection(section: AdminKpisAnswer['operations']): OperationsSe
       series: value.series.map((point) => ({ ...point })),
       previousSeries: value.previousSeries.map((point) => ({ ...point })),
     },
-  };
-}
-
-function readinessBody(readiness: LedgerReadiness): LedgerReadinessBody {
-  return {
-    ready: readiness.ready,
-    reason: readiness.reason,
-    backfillFinished: readiness.backfillFinished,
-    backfillFailedFacts: readiness.backfillFailedFacts,
-    matchedSellerOrders: readiness.matchedSellerOrders,
-    window: { ...readiness.window },
-    days: readiness.days.map((day) => ({ ...day })),
-  };
-}
-
-function netRevenueBody(net: NetRevenue | null): NetRevenueBody | null {
-  if (net === null) return null;
-  const components: Record<string, NetRevenueComponentBody> = {};
-  for (const [name, component] of Object.entries(net.components)) {
-    components[name] =
-      component.status === 'available'
-        ? { status: 'available', amount: money(component.amount, net.currency) }
-        : { status: 'not-available', reason: component.reason };
-  }
-  return {
-    currency: net.currency,
-    commissionCharged: money(net.commissionCharged, net.currency),
-    commissionRefunded: money(net.commissionRefunded, net.currency),
-    components,
-    total:
-      net.total.status === 'complete'
-        ? { status: 'complete', amount: money(net.total.amount, net.currency) }
-        : { status: 'partial', missing: [...net.total.missing] },
-  };
-}
-
-function takeRateBody(rate: TakeRate | null): TakeRateBody | null {
-  if (rate === null) return null;
-  if (rate.status === 'no-sales') return { status: 'no-sales' };
-  if (rate.status === 'complete') return { status: 'complete', rateBp: rate.rateBp };
-  return {
-    status: 'partial',
-    rateBp: rate.rateBp,
-    basis: [...rate.basis],
-    missing: [...rate.missing],
-  };
-}
-
-function financeNetBody(net: FinanceNet | null): FinanceNetBody | null {
-  if (net === null) return null;
-  return {
-    readiness: readinessBody(net.readiness),
-    current: netRevenueBody(net.current),
-    previous: netRevenueBody(net.previous),
-    takeRate: {
-      current: takeRateBody(net.takeRate.current),
-      previous: takeRateBody(net.takeRate.previous),
-    },
-    deltas: { ...net.deltas },
   };
 }
 
@@ -1726,7 +1568,6 @@ function financeSection(section: AdminKpisAnswer['finance']): FinanceSectionBody
       deltas: { ...value.deltas },
       series: value.series.map(financePoint),
       previousSeries: value.previousSeries.map(financePoint),
-      net: financeNetBody(value.net),
     },
   };
 }
@@ -1790,6 +1631,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.newBuyers,
     answer.runningDiscounts,
     answer.deliveryCosts,
+    answer.netRevenue,
+    answer.commission,
     answer.abandonedCarts,
     answer.topSellers,
     answer.topCategories,
@@ -1820,6 +1663,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     newBuyers: newBuyersSection(answer.newBuyers),
     runningDiscounts: runningDiscountsSection(answer.runningDiscounts),
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
+    netRevenue: netRevenueSection(answer.netRevenue),
+    commission: commissionSection(answer.commission),
     abandonedCarts: abandonedCartsSection(answer.abandonedCarts),
     reviews: reviewsSection(answer.reviews),
     topSellers: topSellersSection(answer.topSellers),

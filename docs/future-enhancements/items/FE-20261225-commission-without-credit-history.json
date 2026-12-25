@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-commission-without-credit-history",
+  "area": "orders",
+  "title": "Net revenue: show the commission alone before the credit histories are loaded",
+  "desc": "The commission section waits for the referral-credits and admin-credits backfills like the full figure (owner's rule: no sum before all three histories end). The commission itself needs only the orders' history and the ledger, so a refused credit need not hold it back. This also removes the only trace of the credits (reason history-not-loaded) from its answer.",
+  "src": "PR 2324 (Ali, Hassan); docs/modules/reporting/notes.md",
+  "date": "2026-12-25",
+  "trig": "The owner lifts the rule, or a refused credit holds the commission back in production",
+  "prio": "پایین",
+  "status": "موکول"
+}

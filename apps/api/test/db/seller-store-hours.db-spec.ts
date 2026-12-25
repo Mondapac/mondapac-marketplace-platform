@@ -316,6 +316,36 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       expect(rows).toEqual([{ open: 1, all: 3 }]);
     });
 
+    it('reads the pauses that ran after an instant, newest first, of this store alone', async () => {
+      const [mine, theirs] = [await insertSeller(), await insertSeller()];
+      const at = (hours: number) => AT.add({ hours });
+      /** A pause made at `start` for `length` hours, ended by hand at `ended`. */
+      const pause = (seller: Id<'Seller'>, start: number, length: number, ended?: number) =>
+        persistence.unitOfWork.run(market, async () => {
+          await store.claimStatus(market, seller, { by, at: at(start) });
+          const row = { ...paused(), startsAt: at(start), until: at(start + length) };
+          await store.addStatus(market, seller, row, { by, at: at(start) });
+          // One that ran out by itself is closed later, at its own end.
+          await store.endStatus(market, seller, row.id, { by, at: at(ended ?? start + length) });
+          return { ok: true as const, value: null };
+        });
+      await pause(mine, 0, 10); // Over before the window.
+      await pause(mine, 20, 100, 30); // Ended by hand before the window.
+      await pause(mine, 31, 168); // The longest one, still running into the window.
+      await pause(mine, 199, 2);
+      await pause(theirs, 199, 2);
+      const read = async (target: typeof market, limit = 10) => {
+        const result = await persistence.unitOfWork.run(target, async () => ({
+          ok: true as const,
+          value: await store.pausesSince(target, mine, at(198), limit),
+        }));
+        return result.ok ? result.value.map(({ startsAt }) => startsAt.toString()) : null;
+      };
+      expect(await read(market)).toEqual([at(199).toString(), at(31).toString()]);
+      expect(await read(market, 1)).toEqual([at(199).toString()]);
+      expect(await read(other)).toEqual([]);
+    });
+
     it("never ends another store's status, or the same one from another Market, or twice", async () => {
       const [mine, theirs] = [await insertSeller(), await insertSeller()];
       const theirPause = paused();

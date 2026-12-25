@@ -15,6 +15,9 @@ import { ViewMarketplaceTopCategory } from '../../src/modules/reporting/applicat
 import { ViewMarketplaceViewersWhoPaid } from '../../src/modules/reporting/application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ExportDeliveryReport } from '../../src/modules/reporting/application/use-cases/export-delivery-report.use-case';
 import { ViewDeliveryReport } from '../../src/modules/reporting/application/use-cases/view-delivery-report.use-case';
+import { ADMIN_KPI_SECTION_KEYS } from '../../src/modules/dashboard/application/admin-kpi-sections';
+import { ViewMarketplaceCommission } from '../../src/modules/reporting/application/use-cases/view-marketplace-commission.use-case';
+import { ViewMarketplaceNetRevenueBreakdown } from '../../src/modules/reporting/application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
 import { ViewMarketplaceDeliveryCosts } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-costs.use-case';
 import {
   REPORTING_DELIVERY_REPORT_VIEW,
@@ -509,6 +512,42 @@ describe('the delivery cost report', () => {
     expect(
       seeds.filter((seed) => seed.permissionKeys.includes(REPORTING_DELIVERY_REPORT_VIEW.key)),
     ).toEqual([]);
+  });
+});
+
+// Net revenue, PR 3.1 (R12): the figure is made of the seller ledger, the delivery costs and the
+// promotion spend, so it asks for the three keys together; the commission alone asks for the money key.
+describe('the net revenue figure', () => {
+  const ALL_THREE = [
+    COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+    REPORTING_DELIVERY_REPORT_VIEW.key,
+    PROMOTIONS_PROMOTION_MANAGE.key,
+  ];
+
+  it('declares the three keys on the read and on its section, and the money key on the commission', () => {
+    expect(ViewMarketplaceNetRevenueBreakdown.access).toEqual({
+      name: 'reporting.view-marketplace-net-revenue-breakdown',
+      rule: { kind: 'permissions', allOf: ALL_THREE },
+    });
+    expect(ADMIN_KPI_SECTION_KEYS['net-revenue']).toEqual(ALL_THREE);
+    expect(ViewMarketplaceCommission.access).toEqual({
+      name: 'reporting.view-marketplace-commission',
+      rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key] },
+    });
+    expect(ADMIN_KPI_SECTION_KEYS.commission).toEqual([COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key]);
+  });
+
+  it('leaves the latest default Viewer the commission only', () => {
+    const seeds = JSON.parse(
+      readFileSync(path.join(__dirname, 'role-seed.snapshot.json'), 'utf8'),
+    ) as { entry: string; permissionKeys: string[] }[];
+    const viewers = seeds
+      .filter((seed) => seed.entry.startsWith('platform:viewer@'))
+      .sort((a, b) => Number(a.entry.split('@')[1]) - Number(b.entry.split('@')[1]));
+    const latest = viewers.at(-1)!.permissionKeys;
+    expect(ALL_THREE.filter((key) => latest.includes(key))).toEqual([
+      COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key,
+    ]);
   });
 });
 

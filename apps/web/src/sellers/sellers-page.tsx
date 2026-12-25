@@ -19,6 +19,7 @@ import {
   withSellerSearch,
   withSellerValue,
   withSellersPage,
+  withoutOpenNow,
   withoutSellerNarrowing,
   type SellerGroup,
   type SellersState,
@@ -36,7 +37,7 @@ export const SELLERS_PAGE_SIZE = 12;
 
 export function SellersPage({
   results,
-  state,
+  state: asked,
   ratingsShown,
 }: {
   readonly results: SellerResults;
@@ -46,6 +47,8 @@ export function SellersPage({
   const t = useTranslations('sellers');
   const path = SELLERS_PATH;
   const { items, total, facets, location } = results;
+  // "Open now" left in an old URL while it is not on offer: the list was read without it.
+  const state = facets.openNow === undefined ? withoutOpenNow(asked) : asked;
 
   if (results.all === 0)
     return (
@@ -221,6 +224,12 @@ function ActiveSellerFilters({
       key: 'newSellers',
       label: t('new-sellers'),
       href: sellersHref(path, withSellerFlag(state, 'newSellers', false)),
+    });
+  if (filters.openNow)
+    chips.push({
+      key: 'openNow',
+      label: t('open-now'),
+      href: sellersHref(path, withSellerFlag(state, 'openNow', false)),
     });
   if (filters.offers)
     chips.push({

@@ -33,9 +33,13 @@ const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
 });
 
+const VIEWS = (
+  process.env.VIEWS ??
+  'list,empty,many,nothing,view-only,needs,needs-no-issuer,needs-closed,needs-exists,needs-view-only,needs-self,badges,suggest,form,apply,apply-missing,apply-changed,apply-renew,apply-view-only,review-answers,review-changed,status-answers'
+).split(',');
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const view of ['one', 'none', 'suggest', 'form']) {
+    for (const view of VIEWS) {
       const page = await browser.newPage({
         viewport: { width, height: 812 },
         colorScheme: scheme,
@@ -45,13 +49,25 @@ for (const scheme of ['light', 'dark']) {
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.locator(view === 'form' ? 'main h1' : 'dialog[open]').waitFor();
+      await page
+        .locator(view === 'suggest' ? 'dialog[open]' : view === 'badges' ? 'main h2' : 'main h1')
+        .waitFor();
+      if (view === 'apply-missing') {
+        await page.getByRole('button', { name: 'Review', exact: true }).click();
+        await page.getByRole('alert').waitFor();
+      }
       await page.waitForTimeout(300);
+      // The whole page in one window, so the phone's sticky bar sits at its end.
+      const height = await page.evaluate(() => globalThis.document.documentElement.scrollHeight);
+      await page.setViewportSize({ width, height: Math.max(height, 812) });
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(view, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `start-${view}-${width}-${scheme}.png`) });
+      await page.screenshot({
+        fullPage: true,
+        path: join(out, `start-${view}-${width}-${scheme}.png`),
+      });
       await page.close();
     }
   }

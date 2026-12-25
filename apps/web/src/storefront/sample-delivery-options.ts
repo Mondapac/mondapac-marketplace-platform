@@ -78,6 +78,7 @@ export function sampleOptionsOf(sellerId: string): SellerDeliveryOptions {
     sameDayCutoff: '12:00',
     scheduledDaysAhead: 7,
     scheduledWindowMinutes: 120,
+    collectFrom: null,
     pickupPostcode: variant.pickup === 'no-pickup-address' ? null : '4031',
     earliestWindowStart: null,
     scheduledOpenTimes: null,

@@ -1,5 +1,9 @@
 import type { ApiFailure } from '../api/client.ts';
-import type { CertificateSummary } from '../certificates/types.ts';
+import {
+  typeName,
+  type CertificateSummary,
+  type CertificateTypeOption,
+} from '../certificates/types.ts';
 
 // The pure half of the "Badges" card of the offer page (certificate badges on an offer).
 
@@ -7,6 +11,12 @@ import type { CertificateSummary } from '../certificates/types.ts';
 export interface BadgeChoice {
   readonly typeCode: string;
   readonly name: string;
+}
+
+/** A badge the seller has nothing in force for yet. */
+export interface BadgeToEarn extends BadgeChoice {
+  /** The seller declares it themselves; no certificate from an issuer is asked for. */
+  readonly selfDeclared: boolean;
 }
 
 /** Statuses that mean a certificate is approved (and so may carry a badge); the API decides anyway. */
@@ -37,6 +47,30 @@ export function badgeChoicesOf(
     });
   }
   return choices;
+}
+
+/**
+ * The badges the seller needs a certificate or their own declaration for first: every open type without one in force, which
+ * the offer does not carry and the seller's business activity allows. Each links to its
+ * requirements.
+ */
+export function badgesToEarnOf(
+  types: readonly CertificateTypeOption[],
+  certificates: readonly CertificateSummary[],
+  carried: readonly string[],
+  locale: string,
+): readonly BadgeToEarn[] {
+  const held = new Set([
+    ...carried,
+    ...certificates.filter((row) => IN_FORCE.has(row.status)).map((row) => row.typeCode),
+  ]);
+  return types
+    .filter((type) => !held.has(type.code) && type.eligibility !== 'not-eligible')
+    .map((type) => ({
+      typeCode: type.code,
+      name: typeName(type.names, type.code, locale),
+      selfDeclared: type.verificationMode === 'SELF_DECLARATION',
+    }));
 }
 
 const BY_CODE: Readonly<Record<string, string>> = {

@@ -1285,6 +1285,8 @@ describe("relay of the store's opening hours", () => {
     ['POST', 'store-status/closing/preview', 200],
     ['POST', 'store-status/closing', 200],
     ['POST', 'store-status/end', 200],
+    ['POST', 'store-status/busy', 200],
+    ['POST', 'store-status/pause', 200],
     ['POST', 'store-status', 404],
     ['DELETE', 'store-status/closing', 404],
   ])('%s %s answers %i', async (method, path, status) => {

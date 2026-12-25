@@ -15,7 +15,7 @@ export const isKpiPeriod = (value: unknown): value is KpiPeriod =>
 /**
  * The sections `GET dashboard/admin/kpis?sections=` takes (the API's closed set, ADMIN_KPI_SECTIONS;
  * any other name is a 400). A section not asked for is null, like one without its key. The
- * `highlight-` names are read only when named.
+ * `highlight-` names, `net-revenue` and `commission` are read only when named.
  */
 export type KpiSectionName =
   | 'operations'
@@ -29,6 +29,8 @@ export type KpiSectionName =
   | 'new-buyers'
   | 'running-discounts'
   | 'delivery-costs'
+  | 'net-revenue'
+  | 'commission'
   | 'abandoned-carts'
   | 'reviews'
   | 'top-sellers'
@@ -93,6 +95,11 @@ export interface KpiAllowed {
   readonly reviews: boolean;
   /** The delivery costs card: `reporting.delivery-report.view`. */
   readonly deliveryCosts: boolean;
+  /**
+   * Net revenue and its parts: the money key, the delivery costs key and
+   * `promotions.promotion.manage`, all three. With the money key alone the commission shows instead.
+   */
+  readonly netRevenue: boolean;
   /** The dispute rate: `commission-payouts.dispute.view` and the orders key. */
   readonly disputes: boolean;
 }
@@ -108,9 +115,24 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     discounts: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_PROMOTIONS_PERMISSION),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
+    netRevenue: [
+      KPI_MONEY_PERMISSION,
+      KPI_DELIVERY_COSTS_PERMISSION,
+      KPI_PROMOTIONS_PERMISSION,
+    ].every((key) => keys.has(key)),
     disputes: keys.has(KPI_DISPUTES_PERMISSION) && keys.has(KPI_ORDERS_PERMISSION),
   };
 };
+
+/**
+ * The section the net revenue card reads: the whole figure with its three keys, the commission alone
+ * with the money key. Never both.
+ */
+export const netRevenueSections = ({
+  netRevenue,
+  money,
+}: Pick<KpiAllowed, 'netRevenue' | 'money'>): readonly KpiSectionName[] =>
+  netRevenue ? ['net-revenue'] : money ? ['commission'] : [];
 
 /** True when the session may be shown any of the KPI cards (the page then reads them). */
 export const wantsKpis = (allowed: KpiAllowed): boolean =>
@@ -187,8 +209,6 @@ export interface FinanceKpis {
   readonly deltas: Readonly<Record<keyof FinanceValues, KpiDelta>>;
   readonly series: readonly FinancePoint[];
   readonly previousSeries: readonly FinancePoint[];
-  /** Net revenue and take rate; null when only this read failed (GMV still shows). */
-  readonly net: FinanceNet | null;
 }
 
 export interface TopSellerRow {
@@ -234,46 +254,79 @@ export type NotRecorded = {
   readonly reason: 'not-reported' | 'not-recorded';
 };
 
-export type KpiLedgerReason =
-  | 'ready'
-  | 'backfill-not-finished'
-  | 'backfill-refused-rows'
-  | 'days-not-matching'
-  | 'insufficient-activity';
+/**
+ * The parts of net revenue in the order they are read (the API's NET_REVENUE_PARTS). The first two
+ * are added, the other five are costs sent as positive amounts.
+ */
+export const NET_REVENUE_PARTS = [
+  'commission',
+  'deliveryResult',
+  'platformDiscounts',
+  'cashbackAndCredits',
+  'platformRefunds',
+  'fees',
+  'lostDisputes',
+] as const;
+export type NetRevenuePart = (typeof NET_REVENUE_PARTS)[number];
 
-export interface NetComponent {
-  readonly status: 'available' | 'not-available';
-  readonly amount?: KpiMoney;
-  readonly reason?: 'not-reported' | 'not-recorded';
+/** Why a range has no amount. */
+export type NetRevenueReason = 'history-not-loaded' | 'ledger-not-ready' | 'too-few-orders';
+
+export interface NetRevenueCoverage {
+  /** The orders paid in the range. */
+  readonly orders: number;
+  /** The orders in the amounts; the others are left out whole. */
+  readonly counted: number;
+  readonly leftOut: {
+    readonly waiting: number;
+    readonly disputed: number;
+    readonly unknown: number;
+    readonly notRecorded: number;
+  };
 }
 
-/** The total of net revenue: `partial` carries no amount, only what is missing. */
-export type NetTotal =
+/** One range: whole, or withheld with its reason. Never a partial sum, never a zero in its place. */
+export type NetRevenueRange =
+  | {
+      readonly status: 'complete';
+      readonly total: KpiMoney;
+      readonly parts: Readonly<Record<NetRevenuePart, KpiMoney>>;
+      /** The part of `cashbackAndCredits` given in the range without an order. */
+      readonly creditsWithoutOrder: KpiMoney;
+      /** Of the GMV without GST of the counted orders; null with no sales. */
+      readonly takeRateBp: number | null;
+      readonly coverage: NetRevenueCoverage;
+    }
+  | {
+      readonly status: 'withheld';
+      readonly reason: NetRevenueReason;
+      /** The parts that are not read yet; only with `history-not-loaded`. */
+      readonly missing: readonly string[];
+      readonly coverage: NetRevenueCoverage;
+    };
+
+export interface NetRevenueKpis {
+  readonly current: NetRevenueRange;
+  readonly previous: NetRevenueRange;
+  readonly deltas: { readonly total: KpiDelta; readonly takeRateBp: KpiDelta };
+  /** Deliveries in the delivery result whose cost is an estimate; null while withheld. */
+  readonly estimatedDeliveries: number | null;
+}
+
+export type CommissionRange = {
+  readonly orders: number;
+  /** Of them, the orders whose commission is known. */
+  readonly known: number;
+} & (
   | { readonly status: 'complete'; readonly amount: KpiMoney }
-  | { readonly status: 'partial'; readonly missing: readonly string[] };
+  | { readonly status: 'withheld'; readonly reason: NetRevenueReason }
+);
 
-export interface NetRevenue {
-  readonly currency: string;
-  readonly commissionCharged: KpiMoney;
-  readonly commissionRefunded: KpiMoney;
-  readonly components: Readonly<Record<string, NetComponent>>;
-  readonly total: NetTotal;
-}
-
-export interface TakeRate {
-  readonly status: 'complete' | 'partial' | 'no-sales';
-  readonly rateBp?: number;
-  readonly basis?: readonly string[];
-  readonly missing?: readonly string[];
-}
-
-export interface FinanceNet {
-  readonly readiness: { readonly ready: boolean; readonly reason: KpiLedgerReason };
-  /** Null until the ledger is ready. */
-  readonly current: NetRevenue | null;
-  readonly previous: NetRevenue | null;
-  readonly takeRate: { readonly current: TakeRate | null; readonly previous: TakeRate | null };
-  readonly deltas: Readonly<Record<string, KpiDelta>>;
+/** What a viewer without all three keys of net revenue sees in its place. */
+export interface CommissionKpis {
+  readonly current: CommissionRange;
+  readonly previous: CommissionRange;
+  readonly change: KpiDelta;
 }
 
 export type SameDayShare =
@@ -705,6 +758,9 @@ export interface AdminKpis {
   } | null;
   readonly operations: KpiSection<OperationsKpis> | null;
   readonly finance: KpiSection<FinanceKpis> | null;
+  /** Read only by name; one of the two at most ({@link netRevenueSections}). */
+  readonly netRevenue?: KpiSection<NetRevenueKpis> | null;
+  readonly commission?: KpiSection<CommissionKpis> | null;
   readonly ordersByStatus: KpiSection<OrdersByStatusKpis> | null;
   // Phase 2 sections: optional so an answer of an older API reads as "left out".
   readonly ordersByState?: KpiSection<OrdersByStateKpis> | null;

@@ -19,11 +19,17 @@ export interface AcceptanceRulesReader {
   read(context: CallContext): Promise<AcceptanceRules | null>;
 }
 
+/** Reads how far ahead a closed store takes a Pickup order (the admin's setting); null: unreadable. */
+export interface PickupDaysAheadReader {
+  read(context: CallContext): Promise<number | null>;
+}
+
 export class ConfigOrderingPolicy implements OrderingPolicy {
   constructor(
     private readonly markets: MarketRegistry,
     private readonly areas: ServiceAreaReader,
     private readonly acceptance: AcceptanceRulesReader,
+    private readonly pickupDays: PickupDaysAheadReader,
   ) {}
 
   async deliveryZone(market: MarketContext, postcode: string): Promise<string | null> {
@@ -68,7 +74,7 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
     return this.acceptance.read(context);
   }
 
-  pickupDaysAhead(market: MarketContext): number | null {
-    return this.markets.get(market.marketId).sellers?.storeHours.pickupDaysAheadMax ?? null;
+  pickupDaysAhead(context: CallContext): Promise<number | null> {
+    return this.pickupDays.read(context);
   }
 }
