@@ -23,6 +23,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeOrderWallet,
   FakeCart,
   FakeGateway,
   FakeInventory,
@@ -234,6 +235,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       refunds: NO_REFUNDS,
       audit: NO_AUDIT,
       gateway,
+      wallet: new FakeOrderWallet(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,
@@ -2825,6 +2827,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         sellerId: SELLER_A,
         currency,
         gross: 100n,
+        credit: 0n,
         tax: 0n,
         shipping: null,
         reason: 'damaged',
@@ -2834,6 +2837,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         state,
         stripeIdempotencyKey: `r-${n}`,
         stripeRefundId: null,
+        cardSettledAt: null,
         attempts: 0,
         requestedAt: T0,
         settledAt: null,

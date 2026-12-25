@@ -60,6 +60,8 @@ interface RefundRow {
   readonly sellerId: string;
   readonly currency: string;
   readonly grossAmount: bigint;
+  readonly creditAmount: bigint;
+  readonly cardSettledAt: Date | null;
   readonly taxAmount: bigint;
   readonly shippingGrossAmount: bigint;
   readonly shippingBefore: bigint;
@@ -97,6 +99,7 @@ function toRefund(row: RefundRow): Refund {
     sellerId: row.sellerId as Id<'Seller'>,
     currency: row.currency,
     gross: row.grossAmount,
+    credit: row.creditAmount,
     tax: row.taxAmount,
     shipping:
       row.shippingGrossAmount === 0n
@@ -121,6 +124,7 @@ function toRefund(row: RefundRow): Refund {
     state: row.state as RefundState,
     stripeIdempotencyKey: row.stripeIdempotencyKey,
     stripeRefundId: row.stripeRefundId,
+    cardSettledAt: row.cardSettledAt === null ? null : toInstant(row.cardSettledAt),
     attempts: row.attempts,
     requestedAt: toInstant(row.requestedAt),
     settledAt: row.settledAt === null ? null : toInstant(row.settledAt),
@@ -417,6 +421,8 @@ export class PrismaRefundRepository implements RefundRepository {
       shippingTaxInclusive: row.shippingTaxInclusive,
       total: row.totalAmount,
       refunded: row.refundedAmount,
+      credit: row.creditAmount,
+      refundedCredit: row.refundedCreditAmount,
       refundCount: row.refunds.length,
       pending: row.refunds.some((refund) => refund.state === 'pending'),
       lines: [...row.lines]
@@ -520,18 +526,21 @@ export class PrismaRefundRepository implements RefundRepository {
       order: { is: { status: 'confirmed', paymentState: 'captured' } },
     };
     // `refunded_in_full` turns true in the same statement that brings the refunded gross to the
-    // total (a CHECK holds the two together), so a raise to the total is its own statement.
+    // total (a CHECK holds the two together), so a raise to the total is its own statement. The
+    // credit part follows the gross: the refunded sum as read decides how it was split.
+    const credit =
+      refund.credit === 0n ? {} : { refundedCreditAmount: { increment: refund.credit } };
     const raised =
       (
         await tx.orderingSellerOrder.updateMany({
           where: { ...raisable, totalAmount: { not: next } },
-          data: { refundedAmount: next },
+          data: { refundedAmount: next, ...credit },
         })
       ).count ||
       (
         await tx.orderingSellerOrder.updateMany({
           where: { ...raisable, totalAmount: next },
-          data: { refundedAmount: next, refundedInFull: true },
+          data: { refundedAmount: next, refundedInFull: true, ...credit },
         })
       ).count;
     if (raised === 0) return 'stale';
@@ -552,6 +561,7 @@ export class PrismaRefundRepository implements RefundRepository {
         sellerId: refund.sellerId,
         currency: refund.currency,
         grossAmount: refund.gross,
+        creditAmount: refund.credit,
         taxAmount: refund.tax,
         shippingGrossAmount: refund.shipping?.gross ?? 0n,
         shippingBefore: refund.shipping?.before ?? 0n,
@@ -566,6 +576,7 @@ export class PrismaRefundRepository implements RefundRepository {
         state: refund.state,
         stripeIdempotencyKey: refund.stripeIdempotencyKey,
         stripeRefundId: refund.stripeRefundId,
+        cardSettledAt: refund.cardSettledAt === null ? null : toDate(refund.cardSettledAt),
         attempts: refund.attempts,
         requestedAt: toDate(refund.requestedAt),
         settledAt: null,
@@ -591,10 +602,45 @@ export class PrismaRefundRepository implements RefundRepository {
     return 'saved';
   }
 
-  async markSucceeded(
+  async markCardSettled(
     market: MarketContext,
     refund: Refund,
     stripeRefundId: string,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const noted = await this.prisma.tx(market).orderingRefund.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: refund.id,
+        state: 'pending',
+        cardSettledAt: null,
+      },
+      data: { stripeRefundId, cardSettledAt: toDate(at) },
+    });
+    return noted.count === 1;
+  }
+
+  async postponeCredit(
+    market: MarketContext,
+    refund: Refund,
+    until: Temporal.Instant,
+  ): Promise<'first' | 'again' | 'gone'> {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, id: refund.id, state: 'pending' };
+    const data = { creditRetryAt: toDate(until), attempts: { increment: 1 } };
+    const first = await tx.orderingRefund.updateMany({
+      where: { ...where, creditRetryAt: null },
+      data,
+    });
+    if (first.count === 1) return 'first';
+    const again = await tx.orderingRefund.updateMany({ where, data });
+    return again.count === 1 ? 'again' : 'gone';
+  }
+
+  async markSucceeded(
+    market: MarketContext,
+    refund: Refund,
+    stripeRefundId: string | null,
     creditNote: CreditNoteRecord,
   ): Promise<boolean> {
     const tx = this.prisma.tx(market);
@@ -640,7 +686,11 @@ export class PrismaRefundRepository implements RefundRepository {
     await tx.orderingSellerOrder.updateMany({
       where: { marketId: market.marketId, id: refund.sellerOrderId },
       // A failed refund gives its gross back, so the seller order is no longer refunded in full.
-      data: { refundedAmount: { decrement: refund.gross }, refundedInFull: false },
+      data: {
+        refundedAmount: { decrement: refund.gross },
+        refundedInFull: false,
+        ...(refund.credit === 0n ? {} : { refundedCreditAmount: { decrement: refund.credit } }),
+      },
     });
     return true;
   }
@@ -661,7 +711,11 @@ export class PrismaRefundRepository implements RefundRepository {
 
   async findPending(
     market: MarketContext,
-    window: { readonly after: Temporal.Instant; readonly before: Temporal.Instant },
+    window: {
+      readonly after: Temporal.Instant;
+      readonly before: Temporal.Instant;
+      readonly now: Temporal.Instant;
+    },
     limit: number,
   ): Promise<readonly PendingRefund[]> {
     const tx = this.prisma.tx(market);
@@ -670,15 +724,33 @@ export class PrismaRefundRepository implements RefundRepository {
         marketId: market.marketId,
         state: 'pending',
         requestedAt: { lt: toDate(window.before) },
-        OR: [{ stripeRefundId: { not: null } }, { requestedAt: { gt: toDate(window.after) } }],
+        AND: [
+          {
+            OR: [
+              { stripeRefundId: { not: null } },
+              { requestedAt: { gt: toDate(window.after) } },
+              // Only the credit is open: no Stripe key that could be forgotten.
+              { cardSettledAt: { not: null } },
+            ],
+          },
+          { OR: [{ creditRetryAt: null }, { creditRetryAt: { lte: toDate(window.now) } }] },
+        ],
       },
       include: { lines: true, sellerOrder: { include: { order: true } } },
       orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });
     return rows.flatMap((row) => {
-      const intent = row.sellerOrder.order.stripePaymentIntentId;
-      return intent === null ? [] : [{ refund: toRefund(row), paymentIntentId: intent }];
+      const { stripePaymentIntentId: intent, accountId } = row.sellerOrder.order;
+      return intent === null
+        ? []
+        : [
+            {
+              refund: toRefund(row),
+              paymentIntentId: intent,
+              accountId: accountId as Id<'Account'>,
+            },
+          ];
     });
   }
 

@@ -2,6 +2,9 @@ import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition, Id, PendingEvent, Temporal } from '@mondapac/shared-kernel';
 import { REFUND_LIMIT_ALERTS } from '../refund-limits';
 
+/** Where an order's store credit can wait for a person. */
+export const ORDER_CREDIT_STEPS = ['refund'] as const;
+
 /**
  * An order became paid (Phase 6 package 1, owner decision Q10): the money is captured and the
  * order is confirmed, once per order, in the unit that confirms it. Ids only: no email, name,
@@ -228,6 +231,22 @@ export const SELLER_ORDER_EVENT_VERSION = {
   acceptanceDueSoon: 6,
 } as const;
 
+/**
+ * The store credit of an order could not be settled by the worker on its own (marketing 3.1b).
+ * `refund`: the wallet refused the credit part of a refund, for example because the buyer's wallet
+ * is closed; the refund waits and is tried once a day. Once per refund; the aggregate is the alert
+ * itself. The order id and the step only: no customer, amount or refusal code. Notifications makes
+ * it an admin notice.
+ */
+export const OrderCreditStuck = defineEvent({
+  type: 'ordering.order-credit-stuck.v1',
+  aggregateType: 'order-credit-alert',
+  payload: {
+    orderId: eventField.id(),
+    step: eventField.enumOf(ORDER_CREDIT_STEPS),
+  },
+});
+
 /** Every event type ordering publishes, registered with the event catalogue at boot. */
 export const ORDERING_EVENTS: readonly EventDefinition[] = [
   OrderPaid,
@@ -240,5 +259,6 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   SellerOrderDelivered,
   RefundSucceeded,
   SellerRefundLimitReached,
+  OrderCreditStuck,
   LedgerMarked,
 ];

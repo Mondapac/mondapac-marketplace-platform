@@ -30,6 +30,7 @@ import { SellersModule } from '../sellers';
 import { PROMOTIONS_FACADE, PromotionsModule } from '../promotions';
 import { SHIPPING_FACADE, ShippingModule } from '../shipping';
 import { TAX_FACADE, TaxModule } from '../tax';
+import { WALLET_FACADE, WalletModule } from '../wallet';
 import type { OrderingDependencies } from './application/checkout-flow';
 import {
   MARKET_ZONES,
@@ -368,6 +369,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['taxCategories', ORDER_TAX_CATEGORIES],
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
+  ['wallet', WALLET_FACADE],
   ['outbox', OUTBOX_WRITER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
@@ -631,6 +633,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ShippingModule,
     CommissionPayoutsModule,
     PromotionsModule,
+    WalletModule,
     TaxModule,
     SettingsModule,
   ],

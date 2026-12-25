@@ -28,6 +28,7 @@ import type {
   Result,
 } from '@mondapac/shared-kernel';
 import { Temporal } from '@mondapac/shared-kernel';
+import type { ReturnCreditRequest, WalletFacade, WalletFailure } from '../../src/modules/wallet';
 import type { CartCheckoutFacade, CartCheckoutFailure, CheckoutLine } from '../../src/modules/cart';
 import type {
   CustomersCheckoutFacade,
@@ -217,6 +218,12 @@ class EmptyRefunds implements RefundRepository {
   markSucceeded() {
     return this.unexpected('markSucceeded');
   }
+  markCardSettled() {
+    return this.unexpected('markCardSettled');
+  }
+  postponeCredit() {
+    return this.unexpected('postponeCredit');
+  }
   markFailed() {
     return this.unexpected('markFailed');
   }
@@ -257,6 +264,31 @@ class EmptyRefunds implements RefundRepository {
     return this.unexpected('removeRefundLimit');
   }
 }
+/**
+ * The wallet as ordering calls it (marketing 3.1b): records each return and answers success, or the
+ * refusal set in `refuses`, or no answer at all with `down`. A repeated key is recorded again.
+ */
+export class FakeOrderWallet implements Pick<WalletFacade, 'returnCredit'> {
+  readonly returns: { readonly actor: string; readonly request: ReturnCreditRequest }[] = [];
+  refuses: WalletFailure | null = null;
+  down = false;
+
+  returnCredit(context: CallContext, request: ReturnCreditRequest) {
+    this.returns.push({ actor: context.actor.kind, request });
+    if (this.down) return Promise.reject(new Error('connection lost'));
+    if (this.refuses !== null) return Promise.resolve(err(this.refuses));
+    const zero = { amount: 0n, currency: request.amount.currency };
+    return Promise.resolve(
+      ok({
+        journalId: '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f709' as Id<'WalletJournal'>,
+        amount: request.amount,
+        expired: zero,
+        balance: { available: request.amount, held: zero },
+      }),
+    );
+  }
+}
+
 /** The product every fake label names (tests need only a well-formed id). */
 const PRODUCT_OF_LABELS = '0192b3c4-d5e6-7f80-91a2-b3c4d5e6f708' as Id<'Product'>;
 

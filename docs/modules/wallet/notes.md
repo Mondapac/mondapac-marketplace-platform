@@ -457,3 +457,30 @@ Market's books against themselves. It changes no money and repairs nothing; it r
   after a worker starts, and a restart or a second worker can add a run (and a notice).
 - What to do: read the error lines, find the journals of that account, and pause the wallet if new
   mismatches appear. Never edit a balance by hand.
+
+## Store credit in ordering: refunds (marketing 3.1b, part 1, 25 Dec 2026)
+
+Spec: store credit is a way to pay, applied last; no total, tax, commission or seller ledger row
+changes. Nothing writes a credit amount yet: checkout does in a later part, behind its own switch.
+
+- Stored (20261225166000, checks validated by 166050): `orders.credit_amount`,
+  `seller_orders.credit_amount` (the parts add up to the order's, deferred trigger) and
+  `refunded_credit_amount`; `refunds.credit_amount`, `card_settled_at`, `credit_retry_at`. The credit
+  amounts are written once: the app role has no UPDATE on them.
+- Split (`cardPartOf`): the card first, up to what it paid for the seller order and has not got back;
+  the rest is credit. Fixed when the refund is reserved, under the seller order's row lock. A CHECK
+  holds that neither way of paying gets back more than it paid.
+- Order of settling: the card part (Stripe, the refund's own key), then `card_settled_at`, then
+  `WALLET_FACADE.returnCredit` with the key `ordering:<refundId>:credit-return`, then succeeded with one
+  credit note for the whole. A refund of credit only is written with `card_settled_at` set and never
+  reaches Stripe. Once the card part is settled the refund can only succeed (CHECK).
+- Only the worker (`ordering.settle-refunds`, every minute, refunds older than a minute) returns
+  credit: the wallet takes it from the system actor alone, and a request never acts as the system. So a
+  refund with a credit part answers `pending` to the person who asked and is done a minute or two later.
+- The wallet does not answer: tried again every run, at any age. Any other refusal (the buyer's wallet is
+  closed): error line `ordering.refund-credit.refused` with the code, one event
+  `ordering.order-credit-stuck.v1` and one admin notice (`admin.order-credit-stuck`, urgent at launch, for
+  `ordering.order.refund`), and one try a day (`credit_retry_at`). It never goes to the card instead.
+- Before the switch goes on: the refund emails and the order page still say "goes back to the card you
+  paid with"; they must name store credit where there is some (part 3.1d; the email text needs the
+  owner's approval).

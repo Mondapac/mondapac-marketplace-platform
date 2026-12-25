@@ -651,6 +651,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'paid_at',
         'ready_at',
         'refunded_amount',
+        'refunded_credit_amount',
         'refunded_in_full',
         'reject_reason',
         'shipped_at',
@@ -2173,6 +2174,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'attempts',
+        'card_settled_at',
+        'credit_retry_at',
         'ledger_attempts',
         'ledger_recorded_at',
         'settled_at',

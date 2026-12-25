@@ -75,6 +75,7 @@ import type { OrderTaxCategories } from './ports/order-tax-categories';
 import type { OrderProducts } from './ports/order-products';
 import type { OrderingPolicy } from './ports/ordering-policy';
 import type { OrderRepository } from './ports/order.repository';
+import type { WalletFacade } from '../../wallet';
 import type { OrderReferenceSource } from './ports/order-reference-source';
 import type { RefundRepository } from './ports/refund.repository';
 import type { ShipToCipher } from './ports/ship-to-cipher';
@@ -100,6 +101,8 @@ export interface OrderingDependencies {
   readonly products: OrderProducts;
   /** The discounts of the order: quoted before the total, redeemed once the order is stored. */
   readonly promotions: PromotionsFacade;
+  /** Gives back the store credit an order spent (marketing 3.1b); the worker's system actor only. */
+  readonly wallet: Pick<WalletFacade, 'returnCredit'>;
   readonly outbox: OutboxWriter;
   /** The audit of refunds (tax step 3). */
   readonly audit: AuditWriter;

@@ -26,6 +26,9 @@ model OrderingOrder {
   currency              String                    @db.VarChar(3)
   /// Sum of the seller orders (prices as pricing gives them, plus any tax a price excludes).
   totalAmount           BigInt                    @map("total_amount")
+  /// The part of the total paid with store credit (marketing 3.1), frozen at placement; the card
+  /// pays the rest. CHECK: from zero to the total. Its seller orders' parts add up to it (trigger).
+  creditAmount          BigInt                    @default(0) @map("credit_amount")
   /// The inventory reservation holding the stock while the order is pending.
   reservationId         String                    @map("reservation_id") @db.Uuid
   /// Stored before Stripe is called; never replaced by a new key (hybrid handoff, hard rules).
@@ -128,6 +131,11 @@ model OrderingSellerOrder {
   /// The gross of the refunds not failed (pending or succeeded); never above the total (CHECK).
   /// Raised under the value read, so two refunds of one seller order cannot both pass (tax step 3).
   refundedAmount         BigInt                          @default(0) @map("refunded_amount")
+  /// This seller order's part of the order's store credit, frozen at placement (marketing 3.1), and
+  /// how much of it the refunds not failed give back (part of `refundedAmount`). CHECK: neither the
+  /// credit nor the card is ever given back more than it paid.
+  creditAmount           BigInt                          @default(0) @map("credit_amount")
+  refundedCreditAmount   BigInt                          @default(0) @map("refunded_credit_amount")
   /// Refunded in full: a positive total whose refunded gross reached it (CHECK holds it to the two
   /// amounts). Kept by the refund unit; the admin Shipments list's Refunded stage reads it.
   refundedInFull         Boolean                         @default(false) @map("refunded_in_full")
@@ -312,6 +320,16 @@ model OrderingRefund {
   currency             String               @db.VarChar(3)
   /// What goes back to the customer, tax included (lines plus shipping); above zero.
   grossAmount          BigInt               @map("gross_amount")
+  /// The part of `grossAmount` that goes back as store credit (marketing 3.1); the card gets the
+  /// rest, always first. Fixed when the refund is written (CHECK: from zero to the gross).
+  creditAmount         BigInt               @default(0) @map("credit_amount")
+  /// When the card part of a refund that gives credit back was done: Stripe confirmed it, or there
+  /// was none (then set when the refund is written). Set once; from then on only the credit is open
+  /// and the refund can only succeed (CHECK, trigger). Null for a refund without credit.
+  cardSettledAt       DateTime?            @map("card_settled_at") @db.Timestamptz(6)
+  /// The wallet refused the credit part for a reason a retry does not mend (a closed wallet): the
+  /// worker tries again from this time on, and the admins were told once.
+  creditRetryAt        DateTime?            @map("credit_retry_at") @db.Timestamptz(6)
   /// The tax inside `grossAmount` (lines plus shipping).
   taxAmount            BigInt               @map("tax_amount")
   /// The part of the shipping charge refunded (gross) and its tax; zero when none.
