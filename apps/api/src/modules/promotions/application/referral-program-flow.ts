@@ -23,7 +23,7 @@ import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
-import { rewardCouponRefusal } from './referral-reward';
+import { couponsOf, rewardCouponRefusal } from './referral-reward';
 import { auditMoney, locked, spendPlatformFundingProof } from './shared';
 
 // The buyer referral reward as an admin sets it (marketing plan PR 3.3, R13 to R17). Every publish
@@ -207,6 +207,7 @@ async function checkCoupons(
       promotion,
       usage.get(coupon.promotionId) ?? null,
       coupon,
+      couponsOf(draft),
       settings,
       draft.testMode,
       now,

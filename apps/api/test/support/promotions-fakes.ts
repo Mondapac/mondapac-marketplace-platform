@@ -2194,8 +2194,11 @@ export class MemoryReferrals implements ReferralRepository {
     _market: MarketContext,
     id: Id<'Referral'>,
     by: Id<'Account'>,
+    seenCheckAt: Temporal.Instant | null,
     at: Temporal.Instant,
   ) {
+    const looked = this.rows.get(id)?.lastCheck?.at.epochMilliseconds;
+    if (looked !== seenCheckAt?.epochMilliseconds) return Promise.resolve(false);
     return this.changeHeld(id, { releaseRequest: { at, by } });
   }
   recordCheck(

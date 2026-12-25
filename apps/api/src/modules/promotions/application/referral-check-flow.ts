@@ -175,8 +175,9 @@ export async function requestReferralRelease(
     if (referral.lastCheck?.at.epochMilliseconds !== seenCheckAt?.epochMilliseconds) {
       return err({ code: 'promotions.referral-changed' });
     }
-    if (!(await deps.referrals.requestRelease(market, referral.id, adminId, now))) {
-      return err({ code: 'promotions.referral-decided' });
+    // A look or a decision that ends between that read and this write is on the row by now.
+    if (!(await deps.referrals.requestRelease(market, referral.id, adminId, seenCheckAt, now))) {
+      return err({ code: 'promotions.referral-changed' });
     }
     await publishCheck(deps, context, referral.id);
     await deps.audit.record(
@@ -257,8 +258,8 @@ async function lookInUnit(
   if (referral === null || referral.status !== 'HELD') return ok(null);
 
   const findings: ReferralFinding[] = check === 'same-card' ? ['SAME_CARD'] : [...check];
-  // One card for both stays proven when a later look cannot read the cards.
-  if (referral.lastCheck?.findings.includes('SAME_CARD') && findings.includes('CARD_UNKNOWN')) {
+  // One card for both stays proven: a later look cannot read the cards, or compares newer payments.
+  if (referral.lastCheck?.findings.includes('SAME_CARD') && !findings.includes('SAME_CARD')) {
     findings.push('SAME_CARD');
   }
   if (broughtBy === 'no') findings.push('OTHER_SOURCE');
@@ -379,6 +380,11 @@ export async function checkHeldReferral(
     referral.qualifyingOrderId === null ||
     referral.qualifyingSellerOrderId === null
   ) {
+    return handled(deps, context, delivery, 'nothing');
+  }
+  // Several clicks on "Compare again" before the first look ended: one look answers them all.
+  const recently = deps.clock.now().subtract({ seconds: LOOK_AGAIN_SECONDS });
+  if (referral.releaseRequest == null && isAfter(referral.lastCheck?.at, recently)) {
     return handled(deps, context, delivery, 'nothing');
   }
 

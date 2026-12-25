@@ -387,6 +387,18 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       ]);
       expect(await issue({ maxUsesPerCustomer: 1 })).toBe('published');
       const usage = promotions.usage.get(coupon.id)!;
+      // Room for one of the two coupons that both sides take from the same promotion.
+      promotions.usage.set(coupon.id, { ...usage, spentMinor: 99_300n });
+      const reward = { creditMinor: null, coupon: { ...terms().referee.coupon, days: null } };
+      stepUp.fresh = true;
+      expect(await tryPublish({ referrer: reward, referee: reward })).toMatchObject({
+        error: {
+          fields: ['referrer', 'referee'].map((side) => ({
+            path: `${side}.coupon.promotionId`,
+            code: 'used-up',
+          })),
+        },
+      });
       promotions.usage.set(coupon.id, { ...usage, spentMinor: 99_401n });
       stepUp.fresh = true;
       expect(await tryPublish()).toMatchObject({
@@ -708,6 +720,8 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
           p3.referralSignals.matches = { ...CLEAR, address: 'same', card: 'unknown' };
           await release(referralId);
           expect(await work(referralId)).toBe('held');
+          // The referrer has paid with other cards since.
+          p3.referralSignals.matches = { ...CLEAR, address: 'same' };
           await release(referralId);
           break;
         case 'no tax ruling':
@@ -786,6 +800,11 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       clock.advance(Temporal.Duration.from({ minutes: 1 }));
       await again();
       expect(asked()).toHaveLength(2);
+      // Of clicks before a look ended only the first makes one.
+      await work(referralId);
+      p3.referralSignals.matches = { ...CLEAR, phone: 'same' };
+      expect(await work(referralId)).toBe('nothing');
+      expect(referralOf(FRIEND).lastCheck!.findings).toEqual(['SAME_ADDRESS']);
       await release(referralId);
       clock.advance(Temporal.Duration.from({ minutes: 2 }));
       await again();

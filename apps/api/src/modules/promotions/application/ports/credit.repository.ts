@@ -184,11 +184,15 @@ export interface ReferralRepository {
     at: Temporal.Instant,
   ): Promise<boolean>;
   find(market: MarketContext, id: Id<'Referral'>): Promise<ReferralRecord | null>;
-  /** An admin wants a HELD referral released; false when it is not HELD. */
+  /**
+   * An admin wants a HELD referral released, having seen its last look (`seenCheckAt`; null: there was
+   * none). False when it is not HELD, or when another look ended since.
+   */
   requestRelease(
     market: MarketContext,
     id: Id<'Referral'>,
     by: Id<'Account'>,
+    seenCheckAt: Temporal.Instant | null,
     at: Temporal.Instant,
   ): Promise<boolean>;
   /**

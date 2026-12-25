@@ -226,12 +226,15 @@ export class PrismaReferralRepository implements ReferralRepository {
     market: MarketContext,
     id: Id<'Referral'>,
     by: Id<'Account'>,
+    seenCheckAt: Temporal.Instant | null,
     at: Temporal.Instant,
   ): Promise<boolean> {
-    return this.changeHeld(market, id, {
-      releaseRequestedAt: toDate(at),
-      releaseRequestedByAccountId: by,
-    });
+    return this.changeHeld(
+      market,
+      id,
+      { releaseRequestedAt: toDate(at), releaseRequestedByAccountId: by },
+      { checkedAt: seenCheckAt === null ? null : toDate(seenCheckAt) },
+    );
   }
 
   recordCheck(
@@ -271,7 +274,7 @@ export class PrismaReferralRepository implements ReferralRepository {
     market: MarketContext,
     id: Id<'Referral'>,
     data: Prisma.PromotionsReferralUncheckedUpdateManyInput,
-    seen: Pick<Prisma.PromotionsReferralWhereInput, 'releaseRequestedAt'> = {},
+    seen: Pick<Prisma.PromotionsReferralWhereInput, 'releaseRequestedAt' | 'checkedAt'> = {},
   ): Promise<boolean> {
     const updated = await this.prisma.tx(market).promotionsReferral.updateMany({
       where: { marketId: market.marketId, id, status: 'HELD', ...seen },

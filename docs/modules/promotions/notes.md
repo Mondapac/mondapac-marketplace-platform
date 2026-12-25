@@ -1004,7 +1004,7 @@ a release is a request on the row and the event `promotions.referral-check-reque
 or puts the referral back with `lastCheck`.
 
 - A person can overrule a doubt they have seen (same or unknown address, phone, unknown card). They cannot
-  overrule a block (one card for both stays a block when a later look cannot read the cards): one card for both, another source, goods given back, an order on hold or in a lost dispute, the
+  overrule a block (one card for both stays a block whatever a later look says): one card for both, another source, goods given back, an order on hold or in a lost dispute, the
   cap, the budget, a coupon that cannot be given, no tax ruling. A release names the last look the admin saw
   (`seenCheckAt`; 409 `promotions.referral-changed` when there was another), and a doubt that is new since stops it.
 - Neither of the two people decides their own referral. Who they are is shown only with
@@ -1060,6 +1060,7 @@ site page yet.
   with the account and nobody else can take it.
 - **Deploy and rollback.** An API node without this version does not know that a code is tied, so until all
   nodes run it a tied code still works for whoever types it. `down.sql` refuses while a code is tied.
+
 ## Choosing a coupon in the cart and at checkout (marketing phase 1, PR 1.3, 2026-12-25)
 
 - **What the buyer sees.** "Your coupons" above the discount code box, in the cart and at checkout: what
@@ -1284,7 +1285,7 @@ only an admin starts them again). Nothing else here changes a promotion.
 Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows the Market switch.
 
 - A promotion may run only on some weekdays, between two times, or both: `hours: {weekdays, from,
-  until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
+until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
   the day; an `until` before `from` runs past midnight and belongs to the day it starts on. All seven
   days all day is refused (`always`), so is one time twice (`same-time`). An edit that leaves `hours`
   out, or sends null, removes them. Not for a flash sale, a referral or cashback (`not-allowed`).
@@ -1349,7 +1350,7 @@ nothing; seller gifts wait for it too. A platform gift also waits for the GST ru
 - **Known limits.** What is left of the budget may be less than one gift while the page still says
   Active (`FE-20261225-gift-budget-below-one-gift`). A store that cannot supply the goods leaves the
   buyer having paid the gift's share (`FE-20261225-gift-kept-when-goods-unavailable`). A guest, and a
-  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`). 
+  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`).
 - **Before the switch goes on:** the tax adviser's answer on a GST-free cart with a taxable gift and
   the reverse (`FE-20261225-gift-mixed-gst`), the owner's decision on a buyer who returns the goods
   and keeps the gift (`FE-20261225-gift-kept-after-return`; today the refund is the net of the line),

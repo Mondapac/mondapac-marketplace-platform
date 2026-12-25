@@ -491,7 +491,7 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       valueOf(db.unitOfWork.run<T, never>(market, async () => ok(await work())));
     // The look read the row before this request, and writes after it.
     const at = clock.now();
-    await inUnit(() => deps.referrals.requestRelease(market, one.id, by, at));
+    await inUnit(() => deps.referrals.requestRelease(market, one.id, by, null, at));
     const look = (seen: Temporal.Instant | null) =>
       inUnit(() => deps.referrals.recordCheck(market, one.id, ['SAME_PHONE'], seen, at));
     expect(await look(null)).toBe(false);
@@ -501,6 +501,12 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
     });
     expect(await look(at)).toBe(true);
     expect(await referral(one.id)).toMatchObject({ release_requested_at: null });
+    // The admin saw the row as it was before that look: what it found has not been weighed.
+    const release = (seen: Temporal.Instant | null) =>
+      inUnit(() => deps.referrals.requestRelease(market, one.id, by, seen, at));
+    expect(await release(null)).toBe(false);
+    expect(await referral(one.id)).toMatchObject({ release_requested_at: null });
+    expect(await release(at)).toBe(true);
   });
 
   it('lets one decision win when a refusal meets the release', async () => {

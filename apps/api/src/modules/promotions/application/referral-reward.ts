@@ -156,7 +156,9 @@ export async function capReached(
   );
 }
 
-const couponsOf = (pay: ReferralPay): readonly ReferralCouponReward[] =>
+export const couponsOf = (
+  pay: Pick<ReferralPay, 'referrer' | 'referee'>,
+): readonly ReferralCouponReward[] =>
   [pay.referrer.coupon, pay.referee.coupon].flatMap((coupon) => (coupon === null ? [] : [coupon]));
 
 /** Why a coupon of a reward cannot be given now; null when it can. */
@@ -164,6 +166,8 @@ export function rewardCouponRefusal(
   promotion: PromotionRecord | null,
   usage: UsageRecord | null,
   coupon: ReferralCouponReward,
+  /** All coupons of the reward: two of one promotion need room for both. */
+  together: readonly ReferralCouponReward[],
   settings: PromotionsSettings,
   /** Whether a promotion in test mode will do: its coupon is good for test orders only. */
   testMode: boolean,
@@ -181,9 +185,11 @@ export function rewardCouponRefusal(
       null;
   if (refused) return 'not-available';
   const { budgetMinor, maxTotalUses } = promotion;
+  const mine = together.filter((one) => one.promotionId === promotion.id);
+  const needed = mine.reduce((sum, one) => sum + one.amountMinor, 0n);
   const usedUp =
-    (budgetMinor !== null && budgetMinor - (usage?.spentMinor ?? 0n) < coupon.amountMinor) ||
-    (maxTotalUses !== null && (usage?.usesCount ?? 0) >= maxTotalUses);
+    (budgetMinor !== null && budgetMinor - (usage?.spentMinor ?? 0n) < needed) ||
+    (maxTotalUses !== null && maxTotalUses - (usage?.usesCount ?? 0) < mine.length);
   return usedUp ? 'used-up' : null;
 }
 
@@ -222,8 +228,15 @@ export async function shortageOf(
       coupon.promotionId,
     );
     if (
-      rewardCouponRefusal(from, usage ?? null, coupon, settings, pay.mode === 'RECORD', now) !==
-      null
+      rewardCouponRefusal(
+        from,
+        usage ?? null,
+        coupon,
+        coupons,
+        settings,
+        pay.mode === 'RECORD',
+        now,
+      ) !== null
     ) {
       return 'REWARD_UNAVAILABLE';
     }
