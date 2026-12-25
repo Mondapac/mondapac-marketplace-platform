@@ -37,6 +37,8 @@ const MINE = 'GET promotions/coupons/mine';
 const ADD = 'POST promotions/coupons';
 const WALLET = 'GET wallet/me';
 const CLUB = 'GET memberships/me/club';
+const SAVINGS = 'GET orders/savings';
+const HISTORY = 'GET promotions/rewards/history?limit=10';
 
 type Answer = { status: number; body?: unknown };
 let answers: Record<string, Answer | (() => Answer)>;
@@ -137,6 +139,19 @@ beforeEach(() => {
     // The invites have their own spec (invite-friends.spec.tsx).
     'GET promotions/referral/me': { status: 404, body: { code: 'promotions.not-found' } },
     'GET promotions/referral/invite': { status: 200, body: { canJoin: false, invite: null } },
+    // The savings and the activity have their own spec (rewards-history.spec.tsx).
+    [SAVINGS]: {
+      status: 200,
+      body: {
+        year: 2026,
+        currency: 'AUD',
+        discountMinor: '0',
+        deliveryMinor: '0',
+        creditMinor: '0',
+        totalMinor: '0',
+      },
+    },
+    [HISTORY]: { status: 200, body: { currency: 'AUD', items: [], nextCursor: null } },
   };
   forgetCsrfToken();
   forgetReviewsOpen();
