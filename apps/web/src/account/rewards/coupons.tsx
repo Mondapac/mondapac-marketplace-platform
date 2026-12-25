@@ -193,7 +193,12 @@ export function CouponsFailed({ retry }: { readonly retry: () => Promise<unknown
     setRetrying(false);
   };
   return (
-    <section className="ac-card rw-coupons" id="coupons" aria-labelledby="rw-coupons-h">
+    <section
+      className="ac-card rw-coupons"
+      id="coupons"
+      aria-labelledby="rw-coupons-h"
+      tabIndex={-1}
+    >
       <h2 id="rw-coupons-h">{t('coupons-title')}</h2>
       <p className="rw-note" role="status">
         {t(retrying ? 'loading-coupons' : 'coupons-failed')}

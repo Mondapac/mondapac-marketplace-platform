@@ -18,7 +18,7 @@ export function NextStepCard({ step }: { readonly step: NextStep }) {
   return (
     <section className="rw-side" aria-labelledby="rw-next-h">
       <p className="rw-kicker">{t('next')}</p>
-      <h2 id="rw-next-h">
+      <h2 id="rw-next-h" tabIndex={-1}>
         {step.kind === 'credit'
           ? t('use-credit', { amount: formatMoney(step.credit.amount, locale) })
           : store === null
@@ -50,7 +50,9 @@ export function WelcomeCard({ firstOrder }: { readonly firstOrder: FirstOrder | 
   const cap = firstOrder?.reward.kind === 'percent' ? firstOrder.cap : null;
   return (
     <section className="rw-side" aria-labelledby="rw-welcome-h">
-      <h2 id="rw-welcome-h">{t('welcome')}</h2>
+      <h2 id="rw-welcome-h" tabIndex={-1}>
+        {t('welcome')}
+      </h2>
       {firstOrder === null ? (
         <p>{t('welcome-body')}</p>
       ) : (

@@ -366,6 +366,45 @@ describe('the page', () => {
     );
   });
 
+  it.each([
+    ['no credit', () => wallet({ available: '0' })],
+    ['no wallet', () => ({ status: 404, body: { code: 'wallet.disabled' } })],
+  ])(
+    'credit read again that turns out to be %s leaves the focus on what stays',
+    async (_n, then) => {
+      answers[WALLET] = { status: 503 };
+      answers[MINE] = mine([]);
+      await draw();
+      const card = await screen.findByRole('region', { name: 'Your rewards' });
+      answers[WALLET] = then();
+      fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
+      const heading = await screen.findByRole('heading', { name: 'Welcome to Rewards' });
+      expect(document.activeElement).toBe(heading);
+    },
+  );
+
+  it('with nothing on top any more, on the coupons that could not be read', async () => {
+    answers[WALLET] = { status: 503 };
+    answers[MINE] = { status: 503 };
+    await draw();
+    const card = await screen.findByRole('region', { name: 'Your rewards' });
+    answers[WALLET] = wallet({ available: '0' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Your rewards')).toBeNull());
+    expect(document.activeElement).toBe(await coupons());
+  });
+
+  it('so do coupons read again that are none, with promotions off', async () => {
+    answers[MINE] = { status: 503 };
+    answers[WALLET] = wallet();
+    await draw();
+    const part = await coupons();
+    answers[MINE] = mine([], { canAddCode: false });
+    fireEvent.click(within(part).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Coupons and vouchers')).toBeNull());
+    expect(document.activeElement?.textContent).toBe('Your rewards');
+  });
+
   it('the coupons fail alone too', async () => {
     answers[MINE] = { status: 503 };
     answers[WALLET] = wallet();

@@ -951,7 +951,7 @@ store credit, coupons and added codes with the code box, and one next step. No m
 - **Added to `coupons/mine`.** `store` (public name and address of the one shop a coupon is good at),
   `canAddCode` (false while promotions are off) and `firstOrder`. No new route.
 - **The first-order discount** comes only while an order of this customer would get it: switched on, the tax
-  ruling confirmed, some of the month's budget left, no earlier order of theirs holding it (an unpaid one
+  ruling confirmed, enough of the month's budget left for all of it, no earlier order of theirs holding it (an unpaid one
   does), and the customer known to have never ordered. Anything that cannot be read is `null`. It is automatic, so it is never listed as a coupon.
 - **Add** takes no use of the code. The added coupon stands first; a refusal is written under the box and the
   code stays in it. A code added before that is used up or ended is refused in words too. **Use** chooses the coupon for the next order (it takes the place of the one before) and

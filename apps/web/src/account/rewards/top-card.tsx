@@ -175,7 +175,9 @@ export function TopCard({
         {club === null ? null : <Medal tone={club.plan.tone} />}
         <div>
           {name === '' ? null : <p>{isolate(name, locale)}</p>}
-          <h2 id="rw-card-h">{club === null ? t('your-rewards') : clubText('name')}</h2>
+          <h2 id="rw-card-h" tabIndex={-1}>
+            {club === null ? t('your-rewards') : clubText('name')}
+          </h2>
         </div>
         {club === null ? null : (
           <ClubBadge tone={club.plan.tone}>

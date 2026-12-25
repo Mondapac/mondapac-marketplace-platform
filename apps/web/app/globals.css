@@ -9805,7 +9805,8 @@ button.login {
   gap: 8px;
 }
 .club-card:focus,
-.rw-coupons:focus {
+.rw-coupons:focus,
+.rw-top h2:focus {
   outline: none;
 }
 .club-place {

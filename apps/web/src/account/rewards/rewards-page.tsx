@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccountFrame } from '../account-area.tsx';
 import { useClub, type Club } from '../club/club-api.ts';
 import { ClubBenefits, ClubUnknown } from '../club/club-card.tsx';
@@ -121,6 +121,19 @@ export function RewardsPage() {
         });
   const hasCard = club !== null || wallet !== null || ready.length > 0;
   const firstOrder = rewards?.firstOrder ?? null;
+  const hasCoupons = rewards !== null && (rewards.canAddCode || rewards.coupons.length > 0);
+
+  // A part read again with Try again can turn out to be nothing, and then goes with its button: the
+  // focus moves to the first heading that stays. A part that is there takes the focus itself.
+  const top = useRef<HTMLDivElement>(null);
+  const creditRetried = useRef(false);
+  const isCreditGone = wallet === null;
+  const areCouponsGone = retried && rewards !== null && !hasCoupons;
+  useLayoutEffect(() => {
+    if (!areCouponsGone && !(isCreditGone && creditRetried.current)) return;
+    creditRetried.current = false;
+    (top.current?.querySelector('h2') ?? document.getElementById('coupons'))?.focus();
+  }, [isCreditGone, areCouponsGone]);
   // Known to have nothing here yet: not a member whose level could not be read, nor one with a past.
   const isNew = !hasCard && rewards?.coupons.length === 0 && clubState.kind !== 'unknown';
   return (
@@ -132,12 +145,15 @@ export function RewardsPage() {
           </p>
         </section>
       ) : (
-        <div className="rw-top">
+        <div className="rw-top" ref={top}>
           {hasCard ? (
             <TopCard
               club={club}
               wallet={wallet}
-              retryWallet={retryWallet}
+              retryWallet={() => {
+                creditRetried.current = true;
+                retryWallet();
+              }}
               ready={ready}
               now={now}
             />
@@ -156,7 +172,7 @@ export function RewardsPage() {
             return reload();
           }}
         />
-      ) : rewards !== null && (rewards.canAddCode || rewards.coupons.length > 0) ? (
+      ) : rewards !== null && hasCoupons ? (
         <Coupons rewards={rewards} reload={reload} now={now} focus={retried} />
       ) : null}
       {clubState.kind === 'unknown' ? <ClubUnknown retry={retryClub} retrying={retrying} /> : null}

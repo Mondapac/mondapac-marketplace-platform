@@ -69,7 +69,7 @@ export async function viewMyRewards(
 
 /**
  * The Market's first-order discount, only while an order of this customer would get it: switched on,
- * its money allowed, some of the month's budget left, no earlier order of theirs holding it (an
+ * its money allowed, enough of the month's budget left, no earlier order of theirs holding it (an
  * unpaid one does), and the customer known to have never ordered.
  * Anything that cannot be read is null: the page then promises nothing.
  */
@@ -90,7 +90,10 @@ async function firstOrderFor(
         if (!offer.live) return ok(null);
         const month = budgetMonthOf(deps.clock.now(), settings.timeZone);
         const spent = await deps.redemptions.firstOrderSpent(context.market, month);
-        if (first.monthlyBudgetMinor <= spent) return ok(null);
+        // What is left must pay all that the page promises: an order takes no more than the rest.
+        const promised =
+          offer.reward.kind === 'fixed' ? offer.reward.amount.amount : (offer.cap?.amount ?? 1n);
+        if (first.monthlyBudgetMinor - spent < promised) return ok(null);
         const taken = await deps.redemptions.customerFirstOrders(context.market, accountId);
         return ok(taken === 0 ? offer : null);
       },

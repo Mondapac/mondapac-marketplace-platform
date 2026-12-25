@@ -730,7 +730,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       expect(await read()).toMatchObject({ firstOrder: null, canAddCode: true });
     });
 
-    it('does not promise it while an unpaid order holds it, or once the money of the month is gone', async () => {
+    it('does not promise it while an unpaid order holds it, or once the month’s money cannot pay it in full', async () => {
       const month = budgetMonthOf(deps.clock.now(), settings.timeZone);
       const taken = (
         customerAccountId: Id<'Account'>,
@@ -759,9 +759,10 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       const rows = (deps.redemptions as MemoryRedemptions).rows;
       const isThere = async () => (await read()).firstOrder !== null;
 
-      rows.push(taken(OTHER, month, 99_999n));
+      rows.push(taken(OTHER, month, 99_200n));
       expect(await isThere()).toBe(gstRulingConfirmed);
-      rows[0] = taken(OTHER, month, 100_000n);
+      // Less left than the 8.00 it promises.
+      rows[0] = taken(OTHER, month, 99_201n);
       expect(await isThere()).toBe(false);
       rows[0] = taken(OTHER, '2020-01', 100_000n);
       expect(await isThere()).toBe(gstRulingConfirmed);
