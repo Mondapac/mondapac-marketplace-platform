@@ -516,7 +516,7 @@ describe('order detail layout', () => {
 });
 
 describe('order tax', () => {
-  it('shows the tax of the order, of each seller and of each line, and the strategy', () => {
+  it('shows the tax of the order, of each seller and of each line, and the rate version', () => {
     render(wrap(<OrderDetail {...DETAIL_PROPS} canViewCustomer={false} order={order()} />));
     expect(screen.getByText('Tax')).toBeTruthy();
     expect(screen.getByText('Market default')).toBeTruthy();
@@ -525,7 +525,7 @@ describe('order tax', () => {
     expect(screen.getByText(/Tax 10%: \$1\.82/)).toBeTruthy();
   });
 
-  it('shows a stored strategy as custom, with its id only behind a copy button, and labels tax added on top of the prices', () => {
+  it('shows a version set by an admin, with its id only behind a copy button, and labels tax added on top of the prices', () => {
     const exclusive = part({
       lines: part().lines.map((line) => ({ ...line, taxInclusive: false, tax: money('200') })),
       tax: money('200'),
@@ -545,8 +545,10 @@ describe('order tax', () => {
     );
     expect(screen.queryByText('Market default')).toBeNull();
     expect(screen.queryByText('0190a000-0000-7000-8000-0000000000f1')).toBeNull();
-    expect(screen.getByText('Custom strategy')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Copy tax strategy ID' })).toBeTruthy();
+    expect(screen.getByText('Set by an admin')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Copy the ID of the tax rate version' }),
+    ).toBeTruthy();
     expect(screen.getByText('Tax added')).toBeTruthy();
     expect(screen.queryByText(/Tax included/)).toBeNull();
   });

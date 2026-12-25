@@ -2,7 +2,8 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { IncludedTaxAnswer } from '../contracts/tax-preview.facade';
 import type { TaxFailure } from '../contracts/tax.facade';
-import { computeLineTax, type TaxStrategyParams } from '../domain/strategy';
+import { computeLineTax, supplyRateFor } from '../domain/line-tax';
+import { ratesInForce } from './rates-in-force';
 import type { TaxDependencies } from './tax-dependencies';
 
 const MAX_LINES = 200;
@@ -10,11 +11,10 @@ const MAX_LINES = 200;
 const MAX_AMOUNT = 2n ** 53n - 1n;
 
 /**
- * The tax inside the given tax-inclusive lines, as one sum, under the Market's strategy in force
- * (the active one, else the built-in strategy); a line of a seller who is not registered holds
- * none. Each line is worked out and rounded by the
- * same rule as `calculateTax`, so the sum equals the checkout's for the same lines. Refuses rather
- * than guesses, and names no amount or code in a log.
+ * The tax inside the given tax-inclusive lines, as one sum, under the Market's rates in force; a
+ * line of a seller who is not registered holds none. Each line is worked out and rounded by the same
+ * rule as `calculateTax`, so the sum equals the checkout's for the same lines. Refuses rather than
+ * guesses, and names no amount or code in a log.
  */
 export async function includedTax(
   deps: TaxDependencies,
@@ -51,32 +51,22 @@ export async function includedTax(
   });
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
 
+  const now = deps.clock.now();
   const registrations = await deps.registrations.at(
     context,
     lines.map((line) => line.sellerId),
-    deps.clock.now(),
+    now,
   );
   if (registrations === null) return err({ code: 'tax.seller-registration-unavailable' });
 
-  return deps.unitOfWork.run<IncludedTaxAnswer, TaxFailure>(
-    context.market,
-    async () => {
-      let active;
-      try {
-        active = await deps.strategies.findActive(context.market);
-      } catch {
-        // A damaged stored strategy: the tax must not be guessed.
-        return err({ code: 'tax.unavailable' } as const);
-      }
-      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
-      return ok({
-        tax: lines.reduce(
-          (sum, line) =>
-            sum + computeLineTax(line, params, registrations.get(line.sellerId)!.registered).tax,
-          0n,
-        ),
-      });
-    },
-    { readOnly: true },
-  );
+  const inForce = await ratesInForce(deps, context.market, settings, now);
+  if (!inForce.ok) return inForce;
+  const { rates } = inForce.value;
+  return ok({
+    tax: lines.reduce((sum, { categoryCode, sellerId, ...line }) => {
+      const sellerRegistered = registrations.get(sellerId)!.registered;
+      const rateBps = supplyRateFor(rates, { kind: 'goods', categoryCode, sellerRegistered });
+      return sum + computeLineTax(line, rateBps).tax;
+    }, 0n),
+  });
 }

@@ -9944,7 +9944,7 @@
         "delivery": "Delivery rules",
         "fleets": "Delivery fleets",
         "wallet": "Customer wallet",
-        "tax": "Tax",
+        "tax-rates": "Tax rates",
         "refund-limits": "Seller refund limits",
         "admins": "Admins",
         "roles": "Roles & permissions",
@@ -10011,7 +10011,7 @@
         "seller-sign-up": "Whether new sellers can create an account themselves",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
-        "tax": "How the tax of an order line is worked out",
+        "tax-rates": "The tax rates in force, and the ones that start later",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
@@ -12799,7 +12799,7 @@
     "tax": {
       "not-recorded": "Not recorded",
       "built-in": "Market default",
-      "custom": "Custom strategy"
+      "custom": "Set by an admin"
     },
     "none": "Not set",
     "loading": "Loading orders...",
@@ -12872,7 +12872,7 @@
       "payment-intent": "Payment reference",
       "no-card": "None: no card was used",
       "tax": "Tax",
-      "tax-strategy": "Tax strategy",
+      "tax-strategy": "Tax rate version",
       "tax-included": "Tax in prices",
       "tax-added": "Tax added",
       "total": "Order total",
@@ -12924,7 +12924,7 @@
       "no-parts": "This order has no seller parts.",
       "copy-id": "Copy order ID",
       "copy-seller-id": "Copy seller ID",
-      "copy-tax-strategy-id": "Copy tax strategy ID",
+      "copy-tax-strategy-id": "Copy the ID of the tax rate version",
       "copy-customer-id": "Copy customer ID",
       "customer-unnamed": "Customer (no name)",
       "copied": "Copied",
@@ -16455,6 +16455,12 @@
         },
         "commission-rate": {
           "edit": "change a commission rate"
+        }
+      },
+      "tax": {
+        "rate-version": {
+          "schedule": "schedule a tax rate version",
+          "cancel": "cancel a scheduled tax rate version"
         }
       },
       "wallet": {
@@ -24488,83 +24494,167 @@
     }
   },
   "tax": {
-    "title": "Tax",
-    "permission-view": "Tax: view strategies",
-    "unavailable": "The tax strategies could not be loaded. Try again later.",
-    "section": "Tax strategy",
-    "intro": "How the tax of an order line is worked out. A new strategy applies to new orders only; the tax already frozen on an order never changes.",
-    "read-only": "You can see the tax strategies but not change them. Changing them needs the tax strategy manage permission.",
+    "title": "Tax rates",
+    "permission-view": "Tax rates: view",
+    "unavailable": "The tax rates could not be loaded. Try again.",
+    "reload-failed": "The change is saved, but the list could not be read again. Reload the page to see it.",
+    "read-only": "You can see the tax rates and try an amount. Changing them needs the permission to manage tax rates.",
+    "new": "New version",
+    "try-button": "Try an amount",
     "built-in": "Built-in rates",
-    "built-in-rates": "{rates}. Delivery and anything else: {rate}",
-    "built-in-note": "Built-in rates when none is active: {rate}",
-    "active-now": "In force now",
+    "system": "System",
+    "unknown-admin": "Unknown admin",
+    "unreadable": "Not readable",
+    "actions-for": "Actions for {name}",
     "col": {
-      "name": "Name",
-      "kind": "Type",
-      "rate": "Rate",
+      "version": "Version",
       "status": "Status",
+      "starts": "Starts",
+      "changed-by": "Changed by",
       "actions": "Actions"
     },
-    "kind": {
-      "flat-rate": "Flat rate",
-      "by-category": "By tax category"
+    "state": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "in-force": "In force",
+      "ended": "Ended",
+      "cancelled": "Cancelled",
+      "retired": "Not used"
     },
-    "rate-by-category": "Default {rate}, {count} categories",
-    "status-active": "Active",
-    "status-idle": "Not active",
-    "empty-title": "No tax strategies yet",
-    "empty-body": "The built-in rates apply. Add a strategy to charge other rates.",
-    "add": "Add strategy",
-    "edit": "Edit…",
-    "activate": "Activate…",
-    "delete": "Delete…",
-    "actions-for": "Actions for {name}",
-    "back-to-built-in": "Back to built-in rates",
-    "dialog": {
-      "add-title": "Add tax strategy",
+    "rate": {
+      "delivery": "Delivery",
+      "commission": "Mondapac's commission",
+      "default": "Goods in no tax category"
+    },
+    "start-at-once": "When it is scheduled",
+    "start-unknown": "Date not recorded",
+    "start-never": "Never started",
+    "start-always": "Until a version starts",
+    "start-before": "Before {at}",
+    "start-before-unknown": "Before the versions",
+    "menu": {
+      "view": "View",
+      "edit": "Edit draft",
+      "schedule": "Schedule…",
+      "discard": "Discard…",
+      "cancel": "Cancel version…"
+    },
+    "moved-title": "This version has changed",
+    "moved-body": "Another admin changed it meanwhile. The list shows how it is now.",
+    "moved-ok": "Close",
+    "form": {
+      "new-title": "New version",
       "edit-title": "Edit {name}",
+      "about": "A draft charges nothing. It starts to count after you schedule it.",
       "name": "Name",
-      "name-required": "Enter a name of up to 80 characters.",
-      "kind": "Type",
-      "rate": "Rate (%)",
-      "rate-help": "From 0 to 50, with up to 2 decimals.",
-      "rate-invalid": "Enter a rate from 0 to 50 with up to 2 decimals.",
-      "default-rate": "Default rate (%)",
-      "default-rate-help": "Used for a line in none of the categories below.",
-      "category-rate": "Rate for {category} (%)",
-      "no-categories": "No tax categories are defined, so every line uses the default rate.",
-      "cancel": "Cancel",
-      "save": "Save strategy",
-      "saved": "Strategy saved."
+      "name-help": "Only admins see it.",
+      "name-required": "Enter a name.",
+      "rate": "{name} (%)",
+      "rate-invalid": "Enter a rate from 0 to 50, with up to 2 decimals.",
+      "delivery-help": "The tax on a delivery that Mondapac books.",
+      "commission-help": "Kept with this version. No invoice uses it yet.",
+      "default-help": "Used only when a product has no tax category.",
+      "start": "Start",
+      "start-day": "On a day",
+      "start-now": "As soon as I schedule it",
+      "start-now-help": "Use this only to correct a mistake.",
+      "day": "Start day",
+      "day-help": "It starts at 00:00, {place} time.",
+      "day-required": "Choose the start day.",
+      "day-past": "Choose a day after today.",
+      "save": "Save draft",
+      "saved": "Draft saved. Schedule it to put it in force."
     },
-    "activate-dialog": {
-      "title": "Activate {name}?",
-      "body": "It applies to new orders only. The tax already frozen on existing orders does not change. The change is recorded in the audit log.",
-      "confirm": "Activate",
-      "done": "{name} is now in force."
+    "decision": {
+      "built-in": "the built-in rates",
+      "change": "{name}: {from} to {to}.",
+      "nothing-else": "Nothing else changes, compared with {before}.",
+      "same": "No rate changes, compared with {before}.",
+      "unreadable": "The rates before this version could not be read.",
+      "at-once": "As soon as you confirm",
+      "reason": "Reason",
+      "reason-help": "Say why, for example which letter of the tax adviser it follows. Do not write personal details.",
+      "reason-short": "Write at least {min} characters.",
+      "reason-long": "Write at most {max} characters.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this version only.",
+      "reload": "Show it as it is now",
+      "leave-title": "Leave without saving?",
+      "leave-body": "The reason you wrote will be lost.",
+      "leave": "Leave",
+      "stay": "Keep writing"
     },
-    "built-in-dialog": {
-      "title": "Go back to the built-in rates?",
-      "body": "The built-in rates apply to new orders only. {rate}. The tax already frozen on existing orders does not change. The change is recorded in the audit log.",
-      "confirm": "Use built-in rates",
-      "done": "The built-in rates are in force."
+    "schedule": {
+      "title": "Schedule {name}?",
+      "changes": "What changes",
+      "starts": "Starts",
+      "orders": "Orders placed before this keep their tax.",
+      "confirm": "Schedule",
+      "back": "Back",
+      "done": "{name} is scheduled."
     },
-    "delete-dialog": {
-      "title": "Delete {name}?",
-      "body": "This cannot be undone. Orders that already used it keep their tax.",
-      "type-label": "Type the strategy name to confirm",
-      "confirm": "Delete strategy",
-      "done": "Strategy deleted."
+    "cancel": {
+      "title": "Cancel {name}?",
+      "changes": "What happens",
+      "effect": "It never starts, and it cannot be scheduled again. The rates before it do not change: {before}.",
+      "starts": "Would have started",
+      "orders": "No order was charged by it.",
+      "confirm": "Cancel version",
+      "back": "Back",
+      "done": "{name} is cancelled."
     },
-    "cancel": "Cancel",
+    "discard": {
+      "title": "Discard {name}?",
+      "body": "The draft is deleted. It charged nothing. This cannot be undone.",
+      "confirm": "Discard draft",
+      "keep": "Keep draft",
+      "done": "Draft discarded."
+    },
+    "view": {
+      "last-changed": "Last changed",
+      "scheduled": "Scheduled by",
+      "cancelled": "Cancelled by",
+      "reason": "Reason",
+      "by-at": "{name}, {at}",
+      "close": "Close"
+    },
+    "try": {
+      "title": "Try an amount",
+      "amount-with": "Price with tax ({currency})",
+      "amount-without": "Price without tax ({currency})",
+      "amount-invalid": "Enter an amount, for example 11.00.",
+      "category": "Tax category",
+      "no-category": "No tax category",
+      "seller": "Is the seller registered for tax?",
+      "seller-yes": "Yes",
+      "seller-no": "No",
+      "seller-unknown": "Not known (taxed as if registered)",
+      "commission": "Commission (%)",
+      "version": "Compare with",
+      "no-version": "Nothing, only the rates in force",
+      "work-out": "Work it out",
+      "close": "Close",
+      "answer": "Tax and commission of this amount",
+      "now": "In force: {name}",
+      "rate": "Tax rate",
+      "tax": "Tax",
+      "net": "Price without tax",
+      "gross": "Price with tax",
+      "commission-figure": "Commission"
+    },
     "error": {
-      "invalid": "The strategy was refused. Check the name and the rates.",
-      "active": "This strategy is in force. Activate another one or the built-in rates first.",
-      "not-found": "This strategy no longer exists. The list was refreshed.",
+      "invalid": "The rates were refused. Check the fields and try again.",
+      "missing-category": "This draft has no rate for a new tax category. Edit it, then schedule it.",
+      "start-invalid": "Choose a start day after today, within 10 years.",
+      "changed": "The rates changed meanwhile. Nothing was saved. Look at them again before you confirm.",
+      "started": "This version has started, so it cannot be cancelled. Schedule a new version instead.",
+      "start-passed": "The start day of this draft has passed. Edit it and choose a later day.",
+      "start-taken": "Another version starts at the same moment. Edit this draft and choose another day.",
+      "too-many-drafts": "There are too many drafts. Discard one first.",
+      "not-found": "This version no longer exists.",
       "throttled": "Too many attempts. Wait a moment and try again.",
       "csrf": "Your session needs a refresh. Reload the page and try again.",
-      "denied": "Your role cannot change tax strategies.",
-      "unavailable": "Tax is not available right now. Try again shortly.",
+      "denied": "Your role cannot do this.",
+      "unavailable": "Tax is not available right now. Nothing was saved. Try again shortly.",
       "unknown": "Something went wrong. Try again."
     }
   },
@@ -30753,11 +30843,14 @@
           }
         ]
       },
-      "settings-tax": {
-        "title": "Tax",
-        "about": "How the tax of an order line is worked out.",
+      "settings-tax-rates": {
+        "title": "Tax rates",
+        "about": "The tax rates of this Market, as versions that start on a day.",
         "good": [
-          "A new strategy applies to new orders only; tax already frozen on an order never changes."
+          "A placed order never changes: it keeps the tax it was given.",
+          "A version in force cannot be edited. Prepare a new version and schedule it.",
+          "A scheduled version can be cancelled until it starts.",
+          "Built-in rates count until the first version starts."
         ],
         "related": [
           {
@@ -31941,8 +32034,8 @@
             "href": "/orders"
           },
           {
-            "label": "Tax",
-            "href": "/settings/tax"
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
           }
         ],
         "tabs": [

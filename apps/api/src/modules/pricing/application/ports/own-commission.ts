@@ -11,7 +11,7 @@ export interface OwnLineCommission {
 /**
  * What pricing reads to estimate what the signed-in seller receives for a sale of one of its own
  * Offers (Offer page PR 4, "You receive (est.)"): the line's tax rate (the Offer's published tax
- * category under the tax strategy in force) and the seller's own commission on an amount, from
+ * category under the tax rates in force) and the seller's own commission on an amount, from
  * `commission-payouts`' `ownCommissionOn`. Both are called with the seller's context unchanged:
  * the seller comes from the session, so nobody else's rate can be asked. Called before any unit
  * opens. A refusal, a fault or a missing value is null: the estimate then shows no money rather

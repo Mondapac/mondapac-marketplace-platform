@@ -3,11 +3,13 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
-import { ActivateTaxStrategy } from '../src/modules/tax/application/use-cases/activate-tax-strategy.use-case';
-import { CreateTaxStrategy } from '../src/modules/tax/application/use-cases/create-tax-strategy.use-case';
-import { DeleteTaxStrategy } from '../src/modules/tax/application/use-cases/delete-tax-strategy.use-case';
-import { ListTaxStrategies } from '../src/modules/tax/application/use-cases/list-tax-strategies.use-case';
-import { UpdateTaxStrategy } from '../src/modules/tax/application/use-cases/update-tax-strategy.use-case';
+import { CancelRateVersion } from '../src/modules/tax/application/use-cases/cancel-rate-version.use-case';
+import { CreateRateVersion } from '../src/modules/tax/application/use-cases/create-rate-version.use-case';
+import { DiscardRateVersion } from '../src/modules/tax/application/use-cases/discard-rate-version.use-case';
+import { ListRateVersions } from '../src/modules/tax/application/use-cases/list-rate-versions.use-case';
+import { ScheduleRateVersion } from '../src/modules/tax/application/use-cases/schedule-rate-version.use-case';
+import { TryAmount } from '../src/modules/tax/application/use-cases/try-amount.use-case';
+import { UpdateRateVersion } from '../src/modules/tax/application/use-cases/update-rate-version.use-case';
 import { TAX_STATUS } from '../src/modules/tax/presentation/http-answers';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -15,15 +17,23 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import { loadMarketConfigs } from '../src/platform/market-config/market-config';
+import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
-import { panelHeaders, TEST_MARKETS } from './support/test-config';
+import {
+  panelHeaders,
+  TEST_MARKET_CONFIG_DIRS,
+  TEST_MARKET_IDS,
+  TEST_MARKETS,
+} from './support/test-config';
 
-// The tax strategy routes (admin) over HTTP: the real guards and controllers; the use cases are
+// The rate version routes (admin) over HTTP: the real guards and controllers; the use cases are
 // stubs, so this proves the session, the panel population, CSRF, the closed bodies, the status of
 // each refusal, the answer shape and `no-store`. The use cases have their own spec.
 
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const START = Temporal.Instant.from('2026-10-14T10:00:00Z');
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 };
 const id = <T extends string>(n: number): Id<T> => {
@@ -40,13 +50,20 @@ const tokens = new RandomSessionTokens();
 it('maps every refusal code of the tax routes to its exact status', () => {
   expect(TAX_STATUS).toEqual({
     'validation.failed': 400,
-    'tax.strategy-not-found': 404,
-    'tax.strategy-active': 409,
+    'tax.rate-version-not-found': 404,
+    'conflict.stale': 409,
+    'tax.rate-version-state': 409,
+    'tax.rate-version-started': 409,
+    'tax.rate-version-start-passed': 409,
+    'tax.rate-version-start-taken': 409,
+    'tax.rate-version-too-many-drafts': 409,
+    'second-factor.required': 403,
+    'second-factor.enrolment-required': 403,
     'tax.unavailable': 503,
   });
 });
 
-describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
+describe.each(TEST_MARKETS)('rate versions over HTTP in market %s', (code) => {
   let app: NestExpressApplication | undefined;
   let clock: FixedClock;
   let next: unknown;
@@ -69,16 +86,20 @@ describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
           .override(builder)
           .overrideProvider(CLOCK)
           .useValue(clock)
-          .overrideProvider(ListTaxStrategies)
+          .overrideProvider(ListRateVersions)
           .useValue(stub('list'))
-          .overrideProvider(CreateTaxStrategy)
+          .overrideProvider(CreateRateVersion)
           .useValue(stub('create'))
-          .overrideProvider(UpdateTaxStrategy)
+          .overrideProvider(UpdateRateVersion)
           .useValue(stub('update'))
-          .overrideProvider(DeleteTaxStrategy)
-          .useValue(stub('delete'))
-          .overrideProvider(ActivateTaxStrategy)
-          .useValue(stub('activate')),
+          .overrideProvider(DiscardRateVersion)
+          .useValue(stub('discard'))
+          .overrideProvider(ScheduleRateVersion)
+          .useValue(stub('schedule'))
+          .overrideProvider(CancelRateVersion)
+          .useValue(stub('cancel'))
+          .overrideProvider(TryAmount)
+          .useValue(stub('try')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'cp-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -159,7 +180,7 @@ describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
   const admin = () => sessionOf('admin', 2);
 
   const call = (
-    method: 'get' | 'post' | 'put' | 'delete',
+    method: 'get' | 'post' | 'put',
     population: 'seller' | 'admin',
     path: string,
     headers: Record<string, string>,
@@ -170,118 +191,144 @@ describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
       .set({ 'x-market-id': code, ...panelHeaders(code, population), ...headers });
     return payload === undefined ? req : req.send(payload as object);
   };
-  const BASE = '/tax/admin/strategies';
-  const STRATEGY_ID = id<'TaxStrategy'>(0xd001);
-  const strategy = {
-    id: STRATEGY_ID,
-    name: 'GST',
-    params: { kind: 'flat-rate', rateBps: 1000 },
-    active: false,
+  const BASE = '/tax/admin/rate-versions';
+  const VERSION_ID = id<'TaxStrategy'>(0xd001);
+  const config = markets.get(marketId);
+  const categories = config.catalog!.taxCategories.map(({ code, labelKey }) => ({
+    code,
+    labelKey,
+  }));
+  const rates = {
+    categoryRatesBps: Object.fromEntries(categories.map((category) => [category.code, 1200])),
+    deliveryRateBps: 1200,
+    commissionRateBps: 1100,
+    defaultRateBps: 1250,
+  };
+  const startsAt = Temporal.PlainDate.from('2027-07-01')
+    .toZonedDateTime(config.timezone)
+    .toInstant();
+  const decision = { at: START, by: 'Sara', reason: 'Agreed with the tax adviser.' };
+  const version = {
+    id: VERSION_ID,
+    version: 2,
+    name: 'GST from July',
+    state: 'scheduled',
+    startsAt,
+    startsNow: false,
+    takenOver: false,
+    rates,
+    follows: { versionId: null },
+    subject: `${VERSION_ID}:2`,
     createdAt: START,
     updatedAt: START,
+    updatedBy: 'Sara',
+    scheduled: decision,
+    cancelled: null,
   };
-  const strategyJson = {
-    id: STRATEGY_ID,
-    name: 'GST',
-    kind: 'flat-rate',
-    rateBps: 1000,
-    defaultRateBps: null,
-    categoryRatesBps: null,
-    active: false,
+  const listing = {
+    now: START,
+    timeZone: config.timezone,
+    currency: config.defaultCurrency,
+    pricesIncludeTax: config.pricesIncludeTax,
+    usualCommissionBps: 1500,
+    categories,
+    builtIn: rates,
+    inForceId: null,
+    versions: [version, { ...version, startsAt: null, scheduled: null }],
+  };
+  const versionJson = {
+    ...version,
+    startsAt: startsAt.toString(),
+    startsOn: '2027-07-01',
     createdAt: START.toString(),
     updatedAt: START.toString(),
+    scheduled: { ...decision, at: START.toString() },
   };
-  // The categories the Market file names (AU config, ZZ fixture), as the use case would return them.
-  const CATEGORIES: Record<string, { code: string; labelKey: string }[]> = {
-    AU: [
-      { code: 'taxable', labelKey: 'catalog.tax.taxable' },
-      { code: 'gst_free', labelKey: 'catalog.tax.gst-free' },
-    ],
-    ZZ: [
-      { code: 'zz_standard', labelKey: 'catalog.tax.zz-standard' },
-      { code: 'zz_reduced', labelKey: 'catalog.tax.zz-reduced' },
-      { code: 'zz_zero', labelKey: 'catalog.tax.zz-zero' },
-    ],
-  };
-  const BUILT_IN_RATES: Record<string, Record<string, number>> = {
-    AU: { taxable: 1000, gst_free: 0 },
-    ZZ: { zz_standard: 1500, zz_reduced: 500, zz_zero: 0 },
-  };
-  const categories = CATEGORIES[code] ?? [];
-  const listing = {
-    builtInRateBps: 1000,
-    builtInCategoryRatesBps: BUILT_IN_RATES[code],
-    activeStrategyId: null,
-    categoryCodes: categories.map((category) => category.code),
-    categories,
-    strategies: [strategy],
-  };
-  const body = { name: 'GST', kind: 'flat-rate', rateBps: 1000 };
+  const body = { name: 'GST from July', ...rates, startsOn: '2027-07-01' };
+  const REASON = decision.reason;
 
   beforeEach(() => {
     fakes.reset();
     clock = new FixedClock(START);
     calls = [];
-    next = ok(strategy);
+    next = ok({ id: VERSION_ID, version: 1 });
   });
   afterEach(async () => {
     await app?.close();
   });
 
-  it('lets an admin list, define, change, activate and remove strategies', async () => {
+  it('answers the rates and the versions, with the day of a start in the zone of the Market', async () => {
     await boot();
-    const session = admin();
-
     next = ok(listing);
-    const read = await call('get', 'admin', BASE, session);
+    const read = await call('get', 'admin', BASE, admin());
     expect(read.status).toBe(200);
     expect(read.headers['cache-control']).toBe('no-store');
-    expect(read.body).toEqual({ ...listing, strategies: [strategyJson] });
-    expect((read.body as { categories: unknown }).categories).toEqual(categories);
-    expect(categories).toHaveLength(code === 'AU' ? 2 : 3);
-
-    next = ok(strategy);
-    const made = await call('post', 'admin', BASE, session, body);
-    expect(made.status).toBe(201);
-    expect(made.body).toEqual(strategyJson);
-    const changed = await call('put', 'admin', `${BASE}/${STRATEGY_ID}`, session, body);
-    expect(changed.status).toBe(200);
-
-    next = ok(listing);
-    const switched = await call('post', 'admin', `${BASE}/active`, session, {
-      strategyId: STRATEGY_ID,
+    expect(read.body).toEqual({
+      ...listing,
+      now: START.toString(),
+      versions: [versionJson, { ...versionJson, startsAt: null, startsOn: null, scheduled: null }],
     });
-    expect(switched.status).toBe(200);
-    const builtIn = await call('post', 'admin', `${BASE}/active`, session, { strategyId: null });
-    expect(builtIn.status).toBe(200);
+    expect(calls).toEqual([{ name: 'list', input: {} }]);
+  });
 
-    next = ok({ deleted: true });
-    const removed = await call('delete', 'admin', `${BASE}/${STRATEGY_ID}`, session);
-    expect(removed.status).toBe(200);
-    expect(removed.body).toEqual({ deleted: true });
+  it('lets an admin prepare, change, discard, schedule and cancel a version, and try an amount', async () => {
+    await boot();
+    const session = admin();
+    const at = `${BASE}/${VERSION_ID}`;
+    const send = async (method: 'post' | 'put', path: string, payload: object, status: number) => {
+      const answer = await call(method, 'admin', path, session, payload);
+      expect(answer.status).toBe(status);
+      expect(answer.headers['cache-control']).toBe('no-store');
+      return answer.body as unknown;
+    };
+    expect(await send('post', BASE, body, 201)).toEqual({ id: VERSION_ID, version: 1 });
+    await send('put', at, { version: 1, ...body }, 200);
+    await send('post', `${at}/discard`, { version: 1 }, 200);
+    await send('post', `${at}/schedule`, { version: 1, reason: REASON, followsId: null }, 200);
+    await send('post', `${at}/cancel`, { version: 2, reason: REASON }, 200);
+    const tried = { rateBps: 1000, tax: 100n, net: 1000n, gross: 1100n, commission: 150n };
+    next = ok({ current: { versionId: null, ...tried }, chosen: null });
+    const attempt = {
+      amountMinor: '1100',
+      categoryCode: null,
+      sellerRegistered: true,
+      commissionRateBps: 1500,
+      versionId: null,
+    };
+    expect(await send('post', `${BASE}/try`, attempt, 200)).toEqual({
+      current: {
+        versionId: null,
+        rateBps: 1000,
+        taxMinor: '100',
+        netMinor: '1000',
+        grossMinor: '1100',
+        commissionMinor: '150',
+      },
+      chosen: null,
+    });
+    const versionId = VERSION_ID;
     expect(calls).toEqual([
-      { name: 'list', input: {} },
-      { name: 'create', input: body },
-      { name: 'update', input: { strategyId: STRATEGY_ID, body } },
-      { name: 'activate', input: { strategyId: STRATEGY_ID } },
-      { name: 'activate', input: { strategyId: null } },
-      { name: 'delete', input: { strategyId: STRATEGY_ID } },
+      { name: 'create', input: { body } },
+      { name: 'update', input: { versionId, version: 1, body: { version: 1, ...body } } },
+      { name: 'discard', input: { versionId, version: 1 } },
+      { name: 'schedule', input: { versionId, version: 1, reason: REASON, followsId: null } },
+      { name: 'cancel', input: { versionId, version: 2, reason: REASON } },
+      { name: 'try', input: attempt },
     ]);
   });
 
   it('refuses a write without CSRF, with a stray field and not as JSON', async () => {
     await boot();
     const session = admin();
-
-    expect((await call('post', 'admin', BASE, { cookie: session.cookie }, body)).status).toBe(403);
-    expect(
-      (await call('delete', 'admin', `${BASE}/${STRATEGY_ID}`, { cookie: session.cookie })).status,
-    ).toBe(403);
-    const extra = await call('post', 'admin', BASE, session, { ...body, active: true });
-    expect(extra.status).toBe(400);
-    expect(extra.body).toMatchObject({
-      details: { fields: [{ path: 'active', code: 'unknown-field' }] },
-    });
+    const noCsrf = { cookie: session.cookie };
+    for (const path of [BASE, ...['schedule', 'cancel', 'discard'].map((a) => `${BASE}/x/${a}`)]) {
+      expect((await call('post', 'admin', path, noCsrf, {})).status).toBe(403);
+      const extra = await call('post', 'admin', path, session, { active: true });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        details: { fields: [{ path: 'active', code: 'unknown-field' }] },
+      });
+    }
     const text = await http()
       .post(BASE)
       .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...session })
@@ -291,26 +338,33 @@ describe.each(TEST_MARKETS)('tax strategies over HTTP in market %s', (code) => {
     expect(calls).toEqual([]);
   });
 
-  it('maps invalid, unknown, active, unavailable and denied', async () => {
+  it('maps a refusal to its status, with the fields or the action a code is needed for', async () => {
     await boot();
     const session = admin();
-    const post = () => call('post', 'admin', BASE, session, body);
+    const plan = () => call('post', 'admin', `${BASE}/${VERSION_ID}/schedule`, session, {});
 
-    next = err({ code: 'validation.failed', fields: [{ path: 'rateBps', code: 'range' }] });
-    const invalid = await post();
-    expect(invalid.status).toBe(400);
-    expect(invalid.body).toEqual({
+    next = err({ code: 'validation.failed', fields: [{ path: 'reason', code: 'length' }] });
+    expect((await plan()).body).toEqual({
       statusCode: 400,
       code: 'validation.failed',
-      details: { fields: [{ path: 'rateBps', code: 'range' }] },
+      details: { fields: [{ path: 'reason', code: 'length' }] },
     });
-    next = err({ code: 'tax.strategy-not-found' });
-    expect((await call('put', 'admin', `${BASE}/${STRATEGY_ID}`, session, body)).status).toBe(404);
-    next = err({ code: 'tax.strategy-active' });
-    expect((await call('delete', 'admin', `${BASE}/${STRATEGY_ID}`, session)).status).toBe(409);
-    next = err({ code: 'tax.unavailable' });
-    expect((await post()).status).toBe(503);
-    next = err({ code: 'access.denied' });
-    expect((await post()).status).toBe(403);
+    next = err({ code: 'second-factor.required', actionKey: 'tax.rate-version.schedule' });
+    expect((await plan()).body).toEqual({
+      statusCode: 403,
+      code: 'second-factor.required',
+      details: { actionKey: 'tax.rate-version.schedule' },
+    });
+    for (const [refused, status] of [
+      ['tax.rate-version-not-found', 404],
+      ['tax.rate-version-start-taken', 409],
+      ['conflict.stale', 409],
+      ['tax.unavailable', 503],
+      ['access.unavailable', 503],
+      ['access.denied', 403],
+    ] as const) {
+      next = err({ code: refused });
+      expect((await plan()).status).toBe(status);
+    }
   });
 });

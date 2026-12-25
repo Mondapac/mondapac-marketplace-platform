@@ -51,7 +51,6 @@ export const ASKED_BY = {
   'apps/admin/src/orders/orders-saved-views.tsx':
     'packages/ui/src/list-views/saved-view-dialogs.tsx',
   'apps/admin/src/sales/sales-saved-views.tsx': 'packages/ui/src/list-views/saved-view-dialogs.tsx',
-  'apps/admin/src/tax/tax-panel.tsx': 'apps/admin/src/tax/confirm-dialog.tsx',
   'apps/seller/src/catalog/offers-saved-views.tsx':
     'packages/ui/src/list-views/saved-view-dialogs.tsx',
   'apps/seller/src/catalog/products-saved.tsx': 'packages/ui/src/list/saved-filter-dialogs.tsx',

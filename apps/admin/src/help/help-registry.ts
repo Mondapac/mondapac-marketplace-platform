@@ -168,7 +168,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/diet-reviews', slug: 'diet-reviews' },
     { route: '/settings/delivery', slug: 'settings-delivery' },
     { route: '/settings/fleets', slug: 'settings-fleets' },
-    { route: '/settings/tax', slug: 'settings-tax' },
+    { route: '/settings/tax/rates', slug: 'settings-tax-rates' },
     { route: '/settings/wallet', slug: 'settings-wallet' },
     { route: '/settings/refund-limits', slug: 'settings-refund-limits' },
     { route: '/settings/promotions', slug: 'settings-promotions' },

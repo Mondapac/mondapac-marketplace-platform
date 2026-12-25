@@ -2903,7 +2903,7 @@ const marketSchema = z
     }
   })
   .superRefine((market, context) => {
-    // The built-in tax strategy names the rate of every tax category a product may carry: one left
+    // The built-in tax rates name the rate of every tax category a product may carry: one left
     // out would be taxed at the default rate, an unknown one is a typing error.
     if (market.tax === undefined) return;
     const codes = (market.catalog?.taxCategories ?? []).map((category) => category.code);

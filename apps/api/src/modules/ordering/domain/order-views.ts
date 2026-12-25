@@ -184,7 +184,7 @@ export interface OwnPickupAddressView {
 export interface AdminOrderView extends OrderView {
   readonly accountId: Id<'Account'>;
   readonly paymentIntentId: string | null;
-  /** The tax strategy in force at placement; null for the Market's built-in one. */
+  /** The tax rate version in force at placement; null for the Market's built-in rates. */
   readonly taxStrategyId: Id<'TaxStrategy'> | null;
 }
 
