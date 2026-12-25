@@ -956,6 +956,15 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'marketing/admin/campaigns/:id/end',
     'marketing/admin/campaigns/:id/links',
     'marketing/admin/campaigns/:id/partners',
+    // The emails of a campaign: written, counted, tried on the admin's own address, scheduled and
+    // approved with a fresh two-step code, taken back or stopped (marketing plan PR 5.3).
+    'marketing/admin/campaigns/:id/emails',
+    'marketing/admin/campaign-emails/:id/count',
+    'marketing/admin/campaign-emails/:id/sample',
+    'marketing/admin/campaign-emails/:id/schedule',
+    'marketing/admin/campaign-emails/:id/unschedule',
+    'marketing/admin/campaign-emails/:id/approve',
+    'marketing/admin/campaign-emails/:id/stop',
     // Categories opened for one seller outside its business activities, with a reason and an
     // optional end date (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions',
@@ -1467,6 +1476,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaign-links/:id',
     'marketing/admin/campaign-partners/:id',
+    'marketing/admin/campaign-emails/:id',
     // A platform promotion, its whole definition with the version seen (marketing plan PR 0.4).
     'promotions/admin/promotions/:id',
   ],
@@ -1475,6 +1485,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaign-links/:id',
     'marketing/admin/campaign-partners/:id',
+    'marketing/admin/campaign-emails/:id',
     // One seller's extra category removed (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions/:id',
     // A business activity no seller carries (catalog; two-step code).
@@ -1697,6 +1708,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // The page of one campaign (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaigns/:id/links',
+    'marketing/admin/campaigns/:id/emails',
     'promotions/admin/promotions/:id/batch-codes',
     'promotions/admin/promotions/:id/credits',
     'promotions/admin/promotions/:id/activity',
@@ -5188,6 +5200,7 @@ const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string,
   'marketing/admin/campaigns/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'marketing/admin/campaign-links/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'marketing/admin/campaign-partners/:id': { expectedVersion: /^[0-9]{1,9}$/ },
+  'marketing/admin/campaign-emails/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'ordering/admin/refund-limits/sellers/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   // The note for the reviewers (System requests), 1 to 500 characters; the API checks it too.
   'commission-payouts/admin/sellers/:id/commission-rate': { note: NOTE_SHAPE },

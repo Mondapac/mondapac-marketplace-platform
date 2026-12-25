@@ -8073,6 +8073,13 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['DELETE', `marketing/admin/campaign-links/${id}?expectedVersion=1`],
     ['PATCH', `marketing/admin/campaign-partners/${id}`],
     ['DELETE', `marketing/admin/campaign-partners/${id}?expectedVersion=1`],
+    ['GET', `${one}/emails`],
+    ['POST', `${one}/emails`],
+    ['PATCH', `marketing/admin/campaign-emails/${id}`],
+    ['DELETE', `marketing/admin/campaign-emails/${id}?expectedVersion=1`],
+    ...['count', 'sample', 'schedule', 'unschedule', 'approve', 'stop'].map(
+      (step): [string, string] => ['POST', `marketing/admin/campaign-emails/${id}/${step}`],
+    ),
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8097,6 +8104,8 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['POST', `${one}/pause`],
     ['GET', `${one}/partners`],
     ['GET', `marketing/admin/campaign-links/${id}`],
+    ['GET', `marketing/admin/campaign-emails/${id}`],
+    ['POST', `marketing/admin/campaign-emails/${id}/send`],
     // The buyer site's own server calls this one, never the panel.
     ['POST', 'marketing/campaign-links/open'],
     ['POST', 'marketing/admin/campaigns/all/end'],

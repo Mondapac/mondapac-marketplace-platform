@@ -49,6 +49,14 @@ const refusedContent = async (page) => {
   });
   if (covered) problems.push('the reason of a refused save is not in view');
 };
+const emailStep = (name, item) => async (page) => {
+  await press(`Actions for ${name}`)(page);
+  await page.getByRole('menuitem', { name: item }).click();
+};
+const otherLanguage = async (page) => {
+  await emailStep('Last days for dates', 'Edit…')(page);
+  await page.getByLabel('Language').selectOption('fa');
+};
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
   ['list', 'list', 'Ramadan 2027', still, true],
@@ -75,6 +83,30 @@ const views = [
     false,
   ],
   ['partner-add', 'page', 'Instagram bio', press('Add partner…'), false],
+  ['email-menu', 'page', 'Last days for dates', press('Actions for Last days for dates'), false],
+  ['email-new', 'page', 'Last days for dates', press('Write email…'), false],
+  ['email-edit-fa', 'page', 'Last days for dates', otherLanguage, false],
+  [
+    'email-schedule',
+    'page',
+    'Last days for dates',
+    emailStep('Last days for dates', 'Schedule…'),
+    false,
+  ],
+  [
+    'email-missing',
+    'page',
+    'Last days for dates',
+    emailStep('New sellers for Ramadan', 'Schedule…'),
+    false,
+  ],
+  [
+    'email-approve',
+    'page',
+    'Last days for dates',
+    emailStep('Your iftar table this week', 'Read and approve…'),
+    false,
+  ],
   ['local', 'local', 'Goal and time', still, true],
   ['content', 'page', 'Goal and time', press('Choose site content…'), false],
   ['content-refused', 'refused', 'Goal and time', refusedContent, false],
