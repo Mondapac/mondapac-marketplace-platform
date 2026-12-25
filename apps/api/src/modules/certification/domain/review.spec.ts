@@ -8,6 +8,7 @@ import {
   normaliseCertificateNumber,
   reasonFor,
   statusAfterDecision,
+  submissionChecksFor,
   submissionStatusOf,
   type ReviewPolicy,
 } from './review';
@@ -78,21 +79,44 @@ describe('review checks by verification mode', () => {
       ['holder-name', 'done' as const],
       ['dates', 'problem' as const],
     ]);
-    expect(missingChecks(POLICY, 'THIRD_PARTY_DOCUMENT', latest)).toEqual(['dates']);
-    expect(missingChecks(POLICY, 'THIRD_PARTY_DOCUMENT', new Map())).toEqual([
+    expect(missingChecks(checkCodesFor(POLICY, 'THIRD_PARTY_DOCUMENT'), latest)).toEqual(['dates']);
+    expect(missingChecks(checkCodesFor(POLICY, 'THIRD_PARTY_DOCUMENT'), new Map())).toEqual([
       'holder-name',
       'dates',
     ]);
     expect(
       missingChecks(
-        POLICY,
-        'THIRD_PARTY_DOCUMENT',
+        checkCodesFor(POLICY, 'THIRD_PARTY_DOCUMENT'),
         new Map([
           ['holder-name', 'not-applicable' as const],
           ['dates', 'done' as const],
         ]),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('the extra checks of a type', () => {
+  it('come after those of the Market, all required, under a code no Market check can have', () => {
+    // The same key as a check of the Market stays a different check.
+    const typeChecks = [
+      { key: 'premises', text: 'The certificate names the premises' },
+      { key: 'dates', text: 'The audit date is on it' },
+    ];
+    expect(submissionChecksFor(POLICY, 'THIRD_PARTY_DOCUMENT', typeChecks)).toEqual([
+      { code: 'holder-name', required: true, text: null },
+      { code: 'dates', required: true, text: null },
+      { code: 'issuer-enquiry', required: false, text: null },
+      {
+        code: 'type-check-premises',
+        required: true,
+        text: 'The certificate names the premises',
+      },
+      { code: 'type-check-dates', required: true, text: 'The audit date is on it' },
+    ]);
+    expect(
+      submissionChecksFor(POLICY, 'SELF_DECLARATION', typeChecks).map((check) => check.code),
+    ).toEqual(['declaration-read', 'type-check-premises', 'type-check-dates']);
   });
 });
 
@@ -129,6 +153,7 @@ describe('approval guards', () => {
   const ok = {
     mode: 'THIRD_PARTY_DOCUMENT' as const,
     policy: POLICY,
+    typeChecks: [],
     latest: new Map([
       ['holder-name', 'done' as const],
       ['dates', 'done' as const],
@@ -154,6 +179,22 @@ describe('approval guards', () => {
         checks: ['dates'],
       },
     );
+  });
+
+  it('refuses while an extra check of the type is open or has a problem', () => {
+    const typeChecks = [{ key: 'dates', text: 'The audit date is on it' }];
+    const open = { code: 'review.checks-incomplete', checks: ['type-check-dates'] };
+    // The Market's own `dates` is done and does not stand for the type's.
+    expect(approvalRefusal({ ...ok, typeChecks })).toEqual(open);
+    const withResult = (result: 'done' | 'problem' | 'not-applicable') =>
+      approvalRefusal({
+        ...ok,
+        typeChecks,
+        latest: new Map([...ok.latest, ['type-check-dates', result]]),
+      });
+    expect(withResult('problem')).toEqual(open);
+    expect(withResult('done')).toBeNull();
+    expect(withResult('not-applicable')).toBeNull();
   });
 
   it('refuses without the location and scope for a third-party type only', () => {

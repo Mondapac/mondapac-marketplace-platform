@@ -46,6 +46,7 @@ import {
 } from './prisma-seller-certificate.repository';
 import { fromDay, toDay } from './certificate-dates';
 import { toAnswer } from './requirement-answer-rows';
+import { REVIEW_CHECKS_INCLUDE, toReviewChecks } from './type-limit-rows';
 import { REQUIREMENTS_INCLUDE, toRequirements } from './type-requirement-rows';
 
 const ISSUER_STATES: readonly string[] = ['proposed', 'active', 'closed-to-new', 'derecognised'];
@@ -84,6 +85,7 @@ const SUBMISSION_INCLUDE = {
       requiresDocument: true,
       requiresExpiry: true,
       requirements: REQUIREMENTS_INCLUDE,
+      reviewChecks: REVIEW_CHECKS_INCLUDE,
     },
   },
   answers: true,
@@ -235,6 +237,7 @@ export class PrismaCertificateReviewRepository implements CertificateReviewRepos
       requiresDocument: submission.typeRevision.requiresDocument,
       requiresExpiry: submission.typeRevision.requiresExpiry,
       requirements: toRequirements(submission.typeRevision.requirements),
+      typeChecks: toReviewChecks(submission.typeRevision.reviewChecks),
       answers: submission.answers.map(toAnswer),
       issuer,
       certificateNumberCiphertext: submission.certificateNumberCiphertext,

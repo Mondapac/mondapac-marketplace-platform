@@ -1,6 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { CheckResult, DecisionOutcome } from '../../domain/review';
 import type { SubmissionKind } from '../../domain/seller-certificate';
+import type { TypeReviewCheck } from '../../domain/type-limits';
 import type { TypeRequirement } from '../../domain/type-requirement';
 import type { VerificationMode } from '../../domain/type-revision';
 import type { IssuerState, SellerCertificationStatus } from '../../domain/validity';
@@ -85,6 +86,8 @@ export interface ReviewSubmission {
   readonly requiresExpiry: boolean;
   /** What the submission's own type revision asks, whatever is published now. */
   readonly requirements: readonly TypeRequirement[];
+  /** The extra checks of that same revision, in the order shown. */
+  readonly typeChecks: readonly TypeReviewCheck[];
   /** The seller's answers to them; a file requirement is answered by its `documents`. */
   readonly answers: readonly StoredAnswer[];
   readonly issuer: ReviewIssuer | null;

@@ -173,11 +173,31 @@ An active type that needs a registry issuer and has no `active` one accepts no s
   Purpose, Who can apply and Requirements arrive with phases 1 and 3.
 - Screenshots: `apps/admin/test/cert-type-new-shots`, `apps/seller/test/certificate-start-shots`.
 
+## Panel: one admin activates a type (certificates build PR 0.2, 2026-12-24)
+
+- **The switch** "New certificate types need a second admin" is a section of its own on Settings,
+  Approval rules (`system-requests/type-rule-section.tsx` in `review-policy.tsx`; palette id
+  `type-approval-rule`). It shows with `certification.type.view` and changes with
+  `certification.type.edit`, so an admin without `system-requests.policy.manage` can still save it. It
+  is a draft in the page's Save bar like the rest, but takes no note: it opens no review request.
+- **Activation.** When the pending creation or reactivation carries `selfApproval`, the type page offers
+  "Activate type" and `self-approve-dialog.tsx` asks for the reason. The count of products and Offers
+  that use the words shows for a new type only; the words of an inactive type are checked already.
+- **The code** comes from the shared dialog. `useGuardedCall` and `useStepUpProof` take an optional
+  `ProofSubject`; the subject goes with the code only when the refused request asks for that same
+  `actionKey`. Every other caller sends what it sent before. Closing the code dialog keeps the reason.
+- **One admin only (FE-161).** `type-editors.ts` counts the active admins who hold
+  `certification.type.edit`, from the team list and the role catalogue. One: the proposer reads why
+  nobody can approve, with a link to the switch. Two or more while the switch is off: the settings page
+  reminds to turn it on. Without permission to read the team or the roles nothing is claimed.
+- Not built: the "See them" link of mock 11 (`FE-20261224-type-activation-product-links`).
+- Screenshots: `apps/admin/test/type-activation-shots`.
+
 ## Panel: New type screens (FE-091 PR 4)
 
 - `apps/admin/src/certificates/type-registry/type-fields.tsx` holds the shared Rules and Wording fieldsets, the artwork Select (fed by `GET certification/admin/types/new-options`) and the focus-taking `ErrorSummary`; the New type form and the change form both use them.
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
-- The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
+- The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message comes from the panel's own count since PR 0.2 (below).
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
 
 ## Organic in the seed (certificate structure, PR 0.5)
@@ -256,7 +276,7 @@ no requirement before the release is settled.
 Difference order: the kind and required line of every requirement comes right after the settings,
 before all wording, because a review request keeps only the first 100 changed paths.
 
-Until PR 1.2 the admin panel shows a requirement line of the difference by its path.
+The admin panel shows every line of the difference in words: see "Conditions in the admin panel".
 
 ## Limits of a type (certificate structure PR 1.1b)
 
@@ -302,8 +322,8 @@ The seller's side:
   (`eligible`, `not-eligible`, `unknown` when the activities could not be read).
 - The warning job, the "expires soon" status and the banner use the reminder days of the approved
   submission's own type revision, else the Market's. The day to renew by stays the Market's.
-- Review checks are in the admin answers only. PR 1.6 must keep their keys apart from the Market's
-  own check codes: `submission_review_checks.check_code` holds both kinds of text.
+- Review checks are in the admin answers only. How a reviewer records them is in "Answers and extra
+  checks on the review page".
 
 - Set no limit until every API and worker node runs this version, and clear the limits before a
   rollback: an older API node saves a type without them and does not ask for a second admin.
@@ -311,6 +331,32 @@ The seller's side:
 Not changed, on the future list: manufacturer certificates keep the reminder days of the Market
 (FE-20261224-manufacturer-certificate-reminder-days), and retiring or merging a business activity
 does not tell the admin which types list it (FE-20261224-retired-activity-certificate-types).
+
+## Conditions in the admin panel (certificate structure PR 1.2)
+
+The New type page, the change page and the page of a type edit and show the guide, the requirements
+and the limits of the two sections above. Code: `apps/admin/src/certificates/type-registry`.
+
+- Order of the form: rules, who can apply, what the seller must provide, validity, extra review
+  checks, wording. "Needs an expiry date" is in Validity, since the limits there need it.
+- `conditions.ts` holds the draft, what it sends, its problems and its changes. The panel always
+  sends every condition, so a save never depends on "omitted keeps the published value".
+- `conditionChanges` repeats the API's relaxation rules (`classifyRequirements`, `classifyLimits`),
+  only to say before the save which changes need a second admin. The API decides; a new rule there
+  must be added here too. A save with one such change waits as a whole.
+- The key of a requirement, a choice or a check never follows its text, and a key of the published
+  revision is not given to a new requirement: a changed key is a removal for the API.
+- `diff-words.ts` puts the paths of the difference in words. A new path shows as it is until added.
+- `Preview as seller` shows the draft on the screen. The seller's own page is PR 1.4 and must read
+  the same. The review checks are never in it.
+- A refused save shows at the end of the confirm dialog and is scrolled to (`SaveProblem`): the
+  list of changes above it can be longer than the screen.
+- Activity names need `catalog.business-activity.read`. Without it, or when catalog does not answer,
+  the saved activities stay and cannot be changed.
+- A save of a type can be up to 60 KB through the panel's relay (it was 16 KB, too little for the
+  requirements in several languages).
+- Not shown, because `new-options` does not give them: the Market's own reminder days and its
+  standard review checks (`FE-20261224-certificate-type-market-defaults`).
 
 ## Starting list of issuers (certificates build PR 0.3, 2026-12-24)
 
@@ -376,3 +422,48 @@ Limits, on purpose:
   ask for a personal date such as a date of birth. The admin form (PR 1.2) says so in its help.
 - A type can ask for more required files than the 10 per certificate allow, because the certificate
   takes one itself. Nothing stops an admin yet: FE item `certificate-required-files-over-limit`.
+
+## Answers and extra checks on the review page (certificate structure PR 1.6, 2026-12-24)
+
+The server:
+
+- The checks of a review are the Market's (`reviewChecks` in the Market config) and then the extra
+  checks of the type. The extra checks come from the submission's own revision: one that an admin
+  publishes later does not change a review that is waiting.
+- An extra check is recorded as `type-check-<key>` in `submission_review_checks.check_code`. The
+  Market's policy may not use a code that starts with `type-check-`; the API refuses to start with
+  one. So the two kinds never share a code, and no migration was needed.
+- Every extra check is required. As with the Market's, the latest record must be `done` or
+  `not-applicable`. A missing check or a `problem` refuses the approval with 422
+  `review.checks-incomplete` and the check's code as the path, inside the decision's own unit.
+  Request changes and Decline never wait for a check.
+- `checks[]` of the review page has `text`: the words the admin wrote for an extra check, `null` for
+  a check of the Market, whose words come from the panel's catalogue. No seller answer has it.
+
+The admin panel (`apps/admin/src/certificates/review`):
+
+- "Seller's answers" shows each question of the submission's revision with its answer, and is hidden
+  when nothing was asked. Files that answer a question stand under it, the certificate's own files
+  under Documents. Opening one takes the recorded download route, as before.
+- Checks are in two groups, with the number settled, only when the type has extra checks.
+- Approve follows the checks, scope and confirmation as they are saved. The page is not read again
+  for that, because each reading decrypts the seller's data and writes an audit entry. The server
+  decides either way.
+- Two faults of the page were repaired on the way: the download buttons never showed, because the
+  page dropped the document's id, and files were numbered from 2.
+
+Release: set no extra checks until every API node runs this version. An older node approves without
+asking for them. Files can be opened only with `CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED=true`; while
+it is off the download button is shown, answers that downloads are off, and the reviewer cannot see
+the files of the answers.
+
+Tried on the real API, 2026-12-25 (local PostgreSQL, API, worker and the built admin panel in a
+browser, the loader's `ci` data): a new revision of `halal` with six questions and two extra checks,
+a seller's answers and file, then the review page. The answers showed, both files downloaded and
+each download was in the audit log. Approve was refused by the server with nothing recorded, with
+the Market's checks only, and with an extra check marked Problem; it went through once both were
+settled, without a reload. The malware scanner was a stand-in that answers clean.
+
+Not changed, on the future list: manufacturer certificates still ask for the Market's checks only
+(FE-20261224-manufacturer-certificate-type-checks), and after a save the location and scope card still
+says "Not recorded yet" until the page is opened again (FE-20261225-certificate-scope-text-after-save).
