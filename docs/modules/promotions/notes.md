@@ -1058,7 +1058,7 @@ day). Code: `domain/pack-date.ts`.
   further west would sell food past its use-by day.
 - **The buyer sees the date with the sale price**: on cards, showcases and the product page
   (`sale.packDate` of the search reads) and on the line in the signed-in cart and at checkout
-  (`lines[].packDate` of the summary, with how many of the units have it). The site shows no sale whose
+  (`lines[].packDate` of the summary, with how many of the units have it). Cards and the product page show no sale whose
   date it cannot read. The shopping assistant has no place for the date, so it tells the ordinary price
   (`FE-20261225-assistant-near-expiry-price`).
 - **Before the switch goes on:** `FE-20261225-pack-date-checked-at-pay` (Pay compares only the total, so
