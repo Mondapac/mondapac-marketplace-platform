@@ -19,6 +19,7 @@ import { InMemoryRateCounters } from './testing/in-memory-rate-counters';
 import { CryptoGuestTokens } from '../infrastructure/crypto-guest-tokens';
 import { ConfigCartPolicy } from '../infrastructure/config-cart-policy';
 import type { SavedDependencies } from './saved-operations';
+import type { CartDiscountLine } from './ports/cart-discount';
 import type { CartTaxLine } from './ports/cart-tax';
 import type { CartRepository } from './ports/cart.repository';
 import {
@@ -148,6 +149,8 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
   let saved: InMemorySavedItems;
   let taxAsked: (readonly CartTaxLine[])[];
   let includedTax: Money | null;
+  let discount: Money | null;
+  let discountAsked: (readonly CartDiscountLine[])[];
   let offerUnits: Awaited<ReturnType<LineFactsSource['offerSellUnits']>>;
 
   const buyable = (
@@ -226,6 +229,8 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
     minimumCalls = 0;
     taxAsked = [];
     includedTax = money(91n, currency);
+    discount = null;
+    discountAsked = [];
     minimums = new Map<Id<'Seller'>, SellerMinimum>([[SELLER, { kind: 'none' }]]);
     counters = new InMemoryRateCounters();
     verdicts = new Map([
@@ -242,6 +247,12 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
         includedTax: (_c, lines) => {
           taxAsked.push(lines);
           return Promise.resolve(includedTax);
+        },
+      },
+      discount: {
+        automaticDiscount: (_c, lines) => {
+          discountAsked.push(lines);
+          return Promise.resolve(discount);
         },
       },
       ids: new SequenceIdGenerator(clock),
@@ -404,6 +415,39 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
       [{ ...first, amount: money(3600n, currency) }],
       [{ ...first, amount: money(2400n, currency) }],
     ]);
+  });
+
+  it('gives a guest what the lines get off without a code, asked at the current prices', async () => {
+    const added = await new AddGuestItem(gate, deps).execute(guestCtx, {
+      ...line,
+      quantity: 2,
+      token: null,
+      origin: ORIGIN,
+    });
+    const token = added.ok && added.value.cookie?.action === 'set' ? added.value.cookie.token : '';
+    verdicts.set(verdictKey(line), buyable(1200n));
+    const view = () => new ViewGuestCart(gate, deps).execute(guestCtx, { token });
+
+    const none = await view();
+    discount = money(240n, currency);
+    const some = await view();
+
+    expect(none.ok && none.value.discount).toBeNull();
+    expect(some.ok && some.value.discount).toEqual(money(240n, currency));
+    expect(discountAsked[0]).toMatchObject([
+      {
+        sellerId: SELLER,
+        productId: DISPLAY.productId,
+        unitPrice: money(1200n, currency),
+        quantity: 2,
+      },
+    ]);
+    // The lines keep the price of pricing: the discount is one figure beside them.
+    expect(some.ok && some.value.groups[0]?.lines[0]?.unitPrice).toEqual(money(1200n, currency));
+
+    verdicts.clear();
+    await view();
+    expect(discountAsked).toHaveLength(2);
   });
 
   it('answers no included tax when it is unknown, and does not ask without a buyable line', async () => {

@@ -1,6 +1,7 @@
 import { err, ok, parseId, parseMinorUnits, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { PromotionType, Reward } from './calculation/types';
+import { goodsKindsOf, GOODS_FIELDS, hasGoodsTarget, type GoodsTargets } from './goods-target';
 
 // The promotion aggregate's vocabulary and rules (promotions package T1): what a promotion is,
 // how a draft from a seller or an admin is parsed and checked, which layer a type belongs to,
@@ -58,6 +59,11 @@ export const CREATABLE_TYPES = [
 export type CreatableType = (typeof CREATABLE_TYPES)[number];
 /** A creatable type that is a discount (everything but the credit types). */
 export type DiscountType = Exclude<CreatableType, CreditType>;
+
+/** The types a buyer gets by entering a code: one public text, or a batch of generated codes. */
+export const CODE_TYPES: readonly CreatableType[] = ['CART_CODE', 'BATCH_CODE'];
+/** The most orders one generated code may be used by. */
+export const MAX_USES_PER_CODE = 1000;
 
 export const REWARD_KINDS = ['PERCENT', 'FIXED'] as const;
 export const PAUSED_BY = ['ADMIN', 'SELLER'] as const;
@@ -120,7 +126,7 @@ export interface BundleItemDraft {
   readonly quantity: number;
 }
 
-export interface PromotionDraft {
+export interface PromotionDraft extends GoodsTargets {
   readonly type: CreatableType;
   readonly name: string;
   readonly funding: Funding;
@@ -138,8 +144,6 @@ export interface PromotionDraft {
   readonly maxUsesPerCustomer: number | null;
   readonly budgetMinor: bigint | null;
   readonly minSpendMinor: bigint | null;
-  /** Empty is any product. */
-  readonly productIds: readonly Id<'Product'>[];
   /** Empty is any seller (a co-funded campaign still needs the sellers' opt-in). */
   readonly sellerIds: readonly Id<'Seller'>[];
   /** Empty is any delivery zone. */
@@ -165,12 +169,15 @@ export interface PromotionDraft {
   /** FLASH_SALE: the IANA zone of the owning party, in which the window was written. */
   readonly flashTimeZone: string | null;
   // Phase 3 parameters, set for their type only (checkDraft).
-  /** CUSTOMER_GROUP: the segment. DELIVERY_ZONE uses `zones`. */
+  /**
+   * CUSTOMER_GROUP: the segment. DELIVERY_ZONE uses `zones`. A platform's CART_CODE or BATCH_CODE:
+   * MANUAL_GROUP for a code that only the members of the group may use, else null.
+   */
   readonly segmentKind: SegmentKind | null;
   /** CUSTOMER_GROUP / RETURNING_CUSTOMER: whole days since the customer's last order. */
   readonly segmentMinDays: number | null;
   /**
-   * CUSTOMER_GROUP / MANUAL_GROUP: the id of one of the Market's manual customer groups (owned by
+   * MANUAL_GROUP: the id of one of the Market's manual customer groups (owned by
    * `customers`). Only an id: whether a customer is in it is asked at the quote, fail closed.
    */
   readonly segmentGroupId: string | null;
@@ -225,6 +232,9 @@ export type Owner =
 
 export const MAX_NAME_LENGTH = 120;
 export const MAX_PRODUCT_TARGETS = 500;
+export const MAX_CATEGORY_TARGETS = 50;
+export const MAX_BRAND_TARGETS = 50;
+export const MAX_COLLECTION_TARGETS = 10;
 export const MAX_SELLER_TARGETS = 100;
 export const MAX_ZONE_TARGETS = 50;
 export const MAX_BPS = 10000;
@@ -260,12 +270,22 @@ export const SELLER_TYPES: readonly CreatableType[] = [
   'CUSTOMER_GROUP',
   'CASHBACK',
 ];
-/** Types an owner must aim at products (a seller's own; the platform's flash sale names them too). */
-const NEEDS_PRODUCTS: readonly CreatableType[] = [
+/** Types an owner must aim at some goods (a seller's own; the platform's flash sale names them too). */
+const NEEDS_GOODS: readonly CreatableType[] = [
   'SELLER_SALE',
   'BUY_X_GET_Y',
   'MULTI_BUY',
   'FLASH_SALE',
+];
+/**
+ * Types that take no category, brand or collection: a bundle is made of its own items, delivery
+ * has no goods, and wallet credit is on the whole order.
+ */
+const NO_GOODS_GROUP: readonly CreatableType[] = [
+  'BUNDLE',
+  'FREE_SHIPPING',
+  'REFERRAL',
+  'CASHBACK',
 ];
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{3,31}$/;
 const ZONE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -690,6 +710,19 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     type === 'BUNDLE'
       ? bundleItems.map((item) => item.productId)
       : idList<'Product'>(raw.productIds, 'productIds', MAX_PRODUCT_TARGETS, issues);
+  const categoryIds = idList<'Category'>(
+    raw.categoryIds,
+    'categoryIds',
+    MAX_CATEGORY_TARGETS,
+    issues,
+  );
+  const brandIds = idList<'Brand'>(raw.brandIds, 'brandIds', MAX_BRAND_TARGETS, issues);
+  const collectionIds = idList<'StorefrontShowcase'>(
+    raw.collectionIds,
+    'collectionIds',
+    MAX_COLLECTION_TARGETS,
+    issues,
+  );
   const sellerIds = idList<'Seller'>(raw.sellerIds, 'sellerIds', MAX_SELLER_TARGETS, issues);
   const zones: string[] = [];
   if (raw.zones !== undefined && raw.zones !== null) {
@@ -735,6 +768,9 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     budgetMinor,
     minSpendMinor,
     productIds,
+    categoryIds,
+    brandIds,
+    collectionIds,
     sellerIds,
     zones,
     tiers,
@@ -802,11 +838,11 @@ function checkTypeFields(
     const types = typeof type === 'string' ? [type] : type;
     if (present && !types.includes(draft.type)) bad(path, 'not-allowed');
   };
-  // A segment belongs to a customer-group discount, and (exclusive customers only) to a seller's
-  // own cashback (customers phase 4c).
+  // A segment belongs to a customer-group discount, to a code for one group (below), and (exclusive
+  // customers only) to a seller's own cashback (customers phase 4c).
   only(
     draft.segmentKind !== null || draft.segmentMinDays !== null || draft.segmentGroupId !== null,
-    ['CUSTOMER_GROUP', 'CASHBACK'],
+    ['CUSTOMER_GROUP', 'CASHBACK', ...CODE_TYPES],
     'segment',
   );
   only(draft.refereeRewardMinor !== null, 'REFERRAL', 'refereeRewardMinor');
@@ -890,6 +926,20 @@ function checkTypeFields(
         if (draft.zones.length > 0) bad('zones', 'not-allowed');
       }
       break;
+    case 'CART_CODE':
+    case 'BATCH_CODE':
+      // A code for the members of one manual group; no other segment goes with a code.
+      if (draft.segmentKind !== null && draft.segmentKind !== 'MANUAL_GROUP') {
+        bad('segment.kind', 'not-allowed');
+      }
+      if (draft.segmentKind === 'MANUAL_GROUP' && draft.segmentGroupId === null) {
+        bad('segment.groupId', 'required');
+      }
+      if (draft.segmentKind !== 'MANUAL_GROUP' && draft.segmentGroupId !== null) {
+        bad('segment.groupId', 'not-allowed');
+      }
+      if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
+      break;
     case 'STORE_FOLLOWER':
       // A seller's own store: it needs no target; any of its products qualify.
       break;
@@ -960,6 +1010,30 @@ function checkTypeFields(
 }
 
 /**
+ * A promotion names one kind of goods, so "which products?" always has one plain answer. A
+ * collection is the admin's: sellers do not see showcases, and sellers who opted in to a campaign
+ * agreed to its goods, which an edit of a showcase would change without asking them.
+ */
+function checkGoodsGroups(
+  draft: PromotionDraft,
+  seller: boolean,
+  bad: (path: string, code: string) => unknown,
+): void {
+  const [, ...more] = goodsKindsOf(draft);
+  for (const kind of more) bad(GOODS_FIELDS[kind], 'one-kind-only');
+  for (const kind of ['CATEGORY', 'BRAND', 'COLLECTION'] as const) {
+    const field = GOODS_FIELDS[kind];
+    if (draft[field].length === 0) continue;
+    if (
+      NO_GOODS_GROUP.includes(draft.type) ||
+      (kind === 'COLLECTION' && (seller || draft.type === 'CO_FUNDED_CAMPAIGN'))
+    ) {
+      bad(field, 'not-allowed');
+    }
+  }
+}
+
+/**
  * The business rules of a draft, for the owner who makes it (at create and at edit):
  * - a seller promotes its own products with its own money, at most the Market's seller maximum;
  * - a platform promotion is platform-funded (or a co-funded campaign with a split), has a total
@@ -997,6 +1071,9 @@ export function checkDraft(
       if (!exclusiveSegment) bad('segment.kind', 'required');
     } else if (ADMIN_ONLY_TYPES.includes(draft.type)) {
       bad('type', 'not-allowed');
+    } else if (CODE_TYPES.includes(draft.type) && draft.segmentKind !== null) {
+      // The manual groups are the platform's: a seller cannot aim its own code at one.
+      bad('segment.kind', 'not-allowed');
     }
     if (draft.funding !== 'SELLER') bad('funding', 'seller-money-only');
     if (draft.specialCampaign) bad('specialCampaign', 'not-allowed');
@@ -1013,17 +1090,14 @@ export function checkDraft(
     if (draft.budgetMinor === null) bad('budgetMinor', 'required');
     // A platform promotion that leaves something out may not say it is on everything (R3).
     const leavesOut =
-      draft.productIds.length > 0 ||
-      draft.sellerIds.length > 0 ||
-      draft.type === 'CO_FUNDED_CAMPAIGN';
+      hasGoodsTarget(draft) || draft.sellerIds.length > 0 || draft.type === 'CO_FUNDED_CAMPAIGN';
     if (leavesOut) {
       if (promisesWholeSite(draft.name)) bad('name', 'whole-site-claim');
       if (draft.code !== null && promisesWholeSite(draft.code)) bad('code', 'whole-site-claim');
     }
   }
-  if (NEEDS_PRODUCTS.includes(draft.type) && draft.productIds.length === 0) {
-    bad('productIds', 'required');
-  }
+  if (NEEDS_GOODS.includes(draft.type) && !hasGoodsTarget(draft)) bad('productIds', 'required');
+  checkGoodsGroups(draft, seller, bad);
   checkTypeFields(draft, bad, rules);
   if (draft.type === 'FREE_SHIPPING' && draft.minSpendMinor === null)
     bad('minSpendMinor', 'required');

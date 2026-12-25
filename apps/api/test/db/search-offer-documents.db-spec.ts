@@ -42,6 +42,10 @@ import {
 } from './persistence-support';
 import { searchDocumentsTestDatabaseUrl } from './test-database';
 import { StubCardFacts } from '../../src/modules/search/application/testing/stub-card-facts';
+import {
+  NO_WAS_PRICE,
+  StubSalePrices,
+} from '../../src/modules/search/application/testing/stub-sale-prices';
 
 // The read model search.offer_documents on PostgreSQL, as the application role, for both Market
 // fixtures: the trigger-built vector, ranked text queries with each Market's configuration,
@@ -452,6 +456,8 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     over: Partial<SearchDependencies> = {},
   ): SearchDependencies => ({
     cards: new StubCardFacts(),
+    sales: new StubSalePrices(),
+    wasPrice: NO_WAS_PRICE,
     unitOfWork: db.unitOfWork,
     documents,
     index: new PostgresOfferSearchIndex(
@@ -1473,6 +1479,8 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       ]);
       const deps: SearchDependencies = {
         cards: new StubCardFacts(),
+        sales: new StubSalePrices(),
+        wasPrice: NO_WAS_PRICE,
         unitOfWork: db.unitOfWork,
         documents,
         index: new PostgresOfferSearchIndex(

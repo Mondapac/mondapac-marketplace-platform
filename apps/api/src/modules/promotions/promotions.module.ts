@@ -67,6 +67,7 @@ import { PROMOTIONS_POLICY } from './application/ports/promotions-policy';
 import { REDEMPTION_REPOSITORY } from './application/ports/redemption.repository';
 import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.repository';
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
+import { GOODS_GROUPS } from './application/ports/goods-groups';
 import { SELLER_CATALOGUE } from './application/ports/seller-catalogue';
 import { SELLER_COMMISSION } from './application/ports/seller-commission';
 import {
@@ -101,6 +102,8 @@ import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
+import { ListSalePrices } from './application/use-cases/list-sale-prices.use-case';
+import { ViewAutomaticDiscount } from './application/use-cases/view-automatic-discount.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
 import { ViewFreeShippingThreshold } from './application/use-cases/view-free-shipping-threshold.use-case';
 import { CreateOwnPromotion } from './application/use-cases/create-own-promotion.use-case';
@@ -216,6 +219,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['priceHistory', PRICE_HISTORY],
   ['sellerCommission', SELLER_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
+  ['goodsGroups', GOODS_GROUPS],
   ['orderHistory', CUSTOMER_ORDER_HISTORY],
   ['storeFollows', STORE_FOLLOWS],
   ['groupMembership', CUSTOMER_GROUP_MEMBERSHIP],
@@ -403,6 +407,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListAdvertisableOffers,
       ListPublicOffers,
       ListStoreOffers,
+      ListSalePrices,
+      ViewAutomaticDiscount,
       ViewFreeShippingThreshold,
       ListPromotionCredits,
       ListCustomerPromotionCredits,
@@ -438,6 +444,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListStoreOffers,
         DescribeSiteOffers,
         ListAdvertisableOffers,
+        ListSalePrices,
+        ViewAutomaticDiscount,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -453,6 +461,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         storeOffers: ListStoreOffers,
         siteOffers: DescribeSiteOffers,
         advertisable: ListAdvertisableOffers,
+        salePrices: ListSalePrices,
+        automaticDiscount: ViewAutomaticDiscount,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -468,6 +478,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           storeOffers,
           siteOffers,
           advertisable,
+          salePrices,
+          automaticDiscount,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.

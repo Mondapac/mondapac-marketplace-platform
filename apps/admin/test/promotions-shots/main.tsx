@@ -151,6 +151,9 @@ const base: PromotionDetail = {
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [],
+  categoryIds: [],
+  brandIds: [],
+  collectionIds: [],
   sellerIds: [],
   zones: [],
   tiers: [],
@@ -414,6 +417,32 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     totals: { goodsGrossMinor: '5000', shippingGrossMinor: '0', payableMinor: '4250' },
     draft: { promotionId: id(1), limitedByCommission: true, commissionRateBps: 1500 },
   },
+  'catalog/categories': {
+    categories: [
+      { id: id(601), parentId: null, name: 'Pantry', slug: 'pantry', inMenu: true },
+      { id: id(602), parentId: id(601), name: 'Spices', slug: 'spices', inMenu: true },
+      { id: id(603), parentId: null, name: 'Bakery', slug: 'bakery', inMenu: true },
+    ],
+  },
+  'catalog/admin/brands': {
+    items: [
+      { id: id(611), name: 'Zar', status: 'active', logoImageId: null, productCount: 24 },
+      { id: id(612), name: 'Crescent Farms', status: 'active', logoImageId: null, productCount: 8 },
+    ],
+    total: 2,
+  },
+  'storefront/admin/showcases': {
+    items: [
+      {
+        id: id(621),
+        content: 'product',
+        internalName: 'Ramadan picks',
+        status: 'live',
+        sourceKind: 'chosen',
+      },
+    ],
+    total: 1,
+  },
   'sellers/admin/list': {
     items: [kuraby, sunnybank].map((seller) => ({ ...seller, sellerId: seller.id })),
     next: null,
@@ -518,7 +547,13 @@ createRoot(document.getElementById('root')!).render(
           }
           saved={scenario === 'edit' ? base : null}
           options={OPTIONS}
-          gates={{ products: true, sellers: true, customers: true }}
+          gates={{
+            products: true,
+            brands: true,
+            collections: true,
+            sellers: true,
+            customers: true,
+          }}
           csrfToken="tok"
         />
       ) : page === undefined ? (

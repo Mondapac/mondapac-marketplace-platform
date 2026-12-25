@@ -18,6 +18,17 @@ export function orderLimitOf(
   );
 }
 
+/** Which of the store's products a campaign is for. */
+function productsOf(
+  { scope, count, groupIds }: SellerCampaign['eligible'],
+  t: ReturnType<typeof useTranslations<'campaigns'>>,
+): string {
+  if (scope === 'ALL') return t('terms.products-all');
+  if (scope === 'CATEGORIES') return t('terms.products-categories', { count: groupIds.length });
+  if (scope === 'BRANDS') return t('terms.products-brands', { count: groupIds.length });
+  return count === null ? t('terms.products-unknown') : t('terms.products', { count });
+}
+
 /** The discount and what each side pays of it, as the reader sees them. */
 export function useCampaignWords(campaign: SellerCampaign, timeZone: string | null) {
   const t = useTranslations('campaigns');
@@ -42,12 +53,7 @@ export function useCampaignWords(campaign: SellerCampaign, timeZone: string | nu
     mondapacPays: fixed
       ? t('terms.of-each', { amount: money(platformPart.toString()) })
       : t('terms.of-price', { amount: percent(campaign.platformPaysBps ?? 0) }),
-    products:
-      campaign.eligible.scope === 'ALL'
-        ? t('terms.products-all')
-        : campaign.eligible.count === null
-          ? t('terms.products-unknown')
-          : t('terms.products', { count: campaign.eligible.count }),
+    products: productsOf(campaign.eligible, t),
     starts: formatInstant(campaign.startsAt, locale, timeZone),
     ends:
       campaign.endsAt === null
