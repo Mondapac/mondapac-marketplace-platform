@@ -35,5 +35,7 @@ export type MarketingFailure =
   | { readonly code: 'marketing.second-person-needed' }
   | { readonly code: 'marketing.too-many-samples' }
   /** The sample did not leave, or the admin's own address is not confirmed. */
+  /** The calling admin has no confirmed address. */
+  | { readonly code: 'marketing.sample-no-address' }
   | { readonly code: 'marketing.sample-not-sent' }
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };

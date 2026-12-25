@@ -26,6 +26,7 @@ export const CAMPAIGN_EMAIL_HALTS = [
   'campaign-changed',
   'link-changed',
   'group-changed',
+  'mode-changed',
   'audience-grew',
   'time-over',
 ] as const;
@@ -90,8 +91,15 @@ export interface CampaignEmailTerms {
   readonly groupId: Id<'CustomerGroup'> | null;
 }
 
+/** Who a count was made of: the staff test accounts, or every customer who agreed. */
+export type CountedMode = 'test' | 'live';
+/** While campaign emails are off, a draft is counted as it would be when they go on. */
+export const countedModeOf = (mode: 'off' | 'test' | 'live'): CountedMode =>
+  mode === 'test' ? 'test' : 'live';
+
 /** How many customers would get it, for one content version. */
 export interface EmailCount {
+  readonly mode: CountedMode;
   readonly contentVersion: number;
   readonly audience: number;
   /** The group's version when it was counted; null without a group, or when it is gone. */
@@ -146,7 +154,10 @@ const count = (text: string): number => Array.from(text).length;
 /** Every control or invisible character but the joiners that Persian and Arabic words need. */
 const HIDDEN = /(?![\u200c\u200d])[\p{Cc}\p{Cf}\u2028\u2029]/u;
 /** An address of any kind: the only link of the email is its button. */
-const ADDRESS = /:\/\/|www\.|\S@\S|[\p{L}\p{N}]\.\p{L}{2,}/iu;
+const ADDRESS = /:\/\/|www\.|\S@\S|[^\s.]\.\p{L}{2,}|\b\d{1,3}(?:\.\d{1,3}){3}\b/iu;
+/** The dots of other scripts and widths make addresses too. */
+const holdsAddress = (text: string): boolean =>
+  ADDRESS.test(text.normalize('NFKC').replaceAll('\u3002', '.'));
 
 function textOf(raw: unknown, max: number, path: string, issues: FieldIssue[]): string {
   if (typeof raw !== 'string') {
@@ -157,7 +168,7 @@ function textOf(raw: unknown, max: number, path: string, issues: FieldIssue[]): 
   if (text === '') issues.push({ path, code: 'required' });
   else if (count(text) > max) issues.push({ path, code: 'too-long' });
   else if (HIDDEN.test(text)) issues.push({ path, code: 'characters' });
-  else if (ADDRESS.test(text)) issues.push({ path, code: 'address' });
+  else if (holdsAddress(text)) issues.push({ path, code: 'address' });
   return text;
 }
 
@@ -314,6 +325,7 @@ export function blockersOf(
   if (
     counted === null ||
     counted.contentVersion !== contentVersion ||
+    (around.mode !== 'off' && counted.mode !== countedModeOf(around.mode)) ||
     (!countMayBeOld && reached(counted.at.add({ hours: COUNT_VALID_HOURS }), now))
   ) {
     blockers.push('not-counted');
@@ -349,6 +361,17 @@ export function audienceLimitOf(
   return Math.min(withRoom(audience), Math.max(approval.approvalAbove - approval.others, 0));
 }
 
+/**
+ * How many customers an email that nobody approved counts for against the limit of one person: all
+ * it may still reach, not only those it was counted at; once it has ended, those it reached.
+ */
+export function unapprovedAudienceOf(
+  email: Pick<CampaignEmailRecord, 'count' | 'audienceLimit' | 'results'>,
+): number {
+  if (email.results !== null) return totalOf(email.results);
+  return Math.max(email.count?.audience ?? 0, email.audienceLimit ?? 0);
+}
+
 /** Whether this admin may be the second person: not who wrote it last, nor who scheduled it. */
 export const mayApprove = (
   email: Pick<CampaignEmailRecord, 'lastEditedByAccountId' | 'scheduledByAccountId'>,
@@ -369,13 +392,16 @@ export function changeUnder(
     readonly campaign: Pick<CampaignRecord, 'status'> | null;
     readonly link: { readonly path: string; readonly active: boolean } | null;
     readonly groupVersion: number | null;
+    readonly mode: CountedMode;
   },
 ): CampaignEmailHalt | null {
   if (now.campaign === null || now.campaign.status !== 'PLANNED') return 'campaign-changed';
   if (now.link === null || !now.link.active || now.link.path !== email.sample?.linkPath) {
     return 'link-changed';
   }
-  const counted = email.count?.groupVersion ?? null;
+  // Staff test accounts were counted, or every customer was: never one for the other.
+  if (email.count?.mode !== now.mode) return 'mode-changed';
+  const counted = email.count.groupVersion;
   return email.groupId !== null && (counted === null || now.groupVersion !== counted)
     ? 'group-changed'
     : null;

@@ -78,6 +78,7 @@ it('maps every refusal code of the marketing routes to its exact status', () => 
     'marketing.email-not-ready': 409,
     'marketing.second-person-needed': 409,
     'marketing.too-many-samples': 429,
+    'marketing.sample-no-address': 409,
     'marketing.sample-not-sent': 503,
     'batch.too-large': 413,
     'access.unavailable': 503,

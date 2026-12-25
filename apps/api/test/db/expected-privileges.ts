@@ -1984,6 +1984,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'counted_audience',
         'counted_content_version',
         'counted_group_version',
+        'counted_mode',
         'cursor_account_id',
         'finished_at',
         'group_id',

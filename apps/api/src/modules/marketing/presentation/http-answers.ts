@@ -23,6 +23,7 @@ export const MARKETING_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'marketing.email-not-ready': 409,
   'marketing.second-person-needed': 409,
   'marketing.too-many-samples': 429,
+  'marketing.sample-no-address': 409,
   'marketing.sample-not-sent': 503,
   'batch.too-large': 413,
   'access.unavailable': 503,

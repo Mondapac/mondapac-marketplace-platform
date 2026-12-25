@@ -8,10 +8,12 @@ import type {
 import {
   noRecipients,
   RECIPIENT_STATES,
+  unapprovedAudienceOf,
   type CampaignEmailHalt,
   type CampaignEmailKind,
   type CampaignEmailRecord,
   type CampaignEmailStatus,
+  type CountedMode,
   type EmailCount,
   type EmailSample,
   type EmailTexts,
@@ -40,6 +42,7 @@ const toEmail = (row: Row): CampaignEmailRecord => ({
     row.countedAt === null
       ? null
       : {
+          mode: row.countedMode as CountedMode,
           contentVersion: row.countedContentVersion!,
           audience: row.countedAudience!,
           groupVersion: row.countedGroupVersion,
@@ -75,6 +78,7 @@ const toEmail = (row: Row): CampaignEmailRecord => ({
 });
 
 const countData = (count: EmailCount | null) => ({
+  countedMode: count?.mode ?? null,
   countedContentVersion: count?.contentVersion ?? null,
   countedAudience: count?.audience ?? null,
   countedGroupVersion: count?.groupVersion ?? null,
@@ -200,14 +204,14 @@ export class PrismaCampaignEmailRepository implements CampaignEmailRepository {
         approvedByAccountId: null,
         OR: [
           { status: { in: ['SCHEDULED', 'SENDING', 'SENT'] } },
-          { status: 'STOPPED', startedAt: { not: null } },
+          // Stopped, or waiting for a second person, after a part of it has left.
+          { status: { in: ['STOPPED', 'AWAITING_APPROVAL'] }, startedAt: { not: null } },
         ],
       },
-      select: { id: true, countedAudience: true },
     });
-    return rows.map((row) => ({
-      id: row.id as Id<'CampaignEmail'>,
-      audience: row.countedAudience ?? 0,
+    return rows.map(toEmail).map((email) => ({
+      id: email.id,
+      audience: unapprovedAudienceOf(email),
     }));
   }
 
@@ -265,7 +269,8 @@ export class PrismaCampaignEmailRepository implements CampaignEmailRepository {
         status: { in: ['SENT', 'STOPPED'] },
         results: { equals: Prisma.DbNull },
       },
-      data: { results: { ...results }, nextWorkAt: toDate(nextWorkAt) },
+      // The cursor is a customer's id: it goes with the send, not with the numbers.
+      data: { results: { ...results }, cursorAccountId: null, nextWorkAt: toDate(nextWorkAt) },
     });
   }
 

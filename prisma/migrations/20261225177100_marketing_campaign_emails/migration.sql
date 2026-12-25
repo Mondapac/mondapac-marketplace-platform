@@ -19,6 +19,7 @@ CREATE TABLE "marketing"."campaign_emails" (
     "status" TEXT NOT NULL,
     "version" INTEGER NOT NULL,
     "content_version" INTEGER NOT NULL,
+    "counted_mode" TEXT,
     "counted_content_version" INTEGER,
     "counted_audience" INTEGER,
     "counted_group_version" INTEGER,
@@ -89,10 +90,11 @@ ALTER TABLE "marketing"."campaign_emails"
   ADD CONSTRAINT "campaign_emails_kind_check" CHECK ("kind" IN ('offers', 'news')),
   ADD CONSTRAINT "campaign_emails_texts_check" CHECK (jsonb_typeof("texts") = 'object' AND pg_column_size("texts") <= 65536),
   ADD CONSTRAINT "campaign_emails_status_check" CHECK ("status" IN ('DRAFT', 'SCHEDULED', 'AWAITING_APPROVAL', 'SENDING', 'SENT', 'STOPPED')),
-  ADD CONSTRAINT "campaign_emails_halt_reason_check" CHECK ("halt_reason" IN ('stopped-by-admin', 'campaign-changed', 'link-changed', 'group-changed', 'audience-grew', 'time-over')),
+  ADD CONSTRAINT "campaign_emails_halt_reason_check" CHECK ("halt_reason" IN ('stopped-by-admin', 'campaign-changed', 'link-changed', 'group-changed', 'mode-changed', 'audience-grew', 'time-over')),
   ADD CONSTRAINT "campaign_emails_version_check" CHECK ("version" >= 1 AND "content_version" >= 1),
   ADD CONSTRAINT "campaign_emails_count_check" CHECK (
-    num_nulls("counted_at", "counted_content_version", "counted_audience") IN (0, 3)
+    num_nulls("counted_at", "counted_mode", "counted_content_version", "counted_audience") IN (0, 4)
+    AND "counted_mode" IN ('test', 'live')
     AND ("counted_audience" IS NULL OR "counted_audience" >= 0)
     AND ("counted_group_version" IS NULL OR "counted_at" IS NOT NULL)),
   ADD CONSTRAINT "campaign_emails_sample_check" CHECK (
@@ -107,6 +109,10 @@ ALTER TABLE "marketing"."campaign_emails"
   ADD CONSTRAINT "campaign_emails_ready_check" CHECK (
     "status" NOT IN ('SCHEDULED', 'SENDING')
     OR num_nulls("send_at", "send_by", "audience_limit", "scheduled_by_account_id", "counted_at", "sample_at") = 0),
+  -- What waits for a second person says who scheduled it: that person may not approve.
+  ADD CONSTRAINT "campaign_emails_waiting_check" CHECK (
+    "status" <> 'AWAITING_APPROVAL'
+    OR num_nulls("send_at", "scheduled_by_account_id", "counted_at", "sample_at") = 0),
   ADD CONSTRAINT "campaign_emails_audience_limit_check" CHECK ("audience_limit" >= 0),
   ADD CONSTRAINT "campaign_emails_started_check" CHECK (
     ("status" NOT IN ('SENDING', 'SENT') OR "started_at" IS NOT NULL)
@@ -123,8 +129,8 @@ ALTER TABLE "marketing"."campaign_email_recipients"
 -- only the state does.
 GRANT SELECT, INSERT, DELETE, UPDATE (
     "kind", "texts", "link_id", "group_id", "status", "version", "content_version",
-    "counted_content_version", "counted_audience", "counted_group_version", "counted_at",
-    "sample_content_version", "sample_link_path", "sample_at", "send_at", "send_by",
+    "counted_mode", "counted_content_version", "counted_audience", "counted_group_version",
+    "counted_at", "sample_content_version", "sample_link_path", "sample_at", "send_at", "send_by",
     "audience_limit", "last_edited_by_account_id", "scheduled_by_account_id",
     "approved_by_account_id", "started_at", "finished_at", "halt_reason", "cursor_account_id",
     "progress_at", "results", "next_work_at", "updated_at")
@@ -132,8 +138,9 @@ GRANT SELECT, INSERT, DELETE, UPDATE (
 GRANT SELECT, INSERT, DELETE, UPDATE ("state")
   ON TABLE "marketing"."campaign_email_recipients" TO "mondapac_app";
 
--- The samples an admin sends themselves are counted per hour (class campaign-email-sample).
+-- The samples an admin sends themselves are counted per hour (class campaign-email-sample). The
+-- next migration validates the CHECK, so this one does not read the table under its lock.
 ALTER TABLE "platform"."rate_limit_counters"
   DROP CONSTRAINT "rate_limit_counters_key_check",
   ADD CONSTRAINT "rate_limit_counters_key_check"
-    CHECK ("key" ~ '^(anonymous-identity|public-media|public-search|public-catalogue|public-showcases|default|assistant-message|checkout-payment|admin-customer-password-reset|admin-customer-pii-reveal|assistant-photo|campaign-email-sample):[0-9a-f]{64}$');
+    CHECK ("key" ~ '^(anonymous-identity|public-media|public-search|public-catalogue|public-showcases|default|assistant-message|checkout-payment|admin-customer-password-reset|admin-customer-pii-reveal|assistant-photo|campaign-email-sample):[0-9a-f]{64}$') NOT VALID;

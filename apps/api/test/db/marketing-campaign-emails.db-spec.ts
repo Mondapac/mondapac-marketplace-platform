@@ -45,7 +45,12 @@ import { ExceljsSheetWriter } from '../../src/platform/list-export/exceljs-sheet
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
-import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 
 // Campaign emails (marketing plan PR 5.3) on PostgreSQL, as the application role in both Market
@@ -133,7 +138,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     settings = {
       mode: 'live',
       testAccountIds: [],
-      approvalAbove: 10,
+      approvalAbove: 200,
       holdOutBps: 0,
       linkOrigin: 'https://shop.example',
       runBudgetMs: 60_000,
@@ -307,7 +312,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     expect(after).toMatchObject({
       mode: 'live',
       languages: ['en', 'fa'],
-      approvalAbove: 10,
+      approvalAbove: 200,
       emails: [{ email: { count: { audience: 5 } }, blockers: ['no-sample'], approvable: false }],
     });
     unwrap(await make(SendCampaignEmailSample).execute(writer, target(email)));
@@ -393,7 +398,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     expect(proofs).toEqual([]);
     const scheduled = unwrap(await schedule(email));
     expect(proofs).toEqual([{ subject: `${email.id}:1` }]);
-    expect(scheduled).toMatchObject({ status: 'SCHEDULED', version: 2, audienceLimit: 10 });
+    expect(scheduled).toMatchObject({ status: 'SCHEDULED', version: 2, audienceLimit: 55 });
     expect(scheduled.sendBy?.toString()).toBe('2027-02-14T00:00:00Z');
     // Not due yet.
     expect(unwrap(await job())).toMatchObject({ due: 0, sent: 0 });
@@ -461,6 +466,9 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     unwrap(await job());
     expect(await states(email)).toEqual({ [a]: 'SENT', [b]: 'SENT', [c]: 'TAKEN' });
     outcome = () => 'sent';
+    // A mail service that hangs must not use up customers: it waits a few minutes.
+    expect(unwrap(await job())).toMatchObject({ due: 0 });
+    clock.set(clock.now().add({ minutes: 5 }));
     unwrap(await job());
     const all = await states(email);
     expect(all[c]).toBe('TAKEN');
@@ -541,6 +549,31 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     expect(mailed.map((one) => one.accountId)).toEqual([audience[3]]);
   });
 
+  it('never takes a count of the test accounts for one of the customers, nor the other way', async () => {
+    settings = { ...settings, mode: 'test', testAccountIds: [audience[3]!] };
+    const other = await readyEmail();
+    const { campaign, email } = await dueEmail();
+    settings = { ...settings, mode: 'live' };
+    unwrap(await job());
+    expect(mailed).toEqual([]);
+    expect(await current(email)).toMatchObject({ status: 'DRAFT', halt: 'mode-changed' });
+    expect((await view(other.campaign)).emails[0]!.blockers).toEqual(['not-counted']);
+    unwrap(await job());
+    expect((await view(campaign)).emails[0]).toMatchObject({
+      email: { count: { mode: 'live', audience: 5 } },
+      blockers: [],
+    });
+    // One on its way to customers stops, and says why: the others would never get it.
+    const again = unwrap(await schedule(await current(email), '2027-02-12T00:00:00Z'));
+    clock.set(Temporal.Instant.from('2027-02-12T00:00:00Z'));
+    outcome = (accountId) => (accountId === audience[1] ? 'not-sent' : 'sent');
+    unwrap(await job());
+    settings = { ...settings, mode: 'test' };
+    unwrap(await job());
+    expect(mailed).toHaveLength(1);
+    expect(await current(again)).toMatchObject({ status: 'STOPPED', halt: 'mode-changed' });
+  });
+
   it('keeps a part of the customers without the email, always the same ones', async () => {
     settings = { ...settings, holdOutBps: 5000 };
     const { email } = await dueEmail();
@@ -568,6 +601,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
 
   it('needs a second person above the limit: not the writer, not who scheduled it', async () => {
     audience = Array.from({ length: 11 }, () => ids.next<'Account'>()).sort();
+    settings = { ...settings, approvalAbove: 10 };
     const { campaign, email } = await dueEmail();
     expect(email).toMatchObject({ status: 'AWAITING_APPROVAL', audienceLimit: null });
     unwrap(await job());
@@ -589,15 +623,16 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
   });
 
   it('counts the emails around it together, also when both were scheduled at once', async () => {
+    settings = { ...settings, approvalAbove: 110 };
     const first = await readyEmail();
     const other = await readyEmail();
     unwrap(await schedule(first.email));
-    // 5 and 5 are still within 10.
+    // Each may still reach 55, and both together are within 110.
     expect(unwrap(await schedule(other.email)).status).toBe('SCHEDULED');
     const third = await readyEmail();
     expect(unwrap(await schedule(third.email)).status).toBe('AWAITING_APPROVAL');
     // As if the two before had not seen each other: one of them waits, the other one goes.
-    settings = { ...settings, approvalAbove: 9 };
+    settings = { ...settings, approvalAbove: 100 };
     clock.set(Temporal.Instant.from(SEND_AT));
     unwrap(await job());
     expect(mailed).toHaveLength(5);
@@ -618,6 +653,12 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
       halt: 'audience-grew',
       count: { audience: 9 },
     });
+    // What it reached, and still may, counts while it waits: another email cannot go around it.
+    const { email: next } = await readyEmail();
+    const later = await schedule(next, '2027-02-12T00:00:00Z');
+    expect(unwrap(later).status).toBe('AWAITING_APPROVAL');
+    unwrap(await make(StopCampaignEmail).execute(writer, { emailId: next.id }));
+    clock.set(Temporal.Instant.from(SEND_AT));
     // One that has started is approved or stopped, never a draft again.
     expect(failure(await make(UnscheduleCampaignEmail).execute(writer, target(waiting)))).toEqual({
       code: 'marketing.invalid-state',
@@ -699,8 +740,71 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     ).rejects.toMatchObject({ code: NO_PRIVILEGE });
   });
 
+  it('says when the admin has no confirmed address, or the sample did not leave', async () => {
+    const { email } = await draftEmail();
+    const sample = () => make(SendCampaignEmailSample).execute(writer, target(email));
+    for (const [answer, code] of [
+      ['no-address', 'marketing.sample-no-address'],
+      ['not-sent', 'marketing.sample-not-sent'],
+    ] as const) {
+      deps = { ...deps, mail: { ...deps.mail, sendSample: () => Promise.resolve(answer) } };
+      expect(failure(await sample())).toEqual({ code });
+    }
+    expect((await current(email)).sample).toBeNull();
+  });
+
+  it('shows and changes nothing of another Market', async () => {
+    const { campaign, email } = await dueEmail();
+    const other = marketOf(otherMarketOf(code));
+    const stranger = testCallContext(
+      other,
+      testAuthenticatedActor(other, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+    );
+    const missing = { code: 'marketing.not-found' };
+    const results = [
+      await make(ViewCampaignEmails).execute(stranger, { campaignId: campaign.id }),
+      await make(StopCampaignEmail).execute(stranger, { emailId: email.id }),
+      await make(ApproveCampaignEmail).execute(stranger, target(email)),
+      await make(UnscheduleCampaignEmail).execute(stranger, target(email)),
+      await make(DeleteCampaignEmail).execute(stranger, target(email)),
+      await make(SendCampaignEmailSample).execute(stranger, target(email)),
+    ];
+    expect(results.map(failure)).toEqual(results.map(() => missing));
+    expect(
+      await new SendCampaignEmails(gate, deps).execute(testCallContext(other, 'system'), {}),
+    ).toMatchObject({ ok: true, value: { sent: 0 } });
+    expect(await current(email)).toMatchObject({ status: 'SCHEDULED', version: 2 });
+  });
+
   it('is for admins and the system only', async () => {
-    const { campaign } = await draftEmail();
+    const { campaign, email } = await draftEmail();
+    for (const [population, acting] of [
+      ['customer', false],
+      ['seller', false],
+      ['seller', true],
+    ] as const) {
+      const sellerId = ids.next<'Seller'>();
+      const actor = testAuthenticatedActor(market, {
+        population,
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: population === 'seller' ? sellerId : null,
+        ...(acting ? { actingAs: { adminAccountId: ids.next<'Account'>(), sellerId } } : {}),
+      });
+      const as = testCallContext(market, actor);
+      const results = [
+        await make(ViewCampaignEmails).execute(as, { campaignId: campaign.id }),
+        await make(ScheduleCampaignEmail).execute(as, { ...target(email), sendAt: SEND_AT }),
+        await make(ApproveCampaignEmail).execute(as, target(email)),
+        await make(StopCampaignEmail).execute(as, { emailId: email.id }),
+      ];
+      expect(results.map(failure)).toEqual(results.map(() => ({ code: 'access.denied' })));
+    }
     expect((await new SendCampaignEmails(gate, deps).execute(writer, {})).ok).toBe(false);
     expect((await make(ViewCampaignEmails).execute(system, { campaignId: campaign.id })).ok).toBe(
       false,

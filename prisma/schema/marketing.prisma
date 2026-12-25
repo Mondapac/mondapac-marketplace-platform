@@ -291,7 +291,9 @@ model MarketingCampaignEmail {
   version               Int
   /// Rises with the kind, the texts, the link and the group alone.
   contentVersion        Int                               @map("content_version")
-  /// The last count of its recipients and what it was of; all null before the first.
+  /// The last count of its recipients and what it was of; all null before the first. The mode is
+  /// test (staff accounts) or live (every customer who agreed).
+  countedMode           String?                           @map("counted_mode")
   countedContentVersion Int?                              @map("counted_content_version")
   countedAudience       Int?                              @map("counted_audience")
   countedGroupVersion   Int?                              @map("counted_group_version")

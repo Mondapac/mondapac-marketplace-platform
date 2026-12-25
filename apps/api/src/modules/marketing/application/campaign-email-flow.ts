@@ -456,9 +456,9 @@ export async function sendCampaignEmailSample(
   }
   const [language] = await deps.languages.writable(context);
   const mail = campaignMailOf(email, link, emails.linkOrigin, language ?? '');
-  if ((await deps.mail.sendSample(context, mail)) !== 'sent') {
-    return err({ code: 'marketing.sample-not-sent' });
-  }
+  const sent = await deps.mail.sendSample(context, mail);
+  if (sent === 'no-address') return err({ code: 'marketing.sample-no-address' });
+  if (sent !== 'sent') return err({ code: 'marketing.sample-not-sent' });
   return deps.unitOfWork.run<{ readonly id: Id<'CampaignEmail'> }, MarketingFailure>(
     market,
     async () => {

@@ -216,7 +216,7 @@ export class AdminCampaignEmailsController {
   @EmailRoute(
     'Send a draft to your own address (admin manager)',
     'Audited. One mail per language, marked as a test. At most 10 an hour for one admin.',
-    NOT_READY,
+    `${NOT_READY}, or marketing.sample-no-address (your address is not confirmed)`,
   )
   @ApiBody({ type: CampaignEmailVersionRequest })
   @ApiOkResponse({ type: CampaignEmailIdBody })

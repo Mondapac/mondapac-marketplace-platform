@@ -19,6 +19,7 @@ import type {
   CampaignStatus,
 } from '../domain/campaign';
 import { contentKey, type ContentKind, type ContentRef } from '../domain/content';
+import { removedUnused } from './prisma-campaign-link.repository';
 import { fromDate, toDate } from './instants';
 
 type Row = Prisma.MarketingCampaignGetPayload<object>;
@@ -184,11 +185,12 @@ export class PrismaCampaignRepository implements CampaignRepository {
     return row !== null;
   }
 
-  async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean> {
-    const { count } = await this.prisma.tx(market).marketingCampaign.deleteMany({
-      where: { marketId: market.marketId, id, version, status: 'DRAFT' },
-    });
-    return count === 1;
+  async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number) {
+    return removedUnused(() =>
+      this.prisma.tx(market).marketingCampaign.deleteMany({
+        where: { marketId: market.marketId, id, version, status: 'DRAFT' },
+      }),
+    );
   }
 
   async search(

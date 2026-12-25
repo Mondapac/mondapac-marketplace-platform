@@ -21,7 +21,8 @@ Subject, heading, one to four paragraphs and the words of one button, per langua
 default language is required. Plain text: no address of any kind, no control or direction characters.
 The button opens one link of the campaign, `linkOrigin/go/<slug>`; the address is built by code. The
 composed mail is read back with the mail layout, and a text that would come out as something else
-(a paragraph "Price: 5 dollars" becomes a table row) is refused with its line. A customer whose
+(a paragraph "Price: 5 dollars" becomes a table row) is refused with its line, also when only two lines
+together become something else, such as a sign-in code. A customer whose
 language the email is not written in gets the default one.
 
 ## States
@@ -35,12 +36,16 @@ language the email is not written in gets the default one.
 - **A two-step code** (`marketing.campaign-email.send`) for scheduling and approving, bound to
   `<email id>:<version>`: a code never opens another email or a text that changed.
 - **A second person** when the email, with the campaign emails of the seven days around it that
-  nobody approved, goes to more than `approvalAbove` customers (AU 1,000). Not who wrote it last and
+  nobody approved, goes to more than `approvalAbove` customers (AU 1,000). Each of them counts with all it may still
+  reach (`audienceLimit`), also while it waits half sent, and with those it reached once it has ended, so an
+  audience cannot be cut into small emails. Not who wrote it last and
   not who scheduled it; a CHECK holds the same rule. The start asks again, because two emails
   scheduled at the same moment do not see each other.
 - **The audience may grow** by a tenth, or 50, but never past `approvalAbove` without an approval. More
   than that: it waits for a second person with the new number.
-- **A change under it** (the campaign, the link's page, the group's conditions) gives it back as a draft,
+- **Members of a group added or taken out by hand** do not stop an email, also after the approval: the
+  consent, the limit and the number hold, not the list of names.
+- **A change under it** (the campaign, the link's page, the group's conditions, or `test` for `live`) gives it back as a draft,
   or stops it when mails have already left. `halt` says why.
 - It ends unsent three days after its time, or with the campaign (`time-over`).
 - **Stop** works from the moment it is scheduled; the next customer gets nothing.
@@ -56,11 +61,12 @@ email is still `SENDING`, and then sends. The primary key lets one of two runs t
 | Sent | `SENT` | |
 | Not connected, not configured, quiet hours, no sender | deleted | the next run tries again |
 | Refused by the mail service | `FAILED` | not tried again; five in a row pause it 30 minutes |
-| A timeout, an unknown error or a crash | `TAKEN`, shown as uncertain | never tried again |
+| A timeout, an unknown error or a crash | `TAKEN`, shown as uncertain | never tried again; the send waits 5 minutes |
 | Two this week, no consent, no address | its own state | not tried again |
 
 A `SENDING` email that makes no progress for 30 minutes writes `marketing.campaign-email.stalled` at
-error level: connect an alert to it, and to `marketing.campaign-email.refused`.
+error level: connect an alert to it, to `marketing.campaign-email.refused` and to
+`marketing.campaign-email.send-uncertain`.
 
 ## Data
 
@@ -70,7 +76,8 @@ error level: connect an alert to it, and to `marketing.campaign-email.refused`.
   days after the email ended; the numbers stay in `results`.
 - Audit: created, edited, deleted, sample, scheduled, approved, unscheduled, stopped, and `moved` for
   what the job did. Never the text. Logs hold codes and the email's id only.
-- Migration `20261225177100_marketing_campaign_emails`.
+- Migrations `20261225177100_marketing_campaign_emails` and
+  `20261225177110_platform_rate_limit_campaign_email_sample_validate`.
 
 ## Routes (`marketing/admin`)
 
@@ -92,6 +99,8 @@ No AI use, and no AI tool may write, schedule or approve a campaign email (ADR-0
 1. The open points in docs/modules/legal/notes.md, among them the switch `notifications.emailKinds`.
 2. Settings › General › Business details filled in: without them no marketing mail leaves.
 3. Every API and worker node on this version; then `test` with staff accounts, on the real mail provider.
+   Measure how long a run holds its place in the short job lane. An email counted in `test` is never
+   sent in `live`: it is counted again.
 4. The provider's adapter answers a timeout whenever a mail may have been accepted.
 5. The link of the button is counted only when `marketing.campaignLinks` is on.
 
@@ -101,4 +110,5 @@ Rollback: `mode` to `off`, the panel, the code, then the migration (it drops who
 
 `FE-20261225-campaign-email-customer-time-zone`, `FE-20261225-campaign-email-extra-sales`,
 `FE-20261225-campaign-email-erasure`, `FE-20261225-campaign-email-claim-words`,
-`FE-20261225-campaign-email-approver-notice`. Automatic emails are PR 5.4, push is PR 5.5.
+`FE-20261225-campaign-email-approver-notice`,
+`FE-20261225-campaign-email-resumable-count`. Automatic emails are PR 5.4, push is PR 5.5.

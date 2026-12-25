@@ -6,10 +6,12 @@ import {
   changeUnder,
   mayApprove,
   needsApproval,
+  noRecipients,
   parseEmailTerms,
   parseSendAt,
   sameTerms,
   sendByOf,
+  unapprovedAudienceOf,
   type EmailSurroundings,
 } from './campaign-email';
 import { layoutIssues } from '../application/campaign-email-text';
@@ -78,6 +80,10 @@ describe('the terms of a campaign email', () => {
   it.each([
     ['a web address', 'See https://evil.example now', 'address'],
     ['a bare domain', 'See mondapac.com.au now', 'address'],
+    ['an ideographic dot', 'See evil\u3002com now', 'address'],
+    ['a full-width dot', 'See evil\uff0ecom now', 'address'],
+    ['a symbol host', 'See i\u2764.ws now', 'address'],
+    ['an IPv4 address', 'See 203.0.113.5/pay', 'address'],
     ['a mail address', 'Write to a@b.example', 'address'],
     ['a line break', 'One\nTwo', 'characters'],
     ['a line separator', 'One\u2028Two', 'characters'],
@@ -113,6 +119,13 @@ describe('the terms of a campaign email', () => {
     expect(layoutIssues({ ...TEXTS, paragraphs: ['Fine.', ...odd] }, 't')).toEqual(
       odd.map((_line, index) => ({ path: `t.paragraphs.${index + 1}`, code: 'layout' })),
     );
+  });
+
+  it('finds lines that only together become something else, such as a sign-in code', () => {
+    const paragraphs = ['Your sign-in code:', 'AB 1234'];
+    expect(layoutIssues({ ...TEXTS, paragraphs }, 't')).toEqual([
+      { path: 't.paragraphs', code: 'layout' },
+    ]);
   });
 
   it('knows the same terms whatever the order of the languages', () => {
@@ -153,7 +166,7 @@ describe('the time of a campaign email', () => {
 describe('what an email needs before it is scheduled', () => {
   const email = {
     contentVersion: 3,
-    count: { contentVersion: 3, audience: 20, groupVersion: null, at: NOW },
+    count: { mode: 'live' as const, contentVersion: 3, audience: 20, groupVersion: null, at: NOW },
     sample: { contentVersion: 3, linkPath: '/offers', at: NOW },
   };
   const around: EmailSurroundings = {
@@ -177,6 +190,7 @@ describe('what an email needs before it is scheduled', () => {
     ['not-counted', { count: null }, {}],
     ['not-counted', { count: { ...email.count, contentVersion: 2 } }, {}],
     ['not-counted', { count: { ...email.count, at: NOW.subtract({ hours: 24 }) } }, {}],
+    ['not-counted', {}, { mode: 'test' }],
     ['no-recipients', { count: { ...email.count, audience: 0 } }, {}],
     ['no-sample', { sample: null }, {}],
     ['no-sample', { sample: { ...email.sample, contentVersion: 2 } }, {}],
@@ -215,13 +229,29 @@ describe('the second person', () => {
   });
 });
 
+describe('what an email without an approval counts for', () => {
+  const count = {
+    mode: 'live' as const,
+    contentVersion: 1,
+    audience: 5,
+    groupVersion: null,
+    at: NOW,
+  };
+  it('is all it may reach, and at the end those it reached', () => {
+    const email = { count, audienceLimit: 55, results: null };
+    expect(unapprovedAudienceOf(email)).toBe(55);
+    expect(unapprovedAudienceOf({ ...email, audienceLimit: null })).toBe(5);
+    expect(unapprovedAudienceOf({ ...email, results: { ...noRecipients(), SENT: 7 } })).toBe(7);
+  });
+});
+
 describe('a change under an email', () => {
   const email = {
     groupId: id<'CustomerGroup'>(7),
     sample: { contentVersion: 1, linkPath: '/offers', at: NOW },
-    count: { contentVersion: 1, audience: 5, groupVersion: 4, at: NOW },
+    count: { mode: 'live' as const, contentVersion: 1, audience: 5, groupVersion: 4, at: NOW },
   };
-  const same = { campaign: CAMPAIGN, link: LINK, groupVersion: 4 };
+  const same = { campaign: CAMPAIGN, link: LINK, groupVersion: 4, mode: 'live' as const };
 
   it.each([
     [null, {}],
@@ -229,6 +259,7 @@ describe('a change under an email', () => {
     ['campaign-changed', { campaign: null }],
     ['link-changed', { link: { ...LINK, path: '/other' } }],
     ['link-changed', { link: { ...LINK, active: false } }],
+    ['mode-changed', { mode: 'test' }],
     ['group-changed', { groupVersion: 5 }],
     ['group-changed', { groupVersion: null }],
   ] as const)('is %s', (halt, change) => {

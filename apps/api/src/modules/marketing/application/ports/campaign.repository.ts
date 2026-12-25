@@ -67,7 +67,12 @@ export interface CampaignRepository {
   /** Whether an email was written for it; a campaign with one is not deleted. */
   hasEmails(market: MarketContext, id: Id<'Campaign'>): Promise<boolean>;
   /** Deletes the draft with its promotions, links and partner codes; never one with orders. */
-  deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean>;
+  /** `in-use`: an email was written for it at the same moment; the unit must end. */
+  deleteDraft(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+    version: number,
+  ): Promise<'removed' | 'in-use' | 'none'>;
 
   search(
     market: MarketContext,

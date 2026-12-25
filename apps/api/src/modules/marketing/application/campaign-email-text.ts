@@ -1,4 +1,4 @@
-import { readMailText } from '../../../platform/mail/layout/mail-document';
+import { readMailText, type MailBlock } from '../../../platform/mail/layout/mail-document';
 import type { FieldIssue } from '../domain/campaign';
 import type { EmailTexts } from '../domain/campaign-email';
 
@@ -12,6 +12,10 @@ export function composeEmailText(texts: EmailTexts, url: string): string {
 
 /** Any page of a site will do: only how the line is read matters. */
 const SOME_PAGE = 'https://example.test/go/some-link';
+
+const isParagraph = (block: MailBlock | undefined, text: string): boolean =>
+  (block?.kind === 'paragraph' || (block?.kind === 'notice' && block.tone === 'info')) &&
+  block.text === text;
 
 /**
  * The texts the mail layout would read as something else than what was written, such as a
@@ -41,13 +45,18 @@ export function layoutIssues(texts: EmailTexts, path: string): readonly FieldIss
     const same =
       doc.heading === 'Heading' &&
       others.length === 0 &&
-      (block?.kind === 'paragraph' || (block?.kind === 'notice' && block.tone === 'info')) &&
-      block.text === paragraph &&
+      isParagraph(block, paragraph) &&
       doc.actions.length === 1 &&
       doc.smallPrint.length === 0 &&
       doc.footerLine === null &&
       doc.marketingFooter === null;
     if (!same) issues.push({ path: `${path}.paragraphs.${index}`, code: 'layout' });
   });
-  return issues;
+  if (issues.length > 0) return issues;
+  // Together too: a line may change what the next one is read as (a sign-in code, a list).
+  const { blocks } = read(texts);
+  const whole =
+    blocks.length === texts.paragraphs.length &&
+    blocks.every((block, index) => isParagraph(block, texts.paragraphs[index]!));
+  return whole ? [] : [{ path: `${path}.paragraphs`, code: 'layout' }];
 }

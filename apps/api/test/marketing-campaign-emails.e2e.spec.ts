@@ -145,7 +145,7 @@ describe.each(TEST_MARKETS)('campaign emails over HTTP in market %s', (code) => 
     status: 'DRAFT',
     version: 3,
     contentVersion: 2,
-    count: { contentVersion: 2, audience: 40, groupVersion: null, at: START },
+    count: { mode: 'live', contentVersion: 2, audience: 40, groupVersion: null, at: START },
     sample: { contentVersion: 1, linkPath: '/offers', at: START },
     sendAt: null,
     sendBy: null,

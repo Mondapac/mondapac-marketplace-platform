@@ -6,10 +6,12 @@ import type { CampaignMail, CampaignMailOutcome } from '../contracts/campaign-ma
 import { auditEmailOf, CampaignEmailMoved } from '../domain/audit';
 import {
   changeUnder,
+  countedModeOf,
   needsApproval,
   noRecipients,
   RECIPIENT_RETENTION_DAYS,
   totalOf,
+  unapprovedAudienceOf,
   type CampaignEmailHalt,
   type CampaignEmailRecord,
   type EmailCount,
@@ -52,6 +54,8 @@ const PAGE = 200;
 /** This many refusals in a row mean that the trouble is not the address: the run waits a while. */
 const MAX_REFUSALS = 5;
 const REFUSAL_PAUSE_MINUTES = 30;
+/** After a mail whose end is not known, so a mail service that hangs does not use up customers. */
+const UNKNOWN_PAUSE_MINUTES = 5;
 /** A running send that could go on and did not for this long is told to the operators. */
 const STALLED_MINUTES = 30;
 const PURGE_BATCH = 1000;
@@ -193,13 +197,20 @@ class CampaignEmailJob {
       groupVersion = page.groupVersion;
       after = page.nextAfter;
     } while (after !== null);
-    return { contentVersion: email.contentVersion, audience, groupVersion, at: this.#now() };
+    return {
+      mode: countedModeOf(this.settings.mode),
+      contentVersion: email.contentVersion,
+      audience,
+      groupVersion,
+      at: this.#now(),
+    };
   }
 
   async #count(email: CampaignEmailRecord): Promise<void> {
     const count = await this.#audienceOf(email);
     if (count === null) {
       this.#log('warn', 'marketing.campaign-email.count-unfinished', email.id);
+      await this.#later(email, 0);
       return;
     }
     await this.#write(() => this.deps.emails.saveCount(this.context.market, email.id, count));
@@ -250,7 +261,9 @@ class CampaignEmailJob {
       return;
     }
     let page = await this.#page(email, email.cursor);
-    const change = changeUnder(email, { campaign, link, groupVersion: page.groupVersion });
+    const mode = countedModeOf(settings.mode);
+    const { groupVersion } = page;
+    const change = changeUnder(email, { campaign, link, groupVersion, mode });
     if (change !== null) return this.#changed(email, change);
     if (email.status === 'SCHEDULED') {
       const started = await this.#start(found);
@@ -277,23 +290,34 @@ class CampaignEmailJob {
         if (reachedSoFar >= (email.audienceLimit ?? 0)) return this.#outgrown(id, reachedSoFar);
         const heldOut = settings.mode === 'live' && isHeldOut(id, accountId, settings.holdOutBps);
         const taken = await this.#take(id, accountId, heldOut ? 'HELD_OUT' : 'TAKEN');
-        if (taken === 'ended') return;
-        if (taken === 'there-already') continue;
+        // `there-already`: another run is at work on this page, and may give the customer back.
+        if (taken !== 'taken') return;
         reachedSoFar += 1;
         if (heldOut) continue;
         const outcome = await this.#mailTo(mail, id, accountId);
         if (outcome === 'held' || outcome === 'not-sent') return;
-        // It may have left; the row stays TAKEN, and the run ends in case all sends hang.
-        if (outcome === 'unknown') return;
+        // It may have left; the row stays TAKEN.
+        if (outcome === 'unknown') return this.#later(email, UNKNOWN_PAUSE_MINUTES);
         refusals = outcome === 'refused' ? refusals + 1 : 0;
-        if (refusals >= MAX_REFUSALS) return this.#pause(email);
+        if (refusals >= MAX_REFUSALS) {
+          this.#log('error', 'marketing.campaign-email.refused', id);
+          return this.#later(email, REFUSAL_PAUSE_MINUTES);
+        }
       }
       if (page.nextAfter === null) return this.#end(email, { status: 'SENT', halt: null });
       if (!(await this.#progress({ id, cursor }, page.nextAfter))) return;
       cursor = page.nextAfter;
       if (this.#outOfTime()) return;
       page = await this.#page(email, cursor);
-      const later = changeUnder(email, { campaign, link, groupVersion: page.groupVersion });
+      // An admin may have changed the campaign or its link meanwhile.
+      const around = await this.#read(() => emailWithSurroundings(deps, context, id));
+      if (around === null) return;
+      const later = changeUnder(email, {
+        campaign: around.campaign,
+        link: around.link,
+        groupVersion: page.groupVersion,
+        mode,
+      });
       if (later !== null) return this.#changed(email, later);
     }
   }
@@ -306,7 +330,7 @@ class CampaignEmailJob {
       const others = await this.#read(() =>
         unapprovedAround(deps, context, email.id, email.sendAt ?? this.#now()),
       );
-      if (needsApproval(email.count.audience, others, this.settings.approvalAbove)) {
+      if (needsApproval(unapprovedAudienceOf(email), others, this.settings.approvalAbove)) {
         await this.#move(waiting(email, email.count, campaign.endsAt, this.#now()), email);
         return null;
       }
@@ -329,7 +353,7 @@ class CampaignEmailJob {
     const found = await this.#read(() => emailWithSurroundings(this.deps, this.context, id));
     if (found === null || found.email.status !== 'SENDING') return;
     const count = await this.#audienceOf(found.email, reachedSoFar);
-    if (count === null) return;
+    if (count === null) return this.#later(found.email, 0);
     await this.#move(waiting(found.email, count, found.campaign.endsAt, this.#now()), found.email);
   }
 
@@ -339,7 +363,9 @@ class CampaignEmailJob {
     const now = this.#now();
     const draft = { ...backToDraft(email, now), halt };
     await this.#move(
-      halt === 'group-changed' ? { ...draft, count: null, nextWorkAt: now } : draft,
+      halt === 'group-changed' || halt === 'mode-changed'
+        ? { ...draft, count: null, nextWorkAt: now }
+        : draft,
       email,
     );
   }
@@ -351,11 +377,11 @@ class CampaignEmailJob {
     await this.#move(endedEmail(email, end, this.#now()), email);
   }
 
-  async #pause(email: CampaignEmailRecord): Promise<void> {
-    this.#log('error', 'marketing.campaign-email.refused', email.id);
-    const later = this.#now().add({ minutes: REFUSAL_PAUSE_MINUTES });
+  /** Lets the job look at it again after some minutes, behind the emails that waited longer. */
+  async #later(email: CampaignEmailRecord, minutes: number): Promise<void> {
+    const at = this.#now().add({ minutes });
     await this.#write(() =>
-      this.deps.emails.workAgain(this.context.market, email.id, email.version, later),
+      this.deps.emails.workAgain(this.context.market, email.id, email.version, at),
     );
   }
 
@@ -397,13 +423,15 @@ class CampaignEmailJob {
     const { emails } = this.deps;
     const { market } = this.context;
     let outcome: CampaignMailOutcome;
+    let cause = 'timeout';
     try {
       outcome = await this.deps.mail.send(this.context, mail, accountId);
     } catch (error) {
       outcome = 'unknown';
-      this.#log('error', 'marketing.campaign-email.send-failed', id, {
-        cause: error instanceof Error ? error.name : 'unknown',
-      });
+      cause = error instanceof Error ? error.name : 'unknown';
+    }
+    if (outcome === 'unknown') {
+      this.#log('error', 'marketing.campaign-email.send-uncertain', id, { cause });
     }
     const state = STATE_OF[outcome];
     if (state !== undefined) {
