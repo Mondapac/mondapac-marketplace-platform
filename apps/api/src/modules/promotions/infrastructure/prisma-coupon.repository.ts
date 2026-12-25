@@ -9,13 +9,11 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const toInstant = (date: Date | null): Temporal.Instant | null =>
   date === null ? null : Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-/** The code row, which holds the uses, and how many of them are in a paid order. */
-const WITH_CODE = {
-  code: { include: { _count: { select: { codeUses: { where: { status: 'CONFIRMED' } } } } } },
-} satisfies Prisma.PromotionsCouponGrantInclude;
+/** With the code row, which holds the uses. */
+const WITH_CODE = { code: true } satisfies Prisma.PromotionsCouponGrantInclude;
 type Row = Prisma.PromotionsCouponGrantGetPayload<{ include: typeof WITH_CODE }>;
 
-const toRecord = (row: Row): CouponRecord => ({
+const toRecord = (row: Row, confirmedUses: number): CouponRecord => ({
   id: row.id as Id<'Coupon'>,
   codeHash: row.codeHash,
   promotionId: row.code.promotionId as Id<'Promotion'>,
@@ -33,7 +31,7 @@ const toRecord = (row: Row): CouponRecord => ({
   cancelReason: row.cancelReason as CouponCancelReason | null,
   maxUses: row.code.maxUses,
   uses: row.code.uses,
-  confirmedUses: row.code._count.codeUses,
+  confirmedUses,
 });
 
 /** {@link CouponRepository} on `promotions.promotion_coupon_grants`, scoped by `marketId`. */
@@ -45,7 +43,7 @@ export class PrismaCouponRepository implements CouponRepository {
       where: { marketId: market.marketId, id },
       include: WITH_CODE,
     });
-    return row === null ? null : toRecord(row);
+    return row === null ? null : (await this.#records(market, [row]))[0]!;
   }
 
   async findByIssueKey(
@@ -57,7 +55,7 @@ export class PrismaCouponRepository implements CouponRepository {
       where: { marketId: market.marketId, source, issueKey },
       include: WITH_CODE,
     });
-    return row === null ? null : toRecord(row);
+    return row === null ? null : (await this.#records(market, [row]))[0]!;
   }
 
   async insert(market: MarketContext, coupon: CouponRecord): Promise<'inserted' | 'duplicate'> {
@@ -140,6 +138,24 @@ export class PrismaCouponRepository implements CouponRepository {
       take: limit,
       include: WITH_CODE,
     });
-    return rows.map(toRecord);
+    return this.#records(market, rows);
+  }
+
+  /**
+   * The rows with their uses in a paid order. Counted for these codes only: Prisma's own `_count`
+   * of a filtered relation groups the whole table first, and a cart with a coupon reads this too.
+   */
+  async #records(market: MarketContext, rows: readonly Row[]): Promise<CouponRecord[]> {
+    const used = rows.filter((row) => row.code.uses > 0).map((row) => row.codeHash);
+    const groups =
+      used.length === 0
+        ? []
+        : await this.prisma.tx(market).promotionsCodeUse.groupBy({
+            by: ['codeHash'],
+            where: { marketId: market.marketId, codeHash: { in: used }, status: 'CONFIRMED' },
+            _count: { _all: true },
+          });
+    const confirmed = new Map(groups.map((group) => [group.codeHash, group._count._all]));
+    return rows.map((row) => toRecord(row, confirmed.get(row.codeHash) ?? 0));
   }
 }

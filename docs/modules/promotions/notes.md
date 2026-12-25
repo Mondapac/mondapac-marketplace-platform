@@ -834,6 +834,9 @@ own. No panel or site page yet.
   real when its promotion leaves test mode.
 - **Fresh two-step code.** When one coupon can cost the platform more than `platformBudgetStepUp` (its
   uses times its amount or cap, within the budget).
+- **An own amount is a promise.** A coupon given with its own amount keeps it when an admin later lowers
+  the promotion's amount or makes it a percentage; the promotion's budget and caps still hold. To stop
+  such coupons, pause the promotion or cancel them.
 - **A promotion for a customer group cannot give coupons**: the coupon already has its customer.
 - **Account deletion** (R22). `PROMOTIONS_PRIVACY_FACADE.forgetBuyer` cancels the open coupons
   (`ACCOUNT_DELETED`) after the memberships step. The rows stay, with the account id only.
@@ -841,7 +844,7 @@ own. No panel or site page yet.
   `sourceRef`. `maxUsesPerCustomer` of the promotion counts over all its coupons, so leave it empty for a
   promotion that gives the same customer several.
 - **Deploy and rollback.** An API node without this version answers a coupon as an unknown code; nothing
-  is given twice. After `down.sql` the coupons are gone and their code rows stay, unusable.
+  is given twice. `down.sql` refuses while a coupon exists.
 
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 
