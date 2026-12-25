@@ -16,6 +16,12 @@ export interface SellerMembershipRepository {
   /** Every membership of this account, active or removed (the unverified purge). */
   findAllByAccount(market: MarketContext, accountId: Id<'Account'>): Promise<SellerMembership[]>;
 
+  /**
+   * Every membership of this seller, active or removed, by account id (the erasure of a seller
+   * that was never approved).
+   */
+  findAllBySeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerMembership[]>;
+
   /** Whether the seller has a membership of any state (HF5 "never had a member"; the purge). */
   sellerHasMembers(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
 
@@ -34,7 +40,7 @@ export interface SellerMembershipRepository {
    */
   save(market: MarketContext, membership: SellerMembership): Promise<void>;
 
-  /** Deletes a membership with the version read (the unverified purge); else stale. */
+  /** Deletes a membership with the version read (the unverified purge, an erasure); else stale. */
   remove(market: MarketContext, membership: SellerMembership): Promise<void>;
 }
 
@@ -175,7 +181,7 @@ export interface RoleAssignmentRepository {
    */
   save(market: MarketContext, assignment: RoleAssignment): Promise<void>;
 
-  /** Deletes an assignment with the version read (the unverified purge); else stale. */
+  /** Deletes an assignment with the version read (the unverified purge, an erasure); else stale. */
   remove(market: MarketContext, assignment: RoleAssignment): Promise<void>;
 }
 

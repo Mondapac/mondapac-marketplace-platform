@@ -426,6 +426,62 @@ describe.each(['AU', 'ZZ'])('SellerAccess in market %s (identity design 2.1, 3.3
     });
   });
 
+  describe('erase (sellers design R-9, Hassan M7)', () => {
+    const inState = (state: SellerAccessState['state'], registered = true) =>
+      SellerAccess.restore({
+        ...selfRegistered(true).state,
+        registeredAt: registered ? NOW : null,
+        state,
+        version: 3,
+      });
+    const by = { decisionId: DECISION_ID, decidedBy: ADMIN_ID, now: LATER };
+
+    it.each(['pending', 'rejected'] as const)('erases a %s seller for good, silently', (state) => {
+      const access = inState(state);
+
+      expect(access.erase(LATER)).toEqual({ ok: true, value: undefined });
+
+      expect(access.state).toMatchObject({ state, erasedAt: LATER, version: 4 });
+      expect(access.persistedVersion).toBe(3);
+      expect(access.pendingEvents).toEqual([]);
+      expect(access.isErased).toBe(true);
+      // Unknown to everybody, and no session opens.
+      expect(access.isRegistered).toBe(false);
+      expect(access.allowsSignIn).toBe(false);
+    });
+
+    it.each(['approved', 'suspended'] as const)('refuses an %s seller', (state) => {
+      const access = inState(state);
+
+      expect(access.erase(LATER)).toEqual({
+        ok: false,
+        error: { code: 'seller-access.wrong-state' },
+      });
+      expect(access.isErased).toBe(false);
+      expect(access.state.version).toBe(3);
+    });
+
+    it('refuses a seller that was never registered: the purge of 3.2 deletes that one', () => {
+      expect(inState('pending', false).erase(LATER).ok).toBe(false);
+    });
+
+    it.each(['pending', 'rejected'] as const)('allows nothing after a %s erasure', (state) => {
+      const access = inState(state);
+      access.erase(LATER);
+      const wrongState = { ok: false, error: { code: 'seller-access.wrong-state' } };
+
+      expect(access.approve({ ...by, basisId: BASIS_ID })).toEqual(wrongState);
+      expect(access.reject({ ...by, basisId: BASIS_ID, reason: 'A reason' })).toEqual(wrongState);
+      expect(access.suspend({ ...by, reason: 'A reason' })).toEqual(wrongState);
+      expect(access.reinstate(by)).toEqual(wrongState);
+      expect(access.canReapply(3)).toBe(false);
+      expect(access.reapply(LATER, 3)).toEqual(wrongState);
+      expect(access.erase(LATER)).toEqual(wrongState);
+      expect(access.state.version).toBe(4);
+      expect(access.pendingEvents).toEqual([]);
+    });
+  });
+
   describe('restore', () => {
     it('keeps the version read as the persisted version', () => {
       const access = SellerAccess.restore({ ...selfRegistered(true).state, version: 4 });
@@ -439,6 +495,8 @@ describe.each(['AU', 'ZZ'])('SellerAccess in market %s (identity design 2.1, 3.3
       ['version 0', { version: 0 }],
       ['an unknown state', { state: 'frozen' }],
       ['an unknown origin', { origin: 'import' }],
+      ['an erased approved seller', { registeredAt: NOW, state: 'approved', erasedAt: NOW }],
+      ['an erased seller that was never registered', { erasedAt: NOW }],
     ] as const)('refuses %s', (_name, overrides) => {
       expect(() =>
         SellerAccess.restore({

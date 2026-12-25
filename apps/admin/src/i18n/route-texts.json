@@ -582,6 +582,7 @@
     "setting-history"
   ],
   "(shell)/settings/photo-studio": ["photo-cutout"],
+  "(shell)/settings/buyer-sign-in": ["buyer-sign-in"],
   "(shell)/campaigns/[campaignId]": [
     "campaigns",
     "content.campaign-dates",

@@ -502,7 +502,8 @@ export interface ZeroResultSearchesKpis {
 }
 
 export interface DiscountKindCost {
-  readonly kind: 'promotion' | 'first-order' | 'free-shipping' | 'coupon';
+  /** `seller-referral`: commission not taken, no discount; absent where the Market gives none. */
+  readonly kind: 'promotion' | 'first-order' | 'free-shipping' | 'coupon' | 'seller-referral';
   /** Null: 1 to 4 uses, every figure of the kind held back ("fewer than 5"), never 0. */
   readonly uses: number | null;
   readonly amount: KpiMoney | null;
@@ -814,7 +815,8 @@ export interface AnalyticsHighlights {
         readonly status: 'available';
         readonly orders: number;
         readonly amount: KpiMoney;
-        readonly previousAmount: KpiMoney;
+        /** Absent: too few orders in the period before to tell. */
+        readonly previousAmount?: KpiMoney;
         readonly change: KpiDelta;
       }
   > | null;

@@ -365,6 +365,14 @@ export class PrismaInvitationRepository implements InvitationRepository {
     });
     return count;
   }
+
+  async removeAllOfSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {
+    // On the index (market_id, seller_id) of invitations (data design 3.10).
+    const { count } = await this.prisma.tx(market).identityInvitation.deleteMany({
+      where: { marketId: market.marketId, sellerId },
+    });
+    return count;
+  }
 }
 
 /** The columns a save writes; kind, role, seller and inviter never change (3.4). */

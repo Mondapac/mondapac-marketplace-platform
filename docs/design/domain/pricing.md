@@ -183,7 +183,7 @@ There is no admin key for Cost: no admin path reads Cost (brief s5: not in the q
 | `pricing.retire-series-for-removed-offer`, `pricing.retire-series-for-removed-variant`, `pricing.rekey-series-for-moved-offer` | `system` (event) | — | Market from the envelope |
 | `pricing.publish-special-price-boundaries` | `system` (job) | — | Per hosted Market |
 
-"Deny when not approved" follows the catalog brief: every seller action comes after approval. No pricing use case joins the allow-list of ID 5.2.
+"Deny when not approved" follows the catalog brief: every seller action comes after approval. No pricing use case joins the allow-list of ID 5.2. *Amended by ADR-0071 decision 2 (2026-12-25): the price of a product draft is also open before approval.*
 
 ### 5.3 Default roles (decided by the owner 2026-10-07 as proposed; Q5)
 Identity's design leaves each module to say which default roles receive its keys (ID 5.6, R10).

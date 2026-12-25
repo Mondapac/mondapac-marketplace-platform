@@ -102,13 +102,30 @@ export function registerCheckAfter(
 }
 
 /**
+ * Whether a reviewer's re-lookup replaces the stored result (design 7.7): every answer of the
+ * register does; "could not be reached" says nothing about the business, so it never takes the
+ * place of an earlier answer, only of nothing or of an earlier "could not be reached".
+ */
+export const replacesOnRelookup = (
+  existing: RegisterCheck | null,
+  outcome: RegisterOutcome,
+): boolean => outcome !== 'unavailable' || existing === null || existing.outcome === 'unavailable';
+
+/**
  * Where a file's current identifier stands against the register (design 3.4). `stale` is an
  * `active` result older than the maximum age, or one that was checked before the draft last
  * changed (the comparison skips a field that was empty and the seller may have filled it in
  * since; Hassan M1): it counts as `not-performed` for approval. A
  * definite negative never ages: it ends only with a successful lookup or a new value.
  */
-export type RegisterState = 'not-performed' | 'active' | 'negative' | 'unavailable' | 'stale';
+export const REGISTER_STATES = [
+  'not-performed',
+  'active',
+  'negative',
+  'unavailable',
+  'stale',
+] as const;
+export type RegisterState = (typeof REGISTER_STATES)[number];
 
 function assertMaxAgeDays(days: number): void {
   if (!Number.isSafeInteger(days) || days < 1) {

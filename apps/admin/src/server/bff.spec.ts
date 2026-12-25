@@ -1162,6 +1162,9 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('PUT', `sellers/admin/${ID}/review/manual-register-check`)).status).toBe(
       200,
     );
+    expect((await call('POST', `sellers/admin/${ID}/register-check`)).status).toBe(200);
+    expect((await call('POST', 'sellers/admin/nope/register-check')).status).toBe(404);
+    expect((await call('PUT', `sellers/admin/${ID}/register-check`)).status).toBe(404);
     expect((await call('POST', 'sellers/admin/nope/review/approve')).status).toBe(404);
     expect((await call('PUT', `sellers/admin/${ID}/review/approve`)).status).toBe(404);
     expect((await call('POST', `sellers/admin/${ID}/review/suspend`)).status).toBe(404);

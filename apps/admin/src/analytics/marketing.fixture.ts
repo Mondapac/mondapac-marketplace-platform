@@ -70,6 +70,23 @@ export const COST_ALL: DiscountCostKpis = {
     { kind: 'coupon', uses: 92, amount: aud(115_000), platformShare: aud(0), shareBp: 767 },
   ],
 };
+/** A Market that gives commission rewards for shop referrals. */
+export const COST_REFERRALS: DiscountCostKpis = {
+  ...COST_ALL,
+  amount: aud(1_545_000),
+  platformShare: aud(625_000),
+  platformShareBp: 4045,
+  byKind: [
+    ...COST_ALL.byKind!,
+    {
+      kind: 'seller-referral',
+      uses: 21,
+      amount: aud(45_000),
+      platformShare: aud(45_000),
+      shareBp: 291,
+    },
+  ],
+};
 
 export const BUYERS: NewBuyersKpis = {
   newBuyers: 186,

@@ -16,6 +16,9 @@ import {
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
+/** Seller orders whose returned rewards are read at once. */
+const REWARD_PAGE = 500;
+
 /** Only the columns reporting may see: ids and money (no order, line, rate or source). */
 const SELECT = {
   id: true,
@@ -166,5 +169,51 @@ export class PrismaLedgerReportReader implements LedgerReportReader {
     const entries = rows.slice(0, limit).map(toEntry);
     const last = entries[entries.length - 1];
     return { entries, next: rows.length > limit && last !== undefined ? last.entryId : null };
+  }
+
+  async rewardCost(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    currency: string,
+  ) {
+    const ledger = this.prisma.tx(market).commissionPayoutsLedgerEntry;
+    // The partial index on the rows with a reward serves it; there is one row per line.
+    const paid = await ledger.groupBy({
+      by: ['orderId', 'sellerOrderId'],
+      where: {
+        marketId: market.marketId,
+        kind: 'commission',
+        currency,
+        rewardAmount: { not: null },
+        occurredAt: { gte: toDate(window.from), lt: toDate(window.to) },
+      },
+      _sum: { rewardAmount: true },
+    });
+    const orders = new Set<string>();
+    let uses = 0;
+    let amount = 0n;
+    for (let start = 0; start < paid.length; start += REWARD_PAGE) {
+      const page = paid.slice(start, start + REWARD_PAGE);
+      const returned = await ledger.groupBy({
+        by: ['sellerOrderId'],
+        where: {
+          marketId: market.marketId,
+          kind: 'refund-commission',
+          currency,
+          rewardAmount: { not: null },
+          sellerOrderId: { in: page.map((row) => row.sellerOrderId) },
+        },
+        _sum: { rewardAmount: true },
+      });
+      const back = new Map(returned.map((row) => [row.sellerOrderId, row._sum.rewardAmount ?? 0n]));
+      for (const row of page) {
+        const net = (row._sum.rewardAmount ?? 0n) - (back.get(row.sellerOrderId) ?? 0n);
+        if (net <= 0n) continue;
+        orders.add(row.orderId);
+        uses += 1;
+        amount += net;
+      }
+    }
+    return { orders: orders.size, uses, amount };
   }
 }

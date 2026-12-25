@@ -31,6 +31,11 @@ export interface SellerAccessState {
   readonly reapplyCount: number;
   /** When `seller-registered` was recorded (M4); null until the owner verified the email. */
   readonly registeredAt: Temporal.Instant | null;
+  /**
+   * When a seller that was never approved was erased (sellers design R-9); null or absent: never.
+   * The row stays, as an id and codes only, because the append-only decisions point at it.
+   */
+  readonly erasedAt?: Temporal.Instant | null;
   readonly version: number;
   readonly createdAt: Temporal.Instant;
 }
@@ -38,7 +43,7 @@ export interface SellerAccessState {
 /** A state that breaks an invariant of 2.1 or 3.3: a bug of the caller or a corrupt row. */
 export class SellerAccessInvariantError extends Error {
   override readonly name = 'SellerAccessInvariantError';
-  constructor(readonly invariant: 'reapply-count' | 'version' | 'state' | 'origin') {
+  constructor(readonly invariant: 'reapply-count' | 'version' | 'state' | 'origin' | 'erased') {
     super(`SellerAccess invariant broken: ${invariant}`);
   }
 }
@@ -191,14 +196,22 @@ export class SellerAccess {
     return [...this.#events];
   }
 
-  /** Whether `seller-registered` was recorded: the seller exists for other modules. */
+  /**
+   * Whether the seller exists for other modules: `seller-registered` was recorded and the seller
+   * was not erased since (R-9). An erased seller answers everywhere as an unknown one.
+   */
   get isRegistered(): boolean {
-    return this.#state.registeredAt !== null;
+    return this.#state.registeredAt !== null && !this.isErased;
+  }
+
+  /** Whether the seller was erased ({@link erase}). Final. */
+  get isErased(): boolean {
+    return (this.#state.erasedAt ?? null) !== null;
   }
 
   /** Whether an account of this seller may open a session (3.3): every state but `suspended`. */
   get allowsSignIn(): boolean {
-    return this.#state.state !== 'suspended';
+    return !this.isErased && this.#state.state !== 'suspended';
   }
 
   /** Whether the seller is `approved`: outside the allow-list of 5.2 nothing else passes. */
@@ -237,7 +250,7 @@ export class SellerAccess {
    * with a verified email) needs other aggregates and belongs to the use case.
    */
   approve(input: BasedDecisionInput): Result<AccessDecision, SellerAccessWrongState> {
-    if (!SellerAccess.decisionAllowedFrom(this.#state.state, 'approve')) return err(WRONG_STATE);
+    if (!this.mayDecide('approve')) return err(WRONG_STATE);
     const decision = this.decision('approved', null, input.basisId, input);
     this.move('approved', input.now, 0);
     this.#events.push(
@@ -259,7 +272,7 @@ export class SellerAccess {
   reject(
     input: BasedDecisionInput & { readonly reason: unknown },
   ): Result<AccessDecision, SellerAccessWrongState | AccessReasonInvalid> {
-    if (!SellerAccess.decisionAllowedFrom(this.#state.state, 'reject')) return err(WRONG_STATE);
+    if (!this.mayDecide('reject')) return err(WRONG_STATE);
     const reason = parseAccessReason(input.reason);
     if (!reason.ok) return reason;
     const decision = this.decision('rejected', reason.value, input.basisId, input);
@@ -283,7 +296,7 @@ export class SellerAccess {
   suspend(
     input: DecisionInput & { readonly reason: unknown },
   ): Result<AccessDecision, SellerAccessWrongState | AccessReasonInvalid> {
-    if (!SellerAccess.decisionAllowedFrom(this.#state.state, 'suspend')) return err(WRONG_STATE);
+    if (!this.mayDecide('suspend')) return err(WRONG_STATE);
     const reason = parseAccessReason(input.reason);
     if (!reason.ok) return reason;
     const decision = this.decision('suspended', reason.value, null, input);
@@ -301,9 +314,7 @@ export class SellerAccess {
 
   /** `suspended` → `approved` (3.3; AC 14). No reason (data design 3.11). */
   reinstate(input: DecisionInput): Result<AccessDecision, SellerAccessWrongState> {
-    if (!SellerAccess.decisionAllowedFrom(this.#state.state, 'reinstate')) {
-      return err(WRONG_STATE);
-    }
+    if (!this.mayDecide('reinstate')) return err(WRONG_STATE);
     const decision = this.decision('reinstated', null, null, input);
     this.move('approved', input.now, this.#state.reapplyCount);
     this.#events.push(
@@ -323,7 +334,7 @@ export class SellerAccess {
    */
   canReapply(limit: number): boolean {
     SellerAccess.checkLimit(limit);
-    return this.#state.state === 'rejected' && this.#state.reapplyCount < limit;
+    return !this.isErased && this.#state.state === 'rejected' && this.#state.reapplyCount < limit;
   }
 
   /**
@@ -361,7 +372,7 @@ export class SellerAccess {
     limit: number,
   ): Result<void, SellerAccessWrongState | SellerAccessReapplyLimit> {
     SellerAccess.checkLimit(limit);
-    if (this.#state.state !== 'rejected') return err(WRONG_STATE);
+    if (this.isErased || this.#state.state !== 'rejected') return err(WRONG_STATE);
     if (this.#state.reapplyCount >= limit) return err({ code: 'seller-access.reapply-limit' });
     this.move('pending', now, this.#state.reapplyCount + 1);
     this.#events.push(
@@ -373,6 +384,27 @@ export class SellerAccess {
       }),
     );
     return ok(undefined);
+  }
+
+  /**
+   * Erases a seller that was never approved (sellers design R-9; Hassan M7): `pending` or
+   * `rejected` only, once, for good; no other transition is possible afterwards. That no approval
+   * was ever recorded needs the decisions and belongs to the use case. No event: `sellers` asks
+   * for it and already told everybody that the file is gone.
+   */
+  erase(now: Temporal.Instant): Result<void, SellerAccessWrongState> {
+    const { state } = this.#state;
+    if (!this.isRegistered || (state !== 'pending' && state !== 'rejected')) {
+      return err(WRONG_STATE);
+    }
+    const next = { ...this.#state, erasedAt: now, version: this.#state.version + 1 };
+    SellerAccess.check(next);
+    this.#state = Object.freeze(next);
+    return ok(undefined);
+  }
+
+  private mayDecide(verb: SellerAccessDecisionVerb): boolean {
+    return !this.isErased && SellerAccess.decisionAllowedFrom(this.#state.state, verb);
   }
 
   private decision(
@@ -423,6 +455,12 @@ export class SellerAccess {
     }
     if (!(SELLER_ORIGINS as readonly string[]).includes(state.origin)) {
       throw new SellerAccessInvariantError('origin');
+    }
+    if (
+      (state.erasedAt ?? null) !== null &&
+      (state.registeredAt === null || (state.state !== 'pending' && state.state !== 'rejected'))
+    ) {
+      throw new SellerAccessInvariantError('erased');
     }
   }
 }

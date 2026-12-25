@@ -9,6 +9,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from '../src/modules/sellers/application/ports/business-file-revision.repository';
 import { REGISTER_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/register-check.repository';
+import { ReviewRegisterRelookup } from '../src/modules/sellers/application/use-cases/review-register-relookup.use-case';
 import { REVISION_CONTENT_SEALER } from '../src/modules/sellers/application/ports/revision-content-sealer';
 import { SELLER_ACCESS_READER } from '../src/modules/sellers/application/ports/seller-access-reader';
 import { SELLER_FILE_REPOSITORY } from '../src/modules/sellers/application/ports/seller-file.repository';
@@ -99,11 +100,12 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
   const checks = new InMemoryRegisterChecks();
   const http = () => request(app.getHttpServer());
 
-  async function boot() {
+  /** `relookup` stands in for the re-lookup use case; the real one runs without it. */
+  async function boot(relookup: { execute: jest.Mock } | null = null) {
     ({ app, logLines } = await createTestApp({
       env: { LOG_LEVEL: 'info' },
       panelOrigins: true,
-      override: (builder) =>
+      override: (builder) => {
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
@@ -160,7 +162,11 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
             areaFor: () => Promise.resolve({ code: 'area-1', sellerOnboardingEnabled: true }),
             lookup: () =>
               Promise.resolve(() => ({ code: 'area-1', sellerOnboardingEnabled: true })),
-          }),
+          });
+        return relookup === null
+          ? builder
+          : builder.overrideProvider(ReviewRegisterRelookup).useValue(relookup);
+      },
     }));
   }
 
@@ -320,6 +326,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
     for (const path of ['approve', 'reject', 'manual-register-check']) {
       expect(document.paths[`/sellers/admin/{sellerId}/review/${path}`]).toBeDefined();
     }
+    expect(document.paths['/sellers/admin/{sellerId}/register-check']).toHaveProperty('post');
     expect(document.components.schemas).toHaveProperty(['ReviewDecidedBody']);
   });
 
@@ -471,6 +478,82 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
       ).toEqual([
         expect.objectContaining({ actor: 'authenticated', marketId: code, targetId: SELLER }),
       ]);
+    });
+
+    describe('asking the register again (seller sign-up PR 2.1b)', () => {
+      const ask = (headers: Record<string, string> | null, body: object | string = {}) => {
+        const call = http()
+          .post(`/sellers/admin/${SELLER}/register-check`)
+          .set({ 'x-market-id': code, ...panelHeaders(code, 'admin') });
+        if (headers !== null) call.set(headers);
+        return typeof body === 'string' ? call.type('text/plain').send(body) : call.send(body);
+      };
+
+      it('answers the register state and the limits, no-store', async () => {
+        const execute = jest.fn();
+        await boot({ execute });
+        await seeded(code);
+        execute.mockResolvedValueOnce({ ok: true, value: { answer: 'active', state: 'active' } });
+        const asked = await ask(sessionHeaders(code, COMPLIANCE, 5));
+        expect(asked.status).toBe(200);
+        expect(asked.headers['cache-control']).toBe('no-store');
+        expect(asked.body).toEqual({ answer: 'active', state: 'active' });
+        expect(execute).toHaveBeenCalledWith(expect.anything(), { sellerId: SELLER });
+
+        for (const refusal of ['lookup.limit', 'request.throttled'] as const) {
+          execute.mockResolvedValueOnce({
+            ok: false,
+            error: { code: refusal, retryAfterSeconds: 3600 },
+          });
+          const refused = await ask(sessionHeaders(code, COMPLIANCE, 5));
+          expect(refused.status).toBe(429);
+          expect(refused.headers['retry-after']).toBe('3600');
+          expect(refused.body).toMatchObject({ code: refusal });
+        }
+      });
+
+      it('reaches the real use case: AU has no lookup, ZZ has one but the file has no number', async () => {
+        await boot();
+        await seeded(code);
+        const refused = await ask(sessionHeaders(code, COMPLIANCE, 5));
+        expect(refused.status).toBe(409);
+        expect(refused.body).toMatchObject({
+          code: code === 'AU' ? 'review.no-register-lookup' : 'file.incomplete',
+        });
+      });
+
+      it('refuses a visitor, a customer, a role without the permission and a request without CSRF', async () => {
+        await boot();
+        await seeded(code);
+
+        expect((await ask(null)).status).toBe(401);
+        expect((await ask(sessionHeaders(code, CUSTOMER, 3, 'customer'))).status).toBe(401);
+        for (const [n, account] of [
+          [6, VIEWER],
+          [7, MODERATOR],
+        ] as const) {
+          const denied = await ask(sessionHeaders(code, account, n));
+          expect(denied.body).toEqual({ statusCode: 403, code: 'access.denied' });
+        }
+        const allowed = sessionHeaders(code, COMPLIANCE, 8);
+        const noCsrf = await ask({ ...allowed, 'x-csrf-token': '' });
+        expect(noCsrf.body).toEqual({ statusCode: 403, code: 'request.csrf' });
+      });
+
+      it('takes an empty JSON body only', async () => {
+        const execute = jest.fn();
+        await boot({ execute });
+        await seeded(code);
+        const allowed = sessionHeaders(code, COMPLIANCE, 8);
+
+        const extra = await ask(allowed, { identifier: '51824753556' });
+        expect(extra.status).toBe(400);
+        expect(extra.body).toMatchObject({ code: 'validation.failed' });
+        expect(JSON.stringify([extra.body, logLines])).not.toContain('51824753556');
+        const text = await ask(allowed, 'x');
+        expect(text.status).toBe(415);
+        expect(execute).not.toHaveBeenCalled();
+      });
     });
 
     it('refuses a visitor, the Viewer and the Catalogue Moderator, a request without CSRF, and a bad body', async () => {

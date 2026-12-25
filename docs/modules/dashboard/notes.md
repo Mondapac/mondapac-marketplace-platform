@@ -407,7 +407,7 @@ default Viewer, which holds the money key and promotion view, does not see it; o
 promotions refuses the key): reporting's `marketplaceDiscountCost`. The discounts of the orders whose
 payment was confirmed in the period's Market days that still stand, with GST (`amount`), Mondapac's
 and the sellers' shares (`platformShare`, `sellerShare`, `platformShareBp`), per kind (`promotion`,
-`first-order`, `free-shipping`, and since marketing plan PR 1.6 `coupon`, each with `uses`, `amount`, `platformShare`, `shareBp`; zeros listed;
+`first-order`, `free-shipping`, since marketing plan PR 1.6 `coupon` and since PR 3.6 `seller-referral` (commission not taken, only where the Market gives such rewards or the period has some; no discounted order), each with `uses`, `amount`, `platformShare`, `shareBp`; zeros listed;
 a kind of 1 to 4 uses has every figure null, and the shares of the kinds shown add up to 100.00%),
 `change` and `previousAmount` against the period before (`na` below 100.00 of the currency before), and
 `released`: the orders of the period refunded or cancelled after payment and the discount they gave

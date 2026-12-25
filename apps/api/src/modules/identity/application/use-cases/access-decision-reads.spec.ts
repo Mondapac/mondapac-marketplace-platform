@@ -110,6 +110,7 @@ function setUp(options: { readonly openGate?: boolean } = {}) {
       if (decisions.fail !== null) return Promise.reject(decisions.fail);
       return fakes.decisionRepository.historyOf(m, id, limit);
     },
+    wasEverApproved: (m, id) => fakes.decisionRepository.wasEverApproved(m, id),
     findByBasis: (m, basisIds) => {
       decisions.reads += 1;
       if (decisions.fail !== null) return Promise.reject(decisions.fail);
@@ -129,6 +130,7 @@ function setUp(options: { readonly openGate?: boolean } = {}) {
     units,
     decisions,
     contract: new SellerAccessContractImplementation({
+      eraseSellerAccess: notUsed(),
       sellerAccessOf: notUsed(),
       sellerAccessOfSystem: notUsed(),
       sellerAccountSummaries: notUsed(),
