@@ -157,6 +157,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Customers admin email change (Hassan M1): one notice per confirmed change, written once and
     // deleted once by its handler; never updated.
     'identity.email_change_notices': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.2 (R22): the one change of a mark is the cut from its erased account.
+    'identity.email_marks': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['account_id', 'expires_at'],
+    },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
     // INSERT moves to a worker-only group before the hardening trigger (11.6, PA 13).
@@ -1178,6 +1183,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'decided_at',
+        'held_at',
+        'hold_reasons',
         'qualifying_order_id',
         'qualifying_seller_order_id',
         'reject_reason',
@@ -1957,6 +1964,31 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Marketing PR 3.2: a source is written once.
     'marketing.account_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 3.5: published terms and a drawn invite code never change; a referral keeps its
+    // two shops, link, terms and joining time.
+    'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'marketing.seller_referral_links': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['revoked_at'],
+    },
+    'marketing.seller_referrals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'counted_at',
+        'counted_minor',
+        'decided_at',
+        'decided_by_account_id',
+        'goal_ends_at',
+        'goal_reached_at',
+        'hold_reasons',
+        'referrer_reward_slot',
+        'referrer_reward_year',
+        'reject_reason',
+        'status',
+        'version',
+      ],
+    },
     'marketing.campaign_contents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],

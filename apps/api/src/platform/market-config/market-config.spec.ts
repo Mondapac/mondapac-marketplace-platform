@@ -68,6 +68,7 @@ const VALID = {
       origin: { limit: 10, windowMinutes: 60, blockMinutes: 0 },
     },
     signInRecordRetentionDays: 90,
+    erasedEmailMarkDays: 730,
     links: {
       lifetimeMinutes: { 'verify-email': 1440, 'reset-password': 60 },
       targets: {

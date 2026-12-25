@@ -15,6 +15,10 @@ export interface MarketingSettings {
   readonly campaignLinks: boolean;
   /** The emails of campaigns; null when the Market configures none (they are off). */
   readonly campaignEmails: CampaignEmailSettings | null;
+  /** Whether shops can invite shops. Off: nothing is offered; the referrals that exist go on. */
+  readonly sellerReferral: boolean;
+  /** The Market's normal commission rate, the most a referral rate can be; null when not set. */
+  readonly commissionRateBps: number | null;
 }
 
 /** The Market's rules for campaign emails (Market config `marketing.campaignEmails`). */

@@ -85,6 +85,8 @@ describe.each([
     metadataPaymentFlow: 'card-intent',
     paymentMethodType: 'card',
     cardBrand: 'visa',
+    cardFingerprint: 'fp_test',
+    cardIsWallet: false,
     ...fields,
   });
 

@@ -56,10 +56,7 @@ import type {
   DeliveredOrderFacts,
   DeliveredSellerOrderFacts,
 } from '../../src/modules/promotions/application/ports/order-facts';
-import type {
-  ReferralSignals,
-  ReferralVerdict,
-} from '../../src/modules/promotions/application/ports/referral-signals';
+import type { ReferralSignals } from '../../src/modules/promotions/application/ports/referral-signals';
 import type {
   WalletCredit,
   WalletCreditFailure,
@@ -67,6 +64,8 @@ import type {
 import type {
   CreditKind,
   CreditRecord,
+  ReferralHoldReason,
+  ReferralMatches,
   ReferralRecord,
   ReferralRejectReason,
   ReferralStatus,
@@ -1146,6 +1145,11 @@ export class FakeCustomerAccounts implements CustomerAccounts {
   isOwnAccount() {
     return Promise.resolve(this.own);
   }
+  /** False for a person whose earlier account was erased, or when it cannot be told. */
+  newPerson = true;
+  isNewPerson() {
+    return Promise.resolve(this.newPerson);
+  }
 }
 
 /** The apologies in memory; the locks are the database test's. */
@@ -1769,12 +1773,14 @@ export class FakeSellerCashbackLedger implements SellerCashbackLedger {
   }
 }
 
+const CLEAR: ReferralMatches = { address: 'different', phone: 'different', card: 'different' };
+
 export class FakeReferralSignals implements ReferralSignals {
-  verdict: ReferralVerdict = 'clear';
+  matches: ReferralMatches = CLEAR;
   calls = 0;
   compare() {
     this.calls += 1;
-    return Promise.resolve(this.verdict);
+    return Promise.resolve(this.matches);
   }
 }
 
@@ -2159,6 +2165,12 @@ export class MemoryReferrals implements ReferralRepository {
           readonly orderId: Id<'Order'>;
           readonly sellerOrderId: Id<'SellerOrder'>;
         }
+      | {
+          readonly status: 'HELD';
+          readonly orderId: Id<'Order'>;
+          readonly sellerOrderId: Id<'SellerOrder'>;
+          readonly reasons: readonly ReferralHoldReason[];
+        }
       | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
       | { readonly status: 'EXPIRED' },
     at: Temporal.Instant,
@@ -2169,9 +2181,12 @@ export class MemoryReferrals implements ReferralRepository {
       ...row,
       status: decision.status,
       rejectReason: decision.status === 'REJECTED' ? decision.reason : null,
-      qualifyingOrderId: decision.status === 'QUALIFIED' ? decision.orderId : null,
-      qualifyingSellerOrderId: decision.status === 'QUALIFIED' ? decision.sellerOrderId : null,
-      decidedAt: at,
+      ...('orderId' in decision
+        ? { qualifyingOrderId: decision.orderId, qualifyingSellerOrderId: decision.sellerOrderId }
+        : {}),
+      ...(decision.status === 'HELD'
+        ? { heldAt: at, holdReasons: decision.reasons }
+        : { decidedAt: at }),
     });
     return Promise.resolve(true);
   }

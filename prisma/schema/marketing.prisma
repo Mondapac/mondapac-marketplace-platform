@@ -354,3 +354,105 @@ model MarketingCampaignEmailRecipient {
   @@map("campaign_email_recipients")
   @@schema("marketing")
 }
+
+/// One published version of the terms of the shop referral program (marketing plan PR 3.5). Never
+/// changed: a referral points at the version of the day it joined.
+model MarketingSellerReferralTerms {
+  marketId             String                    @map("market_id") @db.VarChar(8)
+  tenantId             String                    @map("tenant_id")
+  /// 1, 2, 3, … within the Market.
+  version              Int
+  /// UUIDv7; the audit target id.
+  id                   String                    @db.Uuid
+  /// Off: nobody new is invited.
+  open                 Boolean
+  currency             String                    @db.VarChar(3)
+  goalMinor            BigInt                    @map("goal_minor")
+  goalDays             Int                       @map("goal_days")
+  yearlyLimit          Int                       @map("yearly_limit")
+  /// Each reward's columns are all set or all null (CHECK); a rate without a cap has no cap.
+  referrerRateBps      Int?                      @map("referrer_rate_bps")
+  referrerRateMonths   Int?                      @map("referrer_rate_months")
+  referrerRateCapMinor BigInt?                   @map("referrer_rate_cap_minor")
+  referrerAmountMinor  BigInt?                   @map("referrer_amount_minor")
+  referrerAmountMonths Int?                      @map("referrer_amount_months")
+  shopRateBps          Int?                      @map("shop_rate_bps")
+  shopRateMonths       Int?                      @map("shop_rate_months")
+  shopRateCapMinor     BigInt?                   @map("shop_rate_cap_minor")
+  shopAmountMinor      BigInt?                   @map("shop_amount_minor")
+  shopAmountMonths     Int?                      @map("shop_amount_months")
+  /// GOAL, or APPROVAL with a shop rate (CHECK).
+  shopRateStart        String                    @map("shop_rate_start")
+  publishedAt          DateTime                  @map("published_at") @db.Timestamptz(6)
+  publishedByAccountId String                    @map("published_by_account_id") @db.Uuid
+  referrals            MarketingSellerReferral[]
+
+  @@id([marketId, version])
+  @@unique([marketId, id])
+  @@map("seller_referral_terms")
+  @@schema("marketing")
+}
+
+/// A shop's invite link to other shops. A new one revokes the live one; none is deleted.
+model MarketingSellerReferralLink {
+  /// UUIDv7; the audit target id.
+  id                 String                    @id @db.Uuid
+  marketId           String                    @map("market_id") @db.VarChar(8)
+  tenantId           String                    @map("tenant_id")
+  sellerId           String                    @map("seller_id") @db.Uuid
+  /// 12 symbols of Crockford base32 (CHECK). Never logged or audited.
+  code               String                    @db.VarChar(12)
+  createdByAccountId String                    @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime                  @map("created_at") @db.Timestamptz(6)
+  revokedAt          DateTime?                 @map("revoked_at") @db.Timestamptz(6)
+  referrals          MarketingSellerReferral[]
+
+  @@unique([marketId, code])
+  /// The target of the referrals' foreign key: a referral names the shop that owns its link.
+  @@unique([marketId, id, sellerId])
+  /// The partial unique index "one live link per shop" is hand-written in the migration.
+  @@map("seller_referral_links")
+  @@schema("marketing")
+}
+
+/// A shop that another shop brought: at most one per new shop. Ids, codes, instants and the counted
+/// sales only. The CHECKs tie each state to its columns.
+model MarketingSellerReferral {
+  /// UUIDv7; the audit target id.
+  id                 String                       @id @db.Uuid
+  marketId           String                       @map("market_id") @db.VarChar(8)
+  tenantId           String                       @map("tenant_id")
+  /// The new shop.
+  sellerId           String                       @map("seller_id") @db.Uuid
+  referringSellerId  String                       @map("referring_seller_id") @db.Uuid
+  linkId             String                       @map("link_id") @db.Uuid
+  termsVersion       Int                          @map("terms_version")
+  /// JOINED, RUNNING, HELD, REACHED, EXPIRED or REJECTED.
+  status             String
+  joinedAt           DateTime                     @map("joined_at") @db.Timestamptz(6)
+  approvedAt         DateTime?                    @map("approved_at") @db.Timestamptz(6)
+  goalEndsAt         DateTime?                    @map("goal_ends_at") @db.Timestamptz(6)
+  /// Delivered and released sales in the currency of the terms, as last read.
+  countedMinor       BigInt                       @default(0) @map("counted_minor")
+  countedAt          DateTime?                    @map("counted_at") @db.Timestamptz(6)
+  goalReachedAt      DateTime?                    @map("goal_reached_at") @db.Timestamptz(6)
+  holdReasons        String[]                     @map("hold_reasons")
+  rejectReason       String?                      @map("reject_reason")
+  /// The referring shop's n-th rewarded referral of a calendar year; null when it earned none.
+  referrerRewardYear Int?                         @map("referrer_reward_year")
+  referrerRewardSlot Int?                         @map("referrer_reward_slot")
+  decidedAt          DateTime?                    @map("decided_at") @db.Timestamptz(6)
+  /// The admin who decided it; null when the check did.
+  decidedByAccountId String?                      @map("decided_by_account_id") @db.Uuid
+  version            Int
+  terms              MarketingSellerReferralTerms @relation(fields: [marketId, termsVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+  link               MarketingSellerReferralLink  @relation(fields: [marketId, linkId, referringSellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, sellerId])
+  /// Two rewards at once cannot both take the last place of a year.
+  @@unique([marketId, referringSellerId, referrerRewardYear, referrerRewardSlot], map: "seller_referrals_reward_slot_key")
+  @@index([marketId, referringSellerId, joinedAt, id])
+  /// The partial index of the open ones, for the hourly check, is hand-written in the migration.
+  @@map("seller_referrals")
+  @@schema("marketing")
+}

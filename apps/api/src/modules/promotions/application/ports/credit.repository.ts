@@ -3,6 +3,7 @@ import type {
   ClawbackRecord,
   CreditKind,
   CreditRecord,
+  ReferralHoldReason,
   ReferralRecord,
   ReferralRejectReason,
   ReferralStatus,
@@ -156,7 +157,7 @@ export interface ReferralRepository {
   ): Promise<readonly ReferralRecord[]>;
   /** `duplicate`: the customer was referred already. */
   insert(market: MarketContext, record: ReferralRecord): Promise<'inserted' | 'duplicate'>;
-  /** Moves a PENDING referral to its decision; false when it was not PENDING any more. */
+  /** Moves a PENDING referral on: to a person, or to its decision; false when it was not PENDING. */
   decide(
     market: MarketContext,
     id: Id<'Referral'>,
@@ -165,6 +166,12 @@ export interface ReferralRepository {
           readonly status: 'QUALIFIED';
           readonly orderId: Id<'Order'>;
           readonly sellerOrderId: Id<'SellerOrder'>;
+        }
+      | {
+          readonly status: 'HELD';
+          readonly orderId: Id<'Order'>;
+          readonly sellerOrderId: Id<'SellerOrder'>;
+          readonly reasons: readonly ReferralHoldReason[];
         }
       | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
       | { readonly status: 'EXPIRED' },

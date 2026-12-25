@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction, money } from '@mondapac/shared-kernel';
 import type { Money } from '@mondapac/shared-kernel';
+import { auditCode, codesOf } from './audit-codes';
 import {
   CAMPAIGN_GOALS,
   CAMPAIGN_KINDS,
@@ -13,6 +14,7 @@ import {
   CAMPAIGN_EMAIL_STATUSES,
   type CampaignEmailRecord,
 } from './campaign-email';
+import { REFERRAL_AUDIT_ACTIONS } from './referral-audit';
 import { MAX_CAMPAIGN_CONTENT, type ContentRef } from './content';
 
 // The audited actions of marketing, registered at boot with
@@ -24,16 +26,6 @@ export const CAMPAIGN_EMAIL_TARGET = 'marketing.campaign-email';
 export const CAMPAIGN_LINK_TARGET = 'marketing.campaign-link';
 export const CAMPAIGN_PARTNER_TARGET = 'marketing.campaign-partner';
 export const OCCASION_DATES_TARGET = 'marketing.occasion-dates';
-
-/** `NEW_BUYERS` as an audit enum code: `new-buyers` (audit enums are lower-case). */
-type AuditCode<S extends string> = S extends `${infer A}_${infer B}`
-  ? `${Lowercase<A>}-${AuditCode<B>}`
-  : Lowercase<S>;
-const auditCode = <S extends string>(value: S): AuditCode<S> =>
-  value.toLowerCase().replaceAll('_', '-') as AuditCode<S>;
-const codesOf = <const L extends readonly string[]>(
-  values: L,
-): { [K in keyof L]: AuditCode<L[K] & string> } => values.map(auditCode) as never;
 
 const status = auditField.enumOf(codesOf(CAMPAIGN_STATUSES));
 const terms = {
@@ -337,6 +329,7 @@ export const MARKETING_AUDIT_ACTIONS = [
   CampaignEmailUnscheduled,
   CampaignEmailStopped,
   CampaignEmailMoved,
+  ...REFERRAL_AUDIT_ACTIONS,
 ] as const;
 
 const budgetOf = (campaign: CampaignRecord): Money | null =>

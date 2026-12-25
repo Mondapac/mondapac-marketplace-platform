@@ -102,6 +102,7 @@ async function firstOrderFor(
     if (!read.ok || read.value === null) return null;
     const last = await deps.orderHistory.lastOrderAt(context, accountId);
     if (!last.known || last.value !== null) return null;
+    if (!(await deps.customerAccounts.isNewPerson(context))) return null;
     const { reward, cap, minSpend } = read.value;
     return { reward, cap, minSpend, currency: settings.currency };
   } catch {

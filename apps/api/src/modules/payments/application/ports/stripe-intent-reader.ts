@@ -24,6 +24,13 @@ export interface PaymentIntentSnapshot {
   /** The payment method the PaymentIntent holds now (null when none): its type and card brand. */
   readonly paymentMethodType: string | null;
   readonly cardBrand: string | null;
+  /**
+   * Stripe's fingerprint of the card number: equal for two payments with one card. Compared in
+   * memory only; never stored, logged or passed on.
+   */
+  readonly cardFingerprint: string | null;
+  /** The card was used through a wallet (Apple Pay, Google Pay), whose number is not the card's. */
+  readonly cardIsWallet: boolean;
 }
 
 /** The fee Stripe took on one balance transaction, as Stripe states it. */

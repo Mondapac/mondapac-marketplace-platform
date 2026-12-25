@@ -1,6 +1,8 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CancelPayment } from '../application/use-cases/cancel-payment.use-case';
 import type { MyDeliveredSellerOrders } from '../application/use-cases/my-delivered-seller-orders.use-case';
+import type { ComparablePaymentsQuery } from '../application/use-cases/comparable-payments.use-case';
+import type { CompareOrderContact } from '../application/use-cases/compare-order-contact.use-case';
 import type { CapturedPaymentsQuery } from '../application/use-cases/captured-payments.use-case';
 import type { OrderPaymentRefQuery } from '../application/use-cases/order-payment-ref.use-case';
 import type { DeliveredPaidGoodsQuery } from '../application/use-cases/delivered-paid-goods.use-case';
@@ -32,6 +34,7 @@ import { err, type Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type {
   AuthorisedPayment,
+  AccountComparisonRequest,
   CapturedPaymentsRequest,
   DeliveredPaidGoodsRequest,
   OrderingFacade,
@@ -68,6 +71,8 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     private readonly captured: CapturedPaymentsQuery,
     private readonly audienceFacts: CustomerAudienceFactsQuery,
     private readonly openBetween: OwnOpenOrdersBetween,
+    private readonly contactComparison: CompareOrderContact,
+    private readonly comparable: ComparablePaymentsQuery,
   ) {}
 
   async ownOrderStatuses(
@@ -153,6 +158,14 @@ export class OrderingFacadeImplementation implements OrderingFacade {
 
   capturedPayments(context: CallContext, request: CapturedPaymentsRequest) {
     return this.captured.execute(context, request);
+  }
+
+  compareOrderContact(context: CallContext, request: AccountComparisonRequest) {
+    return this.contactComparison.execute(context, request);
+  }
+
+  comparablePayments(context: CallContext, request: AccountComparisonRequest) {
+    return this.comparable.execute(context, request);
   }
 
   confirmPayment(context: CallContext, payment: AuthorisedPayment) {

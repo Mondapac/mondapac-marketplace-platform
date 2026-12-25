@@ -19,6 +19,7 @@ import type { CustomerAccountSummaries } from '../application/use-cases/customer
 import type { CustomerShortNames } from '../application/use-cases/customer-short-names.use-case';
 import type { ReviewerShortNames } from '../application/use-cases/reviewer-short-names.use-case';
 import type { CustomerAccountIsOwn } from '../application/use-cases/customer-account-is-own.use-case';
+import type { OwnAccountReturned } from '../application/use-cases/own-account-returned.use-case';
 import type { OwnAccountTiedToSeller } from '../application/use-cases/own-account-tied-to-seller.use-case';
 import type { CustomerAccountsTiedToStaff } from '../application/use-cases/customer-accounts-tied-to-staff.use-case';
 import type { CustomerDirectoryPage } from '../application/use-cases/customer-directory-page.use-case';
@@ -95,6 +96,7 @@ export interface IdentityFacadeUseCases {
   readonly customerDirectoryPage: CustomerDirectoryPage;
   readonly customerAccountIsOwn: CustomerAccountIsOwn;
   readonly ownAccountTiedToSeller: OwnAccountTiedToSeller;
+  readonly ownAccountReturned: OwnAccountReturned;
   readonly customerAccountsTiedToStaff: CustomerAccountsTiedToStaff;
   readonly eraseCustomerAccount: EraseCustomerAccount;
   readonly adminRequestCustomerEmailChange: AdminRequestCustomerEmailChange;
@@ -356,6 +358,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>> {
     const result = await this.useCases.ownAccountTiedToSeller.execute(context, { sellerId });
     return result.ok ? ok(result.value) : err(result.error);
+  }
+
+  ownAccountReturned(context: CallContext) {
+    return this.useCases.ownAccountReturned.execute(context, {});
   }
 
   customerAccountsTiedToStaff(context: CallContext) {
