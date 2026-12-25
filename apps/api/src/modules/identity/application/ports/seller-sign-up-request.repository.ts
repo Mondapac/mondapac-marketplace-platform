@@ -29,13 +29,15 @@ export interface SellerSignUpRequestRepository {
 
   /**
    * Stores a new request with its one holder, replacing the address's earlier one in the same
-   * statement: the older reference, cookie and code stop working.
+   * statement: the older reference, cookie and code stop working. `latest` is the earlier one as the
+   * caller read it. False, and nothing stored, when it was replaced or verified since.
    */
   replace(
     market: MarketContext,
     request: SellerSignUpRequest,
     holder: SellerSignUpHolder,
-  ): Promise<void>;
+    latest: SellerSignUpRequest | null,
+  ): Promise<boolean>;
 
   /**
    * The single use of a reference: one guarded statement that clears it and stores the browser

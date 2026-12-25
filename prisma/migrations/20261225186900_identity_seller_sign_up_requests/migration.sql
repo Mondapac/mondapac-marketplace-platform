@@ -45,7 +45,9 @@ ALTER TABLE "identity"."seller_sign_up_requests"
     char_length("email_typed") BETWEEN 3 AND 254
     AND char_length("email_normalized") BETWEEN 3 AND 254),
   ADD CONSTRAINT "seller_sign_up_requests_display_name_check" CHECK (
-    char_length("display_name") BETWEEN 1 AND 100),
+    char_length("display_name") BETWEEN 1 AND 100
+    AND "display_name" = btrim("display_name")
+    AND "display_name" !~ '[\u0001-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]'),
   ADD CONSTRAINT "seller_sign_up_requests_holder_check" CHECK (
     num_nonnulls("reference_hash", "browser_token_hash") = 1),
   ADD CONSTRAINT "seller_sign_up_requests_reference_hash_check" CHECK (

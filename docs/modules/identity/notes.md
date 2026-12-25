@@ -544,6 +544,12 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
 - A request held by a limit (a second press within 45 seconds) gets the same answer with a reference that
   opens nothing, and the first request still works. **For PR 1.2:** stop a double press on the public page, and
   answer `reference.rejected` with "start again".
+- After the right code nobody else can end the request by asking for a code for the same address: until the
+  password is set or its window ends, such a request is held. **For PR 1.2:** someone who loses that browser
+  waits up to 30 minutes; say so. Disable double submit of the code: of two at once, one gets `code.expired`.
+- Before seller sign-up opens in Australia (Hassan): a stranger can lock an address for 24 hours with ten
+  wrong codes, or use its three mails an hour (FE-20261225-seller-code-address-lockout), and the hourly number
+  is cheap to use up (the bell above).
 - A verified request compares the code again on a second press or a reload; any other six digits are refused.
 - The password step claims a sign-up nobody confirmed: password, name, second factor, links, challenges,
   sign-in counters and sessions of whoever made it are gone, and its seller stays the same one. A confirmed

@@ -22,6 +22,8 @@ export const SESSION_KEPT_AFTER_EXPIRY_HOURS = 30 * 24;
 export const THROTTLE_KEPT_HOURS = 48;
 /** Links leave a day after they were consumed or expired (data design 9; slice 3). */
 export const LINK_KEPT_AFTER_SPENT_HOURS = 24;
+/** The longest `identity.sellerSignUpCode.passwordWindowMinutes` a Market may set. */
+const LONGEST_PASSWORD_WINDOW_MINUTES = 60;
 /** At most this many one-day deletes of sign-in records per run; the next run continues. */
 export const MAX_RECORD_DAYS_PER_RUN = 400;
 /** Accepted and revoked invitations leave 30 days after the decision (data design 9; slice 7). */
@@ -200,17 +202,15 @@ export class PurgeExpired extends UseCase<
             ),
           );
     const signUps = this.deps.sellerSignUps;
-    const signUpPolicy = this.deps.policy.sellerSignUpCodePolicy(market);
+    // Names and addresses go also where the Market no longer has the code rules (Hassan L1).
+    const signUpWindow =
+      this.deps.policy.sellerSignUpCodePolicy(market)?.passwordWindowMinutes ??
+      LONGEST_PASSWORD_WINDOW_MINUTES;
     const purgedSignUps =
-      signUps === undefined || signUpPolicy === null
+      signUps === undefined
         ? null
         : await unitOfWork.run(market, async () =>
-            ok(
-              await signUps.purgeExpired(
-                market,
-                now.subtract({ minutes: signUpPolicy.passwordWindowMinutes }),
-              ),
-            ),
+            ok(await signUps.purgeExpired(market, now.subtract({ minutes: signUpWindow }))),
           );
     const marks = this.deps.emailMarks;
     const purgedMarks =

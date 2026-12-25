@@ -89,7 +89,7 @@ describe('seller sign-up with an emailed code over HTTP (integration)', () => {
       })
       .send(body);
   const start = (code: string, email = EMAIL) => post(code, '', { displayName: NAME, email });
-  const open = (code: string, reference: unknown) => post(code, '/open', { reference } as object);
+  const open = (code: string, reference: unknown) => post(code, '/open', { reference });
   const cookieOf = (response: request.Response) => setCookies(response)[0]!.split(';', 1)[0]!;
   const after = (seconds: number) => {
     clock = new FixedClock(clock.now().add({ seconds }));
@@ -342,6 +342,19 @@ describe('seller sign-up with an emailed code over HTTP (integration)', () => {
         .details;
       expect(retryAfterSeconds).toBeGreaterThan((blockMinutes - 60) * 60 - 60);
       expect(retryAfterSeconds).toBeLessThanOrEqual(blockMinutes * 60);
+
+      // A buyer with the same address still gets a code and is not refused by this lock.
+      const buyer = (path: string, body: object, cookie = '') =>
+        request(app.getHttpServer())
+          .post(`/identity/customer/email-code${path}`)
+          .set({ 'x-market-id': code, cookie })
+          .send(body);
+      const asked = await buyer('', { email: EMAIL });
+      expect(asked.status).toBe(202);
+      expect(fakes.events.at(-1)!.type).toBe('identity.email-sign-in-code-requested.v1');
+      const tried = await buyer('/verify', { code: '123456' }, cookieOf(asked));
+      expect(tried.status).toBe(400);
+      expect(tried.body).toMatchObject({ code: 'code.invalid' });
     });
 
     it('sends a new code to the browser that opened it, and the older code stops working', async () => {
@@ -399,6 +412,61 @@ describe('seller sign-up with an emailed code over HTTP (integration)', () => {
         after(policy.resendSeconds);
       }
       expect(fakes.events).toHaveLength(limit);
+    });
+
+    it('does not count a held request on the address', async () => {
+      const { limit } = new MarketConfigIdentityPolicy(markets).mailThrottles(
+        marketOf(code),
+      ).account;
+      for (let i = 0; i < limit + 2; i += 1) await start(code);
+      expect(fakes.events).toHaveLength(1);
+      after(policy.resendSeconds);
+      await start(code);
+      expect(fakes.events).toHaveLength(2);
+    });
+
+    it('does not count a request that the hourly cap held on the address', async () => {
+      const { limit } = new MarketConfigIdentityPolicy(markets).mailThrottles(
+        marketOf(code),
+      ).account;
+      await start(code);
+      const [key, counter] = [...fakes.throttles.entries()].find(([, c]) =>
+        c.kind.endsWith('.global'),
+      )!;
+      fakes.throttles.set(key, { ...counter, attempts: policy.hourlyCap });
+      for (let i = 0; i < limit + 1; i += 1) await start(code, 'late@example.com');
+      expect(fakes.events).toHaveLength(1);
+      fakes.throttles.set(key, { ...counter, attempts: 0 });
+      await start(code, 'late@example.com');
+      expect(fakes.events).toHaveLength(2);
+    });
+
+    it('lets nobody else end a request whose right code was entered', async () => {
+      const { cookie } = await verified(code);
+      const mailed = fakes.events.length;
+      after(policy.resendSeconds);
+      const stranger = await start(code);
+      expect(stranger.status).toBe(202);
+      expect(fakes.events).toHaveLength(mailed);
+      const { reference } = stranger.body as { reference: string };
+      expect((await open(code, reference)).status).toBe(400);
+      expect((await post(code, '/password', { password: PASSWORD }, cookie)).status).toBe(200);
+
+      // Once used, or once the window ended, the address may start again.
+      await start(code);
+      expect(fakes.events.filter((e) => e.type === EVENT)).toHaveLength(2);
+      after(policy.resendSeconds);
+      await verified(code, 'late@example.com');
+      after(policy.passwordWindowMinutes * 60);
+      const count = fakes.events.length;
+      await start(code, 'late@example.com');
+      expect(fakes.events).toHaveLength(count + 1);
+    });
+
+    it('gives the address its count back for a right code', async () => {
+      await verified(code);
+      const wrong = [...fakes.throttles.values()].filter((c) => c.kind === 'email-code.account');
+      expect(wrong.every((counter) => counter.attempts === 0)).toBe(true);
     });
 
     it('has an hourly cap of its own', async () => {
@@ -509,7 +577,7 @@ describe('seller sign-up with an emailed code over HTTP (integration)', () => {
       expect(claimed.emailVerifiedAt).not.toBeNull();
       expect(fakes.credentialLocks).toContain(account.id);
       expect(fakes.sessions.get(session.id)!.session.revokedAt).not.toBeNull();
-      expect(fakes.challenges.get(challenge.id)?.challenge.consumedAt ?? 'gone').not.toBeNull();
+      expect(fakes.challenges.has(challenge.id)).toBe(false);
       expect(fakes.factors.has(account.id)).toBe(false);
       expect(fakes.links.get(link.id)!.tokenHash).toBeNull();
       expect(fakes.events.map((e) => e.type).slice(-3)).toEqual([

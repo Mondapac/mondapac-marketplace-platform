@@ -680,7 +680,10 @@ name, and changing the unique key buyers write through would break sign-in while
 together. The throttles stay in `sign_in_throttles`, under the seller population's keys.
 
 Rows are replaced by the next request of the address and purged hourly by `identity.purge-expired`:
-used ones, and the others once the password window has passed after the code or the verification.
+used ones, and the others once the password window has passed after the code or the verification, so at most
+about 95 minutes in AU without a new code. `email_typed`, `email_normalized` and `display_name` are personal
+data. The next request replaces only the row that was read, and never one whose right code was entered and
+whose password window is still open.
 
 ## 4. What is never stored
 

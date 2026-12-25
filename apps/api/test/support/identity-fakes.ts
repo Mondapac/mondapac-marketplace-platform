@@ -2217,13 +2217,21 @@ export class IdentityFakes {
       ),
     findById: (market, id) =>
       Promise.resolve(this.sellerSignUpEntry(market.marketId, id)?.request ?? null),
-    replace: (market, request, holder) => {
+    replace: (market, request, holder, latest) => {
+      const current = this.sellerSignUps.get(`${market.marketId}|${request.emailNormalized}`);
+      if (
+        latest !== null &&
+        (current?.request.id !== latest.id ||
+          (current.request.verifiedAt === null) !== (latest.verifiedAt === null))
+      ) {
+        return Promise.resolve(false);
+      }
       this.sellerSignUps.set(`${market.marketId}|${request.emailNormalized}`, {
         request,
         holder: `${holder.kind}:${hex(holder.hash)}`,
         codeHash: null,
       });
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
     open: (market, referenceHash, browserTokenHash, now) => {
       const entry = [...this.sellerSignUps.values()].find(

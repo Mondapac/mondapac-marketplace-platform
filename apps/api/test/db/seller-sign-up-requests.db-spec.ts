@@ -3,7 +3,10 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import type { SellerSignUpHolder } from '../../src/modules/identity/application/ports/seller-sign-up-request.repository';
-import { requestSellerSignUp } from '../../src/modules/identity/domain/seller-sign-up-request';
+import {
+  requestSellerSignUp,
+  type SellerSignUpRequest,
+} from '../../src/modules/identity/domain/seller-sign-up-request';
 import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
 import { PrismaSellerSignUpRequestRepository } from '../../src/modules/identity/infrastructure/seller-sign-up/prisma-seller-sign-up-request.repository';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -63,6 +66,7 @@ describe('seller sign-up requests (database integration)', () => {
       kind: SellerSignUpHolder['kind'],
       now = START,
       address = `Su-${randomUUID()}@example.com`,
+      latest: SellerSignUpRequest | null = null,
     ) => {
       const request = requestSellerSignUp({
         id: randomUUID() as Id<'SellerSignUpRequest'>,
@@ -74,7 +78,7 @@ describe('seller sign-up requests (database integration)', () => {
         now,
       });
       const hash = hashOf(`${kind}-${request.id}`);
-      await inUnit(() => repository.replace(market, request, { kind, hash }));
+      await inUnit(() => repository.replace(market, request, { kind, hash }, latest));
       return { request, hash };
     };
     /** As {@link stored}, opened by a browser and mailed the code `digits`. */
@@ -93,6 +97,7 @@ describe('seller sign-up requests (database integration)', () => {
         'reference',
         START.add({ seconds: 60 }),
         first.emailTyped,
+        await read(() => repository.findById(market, first.id)),
       );
 
       expect(await read(() => repository.findById(market, first.id))).toBeNull();
@@ -103,6 +108,37 @@ describe('seller sign-up requests (database integration)', () => {
       expect(await inUnit(() => repository.codeMatches(market, second.id, hashOf('1')))).toBe(
         false,
       );
+    });
+
+    it('replaces only the row that was read: not a newer one, nor one verified since', async () => {
+      const first = await mailed();
+      const again = async (latest: SellerSignUpRequest) => {
+        const request = { ...latest, id: randomUUID() as Id<'SellerSignUpRequest'> };
+        const holder = { kind: 'browser', hash: hashOf(`again-${request.id}`) } as const;
+        const replaced = await inUnit(() => repository.replace(market, request, holder, latest));
+        return { request, replaced };
+      };
+
+      const second = await again(first);
+      expect(second.replaced).toBe(true);
+      expect((await again(first)).replaced).toBe(false);
+
+      await inUnit(() => repository.storeCode(market, second.request.id, hashOf('7'), START));
+      await inUnit(() => repository.markVerified(market, second.request.id, START));
+      expect((await again(second.request)).replaced).toBe(false);
+      const row = await read(() => repository.findByEmail(market, first.emailNormalized));
+      expect(row).toMatchObject({ id: second.request.id, verifiedAt: START });
+
+      // The same address in the other Market is another row.
+      const other = marketOf(otherMarketOf(code));
+      const elsewhere = {
+        ...first,
+        id: randomUUID() as Id<'SellerSignUpRequest'>,
+        marketId: other.marketId,
+      };
+      const holder = { kind: 'reference', hash: hashOf(elsewhere.id) } as const;
+      await unit(other, () => repository.replace(other, elsewhere, holder, null));
+      expect(await read(() => repository.findByEmail(market, first.emailNormalized))).toEqual(row);
     });
 
     it('leaves one row when two requests for one address race', async () => {
@@ -268,6 +304,8 @@ describe('seller sign-up requests (database integration)', () => {
       ['a short reference hash', { browser_token_hash: null, reference_hash: Buffer.alloc(8) }],
       ['a short code hash', { code_hash: Buffer.alloc(8) }],
       ['an empty name', { display_name: '' }],
+      ['an untrimmed name', { display_name: ' Amina' }],
+      ['a name with a control character', { display_name: 'Ami\u0007na' }],
       ['a name over 100 characters', { display_name: 'a'.repeat(101) }],
       ['negative attempts', { attempts: -1 }],
       ['an expiry before creation', { expires_at: '2026-12-26T00:00:00Z' }],

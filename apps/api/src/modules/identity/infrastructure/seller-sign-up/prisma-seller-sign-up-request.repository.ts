@@ -121,7 +121,8 @@ export class PrismaSellerSignUpRequestRepository implements SellerSignUpRequestR
     market: MarketContext,
     request: SellerSignUpRequest,
     holder: SellerSignUpHolder,
-  ): Promise<void> {
+    latest: SellerSignUpRequest | null,
+  ): Promise<boolean> {
     const hash = hashBytes(holder.hash);
     const values = {
       id: request.id,
@@ -136,7 +137,20 @@ export class PrismaSellerSignUpRequestRepository implements SellerSignUpRequestR
       completedAt: null,
       createdAt: toDate(request.createdAt),
     };
-    // One INSERT ... ON CONFLICT DO UPDATE on the address key: two racing requests for one
+    if (latest !== null) {
+      // Only the row the caller read, unverified as it was: a code that was entered meanwhile or a
+      // newer request is not lost (Mojtaba M1).
+      const { count } = await this.table(market).updateMany({
+        where: {
+          marketId: market.marketId,
+          id: latest.id,
+          verifiedAt: latest.verifiedAt === null ? null : toDate(latest.verifiedAt),
+        },
+        data: values,
+      });
+      return count === 1;
+    }
+    // One INSERT ... ON CONFLICT DO UPDATE on the address key: two racing first requests for one
     // address leave exactly one row, the later one's.
     await this.table(market).upsert({
       where: {
@@ -156,6 +170,7 @@ export class PrismaSellerSignUpRequestRepository implements SellerSignUpRequestR
       update: values,
       select: { id: true },
     });
+    return true;
   }
 
   async open(

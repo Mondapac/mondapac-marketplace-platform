@@ -7,6 +7,7 @@ import type { EmailAddress } from '../../domain/email-address';
 import { resendAllowed } from '../../domain/email-sign-in-code';
 import { SellerSignUpCodeRequested } from '../../domain/events';
 import {
+  passwordWindowLeft,
   requestSellerSignUp,
   type SellerSignUpCodePolicy,
 } from '../../domain/seller-sign-up-request';
@@ -45,7 +46,8 @@ export interface SignUpCodeRequest {
 
 /**
  * `requested`: the request is stored and its code will be mailed. `held`: a limit held it, and
- * nothing changed. `gone`: the browser's request was replaced meanwhile, so it may not go on.
+ * nothing changed. `gone`: the browser's request was replaced or verified meanwhile, so it may not
+ * take a new code.
  */
 export type SignUpCodeOutcome = 'requested' | 'held' | 'gone';
 
@@ -56,9 +58,9 @@ export type SignUpCodeOutcome = 'requested' | 'held' | 'gone';
  *
  * 1. The mail counters of the seller population, in a unit of their own (`reserveMailAttempt`):
  *    `mail.account` (3 an hour per address) and `mail.origin`.
- * 2. One unit: the resend gap, then the Market's hourly cap of seller sign-up codes. Only when all
- *    let it go is the address's request replaced and the event recorded. A request that the gap or
- *    the cap holds gives the address its count back.
+ * 2. One unit: the resend gap, a password that is being chosen after a right code, then the Market's
+ *    hourly cap of seller sign-up codes. Only when all let it go is the address's request replaced
+ *    and the event recorded. A request that one of these holds gives the address its count back.
  *
  * Throws when a store cannot be reached; the caller answers `access.unavailable`.
  */
@@ -86,12 +88,17 @@ export async function requestSignUpCode(
       const latest = await deps.sellerSignUps.findByEmail(market, email.normalized);
       if (holder.kind === 'browser') {
         const own = await deps.sellerSignUps.findByBrowserTokenHash(market, holder.hash);
-        if (own === null || own.id !== latest?.id) {
+        if (own === null || own.id !== latest?.id || own.verifiedAt !== null) {
           await releaseMailAttempt(deps, context, attempt);
           return ok('gone');
         }
       }
-      if (!resendAllowed(latest, policy, now)) {
+      if (
+        !resendAllowed(latest, policy, now) ||
+        // The right code was entered and the password is being chosen: nobody who only knows the
+        // address may end that (Hassan M1).
+        (latest !== null && passwordWindowLeft(latest, policy, now) !== null)
+      ) {
         await releaseMailAttempt(deps, context, attempt);
         return ok('held');
       }
@@ -115,7 +122,11 @@ export async function requestSignUpCode(
         policy,
         now,
       });
-      await deps.sellerSignUps.replace(market, created, holder);
+      if (!(await deps.sellerSignUps.replace(market, created, holder, latest))) {
+        // Verified or replaced since it was read.
+        await releaseMailAttempt(deps, context, attempt);
+        return ok(holder.kind === 'browser' ? 'gone' : 'held');
+      }
       await deps.outbox.append(context, [
         SellerSignUpCodeRequested.record({
           aggregateId: created.id,
