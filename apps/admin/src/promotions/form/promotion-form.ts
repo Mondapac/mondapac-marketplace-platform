@@ -60,6 +60,8 @@ export interface FormOptions {
   readonly currency: string;
   readonly timeZone: string;
   readonly testModeOnly: boolean;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
   readonly stepUpAboveMinor: string;
   readonly sellerMaxDiscountBps: number;
   readonly codeWarningBps: number;
@@ -361,7 +363,7 @@ export function problemsOf(
   const budget = amount('budget', form.budget, true);
   if (budget !== null && isMore(spentMinor, budget)) problems.budget = 'below-spent';
   if (isGift(type)) {
-    if (form.giftProductId === '') problems.giftProductId = 'goods-PRODUCT';
+    if (form.giftProductId === '') problems.giftProductId = 'gift';
     count('giftUnits', form.giftUnits, MAX_GIFT_UNITS, true);
     if (problems.giftUnits === 'count') problems.giftUnits = 'gift-units';
     if (form.sellerIds.length !== 1) problems.sellerIds = 'one-store';
@@ -541,6 +543,7 @@ const KNOWN = new Set([
   'not-hand-picked',
   'one-store',
   'below-one-gift',
+  'not-sold',
 ]);
 export function problemsFromApi(
   fields: readonly { readonly path: string; readonly code: string }[],

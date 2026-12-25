@@ -12,7 +12,8 @@ import type { AppliedGift, CalculationPromotion, CartLine, GiftTerms } from './t
 //   the most units that still leave the minimum met are given.
 // - All or nothing: the units chosen are free, or there is no gift.
 // - The amount is spread by value over the goods that earned the gift and the gift itself, as a
-//   bundle's is. A line that is paid with nothing could not be refunded.
+//   bundle's is. A line that is paid with nothing could not be refunded; that every line keeps
+//   something rests on a Market's line cap below 100 %.
 
 /** The store of a gift: the owner's, or the one store a platform gift names. */
 export const giftSellerOf = (
@@ -67,26 +68,37 @@ export function giftOf(promotion: CalculationPromotion, cart: GiftCart): GiftRes
     const taken = takeUnits(candidates, units, cart);
     const spend = cart.lines
       .filter((line) => line.sellerId === sellerId && cart.counts(line))
-      .reduce((sum, line) => sum + cart.spend(line) - (taken.get(line.id)?.value ?? 0n), 0n);
+      .reduce((sum, line) => sum + cart.spend(line) - (taken.get(line.id)?.spend ?? 0n), 0n);
     if (spend < (promotion.minSpend ?? 0n)) continue;
     return spread(promotion, terms, sellerId, cart, taken, units, spend);
   }
   return null;
 }
 
-type Taken = ReadonlyMap<string, { readonly units: number; readonly value: bigint }>;
+interface TakenUnits {
+  readonly units: number;
+  /** What is left to pay for them: what the gift takes off. */
+  readonly value: bigint;
+  /** Their part of what the line counts as spend: more than `value` once another gift was spread over it. */
+  readonly spend: bigint;
+}
+type Taken = ReadonlyMap<string, TakenUnits>;
 
-/** The first `count` units of the lines, with what they cost after the earlier discounts. */
+/** The first `count` units of the lines, with what they cost and what they count as spend. */
 function takeUnits(lines: readonly CartLine[], count: number, cart: GiftCart): Taken {
-  const taken = new Map<string, { units: number; value: bigint }>();
+  const taken = new Map<string, TakenUnits>();
   let left = count;
   for (const line of lines) {
     if (left === 0) break;
     const units = Math.min(line.quantity, left);
-    const remaining = cart.remaining(line);
     // The paid units keep the floor of their share, so the gift units are free to the last cent.
-    const paid = (remaining * BigInt(line.quantity - units)) / BigInt(line.quantity);
-    taken.set(line.id, { units, value: remaining - paid });
+    const ofUnits = (whole: bigint) =>
+      whole - (whole * BigInt(line.quantity - units)) / BigInt(line.quantity);
+    taken.set(line.id, {
+      units,
+      value: ofUnits(cart.remaining(line)),
+      spend: ofUnits(cart.spend(line)),
+    });
     left -= units;
   }
   return taken;
@@ -128,10 +140,10 @@ function spread(
       units,
       amount,
       spend,
-      lines: [...taken].map(([lineId, { units: count, value }]) => ({
+      lines: [...taken].map(([lineId, { units: count, spend: counted }]) => ({
         lineId,
         units: count,
-        value,
+        value: counted,
       })),
     },
   };

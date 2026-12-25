@@ -33,6 +33,7 @@ const OPTIONS: FormOptions = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   testModeOnly: true,
+  gifts: true,
   stepUpAboveMinor: '100000',
   sellerMaxDiscountBps: 7000,
   codeWarningBps: 1000,
@@ -148,12 +149,15 @@ afterEach(() => {
 });
 
 describe('New promotion', () => {
-  it('asks what the promotion does, grouped by goal, and links to its form', () => {
+  it('asks what the promotion does, grouped by goal, and links to its form', async () => {
+    call.mockResolvedValue(ok({ gifts: true }));
     wrap(<NewPromotion />);
     press('New promotion');
     const dialog = screen.getByRole('dialog', { name: 'New promotion' });
     const cart = within(dialog).getByRole('region', { name: 'Get bigger or more orders' });
-    expect(within(cart).getAllByRole('link')).toHaveLength(5);
+    // A gift with purchase only where the Market has them on.
+    expect(within(cart).getAllByRole('link')).toHaveLength(4);
+    await waitFor(() => expect(within(cart).getAllByRole('link')).toHaveLength(5));
     expect(
       within(dialog)
         .getByRole('link', { name: /^Free delivery/ })

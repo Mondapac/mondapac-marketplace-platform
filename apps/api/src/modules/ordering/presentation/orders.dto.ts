@@ -102,6 +102,13 @@ export class SummaryGiftView {
   @ApiProperty({ description: 'The free units: those given, or those to add.' }) units!: number;
   @ApiProperty({ type: MoneyView, nullable: true, description: 'spend-more only.' })
   remaining!: MoneyView | null;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The highest price of one unit: a dearer size of the product is not free.',
+  })
+  maxPrice!: MoneyView;
+  @ApiProperty({ description: 'Only some goods of the store count toward the minimum.' })
+  selectedGoods!: boolean;
 }
 
 export class DiscountCodeAnswerView {

@@ -34871,6 +34871,7 @@
       "percent": "Percentage off (%)",
       "amount": "Amount off ({currency})",
       "gift": {
+        "off": "Gifts with purchase are not switched on in this market yet.",
         "title": "Gift",
         "body": "The buyer adds the gift to the cart and pays nothing for it once the rest of the cart reaches the minimum spend.",
         "product": "Gift product",
@@ -34918,6 +34919,8 @@
       "min-spend": "Minimum spend ({currency})",
       "goods": {
         "label": "Applies to",
+        "label-gift": "Products that count",
+        "help-gift": "Only these products count towards the minimum spend.",
         "option": {
           "ALL": "Any product",
           "PRODUCT": "Products",
@@ -35014,6 +35017,8 @@
         "one-store": "Choose one store.",
         "gift-units": "Enter a whole number from 1 to 10.",
         "below-one-gift": "The budget must cover at least one order: the highest price times the free units.",
+        "gift": "Choose the gift.",
+        "not-sold": "The store does not sell this product now. Choose another one.",
         "zones": "Choose at least one zone.",
         "group": "Choose a customer group.",
         "date": "Enter a date and time.",

@@ -11,6 +11,7 @@ import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { productHref, productQuery } from '../storefront/links.ts';
 import type {
+  Money,
   AppliedDiscount,
   CartItem,
   DiscountCodeAnswer,
@@ -538,13 +539,22 @@ export function SellerGift({
   if (gift === undefined) return null;
   const { state, units, productId } = gift;
   const name = isolate(gift.productName, locale);
-  const amount = gift.remaining === null ? '' : ltr(formatMoney(gift.remaining, locale), locale);
+  const priceOf = (value: Money) => ltr(formatMoney(value, locale), locale);
+  const amount = gift.remaining === null ? '' : priceOf(gift.remaining);
+  const text =
+    state === 'spend-more' && gift.selectedGoods ? 'gift-spend-more-selected' : `gift-${state}`;
   return (
-    <div className={state === 'spend-more' ? 'sgift' : 'sgift on'} role="status">
+    <div className={state === 'spend-more' ? 'sgift' : 'sgift on'}>
       <Icon name={state === 'given' ? 'check' : 'gift'} />
-      <p>
-        <b>{t(`gift-${state}`, { name, units, amount })}</b>
-        {state === 'given' ? <small>{t('gift-given-note')}</small> : null}
+      <div>
+        <p role="status">
+          <b>{t(text, { name, units, amount })}</b>{' '}
+          <small>
+            {state === 'given'
+              ? t('gift-given-note')
+              : t('gift-price-note', { amount: priceOf(gift.maxPrice), units })}
+          </small>
+        </p>
         {state === 'earned' ? (
           <Link
             className="lnk"
@@ -553,7 +563,7 @@ export function SellerGift({
             {t('gift-add')}
           </Link>
         ) : null}
-      </p>
+      </div>
     </div>
   );
 }

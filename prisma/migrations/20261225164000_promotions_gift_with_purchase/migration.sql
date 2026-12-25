@@ -28,7 +28,7 @@ ALTER TABLE "promotions"."promotions"
       WHEN 'GIFT_WITH_PURCHASE' THEN
         COALESCE("get_qty" BETWEEN 1 AND 10, false) AND "buy_qty" IS NULL AND "group_qty" IS NULL
         AND "reward_kind" = 'FIXED' AND COALESCE("min_spend_minor" >= 1, false)
-        AND "max_per_order_minor" IS NULL
+        AND "max_per_order_minor" IS NULL AND "cap_minor" IS NULL
       ELSE "buy_qty" IS NULL AND "get_qty" IS NULL AND "group_qty" IS NULL
     END
     AND ("type" = 'GIFT_WITH_PURCHASE') = ("gift_product_id" IS NOT NULL)

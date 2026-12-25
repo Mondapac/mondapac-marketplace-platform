@@ -329,6 +329,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
         { min_spend_minor: null },
         { min_spend_minor: 0 },
         { max_per_order_minor: 500 },
+        { cap_minor: 500 },
         { reward_kind: 'PERCENT', reward_bps: 500, reward_amount_minor: null },
         { funding: 'CO_FUNDED', platform_split_bps: 4000, budget_minor: 100000 },
       ]) {

@@ -353,6 +353,7 @@ const OPTIONS: FormOptions = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   testModeOnly: true,
+  gifts: true,
   stepUpAboveMinor: '100000',
   sellerMaxDiscountBps: 7000,
   codeWarningBps: 1000,

@@ -91,6 +91,8 @@ export interface PromotionRules {
   readonly newSellerDays: number;
   readonly platformBudgetStepUpMinor: bigint;
   readonly gstRulingConfirmed: boolean;
+  /** Market config `promotions.giftWithPurchase`: gifts may be made and given. Absent: they may not. */
+  readonly giftWithPurchase?: boolean;
   /**
    * Phase 3 (Market config `promotions.customerGroup`): the days a customer-group promotion uses
    * when its admin gives none. Absent or null: the admin must say.
@@ -982,6 +984,7 @@ function checkTypeFields(
       if (draft.reward.kind !== 'FIXED') bad('reward.kind', 'value');
       break;
     case 'GIFT_WITH_PURCHASE': {
+      if (rules.giftWithPurchase !== true) bad('type', 'unavailable');
       if (draft.giftProductId === null) bad('giftProductId', 'required');
       if (draft.getQty === null) bad('getQty', 'required');
       else if (draft.getQty > MAX_GIFT_UNITS) bad('getQty', 'value');

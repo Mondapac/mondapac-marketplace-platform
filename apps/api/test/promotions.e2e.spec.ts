@@ -1138,6 +1138,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       currency: 'AUD',
       timeZone: 'Australia/Brisbane',
       testModeOnly: true,
+      gifts: false,
       stepUpAbove: 200000n,
       sellerMaxDiscountBps: 7000,
       codeWarningBps: 1000,
@@ -1508,6 +1509,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       hoursTimeZone: 'Australia/Brisbane',
       activeCount: 2,
       maxActive: 50,
+      gifts: false,
     };
     next = ok(options);
     const form = await call('seller', 'get', '/promotions/seller/form-options', session);

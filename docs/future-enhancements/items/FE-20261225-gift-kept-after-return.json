@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gift-kept-after-return",
+  "area": "seller",
+  "title": "Settle the refund when a buyer returns the goods and keeps the gift",
+  "desc": "Today the refund of a line is what was paid for it after the spread, so a buyer who returns the goods has paid the gift's share, not its price. The owner decides between this and taking the full price of the gift off the refund, which needs a change of the refund flow.",
+  "src": "marketing plan PR 2.3",
+  "date": "2026-12-25",
+  "trig": "before promotions.giftWithPurchase is switched on in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

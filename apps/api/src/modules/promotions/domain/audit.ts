@@ -63,6 +63,10 @@ const terms = {
   rewardBps: auditField.optional(auditField.integer()),
   rewardAmount: auditField.optional(auditField.money()),
   budget: auditField.optional(auditField.money()),
+  /** GIFT_WITH_PURCHASE only: the product, its free units and the spend that earns it. */
+  giftProductId: auditField.optional(auditField.id()),
+  giftUnits: auditField.optional(auditField.integer()),
+  giftMinSpend: auditField.optional(auditField.money()),
 };
 
 const stepUp = {

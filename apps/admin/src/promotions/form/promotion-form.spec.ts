@@ -27,6 +27,7 @@ const AU: FormOptions = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   testModeOnly: true,
+  gifts: true,
   stepUpAboveMinor: '100000',
   sellerMaxDiscountBps: 7000,
   codeWarningBps: 1000,
@@ -38,6 +39,7 @@ const ZZ: FormOptions = {
   currency: 'JPY',
   timeZone: 'Asia/Tokyo',
   testModeOnly: false,
+  gifts: true,
   returningDays: null,
   batchCodes: null,
 };
@@ -395,7 +397,7 @@ describe('a gift with purchase', () => {
         gift({ giftProductId: '', giftUnits: '11', amount: '', minSpend: '', sellerIds: [] }),
       ),
     ).toEqual({
-      giftProductId: 'goods-PRODUCT',
+      giftProductId: 'gift',
       giftUnits: 'gift-units',
       amount: 'required',
       minSpend: 'required',

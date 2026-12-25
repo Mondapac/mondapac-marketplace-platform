@@ -63,7 +63,7 @@ export function ProductField({
         label={label}
         help={help}
         error={error}
-        placeholder={t('choose')}
+        placeholder={t(max === 1 ? 'choose-one' : 'choose')}
         disabled={disabled}
         max={max}
         doneLabel={t('done')}

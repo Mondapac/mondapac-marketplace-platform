@@ -55,6 +55,7 @@ export const auditMoney = (amount: bigint | null, currency: string): Money | nul
 
 /** The terms of a promotion as an audit row states them (never its name or code). */
 export function auditTerms(record: PromotionRecord) {
+  const isGift = record.type === 'GIFT_WITH_PURCHASE';
   return {
     type: auditCode(record.type),
     status: auditCode(record.status),
@@ -77,5 +78,8 @@ export function auditTerms(record: PromotionRecord) {
     rewardAmount:
       record.reward.kind === 'FIXED' ? auditMoney(record.reward.amount, record.currency) : null,
     budget: auditMoney(record.budgetMinor, record.currency),
+    giftProductId: record.giftProductId,
+    giftUnits: isGift ? record.getQty : null,
+    giftMinSpend: isGift ? auditMoney(record.minSpendMinor, record.currency) : null,
   };
 }

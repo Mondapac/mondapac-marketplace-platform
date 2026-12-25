@@ -182,6 +182,7 @@ const OPTIONS: FormOptions = {
   newSellerDays: 30,
   activeCount: 4,
   maxActive: 20,
+  gifts: true,
 };
 
 const rows = scenario === 'empty' ? [] : ROWS;

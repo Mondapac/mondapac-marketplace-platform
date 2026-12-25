@@ -3,7 +3,8 @@
 import { Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { newDiscountHref } from '../types.ts';
+import { callApi } from '../../api/client.ts';
+import { DISCOUNTS_OPTIONS_PATH, newDiscountHref, type FormOptions } from '../types.ts';
 import { FORM_GROUPS } from './discount-form.ts';
 
 /**
@@ -14,9 +15,17 @@ export function NewDiscount() {
   const t = useTranslations('discounts');
   const tn = useTranslations('discounts.new');
   const [open, setOpen] = useState(false);
+  // Gifts with purchase have their own switch in the Market; until it is known to be on, no link.
+  const [gifts, setGifts] = useState(false);
+  const show = () => {
+    setOpen(true);
+    void callApi<FormOptions>('GET', DISCOUNTS_OPTIONS_PATH).then((answer) => {
+      setGifts(answer.ok && answer.body.gifts);
+    });
+  };
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{tn('action')}</Button>
+      <Button onClick={show}>{tn('action')}</Button>
       <Dialog
         open={open}
         size="form"
@@ -34,17 +43,19 @@ export function NewDiscount() {
             <section key={goal} aria-label={tn(`goal.${goal}`)} className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-fg">{tn(`goal.${goal}`)}</h3>
               <ul className="flex flex-col gap-2">
-                {types.map((type) => (
-                  <li key={type}>
-                    <a
-                      href={newDiscountHref(type)}
-                      className="flex min-h-(--mp-size-control) flex-col rounded-md border border-line-input bg-surface px-3 py-2 hover:border-accent hover:bg-selected focus-visible:outline-2 focus-visible:outline-focus"
-                    >
-                      <span className="font-medium text-fg">{t(`type.${type}`)}</span>
-                      <span className="text-sm text-fg-muted">{tn(`help.${type}`)}</span>
-                    </a>
-                  </li>
-                ))}
+                {types
+                  .filter((type) => type !== 'GIFT_WITH_PURCHASE' || gifts)
+                  .map((type) => (
+                    <li key={type}>
+                      <a
+                        href={newDiscountHref(type)}
+                        className="flex min-h-(--mp-size-control) flex-col rounded-md border border-line-input bg-surface px-3 py-2 hover:border-accent hover:bg-selected focus-visible:outline-2 focus-visible:outline-focus"
+                      >
+                        <span className="font-medium text-fg">{t(`type.${type}`)}</span>
+                        <span className="text-sm text-fg-muted">{tn(`help.${type}`)}</span>
+                      </a>
+                    </li>
+                  ))}
               </ul>
             </section>
           ))}

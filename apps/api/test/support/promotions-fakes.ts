@@ -72,7 +72,10 @@ import type {
   StatusCriterion,
   UsageRecord,
 } from '../../src/modules/promotions/application/ports/promotion.repository';
-import type { FirstOrderSettings } from '../../src/modules/promotions/application/ports/promotions-policy';
+import type {
+  FirstOrderSettings,
+  PromotionsPolicy,
+} from '../../src/modules/promotions/application/ports/promotions-policy';
 import type {
   ReviewEntry,
   ReviewSearch,
@@ -729,6 +732,14 @@ export class FakeProductNames implements ProductNames {
     );
   }
 }
+
+/** The Market's own settings with gifts with purchase switched on. */
+export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  settings: (market) => {
+    const own = policy.settings(market);
+    return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+  },
+});
 
 /** A seller's catalogue: the products it sells and the sell units it owns. */
 export class FakeSellerCatalogue implements SellerCatalogue {

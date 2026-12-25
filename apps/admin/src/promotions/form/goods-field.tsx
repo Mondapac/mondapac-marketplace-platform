@@ -46,6 +46,7 @@ export function GoodsField({
 }) {
   const t = useTranslations('promotions.form.goods');
   const { goods } = form;
+  const gift = form.type === 'GIFT_WITH_PURCHASE';
   const readable: Readonly<Record<GoodsChoice, boolean>> = {
     ALL: true,
     PRODUCT: gates.products,
@@ -57,7 +58,7 @@ export function GoodsField({
   return (
     <>
       <Select
-        label={t('label')}
+        label={t(gift ? 'label-gift' : 'label')}
         value={goods}
         disabled={disabled}
         options={choices.map((value) => ({ value, label: t(`option.${value}`) }))}
@@ -69,7 +70,7 @@ export function GoodsField({
           key={goods}
           kind={goods}
           label={t(`option.${goods}`)}
-          help={t(`help.${goods}`)}
+          help={gift && goods === 'PRODUCT' ? t('help-gift') : t(`help.${goods}`)}
           error={errorOf(GOODS_FIELDS[goods])}
           ids={form[GOODS_FIELDS[goods]]}
           max={MAX_GOODS[goods]}

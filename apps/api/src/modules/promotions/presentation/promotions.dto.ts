@@ -865,6 +865,7 @@ export class PromotionFormOptionsBody {
     description: 'Platform money must stay in test mode until the Market confirms its tax ruling.',
   })
   testModeOnly!: boolean;
+  @ApiProperty({ description: 'Whether the Market has gifts with purchase.' }) gifts!: boolean;
   @ApiProperty({ type: String, description: 'Platform money above it needs a fresh code.' })
   stepUpAboveMinor!: string;
   @ApiProperty() sellerMaxDiscountBps!: number;
@@ -1100,6 +1101,7 @@ export const formOptionsBody = (view: PromotionFormOptions): PromotionFormOption
   currency: view.currency,
   timeZone: view.timeZone,
   testModeOnly: view.testModeOnly,
+  gifts: view.gifts,
   stepUpAboveMinor: minor(view.stepUpAbove),
   sellerMaxDiscountBps: view.sellerMaxDiscountBps,
   codeWarningBps: view.codeWarningBps,

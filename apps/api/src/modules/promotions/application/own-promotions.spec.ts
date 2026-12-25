@@ -25,6 +25,7 @@ import {
   MemoryReviewQueue,
   MemoryThresholds,
   phase3Fakes,
+  withGifts,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AccessDecision } from '../../../platform/authz';
@@ -379,6 +380,7 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
         newSellerDays: rules.newSellerDays,
         activeCount: 1,
         maxActive: settings.maxActivePromotionsPerSeller,
+        gifts: false,
       },
     });
     activity.since.set(SELLER, T0.subtract({ hours: 24 * (rules.newSellerDays - 1) }));
@@ -476,6 +478,7 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
     });
 
     it('prices a gift with purchase: the goods that earn it and the gift', async () => {
+      deps = { ...deps, policy: withGifts(policy) };
       const gift = sale({
         type: 'GIFT_WITH_PURCHASE',
         productIds: undefined,

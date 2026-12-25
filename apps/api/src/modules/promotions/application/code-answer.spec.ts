@@ -26,6 +26,7 @@ import {
   MemoryReviewQueue,
   MemoryThresholds,
   phase3Fakes,
+  withGifts,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -53,6 +54,7 @@ const SELLER = id<'Seller'>(0x5e1);
 const SELLER_2 = id<'Seller'>(0x5e2);
 const CUSTOMER = id<'Account'>(0xc1);
 const GROUP = id<'CustomerGroup'>(0x99);
+const CATEGORY = id<'Category'>(0xca);
 const product = (n: number) => id<'Product'>(0x1000 + n);
 const NOT_USABLE = { reason: 'not-usable', remaining: null };
 
@@ -318,6 +320,11 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
   });
 
   describe('with a gift with purchase (marketing phase 2, PR 2.3)', () => {
+    beforeEach(() => {
+      const catalogue = new FakeSellerCatalogue();
+      catalogue.sells = new Set([product(9)]);
+      deps = { ...deps, policy: withGifts(policy), sellerCatalogue: catalogue };
+    });
     const gift = (extra: Partial<PromotionRecord> = {}) =>
       stored(7, {
         type: 'GIFT_WITH_PURCHASE',
@@ -345,6 +352,8 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
           state: 'given',
           units: 1,
           remaining: null,
+          maxUnitPrice: 1000n,
+          selectedGoods: false,
         },
       ]);
     });
@@ -355,6 +364,43 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
         (await ask({ code: null, lines: [line(1, price)] })).giftOffers;
       expect(await offer(5000n)).toMatchObject([{ state: 'earned', units: 1, remaining: null }]);
       expect(await offer(4400n)).toMatchObject([{ state: 'spend-more', remaining: 600n }]);
+    });
+
+    it('gives and tells nothing while the Market has gifts off', async () => {
+      await gift();
+      deps = { ...deps, policy };
+      const answer = await ask({ code: null, lines: [line(1, 5000n), line(9, 1000n)] });
+      expect(answer.totals.goodsDiscount).toBe(0n);
+      expect(answer.giftOffers).toEqual([]);
+    });
+
+    it('promises no gift that its store does not sell now', async () => {
+      await gift();
+      const catalogue = deps.sellerCatalogue as FakeSellerCatalogue;
+      const lines = [line(1, 5000n)];
+      for (const sells of [new Set([product(1)]), null]) {
+        catalogue.sells = sells;
+        expect((await ask({ code: null, lines })).giftOffers).toEqual([]);
+      }
+    });
+
+    it('sees the offers that only the gift itself would meet', async () => {
+      await gift();
+      const lines = [{ ...line(1, 3000n), quantity: 3 }];
+      expect((await ask({ code: null, lines })).giftOffers).toHaveLength(1);
+      // Buy 2 get 1 free on a category that holds both: the gift would be its cheapest unit.
+      phase3.goodsGroups.products.set(product(1), { categoryIds: [CATEGORY], brandIds: [] });
+      phase3.goodsGroups.products.set(product(9), { categoryIds: [CATEGORY], brandIds: [] });
+      await stored(8, {
+        type: 'BUY_X_GET_Y',
+        code: null,
+        buyQty: 2,
+        getQty: 1,
+        reward: { kind: 'PERCENT', bps: 10000 },
+        priorApproved: true,
+        categoryIds: [CATEGORY],
+      });
+      expect((await ask({ code: null, lines })).giftOffers).toEqual([]);
     });
 
     it('tells nothing of a gift without a page, or while names cannot be read', async () => {

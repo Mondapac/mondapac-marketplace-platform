@@ -469,6 +469,7 @@ const KNOWN = new Set([
   'before-start',
   'exceeds-seller-maximum',
   'below-one-gift',
+  'not-sold',
 ]);
 
 /** The fields an answer of the API names; `unplaced` when it names one the form does not show. */

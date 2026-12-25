@@ -39,6 +39,7 @@ const OPTIONS: FormOptions = {
   newSellerDays: 30,
   activeCount: 1,
   maxActive: 20,
+  gifts: true,
 };
 const SALE: SampleSale = {
   currency: 'AUD',

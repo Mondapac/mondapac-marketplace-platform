@@ -9,7 +9,7 @@ import type {
   QuoteResult,
 } from '../contracts/promotions.facade';
 import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
-import { giftOffersOf } from '../domain/calculation/gift-offers';
+import { giftOffersOf, type GiftOffer as CalculatedGift } from '../domain/calculation/gift-offers';
 import { wholeDaysBetween } from '../domain/credit';
 import type {
   Audience,
@@ -35,6 +35,7 @@ import {
 import type { PromotionsFailure } from './failures';
 import { adminAccountId } from './caller';
 import { buyerDiscountsOf, codeRefusalOf, NOT_USABLE } from './code-answer';
+import { giftsOnSale } from './gift-product';
 import { readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import { budgetMonthOf } from '../domain/redemption';
@@ -250,6 +251,8 @@ export function promotionsForCart(args: {
     if (record.currency !== settings.currency) continue;
     if (record.testMode && !testMode) continue;
     if (record.funding !== 'SELLER' && !platformMoneyAllowed) continue;
+    // Switched off for the Market: the gifts that exist stop too.
+    if (record.type === 'GIFT_WITH_PURCHASE' && settings.rules.giftWithPurchase !== true) continue;
     const usage = args.usage.get(record.id);
     if (record.maxTotalUses !== null && (usage?.usesCount ?? 0) >= record.maxTotalUses) continue;
     if (record.maxUsesPerCustomer !== null && args.customerUses !== undefined) {
@@ -804,16 +807,76 @@ export async function quote(
       codePromotionId,
       new Map(cart.records.map((record) => [record.id, record.ownerSellerId])),
     ),
-    giftOffers: await namedGifts(
+    giftOffers: await giftHints(deps, context, request, settings, now, !strict, priced.value, {
+      loaded: cart,
+      sold,
+      customer,
+      goods,
+      code,
+    }),
+  });
+}
+
+/**
+ * What the buyer is told about gifts. A gift that is not in the cart yet can meet promotions the
+ * cart has nothing for (a buy X get Y on its category), so when there is one, they and the groups
+ * of its product are read as if it were there. The quote itself never sees that second reading.
+ */
+async function giftHints(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  request: QuoteRequest,
+  settings: PromotionsSettings,
+  now: Temporal.Instant,
+  perCustomer: boolean,
+  priced: QuoteResult,
+  facts: {
+    readonly loaded: LoadedCart;
+    readonly sold: ReadonlyMap<Id<'Promotion'>, number> | null;
+    readonly customer: CustomerFacts | null;
+    readonly goods: GoodsFacts;
+    readonly code: string | null;
+  },
+): Promise<GiftOffer[]> {
+  if (settings.rules.giftWithPurchase !== true) return [];
+  const { sold, customer, code } = facts;
+  let { loaded, goods } = facts;
+  const sellers = new Set<string>(request.lines.map((line) => line.sellerId));
+  const inCart = new Set<string>(request.lines.map((line) => line.productId));
+  const gifts = loaded.records.flatMap((record) => {
+    const sellerId = record.ownerSellerId ?? record.sellerIds[0];
+    return record.giftProductId !== null && sellerId !== undefined && sellers.has(sellerId)
+      ? [{ productId: record.giftProductId, sellerId }]
+      : [];
+  });
+  if (gifts.length === 0) return [];
+  const missing = gifts.filter(({ productId }) => !inCart.has(productId));
+  if (missing.length > 0) {
+    const template = request.lines[0]!;
+    const withGifts = {
+      ...request,
+      lines: [...request.lines, ...missing.map((gift) => ({ ...template, ...gift }))],
+    };
+    const again = await deps.unitOfWork.run(
+      context.market,
+      async () => ok(await loadCart(deps, context, withGifts, settings, now, code, perCustomer)),
+      { readOnly: true },
+    );
+    if (!again.ok) return [];
+    loaded = again.value;
+    goods = await readGoodsFacts(
       deps,
       context,
-      giftOffersOf(
-        cartInputOf(request, settings, cart, sold, customer, goods, code),
-        priced.value,
-        calculateDiscounts,
-      ),
-    ),
-  });
+      withGifts.lines.map((line) => line.productId),
+      loaded.records,
+    );
+  }
+  const offers = giftOffersOf(
+    cartInputOf(request, settings, loaded, sold, customer, goods, code),
+    priced,
+    calculateDiscounts,
+  );
+  return namedGifts(deps, context, await giftsOnSale(deps, context, offers));
 }
 
 /**
@@ -823,7 +886,7 @@ export async function quote(
 async function namedGifts(
   deps: PromotionsDependencies,
   context: CallContext,
-  offers: ReturnType<typeof giftOffersOf>,
+  offers: readonly CalculatedGift[],
 ): Promise<GiftOffer[]> {
   if (offers.length === 0) return [];
   const names = await deps.productNames.productNames(

@@ -166,6 +166,8 @@ export interface FormOptions {
   /** Discounts that are live or wait for approval, and how many the Market allows. */
   readonly activeCount: number;
   readonly maxActive: number;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
 }
 
 /** What a command needs to know of a discount, from a row or from its page. */

@@ -212,6 +212,10 @@ export interface GiftOffer {
   readonly units: number;
   /** `spend-more` only: the minor units still to add to the goods that count. */
   readonly remaining: bigint | null;
+  /** The highest price of one unit, in minor units: a dearer size of the product is not free. */
+  readonly maxUnitPrice: bigint;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** The answer of {@link PromotionsFacade.quote}: the calculation, and what the buyer is told. */

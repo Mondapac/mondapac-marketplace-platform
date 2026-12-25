@@ -14526,7 +14526,8 @@ button.login {
   flex: none;
   margin-top: 1px;
 }
-.sgift p {
+.sgift p,
+.sgift div {
   display: grid;
   gap: 2px;
   justify-items: start;

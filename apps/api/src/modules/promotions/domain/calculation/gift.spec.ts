@@ -263,6 +263,22 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
     expect(out.totals.goodsNet).toBe(5000n);
   });
 
+  it('never counts a gift, or what was spread over it, toward the gift of the platform', () => {
+    const tea = line('tea', 'tea', 1000n);
+    const promotions = [
+      gift({ minSpend: 1000n }),
+      platformGift({ gift: { productId: 'tea', quantity: 1, maxUnitPrice: 1000n } }),
+    ];
+    const gifts = (rice: bigint) =>
+      run({
+        lines: [line('rice', 'rice', rice), DATES, tea],
+        promotions,
+        orderCommission: 5000n,
+      }).gifts.map(({ promotionId }) => promotionId);
+    expect(gifts(4999n)).toEqual(['gift']);
+    expect(gifts(5000n)).toEqual(['gift', 'platform-gift']);
+  });
+
   it('gives a gift both to the code and to the first-order choice', () => {
     const code = promo({
       id: 'code',
@@ -309,7 +325,8 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
   });
 
   describe('what the buyer is told', () => {
-    const told = { sellerId: 's1', productId: 'dates', units: 1 };
+    const terms = { maxUnitPrice: 1000n, selectedGoods: false };
+    const told = { ...terms, sellerId: 's1', productId: 'dates', units: 1 };
 
     it('says a gift is given', () => {
       expect(offers({})).toEqual([{ ...told, state: 'given', remaining: null }]);
@@ -347,6 +364,58 @@ describe.each(MARKETS)('gift with purchase in market $code', (market) => {
       expect(offers({ promotions, lines })).toEqual([
         { ...told, state: 'spend-more', remaining: 3800n },
       ]);
+    });
+
+    it('names only as many units as are all free: an added unit that would be paid is not a gift', () => {
+      const promotions = [gift({}, { quantity: 2 })];
+      // 45.00 of rice: one of two added units would help to reach the minimum, and be paid.
+      expect(offers({ promotions, lines: [line('rice', 'rice', 4500n)] })).toEqual([
+        { ...told, units: 2, state: 'spend-more', remaining: 500n },
+      ]);
+      expect(offers({ promotions, lines: [RICE] })).toEqual([
+        { ...told, units: 2, state: 'earned', remaining: null },
+      ]);
+    });
+
+    it('does not call a gift free that would take the place of another discount', () => {
+      const nine = promo({ id: 'nine', reward: { kind: 'FIXED', amount: 900n } });
+      const lines = [RICE];
+      expect(run({ lines, promotions: [nine] }).totals.goodsDiscount).toBe(900n);
+      expect(offers({ lines, promotions: [nine, gift({ combinable: false })] })).toEqual([]);
+      expect(offers({ lines, promotions: [nine, gift()] })).toHaveLength(1);
+    });
+
+    it('does not call a gift free that a buy X get Y would take into its pool', () => {
+      const pool = promo({
+        id: 'pool',
+        type: 'BUY_X_GET_Y',
+        layer: 'ITEM',
+        reward: { kind: 'PERCENT', bps: 10000 },
+        buyXGetY: { buyQty: 2, getQty: 1, maxRepeats: null },
+        productIds: ['rice', 'dates'],
+      });
+      const lines = [line('rice', 'rice', 3000n, 3)];
+      expect(offers({ lines, promotions: [pool, gift()] })).toEqual([]);
+    });
+
+    it('finds the gift of a store however many gifts other stores have', () => {
+      const others = Array.from({ length: 25 }, (_, n) =>
+        platformGift({ id: `a${String(n).padStart(2, '0')}`, sellerIds: ['s9'] }),
+      );
+      expect(offers({ lines: [RICE], promotions: [...others, gift()] })).toHaveLength(1);
+      const many = Array.from({ length: 25 }, (_, n) =>
+        gift({ id: `b${String(n).padStart(2, '0')}`, sellerId: 's2', minSpend: 9000n }),
+      );
+      const lines = [RICE, line('oil', 'oil', 100n, 1, 's2')];
+      expect(offers({ lines, promotions: [...many, gift()] })).toMatchObject([
+        { sellerId: 's1', state: 'earned' },
+        { sellerId: 's2', state: 'spend-more' },
+      ]);
+    });
+
+    it('says when only some goods count', () => {
+      const promotions = [gift({ productIds: ['rice'] })];
+      expect(offers({ promotions, lines: [RICE] })).toMatchObject([{ selectedGoods: true }]);
     });
 
     it('says nothing of a store that is not in the cart', () => {

@@ -176,6 +176,8 @@ const summary = {
       state: giftState,
       units: 1,
       remaining: giftState === 'spend-more' ? aud('1500') : null,
+      maxPrice: aud('1000'),
+      selectedGoods: false,
     },
   ],
 };

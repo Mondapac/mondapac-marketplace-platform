@@ -8612,6 +8612,10 @@
       "amount": "Amount off ({currency})",
       "amount-bundle": "Amount off the set ({currency})",
       "gift": {
+        "off": {
+          "title": "Gifts with purchase are not switched on yet",
+          "body": "You can create one here once Mondapac turns them on."
+        },
         "title": "Gift",
         "body": "The buyer adds the gift to the cart and pays nothing for it once the rest of your products in the cart reach the minimum spend.",
         "product": "Gift product",
@@ -8687,7 +8691,8 @@
         "gift": "Choose the gift.",
         "gift-units": "Enter a whole number from 1 to 10.",
         "gift-share": "The gift can be at most {max} of the whole cart. Choose a cheaper gift or a higher minimum spend.",
-        "below-one-gift": "The budget must cover at least one order: the highest price times the free units."
+        "below-one-gift": "The budget must cover at least one order: the highest price times the free units.",
+        "not-sold": "You do not sell this product now. Choose one that is on sale in your store."
       },
       "problem": {
         "fields": "Check the marked fields. Nothing was saved.",
@@ -8707,6 +8712,7 @@
         "help-required": "Choose the products this discount is for.",
         "help-bundle": "Choose 2 or more different products. Buyers must have all of them in the cart.",
         "choose": "Choose products",
+        "choose-one": "Choose a product",
         "done": "Done",
         "count": "{count, number} of {max, number} chosen",
         "count-more": "{count, number} of {max, number} chosen. There are more matches: type more of the name.",

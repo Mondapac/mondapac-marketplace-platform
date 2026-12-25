@@ -51,6 +51,8 @@ const gift = (over: Partial<CartGift> = {}): CartGift => ({
   state: 'given',
   units: 1,
   remaining: null,
+  maxPrice: aud(1200),
+  selectedGoods: false,
   ...over,
 });
 const show = (node: React.ReactNode) =>
@@ -71,7 +73,7 @@ describe('the gift of a store in the cart', () => {
   it('is free, with what a return refunds', () => {
     const store = cartWith([gift()]);
     expect(store.getByText('Medjool dates 500 g is free with this order')).toBeTruthy();
-    expect(store.getByText(/If you return one, you get back what you paid for it/)).toBeTruthy();
+    expect(store.getByText(/If you return any of them, you get back what you paid/)).toBeTruthy();
     // Only under its own store.
     expect(screen.getAllByText(/is free with this order/)).toHaveLength(1);
   });
@@ -79,7 +81,8 @@ describe('the gift of a store in the cart', () => {
   it('is earned: a link opens its product page at this store', () => {
     const store = cartWith([gift({ state: 'earned', units: 2 })]);
     expect(store.getByText('You can have 2 × Medjool dates 500 g for free')).toBeTruthy();
-    const link = store.getByRole('link', { name: 'Add it to your cart' });
+    expect(store.getByText('Free up to a price of A$12.00 each.')).toBeTruthy();
+    const link = store.getByRole('link', { name: 'View and add the gift' });
     expect(link.getAttribute('href')).toBe(`/p/medjool-dates-500-g-${DATES}?s=${KEDRON}`);
   });
 
@@ -88,7 +91,14 @@ describe('the gift of a store in the cart', () => {
     expect(
       store.getByText('Add A$6.00 from this seller to get Medjool dates 500 g free'),
     ).toBeTruthy();
-    expect(store.queryByRole('link', { name: 'Add it to your cart' })).toBeNull();
+    expect(store.queryByRole('link', { name: 'View and add the gift' })).toBeNull();
+  });
+
+  it('says when only some products count', () => {
+    const store = cartWith([
+      gift({ state: 'spend-more', remaining: aud(600), selectedGoods: true }),
+    ]);
+    expect(store.getByText(/^Add A\$6\.00 of selected products from this seller/)).toBeTruthy();
   });
 
   it('shows at checkout too, and as its own line of the totals', () => {
@@ -118,6 +128,8 @@ describe('the gifts of the summary', () => {
       productId: DATES,
       productName: 'Medjool dates 500 g',
       units: 1,
+      maxPrice: money('1200'),
+      selectedGoods: true,
     };
     const body = {
       items: money('2000'),
@@ -153,7 +165,7 @@ describe('the gifts of the summary', () => {
       value: {
         discountLines: [{ kind: 'gift', sellerId: KEDRON, amount: aud(500) }],
         gifts: [
-          { state: 'given', remaining: null },
+          { state: 'given', remaining: null, maxPrice: aud(1200), selectedGoods: true },
           { state: 'spend-more', remaining: aud(600) },
         ],
       },

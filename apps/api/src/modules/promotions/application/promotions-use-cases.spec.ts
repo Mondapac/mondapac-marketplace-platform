@@ -2434,6 +2434,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         currency,
         timeZone: config.timezone,
         testModeOnly: !rules.gstRulingConfirmed,
+        gifts: false,
         stepUpAbove: BigInt(rules.platformBudgetStepUpMinor),
         sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
         codeWarningBps: 1000,

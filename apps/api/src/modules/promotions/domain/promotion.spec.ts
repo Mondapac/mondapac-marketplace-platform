@@ -19,6 +19,7 @@ const AU_RULES: PromotionRules = {
   newSellerDays: 30,
   platformBudgetStepUpMinor: 200000n,
   gstRulingConfirmed: false,
+  giftWithPurchase: true,
   customerGroupReturningDays: 60,
   referral: {
     maxRewardMinor: 2000n,
@@ -36,6 +37,7 @@ const ZZ_RULES: PromotionRules = {
   newSellerDays: 14,
   platformBudgetStepUpMinor: 300000n,
   gstRulingConfirmed: true,
+  giftWithPurchase: true,
   customerGroupReturningDays: 45,
   referral: {
     maxRewardMinor: 1500n,

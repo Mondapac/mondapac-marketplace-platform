@@ -75,6 +75,7 @@ import {
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
+  withGifts,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -97,7 +98,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const policy: PromotionsPolicy = new ConfigPromotionsPolicy(markets);
+  const policy: PromotionsPolicy = withGifts(new ConfigPromotionsPolicy(markets));
   const as = (
     population: 'admin' | 'seller' | 'customer',
     sellerId: Id<'Seller'> | null = null,
@@ -159,6 +160,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
   const giftOf = async (sellerId: Id<'Seller'>, gift: Id<'Product'>) => {
     const activity = deps.sellerActivity as FakeSellerActivity;
     activity.since.set(sellerId, T0.subtract({ hours: 24 * 400 }));
+    (deps.sellerCatalogue as FakeSellerCatalogue).sells = new Set([gift]);
     const made = await make(CreateOwnPromotion).execute(as('seller', sellerId), {
       type: 'GIFT_WITH_PURCHASE',
       name: 'Free dates',
@@ -282,7 +284,12 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
     const offer = { sellerId, productId: gift, units: 1 };
     const short = checkoutOf(sellerId, gift, { goods: 4400n, gift: null });
     expect(await gifts(short)).toMatchObject([
-      { ...offer, state: 'spend-more', remaining: money(600n, currency) },
+      {
+        ...offer,
+        state: 'spend-more',
+        remaining: money(600n, currency),
+        maxPrice: money(1000n, currency),
+      },
     ]);
     const enough = checkoutOf(sellerId, gift, { goods: 5000n, gift: null });
     expect(await gifts(enough)).toMatchObject([{ ...offer, state: 'earned', remaining: null }]);

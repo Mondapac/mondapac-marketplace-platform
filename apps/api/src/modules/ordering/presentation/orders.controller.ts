@@ -272,6 +272,8 @@ export class OrdersController {
         state: gift.state,
         units: gift.units,
         remaining: gift.remaining === null ? null : moneyBody(gift.remaining),
+        maxPrice: moneyBody(gift.maxPrice),
+        selectedGoods: gift.selectedGoods,
       })),
       code: answer === null ? null : codeAnswerBody(answer),
       discountCodes: result.value.discountCodes,

@@ -1068,8 +1068,11 @@ function giftsOf(value: unknown, currency: string): readonly CartGift[] {
     if (typeof productName !== 'string' || productName === '') return [];
     if (typeof units !== 'number' || !Number.isInteger(units) || units < 1) return [];
     if (entry.state === 'spend-more' && remaining?.currency !== currency) return [];
+    const maxPrice = moneyOf(entry.maxPrice);
+    if (maxPrice?.currency !== currency) return [];
     const state = entry.state as CartGift['state'];
-    return [{ sellerId, productId, productName, state, units, remaining }];
+    const selectedGoods = entry.selectedGoods === true;
+    return [{ sellerId, productId, productName, state, units, remaining, maxPrice, selectedGoods }];
   });
 }
 

@@ -308,6 +308,7 @@ export interface AppliedGift {
   readonly lines: readonly {
     readonly lineId: string;
     readonly units: number;
+    /** What they would count as spend: their price after the item discounts, before any gift. */
     readonly value: bigint;
   }[];
 }

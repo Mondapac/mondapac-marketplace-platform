@@ -30,6 +30,7 @@ const AU: FormOptions = {
   newSellerDays: 30,
   activeCount: 1,
   maxActive: 20,
+  gifts: true,
 };
 const ZZ: FormOptions = {
   ...AU,

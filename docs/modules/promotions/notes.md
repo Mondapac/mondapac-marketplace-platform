@@ -986,14 +986,16 @@ Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows 
 ## Gift with purchase (marketing plan PR 2.3, 2026-12-25)
 
 Migration `20261225164000_promotions_gift_with_purchase` (type `GIFT_WITH_PURCHASE`, column
-`gift_product_id`, CHECKs). Nothing is switched on: it follows the Market switch, and a platform gift
-gives no money off until the GST ruling. Code: `domain/calculation/gift.ts` and `gift-offers.ts`.
+`gift_product_id`, CHECKs). **Its own switch:** Market config `promotions.giftWithPurchase`, absent
+(off) in Australia. Off, nobody can make a gift, the panels do not offer it and a stored one gives
+nothing; seller gifts wait for it too. A platform gift also waits for the GST ruling. Code: `domain/calculation/gift.ts` and `gift-offers.ts`.
 
 - **The gift is a normal cart line that the buyer adds.** The promotion takes its price off. Stock,
   delivery, cancel and refund use the paths every line uses; the server never adds a line. The gift
   and the goods that earn it are of one store: the seller's own, or the one store the admin names.
 - **Terms.** One product, 1 to 10 units (`get_qty`), a minimum spend and the highest LIST price of one
-  unit (`reward_amount_minor`); a unit above it is not the gift. Also: goods that count, hours,
+  unit (`reward_amount_minor`); a unit above it is not the gift. The store must sell the product when
+  the gift is made or edited (`not-sold`). Also: goods that count, hours,
   combinable, budget and uses. Not: a code, co-funding, `capMinor`, `maxPerOrderMinor`.
 - **Spend** is the goods that count, after item discounts and without the gift units. A line in the
   pool of a buy X get Y, multi-buy or bundle that applied is never the gift.
@@ -1006,15 +1008,20 @@ gives no money off until the GST ruling. Code: `domain/calculation/gift.ts` and 
   their minimum on the goods as before the spread.
 - **Checkout.** The summary has `gifts[]` per store: `given`, `earned` (add it and it is free) or
   `spend-more` with `remaining`. `earned` is the same engine run once more with the gift at its
-  highest price, never a second rule. The commission loop keeps the last quote that the commission
+  highest price, never a second rule: every added unit must be free and every other discount must
+  stay. A gift that its store no longer sells is not named. The commission loop keeps the last quote that the commission
   covers, so an all-or-nothing flip cannot block Pay.
 - **Seller limits.** The headline share is `gift / (minimum + gift)`: above 70 % refused, above 50 %
   or from a new seller it waits for approval.
 - **Known limits.** What is left of the budget may be less than one gift while the page still says
   Active (`FE-20261225-gift-budget-below-one-gift`). A store that cannot supply the goods leaves the
   buyer having paid the gift's share (`FE-20261225-gift-kept-when-goods-unavailable`). A guest, and a
-  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`). GST of a
-  GST-free cart with a taxable gift, and the reverse, is a question for the tax adviser.
+  store page, do not see the gift before sign-in (`FE-20261225-gift-shown-before-sign-in`). 
+- **Before the switch goes on:** the tax adviser's answer on a GST-free cart with a taxable gift and
+  the reverse (`FE-20261225-gift-mixed-gst`), the owner's decision on a buyer who returns the goods
+  and keeps the gift (`FE-20261225-gift-kept-after-return`; today the refund is the net of the line),
+  and `FE-20261225-gift-kept-when-goods-unavailable`.
 - **Deploy and roll back.** Create no gift until every API and worker node runs this version, and
-  bring the API up before the panels and the site. Before going back, end each of them; `down.sql`
-  refuses while one exists.
+  bring the API up before the panels and the site. To go back, switch gifts off or pause them, roll
+  back the code only and keep the migration: `down.sql` refuses while any gift is stored, also an
+  ended one.

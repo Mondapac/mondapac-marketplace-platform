@@ -113,9 +113,11 @@ export interface SummaryDiscount {
 }
 
 /** A gift with purchase as the cart shows it; whether it is in stock is on its product page. */
-export interface SummaryGift extends Omit<GiftOffer, 'remaining'> {
+export interface SummaryGift extends Omit<GiftOffer, 'remaining' | 'maxUnitPrice'> {
   /** `spend-more` only: what is still to add to the goods that count. */
   readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
 }
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
@@ -150,8 +152,9 @@ export function summaryOf(
       sellerId: discount.sellerId as Id<'Seller'> | null,
       amount: amount(discount.amount),
     })),
-    gifts: prices.discounts.gifts.map((gift) => ({
+    gifts: prices.discounts.gifts.map(({ maxUnitPrice, ...gift }) => ({
       ...gift,
+      maxPrice: amount(maxUnitPrice),
       remaining: gift.remaining === null ? null : amount(gift.remaining),
     })),
     code,

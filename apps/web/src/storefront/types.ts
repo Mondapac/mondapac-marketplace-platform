@@ -1114,6 +1114,10 @@ export interface CartGift {
   readonly units: number;
   /** `spend-more` only: what is still to add from this store. */
   readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** Everything the cart drawer and the cart page need beside the lines themselves. */
