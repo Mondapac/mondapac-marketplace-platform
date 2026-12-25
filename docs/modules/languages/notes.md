@@ -237,8 +237,9 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   the English changes the page reads `english-changed`, and when a text of the page is edited
   (even approved again) it reads `translation-changed`; either needs a new sign-off. A
   sign-off is refused while the page has no English (`languages.legal-english-missing`) or a text
-  of it is not Reviewed (`languages.legal-translation-incomplete`). The English legal pages do not
-  exist yet, so no language can pass the gate until they are written (design D4).
+  of it is not Reviewed (`languages.legal-translation-incomplete`). Each
+  page has a system page in storefront that writes its keys when it is published (`cookies` since
+  translation plan PR 0.5b); no language passes the gate before the three are published (design D4).
 - The gate is asked at publish time only: a Live language stays Live when a later change (new
   English, an edited legal text, a fixed-list entry added) would fail the gate; the language page
   shows the open checks again and the next publish needs them done. Fixed lists count an entry as
@@ -350,6 +351,13 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   (`SELECT DISTINCT language FROM languages.market_language_history`); if one was, wait until every
   event of `languages.outbox` is delivered. Check also that no plan and no slider holds more than ten
   languages: the old code refuses them.
+
+## A guest's language (translation plan 3.2)
+
+A guest can choose a language only in the store header's picker, which an admin switches on in Settings >
+Storefront > Appearance and fills from the published languages. Turning a language off here needs no step
+there: the picker and the guest's cookie follow the published list. See
+`docs/modules/storefront/appearance.md`, "Store header".
 
 ## Ready for 37,000 texts (translation plan 0.3)
 

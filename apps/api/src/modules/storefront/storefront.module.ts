@@ -27,6 +27,8 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
+import { CONTENT_LANGUAGES } from '../../platform/languages/content-languages';
+import { MARKET_LOCALES } from '../../platform/languages/market-locales';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { OBJECT_STORE } from '../../platform/storage/object-store';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
@@ -389,6 +391,8 @@ const LOOK_PORTS: readonly [keyof AppearanceLookDependencies, InjectionToken][] 
   ['audit', AUDIT_WRITER],
   ['clock', CLOCK],
   ['appearanceLooks', APPEARANCE_LOOK_STORE],
+  ['contentLanguages', CONTENT_LANGUAGES],
+  ['locales', MARKET_LOCALES],
 ];
 
 /** The appearance look use cases share their own dependency object (Appearance tab). */

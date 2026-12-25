@@ -6255,7 +6255,7 @@
       "version": "integer"
     },
     "after": {
-      "changed": "listOf(enumOf(colours|shape|fonts), max 3)",
+      "changed": "listOf(enumOf(colours|shape|fonts|header), max 4)",
       "version": "integer"
     }
   },
@@ -6343,7 +6343,7 @@
       "includeSubcategories": "boolean",
       "menuId": "optional(id)",
       "pageId": "optional(id)",
-      "pageKey": "optional(enumOf(home|offers|sellers|brands|blog|become-seller|cookie-settings|browse|express|certified|best-sellers|new|gift-cards|recipes|delivery-area|search|cart|account|help|help-delivery|help-returns|help-contact|help-certificates|about|terms|privacy|seller-guidelines|seller-terms|review-policy|club|sell-plans|all-products|all-sellers|all-brands|all-landing-pages|all-help-pages))",
+      "pageKey": "optional(enumOf(home|offers|sellers|brands|blog|become-seller|cookie-settings|browse|express|certified|best-sellers|new|gift-cards|recipes|delivery-area|search|cart|account|help|help-delivery|help-returns|help-contact|help-certificates|about|terms|privacy|cookies|seller-guidelines|seller-terms|review-policy|club|sell-plans|all-products|all-sellers|all-brands|all-landing-pages|all-help-pages))",
       "pageKind": "enumOf(site-page|info-page|landing-page|category|seller|brand|group)",
       "shows": "enumOf(default|menu|none)",
       "version": "integer"
