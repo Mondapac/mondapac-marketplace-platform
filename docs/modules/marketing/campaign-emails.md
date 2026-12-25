@@ -57,13 +57,13 @@ customer it writes the row `(market, email, account)` first, in its own unit tha
 email is still `SENDING`, and then sends. The primary key lets one of two runs take a customer.
 A run that hangs longer than its lock while another goes on can leave one customer out; never twice.
 
-| What happened | Row | Later |
-|---|---|---|
-| Sent | `SENT` | |
-| Not connected, not configured, quiet hours, no sender | deleted | the next run tries again |
-| Refused by the mail service | `FAILED` | not tried again; five in a row pause it 30 minutes |
-| A timeout, an unknown error or a crash | `TAKEN`, shown as uncertain | never tried again; the send waits 5 minutes |
-| Two this week, no consent, no address | its own state | not tried again |
+| What happened                                         | Row                         | Later                                              |
+| ----------------------------------------------------- | --------------------------- | -------------------------------------------------- |
+| Sent                                                  | `SENT`                      |                                                    |
+| Not connected, not configured, quiet hours, no sender | deleted                     | the next run tries again                           |
+| Refused by the mail service                           | `FAILED`                    | not tried again; five in a row pause it 30 minutes |
+| A timeout, an unknown error or a crash                | `TAKEN`, shown as uncertain | never tried again; the send waits 5 minutes        |
+| Two this week, no consent, no address                 | its own state               | not tried again                                    |
 
 A `SENDING` email that makes no progress for 30 minutes writes `marketing.campaign-email.stalled` at
 error level: connect an alert to it, to `marketing.campaign-email.refused` and to
@@ -86,6 +86,14 @@ error level: connect an alert to it, to `marketing.campaign-email.refused` and t
 `campaign-emails/:id/count` (202, the job counts), `/sample` (10 an hour per admin, to their own
 confirmed address), `/schedule`, `/unschedule`, `/approve`, `/stop`. Keys: `marketing.campaign.view`
 and `marketing.campaign.manage`.
+
+## The admin panel
+
+The card **Emails** on the page of a campaign (`apps/admin/src/marketing/campaign-emails.tsx`): a row
+per email with what it still needs, who it goes to and its numbers. The form takes each line of the
+text as a paragraph and leaves out a language nothing is written in. While a job counts or sends, the
+card reads again every 20 seconds. The second person reads the whole email in the dialog that approves
+it. Shots: `apps/admin/test/campaigns-shots` (views `email-*`).
 
 ## The border with notifications
 

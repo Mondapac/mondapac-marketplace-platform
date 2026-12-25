@@ -9,6 +9,7 @@ import { campaignFormOf, fromOccasion } from '../../src/marketing/campaign-form.
 import type { CampaignContentItem } from '../../src/marketing/campaign-content.ts';
 import { CampaignPage } from '../../src/marketing/campaign-page.tsx';
 import { CampaignsView } from '../../src/marketing/campaigns-view.tsx';
+import type { CampaignEmail, CampaignEmails } from '../../src/marketing/email-types.ts';
 import type { CampaignLinks } from '../../src/marketing/link-types.ts';
 import type { CampaignReport } from '../../src/marketing/report-types.ts';
 import { REPORT, RESULTS, withoutFigures } from '../../src/marketing/report.fixture.ts';
@@ -305,6 +306,82 @@ const LINKS: CampaignLinks = {
   ],
 };
 
+const NOBODY = {
+  sent: 0,
+  heldOut: 0,
+  weeklyLimit: 0,
+  noConsent: 0,
+  noAddress: 0,
+  failed: 0,
+  uncertain: 0,
+};
+const email = (n: number, subject: string, patch: Partial<CampaignEmail>): CampaignEmail => ({
+  id: id(n),
+  kind: 'offers',
+  texts: {
+    en: {
+      subject,
+      heading: 'Everything for your iftar table',
+      paragraphs: [
+        'Dates, bread and lamb from certified sellers near you.',
+        'Order before noon and it arrives before sunset.',
+      ],
+      button: 'See the offers',
+    },
+    fa: {
+      subject: 'سفره‌ی افطار شما',
+      heading: 'همه چیز برای سفره‌ی افطار',
+      paragraphs: ['خرما، نان و گوشت از فروشنده‌های نزدیک شما.'],
+      button: 'دیدن پیشنهادها',
+    },
+  },
+  linkId: id(21),
+  groupId: null,
+  status: 'DRAFT',
+  version: 2,
+  audience: 2310,
+  sampleAt: null,
+  sendAt: null,
+  startedAt: null,
+  finishedAt: null,
+  halt: null,
+  recipients: NOBODY,
+  blockers: [],
+  approvable: false,
+  ...patch,
+});
+const EMAILS: CampaignEmails = {
+  mode: 'live',
+  languages: ['en', 'fa', 'ar'],
+  approvalAbove: 1000,
+  holdOutBps: 500,
+  linkCounting: true,
+  emails: [
+    email(41, 'Ramadan starts on Monday', {
+      status: 'SENT',
+      audience: 4120,
+      sendAt: '2027-02-05T00:00:00Z',
+      startedAt: '2027-02-05T00:00:10Z',
+      finishedAt: '2027-02-05T01:12:00Z',
+      recipients: { ...NOBODY, sent: 3871, heldOut: 206, weeklyLimit: 38, noConsent: 5 },
+    }),
+    email(42, 'Your iftar table this week', {
+      status: 'AWAITING_APPROVAL',
+      groupId: id(51),
+      sampleAt: '2027-02-23T01:00:00Z',
+      sendAt: '2027-02-26T00:00:00Z',
+      approvable: true,
+    }),
+    email(43, 'New sellers for Ramadan', {
+      kind: 'news',
+      audience: null,
+      halt: 'link-changed',
+      blockers: ['not-counted', 'no-sample'],
+    }),
+    email(44, 'Last days for dates', { audience: 640, sampleAt: '2027-02-23T01:00:00Z' }),
+  ],
+};
+
 const RESULTS_OF: CampaignReport =
   scenario === 'results-off'
     ? {
@@ -377,6 +454,12 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   },
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
   [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
+  [`marketing/admin/campaigns/${id(1)}/emails`]: EMAILS,
+  [`marketing/admin/campaigns/${id(3)}/emails`]: { ...EMAILS, mode: 'off', emails: [] },
+  [`marketing/admin/campaigns/${id(4)}/emails`]: { ...EMAILS, emails: EMAILS.emails.slice(0, 1) },
+  'customers/admin/groups': {
+    items: [{ groupId: id(51), name: 'Two orders or more', archived: false }],
+  },
   'storefront/admin/link-pages': {
     items: [
       {
