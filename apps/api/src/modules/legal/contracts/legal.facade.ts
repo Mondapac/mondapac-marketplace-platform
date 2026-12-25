@@ -19,6 +19,25 @@ export interface LegalFacade {
   ): Promise<Result<{ readonly granted: boolean }, AccessDenied>>;
 
   /**
+   * A page of the customer accounts that agree now to marketing email of this kind, by account id,
+   * at most 500 read. Rule `system`: a campaign email is sent by a job, which still asks
+   * {@link marketingEmailConsentOf} for each account at its send.
+   */
+  marketingEmailAudience(
+    context: CallContext,
+    page: {
+      readonly kind: EmailKind;
+      readonly after: Id<'Account'> | null;
+      readonly limit: number;
+    },
+  ): Promise<
+    Result<
+      { readonly accountIds: readonly Id<'Account'>[]; readonly nextAfter: Id<'Account'> | null },
+      AccessDenied
+    >
+  >;
+
+  /**
    * Withdraws the account's marketing email consent for a one-click unsubscribe link. Rule
    * `anonymous`; the caller must have verified the link's signature first. Can only withdraw;
    * `withdrawn` is false when there was nothing to withdraw (a second click).

@@ -1,5 +1,5 @@
 // Public contracts of the marketing module (ADR-0008): the permission catalogue, the step-up
-// action and the audit actions. Other modules may import only what this file exports, through
+// actions and the audit actions. Other modules may import only what this file exports, through
 // ../index.ts.
 export {
   MARKETING_CAMPAIGN_MANAGE,
@@ -11,9 +11,19 @@ export {
 } from './permissions';
 export {
   MARKETING_CAMPAIGN_BUDGET_STEP_UP,
+  MARKETING_CAMPAIGN_EMAIL_STEP_UP,
   MARKETING_SELLER_REFERRAL_TERMS_STEP_UP,
   MARKETING_STEP_UP_ACTIONS,
 } from './step-up';
+export {
+  CAMPAIGN_MAIL_REGISTRY,
+  CampaignMailRegistry,
+  type CampaignMail,
+  type CampaignMailOutcome,
+  type CampaignMailReadiness,
+  type CampaignMailSampleOutcome,
+  type CampaignMailSender,
+} from './campaign-mail';
 export { CampaignBudgetAlerted } from '../domain/events';
 export {
   MARKETING_ORDER_SOURCE_FACADE,

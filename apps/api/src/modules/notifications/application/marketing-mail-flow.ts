@@ -43,6 +43,8 @@ export interface MarketingMailInput {
   readonly kind: EmailKind;
   /** The buyer's Reviewed texts when already read (the footer is then written in them too). */
   readonly translated?: TranslatedTexts | undefined;
+  /** The language of a mail that is not in the Market's own (`lang` and direction of its HTML). */
+  readonly language?: string | undefined;
   readonly subject: string;
   readonly text: string;
   /** The pill of the mail's HTML part (`cart` when absent). */
@@ -82,6 +84,44 @@ const NOT_SENT: readonly string[] = [
   'mail.transport-refused',
 ];
 
+/** The contact address a marketing mail names; null when the Market has none. */
+export async function marketingContactEmail(
+  deps: Pick<MarketingDependencies, 'unitOfWork' | 'contacts' | 'policy'>,
+  context: CallContext,
+): Promise<string | null> {
+  const { market } = context;
+  const read = await deps.unitOfWork.run<string | null, never>(
+    market,
+    async () => {
+      const latest = await deps.contacts.latest(market);
+      return ok(latest === null ? deps.policy.defaultSupportEmail(market) : latest.email);
+    },
+    { readOnly: true },
+  );
+  return read.ok ? read.value : null;
+}
+
+/** The text of a marketing mail with its footer: who sends it, how to unsubscribe, whom to ask. */
+export function withMarketingFooter(
+  deps: Pick<MarketingDependencies, 'policy'>,
+  { market }: CallContext,
+  text: string,
+  footer: {
+    readonly unsubscribeUrl: string;
+    readonly contactEmail: string;
+    readonly translated: TranslatedTexts | undefined;
+  },
+): string {
+  const { unsubscribeUrl, contactEmail, translated } = footer;
+  const { text: lines } = renderTemplate(
+    'marketing-footer',
+    deps.policy.defaultLocale(market),
+    { senderName: deps.policy.mailSender(market).name, unsubscribeUrl, contactEmail },
+    translated,
+  );
+  return `${text.replace(/\s+$/, '')}\n${lines}\n`;
+}
+
 /**
  * Sends one marketing mail to one customer account, as the system actor (marketing sends are
  * jobs). Consent is asked from `legal` right before the send, so a withdrawal stops the next mail.
@@ -103,15 +143,8 @@ export async function sendMarketingMail(
   const urls = deps.policy.unsubscribeUrls(context.market, token);
   if (urls === null) return 'unsubscribe-unconfigured';
 
-  const contactEmail = await deps.unitOfWork.run<string | null, never>(
-    context.market,
-    async () => {
-      const latest = await deps.contacts.latest(context.market);
-      return ok(latest === null ? deps.policy.defaultSupportEmail(context.market) : latest.email);
-    },
-    { readOnly: true },
-  );
-  if (!contactEmail.ok || contactEmail.value === null) return 'contact-unconfigured';
+  const contactEmail = await marketingContactEmail(deps, context);
+  if (contactEmail === null) return 'contact-unconfigured';
 
   const to = await deps.identity.contactEmailOf(context, {
     kind: 'customer',
@@ -121,17 +154,14 @@ export async function sendMarketingMail(
   if (to.value === null) return 'no-address';
 
   const sender = deps.policy.mailSender(context.market);
-  const translated = input.translated ?? (await buyerTexts(deps, context, input.accountId));
-  const footer = renderTemplate(
-    'marketing-footer',
-    deps.policy.defaultLocale(context.market),
-    {
-      senderName: sender.name,
-      unsubscribeUrl: urls.page,
-      contactEmail: contactEmail.value,
-    },
+  // Given but undefined is a mail in English: its footer is English too.
+  const translated =
+    'translated' in input ? input.translated : await buyerTexts(deps, context, input.accountId);
+  const text = withMarketingFooter(deps, context, input.text, {
+    unsubscribeUrl: urls.page,
+    contactEmail,
     translated,
-  );
+  });
   // Again: the reads above take time, and the quiet hours may have begun meanwhile.
   if (isMarketingQuiet(deps, context)) return 'quiet-hours';
   // Last, so a mail skipped for another reason never uses up one of the customer's two a week.
@@ -142,11 +172,12 @@ export async function sendMarketingMail(
       to: to.value,
       from: sender,
       subject: input.subject,
-      text: `${input.text.replace(/\s+$/, '')}\n${footer.text}\n`,
+      text,
       family: 'marketing',
       marketId: context.market.marketId,
       listUnsubscribe: urls.oneClick,
       ...(input.topic === undefined ? {} : { marketingTopic: input.topic }),
+      ...(input.language === undefined ? {} : { language: input.language }),
     });
   } catch (error) {
     if (error instanceof MailSendError && NOT_SENT.includes(error.code)) {
