@@ -7383,7 +7383,7 @@
         "about": "Your discounts: which run now, which wait for approval, how often they were used and what is left of their budget.",
         "good": [
           "You pay for these discounts: they come out of what you receive.",
-          "Buyers see a discount in the cart only.",
+          "A sale on your products shows on product cards and product pages. A code, an offer for several items, a discount on the cart and a sale with a limit per customer or a maximum discount show in the cart.",
           "Mondapac paused a discount? Only Mondapac can resume it."
         ],
         "related": [
@@ -7449,7 +7449,7 @@
         "good": [
           "Choose one of your products under You receive to use its own price and tax rate.",
           "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again.",
-          "Buyers see the discount in the cart only."
+          "In most campaigns buyers see the discount in the cart. Product pages show it only when every buyer gets the same price."
         ],
         "related": [
           {
@@ -8636,8 +8636,7 @@
       "summary": {
         "title": "Summary",
         "empty": "Fill in the discount to see it in plain words.",
-        "pays": "You pay for this discount: it comes out of what you receive.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "pays": "You pay for this discount: it comes out of what you receive."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create discount",
@@ -8796,7 +8795,7 @@
       "note-limit": "These are the most each side pays. In most campaigns Mondapac pays no more than its commission on the order. The discount can then be smaller, and your part gets smaller with it.",
       "note-own-sale": "If a product also has your own sale, the buyer gets the bigger of the two, not both.",
       "note-budget": "The campaign can stop early when its total budget is used up.",
-      "cart-only": "Buyers see this discount in the cart only, not on product pages.",
+      "note-where": "In most campaigns buyers see the discount in the cart, because its size depends on the whole order. Product pages show it only when every buyer gets the same price.",
       "product-gone": "Product no longer in your store",
       "product-unknown": "Product name not loaded",
       "product-loading": "Loading…",

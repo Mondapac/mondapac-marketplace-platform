@@ -281,7 +281,13 @@ describe('popups page', () => {
     fireEvent.click(within(await menu()).getByRole('menuitem', { name: 'Duplicate…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Duplicate “Summer offer”?' });
     const copy = '0190a000-0000-7000-8000-0000000000b1';
-    call.mockResolvedValue({ ok: true, status: 201, body: { id: copy } } as never);
+    // Only the copy is answered so: a list read behind the dialog still gets a list.
+    const lists = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      method === 'POST'
+        ? Promise.resolve({ ok: true, status: 201, body: { id: copy } } as never)
+        : lists(method, path, ...rest),
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/popups/${copy}`));
     expect(call.mock.calls.filter(([method]) => method === 'POST').map(([, path]) => path)).toEqual(

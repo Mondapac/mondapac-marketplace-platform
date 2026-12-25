@@ -17,14 +17,14 @@ import {
   SIMILAR_CANDIDATE_CAP,
   SIMILAR_MIN_PRODUCTS,
 } from '../domain/showcase-query';
-import { matchVariants } from '../domain/variant-match';
+import { matchingUnits, matchVariants, type MatchingUnit } from '../domain/variant-match';
 import type { HitSellUnits } from './ports/offer-variant.reader';
 import { withCardFacts, type CardFacts } from './card-facts';
+import { allowedWasPrices, lowestSaleOf, salesOf, type CardSale, type WasAsk } from './sale-facts';
 import type { ShelfSpecial } from './ports/shelf-sources';
 import { withPrimaryImages } from './product-images';
 import type { ShowcaseDependencies } from './showcase-dependencies';
 import { itemOf } from './use-cases/list-bestsellers.use-case';
-import { WAS_PRICE_CONCURRENCY } from './use-cases/list-specials.use-case';
 import type { ProductSearchItem } from './use-cases/search-products.use-case';
 
 // The products of one product showcase (design v5, sections 5, 7 and 8). The source gives the
@@ -61,6 +61,8 @@ export interface ShowcaseProductItem extends ProductSearchItem, CardFacts {
   readonly cartVariantId: Id<'Variant'> | null;
   /** Only for a specials source or the "specials only" filter: the special the price is. */
   readonly special: ShowcaseSpecial | null;
+  /** What the card shows instead of `price` while a sale makes a unit the cheapest one, or null. */
+  readonly sale: CardSale | null;
   /** 1-based place in a ranked list; null elsewhere (and always on a fallback). */
   readonly rank: number | null;
   /** The product's stars (average to one decimal, count), only when the card shows them. */
@@ -81,7 +83,7 @@ export interface BuiltProductShowcase {
   readonly ranked: boolean;
   /** A hand-picked list: no de-duplication. */
   readonly chosen: boolean;
-  /** The earliest special end of the items (epoch ms), or null: a cache never outlives it. */
+  /** The earliest special or sale end of the items (epoch ms), or null: a cache never outlives it. */
   readonly expiresAt: number | null;
 }
 
@@ -592,7 +594,14 @@ interface Priced {
   readonly price: Money | null;
   readonly priceFrom: boolean;
   readonly cartVariantId: Id<'Variant'> | null;
+  /** The units `price` is taken from: a sale is looked for on these. */
+  readonly units: readonly MatchingUnit[];
+  /** The sale that makes one of them the cheapest now, and the earlier price it may ask to show. */
+  readonly sale: ReturnType<typeof lowestSaleOf>;
 }
+
+/** What the card costs a buyer now. */
+const costOf = (entry: Priced): Money | null => entry.sale?.sale.from ?? entry.price;
 
 const compareAmounts = (a: Money | null, b: Money | null): number => {
   if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1;
@@ -696,6 +705,8 @@ async function listOf(
           price: special.price,
           priceFrom: false,
           cartVariantId: special.variantId,
+          units: [{ variantId: special.variantId, price: special.price }],
+          sale: null,
         },
       ];
     }
@@ -711,14 +722,32 @@ async function listOf(
         price: match.price?.from ?? null,
         priceFrom: match.price?.varies === true,
         cartVariantId: match.cartVariantId,
+        units: own === undefined ? [] : matchingUnits({ ...own, groups: [], price: null }),
+        sale: null,
       },
     ];
   });
 
+  // What each card costs now, before the price filter and the order: both follow the shown price.
+  const saleUnits = priced.map(({ candidate: { hit }, units: own }) =>
+    own.map((unit) => ({
+      ...unit,
+      offerId: hit.offerId,
+      sellerId: hit.sellerId,
+      productId: hit.productId,
+    })),
+  );
+  const sales = await salesOf(deps.sales, context, saleUnits.flat());
+  priced = priced.map((entry, index) => ({
+    ...entry,
+    sale: lowestSaleOf(saleUnits[index]!, sales),
+  }));
+
   // Unit-level filters (pins are the admin's own choice and stay).
   if (filters !== null) {
-    priced = priced.filter(({ candidate, price }) => {
-      if (candidate.pinned) return true;
+    priced = priced.filter((entry) => {
+      if (entry.candidate.pinned) return true;
+      const price = costOf(entry);
       if (filters.inStockOnly && price === null) return false;
       if (filters.priceMin !== null && (price === null || price.amount < BigInt(filters.priceMin)))
         return false;
@@ -736,7 +765,7 @@ async function listOf(
     if (open === UNAVAILABLE) return UNAVAILABLE;
     if (open !== null) rest = similarOrder(open, rest, units);
   } else if (config.order === 'cheapest') {
-    rest = [...rest].sort((a, b) => compareAmounts(a.price, b.price));
+    rest = [...rest].sort((a, b) => compareAmounts(costOf(a), costOf(b)));
   } else if (config.order === 'ending-soonest') {
     const end = (entry: Priced) =>
       entry.candidate.special?.endsAt.epochMilliseconds ?? Number.MAX_SAFE_INTEGER;
@@ -773,18 +802,19 @@ async function listOf(
   return capped;
 }
 
-/** The was price a special may show, by the Market's rule; null when it may not (fail closed). */
-async function wasPriceOf(scope: Scope, special: ShelfSpecial): Promise<Money | null> {
+/** The earlier price a card would show: the regular one of a special, else the one before a sale. */
+function wasAskOf({ candidate: { hit, special }, sale }: Priced): WasAsk | null {
+  if (special === null) return sale?.was ?? null;
   const { price, regularPrice } = special;
-  if (regularPrice.currency !== price.currency || regularPrice.amount <= price.amount) return null;
-  try {
-    const unit = { offerId: special.offerId, variantId: special.variantId };
-    return (await scope.deps.wasPrice.eligible(scope.context, unit, regularPrice))
-      ? regularPrice
-      : null;
-  } catch {
-    return null;
-  }
+  return regularPrice.currency !== price.currency || regularPrice.amount <= price.amount
+    ? null
+    : {
+        offerId: special.offerId,
+        variantId: special.variantId,
+        sellerId: hit.sellerId,
+        productId: hit.productId,
+        price: regularPrice,
+      };
 }
 
 /** The card facts of the entries: photo, seller name, seals, few left, was price and stars. */
@@ -804,19 +834,11 @@ async function cardsOf(
     withCardFacts(scope.deps.cards, scope.context, base, (item) => item.entry.cartVariantId),
   ]);
   const showWas = card === null || card.wasPrice || card.discountBadge;
-  const wasPrices: (Money | null)[] = [];
-  for (let start = 0; start < entries.length; start += WAS_PRICE_CONCURRENCY) {
-    const batch = entries.slice(start, start + WAS_PRICE_CONCURRENCY);
-    wasPrices.push(
-      ...(await Promise.all(
-        batch.map((entry) =>
-          showWas && entry.candidate.special !== null
-            ? wasPriceOf(scope, entry.candidate.special)
-            : Promise.resolve(null),
-        ),
-      )),
-    );
-  }
+  const wasPrices = await allowedWasPrices(
+    scope.deps.wasPrice,
+    scope.context,
+    entries.map((entry) => (showWas ? wasAskOf(entry) : null)),
+  );
   let ratings: ReadonlyMap<Id<'Product'>, { count: number; sum: number }> = new Map();
   if (card?.rating === true && entries.length > 0) {
     const read_ = await read(scope, () =>
@@ -849,6 +871,7 @@ async function cardsOf(
               regularPrice: wasPrices[index] ?? null,
               endsAt: special.endsAt,
             },
+      sale: entry.sale === null ? null : { ...entry.sale.sale, was: wasPrices[index] ?? null },
       rank: ranked ? index + 1 : null,
       rating:
         stars === undefined || stars.count === 0
@@ -933,8 +956,8 @@ export async function buildProductShowcase(
   if (picked === UNAVAILABLE) return null;
   const cards = await cardsOf(scope, config, picked.entries, picked.ranked);
   if (cards === UNAVAILABLE) return null;
-  const ends = cards.flatMap((card) =>
-    card.special === null ? [] : [card.special.endsAt.epochMilliseconds],
+  const ends = cards.flatMap(({ special, sale }) =>
+    [special?.endsAt, sale?.endsAt].flatMap((end) => (end == null ? [] : [end.epochMilliseconds])),
   );
   return {
     from: picked.from,
