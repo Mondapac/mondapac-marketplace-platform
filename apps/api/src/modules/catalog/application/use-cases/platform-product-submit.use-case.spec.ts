@@ -139,6 +139,8 @@ describe.each(FIXTURES)('platform-product.submit in market $code', ({ code, loca
     const products: ProductRepository = {
       findManyByIds: () => Promise.resolve([]),
       lockAtVersion: () => Promise.resolve(true),
+      lockSellerProducts: () => Promise.resolve(),
+      countOfSeller: () => Promise.resolve(0),
       nextProductCode: () => Promise.resolve('P00000001'),
       add: () => Promise.resolve(),
       findById: (_m, id) => {
@@ -190,6 +192,7 @@ describe.each(FIXTURES)('platform-product.submit in market $code', ({ code, loca
         axisAdded: true,
       }),
       maxVariantsPerProduct: () => 100,
+      maxProductsBeforeApproval: () => 0,
       maxVariantAttributes: () => 2,
       units: () => [],
       maxCategoryDepth: () => 4,

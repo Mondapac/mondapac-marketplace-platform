@@ -419,6 +419,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/seller/offers/:id',
     // Take an active badge off an offer (Offer page, badges).
     'catalog/seller/offers/:id/tags/:type',
+    // Delete a draft product that was never sent for review (sign-up PR 3.1b).
+    'catalog/seller/products/:id',
     'catalog/seller/products/:id/images/:id',
     'catalog/seller/saved-filters/:id',
     // A saved view of the order list (ordering).

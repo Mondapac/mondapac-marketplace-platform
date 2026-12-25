@@ -1656,6 +1656,13 @@ const catalogSchema = z
      */
     maxPendingCategoryProposals: z.number().int().min(1).max(50).optional(),
     /**
+     * The most products a seller may prepare as drafts before its application is approved (ADR-0071
+     * decision 2, point 5; AU 20). Exact: creates of one seller run one after the other under a lock
+     * of their own. Approval ends the limit. Optional: a Market without it lets a seller that is not
+     * approved prepare none (fail closed).
+     */
+    maxProductsBeforeApproval: z.number().int().min(0).max(200).optional(),
+    /**
      * The most variant (option) attributes one product may vary on (attributes plan A2; AU 2). A
      * configurable product whose feature set marks more option attributes is refused by the
      * product type's variant check. Required: a Market never defaults it.

@@ -68,6 +68,7 @@ export function TagField({
   known,
   defaultLocale,
   productId,
+  suggest = true,
   issues,
   max,
   onMax,
@@ -78,6 +79,8 @@ export function TagField({
   readonly defaultLocale: string;
   /** The product being edited: the "Suggest one" link names it. */
   readonly productId: string;
+  /** False for a seller waiting for approval: it can't suggest a tag yet. */
+  readonly suggest?: boolean;
   /** The freeze refusals about tags, told as one sentence each next to the control. */
   readonly issues: readonly TopicIssue[];
   readonly max: number;
@@ -202,16 +205,20 @@ export function TagField({
           onChange(next.map((option) => option.value));
         }}
       />
-      <p className="text-sm">
-        <a
-          className="text-link underline"
-          href={suggestHref}
-          aria-label={t('catalog.edit.tags.suggest-aria')}
-        >
-          {t('catalog.edit.tags.suggest')}
-        </a>
-      </p>
-      <p className="text-sm text-fg-muted">{t('catalog.edit.tags.suggest-help')}</p>
+      {suggest ? (
+        <>
+          <p className="text-sm">
+            <a
+              className="text-link underline"
+              href={suggestHref}
+              aria-label={t('catalog.edit.tags.suggest-aria')}
+            >
+              {t('catalog.edit.tags.suggest')}
+            </a>
+          </p>
+          <p className="text-sm text-fg-muted">{t('catalog.edit.tags.suggest-help')}</p>
+        </>
+      ) : null}
     </div>
   );
 }

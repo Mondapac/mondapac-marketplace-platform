@@ -46,6 +46,7 @@ import { OwnProductCreate } from './own-product-create.use-case';
 import { OwnProductSubmit, type OwnProductSubmitInput } from './own-product-submit.use-case';
 import type { AllowedProductTypes } from '../ports/allowed-product-types.reader';
 import { ALL_CATEGORIES_IN_SCOPE } from '../../../../../test/support/seller-scope-allow-all';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { fixedFamilyResolver } from '../../../../../test/support/family-resolver';
 
 // `own-product.create` and `own-product.submit` in memory (catalog design 4.2 row 1, 6; slice 6), on both Market
@@ -154,6 +155,11 @@ describe.each(FIXTURES)(
         approvalRequired?: boolean;
         noSchema?: boolean;
         eligible?: boolean;
+        /** The drafting contract's answer (ADR-0071); `closed` unless a test opens it. */
+        drafting?: 'approved' | 'drafting' | 'closed';
+        /** How many products the seller holds that are not deleted. */
+        held?: number;
+        maxBeforeApproval?: number;
         allowed?: AllowedProductTypes | null;
         creationOn?: boolean | 'fault';
         reserve?: { code: 'request.throttled'; retryAfterSeconds: number } | null;
@@ -234,6 +240,8 @@ describe.each(FIXTURES)(
       const products: ProductRepository = {
         findManyByIds: () => Promise.resolve([]),
         lockAtVersion: () => Promise.resolve(true),
+        lockSellerProducts: () => Promise.resolve(),
+        countOfSeller: () => Promise.resolve(0),
         nextProductCode: () => Promise.resolve('P00000001'),
         add: () => Promise.resolve(),
         findById: (_m, id) => {
@@ -286,6 +294,7 @@ describe.each(FIXTURES)(
           axisAdded: true,
         }),
         maxVariantsPerProduct: () => 100,
+        maxProductsBeforeApproval: () => options.maxBeforeApproval ?? 0,
         maxVariantAttributes: () => 2,
         units: () => [],
         maxCategoryDepth: () => 4,
@@ -432,9 +441,15 @@ describe.each(FIXTURES)(
         },
       );
       const added: Product[] = [];
+      const locks: string[] = [];
       const createProducts: ProductRepository = {
         ...products,
         lockAtVersion: () => Promise.resolve(true),
+        lockSellerProducts: (_m, sellerId) => {
+          locks.push(sellerId);
+          return Promise.resolve();
+        },
+        countOfSeller: () => Promise.resolve(options.held ?? 0),
         nextProductCode: () => Promise.resolve('P00000007'),
         add: (_m, product) => {
           added.push(product);
@@ -462,6 +477,7 @@ describe.each(FIXTURES)(
         check,
         attributes,
         eligibility,
+        drafting: draftingAnswers(options.drafting ?? 'closed'),
         allowedTypes,
         save: { reserveSaves: () => Promise.resolve(options.reserve ?? null) },
         policy,
@@ -494,6 +510,7 @@ describe.each(FIXTURES)(
         useCase,
         create,
         added,
+        locks,
         addedOffers,
         stored,
         copies,
@@ -1093,6 +1110,32 @@ describe.each(FIXTURES)(
           error: { code: 'request.throttled', retryAfterSeconds: 9 },
         });
         expect(throttled.r.added).toHaveLength(0);
+      });
+
+      it('lets a seller that drafts before approval create up to the cap (ADR-0071)', async () => {
+        const call = async (options: Parameters<typeof rig>[1]) => {
+          const r = rig(undefined, { eligible: false, ...options });
+          const result = await r.create.execute(contextOf('seller'), FORM);
+          return { code: result.ok ? 'created' : result.error, locks: r.locks, added: r.added };
+        };
+        const last = await call({ drafting: 'drafting', maxBeforeApproval: 2, held: 1 });
+        expect(last).toMatchObject({ code: 'created', locks: [SELLER] });
+        const full = await call({ drafting: 'drafting', maxBeforeApproval: 2, held: 2 });
+        expect(full.code).toEqual({ code: 'product.before-approval-limit', max: 2 });
+        expect(full.added).toHaveLength(0);
+        // A Market that sets no number allows none.
+        expect((await call({ drafting: 'drafting' })).code).toEqual({
+          code: 'product.before-approval-limit',
+          max: 0,
+        });
+        for (const drafting of ['closed', 'approved'] as const) {
+          const closed = await call({ drafting, maxBeforeApproval: 2 });
+          expect(closed.code).toEqual({ code: 'seller.not-eligible' });
+          expect(closed.added).toHaveLength(0);
+        }
+        // A seller who may sell is never counted.
+        const approved = await call({ eligible: true, held: 500, maxBeforeApproval: 2 });
+        expect(approved).toMatchObject({ code: 'created', locks: [] });
       });
 
       it('refuses an admin and a customer, and a body that is not an object with a type', async () => {

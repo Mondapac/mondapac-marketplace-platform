@@ -750,6 +750,7 @@
     "holdCoolDownHours": 24
   },
   "catalog": {
+    "maxProductsBeforeApproval": 20,
     "taxCategories": [
       {
         "code": "taxable",

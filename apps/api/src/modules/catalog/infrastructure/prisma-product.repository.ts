@@ -88,6 +88,21 @@ export class PrismaProductRepository implements ProductRepository {
     return formatProductCode(Number(counter.nextValue - 1n));
   }
 
+  async lockSellerProducts(market: MarketContext, sellerId: Id<'Seller'>): Promise<void> {
+    await this.prisma.namedQuery(market, 'catalog.lock-seller-products', { sellerId });
+  }
+
+  async countOfSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {
+    return this.prisma.tx(market).catalogProduct.count({
+      where: {
+        marketId: market.marketId,
+        scope: 'SELLER',
+        ownerSellerId: sellerId,
+        status: { notIn: ['discarded', 'withdrawn'] },
+      },
+    });
+  }
+
   async add(market: MarketContext, product: Product): Promise<void> {
     const state = product.state;
     if (state.marketId !== market.marketId)

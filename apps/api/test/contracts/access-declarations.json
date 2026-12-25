@@ -143,6 +143,13 @@
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "catalog.own-product-create", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  { "name": "catalog.own-product-delete", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  {
+    "name": "catalog.own-product-image-delete",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
   {
     "name": "catalog.own-product-image-list",
     "rule": "permissions",
@@ -154,6 +161,11 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "catalog.own-product-image-upload",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "catalog.own-product-options",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
@@ -161,6 +173,11 @@
   { "name": "catalog.own-product-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {
     "name": "catalog.own-product-revision-history",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "catalog.own-product-save-draft",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
@@ -1594,6 +1611,11 @@
     "name": "sellers.refresh-own-seller-health",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "sellers.requested-business-activities-own",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
   },
   { "name": "sellers.run-seller-health", "rule": "system" },
   { "name": "sellers.run-seller-health-requests", "rule": "system" },

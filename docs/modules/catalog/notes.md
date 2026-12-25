@@ -1423,3 +1423,35 @@ FE-20261222-related-products-picked-follow-match.
 - `GET search/product-detail/:productId` answers the same list as `variantTypes`, cut to the options of the Variants on sale, and each unit has `axes: {typeCode, optionCode}[]`. When the options do not name every sold Variant exactly once, the list is empty and the page keeps the picker of labels.
 - The page rule is in docs/modules/storefront/storefront.md, "Variant choice of the product page". The one help sentence for sellers (`sellerHelp`) stays in the panel.
 - Future items: FE-20261224-variant-type-display-language, FE-20261224-variant-structured-data-axes.
+
+## Product drafts before approval (ADR-0071 decision 2; seller sign-up PR 3.1b, 2026-12-25)
+
+- **Who.** A seller whose application waits for a decision, when `SellersFacade.draftingEligibility`
+  answers `drafting`. Catalog asks through its own port, `SellerDraftingReader`; it never reads the
+  seller's state. `sellingEligibility` does not change, and an eligible seller is never asked.
+- **What it opens.** `own-product-create`, `own-product-save-draft`, `own-product-image-upload`,
+  `own-product-image-delete` and `own-product-delete`. Their gate rule is now
+  `whenSellerNotApproved: 'allow'` and the use case itself refuses with `seller.not-eligible` (403), so a
+  waiting seller with the switch off reads that code instead of the gate's `access.seller-not-approved`.
+  The category picker offers the categories of the activities the seller **asked for**; a submit still
+  checks the approved ones. Submit, Offer edits, own brand, Add sizes, proposals, the AI writer and label
+  reader, background removal, studio choice and import stay `deny`.
+- **The cap.** `catalog.maxProductsBeforeApproval` (Market configuration; missing means none). The create
+  counts the seller's products that are not discarded or withdrawn, in its own unit, under the lock
+  `catalog.lock-seller-products` (advisory class 1714, per Market and seller). At the cap the answer is
+  `product.before-approval-limit` (409, `max`). An eligible seller takes no lock and has no cap.
+- **Delete.** `DELETE catalog/seller/products/:productId` (design 4.1, `own-product.delete`) is new for every
+  seller. Only a product never submitted: it becomes `discarded`, its Offer `deleted`, its photos go with
+  their files after the unit. Anything else is `product.not-a-draft` (409).
+- **Photos.** A drafting seller's photo keeps its private master but gets no studio job. After the
+  approval an admin's Re-process all makes the studio versions; automatic:
+  FE-20261225-draft-photos-studio-after-approval.
+- **The panel's signal.** `GET catalog/seller/products/options` answers `beforeApproval: {products,
+  maxProducts}` while the seller may draft, else null. `/products`, `/products/new` and `/products/:id` open for
+  a waiting seller only then. Nothing links to them yet: that is the waiting page (PR 3.2).
+- **Nothing is public.** A draft has no revision, so the site, search, feeds and the review queue, which
+  read published or pending revisions, never see it. One admin number does: the impact of retiring an
+  attribute counts every working copy, also these, because the change would touch them.
+- **After a rejection** the drafts stay readable and cannot be changed or deleted; PR 0.6b purges them.
+- **Tests.** `test/db/catalog-own-product-drafts.db-spec.ts` (cap under concurrency, delete) and "product
+  drafts" in `test/db/sellers-store-profile-http.db-spec.ts` (every state of the seller over HTTP).

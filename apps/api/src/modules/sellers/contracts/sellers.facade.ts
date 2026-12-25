@@ -218,6 +218,17 @@ export interface SellersFacade {
   draftingEligibility(context: CallContext): Promise<DraftingEligibility>;
 
   /**
+   * The business activities the acting seller asked for at sign-up, the main one first; empty before
+   * it chose (ADR-0071 decision 2, point 6). For the category picker while the seller drafts before
+   * approval, and for nothing else: what a seller may submit and sell is `sellerBusinessActivities`.
+   * The seller is the request actor's own; any other actor is `access.denied`. A read error is
+   * `sellers.unavailable`. Not exposed over HTTP.
+   */
+  requestedBusinessActivities(
+    context: CallContext,
+  ): Promise<Result<readonly Id<'BusinessActivity'>[], AccessDenied | SellersUnavailable>>;
+
+  /**
    * `allowedProductTypesOf` (sellers design 7.1; SEL-12): `all`, or the set of type codes the
    * seller may sell. Until slice 14 the answer is `all` for every seller whose setting is on (all
    * of them; ADR-0031 decision 4a) and the empty set otherwise. An unknown seller, another

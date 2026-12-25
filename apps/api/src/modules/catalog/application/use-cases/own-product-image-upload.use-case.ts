@@ -11,6 +11,7 @@ import { ownedProduct, type ProductImageView } from '../images/own-product-acces
 import type { ImageProcessor, ImageRefusalCode } from '../ports/image-processor';
 import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
+import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
 import type {
   SaveWorkingCopy,
@@ -45,6 +46,8 @@ export interface OwnProductImageUploadDependencies {
   readonly imageProcessor: ImageProcessor;
   readonly objectStore: ObjectStore;
   readonly eligibility: SellerEligibilityReader;
+  /** Stands in for the may-sell check while the seller drafts before approval (ADR-0071). */
+  readonly drafting: SellerDraftingReader;
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -57,7 +60,9 @@ export interface OwnProductImageUploadDependencies {
  * `own-product.upload-image`: a seller adds a photo to a product of their own (catalog design 10,
  * simplified path). The photo is decoded and written again as three sizes, each as a
  * metadata-free JPEG, WebP and AVIF; the raw upload is never stored. The upload spends one save of the account's
- * limits. Rule: key `catalog.own-product.edit`, the seller population and a seller who may sell.
+ * limits. Rule: key `catalog.own-product.edit`, the seller population and a seller who may sell, or
+ * one that drafts before approval (ADR-0071 decision 2): its photo is stored with its private master
+ * but queues no studio job, so no automatic background removal runs for a seller that is not approved.
  * A product of another seller, a PLATFORM product and an unknown id answer one `product.not-found`.
  * The photo joins a revision only when the seller lists its id in the draft and submits.
  */
@@ -69,7 +74,7 @@ export class OwnProductImageUpload extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'catalog.own-product-image-upload',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_EDIT.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   constructor(
@@ -93,7 +98,8 @@ export class OwnProductImageUpload extends UseCase<
     }
     const sellerId = actor.sellerId;
     const { deps } = this;
-    if (!(await deps.eligibility.isEligible(context, sellerId))) {
+    const eligible = await deps.eligibility.isEligible(context, sellerId);
+    if (!eligible && (await deps.drafting.draftingEligibility(context)) !== 'drafting') {
       return err({ code: 'seller.not-eligible' });
     }
     const fail = (path: string, code: string): Result<never, OwnProductImageUploadFailure> =>
@@ -128,6 +134,7 @@ export class OwnProductImageUpload extends UseCase<
       productId: product.value,
       uploaderAccountId: actor.accountId,
       bytes: Buffer.from(data, 'base64'),
+      queueStudio: eligible,
     });
   }
 }

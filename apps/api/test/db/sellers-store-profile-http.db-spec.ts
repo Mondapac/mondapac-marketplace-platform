@@ -565,6 +565,180 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       });
     });
 
+    // PR 3.1b: the catalog's side of the same contract. Its own application, for the sign-up allowance.
+    describe('product drafts', () => {
+      const CAP = { AU: 20, ZZ: 2 }[code];
+      const post = (route: string, headers: Record<string, string>, body: object) =>
+        http().post(route).set(headers).send(body);
+      const del = (route: string, headers: Record<string, string>) =>
+        http().delete(route).set(headers);
+      const PRODUCTS = '/catalog/seller/products';
+      const form = (sellerSku: string) => ({
+        typeCode: 'simple',
+        sellerSku,
+        conditionCode: 'new',
+        description: {},
+      });
+
+      beforeAll(async () => {
+        const [familyId, revisionId] = [v7(), v7()];
+        await owner.query(
+          `INSERT INTO catalog.attribute_families
+             (id, market_id, tenant_id, code, status, created_by_kind, version, created_at)
+           VALUES ($1, $2, 'default', 'default', 'active', 'seed', 1, now())`,
+          [familyId, code],
+        );
+        await owner.query(
+          `INSERT INTO catalog.attribute_family_revisions
+             (id, market_id, tenant_id, family_id, revision_no, groups, author_kind, created_at)
+           VALUES ($1, $2, 'default', $3, 1, '[]', 'seed', now())`,
+          [revisionId, code, familyId],
+        );
+        await owner.query(
+          'UPDATE catalog.attribute_families SET published_revision_id = $1 WHERE id = $2',
+          [revisionId, familyId],
+        );
+      });
+      afterEach(shutdown);
+
+      it('lets a waiting seller create, edit, list, photograph and delete its drafts, and no more', async () => {
+        await boot('on');
+        const seller = await waitingSeller();
+        const { headers } = seller;
+        const options = await get(`${PRODUCTS}/options`, headers);
+        expect(options).toMatchObject({
+          status: 200,
+          body: { beforeApproval: { products: 0, maxProducts: CAP } },
+        });
+        const locale = (options.body as { locales: { default: string } }).locales.default;
+
+        const created = await post(PRODUCTS, headers, form('SKU-1'));
+        expect(created.status).toBe(201);
+        const { productId, offerId, variantIds } = created.body as {
+          productId: string;
+          offerId: string;
+          variantIds: string[];
+        };
+        const own = `${PRODUCTS}/${productId}`;
+        const saved = await put(`${own}/draft`, headers, {
+          content: { texts: { [locale]: { name: 'Sourdough loaf' } } },
+          variantIds,
+        });
+        expect(saved).toMatchObject({ status: 200, body: { refusedFields: [] } });
+        const uploaded = await post(`${own}/images`, headers, await imageBody(600, 400));
+        expect(uploaded.status).toBe(201);
+        const { imageId } = uploaded.body as { imageId: string };
+        expect(await get(own, headers)).toMatchObject({ status: 200, body: { status: 'draft' } });
+        expect(await get(PRODUCTS, headers)).toMatchObject({
+          status: 200,
+          body: { items: [{ productId, draftName: 'Sourdough loaf' }] },
+        });
+
+        // What needs an approved seller stays closed.
+        for (const refused of [
+          await post(`${own}/submit`, headers, { replacePending: false }),
+          await put(`${own}/own-brand`, headers, { ownBrand: true }),
+          await post(`/catalog/seller/offers/${offerId}/submit`, headers, {}),
+          await del(`/catalog/seller/offers/${offerId}`, headers),
+        ]) {
+          expect(refused).toMatchObject({
+            status: 403,
+            body: { code: 'access.seller-not-approved' },
+          });
+        }
+        // Nobody else finds it: not another waiting seller, not the public, not the review queue.
+        const other = await waitingSeller();
+        for (const missing of [
+          await get(own, other.headers),
+          await del(own, other.headers),
+          await put(`${own}/draft`, other.headers, { content: {}, variantIds }),
+          await get(`${own}/images/${imageId}/thumb`, other.headers),
+        ]) {
+          expect(missing.status).toBe(404);
+        }
+        expect(JSON.stringify((await get(PRODUCTS, other.headers)).body)).not.toContain(productId);
+        for (const route of [
+          `/search/product-detail/${productId}`,
+          `/catalog/products/${productId}/images/${imageId}/thumb`,
+        ]) {
+          expect((await get(route, publicHeaders)).status).toBe(404);
+        }
+        const { rows } = await owner.query<{ status: string; pending: string | null }>(
+          'SELECT status, pending_revision_id AS pending FROM catalog.products WHERE id = $1',
+          [productId],
+        );
+        expect(rows).toEqual([{ status: 'draft', pending: null }]);
+
+        // The Market's cap, counted by the server; a deleted draft gives its place back.
+        for (let index = 2; index <= CAP; index += 1) {
+          expect((await post(PRODUCTS, headers, form(`SKU-${index}`))).status).toBe(201);
+        }
+        const beyond = await post(PRODUCTS, headers, form('SKU-MORE'));
+        expect(beyond).toMatchObject({
+          status: 409,
+          body: { code: 'product.before-approval-limit', details: { max: CAP } },
+        });
+        expect((await del(`${own}/images/${imageId}`, headers)).status).toBeLessThan(300);
+        expect((await del(own, headers)).status).toBe(200);
+        expect((await get(own, headers)).status).toBe(404);
+        expect((await post(PRODUCTS, headers, form('SKU-1'))).status).toBe(201);
+
+        // The approval ends the limit and keeps the drafts.
+        await approve(seller);
+        expect(await get(`${PRODUCTS}/options`, headers)).toMatchObject({
+          status: 200,
+          body: { beforeApproval: null },
+        });
+        expect((await post(PRODUCTS, headers, form('SKU-MORE'))).status).toBe(201);
+      });
+
+      it('is open after a withdrawal, and closed when never sent, rejected or suspended', async () => {
+        await boot('on');
+        const closed = async (headers: Record<string, string>, productId: string) => {
+          for (const refused of [
+            await post(PRODUCTS, headers, form(`SKU-${randomUUID().slice(0, 8)}`)),
+            await put(`${PRODUCTS}/${productId}/draft`, headers, { content: {}, variantIds: [] }),
+            await post(`${PRODUCTS}/${productId}/images`, headers, await imageBody(600, 400)),
+            await del(`${PRODUCTS}/${productId}/images/${v7()}`, headers),
+            await del(`${PRODUCTS}/${productId}`, headers),
+          ]) {
+            expect(refused).toMatchObject({ status: 403, body: { code: 'seller.not-eligible' } });
+          }
+        };
+        const unsent = await signUpSeller();
+        await setState(unsent.sellerId, 'pending');
+        await closed(unsent.headers, v7());
+
+        const { sellerId, headers, context } = await waitingSeller();
+        expect(await app.get(MyFileWithdraw).execute(context, {})).toMatchObject({ ok: true });
+        const created = await post(PRODUCTS, headers, form('SKU-1'));
+        expect(created.status).toBe(201);
+        const { productId } = created.body as { productId: string };
+
+        await setState(sellerId, 'rejected');
+        await closed(headers, productId);
+        expect(await get(`${PRODUCTS}/options`, headers)).toMatchObject({
+          body: { beforeApproval: null },
+        });
+        // The rejection keeps the draft for the seller, readable and unchanged.
+        expect(await get(`${PRODUCTS}/${productId}`, headers)).toMatchObject({ status: 200 });
+        await setState(sellerId, 'suspended');
+        expect((await post(PRODUCTS, headers, form('SKU-2'))).status).toBe(401);
+      });
+
+      it('is closed to a waiting seller with the switch off, as in every deployed environment', async () => {
+        await boot();
+        const { headers } = await waitingSeller();
+        expect(await post(PRODUCTS, headers, form('SKU-1'))).toMatchObject({
+          status: 403,
+          body: { code: 'seller.not-eligible' },
+        });
+        expect(await get(`${PRODUCTS}/options`, headers)).toMatchObject({
+          body: { beforeApproval: null },
+        });
+      });
+    });
+
     // Its own application: a Market's sign-up allowance of one address is small.
     describe('two-step sign-in', () => {
       beforeAll(() => boot());

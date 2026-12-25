@@ -126,6 +126,11 @@ import {
   type OfferSellUnitsReader,
 } from '../application/ports/offer-sell-units.reader';
 import {
+  SELLER_DRAFTING_READER,
+  type SellerDraftingReader,
+} from '../application/ports/seller-drafting.reader';
+import { SellersSellerDraftingReader } from './sellers-seller-drafting.reader';
+import {
   ALLOWED_PRODUCT_TYPES_READER,
   type AllowedProductTypesReader,
 } from '../application/ports/allowed-product-types.reader';
@@ -1266,6 +1271,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerEligibilityReader =>
       new SellersSellerEligibilityReader(sellers),
+  },
+  {
+    provide: SELLER_DRAFTING_READER,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerDraftingReader =>
+      new SellersSellerDraftingReader(sellers),
   },
   {
     provide: SELLER_ELIGIBILITY_STATUS_READER,
