@@ -22,10 +22,16 @@ import { stripe } from './stripe-test-kit.mjs';
 export const STRIPE_ENV = resolve(ROOT, '.local/stripe.env');
 const GUIDE = 'scripts/stripe-test/PAY-TEST.md';
 
+/** A key as `.env` holds it, without quotes; `.env.example`'s `..._replace_me` counts as none. */
+export function keyOf(value) {
+  const key = (value ?? '').trim().replace(/^(["'])(.*)\1$/, '$2');
+  return key.endsWith('replace_me') ? '' : key;
+}
+
 /** What the two keys in .env allow: `ready`, `off` (with what is missing) or `refused`. */
 export function judgeKeys(secretKey, publishableKey) {
-  const secret = (secretKey ?? '').trim();
-  const publishable = (publishableKey ?? '').trim();
+  const secret = keyOf(secretKey);
+  const publishable = keyOf(publishableKey);
   if (secret !== '' && !/^(sk|rk)_test_[A-Za-z0-9_]{8,200}$/.test(secret))
     return {
       kind: 'refused',
@@ -77,19 +83,28 @@ export function loadStripeEnv() {
   }
 }
 
+/** `--check` (a codespace, whose start script prepares the rest itself): says, writes nothing. */
+const checkOnly = process.argv.includes('--check');
+
 function off(...lines) {
-  rmSync(STRIPE_ENV, { force: true });
+  if (!checkOnly) rmSync(STRIPE_ENV, { force: true });
   console.log('Card payments: OFF. Everything else works.');
   for (const line of lines) console.log(`  ${line}`);
   console.log(`  Steps: ${GUIDE}`);
 }
 
+function sayOn() {
+  console.log('Card payments: ON, Stripe test mode. No real card is charged.');
+  console.log(`  Test cards: ${GUIDE}`);
+}
+
 async function main() {
   loadDotEnv();
-  const { STRIPE_SECRET_KEY: key, STRIPE_TEST_PUBLISHABLE_KEY: publishable } = process.env;
+  const key = keyOf(process.env.STRIPE_SECRET_KEY);
+  const publishable = keyOf(process.env.STRIPE_TEST_PUBLISHABLE_KEY);
   const keys = judgeKeys(key, publishable);
   if (keys.kind === 'refused') {
-    rmSync(STRIPE_ENV, { force: true });
+    if (!checkOnly) rmSync(STRIPE_ENV, { force: true });
     console.error(`${keys.why} Only test mode is allowed; see ${GUIDE}`);
     process.exitCode = 1;
     return;
@@ -99,10 +114,14 @@ async function main() {
     return;
   }
 
-  const answer = await stripe(key.trim(), 'GET', '/v1/balance').catch(() => null);
+  const answer = await stripe(key, 'GET', '/v1/balance').catch(() => null);
   const problem = judgeAnswer(answer);
   if (problem !== null) {
     off(problem);
+    return;
+  }
+  if (checkOnly) {
+    sayOn();
     return;
   }
 
@@ -112,7 +131,7 @@ async function main() {
     try {
       const printed = execFileSync(process.execPath, [script], {
         encoding: 'utf8',
-        env: { ...process.env, GITHUB_ENV: '', GITHUB_STEP_SUMMARY: '' },
+        env: { ...process.env, STRIPE_SECRET_KEY: key, GITHUB_ENV: '', GITHUB_STEP_SUMMARY: '' },
         stdio: ['ignore', 'pipe', 'inherit'],
       });
       configuration = /^STRIPE_PAYMENT_METHOD_CONFIGURATION=(pmc_\w+)$/m.exec(printed)?.[1] ?? '';
@@ -130,7 +149,7 @@ async function main() {
     (process.env[name] ?? '').trim() || before[name] || `whsec_${randomBytes(24).toString('hex')}`;
   const values = {
     STRIPE_PAYMENT_METHOD_CONFIGURATION: configuration,
-    STRIPE_TEST_PUBLISHABLE_KEY: publishable.trim(),
+    STRIPE_TEST_PUBLISHABLE_KEY: publishable,
     STRIPE_WEBHOOK_SECRET: secretOf('STRIPE_WEBHOOK_SECRET'),
     STRIPE_CONNECT_WEBHOOK_SECRET: secretOf('STRIPE_CONNECT_WEBHOOK_SECRET'),
   };
@@ -143,8 +162,7 @@ async function main() {
       .join(''),
     { mode: 0o600 },
   );
-  console.log('Card payments: ON, Stripe test mode. No real card is charged.');
-  console.log(`  Test cards: ${GUIDE}`);
+  sayOn();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

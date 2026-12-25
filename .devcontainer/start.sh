@@ -55,6 +55,8 @@ mkdir -p "$STATE"
 # so scripts/stripe-test/forward-events.mjs brings Stripe's test events of the orders people pay for to
 # the local webhook, signed with it; the loader posts those of its own orders the same way, as in CI.
 STRIPE_ON=0
+# Says in plain words whether a person can pay here and what is missing; it changes nothing.
+node scripts/stripe-test/local-setup.mjs --check || true
 case "${STRIPE_SECRET_KEY:-}" in
   sk_test_* | rk_test_*)
     if [ ! -f "$STATE/stripe.env" ]; then

@@ -20,7 +20,7 @@ function run(code: string): unknown {
 
 describe('the start check of card payments on a local stack', () => {
   it('needs both test-mode keys, names a missing one and refuses a live one without printing it', () => {
-    const [none, half, both, live, livePublishable] = run(`
+    const [none, half, both, live, livePublishable, quoted, sample] = run(`
       import { judgeKeys } from './scripts/stripe-test/local-setup.mjs';
       console.log(JSON.stringify([
         judgeKeys(undefined, ''),
@@ -28,6 +28,8 @@ describe('the start check of card payments on a local stack', () => {
         judgeKeys('rk_test_51abcdefgh', 'pk_test_51abcdefgh'),
         judgeKeys('sk_live_51abcdefgh', 'pk_test_51abcdefgh'),
         judgeKeys('sk_test_51abcdefgh', 'pk_live_51abcdefgh'),
+        judgeKeys('"sk_test_51abcdefgh"', "'pk_test_51abcdefgh'"),
+        judgeKeys('sk_test_replace_me', 'pk_test_replace_me'),
       ]));
     `) as { kind: string; missing?: string[]; why?: string }[];
     expect(none).toEqual({
@@ -36,6 +38,8 @@ describe('the start check of card payments on a local stack', () => {
     });
     expect(half).toEqual({ kind: 'off', missing: ['STRIPE_TEST_PUBLISHABLE_KEY'] });
     expect(both).toEqual({ kind: 'ready' });
+    expect(quoted).toEqual({ kind: 'ready' });
+    expect(sample).toEqual(none);
     for (const refused of [live, livePublishable]) {
       expect(refused?.kind).toBe('refused');
       expect(refused?.why).not.toContain('51abcdefgh');

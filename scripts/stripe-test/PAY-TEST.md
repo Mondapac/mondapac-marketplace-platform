@@ -16,6 +16,9 @@ do not go around that refusal, it puts the company's Stripe account at risk.
 | A computer in a place Stripe serves (`scripts\pilot-local.bat`) | The person at that computer |
 | A codespace (`.devcontainer/README.md`), shared with `share.sh on` | Anybody with the address whose own network Stripe serves |
 
+In a shared codespace the mail is not shared, because Mailpit holds every sign-in code: the
+codespace's owner opens it and gives a tester their own confirmation link. Never make its port public.
+
 Everybody else can follow the orders in the panels: those pages do not talk to Stripe from the browser.
 
 ## Set it up once

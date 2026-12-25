@@ -172,6 +172,7 @@ if "%OPS%"=="1" set "STOREFRONT_HOSTS=%STOREFRONT_ORIGIN%=%MARKET%"
 start "MondaPac buyer site" /d "%CD%" cmd /k "pnpm dev:web"
 
 if "%STRIPE_ON%"=="1" for /f "usebackq tokens=1,* delims==" %%A in (".local\stripe.env") do set "%%A=%%B"
+if "%STRIPE_ON%"=="1" set "STRIPE_CONNECT_WEBHOOK_SECRET="
 if "%OPS%"=="1" if not "%OPS_LOADER_ARGS%"=="skip" (
   echo Starting the operational test data in its own window; it waits for the API and the worker.
   start "MondaPac operational data" /d "%CD%" cmd /k "node scripts\ops-data\index.mjs %OPS_LOADER_ARGS%"

@@ -20,7 +20,7 @@ import { connect } from '../ops-data/db.mjs';
 import { assertLocalDevelopment, loadDotEnv } from '../ops-data/guard.mjs';
 import { API } from '../ops-data/lib.mjs';
 import { deliverEvent, webhookSecretOf } from '../ops-data/stripe.mjs';
-import { loadStripeEnv } from './local-setup.mjs';
+import { keyOf, loadStripeEnv } from './local-setup.mjs';
 import { stripe, stripeError, testKey } from './stripe-test-kit.mjs';
 
 /** The platform events the API keeps (payments' PLATFORM_EVENT_TYPES; a test compares them). */
@@ -53,15 +53,14 @@ const ACCOUNTS_EVERY_ROUNDS = 5;
 const LOOK_BACK_SECONDS = 24 * 3600;
 /** Every later round reads again this far back: Stripe can list an event a little late. */
 const OVERLAP_SECONDS = 300;
-/** Pages of 100 events per read; more than this in one read is said, never dropped silently. */
-const MAX_PAGES = 50;
+/** The wait after the API refused an event: each refused signature is a security event of its own. */
+const AFTER_REFUSAL_MS = 60_000;
 
 /** The events of `types` since a time, oldest first; of one connected account when it is given. */
 export async function listEvents(call, types, since, account = null) {
   const found = [];
   let after = '';
-  for (let page = 0; ; page += 1) {
-    if (page === MAX_PAGES) throw new Error(`more than ${MAX_PAGES * 100} events in one read`);
+  for (;;) {
     const query = new URLSearchParams({ limit: '100', 'created[gte]': String(since) });
     for (const type of types) query.append('types[]', type);
     if (after !== '') query.set('starting_after', after);
@@ -127,7 +126,8 @@ export async function forwardRound({ list, ours, deliver, seen, log = console.lo
       refused += 1;
       log(
         `${new Date().toISOString()} the API answered ${status || 'nothing'} to ${event.type} ` +
-          `${event.id}; it is sent again`,
+          `${event.id}; it is sent again` +
+          (status === 400 ? '. Start the API again: it may have another webhook secret' : ''),
       );
     }
   }
@@ -153,6 +153,7 @@ async function main() {
   assertLocalDevelopment({
     urls: { API_URL: API, MIGRATION_DATABASE_URL: process.env.MIGRATION_DATABASE_URL ?? '' },
   });
+  process.env.STRIPE_SECRET_KEY = keyOf(process.env.STRIPE_SECRET_KEY);
   const key = testKey();
   const market = process.env.MARKET ?? 'AU';
   const secret = webhookSecretOf(process.env.STRIPE_WEBHOOK_SECRET, market);
@@ -177,6 +178,7 @@ async function main() {
     const started = Math.floor(Date.now() / 1000);
     let db;
     let clean = false;
+    let refused = 0;
     try {
       db = await connect(process.env.MIGRATION_DATABASE_URL);
       const platform = await forwardRound({
@@ -185,7 +187,7 @@ async function main() {
         deliver: (event) => deliverEvent(event, secret, market),
         seen,
       });
-      let refused = platform.refused;
+      refused = platform.refused;
       if (refused === 0) since = started - OVERLAP_SECONDS;
       if (connectSecret !== null && round % ACCOUNTS_EVERY_ROUNDS === 0) {
         const accounts = await db.query(
@@ -195,13 +197,20 @@ async function main() {
         );
         let accountsRefused = 0;
         for (const { account_ref: account } of accounts.rows) {
-          const answer = await forwardRound({
-            list: () => listEvents(call, ACCOUNT_TYPES, accountsSince, account),
-            ours: async (event) => event.account === account,
-            deliver: (event) => deliverEvent(event, connectSecret, market),
-            seen,
-          });
-          accountsRefused += answer.refused;
+          // One account Stripe does not show (closed, or of another Stripe account) stops no other.
+          try {
+            const answer = await forwardRound({
+              list: () => listEvents(call, ACCOUNT_TYPES, accountsSince, account),
+              ours: async (event) => event.account === account,
+              deliver: (event) => deliverEvent(event, connectSecret, market),
+              seen,
+            });
+            accountsRefused += answer.refused;
+          } catch (error) {
+            console.error(
+              `${new Date().toISOString()} payout account ${account}: ${error.message}`,
+            );
+          }
         }
         if (accountsRefused === 0) accountsSince = started - OVERLAP_SECONDS;
         refused += accountsRefused;
@@ -216,7 +225,7 @@ async function main() {
       process.exitCode = clean ? 0 : 1;
       return;
     }
-    await new Promise((done) => setTimeout(done, EVERY_MS));
+    await new Promise((done) => setTimeout(done, refused > 0 ? AFTER_REFUSAL_MS : EVERY_MS));
   }
 }
 
