@@ -1052,6 +1052,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "ordering.view-pickup-addresses",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "ordering.waiting-order-counts", "rule": "system" },
   { "name": "payments.abandon-transfer", "rule": "system" },
   { "name": "payments.apply-stripe-events", "rule": "system" },
@@ -1273,6 +1278,11 @@
   { "name": "sellers.backfill-seller-files", "rule": "system" },
   { "name": "sellers.blog-access", "rule": "anonymous" },
   { "name": "sellers.blog-access-system", "rule": "system" },
+  {
+    "name": "sellers.buyer-pickup-address",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "sellers.carrier-pickup", "rule": "system" },
   { "name": "sellers.close-decision", "rule": "system" },
   { "name": "sellers.create-seller-file", "rule": "system" },

@@ -507,6 +507,40 @@ describe('order details', () => {
     expect(within(page).getByRole('img', { name: '7 3 1 9' }).textContent).toBe('7319');
   });
 
+  it('shows where to collect, with directions, until the part is over', () => {
+    const withPart = (change: Partial<OrderPart>) => ({
+      ...account,
+      orders: account.orders.map((o) => ({
+        ...o,
+        parts: o.parts.map((p) => ({ ...p, ...change })) as unknown as typeof o.parts,
+      })),
+    });
+    const card = (change: Partial<OrderPart>) => {
+      cleanup();
+      renderStore(<OrderDetails reference="MP-20503" />, true, withPart(change));
+      return within(main()).queryByRole('group', { name: /^Pick up from/ });
+    };
+
+    const ready = card({})!;
+    expect(ready.querySelector('address')!.textContent).toBe('12 Sample StreetPaddington QLD 4064');
+    expect(within(ready).queryByText(/Wait for the/)).toBeNull();
+    const link = within(ready).getByRole('link', { name: /Get directions/ });
+    expect(link.getAttribute('href')).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=12%20Sample%20Street%2C%20Paddington%20QLD%204064',
+    );
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.getAttribute('target')).toBe('_blank');
+
+    expect(within(card({ status: 'preparing' })!).getByText(/Wait for the/)).toBeTruthy();
+    const unreadable = card({ pickupAddress: null })!;
+    expect(within(unreadable).getByText(/can't show the pickup address right now/)).toBeTruthy();
+    expect(within(unreadable).queryByRole('link')).toBeNull();
+    for (const status of ['delivered', 'cancelled', 'rejected', 'expired'] as const) {
+      expect(card({ status }), status).toBeNull();
+    }
+    expect(card({ deliveryMethod: 'instant' })).toBeNull();
+  });
+
   it('links the delivery partner tracking page as an inert https link', () => {
     renderStore(<OrderDetails reference="MP-20481" />);
     const links = within(main()).getAllByRole('link', { name: /Track delivery/ });

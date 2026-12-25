@@ -225,6 +225,9 @@ import { DeliveryQuotes } from './application/use-cases/delivery-quotes.use-case
 import { PayByCard } from './application/use-cases/pay-by-card.use-case';
 import { CheckoutSummaryOf } from './application/use-cases/checkout-summary.use-case';
 import { ViewOrder } from './application/use-cases/view-order.use-case';
+import { ViewPickupAddresses } from './application/use-cases/view-pickup-addresses.use-case';
+import type { PickupAddressDependencies } from './application/pickup-address-flow';
+import { PICKUP_ADDRESSES } from './application/ports/pickup-addresses';
 import { ViewOrderDocument } from './application/use-cases/view-order-document.use-case';
 import {
   ORDERING_FACADE,
@@ -1044,6 +1047,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         payments: CustomerPaymentsDependencies['payments'],
       ) => new type(gate, { unitOfWork, payments }),
     })),
+    {
+      provide: ViewPickupAddresses,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_REPOSITORY, PICKUP_ADDRESSES],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: PickupAddressDependencies['unitOfWork'],
+        orders: PickupAddressDependencies['orders'],
+        pickupAddresses: PickupAddressDependencies['pickupAddresses'],
+      ) => new ViewPickupAddresses(gate, { unitOfWork, orders, pickupAddresses }),
+    },
     {
       provide: AdminCustomerRefundsList,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, REFUND_REPOSITORY],

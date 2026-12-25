@@ -1,3 +1,4 @@
+import type { PickupAddresses } from '../../src/modules/ordering/application/ports/pickup-addresses';
 import type { SellerZones } from '../../src/modules/ordering/application/ports/seller-zones';
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
 import { randomInt } from 'node:crypto';
@@ -2547,6 +2548,19 @@ export class FakeCarrierProgress implements CarrierProgressReader {
 /** A random order reference for a fixture (as checkout draws one): unique across a test run. */
 export function testReference(): OrderReferenceCode {
   return newOrderReference((max) => randomInt(max));
+}
+
+/** Each seller's pickup address; none set is one that cannot be read. Records every ask. */
+export class FakePickupAddresses implements PickupAddresses {
+  readonly lines = new Map<string, readonly string[]>();
+  readonly asked: ({ context: CallContext } & Parameters<PickupAddresses['linesOf']>[1])[] = [];
+  linesOf(
+    context: CallContext,
+    request: Parameters<PickupAddresses['linesOf']>[1],
+  ): Promise<readonly string[] | null> {
+    this.asked.push({ context, ...request });
+    return Promise.resolve(this.lines.get(request.sellerId) ?? null);
+  }
 }
 
 /** Each seller's zone (the Market's by default); `down` makes every read throw. */

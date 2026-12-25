@@ -4816,6 +4816,17 @@
     }
   },
   {
+    "action": "sellers.pickup-address.read-by-buyer",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisionId": "id",
+      "sellerOrderId": "id"
+    }
+  },
+  {
     "action": "sellers.pickup-details.read-for-carrier",
     "targetType": "sellers.seller",
     "targetId": "id",
