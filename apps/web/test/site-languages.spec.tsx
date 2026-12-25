@@ -131,7 +131,7 @@ describe('the card fields', () => {
 
   it('hand that language to Stripe, never leaving it to the browser', async () => {
     const element = { mount: vi.fn(), destroy: vi.fn(), focus: vi.fn(), on: vi.fn() };
-    const elements = vi.fn((_options: Record<string, unknown>) => ({
+    const elements = vi.fn<(options: Record<string, unknown>) => object>(() => ({
       create: () => element,
       update: vi.fn(),
       submit: vi.fn(),
