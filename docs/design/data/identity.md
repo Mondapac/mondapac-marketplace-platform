@@ -669,7 +669,7 @@ Foreign key `(market_id, account_id)` to `accounts` with `ON DELETE CASCADE`: th
 their account (purge, erasure). Written once, never updated; no email is stored here (the account
 holds it). Only verified customer accounts get a row.
 
-### 3.13 `identity.seller_sign_up_requests` (ADR-0071 decision 6, 25 Dec 2026)
+### 3.14 `identity.seller_sign_up_requests` (ADR-0071 decision 6, 25 Dec 2026)
 One request to sign up as a seller per address and Market; not an account, and it names none. Columns as
 `email_sign_in_codes`, plus `display_name` and two holders of which exactly one is set: `reference_hash`
 (before the seller panel opens it) or `browser_token_hash` (after). A code can be verified only while a

@@ -15,7 +15,9 @@ import { PurgeExpired } from './purge-expired.use-case';
 
 const NOW = Temporal.Instant.from('2026-12-26T01:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const gate = createUseCaseGate(markets, { evaluate: () => Promise.resolve({ allow: true }) });
+const gate = createUseCaseGate(markets, {
+  check: () => Promise.resolve({ allowed: true }),
+});
 
 describe.each(TEST_MARKETS)('the purge of seller sign-up requests in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);

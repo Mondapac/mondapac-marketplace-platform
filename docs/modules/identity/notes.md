@@ -550,7 +550,7 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
 - The reference (`sr1_`) and the browser token (`sc1_`) are 32 random bytes; only hashes are stored. The code
   is minted while the mail is written, and only its keyed hash is kept, under an HMAC domain of its own, so no
   buyer code or cookie fits here.
-- The table is separate from the buyers' (`docs/design/data/identity.md` 3.13). The build brief asked for a
+- The table is separate from the buyers' (`docs/design/data/identity.md` 3.14). The build brief asked for a
   population column; the reasons for the difference are there.
 - Limits (`identity.sellerSignUpCode`): the seller population's own counters for mails and wrong codes, and an
   hourly number of its own (AU 100, our figure). When it is reached no code goes out and an error with
