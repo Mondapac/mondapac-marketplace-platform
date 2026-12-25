@@ -51,6 +51,8 @@ function exported(
     | 'TEST_AUDIT_DATABASE_URL'
     | 'TEST_AUDIT_OWNER_DATABASE_URL'
     | 'TEST_ADMIN_TEAM_DATABASE_URL'
+    | 'TEST_PEOPLE_REVIEW_DATABASE_URL'
+    | 'TEST_ROLE_EDITOR_DATABASE_URL'
     | 'TEST_CERTIFICATION_DATABASE_URL'
     | 'TEST_CERTIFICATION_OWNER_DATABASE_URL'
     | 'TEST_CATALOG_CLAIMS_DATABASE_URL'
@@ -227,6 +229,19 @@ export function auditOwnerTestDatabaseUrl(): string {
  */
 export function adminTeamTestDatabaseUrl(): string {
   return exported('TEST_ADMIN_TEAM_DATABASE_URL');
+}
+
+/**
+ * The copy that people-review.db-spec.ts runs its SERIALIZABLE role and account changes on
+ * (global-setup.ts): no other file's unit conflicts with them there.
+ */
+export function peopleReviewTestDatabaseUrl(): string {
+  return exported('TEST_PEOPLE_REVIEW_DATABASE_URL');
+}
+
+/** The same for role-editor.db-spec.ts (global-setup.ts). */
+export function roleEditorTestDatabaseUrl(): string {
+  return exported('TEST_ROLE_EDITOR_DATABASE_URL');
 }
 
 export { REPO_ROOT };

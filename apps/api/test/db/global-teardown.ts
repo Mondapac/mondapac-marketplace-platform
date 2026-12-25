@@ -14,6 +14,8 @@ export default async function globalTeardown(): Promise<void> {
     process.env.TEST_INVENTORY_DATABASE_NAME,
     process.env.TEST_AUDIT_DATABASE_NAME,
     process.env.TEST_ADMIN_TEAM_DATABASE_NAME,
+    process.env.TEST_PEOPLE_REVIEW_DATABASE_NAME,
+    process.env.TEST_ROLE_EDITOR_DATABASE_NAME,
     process.env.TEST_CERTIFICATION_DATABASE_NAME,
     process.env.TEST_CATALOG_CLAIMS_DATABASE_NAME,
     process.env.TEST_CLAIM_FACTS_DATABASE_NAME,

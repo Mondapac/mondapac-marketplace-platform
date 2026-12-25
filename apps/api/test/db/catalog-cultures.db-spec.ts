@@ -9,6 +9,8 @@ import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
+  extendUnitTimeout,
+  gate,
   marketOf,
   otherMarketOf,
   type Persistence,
@@ -30,6 +32,33 @@ const tag = (): string => randomUUID().replaceAll('-', '').slice(0, 10);
 const letters = (value: string): string =>
   value.replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)]!);
 
+/**
+ * Sent by a connection with an open transaction: waits on the server until another session waits
+ * for it (notice `waited`) or 10 s have passed, then commits. The waiting unit has only the role's
+ * 3 s lock_timeout; a holder that this process has to release could be held up past that by a pause
+ * of this Jest worker on a busy machine.
+ */
+const COMMIT_ONCE_WAITED_FOR = `
+  DO $$
+  DECLARE
+    deadline timestamptz := clock_timestamp() + interval '10 seconds';
+  BEGIN
+    WHILE clock_timestamp() < deadline LOOP
+      IF EXISTS (
+        SELECT 1 FROM pg_stat_activity AS waiting
+         WHERE pg_backend_pid() = ANY (pg_blocking_pids(waiting.pid))
+      ) THEN
+        RAISE NOTICE 'waited';
+        EXIT;
+      END IF;
+      PERFORM pg_sleep(0.01);
+      -- pg_stat_activity is read once per transaction unless the snapshot is cleared.
+      PERFORM pg_stat_clear_snapshot();
+    END LOOP;
+  END $$;
+  COMMIT;
+`;
+
 describe.each(TEST_MARKETS)('catalog cultures in market %s (database integration)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
@@ -40,6 +69,8 @@ describe.each(TEST_MARKETS)('catalog cultures in market %s (database integration
 
   beforeAll(async () => {
     persistence = createPersistence();
+    // The make-default cases hold a unit open; a pause of this worker must not expire it.
+    extendUnitTimeout(persistence.unitOfWork, 15_000);
     repository = new PrismaCultureRepository(persistence.service);
     reader = new PrismaCultureReader(persistence.service);
     sql = new Client({ connectionString: testDatabaseUrl() });
@@ -186,24 +217,59 @@ describe.each(TEST_MARKETS)('catalog cultures in market %s (database integration
     await inUnit(() => repository.clearDefaultExcept(market, uuid7() as Id<'Culture'>, T0));
 
     // Both units clear "the others" before either saves, so each sees no default: the one-default
-    // index is the only thing that can stop the second.
+    // index is the only thing that can stop the second. The second saves once the first has
+    // settled: a save that waits for the other unit has only the role's 3 s lock_timeout, which a
+    // pause of this Jest worker can outlast (55P03). The next case covers the wait.
     let cleared = 0;
-    let release!: () => void;
-    const bothCleared = new Promise<void>((resolve) => (release = resolve));
-    const makeDefault = (state: CultureState) =>
+    const bothCleared = gate();
+    const makeDefault = (state: CultureState, before: Promise<unknown>) =>
       inUnit(async () => {
         await repository.clearDefaultExcept(market, state.id, T1);
         cleared += 1;
-        if (cleared === 2) release();
-        await bothCleared;
+        if (cleared === 2) bothCleared.open();
+        await bothCleared.opened;
+        await before;
         return repository.save(market, { ...state, isDefault: true, version: 2 }, 1);
       });
-    const results = await Promise.all([makeDefault(first), makeDefault(second)]);
+    const winner = makeDefault(first, Promise.resolve());
+    const results = await Promise.all([winner, makeDefault(second, winner)]);
 
-    expect(results.filter((r) => r === null)).toHaveLength(1);
-    expect(results.filter((r) => r === 'conflict.stale')).toHaveLength(1);
-    const defaultId = await inUnit(() => repository.defaultId(market));
-    expect([first.id, second.id]).toContain(defaultId);
+    expect(results).toEqual([null, 'conflict.stale']);
+    expect(await inUnit(() => repository.defaultId(market))).toBe(first.id);
+  });
+
+  it('answers conflict.stale to a make-default edit that waited for another one to commit', async () => {
+    const unique = letters(tag());
+    const first = culture(`${unique}a`, { status: 'active' });
+    const second = culture(`${unique}b`, { status: 'active' });
+    await inUnit(() => repository.add(market, first));
+    await inUnit(() => repository.add(market, second));
+    await inUnit(() => repository.clearDefaultExcept(market, uuid7() as Id<'Culture'>, T0));
+
+    const holder = new Client({ connectionString: testDatabaseUrl() });
+    const notices: (string | undefined)[] = [];
+    holder.on('notice', (notice) => notices.push(notice.message));
+    await holder.connect();
+    try {
+      let released: Promise<unknown> = Promise.resolve();
+      const result = await inUnit(async () => {
+        await repository.clearDefaultExcept(market, second.id, T1);
+        await holder.query('BEGIN');
+        await holder.query(
+          `UPDATE catalog.cultures SET is_default = true, version = 2 WHERE market_id = $1 AND id = $2`,
+          [market.marketId, first.id],
+        );
+        // Sent before the save, so nothing of this process has to run while the save waits.
+        released = holder.query(COMMIT_ONCE_WAITED_FOR);
+        return repository.save(market, { ...second, isDefault: true, version: 2 }, 1);
+      });
+      await released;
+      expect(result).toBe('conflict.stale');
+      expect(notices).toEqual(['waited']);
+    } finally {
+      await holder.end();
+    }
+    expect(await inUnit(() => repository.defaultId(market))).toBe(first.id);
   });
 
   it('upserts the same mark row from two concurrent units without a key collision', async () => {

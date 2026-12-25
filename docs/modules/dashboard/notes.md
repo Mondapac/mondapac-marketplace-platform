@@ -775,3 +775,6 @@ only; an acting-as session is refused), counts only (no text, buyer or seller):
   review or an open report is a short-lived state. Revisit with a partial index
   (`WHERE status = 'held'`, `WHERE status = 'open'`) if a Market ever keeps thousands waiting.
 
+- Deferred: a queue's count and its overdue part are two statements, so a row settled between them
+  can leave overdue above count for one read, which the composer refuses as malformed
+  (FE-20261225-work-queue-count-one-snapshot).
