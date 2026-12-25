@@ -185,6 +185,7 @@ const row = (n: number): ListedSeller => ({
   operatingTimezone: 'Australia/Brisbane',
   draftComplete: true,
   hasApprovedRevision: false,
+  changesRequested: false,
   hasAddress: true,
   createdAt: START,
   lastChangedAt: START,
@@ -437,6 +438,7 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
         // 'open' is no area of the test Market configuration: no name, never a guess.
         serviceAreaName: null,
         mainActivityId: null,
+        mayApplyAgain: null,
         activityCount: 0,
         timezone: 'Australia/Brisbane',
         createdAt: START.toString(),

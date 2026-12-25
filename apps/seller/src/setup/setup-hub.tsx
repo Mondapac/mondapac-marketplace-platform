@@ -24,6 +24,7 @@ type HubState =
   | 'outside-area'
   | 'awaiting-review'
   | 'changes-needed'
+  | 'apply-again'
   | 'not-approved';
 
 const STATE_TEXT: Record<StepState, string> = {
@@ -44,6 +45,7 @@ const BADGE_TONE = {
   'outside-area': 'attention',
   'awaiting-review': 'info',
   'changes-needed': 'attention',
+  'apply-again': 'critical',
   'not-approved': 'critical',
 } as const;
 const BANNER_TONE = {
@@ -52,6 +54,7 @@ const BANNER_TONE = {
   'outside-area': 'attention',
   'awaiting-review': 'info',
   'changes-needed': 'attention',
+  'apply-again': 'attention',
   'not-approved': 'attention',
 } as const;
 
@@ -64,6 +67,13 @@ function withdrawnKey(withdrawal: NonNullable<MyFile['latestWithdrawal']>): stri
 
 /** The state the hub shows for the API's one status; anything else reads as details still needed. */
 function hubStateOf(file: MyFile, derived: HubState): HubState {
+  // A rejected seller who may apply again, whichever of the two statuses the API gives it.
+  if (
+    file.mayApplyAgain === true &&
+    (file.status === 'not-approved' || file.status === 'changes-needed')
+  ) {
+    return 'apply-again';
+  }
   switch (file.status) {
     case 'awaiting-review':
       return 'awaiting-review';
@@ -156,7 +166,9 @@ export function SetupHub({
   const allDone = SETUP_STEPS.every((step) => left(step.key) === 0);
   const derived: HubState = outside ? 'outside-area' : allDone ? 'ready' : 'details-incomplete';
   const state = hubStateOf(file, derived);
-  const canSubmit = state === 'ready' || (state === 'changes-needed' && allDone && !outside);
+  const canSubmit =
+    state === 'ready' ||
+    ((state === 'changes-needed' || state === 'apply-again') && allDone && !outside);
   const when = (iso: string, style: 'date' | 'dateTime') =>
     format.dateTime(new Date(iso), {
       dateStyle: 'medium',

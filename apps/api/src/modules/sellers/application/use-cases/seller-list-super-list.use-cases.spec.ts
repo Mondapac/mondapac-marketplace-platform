@@ -161,6 +161,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
         operatingTimezone: 'Australia/Brisbane',
         draftComplete: true,
         hasApprovedRevision: false,
+        changesRequested: false,
         hasAddress: true,
         createdAt: at,
         lastChangedAt: at,

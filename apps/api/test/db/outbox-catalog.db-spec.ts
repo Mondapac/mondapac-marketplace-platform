@@ -654,6 +654,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // reconciliation job, one open flag per seller and code, and the open flags for the admin list.
   'sellers.seller_files_market_id_decision_intent_since_idx':
     'CREATE INDEX seller_files_market_id_decision_intent_since_idx ON sellers.seller_files USING btree (market_id, decision_intent_since) WHERE (decision_intent IS NOT NULL)',
+  // ADR-0071 decision 1.8: the few files with an open changes request (tab and count).
+  'sellers.seller_files_market_id_seller_id_changes_idx':
+    'CREATE INDEX seller_files_market_id_seller_id_changes_idx ON sellers.seller_files USING btree (market_id, seller_id) WHERE (changes_revision_id IS NOT NULL)',
   'sellers.admin_flags_market_id_seller_id_code_open_key':
     'CREATE UNIQUE INDEX admin_flags_market_id_seller_id_code_open_key ON sellers.admin_flags USING btree (market_id, seller_id, code) WHERE (cleared_at IS NULL)',
   'reviews.review_photos_deleting_idx':

@@ -88,6 +88,12 @@ export interface SellerFileState {
    */
   readonly hasApprovedRevision: boolean;
   /**
+   * The open changes request (ADR-0071 decision 1.8): the revision that ended `changes-requested`
+   * and is the newest one that was not withdrawn, or null. A later submission leaves it (it counts
+   * again if that one is withdrawn); the decision on a later revision ends it.
+   */
+  readonly changesRevisionId: Id<'BusinessFileRevision'> | null;
+  /**
    * The decision in flight around a call into `identity` (design 3.2; slice 7a-decide), or null.
    * While it is set the draft does not change and the pending revision cannot be withdrawn.
    */
@@ -237,6 +243,7 @@ export class SellerFile {
         version: 1,
         createdAt: input.now,
         hasApprovedRevision: false,
+        changesRevisionId: null,
         decisionIntent: null,
         draft: EMPTY_DRAFT,
       },
@@ -551,8 +558,21 @@ export class SellerFile {
   ): Result<void, { readonly code: 'file.change-request-required' }> {
     if (this.#state.hasApprovedRevision) return err({ code: 'file.change-request-required' });
     this.closeDecision(revisionId, now);
-    this.#state = Object.freeze({ ...this.#state, hasApprovedRevision: true });
+    this.#state = Object.freeze({
+      ...this.#state,
+      hasApprovedRevision: true,
+      changesRevisionId: null,
+    });
     return ok(undefined);
+  }
+
+  /**
+   * Records that the onboarding revision was rejected (design 3.1, 7.3): an intent naming it ends,
+   * and so does an open changes request, because the rejection is now the newest answer.
+   */
+  recordRejection(revisionId: Id<'BusinessFileRevision'>, now: Temporal.Instant): void {
+    this.closeDecision(revisionId, now);
+    this.#state = Object.freeze({ ...this.#state, changesRevisionId: null });
   }
 
   /**

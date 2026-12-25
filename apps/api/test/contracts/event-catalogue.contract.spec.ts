@@ -387,6 +387,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.application-receipt-mail',
       // Multi-culture package 2 (ADR-0048): a new seller's default "universal" cultures.
       'sellers.apply-signup-cultures',
+      // Seller sign-up journey PR 2.3 (ADR-0071 decision 1.7): a reviewer asked for changes.
+      'sellers.changes-requested-mail',
       'sellers.close-decision-approved',
       'sellers.close-decision-rejected',
       'sellers.create-file',

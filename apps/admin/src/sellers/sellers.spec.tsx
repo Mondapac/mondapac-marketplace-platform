@@ -243,6 +243,20 @@ describe('Sellers list: rows and views', () => {
     }
   });
 
+  it('counts "Changes needed" from the seller files when the API gives it there', async () => {
+    const { changesNeeded, ...states } = STATE_COUNTS;
+    serve(() =>
+      pageOf([row(1)], {
+        counts: { ...COUNTS, changesNeeded: changesNeeded + 5 },
+        stateCounts: states,
+      }),
+    );
+    mount();
+    await screen.findByText('Store 1');
+    expect(screen.getByRole('button', { name: 'Changes needed (8)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Not approved (2)' })).toBeTruthy();
+  });
+
   it('hides the state views and the owner column without identity.seller-access.view', async () => {
     serve(() => pageOf([row(1, { status: 'hidden', owner: null })], { stateCounts: null }));
     mount();

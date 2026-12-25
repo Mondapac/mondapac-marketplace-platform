@@ -127,6 +127,7 @@ encrypted column under S4.
 | `registered_for_indirect_tax`, `tax_effective_from_local` | `boolean`, `date` | yes | sign-up 0.3 | Clear, as in 3.7. The draft's answer to the tax question (D 11.8); NULL while not answered. CHECK `seller_files_tax_answer_check`: a date exactly for `true`, not before 1970. "Not in the future" depends on the clock and the zone, so it is the application's |
 | `approved_revision_id` | `uuid` | yes | 5 | V1 pointer (ADR-0009 decision 2). FK `(market_id, seller_id, approved_revision_id)` → `business_file_revisions (market_id, seller_id, id)`, RESTRICT: the pointer can only name a revision **of this seller** (measured) |
 | `public_store_name` | `text` | yes | 7a-decide | The store name of the approved revision, copied in every unit that moves the pointer: a reviewer's approval, the automatic approval and an admin's edit of an approved seller (D 3.1, H1). CHECK `(approved_revision_id IS NULL) = (public_store_name IS NULL)` and S7. Why it exists: Q-M2 (confirmed) |
+| `changes_revision_id` | `uuid` | yes | sign-up 2.3 | The open changes request (D 11.10). FK `(market_id, seller_id, changes_revision_id)` → `business_file_revisions (market_id, seller_id, id)`, RESTRICT. CHECK `seller_files_changes_revision_id_check`: NULL when `approved_revision_id` is set. Partial index `(market_id, seller_id) WHERE changes_revision_id IS NOT NULL` |
 | `decision_intent` | `text` | yes | 7a-decide | CHECK `approve-requested`, `reject-requested`, `reapply-requested` (D 3.2) |
 | `decision_attempt_id` | `uuid` | yes | 7a-decide | The attempt id of D 3.2 |
 | `decision_revision_id` | `uuid` | yes | 7a-decide | Revision N. FK `(market_id, seller_id, decision_revision_id)` → `business_file_revisions (market_id, seller_id, id)`, RESTRICT |
@@ -544,6 +545,16 @@ At most one row per seller, primary key `(market_id, seller_id)`, FK to `seller_
 The history of the page comes from the audit log. The file purge of slice 18 must delete this row
 before its file.
 
+### 3.14a `sellers.change_requests` and `sellers.change_request_marks` (sign-up 2.3; D 11.10)
+What a reviewer asked to change on one submission. `change_requests`: PK `(market_id, revision_id)`,
+unique `(market_id, seller_id, revision_id)` as the target of the marks, FK of the same three to
+`business_file_revisions`, CASCADE; `requested_by_account_id`, `requested_at`, and
+`extra_submission_window_at`: the start of the 24-hour window whose submission limit this request
+raised by one, NULL until the seller next submits. `change_request_marks`: PK `(market_id, revision_id,
+part_code)`, FK to the request, CASCADE; `part_code` and `reason_code` have the S8 pattern (the closed
+lists are the domain's), `note_ciphertext` is NULL or a v1 envelope of 41 to 4,096 characters.
+The status `changes-requested` of 3.2 is allowed for kind `onboarding` only.
+
 ### 3.15 `sellers.store_hours` and its hours (ADR-0064; seller panel upgrade PR 1.1)
 
 A store's weekly hours and special days; behaviour in `docs/modules/sellers/notes.md`. All five tables
@@ -608,6 +619,7 @@ own for keys. Every encrypted value of one seller uses the same subject (the sel
 |---|---|
 | `sellers.seller-file.business-name`, `.phone`, `.contact-email`, `.address`, `.registered-address`, `.identifier` | `seller_files.<field>_ciphertext` |
 | `sellers.business-file-revision.content` | `business_file_revisions.content_ciphertext` |
+| `sellers.change-request.note` | `change_request_marks.note_ciphertext` |
 | `sellers.register-check.compared-values` | `register_checks.compared_values_ciphertext` |
 | `sellers.contact-detail-history.content` | `contact_detail_history.content_ciphertext` |
 | `sellers.store-profile-revision.content` | `store_profile_revisions.content_ciphertext` |
@@ -766,6 +778,8 @@ rows) and arrives with the slice that first deletes from the table.
 | `inbox` | `SELECT, INSERT` | The platform prune job | PM4 |
 | `seller_files` | `SELECT, INSERT, UPDATE` | 18 | Ordinary root; the purge deletes it |
 | `business_file_revisions` | `SELECT, INSERT`, `UPDATE (status, status_changed_at, decided_at, decided_by_account_id, identity_decision_id, reject_reason_code, withdraw_cause, withdrawn_by_kind, withdrawn_at)` | 18 | Content immutable by privilege (3.2) |
+| `change_requests` | `SELECT, INSERT`, `UPDATE (extra_submission_window_at)` | Cascade only | A request never changes; the window is written once, at the next submission |
+| `change_request_marks` | `SELECT, INSERT` | Cascade only | Immutable by privilege |
 | `review_checks` | `SELECT, INSERT, UPDATE` | Cascade only | Upsert while pending, `not-done` included; removed with its revision (a cascade needs no `DELETE` grant: ID-data 7) |
 | `register_checks` | `SELECT, INSERT, UPDATE` | 18 | Latest result per value |
 | `identifier_claims` | `SELECT, INSERT, DELETE` | 7a-decide | Never updated: a move is delete plus insert; released on refusal (D 3.6) |
@@ -818,6 +832,7 @@ Aligned with D 11.1 as revised at G2 (slices P1 and P2, 7a-read, 7a-decide, 7a-a
 | 16 | 20 (D 18; for Mojtaba's sign-off) | `sellers_minimum_order` | The four nullable columns of 3.8 (`ADD COLUMN`, no default, no rewrite) and their five CHECKs, each `ADD CONSTRAINT … NOT VALID` then `VALIDATE` (9.3), under `lock_timeout`; no backfill (null = none); no grant change (`UPDATE` already granted). Down: drop the five CHECKs, then the four columns |
 | 17 | Sign-up 0.3 (D 11.8) | `sellers_tax_registration_answer` | The tax answer: two nullable columns on `seller_files`, three on `business_file_revisions`, a CHECK on each; `tax-registration-missing` in the `admin_flags` code CHECK; `draft_complete` recomputed for the open drafts; no grant change |
 | 18 | Sign-up 0.5b (D 11.9) | `sellers_submission_agreement` | What the seller agreed to: three nullable columns on `business_file_revisions` and one CHECK; no backfill (null = older than the ticks); no grant change |
+| 19 | Sign-up 2.3 (D 11.10) | `sellers_changes_requested` | `change_requests`, `change_request_marks`; `seller_files.changes_revision_id` with its FK, CHECK and partial index; the status CHECK of `business_file_revisions` replaced by one with `changes-requested`. Constraints on the two existing tables `NOT VALID`, then validated. Down turns `changes-requested` revisions into ones an admin withdrew, and loses the requests |
 | — | Conditional | `sellers_area_open_notice` | The two columns of 3.1, only if the owner or Hadi accepts the "area open" mail (D 10), in the slice that builds it |
 
 No migration: P1, 4b, 7a-auto, 7b, 8, 9, 13, 15, 16, 17 and 19.
@@ -1003,8 +1018,8 @@ Then, in this order, each statement with `market_id` and `seller_id` at the top 
 `seller_admin_settings`; the **held** `shop_slugs` row (the slug is released, brief s5); then
 `seller_files` (where `version = $v + 1`). In the same unit, the outbox row
 `sellers.seller-file-purged.v1` with aggregate version `$v + 1`, so the outbox unique key holds.
-The pointers of `seller_files` are NULL by the selection, so the measured delete order (12) needs
-no pointer reset. The `identity` side (R-9) runs in `sellers`' handler of that event (D 8.4, Q-M6
+The approved and decision pointers of `seller_files` are NULL by the selection; `changes_revision_id`
+may be set and is reset to NULL in the first statement, before the revisions go (sign-up 2.3). The `identity` side (R-9) runs in `sellers`' handler of that event (D 8.4, Q-M6
 confirmed), at least once through the outbox and once through the inbox.
 
 One seller per unit, up to 50 sellers per run: a failure rolls back one seller only, and a run is

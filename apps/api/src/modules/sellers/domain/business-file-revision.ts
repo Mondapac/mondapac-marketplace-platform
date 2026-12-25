@@ -38,13 +38,17 @@ export {
   type WithdrawCause,
 };
 
-/** V1's four statuses plus the module's own `withdrawn` (design 2.4 rule 1). */
+/**
+ * V1's four statuses plus the module's own `withdrawn` (design 2.4 rule 1) and `changes-requested`
+ * (ADR-0071 decision 1), an end only an onboarding revision can have.
+ */
 export const REVISION_STATUSES = [
   'pending',
   'approved',
   'rejected',
   'withdrawn',
   'superseded',
+  'changes-requested',
 ] as const;
 export type RevisionStatus = (typeof REVISION_STATUSES)[number];
 
@@ -326,11 +330,12 @@ export interface BusinessFileRevision extends SubmissionSnapshot {
 
 /** The statuses a status may move to (design 3.1); a transition not listed is forbidden. */
 const TRANSITIONS: Readonly<Record<RevisionStatus, readonly RevisionStatus[]>> = {
-  pending: ['approved', 'rejected', 'withdrawn'],
+  pending: ['approved', 'rejected', 'withdrawn', 'changes-requested'],
   approved: ['superseded'],
   rejected: [],
   withdrawn: [],
   superseded: [],
+  'changes-requested': [],
 };
 
 export function canTransition(from: RevisionStatus, to: RevisionStatus): boolean {

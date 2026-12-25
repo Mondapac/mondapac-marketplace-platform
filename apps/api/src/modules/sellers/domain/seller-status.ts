@@ -42,6 +42,19 @@ export interface StatusInput {
    * configures no limit, or the caller does not know) keeps the seller at `changes-needed`.
    */
   readonly reapplyLimitReached: boolean | null;
+  /** The file has an open changes request (ADR-0071 decision 1.8). */
+  readonly changesRequested: boolean;
+}
+
+/**
+ * Whether a rejected seller may apply again (ADR-0071 decision 1.8): a field of its own beside the
+ * status. Yes while `identity` gives no limit; it still decides at the submission. Null for a seller
+ * that is not rejected.
+ */
+export function mayApplyAgainOf(
+  input: Pick<StatusInput, 'access' | 'reapplyLimitReached'>,
+): boolean | null {
+  return input.access === 'rejected' ? input.reapplyLimitReached !== true : null;
 }
 
 /**
@@ -50,8 +63,9 @@ export interface StatusInput {
  * `file-check-needed` (design 3.1, Ali change 1). For a seller still to be decided on, a pending
  * submission is `awaiting-review` whatever else; otherwise an address outside the areas is shown
  * first, because completing the other parts does not help; a rejected seller then reads
- * `changes-needed` (`not-approved` once no re-application is left), and a pending one
- * `details-incomplete` or `ready-to-submit`.
+ * `changes-needed` (`not-approved` once no re-application is left), so does a pending one whose
+ * reviewer asked for changes, and any other pending one reads `details-incomplete` or
+ * `ready-to-submit`.
  */
 export function sellerStatusOf(input: StatusInput): SellerStatus {
   if (input.access === 'suspended') return 'suspended';
@@ -62,7 +76,7 @@ export function sellerStatusOf(input: StatusInput): SellerStatus {
   }
   if (input.hasPendingOnboardingRevision) return 'awaiting-review';
   if (input.outsideServiceArea === true) return 'outside-service-area';
-  if (input.access === 'rejected') return 'changes-needed';
+  if (input.access === 'rejected' || input.changesRequested) return 'changes-needed';
   return input.missing.length > 0 ? 'details-incomplete' : 'ready-to-submit';
 }
 
@@ -126,7 +140,7 @@ export function onboardingStepsOf(
   const ready = steps.every((candidate) => candidate.state === 'done');
   const submitState: StepState = finished
     ? 'done'
-    : status === 'suspended' || status === 'not-approved' || !ready
+    : status === 'suspended' || mayApplyAgainOf(input) === false || !ready
       ? 'waiting'
       : 'to-do';
   // After a submission every step reads done, whatever the draft says now.

@@ -140,6 +140,15 @@ export class SellerListRowView {
   status!: string | null;
 
   @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Whether a rejected seller may apply again; null for any other seller, and with a hidden ' +
+      'status.',
+  })
+  mayApplyAgain!: boolean | null;
+
+  @ApiProperty({
     type: SellerListOwnerView,
     nullable: true,
     description:

@@ -548,6 +548,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // recorded again in place; a claim is inserted or released, never changed; a flag is raised
     // and later cleared, its other columns fixed.
     'sellers.review_checks': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
+    // ADR-0071 decision 1: a changes request and its marks never change; only the submission window
+    // that got the request's one extra submission is written later.
+    'sellers.change_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['extra_submission_window_at'],
+    },
+    'sellers.change_request_marks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.identifier_claims': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.admin_flags': {
       table: ['INSERT', 'SELECT'],
