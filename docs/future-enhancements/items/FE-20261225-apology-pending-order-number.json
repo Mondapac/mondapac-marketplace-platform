@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-apology-pending-order-number",
+  "area": "admin",
+  "title": "Order number on waiting apology coupons",
+  "desc": "A waiting apology shows a part of the order id, while the form shows the order number such as MP-7K3D-9QXA. Return the number from the API.",
+  "src": "Marketing PR 1.4 review, 25 Dec 2026 (UI review)",
+  "date": "2026-12-25",
+  "trig": "With the next change to the Coupons page",
+  "prio": "پایین",
+  "status": "موکول"
+}

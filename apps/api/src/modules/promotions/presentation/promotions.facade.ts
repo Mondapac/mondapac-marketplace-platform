@@ -10,6 +10,7 @@ import type { ViewAutomaticDiscount } from '../application/use-cases/view-automa
 import type { ListPublicOffers } from '../application/use-cases/list-public-offers.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
 import type { QuoteDiscounts } from '../application/use-cases/quote-discounts.use-case';
+import type { ListCouponOffers } from '../application/use-cases/list-coupon-offers.use-case';
 import type { QuoteOwnDiscounts } from '../application/use-cases/quote-own-discounts.use-case';
 import type { RedeemOwnDiscounts } from '../application/use-cases/redeem-own-discounts.use-case';
 import type { ListStaleRedemptions } from '../application/use-cases/list-stale-redemptions.use-case';
@@ -32,6 +33,7 @@ import type {
   WasPriceAsk,
   RedeemRequest,
   RedeemResult,
+  CouponOffer,
   RedemptionSettlement,
   SalePrice,
   SaleScope,
@@ -95,6 +97,8 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     /** Absent in older test wiring, as above. */
     private readonly viewAutomaticDiscount?: ViewAutomaticDiscount,
     /** Absent in older test wiring, as above. */
+    private readonly listCouponOffers?: ListCouponOffers,
+    /** Absent in older test wiring, as above. */
     private readonly listSaleScopes?: ListSaleScopes,
   ) {}
 
@@ -128,6 +132,15 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
   quote(context: CallContext, request: QuoteRequest) {
     const useCase = context.actor.kind === 'system' ? this.quoteDiscounts : this.quoteOwnDiscounts;
     return useCase.execute(context, request).then(outward);
+  }
+
+  async couponOffers(
+    context: CallContext,
+    request: QuoteRequest,
+  ): Promise<Result<readonly CouponOffer[], PromotionsFacadeFailure>> {
+    if (this.listCouponOffers === undefined)
+      return { ok: false, error: { code: 'promotions.unavailable' } };
+    return outward(await this.listCouponOffers.execute(context, request));
   }
 
   wasPricesEligible(context: CallContext, asks: readonly WasPriceAsk[]) {

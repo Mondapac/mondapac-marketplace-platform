@@ -62,6 +62,13 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
       maxActivePromotionsPerSeller: promotions.maxActivePromotionsPerSeller,
       wasPrice: promotions.wasPrice,
       batchCodes: promotions.batchCodes ?? null,
+      apologyLimits:
+        promotions.apologyCoupons === undefined
+          ? null
+          : {
+              perOrderMinor: BigInt(promotions.apologyCoupons.perOrderMinor),
+              monthlyPerStaffMinor: BigInt(promotions.apologyCoupons.monthlyPerStaffMinor),
+            },
       firstOrderDefaults: defaults,
       timeZone: config.timezone,
       standardCommission:

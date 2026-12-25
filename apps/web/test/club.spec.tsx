@@ -388,7 +388,7 @@ describe('a level that could not be worked out', () => {
 });
 
 describe('while the club is off', () => {
-  it('leaves no card, button or menu entry', async () => {
+  it('leaves no card and no link to it', async () => {
     answers[CLUB] = OFF;
     drawHome();
     await vi.waitFor(() => expect(reads()).toBe(1));
@@ -411,14 +411,18 @@ describe('while the club is off', () => {
 });
 
 describe('the menu and the buttons', () => {
-  it('lead to the club while it is on, from one read', async () => {
-    answers[CLUB] = known(ON_THE_WAY);
+  it.each([
+    ['on', () => known(ON_THE_WAY)],
+    ['off', () => OFF],
+  ])('lead to Rewards while the club is %s, from one read of the club', async (_name, answer) => {
+    answers[CLUB] = answer();
     drawHome();
     const quick = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    const link = await within(quick).findByRole('link', { name: 'Mondapac Club' });
-    expect(link.getAttribute('href')).toBe('/account/club');
-    expect(document.querySelector('output')?.textContent).toContain('orders club addresses');
-    expect(reads()).toBe(1);
+    const link = await within(quick).findByRole('link', { name: 'Rewards' });
+    expect(link.getAttribute('href')).toBe('/account/rewards');
+    expect(within(quick).queryByRole('link', { name: 'Mondapac Club' })).toBeNull();
+    expect(document.querySelector('output')?.textContent).toContain('orders rewards addresses');
+    await vi.waitFor(() => expect(reads()).toBe(1));
   });
 });
 

@@ -7,6 +7,7 @@ import type {
   CampaignRepository,
   CampaignRow,
   CampaignWindow,
+  PlannedTime,
   WatchedCampaign,
 } from '../application/ports/campaign.repository';
 import type { BudgetLevel } from '../domain/budget';
@@ -17,7 +18,7 @@ import type {
   CampaignState,
   CampaignStatus,
 } from '../domain/campaign';
-import type { ContentKind, ContentRef } from '../domain/content';
+import { contentKey, type ContentKind, type ContentRef } from '../domain/content';
 import { fromDate, toDate } from './instants';
 
 type Row = Prisma.MarketingCampaignGetPayload<object>;
@@ -166,6 +167,15 @@ export class PrismaCampaignRepository implements CampaignRepository {
     return count === 1;
   }
 
+  async hasOrders(market: MarketContext, id: Id<'Campaign'>): Promise<boolean> {
+    const { marketId } = market;
+    const row = await this.prisma.tx(market).marketingOrderSource.findFirst({
+      where: { marketId, OR: [{ link: { campaignId: id } }, { partner: { campaignId: id } }] },
+      select: { orderId: true },
+    });
+    return row !== null;
+  }
+
   async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean> {
     const { count } = await this.prisma.tx(market).marketingCampaign.deleteMany({
       where: { marketId: market.marketId, id, version, status: 'DRAFT' },
@@ -288,6 +298,27 @@ export class PrismaCampaignRepository implements CampaignRepository {
       orderBy: [{ addedAt: 'asc' }, { kind: 'asc' }, { contentId: 'asc' }],
     });
     return rows.map(toContent);
+  }
+
+  async plannedTimesOf(
+    market: MarketContext,
+    refs: readonly ContentRef[],
+  ): Promise<ReadonlyMap<string, readonly PlannedTime[]>> {
+    const rows = await this.prisma.tx(market).marketingCampaignContent.findMany({
+      where: {
+        marketId: market.marketId,
+        contentId: { in: refs.map((ref) => contentColumns(ref).contentId) },
+        campaign: { status: 'PLANNED' },
+      },
+      include: { campaign: { select: { startsAt: true, endsAt: true } } },
+    });
+    const times = new Map<string, PlannedTime[]>();
+    for (const row of rows) {
+      const key = contentKey(toContent(row));
+      const time = { start: fromDate(row.campaign.startsAt), end: fromDate(row.campaign.endsAt) };
+      times.set(key, [...(times.get(key) ?? []), time]);
+    }
+    return times;
   }
 
   async changeContent(

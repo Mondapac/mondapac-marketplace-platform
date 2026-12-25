@@ -8,6 +8,7 @@ import type {
   BuyerDiscount,
   CartQuote,
   CodeRefusal,
+  CouponOffer,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteLine,
@@ -76,6 +77,20 @@ export class FakePromotions implements PromotionsFacade {
     this.quotes.push({ context, request });
     if (this.quoteFailure !== null) return Promise.resolve(err(this.quoteFailure));
     return Promise.resolve(ok(this.calculate(request)));
+  }
+
+  /** The coupons the fake's customer has; `null`: they cannot be read. */
+  coupons: readonly CouponOffer[] | null = [];
+  readonly couponAsks: QuoteRequest[] = [];
+
+  couponOffers(
+    _context: CallContext,
+    request: QuoteRequest,
+  ): Promise<Result<readonly CouponOffer[], PromotionsFacadeFailure>> {
+    this.couponAsks.push(request);
+    return Promise.resolve(
+      this.coupons === null ? err({ code: 'promotions.unavailable' as const }) : ok(this.coupons),
+    );
   }
 
   redeem(
@@ -221,7 +236,7 @@ export class FakePromotions implements PromotionsFacade {
             ? []
             : [
                 {
-                  promotionId: 'promotion-1',
+                  promotionId: '01990000-0000-7000-8000-0000000c0de1',
                   layer: 'ITEM' as const,
                   amount: discount,
                   sellerShare,
@@ -243,7 +258,7 @@ export class FakePromotions implements PromotionsFacade {
             ? []
             : [
                 {
-                  promotionId: 'free-shipping',
+                  promotionId: '01990000-0000-7000-8000-0000000c0de2',
                   layer: 'SHIPPING' as const,
                   amount: discount,
                   sellerShare: 0n,
@@ -263,7 +278,7 @@ export class FakePromotions implements PromotionsFacade {
       ...(goodsDiscount > 0n
         ? [
             {
-              promotionId: 'promotion-1',
+              promotionId: '01990000-0000-7000-8000-0000000c0de1',
               layer: 'ITEM' as const,
               amount: goodsDiscount,
               sellerShare,
@@ -274,7 +289,7 @@ export class FakePromotions implements PromotionsFacade {
       ...(shippingDiscount > 0n
         ? [
             {
-              promotionId: 'free-shipping',
+              promotionId: '01990000-0000-7000-8000-0000000c0de2',
               layer: 'SHIPPING' as const,
               amount: shippingDiscount,
               sellerShare: 0n,

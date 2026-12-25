@@ -50,6 +50,7 @@ export {
   type CartQuote,
   type CodeRefusal,
   type CodeRefusalReason,
+  type CouponOffer,
   type PromotionsFacade,
   type FreeDeliveryTerms,
   type OfferAudience,
@@ -113,6 +114,10 @@ export {
   type RunningDiscount,
   type RunningDiscounts,
 } from './promotions-reporting.facade';
+export {
+  PROMOTIONS_PRIVACY_FACADE,
+  type PromotionsPrivacyFacade,
+} from './promotions-privacy.facade';
 export {
   MAX_CAMPAIGN_OFFERS,
   PROMOTIONS_CAMPAIGN_FACADE,

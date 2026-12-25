@@ -142,11 +142,18 @@ describe('the account home', () => {
     const credit = await within(quick).findByRole('link', { name: /Credit/ });
     expect(credit.querySelector('b')?.textContent).toBe('Credit A$12.50');
     expect(credit.getAttribute('href')).toBe('/account/credit');
-    // Credit takes the second place (where Buy again was): five buttons, Credit after Your orders.
+    // Credit takes the second place (where Buy again was): six buttons, Credit after Your orders.
     const names = within(quick)
       .getAllByRole('link')
       .map((a) => a.querySelector('b')?.textContent);
-    expect(names).toEqual(['Your orders', 'Credit A$12.50', 'Saved lists', 'My stores', 'Help']);
+    expect(names).toEqual([
+      'Your orders',
+      'Credit A$12.50',
+      'Saved lists',
+      'Rewards',
+      'My stores',
+      'Help',
+    ]);
     expect(within(quick).queryByRole('link', { name: /Buy again/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
     expect(walletReads()).toBe(1);

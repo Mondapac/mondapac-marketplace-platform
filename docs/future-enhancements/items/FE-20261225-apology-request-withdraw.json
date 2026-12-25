@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-apology-request-withdraw",
+  "area": "admin",
+  "title": "Take back or expire an apology request",
+  "desc": "An apology coupon above a limit waits until a second admin decides. The admin who asked cannot take it back, and it never expires.",
+  "src": "Marketing PR 1.4, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "When requests wait longer than a week, or admins ask for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -199,6 +199,7 @@
     "membership-members": "Members",
     "membership-library": "Library",
     "promotions": "Promotions",
+    "coupons": "Coupons",
     "campaigns": "Campaigns"
   },
   "analytics": {
@@ -30736,11 +30737,13 @@
       },
       "campaigns-campaignId": {
         "title": "Campaign",
-        "about": "One campaign: its promotions and what is not ready yet, what it has spent, its goal and its time.",
+        "about": "One campaign: its promotions and what is not ready yet, its links and partner codes, what it has spent, its goal and its time.",
         "good": [
           "Spent here counts what the platform paid through a promotion while this campaign ran. The sellers’ part is not in it.",
           "The budget is checked every 5 minutes, so a campaign can go a little over it.",
           "Ending a campaign does not stop its promotions.",
+          "Openings are counted while the link is on and the campaign runs. They are numbers only: no buyer is stored.",
+          "An order counts for the partner whose code the buyer typed, else for the last campaign link they opened in the 7 days before.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
@@ -30785,6 +30788,29 @@
           {
             "label": "Promotion rules",
             "href": "/settings/promotions"
+          },
+          {
+            "label": "Customer groups",
+            "href": "/customers/groups"
+          }
+        ]
+      },
+      "coupons": {
+        "title": "Coupons",
+        "about": "Every coupon of the platform: codes anyone can type, sets of codes, codes for one customer group, and coupons that belong to one customer.",
+        "good": [
+          "New coupons opens the promotion form: a promotion holds the discount, the dates and the budget, and its codes or coupons use them.",
+          "Give to a customer adds a coupon to one account. No other account can use it.",
+          "An apology coupon belongs to a paid order. Above the limit for one order, or your limit for the month, a second admin has to approve it.",
+          "You cannot give a coupon to your own customer account.",
+          "Cancelling a coupon stops new orders from using it. An order that already has it keeps the discount.",
+          "The cost of a set of codes includes the coupons given to customers from the same promotion.",
+          "Until the GST ruling is in, coupons can only be given from promotions in test mode."
+        ],
+        "related": [
+          {
+            "label": "Promotions",
+            "href": "/promotions"
           },
           {
             "label": "Customer groups",
@@ -35212,7 +35238,7 @@
       "failed": "The codes could not be loaded.",
       "made": "Made",
       "used": "Used",
-      "left": "Left",
+      "left": "Uses left",
       "most": "Most for one promotion",
       "generate": "Generate codes…",
       "generate-more": "Generate more…",
@@ -35781,6 +35807,419 @@
       }
     }
   },
+  "coupons": {
+    "unavailable": "Coupons can't be loaded right now.",
+    "test-mode-only": "We are waiting for a tax ruling on how GST applies to coupons. Until then, coupons work in test orders only, so choose a promotion in test mode.",
+    "test": "Test",
+    "test-help": "Works in test orders only.",
+    "one-customer": "These are the coupons of one customer.",
+    "all-coupons": "Show all coupons",
+    "no-end": "No end",
+    "reward": "{value} off",
+    "kind": {
+      "CODE": "Public code",
+      "CODES": "Set of codes",
+      "GROUP": "Group code",
+      "PERSONAL": "Personal"
+    },
+    "kind-text": {
+      "code": "Public code",
+      "group": "Group code",
+      "personal": "Personal: {source}",
+      "codes": "{count, plural, one {# code} other {# codes}}, {uses, plural, one {# use} other {# uses}} each",
+      "codes-range": "{count, plural, one {# code} other {# codes}}, {least} to {most} uses each"
+    },
+    "source": {
+      "GIFT": "Gift",
+      "APOLOGY": "Apology",
+      "PACK": "Coupon pack",
+      "POINTS": "From points",
+      "INVITE": "Invitation"
+    },
+    "mode": {
+      "real": "Real orders",
+      "test": "Test orders only"
+    },
+    "who": {
+      "anyone": "Anyone",
+      "holders": "Code holders",
+      "group": "One group",
+      "group-named": "Group: {name}",
+      "customer": "1 customer"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "SCHEDULED": "Scheduled",
+      "PAUSED": "Paused",
+      "USED_UP": "Used up",
+      "EXPIRED": "Expired",
+      "CANCELLED": "Cancelled"
+    },
+    "state": {
+      "ready": "Ready to use",
+      "held": "In an unpaid checkout",
+      "used": "Used",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "uses": {
+      "of": "{uses, number} of {max, number}",
+      "open": "{uses, number}, no limit"
+    },
+    "apology-reason": {
+      "LATE_DELIVERY": "Late delivery",
+      "MISSING_ITEM": "Missing item",
+      "WRONG_ITEM": "Wrong item",
+      "POOR_QUALITY": "Poor quality",
+      "SERVICE_PROBLEM": "Problem with our service",
+      "OTHER": "Other"
+    },
+    "decline-reason": {
+      "NOT_JUSTIFIED": "No good reason for it",
+      "AMOUNT_TOO_HIGH": "The amount is too high",
+      "DUPLICATE": "The order already got one",
+      "WRONG_ORDER": "Wrong order",
+      "OTHER": "Other"
+    },
+    "problem": {
+      "network": "The connection failed. Try again: the same coupon is never given twice.",
+      "unavailable": "This can't be done right now. Try again in a minute: the same coupon is never given twice.",
+      "denied": "You do not have permission to do this, or you are signed in as a seller.",
+      "disabled": "Promotions were switched off in this market. Nothing was changed.",
+      "changed": "This changed while you were looking, or it can no longer be used. Close this to see the latest.",
+      "own-account": "This is your own customer account. Ask another admin to give the coupon.",
+      "tax-ruling": "Coupons for real orders cannot be given until the GST ruling is in. Choose a promotion in test mode.",
+      "decided": "Another admin has already decided on this. Close this to see the latest.",
+      "own-request": "You asked for this coupon, so another admin has to decide.",
+      "check": "Check the fields marked below.",
+      "generic": "Something went wrong. Try again: the same coupon is never given twice."
+    },
+    "new": {
+      "action": "New coupons",
+      "title": "What kind of coupon?",
+      "close": "Cancel",
+      "type": {
+        "CART_CODE": "One code for many customers",
+        "BATCH_CODE": "Many different codes"
+      },
+      "help": {
+        "CART_CODE": "A word such as SPRING15 that anyone, or one customer group, can type in the cart.",
+        "BATCH_CODE": "Codes to print or hand out, each for one or more uses. You also give coupons to single customers from this kind."
+      }
+    },
+    "cancel": {
+      "title": "Cancel this coupon of “{name}”?",
+      "body": "{detail}. The customer can no longer use it. An order that already has it keeps the discount. A cancelled coupon cannot be brought back.",
+      "action": "Cancel coupon",
+      "keep": "Keep it",
+      "done": "The coupon of “{name}” was cancelled"
+    },
+    "bulk-cancel": {
+      "title": "{count, plural, =0 {Nothing to cancel} one {Cancel # coupon?} other {Cancel # coupons?}}",
+      "body": "{count, plural, one {The customer can no longer use it. An order that already has it keeps} other {The customers can no longer use them. Orders that already have one keep}} the discount. A cancelled coupon cannot be brought back.",
+      "none": "None of the rows ticked on this page is a customer’s coupon that is still open. To stop a code, pause its promotion.",
+      "left-out": "{count, plural, one {# ticked row is} other {# ticked rows are}} left out: only a customer’s coupon that is still open can be cancelled here.",
+      "other-pages": "{count, plural, one {# row ticked on another page is} other {# rows ticked on other pages are}} not cancelled here.",
+      "more": "and {count, number} more",
+      "action": "{count, plural, one {Cancel coupon} other {Cancel coupons}}",
+      "keep": "{count, plural, one {Keep it} other {Keep them}}",
+      "close": "Close",
+      "result": "{done, plural, one {# coupon was cancelled.} other {# coupons were cancelled.}}{failed, plural, =0 {} one { # could not be cancelled and stays as it was.} other { # could not be cancelled and stay as they were.}}"
+    },
+    "give": {
+      "open": "Give to a customer",
+      "title": "Give a coupon to a customer",
+      "title-for": "Give a coupon to {name}",
+      "cancel": "Cancel",
+      "optional": "Optional",
+      "action": {
+        "gift": "Give coupon",
+        "apology": "Give apology coupon"
+      },
+      "loading": "Loading the promotions",
+      "load-failed": "The promotions could not be loaded.",
+      "no-access": "You cannot give this coupon here, or promotions are off in this market.",
+      "kind": {
+        "legend": "Why are you giving it?",
+        "gift": "As a gift",
+        "gift-help": "A coupon for one customer.",
+        "apology": "To say sorry for an order",
+        "apology-help": "For a paid order that went wrong. Limits apply."
+      },
+      "none": {
+        "title": "No promotion to give a coupon from",
+        "gift": "Create a promotion with many different codes under New coupons, then come back.",
+        "gift-test": "Create a promotion with many different codes under New coupons, in test mode, then come back.",
+        "apology": "Create a promotion with many different codes and a fixed amount under New coupons, then come back.",
+        "apology-test": "Create a promotion with many different codes and a fixed amount under New coupons, in test mode, then come back."
+      },
+      "customer": {
+        "label": "Customer",
+        "choose": "Search by name or email",
+        "failed": "The customers could not be loaded."
+      },
+      "order": {
+        "label": "Order",
+        "help": "Paid orders of this customer, newest first.",
+        "choose": "Search by order number",
+        "empty": "This customer has no paid order.",
+        "failed": "The orders could not be loaded."
+      },
+      "promotion": {
+        "label": "Promotion",
+        "help-gift": "It decides what the coupon is worth, where it works and when it ends.",
+        "help-apology": "It decides where the coupon works and the most it can be worth.",
+        "choose": "Choose a promotion",
+        "open": "no end",
+        "ends": "ends {when}"
+      },
+      "amount": {
+        "label": "Amount ({currency})",
+        "label-optional": "A smaller amount ({currency}), optional",
+        "help-gift": "Leave it empty for {most}.",
+        "help-apology": "Up to {order} for one order and {month} a month need no approval. You have given {used} this month."
+      },
+      "over": {
+        "none": "Within your limits. The customer gets the coupon at once, unless earlier apology coupons for this order take it over the limit.",
+        "ORDER": "Above the limit for one order: a second admin has to approve it first.",
+        "MONTH": "Above your limit for this month: a second admin has to approve it first."
+      },
+      "reason": {
+        "label": "What went wrong?",
+        "choose": "Choose a reason"
+      },
+      "note": {
+        "label": "Note",
+        "help": "For admins only. The customer never sees it."
+      },
+      "uses": {
+        "label": "Number of orders",
+        "help": "How many orders can use this coupon."
+      },
+      "ends": {
+        "label": "Ends",
+        "help": "Leave it empty for the promotion’s own end. The time is in {zone}."
+      },
+      "error": {
+        "customer": {
+          "value": "Choose a customer.",
+          "not-found": "This customer is not active any more."
+        },
+        "promotion": {
+          "value": "Choose a promotion."
+        },
+        "order": {
+          "value": "Choose the order.",
+          "not-found": "This order is not one of this customer’s.",
+          "not-paid": "This order is not paid."
+        },
+        "amount": {
+          "required": "Enter an amount.",
+          "format": "Enter an amount like {example}.",
+          "zero": "Enter more than zero.",
+          "currency": "This currency is not supported here.",
+          "too-much": "At most {most}, the amount of the promotion."
+        },
+        "reason": {
+          "value": "Choose a reason."
+        },
+        "note": {
+          "required": "Say what went wrong.",
+          "value": "Use at most 500 characters, without special symbols."
+        },
+        "uses": {
+          "value": "Enter a number from 1 to {max, number}."
+        },
+        "ends": {
+          "value": "Enter a date and a time.",
+          "past": "Choose a time in the future.",
+          "after-promotion": "The promotion ends before this. Choose an earlier time."
+        }
+      },
+      "done": {
+        "gift": "{name} got the coupon",
+        "apology": "{name} got the apology coupon",
+        "waiting": "Sent to a second admin. {name} gets the coupon when it is approved."
+      }
+    },
+    "pending": {
+      "title": "{count, plural, one {# apology coupon waits for a second admin} other {# apology coupons wait for a second admin}}",
+      "body": "They are above a limit, so the customer has no coupon yet.",
+      "failed": "The apology coupons that wait could not be loaded.",
+      "more": "and {count, number} more, newer than these",
+      "row-name": "{amount} for order {id}",
+      "col": {
+        "amount": "Amount",
+        "why": "What went wrong",
+        "limit": "Limit passed",
+        "order": "Order",
+        "asked": "Asked by",
+        "decide": "Decision"
+      },
+      "limit": {
+        "ORDER": "Limit for one order",
+        "MONTH": "Monthly limit of the admin"
+      },
+      "order": "Order {id}",
+      "customer": "Customer",
+      "you": "You",
+      "another-admin": "Another admin",
+      "own": "Another admin decides",
+      "approve": "Approve…",
+      "decline": "Decline…",
+      "approve-for": "Approve {amount} for order {id}",
+      "decline-for": "Decline {amount} for order {id}",
+      "cancel": "Cancel",
+      "approve-dialog": {
+        "title": "Approve an apology coupon of {amount}?",
+        "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets the coupon at once. You will be asked for a two-step code.",
+        "action": "Approve"
+      },
+      "decline-dialog": {
+        "title": "Decline an apology coupon of {amount}?",
+        "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets no coupon and is not told.",
+        "reason": "Why are you declining?",
+        "action": "Decline"
+      },
+      "done": {
+        "approve": "Approved: the customer got the coupon",
+        "decline": "Declined: no coupon was given"
+      },
+      "note": "Note: {note}"
+    },
+    "card": {
+      "title": "Coupons",
+      "loading": "Loading the coupons",
+      "failed": "The coupons could not be loaded.",
+      "empty": "No coupons",
+      "all": "View all coupons",
+      "give": {
+        "gift": "Give a coupon",
+        "apology": "Give an apology coupon"
+      },
+      "cancel": "Cancel…",
+      "cancel-for": "Cancel the coupon of {name}",
+      "col": {
+        "coupon": "Coupon",
+        "source": "Given as",
+        "state": "Status",
+        "uses": "Uses",
+        "ends": "Ends",
+        "actions": "Actions"
+      }
+    },
+    "list": {
+      "title": "Coupons",
+      "no-access": "You do not have access to coupons.",
+      "tabs": "Coupon views",
+      "tab": {
+        "all": "All",
+        "active": "Active",
+        "used-up": "Used up",
+        "expired": "Expired"
+      },
+      "search": {
+        "label": "Search coupons",
+        "placeholder": "Name or code"
+      },
+      "filter": {
+        "title": "Filter coupons",
+        "name": {
+          "kind": "Kind",
+          "source": "Given as",
+          "status": "Status",
+          "mode": "Mode"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "created": "Created",
+          "uses": "Uses"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "uses": {
+          "first": "Most used first",
+          "second": "Least used first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Coupon",
+        "kind": "Kind",
+        "who": "Who",
+        "status": "Status",
+        "uses": "Uses",
+        "cost": "Cost so far",
+        "ends": "Ends",
+        "created": "Created"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading coupons",
+      "match": "{count, plural, one {# coupon matches} other {# coupons match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} coupons match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Coupons can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No coupons yet",
+        "body": "Codes you make and coupons you give to customers show here.",
+        "no-match": "No coupons match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all coupons on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# coupon selected} other {# coupons selected}}",
+        "all": "{count, plural, one {The # matching coupon is selected} other {All # matching coupons are selected}}",
+        "all-open": "All matching coupons are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "promotion": "Open promotion",
+        "customer": "Open customer",
+        "cancel": "Cancel coupon…"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# coupon selected} other {# coupons selected}}",
+        "all-open": "All matching coupons selected",
+        "export": "Export…",
+        "cancel": "Cancel coupons…"
+      },
+      "export": {
+        "title": "Export coupons",
+        "body": "The file holds every coupon the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # coupon you ticked} other {The file holds the # coupons you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} coupons match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    },
+    "detail": "{reward} · {source}, given {when}"
+  },
   "campaigns": {
     "new": "New campaign",
     "unavailable": "Campaigns can't be loaded right now. Try again in a minute.",
@@ -35997,6 +36436,105 @@
       "ends": "Ends",
       "created": "Created"
     },
+    "links": {
+      "title": "Campaign links",
+      "help": "One link for each place you post or print, so you can see which place brings buyers. A link always opens its page, also after the campaign.",
+      "not-counting": "Counting links is switched off in this market. Links open their page, but no openings or orders are counted.",
+      "unavailable": "The links and partner codes of this campaign can’t be read right now.",
+      "retry": "Try again",
+      "loading": "Loading links and partner codes",
+      "col": {
+        "link": "Link",
+        "page": "Opens page",
+        "opens": "Openings",
+        "counts": "Counting",
+        "partner": "Partner",
+        "code": "Code",
+        "promotion": "Promotion"
+      },
+      "counts-for": "Count {name}",
+      "on": "On",
+      "off": "Off",
+      "turned-on": "{name} is counted again",
+      "turned-off": "{name} is no longer counted",
+      "no-links": "No links yet",
+      "no-links-help": "Add one for each place: an Instagram bio, a flyer, a newsletter.",
+      "add-link": "Add link…",
+      "actions": "Actions",
+      "actions-for": "Actions for {name}",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copy-failed": "The link couldn’t be copied. Select it in the table and copy it.",
+      "edit": "Edit…",
+      "rename": "Rename…",
+      "remove": "Remove…",
+      "remove-action": "Remove",
+      "partners": "Partner codes",
+      "partners-help": "Give a discount code of this campaign to a cook or a local page to see the orders it brings. Nobody is paid automatically.",
+      "codes-denied": "You need permission to manage promotions to see the codes.",
+      "codes-off": "Promotions are switched off in this market, so no code works.",
+      "codes-unavailable": "The codes can’t be read right now. Try again in a minute.",
+      "no-partners": "No partner codes yet",
+      "no-partners-help": "Choose one of this campaign’s discount codes and name its partner.",
+      "no-codes-help": "First create a promotion with a discount code and add it to this campaign.",
+      "no-partners-ended": "This campaign has ended.",
+      "partner-in-use": "Orders came from this partner, so it can’t be removed. You can rename it.",
+      "left-campaign": "Left the campaign",
+      "add-partner": "Add partner…",
+      "new-link": "New link",
+      "edit-link": "Edit “{name}”",
+      "create": "Create link",
+      "save": "Save",
+      "label": {
+        "label": "Name",
+        "help": "Where you use it, for example Instagram bio. Buyers do not see it."
+      },
+      "slug": {
+        "label": "Address",
+        "help": "3 to 40 small letters, digits and hyphens. It can’t be changed later, because it may be printed.",
+        "fixed": "The address of a link can’t be changed."
+      },
+      "page": {
+        "label": "Page to open",
+        "help": "A page of our own site. You can paste its full address."
+      },
+      "new-partner": "New partner code",
+      "rename-partner": "Rename “{name}”",
+      "create-partner": "Add partner",
+      "code": {
+        "label": "Discount code",
+        "help": "Codes of this campaign that have no partner yet. The discount and its limits are set in the promotion."
+      },
+      "name": {
+        "label": "Partner",
+        "help": "The cook or page that shares the code."
+      },
+      "link-added": "{name} was added",
+      "link-saved": "{name} was saved",
+      "partner-added": "{name} was added",
+      "partner-saved": "{name} was saved",
+      "remove-title": "Remove “{name}”?",
+      "remove-link-body": "Its address stops working. Only a link nobody has opened can be removed.",
+      "remove-partner-body": "The code keeps working; it just has no partner. Only a partner no order came from can be removed.",
+      "removed": "{name} was removed",
+      "problem": {
+        "network": "The connection failed. Reload the page to see if anything changed.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller.",
+        "changed": "This campaign changed while you were looking. Close this to see the latest.",
+        "link-taken": "This address is already used. Choose another one.",
+        "partner-taken": "This code already has a partner. Close this to see the latest.",
+        "in-use": "This link was already used, so it can’t be removed. Switch its counting off instead.",
+        "promotions-off": "Promotions were switched off in this market. Nothing was changed.",
+        "promotions-unavailable": "Promotions can’t be read right now. Nothing was changed. Try again in a minute.",
+        "too-many": "A campaign can have at most 50 links.",
+        "slug": "Use 3 to 40 small letters, digits and hyphens, starting and ending with a letter or digit.",
+        "label": "Enter a name of at most 60 characters.",
+        "path": "Choose a page of our own site, like /offers. The cart, checkout and account pages can’t be used.",
+        "name": "Enter a name of at most 80 characters.",
+        "code": "This code can’t be used. Choose a discount code of this campaign.",
+        "generic": "Something went wrong. Nothing was changed. Try again."
+      }
+    },
     "dialog": {
       "cancel": "Cancel",
       "close": "Close",
@@ -36168,6 +36706,13 @@
     "content": {
       "title": "Pages, popups, slides and showcases",
       "help": "What buyers see on the site for this campaign. Each keeps its own dates and approval. Adding one here does not publish it.",
+      "help-dates": "What buyers see on the site for this campaign. Popups, slides and showcases show only while a scheduled campaign they are in is running. They still need their own approval and dates. Pages do not wait for the campaign.",
+      "take-out": {
+        "open": "Take all content out…",
+        "title": "Take the site content out of “{name}”?",
+        "body": "{count, plural, one {The item leaves} other {The # items leave}} the campaign. A popup, slide or showcase that is in no other scheduled campaign then shows by its own dates again, so check those first.",
+        "action": "Take all content out"
+      },
       "help-local": "Only popups can be limited to delivery areas. Pages, slides and showcases show in every area.",
       "not-ready": "{count, plural, one {# item is not ready.} other {# items are not ready.}} The table says why. This does not stop the campaign.",
       "choose": "Choose site content…",
@@ -36204,6 +36749,7 @@
         "outside-zones": "It also shows outside the delivery areas of this campaign."
       },
       "dialog-title": "Site content of “{name}”",
+      "dialog-dates": "A popup, slide or showcase you add to a scheduled campaign leaves the site until the campaign starts. One in several campaigns shows while any of them runs.",
       "dialog-help": "The same item can be in more than one campaign.",
       "total": "{count} of {max} items",
       "chosen": "{count, number} chosen",

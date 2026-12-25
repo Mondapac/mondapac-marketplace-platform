@@ -43,6 +43,7 @@ import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-targets';
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
+import { CAMPAIGN_DISPLAY } from '../application/ports/campaign-display';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
 import {
   BRAND_REFERENCE_STORE,
@@ -59,6 +60,7 @@ import { POPUP_TERMS, type PopupTerms } from '../application/ports/popup-terms';
 import { IntlPopupTerms } from './intl-popup-terms';
 import { MARKET_ZONES, type MarketZones } from '../application/ports/market-zones';
 import { RegistryMarketZones } from './registry-market-zones';
+import { CampaignDisplaySources } from './campaign-display-registry';
 import { OffersRegistry } from './popup-offers-registry';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
@@ -313,6 +315,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
       new OffersRegistry(siteOffers, clock),
   },
   { provide: SITE_OFFERS, inject: [], useFactory: () => new OfferSourcesRegistry() },
+  // Marketing owns campaigns and registers itself here; until then no campaign decides anything.
+  {
+    provide: CAMPAIGN_DISPLAY,
+    inject: [CLOCK],
+    useFactory: (clock: Clock) => new CampaignDisplaySources(clock),
+  },
   // Engagement counts what buyers are shown and registers itself here.
   { provide: POPUP_STATS, inject: [], useFactory: () => new PopupStatsSourceRegistry() },
   {

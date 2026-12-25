@@ -5,6 +5,7 @@ import {
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../contracts/permissions';
 import { ListAdminPromotions } from '../use-cases/list-admin-promotions.use-case';
+import { ListAdminCoupons } from '../use-cases/list-admin-coupons.use-case';
 import { ListReviewQueue } from '../use-cases/list-review-queue.use-case';
 import { ListOwnPromotionPage } from '../use-cases/list-own-promotion-page.use-case';
 import { PROMOTIONS_LISTS } from './list-definitions';
@@ -13,7 +14,7 @@ import { PROMOTIONS_LISTS } from './list-definitions';
 // reader and guarded by the key of the list.
 
 const LIST = PROMOTIONS_LISTS[0]!;
-const OWN = PROMOTIONS_LISTS[2]!;
+const OWN = PROMOTIONS_LISTS[3]!;
 const SAVED = { v: 1, view: 'all', sort: 'created', direction: 'desc' };
 
 describe('the saved filters of the Promotions list', () => {
@@ -93,6 +94,49 @@ describe('the saved filters of the review queue', () => {
       [{ ...saved, filters: { seller: 'x' } }, 'payload.filters.seller'],
     ] as const) {
       expect(QUEUE.parsePayload(payload)).toMatchObject({
+        ok: false,
+        error: { fields: [{ path }] },
+      });
+    }
+  });
+});
+
+describe('the saved filters of the coupons', () => {
+  const COUPONS = PROMOTIONS_LISTS[2]!;
+
+  it('are guarded by the key the list checks, shared with the manage key, and in the audit words', () => {
+    expect(COUPONS).toMatchObject({
+      listKey: 'admin.promotions.coupons',
+      population: 'admin',
+      viewKey: PROMOTIONS_PROMOTION_VIEW.key,
+      shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+    });
+    expect(ListAdminCoupons.access.rule).toEqual({ kind: 'permissions', allOf: [COUPONS.viewKey] });
+    expect(LISTS_AUDIT_LIST_KEYS as readonly string[]).toContain(COUPONS.listKey);
+  });
+
+  it('keep a document the list accepts and refuse any other', () => {
+    const filled = {
+      ...SAVED,
+      view: 'used-up',
+      q: 'gift',
+      filters: {
+        kind: 'GROUP,PERSONAL',
+        source: 'GIFT,APOLOGY',
+        status: 'USED_UP',
+        mode: 'test',
+        customer: '01990000-0000-7000-8000-000000000001',
+      },
+      sort: 'uses',
+    };
+    expect(COUPONS.parsePayload(filled)).toEqual({ ok: true, value: filled });
+    for (const [payload, path] of [
+      [{ ...SAVED, view: 'soon' }, 'payload.view'],
+      [{ ...SAVED, sort: 'ends' }, 'payload.sort'],
+      [{ ...SAVED, filters: { kind: 'X' } }, 'payload.filters.kind'],
+      [{ ...SAVED, filters: { customer: 'x' } }, 'payload.filters.customer'],
+    ] as const) {
+      expect(COUPONS.parsePayload(payload)).toMatchObject({
         ok: false,
         error: { fields: [{ path }] },
       });

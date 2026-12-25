@@ -5,12 +5,14 @@ import {
   Banner,
   Button,
   Card,
+  ConfirmAction,
   EmptyState,
   SuperTable,
   type SuperColumn,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useCampaignCommand, type CampaignProblem } from './campaign-commands.ts';
 import { PopupStatusBadge } from '../content/popups/popup-labels.tsx';
 import { shortInstantInZone } from '../shared/format.ts';
 import {
@@ -52,8 +54,8 @@ export function CampaignContentCard({
   const td = useTranslations('campaigns.detail');
   const tc = useTranslations('campaigns');
   const locale = useLocale();
-  const [choosing, setChoosing] = useState(false);
-  const { items, notReady } = campaign.content;
+  const [open, setOpen] = useState<'choose' | 'take-out' | null>(null);
+  const { items, notReady, byCampaignDates } = campaign.content;
   const day = (instant: string) => shortInstantInZone(instant, locale, zone, true);
 
   /** What the row is called: a slide by its words, anything else by its own name. */
@@ -128,14 +130,19 @@ export function CampaignContentCard({
   ];
   const choose =
     manage && canEditCampaign(campaign.state) && CONTENT_KINDS.some((kind) => readable[kind]) ? (
-      <Button variant="secondary" onClick={() => setChoosing(true)}>
+      <Button variant="secondary" onClick={() => setOpen('choose')}>
         {t('choose')}
+      </Button>
+    ) : manage && campaign.state === 'ENDED' && byCampaignDates && items.length > 0 ? (
+      // An ended campaign keeps its popups, slides and showcases off the site.
+      <Button variant="secondary" onClick={() => setOpen('take-out')}>
+        {t('take-out.open')}
       </Button>
     ) : null;
 
   return (
     <Card title={t('title')}>
-      <p className="text-fg-muted">{t('help')}</p>
+      <p className="text-fg-muted">{t(byCampaignDates ? 'help-dates' : 'help')}</p>
       {campaign.kind === 'LOCAL' ? <p className="text-fg-muted">{t('help-local')}</p> : null}
       {campaign.state !== 'ENDED' && notReady > 0 ? (
         <Banner tone="attention">{t('not-ready', { count: notReady })}</Banner>
@@ -160,19 +167,77 @@ export function CampaignContentCard({
           action={choose}
         />
       )}
-      {choosing ? (
+      {open === 'choose' ? (
         <CampaignContentDialog
           campaign={campaign}
           readable={readable}
           csrfToken={csrfToken}
-          onClose={() => setChoosing(false)}
+          onClose={() => setOpen(null)}
           onStale={onStale}
           onDone={() => {
-            setChoosing(false);
+            setOpen(null);
+            onDone();
+          }}
+        />
+      ) : null}
+      {open === 'take-out' ? (
+        <TakeContentOut
+          campaign={campaign}
+          csrfToken={csrfToken}
+          onClose={() => setOpen(null)}
+          onStale={onStale}
+          onDone={() => {
+            setOpen(null);
             onDone();
           }}
         />
       ) : null}
     </Card>
+  );
+}
+
+/** Takes everything out of an ended campaign, so it shows by its own dates again. */
+function TakeContentOut({
+  campaign,
+  csrfToken,
+  onClose,
+  onDone,
+  onStale,
+}: {
+  readonly campaign: CampaignDetail;
+  readonly csrfToken: string;
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+  readonly onStale: () => void;
+}) {
+  const t = useTranslations('campaigns.content.take-out');
+  const td = useTranslations('campaigns.dialog');
+  const command = useCampaignCommand(csrfToken);
+  const [problem, setProblem] = useState<CampaignProblem | null>(null);
+  const stale = problem === 'changed';
+  async function confirm() {
+    const answer = await command.run(campaign, { kind: 'content', content: [] });
+    if (answer === null) onDone();
+    else if (answer !== 'cancelled' && answer !== 'busy') setProblem(answer);
+  }
+  return (
+    <ConfirmAction
+      open
+      level={2}
+      title={t('title', { name: campaign.name })}
+      body={<p>{t('body', { count: campaign.content.items.length })}</p>}
+      rowName={campaign.name}
+      confirmLabel={t('action')}
+      cancelLabel={td(stale ? 'close' : 'cancel')}
+      pending={command.pending}
+      confirmDisabled={stale}
+      error={problem === null ? null : td(`problem.${problem}`)}
+      onConfirm={() => void confirm()}
+      onCancel={() => {
+        if (command.pending) return;
+        onClose();
+        if (stale) onStale();
+      }}
+    />
   );
 }

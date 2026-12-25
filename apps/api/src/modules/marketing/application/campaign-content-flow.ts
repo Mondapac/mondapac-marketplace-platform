@@ -32,6 +32,8 @@ export interface CampaignContentPart {
   readonly items: readonly CampaignContentItem[];
   /** How many of those the caller may read are not ready. */
   readonly notReady: number;
+  /** The Market shows popups, slides and showcases by the dates of their campaigns. */
+  readonly byCampaignDates: boolean;
 }
 
 type Read = ReadonlyMap<string, CampaignContentView> | ContentUnread;
@@ -68,10 +70,18 @@ export async function contentPartOf(
     const content = answer.get(contentKey(ref)) ?? null;
     return { ...ref, state: 'read', content, issues: contentIssues(campaign, content) };
   });
-  return { items, notReady: items.filter((item) => item.issues.length > 0).length };
+  return {
+    items,
+    notReady: items.filter((item) => item.issues.length > 0).length,
+    byCampaignDates: deps.policy.settings(context.market)?.campaignDisplay === true,
+  };
 }
 
-/** Replaces the site content of a campaign as a set. The content itself does not change. */
+/**
+ * Replaces the site content of a campaign as a set. The content itself does not change. An ended
+ * campaign takes no new content, but gives its own back: a popup it holds is hidden while the
+ * Market shows content by campaign dates.
+ */
 export async function setCampaignContent(
   deps: MarketingDependencies,
   context: CallContext,
@@ -88,23 +98,27 @@ export async function setCampaignContent(
   const now = deps.clock.now();
 
   // Storefront is read before the write unit opens: a unit calls no other module.
-  const linked = await deps.unitOfWork.run<readonly ContentRef[], MarketingFailure>(
+  const linked = await deps.unitOfWork.run<
+    { readonly refs: readonly ContentRef[]; readonly ended: boolean },
+    MarketingFailure
+  >(
     context.market,
     async () => {
       const found = await atVersion(deps, context, id, version);
       if (!found.ok) return found;
-      if (campaignStateOf(found.value, now) === 'ENDED') {
-        return err({ code: 'marketing.invalid-state' });
-      }
-      return ok(await deps.campaigns.contentOf(context.market, id));
+      return ok({
+        refs: await deps.campaigns.contentOf(context.market, id),
+        ended: campaignStateOf(found.value, now) === 'ENDED',
+      });
     },
     { readOnly: true },
   );
   if (!linked.ok) return linked;
   const wantedKeys = new Set(wanted.map(contentKey));
-  const linkedKeys = new Set(linked.value.map(contentKey));
+  const linkedKeys = new Set(linked.value.refs.map(contentKey));
   const added = wanted.filter((ref) => !linkedKeys.has(contentKey(ref)));
-  const removed = linked.value.filter((ref) => !wantedKeys.has(contentKey(ref)));
+  const removed = linked.value.refs.filter((ref) => !wantedKeys.has(contentKey(ref)));
+  if (linked.value.ended && added.length > 0) return err({ code: 'marketing.invalid-state' });
   if (added.length > 0) {
     const answers = await readContent(deps, context, added);
     for (const answer of answers.values()) {
@@ -139,7 +153,7 @@ export async function setCampaignContent(
     await deps.audit.record(
       context,
       CampaignContentChanged.entry(id, {
-        before: auditContentOf(linked.value),
+        before: auditContentOf(linked.value.refs),
         after: auditContentOf(wanted),
       }),
     );
