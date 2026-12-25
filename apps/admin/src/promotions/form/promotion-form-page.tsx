@@ -14,7 +14,10 @@ import {
   Select,
   SwitchRow,
   TextField,
+  WeeklyHoursFields,
   toast,
+  weeklyHoursText,
+  type WeeklyHoursProblem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -50,6 +53,7 @@ import {
   MAX_ZONES,
   PROMOTIONS_WRITE_PATH,
   SEGMENTS,
+  hasHours,
   hasTiers,
   hasZones,
   isLargeCode,
@@ -170,6 +174,7 @@ export function PromotionFormPage({
       | 'zones'
       | 'combinable'
       | 'testMode'
+      | 'hours'
     >,
   ) => ({
     value: String(form[field]),
@@ -178,6 +183,10 @@ export function PromotionFormPage({
     onChange: (event: { target: { value: string } }) =>
       change({ [field]: event.target.value }, field),
   });
+  // Shown after a Save that failed: while the fields are being filled in, half of it is no mistake.
+  const hoursProblem = (refused.hours ??
+    (attempts > 0 ? problems.hours : undefined) ??
+    null) as WeeklyHoursProblem | null;
   const optional = { optionalLabel: tf('optional') };
 
   const showProblems = (found: FormProblems) => {
@@ -273,7 +282,12 @@ export function PromotionFormPage({
     />
   );
   const detail = previewDetail(form, options, zone);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+  };
   const when = (local: string) => {
     const instant = localToInstant(local, zone);
     return instant === null ? null : formatInstantInZone(instant, locale, zone);
@@ -623,6 +637,16 @@ export function PromotionFormPage({
                 {...text('endsAt')}
               />
             </div>
+            {hasHours(type) ? (
+              <WeeklyHoursFields
+                value={form.hours}
+                zone={options.timeZone}
+                savedZone={saved?.hours?.timeZone ?? null}
+                problem={hoursProblem}
+                locale={locale}
+                onChange={(hours) => change({ hours }, 'hours')}
+              />
+            ) : null}
           </Card>
         </form>
 

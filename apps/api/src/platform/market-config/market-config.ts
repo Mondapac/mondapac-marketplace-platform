@@ -1208,6 +1208,86 @@ const registerLookupSchema = z.strictObject({
 });
 
 /**
+ * The limits of a store's opening hours and status (ADR-0064 decision 10). They are the Market's
+ * starting values: the admin settings of these limits come with the seller panel upgrade, PR 1.7.
+ */
+const storeHoursLimitsSchema = z
+  .strictObject({
+    periodsPerDayMax: z.number().int().min(1).max(12),
+    specialDaysMax: z.number().int().min(1).max(100),
+    /** How far ahead a special day or a closing may lie. */
+    daysAheadMax: z.number().int().min(30).max(800),
+    /** The longest busy time or pause. */
+    pauseMaxMinutes: z.number().int().min(30).max(10_080),
+    /** The extra preparation minutes a busy store may choose from, ascending. */
+    busyStepsMinutes: z
+      .array(z.number().int().min(5).max(240))
+      .min(1)
+      .max(6)
+      .refine(
+        (steps) => steps.every((step, i) => i === 0 || step > steps[i - 1]!),
+        'must be ascending without a repeat',
+      ),
+    /** At least 14 days under the 60-day walk of the schedule (ADR-0064 decision 7). */
+    closedDaysMax: z.number().int().min(1).max(46),
+    /**
+     * A closed store takes a pickup order when it opens within this many local days (decision 4).
+     * At least a week: a store on the Market's week, which may hold one day, then keeps its pickup
+     * outside its own closings (decision 5).
+     */
+    pickupDaysAheadMax: z.number().int().min(7).max(30),
+  })
+  .refine((limits) => limits.periodsPerDayMax * limits.specialDaysMax <= 256, {
+    // The audit row of a save lists every special period, and holds at most 256.
+    message: 'periodsPerDayMax times specialDaysMax must not pass 256',
+    path: ['specialDaysMax'],
+  });
+
+/**
+ * What a store picks its special days from (seller panel upgrade PR 1.4). `holidays` are public
+ * holidays with a date an official source has published, for the stores of the named zones;
+ * `occasions` are days whose date moves and is announced late, so they are names only and the
+ * store gives the dates itself. A label takes the limits of a special day's name.
+ */
+const specialDayCalendarSchema = z
+  .strictObject({
+    holidays: z
+      .array(
+        z.strictObject({
+          date: z.iso.date(),
+          name: z.string().trim().min(1).max(60),
+          /** Shown to the store when it picks, never to buyers. */
+          note: z.string().trim().min(1).max(60).optional(),
+          zones: z.array(z.string().min(1)).min(1),
+        }),
+      )
+      .max(500),
+    occasions: z.array(z.string().trim().min(1).max(60)).max(20),
+  })
+  .superRefine(({ holidays, occasions }, context) => {
+    const seen = new Set<string>();
+    holidays.forEach(({ date, zones }, index) =>
+      zones.forEach((zone) => {
+        if (seen.has(`${zone} ${date}`)) {
+          context.addIssue({
+            code: 'custom',
+            message: `${zone} has two holidays on ${date}`,
+            path: ['holidays', index],
+          });
+        }
+        seen.add(`${zone} ${date}`);
+      }),
+    );
+    if (new Set(occasions).size !== occasions.length) {
+      context.addIssue({
+        code: 'custom',
+        message: 'occasions must not repeat',
+        path: ['occasions'],
+      });
+    }
+  });
+
+/**
  * The `sellers` section of a Market file. It starts with what slice 2 (complete details) needs;
  * later slices add the rest of design 4.1 here, each with its own readiness gate (ADR-0013).
  */
@@ -1233,6 +1313,10 @@ const sellersSchema = z
      * it is checked in the use case, never a database CHECK (the bound depends on the currency).
      */
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
+    storeHours: storeHoursLimitsSchema,
+    /** Required, possibly empty: a Market without a checked calendar says so. */
+    specialDayCalendar: specialDayCalendarSchema,
   })
   .superRefine((sellers, context) => {
     const known = new Set<string>();
@@ -1258,6 +1342,15 @@ const sellersSchema = z
         }
       }
     }
+    sellers.specialDayCalendar.holidays.forEach(({ zones }, index) => {
+      for (const zone of zones.filter((one) => !known.has(one))) {
+        context.addIssue({
+          code: 'custom',
+          message: `${zone} does not belong to any of timezones.countries`,
+          path: ['specialDayCalendar', 'holidays', index, 'zones'],
+        });
+      }
+    });
     const regions = sellers.address.regions;
     const zoned = Object.keys(sellers.timezones.byRegion);
     const missing = regions.filter((region) => !zoned.includes(region));
@@ -2041,11 +2134,15 @@ const marketSchema = z
      * `reductionBps` of itself (AU 5000 = half), never below `floorBps` (AU 300 = 3 %) and never
      * above the rate in force, for `months` after the customer joined (AU 12). Without it there is
      * no lower commission.
+     * `sellerDisputeLeadDays` (seller panel upgrade 0.4): the deadline a seller is given on a
+     * payment dispute is this many whole days before the bank's own date (AU 3), 1 to 14, so it
+     * is never the bank's date.
      */
     commissionPayouts: z
       .strictObject({
         defaultRateBps: z.number().int().min(0).max(3000),
         provisionalTaxRateBps: z.number().int().min(0).max(5000),
+        sellerDisputeLeadDays: z.number().int().min(1).max(14),
         payoutTerms: payoutTermsSchema.optional(),
         exclusiveCustomer: z
           .strictObject({

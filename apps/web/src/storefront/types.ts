@@ -870,6 +870,12 @@ export interface MethodOption {
   readonly price: MethodPrice | null;
 }
 
+/** A stretch of time: ISO instants, the end not included. */
+export interface OpenTime {
+  readonly start: string;
+  readonly end: string;
+}
+
 /** One seller's delivery options for an address. */
 export interface SellerDeliveryOptions {
   /** The seller's IANA zone: same day and the scheduled windows use its clock. */
@@ -886,6 +892,11 @@ export interface SellerDeliveryOptions {
    * time first; null: no limit.
    */
   readonly earliestWindowStart: string | null;
+  /**
+   * The stretches of time a scheduled window must lie whole inside (the store's opening hours,
+   * without its pauses and closed days); null: no limit.
+   */
+  readonly scheduledOpenTimes: readonly OpenTime[] | null;
   /**
    * The Market's methods in the fixed order; a method the Market switched off is absent, and so
    * are instant and same day outside the seller's business hours while acceptance is Manual.

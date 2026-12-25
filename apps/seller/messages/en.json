@@ -72,6 +72,8 @@
       "store-name": "Store name",
       "store-logo": "Store logo",
       "store-banner": "Store banner",
+      "store-hours-own": "Your own opening hours",
+      "store-hours-own-words": "open, close, closed, holiday, special day, weekend, hours, Ramadan",
       "stock-locations": "Stock locations",
       "stock-locations-words": "warehouse, pickup address, where stock is kept",
       "order-alerts-repeat": "Keep ringing until answered",
@@ -123,6 +125,7 @@
       "requests": "Requests",
       "sales": "Sales",
       "catalogue": "Catalogue",
+      "marketing": "Marketing",
       "customers": "Customers",
       "accounting": "Accounting"
     },
@@ -136,7 +139,11 @@
     "discounts": "Discounts",
     "discountsWords": "promotions, sale, coupon, code, bundle, offer",
     "campaigns": "Campaigns",
-    "campaignsWords": "join, shared, co-funded, promotion, event, season"
+    "campaignsWords": "join, shared, co-funded, promotion, event, season",
+    "inviteCustomers": "Invite customers",
+    "inviteCustomersWords": "invite link, QR code, share, sign-ups",
+    "exclusivePerks": "Exclusive perks",
+    "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward"
   },
   "home": {
     "title": "Dashboard",
@@ -453,7 +460,7 @@
         "pickups-uncollected": "Pickups ready, not collected"
       },
       "commission-payouts": {
-        "dispute-reply-needed": "Disputes waiting for your reply",
+        "dispute-reply-needed": "Disputed payments to contact us about",
         "payout-holds": "Payouts on hold, disputes included"
       },
       "payments": {
@@ -5769,9 +5776,218 @@
       "action": "Open counter screen"
     }
   },
+  "store-hours": {
+    "title": "Opening hours",
+    "on": "On",
+    "off": "Off",
+    "open": "Open",
+    "closed": "Closed",
+    "cancel": "Cancel",
+    "saved": "Opening hours saved.",
+    "view-only": "Your role can't change the opening hours.",
+    "no-access": {
+      "title": "You can't open opening hours",
+      "body": "This page isn't available for your store yet, or your role doesn't include it. Ask the account owner if you need it."
+    },
+    "own": {
+      "label": "Use your own opening hours",
+      "help-on": "Set the hours of each day below.",
+      "help-off": "Your store follows Mondapac's usual hours, shown below. Turn this on to set your own."
+    },
+    "week": {
+      "title": "Weekly hours",
+      "help": "Times are in your store's time zone ({zone})."
+    },
+    "period": {
+      "start": "{day}, opening time {number}",
+      "end": "{day}, closing time {number}",
+      "to": "to",
+      "add": "Add hours",
+      "add-name": "Add hours to {day}",
+      "remove": "Remove {name}",
+      "remove-name": "{day}, {hours}",
+      "unfinished": "unfinished hours",
+      "same-day": "{start} to {end}",
+      "next-day": "{start} to {end} (next day)",
+      "all-day": "Open 24 hours",
+      "day-long": "24 hours from {start}",
+      "span": {
+        "whole-day": "24 hours",
+        "midnight": "Midnight",
+        "next-day": "Next day"
+      }
+    },
+    "copy": {
+      "action": "Copy to other days",
+      "title": "Copy hours to other days",
+      "from": "Copy the hours of",
+      "to": "To these days",
+      "option": "{day}: {hours}",
+      "confirm": "{count, plural, =0 {Copy} one {Copy to # day} other {Copy to # days}}"
+    },
+    "special": {
+      "title": "Special days",
+      "help": "On these days, these hours replace your weekly hours.",
+      "add": "Add a day",
+      "calendar": "Add from calendar",
+      "empty": "No special days yet. Add the days when you close or keep different hours.",
+      "full": "You have reached the limit of {max} special days. Remove one to add another.",
+      "name": "{name}, {range}",
+      "edit": "Edit {name}",
+      "remove": "Remove {name}",
+      "none": "Not set",
+      "change": "Special day, {date}"
+    },
+    "dialog": {
+      "add-title": "Add a special day",
+      "edit-title": "Edit special day",
+      "add": "Add",
+      "apply": "Apply",
+      "first": "Date",
+      "last": "Last date",
+      "last-help": "Only for several days in a row.",
+      "optional": "optional",
+      "open": "Open on this day",
+      "open-help": "Leave it off to close for the whole day.",
+      "day": "Special day",
+      "name": "Name",
+      "name-help": "Buyers see this name next to the date.",
+      "error": {
+        "first": "Choose a date.",
+        "past": "Choose today or a later date.",
+        "too-far": "Choose a date up to {date}.",
+        "order": "The last date is before the first date.",
+        "taken": "{range} is already a special day. Edit that one instead.",
+        "too-many": "You can have up to {max} special days."
+      }
+    },
+    "calendar": {
+      "title": "Add from calendar",
+      "holidays": "Public holidays",
+      "holidays-help": "They are added as closed days. To open on one of them, edit it after you add it.",
+      "holiday": "{date} · {name}",
+      "added": "Already a special day",
+      "add": "{count, plural, =0 {Add days} one {Add # closed day} other {Add # closed days}}",
+      "too-many": "{count, plural, =0 {You have reached the limit of special days.} one {You can add only # more special day.} other {You can add only # more special days.}}",
+      "occasions": "Other occasions",
+      "occasions-help": "The dates of these change every year. Choose one, then enter its dates and hours.",
+      "occasion": "Add {name}"
+    },
+    "preview": {
+      "title": "Next 7 days",
+      "help": "With the changes on this page.",
+      "today": "Today"
+    },
+    "effects": {
+      "title": "What this changes",
+      "buyers": "Buyers see “Open now” or your next opening time.",
+      "instant": "Instant and Same day delivery are offered only while you are open.",
+      "windows": "Delivery windows are only within your opening hours. Buyers see when they can collect a pickup order.",
+      "accept": "Your time to accept an order counts only while you are open."
+    },
+    "error": {
+      "incomplete": "Enter an opening and a closing time.",
+      "overlap-same-day": "These hours overlap. Change one of the times.",
+      "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
+      "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
+      "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
+      "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
+      "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
+      "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
+      "claim-term": "This name can't mention a certification. Change the name.",
+      "check": "This can't be saved. Check the dates, times and name."
+    },
+    "failed": {
+      "denied": "You don't have permission to change the opening hours.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "invalid": "The hours were not saved. Fix what is marked below.",
+      "stale": "Someone changed the opening hours. Reload the page and try again.",
+      "unavailable": "The hours were not saved. Try again."
+    },
+    "closing": {
+      "title": "Closed for days",
+      "help": "Stop taking orders for a while. Your weekly hours stay as they are.",
+      "open": "Close for days",
+      "none": "Your store isn't closed for any days.",
+      "unreadable": "This couldn't be loaded. Reload the page.",
+      "now": "Closed now",
+      "planned": "Planned",
+      "message": "Message for buyers: {message}",
+      "change": "Change dates",
+      "end-now": "Open again",
+      "end-planned": "Cancel closing",
+      "end": {
+        "title-now": "Open the store again?",
+        "title-planned": "Cancel this closing?",
+        "body-now": "Buyers can order again in your opening hours.",
+        "body-planned": "Your store stays open on these days: {range}.",
+        "keep": "Go back"
+      },
+      "ended-now": "Your store is open again.",
+      "ended-planned": "Closing cancelled.",
+      "done": "Closing saved.",
+      "dialog": {
+        "title": "Close the store for some days",
+        "first": "First day",
+        "first-fixed": "Your store is already closed, so only the last day can change.",
+        "last": "Last day",
+        "last-help": "Up to {max} days.",
+        "message": "Message for buyers",
+        "optional": "optional",
+        "message-help": "One line, for example when you are back.",
+        "check": "Choose both dates to see the orders you still have.",
+        "checking": "Checking your orders…",
+        "unread": "Your orders couldn't be loaded.",
+        "retry": "Try again",
+        "no-orders": "You have no open orders on these days.",
+        "orders": "{count, plural, one {# order needs you before you close} other {# orders need you before you close}}",
+        "many": "You have many open orders. The first {count} are shown.",
+        "orders-list": "Open orders",
+        "orders-help": "Closing does not cancel them.",
+        "accept": "Waiting for your answer",
+        "prepare": "To prepare",
+        "ready": "Ready",
+        "rest": "and {count} more",
+        "agree": "I will finish or reject these orders",
+        "confirm": "{count, plural, =0 {Close the store} one {Close for # day} other {Close for # days}}"
+      },
+      "error": {
+        "before-first": "The last day is before the first day.",
+        "past": "Choose today or a later day.",
+        "too-far": "This is too far ahead. Choose an earlier day.",
+        "closed-now": "Your store is already closed. Only the last day can change.",
+        "closed-too-long": "You can close for up to {max} days in a row, including closed special days next to them.",
+        "too-little-open-time": "Too little open time is left around these days to accept orders in time. Choose fewer days.",
+        "claim-term": "The message can't mention a certification. Change the message.",
+        "message": "This message can't be used. Change the message.",
+        "check": "This can't be saved. Check the dates and the message.",
+        "orders-changed": "Your open orders have changed. Check the list again.",
+        "stale": "This closing has changed. Reload the page.",
+        "denied": "You don't have permission to close the store.",
+        "csrf": "Your session expired. Reload the page.",
+        "throttled": "Too many tries. Wait a moment and try again.",
+        "unavailable": "This didn't work. Try again."
+      }
+    }
+  },
   "disputes": {
     "badge": "Payment disputed",
     "held": "Held until the dispute is closed.",
+    "reason-line": "Reason: {reason}",
+    "reason": {
+      "not-received": "Order not received",
+      "not-as-described": "Not as described",
+      "payment-not-recognised": "Payment not recognised",
+      "refund-not-received": "Refund not received",
+      "charged-twice": "Charged more than once",
+      "other": "Other"
+    },
+    "contact-by": "Contact us by {when} with anything that can help, such as proof of delivery.",
+    "contact-passed": "The time to contact us ended on {when}. Contact us now if you can still help.",
+    "contact": "Contact us",
+    "contact-label": "Contact us about order {id}",
+    "contact-subject": "Payment dispute on order {id}",
     "closed-recovered": "Dispute closed. {amount} was taken from your earnings.",
     "card": {
       "title": "Disputed orders",
@@ -6088,16 +6304,14 @@
       "no-access-body": "Your role doesn't include any settings page. Ask the account owner to add one.",
       "group": {
         "store": "Store",
-        "team": "Team",
-        "customers": "Customers"
+        "team": "Team"
       },
       "link": {
         "store-profile": "Store profile",
+        "store-hours": "Opening hours",
         "stock-locations": "Stock locations",
         "order-alerts": "Order alerts",
         "team": "Members",
-        "invite-customers": "Invite customers",
-        "exclusive-perks": "Exclusive perks",
         "certificates": "Certificates"
       }
     },
@@ -6631,6 +6845,7 @@
         "body": "Ask the account owner to give your role access to promotions."
       },
       "intro": "Perks for customers who joined through your invite link. You choose the discount and the cashback; the lower commission is applied automatically.",
+      "intro-commission": "Orders from customers who joined through your invite link have a lower commission. It is applied automatically.",
       "loading": "Loading perks…",
       "off": "Promotions are not available in your Market",
       "discount": {
@@ -6933,6 +7148,7 @@
         "about": "One order: what to pack, the delivery window and the customer's note. Mark it ready when it is packed.",
         "good": [
           "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "If the payment is disputed, a notice at the top shows the reason and how to contact us.",
           "Dates and times are in your store's time zone ({zone}).",
           "When the customer picks up, their order page shows your approved store address from payment until they collect it."
         ],
@@ -7178,11 +7394,11 @@
         "related": [
           {
             "label": "Invite customers",
-            "href": "/settings/invite-customers"
+            "href": "/invite-customers"
           },
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
@@ -7193,11 +7409,11 @@
         "related": [
           {
             "label": "Invite customers",
-            "href": "/settings/invite-customers"
+            "href": "/invite-customers"
           },
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
@@ -7215,6 +7431,7 @@
         "about": "What your store sold on paid orders, the delivery fees, the platform commission, what refunds took back and your balance.",
         "good": [
           "A refund can take your balance below zero.",
+          "If a customer disputes a payment, Disputed orders shows the reason, and until when you can contact us with proof such as a delivery photo.",
           "The payouts tab lists every payout, planned or sent, by payout day.",
           "Dates and times are in your store's time zone ({zone})."
         ],
@@ -7240,6 +7457,7 @@
         "title": "Today's tasks",
         "about": "Everything in your store that needs you, most urgent first.",
         "good": [
+          "A disputed payment is not answered in the panel. Open the task, then contact us before the time shown.",
           "Each task opens the page where you do it. The count and the status tell you how many items wait and how long they have waited."
         ],
         "related": []
@@ -7298,6 +7516,19 @@
         "good": ["Changes are public as soon as you save them."],
         "related": []
       },
+      "settings-store-hours": {
+        "title": "Opening hours",
+        "about": "When your store is open, in your store's own time zone.",
+        "good": [
+          "While your own hours are off, your store follows Mondapac's usual hours.",
+          "A closing time before the opening time is on the next day. For example, 4:00 pm to 1:00 am.",
+          "A special day replaces the weekly hours of that date. Use it for holidays, and for longer or shorter days.",
+          "Use Close for days when you are away. Orders you already have are not cancelled.",
+          "Buyers see the name of a special day, so keep it short and clear.",
+          "Next 7 days shows how your store opens with the changes you have not saved yet."
+        ],
+        "related": []
+      },
       "settings-stock-locations": {
         "title": "Stock locations",
         "about": "Where you keep stock, in the order we use it to fill orders.",
@@ -7325,18 +7556,18 @@
         ],
         "related": []
       },
-      "settings-invite-customers": {
+      "invite-customers": {
         "title": "Invite customers",
         "about": "Share your link or QR code. People who sign up through it become your exclusive customers.",
         "good": [],
         "related": [
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
-      "settings-exclusive-perks": {
+      "exclusive-perks": {
         "title": "Exclusive perks",
         "about": "Perks for customers who joined through your invite link.",
         "good": [
@@ -7477,6 +7708,7 @@
         "good": [
           "A new store’s discounts, and high percentages, wait for approval first. The page says so before you save.",
           "Set a budget to limit what the discount can cost you.",
+          "Only on certain days or hours: outside them buyers do not get the discount. The hours are on your store’s clock.",
           "The type and the code cannot be changed after you create the discount."
         ],
         "related": [
@@ -8559,6 +8791,7 @@
       "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
       "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
+        "hours": "Runs only on",
         "products": "Products",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
@@ -8603,7 +8836,7 @@
         "OTHER": "Other"
       },
       "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
-      "exclusive": "You change this discount in Settings, under Exclusive perks.",
+      "exclusive": "You change this discount on the Exclusive perks page.",
       "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
@@ -8851,6 +9084,7 @@
       "starts": "Starts",
       "ends": "Ends",
       "no-end": "No end date",
+      "hours": "Runs only on",
       "joined": "You joined"
     },
     "detail": {
@@ -8888,6 +9122,7 @@
         "not-started": "You can leave until it starts on {start}. After that you cannot leave it yourself.",
         "ends": "It ends on {end}.",
         "no-end": "It has no end date.",
+        "hours": "Buyers get the discount only at these times: {hours}.",
         "terms-change": "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again."
       },
       "leave": {

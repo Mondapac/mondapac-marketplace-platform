@@ -36,6 +36,9 @@ read only when the session holds `ordering.seller-order.view`:
 Tracked in the central register (FE-066 to FE-081), among them: overdue thresholds editable in admin
 Settings, and counts from a read model if the work queue's p95 grows. Also FE-095: a delivery-by
 promise for instant and same-day orders once shipped (today only their ready-by time is a promise).
+- A queue's count and its overdue part are two statements, so a row settled between them
+  can leave overdue above count for one read, which the composer refuses as malformed
+  (FE-20261225-work-queue-count-one-snapshot).
 
 ## Review notes (PR 1225)
 
@@ -146,7 +149,7 @@ Counts are cached per seller and access state, except the live queues.
 | ----------------------------------------- | -------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ordering.late-orders`                    | critical, live | `ordering.seller-order.view`       | The admin late-delivery rule for this seller only. Overdue: past the promise by more than 1 hour.                                                                                                                                                     |
 | `ordering.awaiting-acceptance` | critical, live | `ordering.seller-order.view` | Paid orders the seller has not accepted or rejected yet (confirmed, `to-ship`, not cancelled, not refunded in full). They have no ready-by time yet, so none is also late (no double count). Overdue: the acceptance deadline has passed; `oldestAt`: earliest payment. |
-| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: deadline passed; `oldestAt`: nearest deadline.                                                                                              |
+| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: the seller's own deadline passed; `oldestAt`: the nearest one (never the bank's date; commission-payouts notes, "What a seller sees of a dispute").                                                                           |
 | `payments.payouts-blocked`                | critical       | `payments.payout-account.view`     | 0 or 1: the seller's account is `restricted` or `payouts_enabled` is false (onboarding not finished counts too). No account: 0. Overdue 0; `oldestAt`: the account's last update.                                                                     |
 | `ordering.to-ship-today`                  | today          | `ordering.seller-order.view`       | Paid, `to-ship`, not marked ready, not refunded in full; accepted with a ready-by (acceptance plus the minutes) from now to the end of the seller's local day, or a scheduled window that starts that day and has not ended. Never late (no double count). Overdue 0; `oldestAt`: earliest payment. |
 | `ordering.pickups-uncollected`            | today          | `ordering.seller-order.view`       | Pickup orders marked ready, not collected. Overdue: ready since before 48 hours; `oldestAt`: earliest ready time.                                                                                                                                     |
@@ -230,7 +233,7 @@ number of days of the previous month, cut at its end).
   row links to the page where it is done (orders, earnings, payout account, reviews).
 - "Payouts paused or not set up" counts an account whose setup is not finished as well as a
   restricted one, so its words name both; its status is "Fix payout details".
-- A dispute's hold is counted in both "Disputes waiting for your reply" and "Payouts on hold,
+- A dispute's hold is counted in both "Disputed payments to contact us about" and "Payouts on hold,
   disputes included"; the hold row says so.
 - "Orders to ship today" shows its count with no age. Design section 3 shows "Next by 2 pm", but
   the API gives the earliest payment as `oldestAt`, and how long ago an order was paid is not what
@@ -814,4 +817,3 @@ only; an acting-as session is refused), counts only (no text, buyer or seller):
   index and the open-report count reads the market's report rows; both stay small because a held
   review or an open report is a short-lived state. Revisit with a partial index
   (`WHERE status = 'held'`, `WHERE status = 'open'`) if a Market ever keeps thousands waiting.
-

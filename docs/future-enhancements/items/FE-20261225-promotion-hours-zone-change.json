@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-promotion-hours-zone-change",
+  "area": "seller",
+  "title": "Move discount hours when a store changes its time zone",
+  "desc": "The hours of a discount keep the time zone the store had when it was saved. When the store's operating zone changes, saved discounts stay on the old clock until the seller saves them again; the form says so, but nothing tells a seller who does not open it.",
+  "src": "Marketing plan PR 2.2",
+  "date": "2026-12-25",
+  "trig": "When the first store with hours on a discount changes its time zone",
+  "prio": "پایین",
+  "status": "موکول"
+}

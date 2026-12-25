@@ -31,6 +31,7 @@ import {
   type SellerOrderPageView,
 } from '../domain/order-views';
 import type { OrderingDependencies } from './checkout-flow';
+import { readStepDeadlines, type StepDeadlines } from './store-deadlines-flow';
 import { deliveredEvent } from './delivery-event';
 import { labelSellerOrders, settled } from './order-labels';
 import {
@@ -71,6 +72,8 @@ interface Detailed {
 
 export type FulfilmentFailure =
   | { readonly code: 'access.denied' }
+  /** The deadline the step starts could not be worked out: nothing was written, try again. */
+  | { readonly code: 'access.unavailable' }
   | {
       readonly code: 'validation.failed';
       readonly fields: readonly { path: string; code: string }[];
@@ -438,6 +441,8 @@ export async function markSellerOrderReady(
   // carries none. The code is made before the unit, because it uses the buyer's key; the unit
   // stores it with the ready time, once (a repeat finds the order ready and makes none).
   let issued: IssuedPickupCode | null = null;
+  // When the platform cancels it if nobody collects it, by the store's own hours (ADR-0064).
+  let deadlines: StepDeadlines | null = null;
   const peek = await deps.unitOfWork.run<SellerOrderRecord | null, FulfilmentFailure>(
     context.market,
     async () => ok(await deps.orders.findForSeller(context.market, sellerId, sellerOrderId.value)),
@@ -449,6 +454,7 @@ export async function markSellerOrderReady(
       peek.value.sellerOrder.acceptedAt !== null &&
       peek.value.sellerOrder.fulfilment === 'to-ship'
     ) {
+      deadlines = await readStepDeadlines(deps, context, sellerId);
       const made = await deps.pickupVault.issue(
         context.market,
         peek.value.accountId,
@@ -494,11 +500,16 @@ export async function markSellerOrderReady(
       outcome = 'ordering.seller-order-not-accepted';
       return err({ code: 'ordering.seller-order-not-accepted' } as const);
     }
-    const ready = markReady(record.sellerOrder, now);
-    if (ready === null) {
+    const marked = markReady(record.sellerOrder, now);
+    if (marked === null) {
       outcome = 'ordering.fulfilment-conflict';
       return err({ code: 'ordering.fulfilment-conflict' } as const);
     }
+    if (issued !== null && deadlines === null) {
+      outcome = 'access.unavailable';
+      return err({ code: 'access.unavailable' } as const);
+    }
+    const ready = { ...marked, collectDeadlineAt: deadlines?.collectDeadline(now) ?? null };
     if ((await deps.orders.saveReady(context.market, ready)) !== 'saved') {
       // A second tab won the race: if it said ready, this is a repeat, else the order moved on.
       const fresh = await deps.orders.findForSeller(context.market, sellerId, sellerOrderId.value);
@@ -583,7 +594,9 @@ export async function markSellerOrderReady(
  * one). Idempotent: a repeat answers the current state and writes no second event. A cancelled
  * order (by an admin or the buyer) is refused with `ordering.seller-order-refunded`; one already
  * past acceptance answers its state. The guarded write holds the seller order's row lock, so a
- * cancellation racing it either commits first (this refuses) or sees the acceptance.
+ * cancellation racing it either commits first (this refuses) or sees the acceptance. The ready
+ * deadline is stored with it while the Market's store hours switch is on (ADR-0064); settings or
+ * hours that cannot be read refuse the acceptance with `access.unavailable`.
  */
 export async function acceptSellerOrderAsSeller(
   deps: OrderingDependencies,
@@ -596,6 +609,7 @@ export async function acceptSellerOrderAsSeller(
   if (!sellerOrderId.ok) return sellerOrderId;
   const now = deps.clock.now();
   let outcome = 'accepted';
+  const deadlines = await readStepDeadlines(deps, context, sellerId);
   const done = await deps.unitOfWork.run<Detailed, FulfilmentFailure>(context.market, async () => {
     const answer = async (current: SellerOrderRecord, why: string) => {
       outcome = why;
@@ -605,7 +619,10 @@ export async function acceptSellerOrderAsSeller(
         pickup: await pickupStatusFor(deps, context.market, current.sellerOrder),
       });
     };
-    const refused = (code: 'ordering.seller-order-refunded' | 'ordering.fulfilment-conflict') => {
+    const refused = (
+      code:
+        'ordering.seller-order-refunded' | 'ordering.fulfilment-conflict' | 'access.unavailable',
+    ) => {
       outcome = code;
       return err({ code } as const);
     };
@@ -616,8 +633,10 @@ export async function acceptSellerOrderAsSeller(
     }
     if (record.sellerOrder.acceptedAt !== null) return answer(record, 'already-accepted');
     if (record.sellerOrder.cancelledAt !== null) return refused('ordering.seller-order-refunded');
-    const accepted = acceptSellerOrder(record.sellerOrder, now);
-    if (accepted === null) return refused('ordering.fulfilment-conflict');
+    const taken = acceptSellerOrder(record.sellerOrder, now);
+    if (taken === null) return refused('ordering.fulfilment-conflict');
+    if (deadlines === null) return refused('access.unavailable');
+    const accepted = { ...taken, readyDeadlineAt: deadlines.readyDeadline(taken, now) };
     if ((await deps.orders.saveAccepted(context.market, accepted)) !== 'saved') {
       // Another tab won (a repeat), or the order was cancelled meanwhile.
       const fresh = await deps.orders.findForSeller(context.market, sellerId, sellerOrderId.value);

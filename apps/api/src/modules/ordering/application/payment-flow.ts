@@ -8,7 +8,6 @@ import {
   confirmOrder,
   creditOf,
   type OrderState,
-  type PaidAcceptance,
   type PaymentState,
 } from '../domain/order';
 import { acceptByOf, acceptTargetOf, acceptanceClockOf } from '../domain/acceptance';
@@ -22,6 +21,7 @@ import {
 } from '../domain/events';
 import type { OrderingDependencies } from './checkout-flow';
 import { takeCredit } from './credit-payment-flow';
+import { acceptanceByStoreHours, type AcceptanceAtPayment } from './store-deadlines-flow';
 
 // The internal path package 2 (the Stripe webhook receiver) calls, as the system actor, after it
 // has verified the event and re-read the object from Stripe. Both operations are idempotent: a
@@ -40,22 +40,33 @@ const COMMIT_ATTEMPTS = 3;
 const CLEAR_ATTEMPTS = 3;
 /** An order with store credit is finished by the worker when it is not confirmed this long after. */
 const FINISH_AFTER = Temporal.Duration.from({ minutes: 10 });
+/**
+ * The try at which an order whose store gives no acceptance deadline is given up (ADR-0064 decision
+ * 7): its hold is released and it is cancelled. Below payments' `MAX_ATTEMPTS`, after which nobody
+ * would release the hold.
+ */
+export const NO_DEADLINE_ATTEMPTS = 3;
 const RETRY: Result<never, PaymentFailure> = err({ code: 'ordering.try-again' });
 
 /**
  * How the seller orders of an order start once paid (seller accept flow): read before any money
- * or stock moves, because the business deadline needs each seller's zone. `undefined` when the
- * acceptance settings or a zone could not be read: the confirmation is retried (fail closed, never
- * a guessed deadline). The deadline itself is worked out from the confirmation time, in the confirming unit.
+ * or stock moves, because the business deadline needs each seller's zone. `unreadable` when the
+ * acceptance settings, a zone or a store's hours could not be read: the confirmation is retried
+ * (fail closed, never a guessed deadline). The deadline itself is worked out from the confirmation
+ * time, in the confirming unit. While the Market's switch is on it follows the stores' own hours.
  */
 async function acceptanceAtPayment(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
-): Promise<((paidAt: Temporal.Instant) => PaidAcceptance) | undefined> {
+  captured: boolean,
+): Promise<AcceptanceAtPayment> {
   // The admin's Order acceptance settings; unreadable, the confirmation is retried (no guess).
   const rules = await deps.policy.acceptanceRules(context);
-  if (rules === null) return undefined;
+  if (rules === null) return 'unreadable';
+  if (rules.storeHoursEnabled) {
+    return acceptanceByStoreHours(deps, context, order, rules, captured);
+  }
   if (!rules.enabled) return () => ({ kind: 'accepted-at-payment' });
   const zones = new Map<string, string>();
   try {
@@ -66,7 +77,7 @@ async function acceptanceAtPayment(
       zones.set(seller.sellerId, await deps.sellerZones.zoneOf(context, seller.sellerId));
     }
   } catch {
-    return undefined;
+    return 'unreadable';
   }
   return (paidAt) => {
     const acceptBy = new Map(
@@ -165,29 +176,11 @@ async function captureMoney(
   return state.value === 'taken' ? 'taken' : 'refused';
 }
 
-/** Gives the committed stock of an order back and cancels it: its card no longer holds any money. */
-async function undoCommitted(
-  deps: OrderingDependencies,
-  context: CallContext,
-  order: OrderState,
-  reason: 'payment-failed' | 'superseded',
-): Promise<Result<OrderState | null, PaymentFailure>> {
-  for (const line of order.lines) {
-    await deps.inventory.cancelCommittedLine(context, { orderLineId: line.id });
-  }
-  return update(
-    deps,
-    context,
-    order.id,
-    (o) => cancelOrder(o, reason, 'voided', deps.clock.now()),
-    (cancelled) => [orderCancelledEvent(cancelled, deps.clock.now())],
-  );
-}
-
 /**
  * `confirm-payment`: the card holds the money (authorised). Stock first, money second:
  * 1. an order that is not pending, or whose amount differs, is voided, never captured;
- * 2. the inventory reservation is committed (the stock is now ordered);
+ * 2. the inventory reservation is committed (the stock is now ordered), once every seller order is
+ *    known to get an acceptance deadline ({@link NO_DEADLINE_ATTEMPTS});
  * 3. the store credit held for the order is taken, where it has some;
  * 4. only then is the card's money captured, with a key derived from the order;
  * 5. the order is confirmed and the cart lines are cleared.
@@ -287,7 +280,7 @@ export async function completePayment(
   deps: OrderingDependencies,
   context: CallContext,
   authorised: OrderState,
-  input: Pick<AuthorisedPayment, 'paymentIntentId'>,
+  input: Pick<AuthorisedPayment, 'paymentIntentId' | 'captured' | 'attempt'>,
 ): Promise<Result<ConfirmOutcome, PaymentFailure>> {
   const orderId = authorised.id;
   // The same cart already paid by another order of the customer while this one waited (a second
@@ -298,13 +291,30 @@ export async function completePayment(
   if (twin === undefined) return RETRY;
   if (twin !== null) {
     if (!(await voidMoney(deps, authorised, input.paymentIntentId))) return RETRY;
-    const settled = await release(deps, context, authorised, 'superseded', 'voided', true);
+    const settled = await release(deps, context, authorised, 'superseded', 'voided', 'give-back');
     return settled.ok ? ok('voided') : settled;
   }
 
-  // Before any stock or money moves: a zone that cannot be read retries the whole confirmation.
-  const acceptance = await acceptanceAtPayment(deps, context, authorised);
-  if (acceptance === undefined) return RETRY;
+  // Before any stock or money moves: a zone or a store's hours that cannot be read retry the whole
+  // confirmation. A store that gives no deadline is asked a few times more, then the hold is let go:
+  // an earlier try may have committed the stock already (its capture had no answer), so it is given
+  // back as for a refused capture. Voided first: a capture that did pass refuses the void, and the
+  // next try then sees the money taken.
+  const acceptance = await acceptanceAtPayment(deps, context, authorised, input.captured === true);
+  if (acceptance === 'unreadable') return RETRY;
+  if (acceptance === 'no-deadline') {
+    if (!(input.attempt >= NO_DEADLINE_ATTEMPTS)) return RETRY;
+    if (!(await voidMoney(deps, authorised, input.paymentIntentId))) return RETRY;
+    const settled = await release(
+      deps,
+      context,
+      authorised,
+      'stock-unavailable',
+      'voided',
+      'give-back',
+    );
+    return settled.ok ? ok('voided') : settled;
+  }
 
   const commitRequest = {
     reservationId: authorised.reservationId,
@@ -340,7 +350,14 @@ export async function completePayment(
   if (captured === 'retry') return RETRY;
   if (captured === 'refused') {
     // Refused for good (for example the authorisation lapsed): give the stock back.
-    const settled = await undoCommitted(deps, context, authorised, 'payment-failed');
+    await giveBackCommitted(deps, context, authorised);
+    const settled = await update(
+      deps,
+      context,
+      orderId,
+      (o) => cancelOrder(o, 'payment-failed', 'voided', deps.clock.now()),
+      (cancelled) => [orderCancelledEvent(cancelled, deps.clock.now())],
+    );
     return settled.ok ? ok('voided') : settled;
   }
 
@@ -452,9 +469,21 @@ async function reload(
   return read.ok ? read.value : null;
 }
 
+/** Gives the committed stock of an order back, line by line. */
+async function giveBackCommitted(
+  deps: OrderingDependencies,
+  context: CallContext,
+  order: OrderState,
+): Promise<void> {
+  for (const line of order.lines) {
+    await deps.inventory.cancelCommittedLine(context, { orderLineId: line.id });
+  }
+}
+
 /**
- * Releases the stock hold and cancels a pending order. `undo`: the card was voided by the run that
- * committed the stock before (a repeat), so committed stock is given back instead of waited for.
+ * Releases the stock hold and cancels a pending order. `whenCommitted`: stock already committed
+ * means a confirm is in progress and asks for a retry; `give-back` only for the confirm itself, once
+ * the money is voided.
  */
 async function release(
   deps: OrderingDependencies,
@@ -462,7 +491,7 @@ async function release(
   order: OrderState,
   reason: 'expired' | 'payment-failed' | 'stock-unavailable' | 'superseded',
   paymentState: PaymentState,
-  undo = false,
+  whenCommitted: 'retry' | 'give-back' = 'retry',
 ): Promise<Result<OrderState | null, PaymentFailure>> {
   // A reservation already gone (expired, superseded) answers not-found: nothing left to release.
   const released = await deps.inventory.releaseReservation(context, {
@@ -471,7 +500,8 @@ async function release(
   });
   // Committed meanwhile: a confirm is in progress, so this cancel must not win.
   if (!released.ok && released.error.code === 'inventory.reservation.committed') {
-    return undo ? undoCommitted(deps, context, order, 'superseded') : RETRY;
+    if (whenCommitted === 'retry') return RETRY;
+    await giveBackCommitted(deps, context, order);
   }
   const settled = await update(
     deps,

@@ -5,6 +5,7 @@ import {
 import {
   testAreas,
   testOrderingPolicy,
+  TEST_ACCEPTANCE_RULES,
   testAcceptance,
 } from '../../../../test/support/ordering-policy';
 import { addBusinessMinutes, type AcceptanceRules } from '../domain/acceptance';
@@ -33,6 +34,7 @@ import {
   FakeAttemptLimits,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   AllowAllDeliveryMethods,
   FakeShipping,
   FakeShipToCipher,
@@ -57,6 +59,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import type { CheckoutLine } from '../../cart';
 import { ConfigOrderingPolicy } from '../infrastructure/config-ordering-policy';
 import type { OrderingDependencies } from './checkout-flow';
+import { weekOfBusinessHours, type StoreSchedule } from '../../sellers';
 import { adminListOrders, sellerListOrders } from '../../../../test/support/order-list-fakes';
 import { AdminExportOrders } from './use-cases/admin-export-orders.use-case';
 import { SellerExportOrders } from './use-cases/seller-export-orders.use-case';
@@ -263,6 +266,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       // The card payment's own attempt limit is tested in card-payment.spec.ts and never reached
       // here; the discount-code attempts are counted as they are in production.
@@ -305,6 +309,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
    */
   const confirm = (orderId: string, amount?: bigint, paymentIntentId?: string) =>
     new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId:
         paymentIntentId ?? orders.rows.get(orderId)?.stripePaymentIntentId ?? 'pi_test_1',
@@ -826,6 +832,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     describe('buyer-first flags (dashboards v2)', () => {
       const pay = (order: OrderState) =>
         new ConfirmPayment(gate, deps).execute(system, {
+          captured: false,
+          attempt: 1,
           orderId: order.id,
           paymentIntentId: order.stripePaymentIntentId!,
           amount: order.total,
@@ -1041,6 +1049,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       );
       expect(
         await new ConfirmPayment(gate, deps).execute(system, {
+          captured: false,
+          attempt: 1,
           orderId: 'nope',
           paymentIntentId: 'pi_test_1',
           amount: money(1n, currency),
@@ -1052,6 +1062,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     it('is for the system actor only', async () => {
       const order = await started();
       const denied = await new ConfirmPayment(gate, deps).execute(customer, {
+        captured: false,
+        attempt: 1,
         orderId: order.id,
         paymentIntentId: 'pi_test_1',
         amount: order.total,
@@ -2357,6 +2369,381 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     });
   });
 
+  describe("the stores' own hours (ADR-0064, seller panel upgrade PR 1.2)", () => {
+    class StoreHoursOn extends ConfigOrderingPolicy {
+      constructor(private readonly changes: Partial<AcceptanceRules>) {
+        super(markets, new FixedServiceAreaReader(testAreas), testAcceptance);
+      }
+      override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
+        const rules = await super.acceptanceRules(c);
+        return rules === null ? null : { ...rules, ...this.changes };
+      }
+    }
+    const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+    /** A store open every day from 09:00 to 17:00 on its own clock; T0 is 10:00 UTC, a Wednesday. */
+    const store = (over: Partial<StoreSchedule> = {}): StoreSchedule => ({
+      zone: 'UTC',
+      weekOf: 'store',
+      week: EVERY_DAY.map((startDay) => ({ startDay, startMinute: 540, lengthMinutes: 480 })),
+      specialDays: [],
+      closedDays: null,
+      shortStatus: null,
+      version: 1,
+      ...over,
+    });
+    /** A store without hours of its own: the Market's week, as sellers answers it. */
+    const onMarketWeek = (over: Partial<StoreSchedule> = {}) =>
+      store({
+        weekOf: 'market',
+        week: weekOfBusinessHours(TEST_ACCEPTANCE_RULES.businessHours)!,
+        version: 0,
+        ...over,
+      });
+    const schedules = () => (deps.storeSchedules as FakeStoreSchedules).schedules;
+    // A clock of its own: other tests move the shared one.
+    beforeEach(() => {
+      deps = { ...deps, clock: new FixedClock(T0) };
+    });
+    /** Turns the switch and sets both stores; the seller's step (Manual) is on unless said. */
+    const use = (
+      a: StoreSchedule | 'no-approved-seller' | 'unreadable',
+      b: StoreSchedule | 'no-approved-seller' | 'unreadable' = store(),
+      rules: Partial<AcceptanceRules> = {},
+    ) => {
+      schedules().set(SELLER_A, a);
+      schedules().set(SELLER_B, b);
+      deps = {
+        ...deps,
+        policy: new StoreHoursOn({ enabled: true, storeHoursEnabled: true, ...rules }),
+      };
+    };
+    const paused = (from: Temporal.Instant, until: Temporal.Instant): Partial<StoreSchedule> => ({
+      shortStatus: { kind: 'paused', startsAt: from, until },
+    });
+    const closedToday = (days = 1): Partial<StoreSchedule> => ({
+      closedDays: {
+        firstDate: Temporal.PlainDate.from('2026-10-14'),
+        lastDate: Temporal.PlainDate.from('2026-10-14').add({ days: days - 1 }),
+        startsAt: T0,
+        message: null,
+      },
+    });
+    const pickup = { method: 'pickup' };
+    const windowAt = (start: string, end: string) => ({
+      method: 'scheduled',
+      windowStart: start,
+      windowEnd: end,
+    });
+    const TOMORROW = windowAt('2026-10-15T12:00:00Z', '2026-10-15T14:00:00Z');
+    const order = (a: unknown, b: unknown = pickup) =>
+      start(customer, { addressId: ADDRESS, deliveryMethods: { [SELLER_A]: a, [SELLER_B]: b } });
+    const refusal = (...sellerIds: Id<'Seller'>[]) =>
+      err({ code: 'ordering.delivery-method-unavailable', methodSellerIds: sellerIds });
+    const taken = async (a: unknown, b: unknown = pickup) => {
+      const result = await order(a, b);
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      return orders.rows.get(result.value.orderId)!;
+    };
+    const options = async () => {
+      const result = await new DeliveryQuotes(gate, deps).execute(customer, { addressId: ADDRESS });
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      return result.value;
+    };
+    const openMethods = (seller: Awaited<ReturnType<typeof options>>[number]) =>
+      seller.availability.methods.filter((m) => m.available).map((m) => m.method);
+
+    /** The buyer's options and four orders, with whatever the current settings are. */
+    const everyAnswer = async () => {
+      // A shipping of its own, so that the quote ids start again and both runs can be compared.
+      const fresh = new FakeShipping();
+      for (const [sellerId, total] of shipping.quotedTotals)
+        fresh.quotedTotals.set(sellerId, total);
+      fresh.pickupApproved = shipping.pickupApproved;
+      deps = { ...deps, shipping: fresh };
+      const quotes = (await options()).map(({ scheduledOpenTimes, collectFrom, ...rest }) => ({
+        ...rest,
+        news: [scheduledOpenTimes, collectFrom],
+      }));
+      const answers: unknown[] = [];
+      for (const choice of [
+        { method: 'instant' },
+        { method: 'same_day' },
+        pickup,
+        TOMORROW,
+        // Sunday, when the Market's week is closed; then a night.
+        windowAt('2026-10-18T10:00:00Z', '2026-10-18T12:00:00Z'),
+        windowAt('2026-10-15T22:00:00Z', '2026-10-16T00:00:00Z'),
+        // Before the acceptance time has passed.
+        windowAt('2026-10-14T11:00:00Z', '2026-10-14T13:00:00Z'),
+      ]) {
+        orders.rows.clear();
+        const result = await order(choice);
+        answers.push(
+          result.ok
+            ? orders.rows
+                .get(result.value.orderId)!
+                .sellerOrders.map((s) => [s.deliveryMethod, s.readyPrepMinutes])
+            : result.error,
+        );
+      }
+      orders.rows.clear();
+      return { quotes, answers };
+    };
+
+    it('never reads a schedule while the switch is off, not even of a closed store', async () => {
+      use(store(closedToday()), 'unreadable', { storeHoursEnabled: false });
+      atWork(deps.sellerZones);
+      expect((await options()).map((s) => [s.scheduledOpenTimes, s.collectFrom])).toEqual([
+        [null, null],
+        [null, null],
+      ]);
+      expect((await order({ method: 'instant' })).ok).toBe(true);
+      expect((deps.storeSchedules as FakeStoreSchedules).calls).toEqual([]);
+    });
+
+    describe.each([
+      ['Manual', true],
+      ['Automatic', false],
+    ] as const)('a seller without hours, acceptance %s', (_name, enabled) => {
+      it.each([
+        ['in the open time', '2026-10-14T10:00:00Z'],
+        ['at the closing', '2026-10-14T18:00:00Z'],
+        ['in the night', '2026-10-14T02:00:00Z'],
+        ['on Saturday evening', '2026-10-17T20:00:00Z'],
+      ])('gets exactly the answers of today %s', async (_when, instant) => {
+        const now = new FixedClock(Temporal.Instant.from(instant));
+        deps = { ...deps, clock: now };
+        atWork(deps.sellerZones);
+        use(onMarketWeek(), onMarketWeek(), { enabled, storeHoursEnabled: false });
+        const today = await everyAnswer();
+        use(onMarketWeek(), onMarketWeek(), { enabled });
+        const next = await everyAnswer();
+        expect(next).toEqual(today);
+        expect(today.quotes.map((q) => q.news)).toEqual([
+          [null, null],
+          [null, null],
+        ]);
+        expect((deps.storeSchedules as FakeStoreSchedules).calls.length).toBeGreaterThan(0);
+      });
+    });
+
+    describe('each status, method by method', () => {
+      const until = T0.add({ hours: 3 });
+      // Tomorrow 12:00 to 14:00 lies in the open time; the pause ends today at 13:00.
+      it.each([
+        ['open', store(), { fast: true, pickup: true, scheduled: true }],
+        [
+          'busy',
+          store({ shortStatus: { kind: 'busy', startsAt: T0, until, extraMinutes: 30 } }),
+          { fast: true, pickup: true, scheduled: true },
+        ],
+        ['paused', store(paused(T0, until)), { fast: false, pickup: true, scheduled: true }],
+        [
+          'closed for two days',
+          store(closedToday(2)),
+          { fast: false, pickup: true, scheduled: false },
+        ],
+        [
+          'closed for three weeks',
+          store(closedToday(21)),
+          { fast: false, pickup: false, scheduled: false },
+        ],
+        [
+          'on the Market week, paused',
+          onMarketWeek(paused(T0, until)),
+          { fast: false, pickup: true, scheduled: true },
+        ],
+        [
+          'on the Market week, closed for two days',
+          onMarketWeek(closedToday(2)),
+          { fast: false, pickup: true, scheduled: false },
+        ],
+      ] as const)('%s', async (_name, schedule, expected) => {
+        for (const enabled of [true, false]) {
+          use(schedule, store(), { enabled });
+          const seller = (await options())[0]!;
+          expect(openMethods(seller)).toEqual([
+            ...(expected.pickup ? ['pickup'] : []),
+            ...(expected.fast ? ['instant', 'same_day'] : []),
+            'scheduled',
+          ]);
+          for (const [choice, open] of [
+            [{ method: 'instant' }, expected.fast],
+            [{ method: 'same_day' }, expected.fast],
+            [pickup, expected.pickup],
+            [TOMORROW, expected.scheduled],
+          ] as const) {
+            orders.rows.clear();
+            const result = await order(choice);
+            if (open) expect(result.ok).toBe(true);
+            else expect(result).toEqual(refusal(SELLER_A));
+          }
+          orders.rows.clear();
+        }
+      });
+
+      it('says why a closed method is missing, and gives it no price', async () => {
+        use(store(closedToday(21)));
+        const seller = (await options())[0]!;
+        expect(seller.availability.methods.slice(0, 3)).toEqual(
+          ['pickup', 'instant', 'same_day'].map((method) => ({
+            method,
+            available: false,
+            reason: 'outside-business-hours',
+          })),
+        );
+        expect(seller.prices.instant).toBeUndefined();
+        expect(seller.collectFrom).toBeNull();
+      });
+    });
+
+    it('offers the windows of the open time, and refuses one that ends after the closing', async () => {
+      use(store());
+      const seller = (await options())[0]!;
+      expect(seller.earliestWindowStart).toBe('2026-10-14T12:00:00Z');
+      expect(seller.scheduledOpenTimes!.slice(0, 2)).toEqual([
+        { start: '2026-10-14T10:00:00Z', end: '2026-10-14T17:00:00Z' },
+        { start: '2026-10-15T09:00:00Z', end: '2026-10-15T17:00:00Z' },
+      ]);
+      expect((await order(windowAt('2026-10-15T15:00:00Z', '2026-10-15T17:00:00Z'))).ok).toBe(true);
+      orders.rows.clear();
+      expect(await order(windowAt('2026-10-15T16:00:00Z', '2026-10-15T18:00:00Z'))).toEqual(
+        refusal(SELLER_A),
+      );
+      expect(await order(windowAt('2026-10-14T11:00:00Z', '2026-10-14T13:00:00Z'))).toEqual(
+        refusal(SELLER_A),
+      );
+    });
+
+    it('tells from when a pickup can be collected', async () => {
+      const prep = deps.deliveryMethods;
+      deps = {
+        ...deps,
+        deliveryMethods: {
+          allows: (...input) => prep.allows(...input),
+          readyPrepMinutes: () => Promise.resolve(60),
+        },
+      };
+      use(store(), store(paused(T0, T0.add({ hours: 3 }))));
+      expect((await options()).map((s) => s.collectFrom)).toEqual([
+        '2026-10-14T11:00:00Z',
+        '2026-10-14T14:00:00Z',
+      ]);
+      // The pause ends after the closing, and tomorrow is a day off: the day after it is.
+      use(
+        store({
+          ...paused(T0, T0.add({ hours: 9 })),
+          specialDays: [
+            { date: Temporal.PlainDate.from('2026-10-15'), periods: [], label: 'Day off' },
+          ],
+        }),
+      );
+      const seller = (await options())[0]!;
+      expect(seller.collectFrom).toBe('2026-10-16T10:00:00Z');
+      expect(openMethods(seller)).toEqual(['pickup', 'scheduled']);
+      expect(await order({ method: 'instant' })).toEqual(refusal(SELLER_A));
+      expect(await order(TOMORROW)).toEqual(refusal(SELLER_A));
+      expect((await order(pickup)).ok).toBe(true);
+    });
+
+    it('freezes longer preparation while the store is busy, for that store only', async () => {
+      const prep = deps.deliveryMethods;
+      deps = {
+        ...deps,
+        deliveryMethods: {
+          allows: (...input) => prep.allows(...input),
+          readyPrepMinutes: () => Promise.resolve(60),
+        },
+      };
+      use(
+        store({
+          shortStatus: {
+            kind: 'busy',
+            startsAt: T0,
+            until: T0.add({ hours: 1 }),
+            extraMinutes: 45,
+          },
+        }),
+      );
+      expect(
+        (await taken({ method: 'instant' })).sellerOrders.map((s) => s.readyPrepMinutes),
+      ).toEqual([105, 60]);
+      orders.rows.clear();
+      expect((await taken(TOMORROW)).sellerOrders[0]!.readyPrepMinutes).toBe(60);
+    });
+
+    it('judges two stores of one cart by their own zones', async () => {
+      // 10:00 UTC is 20:00 in Brisbane: the first store has closed, the second is open.
+      use(store({ zone: 'Australia/Brisbane' }), store());
+      const quotes = await options();
+      expect(quotes.map(openMethods)).toEqual([
+        ['pickup', 'scheduled'],
+        ['pickup', 'instant', 'same_day', 'scheduled'],
+      ]);
+      expect(await order({ method: 'instant' }, { method: 'instant' })).toEqual(refusal(SELLER_A));
+      expect(inventory.calls).toEqual([]);
+      expect((await order(pickup, { method: 'instant' })).ok).toBe(true);
+    });
+
+    it('reads all the stores of the cart in one call', async () => {
+      use(store());
+      await options();
+      await order(pickup);
+      expect((deps.storeSchedules as FakeStoreSchedules).calls).toEqual([
+        [SELLER_A, SELLER_B],
+        [SELLER_A, SELLER_B],
+      ]);
+    });
+
+    it.each(['pause', 'closing'])(
+      'keeps an order placed at the last moment before a %s, paid after it began',
+      async (kind) => {
+        const begins = T0.add({ milliseconds: 1 });
+        use(
+          kind === 'pause'
+            ? store(paused(begins, T0.add({ hours: 5 })))
+            : store({ closedDays: { ...closedToday(3).closedDays!, startsAt: begins } }),
+        );
+        const placedOrder = await taken({ method: 'instant' });
+
+        deps = { ...deps, clock: new FixedClock(T0.add({ minutes: 5 })) };
+        const confirmed = await confirm(placedOrder.id, placedOrder.total.amount);
+
+        expect(confirmed.ok).toBe(true);
+        const paid = orders.rows.get(placedOrder.id)!;
+        expect(paid.status).toBe('confirmed');
+        expect(paid.sellerOrders).toHaveLength(2);
+        // Payment refuses no order for its store's hours; a new order at that moment is refused.
+        orders.rows.clear();
+        expect(await order({ method: 'instant' })).toEqual(refusal(SELLER_A));
+      },
+    );
+
+    it('refuses the checkout when a schedule cannot be read, without a guess', async () => {
+      const unavailable = err({ code: 'ordering.check-unavailable' });
+      use('unreadable');
+      expect(await order(pickup)).toEqual(unavailable);
+      const quotes = () => new DeliveryQuotes(gate, deps).execute(customer, { addressId: ADDRESS });
+      expect(await quotes()).toEqual(unavailable);
+      use(store());
+      (deps.storeSchedules as FakeStoreSchedules).down = true;
+      expect(await order(pickup)).toEqual(unavailable);
+      expect(await quotes()).toEqual(unavailable);
+      expect(orders.rows.size).toBe(0);
+      expect(inventory.calls).toEqual([]);
+    });
+
+    it('takes no new order for a store without an approved file', async () => {
+      use('no-approved-seller');
+      const seller = (await options())[0]!;
+      expect(openMethods(seller)).toEqual(['scheduled']);
+      expect(seller.scheduledOpenTimes).toEqual([]);
+      for (const choice of [{ method: 'instant' }, pickup, TOMORROW]) {
+        expect(await order(choice)).toEqual(refusal(SELLER_A));
+      }
+    });
+  });
+
   describe('seller-health-counts', () => {
     const sellerCtx = (sellerId: Id<'Seller'>, n: number) =>
       testCallContext(
@@ -3618,6 +4005,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         if (!result.ok) throw new Error(`checkout failed: ${result.error.code}`);
         const order = orders.rows.get(result.value.orderId)!;
         const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+          captured: false,
+          attempt: 1,
           orderId: order.id,
           paymentIntentId: order.stripePaymentIntentId!,
           amount: order.total,

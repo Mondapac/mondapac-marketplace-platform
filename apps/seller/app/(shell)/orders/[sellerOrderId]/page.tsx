@@ -78,6 +78,7 @@ export default async function OrderPage({
         initial={page.order}
         marketId={marketId}
         dispute={page.dispute}
+        supportEmail={page.supportEmail}
         showExtras
         notes={page.notes}
         activity={page.activity}

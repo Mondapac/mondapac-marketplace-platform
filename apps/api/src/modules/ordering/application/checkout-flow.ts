@@ -1,4 +1,6 @@
 import type { SellerZones } from './ports/seller-zones';
+import type { StoreSchedules } from './ports/store-schedules';
+import { prepMinutesOf, readCartStoreHours, storeTakes } from './store-hours-flow';
 import { err, ok, money } from '@mondapac/shared-kernel';
 import type {
   CallContext,
@@ -120,6 +122,8 @@ export interface OrderingDependencies {
   readonly pickupVault: PickupCodeVault;
   /** The zone each seller works in: the business clock of the acceptance deadline runs in it. */
   readonly sellerZones: SellerZones;
+  /** The stores' own hours and status, read only while the Market's switch is on (ADR-0064). */
+  readonly storeSchedules: StoreSchedules;
   /** The card payment attempts of one customer account per window (rate limit). */
   readonly attempts: PaymentAttemptLimits;
 }
@@ -528,6 +532,19 @@ export async function placeOrder<T>(
   // acceptance time would end. Unreadable settings refuse the checkout (no guess).
   const acceptanceRules = goodsOnly ? null : await deps.policy.acceptanceRules(context);
   if (!goodsOnly && acceptanceRules === null) return err({ code: 'ordering.check-unavailable' });
+  // With the Market's switch on, each store's own hours and status decide instead (ADR-0064), one
+  // read for the whole cart. The moment they are judged at is this one: a pause or a closing that
+  // begins before the payment arrives does not undo the order (decision 4).
+  const storeHours =
+    acceptanceRules?.storeHoursEnabled === true
+      ? await readCartStoreHours(
+          deps,
+          context,
+          acceptanceRules,
+          planned.plan.sellers.map((seller) => seller.sellerId),
+        )
+      : undefined;
+  if (storeHours === null) return err({ code: 'ordering.check-unavailable' });
   const checkedAt = deps.clock.now();
   for (const { sellerId } of goodsOnly ? [] : planned.plan.sellers) {
     const choice = choiceOf(sellerId);
@@ -535,16 +552,29 @@ export async function placeOrder<T>(
       refused.push(sellerId);
       continue;
     }
-    if (acceptanceRules !== null && acceptanceRules.enabled && choice.method !== 'pickup') {
+    if (storeHours !== undefined) {
+      if (!storeTakes(storeHours, sellerId, choice, checkedAt)) {
+        refused.push(sellerId);
+        continue;
+      }
+    } else if (acceptanceRules !== null && acceptanceRules.enabled && choice.method !== 'pickup') {
       const zone = await sellerZoneOf(deps, context, sellerId);
       if (zone === null || acceptanceRefusalOf(acceptanceRules, choice, checkedAt, zone) !== null) {
         refused.push(sellerId);
         continue;
       }
     }
+    const minutes = await deps.deliveryMethods.readyPrepMinutes(
+      context,
+      sellerId,
+      choice.method,
+      choice.window,
+    );
     prepMinutes.set(
       sellerId,
-      await deps.deliveryMethods.readyPrepMinutes(context, sellerId, choice.method, choice.window),
+      storeHours === undefined
+        ? minutes
+        : prepMinutesOf(storeHours, sellerId, choice.method, minutes, checkedAt),
     );
   }
   if (refused.length > 0) {
@@ -913,6 +943,8 @@ export async function placeOrder<T>(
       acceptedAt: null,
       acceptBy: null,
       acceptTargetAt: null,
+      readyDeadlineAt: null,
+      collectDeadlineAt: null,
       cancelKind: null,
       rejectReason: null,
       deliveryAttention: null,

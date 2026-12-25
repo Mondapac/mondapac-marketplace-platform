@@ -13,6 +13,7 @@ import { REJECTION_NOTE_MAX, REJECTION_REASONS } from '../domain/review-rejectio
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
 import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES } from '../domain/promotion';
+import { clockText, isWholeDay } from '../domain/promotion-hours';
 import type { CampaignMembers } from '../application/use-cases/view-campaign-members.use-case';
 import type { PromotionsPage } from '../application/use-cases/list-promotions.use-case';
 import type { ActivityPage } from '../application/use-cases/view-promotion-activity.use-case';
@@ -72,6 +73,25 @@ export class FlashBody {
   timeZone!: string;
 }
 
+export class HoursBody {
+  @ApiProperty({ type: [Number], description: 'ISO weekdays: Monday 1 to Sunday 7.' })
+  weekdays!: number[];
+  @ApiProperty({ nullable: true, type: String, description: '`HH:mm`; null for the whole day.' })
+  from!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      '`HH:mm`, not itself included; `00:00` is the end of the day. Earlier than `from`: the ' +
+      'hours run past midnight and belong to the weekday they start on.',
+  })
+  until!: string | null;
+  @ApiProperty({
+    description: "Whose clock it is, an IANA zone: the seller's own, or the Market's.",
+  })
+  timeZone!: string;
+}
+
 export class SegmentBody {
   @ApiProperty({
     enum: ['RETURNING_CUSTOMER', 'DELIVERY_ZONE', 'MANUAL_GROUP', 'SELLER_EXCLUSIVE'],
@@ -103,6 +123,12 @@ class PromotionCommonBody {
   @ApiProperty({ nullable: true, type: String }) code!: string | null;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: HoursBody,
+    description: 'The hours and weekdays it runs in; null for any time between its dates.',
+  })
+  hours!: HoursBody | null;
   @ApiProperty() testMode!: boolean;
   @ApiProperty({ type: RewardBody }) reward!: RewardBody;
   @ApiProperty() currency!: string;
@@ -314,6 +340,16 @@ export class PromotionRequest {
   code?: string;
   @ApiProperty({ format: 'date-time', required: false }) startsAt?: string;
   @ApiProperty({ format: 'date-time', required: false }) endsAt?: string;
+  @ApiProperty({
+    required: false,
+    type: Object,
+    description:
+      '`{ weekdays, from?, until? }`: it runs only on these ISO weekdays and between these times ' +
+      "(`HH:mm`; neither is the whole day), on the clock of its owner: the seller's own zone, or " +
+      "the Market's for the platform. The server sets the zone. Not for FLASH_SALE, REFERRAL and " +
+      'CASHBACK. Left out in an edit, the hours are removed.',
+  })
+  hours?: object;
   @ApiProperty({ required: false }) testMode?: boolean;
   @ApiProperty({ required: false, description: 'Admin only; needs a fresh two-step code.' })
   specialCampaign?: boolean;
@@ -474,6 +510,8 @@ export class SellerCampaignBody {
     description: 'The campaign has started; leaving it is then a matter for support.',
   })
   started!: boolean;
+  @ApiProperty({ nullable: true, type: HoursBody, description: 'When it runs; null for any time.' })
+  hours!: HoursBody | null;
   @ApiProperty() testMode!: boolean;
   @ApiProperty({ type: RewardBody }) reward!: RewardBody;
   @ApiProperty({ description: 'The platform part of the discount, basis points of the discount.' })
@@ -818,6 +856,17 @@ const rewardBody = (reward: PromotionUsageView['reward']): RewardBody =>
     ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
     : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };
 
+const hoursBody = (hours: PromotionUsageView['hours']): HoursBody | null => {
+  if (hours === null) return null;
+  const whole = isWholeDay(hours);
+  return {
+    weekdays: [...hours.weekdays],
+    from: whole ? null : clockText(hours.fromMinute),
+    until: whole ? null : clockText(hours.untilMinute),
+    timeZone: hours.timeZone,
+  };
+};
+
 type Common = PromotionUsageView | PromotionView | OwnPromotionView;
 function common(view: Common) {
   return {
@@ -831,6 +880,7 @@ function common(view: Common) {
     code: view.code,
     startsAt: iso(view.startsAt),
     endsAt: isoOrNull(view.endsAt),
+    hours: hoursBody(view.hours),
     testMode: view.testMode,
     reward: rewardBody(view.reward),
     currency: view.currency,
@@ -921,6 +971,7 @@ export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody
   startsAt: iso(view.startsAt),
   endsAt: isoOrNull(view.endsAt),
   started: view.started,
+  hours: hoursBody(view.hours),
   testMode: view.testMode,
   reward: rewardBody(view.reward),
   platformShareBps: view.platformShareBps,

@@ -157,6 +157,7 @@ const PROMOTION_FIELDS = [
   'code',
   'startsAt',
   'endsAt',
+  'hours',
   'testMode',
   'specialCampaign',
   'reward',
