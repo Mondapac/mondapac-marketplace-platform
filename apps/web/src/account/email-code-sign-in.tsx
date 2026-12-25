@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
 import {
   giveMarketingConsent,
@@ -323,7 +324,10 @@ export function EmailCodeSignIn({
             />
             <span>{t('welcome.marketing')}</span>
           </label>
-          <p className="legal">{t.rich('welcome.agree', legalLinks)}</p>
+          <p className="legal">
+            {t.rich('welcome.agree', legalLinks)}
+            <EnglishOnlyLinks />
+          </p>
           {problem !== null && problem.kind !== 'name-invalid' ? alert : null}
           <button className="btn" type="submit" disabled={pending}>
             {pending ? t('welcome.creating') : t('welcome.submit')}
@@ -461,7 +465,10 @@ export function EmailCodeSignIn({
           error={problem?.kind === 'email-invalid' ? note('email-invalid') : undefined}
         />
         {problem !== null && problem.kind !== 'email-invalid' ? alert : null}
-        <p className="legal">{t.rich('start-note', legalLinks)}</p>
+        <p className="legal">
+          {t.rich('start-note', legalLinks)}
+          <EnglishOnlyLinks />
+        </p>
         <button className="btn" type="submit" disabled={pending}>
           {pending ? t('sending') : t('continue')}
         </button>

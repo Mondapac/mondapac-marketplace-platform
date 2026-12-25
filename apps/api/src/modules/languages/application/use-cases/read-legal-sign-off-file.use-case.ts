@@ -8,9 +8,9 @@ import {
   type SignOffFileView,
 } from '../gate-flow';
 
-/** `languages.read-legal-sign-off-file`: the lawyer's approval file of one legal-page sign-off of a language of the Market, for download. Rule `permissions [languages.language.view]`. */
+/** `languages.read-legal-sign-off-file`: the lawyer's approval file of one sign-off of the Market's legal pages, for download. Rule `permissions [languages.language.view]`. */
 export class ReadLegalSignOffFile extends UseCase<
-  { readonly language?: unknown; readonly id?: unknown },
+  { readonly id?: unknown },
   SignOffFileView,
   GateFailure
 > {
@@ -28,7 +28,7 @@ export class ReadLegalSignOffFile extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: { readonly language?: unknown; readonly id?: unknown },
+    input: { readonly id?: unknown },
   ): Promise<Result<SignOffFileView, GateFailure>> {
     return readLegalSignOffFile(this.deps, context, input ?? {});
   }

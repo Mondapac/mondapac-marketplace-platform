@@ -6,7 +6,7 @@ import type {
   NativeReviewRecord,
   SignOffRepository,
 } from '../application/ports/sign-off.repository';
-import type { LegalPage } from '../domain/publish-gate';
+import { LEGAL_PAGES, type SignedEnglish } from '../domain/publish-gate';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -17,13 +17,9 @@ const dateToDay = (date: Date): Temporal.PlainDate =>
 
 interface LegalRow {
   readonly id: string;
-  readonly languageId: string;
-  readonly language: string;
-  readonly page: string;
   readonly lawyerName: string;
   readonly signedOn: Date;
-  readonly englishFingerprint: string;
-  readonly translationFingerprint: string;
+  readonly pages: unknown;
   readonly fileKey: string;
   readonly fileSha256: Uint8Array;
   readonly fileSize: number;
@@ -31,15 +27,22 @@ interface LegalRow {
   readonly createdByAccountId: string;
 }
 
+/** The signed content hashes of the pages the code knows; a page it no longer has is left out. */
+function pagesOf(value: unknown): SignedEnglish {
+  const stored = (value ?? {}) as Readonly<Record<string, unknown>>;
+  return Object.fromEntries(
+    LEGAL_PAGES.flatMap((page) => {
+      const signed = Object.hasOwn(stored, page) ? stored[page] : undefined;
+      return typeof signed === 'string' ? [[page, signed]] : [];
+    }),
+  );
+}
+
 const legalOf = (row: LegalRow): LegalSignOffRecord => ({
   id: row.id as Id<'LegalSignOff'>,
-  languageId: row.languageId as Id<'MarketLanguage'>,
-  language: row.language,
-  page: row.page as LegalPage,
   lawyerName: row.lawyerName,
   signedOn: dateToDay(row.signedOn),
-  englishFingerprint: row.englishFingerprint,
-  translationFingerprint: row.translationFingerprint,
+  pages: pagesOf(row.pages),
   fileKey: row.fileKey,
   fileSha256: Buffer.from(row.fileSha256),
   fileSize: row.fileSize,
@@ -48,48 +51,39 @@ const legalOf = (row: LegalRow): LegalSignOffRecord => ({
 });
 
 /**
- * {@link SignOffRepository} on `languages.legal_sign_offs` and `languages.native_reviews`, both
+ * {@link SignOffRepository} on `languages.site_legal_sign_offs` and `languages.native_reviews`, both
  * insert-only (triggers), scoped by `marketId` in every `where`.
  */
 export class PrismaSignOffRepository implements SignOffRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async newestLegal(
-    market: MarketContext,
-    languageId: Id<'MarketLanguage'>,
-  ): Promise<readonly LegalSignOffRecord[]> {
-    const rows = await this.prisma.tx(market).languagesLegalSignOff.findMany({
-      where: { marketId: market.marketId, languageId },
+  async newestLegal(market: MarketContext): Promise<LegalSignOffRecord | null> {
+    const row = await this.prisma.tx(market).languagesSiteLegalSignOff.findFirst({
+      where: { marketId: market.marketId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
-    const newest = new Map<string, LegalSignOffRecord>();
-    for (const row of rows) if (!newest.has(row.page)) newest.set(row.page, legalOf(row));
-    return [...newest.values()];
+    return row === null ? null : legalOf(row);
   }
 
   async findLegal(
     market: MarketContext,
     id: Id<'LegalSignOff'>,
   ): Promise<LegalSignOffRecord | null> {
-    const row = await this.prisma.tx(market).languagesLegalSignOff.findFirst({
+    const row = await this.prisma.tx(market).languagesSiteLegalSignOff.findFirst({
       where: { marketId: market.marketId, id },
     });
     return row === null ? null : legalOf(row);
   }
 
   async addLegal(market: MarketContext, record: LegalSignOffRecord): Promise<void> {
-    await this.prisma.tx(market).languagesLegalSignOff.create({
+    await this.prisma.tx(market).languagesSiteLegalSignOff.create({
       data: {
         id: record.id,
         marketId: market.marketId,
         tenantId: market.tenantId,
-        languageId: record.languageId,
-        language: record.language,
-        page: record.page,
         lawyerName: record.lawyerName,
         signedOn: dayToDate(record.signedOn),
-        englishFingerprint: record.englishFingerprint,
-        translationFingerprint: record.translationFingerprint,
+        pages: { ...record.pages },
         fileKey: record.fileKey,
         fileSha256: new Uint8Array(record.fileSha256),
         fileSize: record.fileSize,

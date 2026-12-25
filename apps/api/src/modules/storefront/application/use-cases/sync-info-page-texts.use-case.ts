@@ -7,7 +7,7 @@ import {
 } from '../page-translation-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
-/** `storefront.sync-info-page-texts`: after an information page is published, its current published words become the page's translatable texts in the languages module (`page.<page>.*`, or `legal.<page>.*` for a legal page, whose translations a second person approves). Re-reads the page, so a late or repeated delivery converges. Rule `system` (storefront's subscriber). */
+/** `storefront.sync-info-page-texts`: after an information page is published, its current published words become the page's translatable texts in the languages module (`page.<page>.*`; a legal page is skipped, nobody translates it). Re-reads the page, so a late or repeated delivery converges. Rule `system` (storefront's subscriber). */
 export class SyncInfoPageTexts extends UseCase<
   { readonly pageId: unknown },
   PageTranslationOutcome,

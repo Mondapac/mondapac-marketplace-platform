@@ -7,9 +7,10 @@ import { logIn } from './support/storefront.ts';
 // real stack: a Draft language's page lists the six checks with Publish off; the server refuses a
 // publish it does not allow, after the two-step code and without changing the language; the Turn
 // off impact is a count; a buyer whose Market publishes only English sees no Language card and no
-// notice. The English legal pages are not written yet (design D4), so no language can pass the
-// gate here: the publish, turn-off and one-time-notice path of a Published language is covered by
-// unit tests until they exist (FE-20261206-language-publish-e2e).
+// notice. Only Seller terms is published here (the sample of the sellers pack) and no lawyer signed,
+// so no language can pass the gate: the publish, turn-off and one-time-notice path of a Published
+// language is covered by unit tests until the legal pages are written (design D4,
+// FE-20261206-language-publish-e2e).
 
 const LANGUAGE = 'fa';
 const PATH = `/languages/admin/languages/${LANGUAGE}`;
@@ -61,8 +62,9 @@ async function checkDraft(api: ApiSession) {
 
   const { page, problems } = await openChecked(panel, `/settings/languages/${LANGUAGE}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Persian');
-  await expect(page.getByText('Legal pages: lawyer sign-off')).toBeVisible();
+  await expect(page.getByText('Legal pages, in English only: lawyer sign-off')).toBeVisible();
   await expect(page.getByText('No English yet')).toHaveCount(3);
+  await expect(page.getByText('Not signed', { exact: true })).toHaveCount(1);
   await expect(page.getByText(/checks? left\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveAttribute(
     'aria-disabled',
@@ -73,13 +75,14 @@ async function checkDraft(api: ApiSession) {
 
   const gate = (await api.ok('GET', `${PATH}/gate`)) as {
     ready: boolean;
-    legalPages: { status: string }[];
+    legalPages: { page: string; status: string }[];
   };
   expect(gate.ready).toBe(false);
-  expect(gate.legalPages.map((entry) => entry.status)).toEqual([
-    'english-missing',
-    'english-missing',
-    'english-missing',
+  expect(gate.legalPages.map((entry) => `${entry.page}: ${entry.status}`)).toEqual([
+    'terms: english-missing',
+    'privacy: english-missing',
+    'cookies: english-missing',
+    'seller-terms: not-signed',
   ]);
   const impact = (await api.ok('GET', `${PATH}/turn-off-impact`)) as { buyers: number | null };
   expect(typeof impact.buyers).toBe('number');

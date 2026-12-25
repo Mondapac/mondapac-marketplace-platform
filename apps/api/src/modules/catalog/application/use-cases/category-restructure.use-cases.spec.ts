@@ -19,6 +19,11 @@ import {
   MemoryCategoryRestructureStore,
   MemoryTreeVersion,
 } from '../../../../../test/support/catalog-category-editor-fakes';
+import {
+  MemoryCategoryTaxRuleStore,
+  MemoryStepUp,
+  PROOF_SESSION,
+} from '../../../../../test/support/catalog-category-tax-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { AuthorisationCheck } from '../../../../platform/authz';
@@ -27,13 +32,13 @@ import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { CATALOG_CATEGORY_TREE_RESTRUCTURE } from '../../contracts/permissions';
+import {
+  CATALOG_CATEGORY_TAX_MANAGE,
+  CATALOG_CATEGORY_TREE_RESTRUCTURE,
+} from '../../contracts/permissions';
 import type { EditableCategory } from '../../domain/category-edit';
 import { ConfigCatalogMarketPolicy } from '../../infrastructure/config-catalog-market-policy';
-import {
-  RESTRUCTURE_MAX_PRODUCTS,
-  type CategoryRestructureRouteDependencies,
-} from '../categories/category-restructure';
+import { RESTRUCTURE_MAX_PRODUCTS } from '../categories/category-restructure';
 import {
   applied,
   RecordingProposer,
@@ -50,7 +55,9 @@ import type { PlatformCategoryRepository } from '../ports/platform-category.repo
 import type { TagReevaluationRequestRepository } from '../ports/tag-reevaluation-requests';
 import { CategoryArchive } from './category-archive.use-case';
 import { CategoryMerge } from './category-merge.use-case';
-import { CategoryMove } from './category-move.use-case';
+import { CategoryMove, type CategoryMoveDependencies } from './category-move.use-case';
+import { CategoryMoveTaxDraft } from './category-move-tax-draft.use-case';
+import { CategoryTaxManageProbe } from './category-tax-manage-probe.use-case';
 import { ReportRetiredCategories } from './report-retired-categories.use-case';
 
 // Move, merge and archive in memory (categories package C4a), on both Market fixtures: the key,
@@ -127,6 +134,9 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
   let answer: () => Promise<Result<void, CategoryRetirementRefusal>>;
   let offersSaved: string[];
   let requests: { productId: string; productRevisionId: string }[];
+  let taxRules: MemoryCategoryTaxRuleStore;
+  let stepUp: MemoryStepUp;
+  let allowTax: boolean;
   let review: RecordingReview;
   let proposer: RecordingProposer;
 
@@ -135,7 +145,11 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
       Promise.resolve(
         allow &&
           declaration.rule.kind === 'permissions' &&
-          declaration.rule.allOf.includes(CATALOG_CATEGORY_TREE_RESTRUCTURE.key)
+          declaration.rule.allOf.every(
+            (key) =>
+              key === CATALOG_CATEGORY_TREE_RESTRUCTURE.key ||
+              (allowTax && key === CATALOG_CATEGORY_TAX_MANAGE.key),
+          )
           ? { allowed: true }
           : { allowed: false, denial: { code: 'access.denied' } },
       ),
@@ -153,7 +167,9 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
         requests: requests.length,
         relinked: restructure.relinked.length,
       };
+      const undoTax = taxRules.snapshot();
       const rollback = (): void => {
+        undoTax();
         store.rows = saved.rows;
         store.revisions.length = saved.revisions;
         tree.version = saved.version;
@@ -239,13 +255,16 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
 
   const build = () => {
     const gate = createUseCaseGate(markets, check);
-    const deps: CategoryRestructureRouteDependencies = {
+    const deps: CategoryMoveDependencies = {
       unitOfWork,
       store,
       restructure,
       categories: tree as unknown as PlatformCategoryRepository,
       policy,
       retirement,
+      taxRules,
+      stepUp,
+      taxProbe: new CategoryTaxManageProbe(gate),
       offers,
       requests: requestRepository,
       audit,
@@ -257,6 +276,7 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
     };
     return {
       move: new CategoryMove(gate, deps),
+      draftMove: new CategoryMoveTaxDraft(gate, deps),
       merge: new CategoryMerge(gate, deps),
       archive: new CategoryArchive(gate, deps),
       // The appliers and reverters read only what these use cases do, plus the authorisation.
@@ -314,6 +334,9 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
   beforeEach(() => {
     store = new MemoryCategoryEditStore();
     restructure = new MemoryCategoryRestructureStore();
+    taxRules = new MemoryCategoryTaxRuleStore(market.marketId);
+    stepUp = new MemoryStepUp();
+    allowTax = true;
     tree = new MemoryTreeVersion();
     ids = new SequenceIdGenerator(clock);
     audits = [];
@@ -403,6 +426,141 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
     );
   });
 
+  describe('inherited tax (ADR-0073 decision 10.1)', () => {
+    const [FIRST, SECOND] = policy.taxCategoryCodes(market) as [string, string];
+    const target = { categoryId: cat(3), treeVersion: 1, parentId: cat(8) };
+    const changed = err({ code: 'category.tax-changes', total: 1 });
+
+    beforeEach(() => {
+      taxRules.put(cat(1), FIRST);
+      taxRules.put(cat(7), SECOND);
+    });
+    const drafted = async (uc: ReturnType<typeof build>, body = target) => {
+      const draft = await uc.draftMove.execute(context(), body);
+      if (!draft.ok) throw new Error(draft.error.code);
+      return draft.value;
+    };
+
+    it('moves nothing without a draft, and needs none when the tax stays', async () => {
+      const uc = build();
+      expect(await uc.move.execute(context(), moveBody())).toEqual(changed);
+      expect(store.rows.get(cat(3))!.parentId).toBe(cat(2));
+      expect(tree.version).toBe(1);
+      expect(audits).toEqual([]);
+      taxRules.put(cat(7), FIRST);
+      expect(await uc.move.execute(context(), moveBody())).toMatchObject({ ok: true });
+      expect(stepUp.asked).toEqual([]);
+    });
+
+    it('moves with the draft and its code, and audits both', async () => {
+      const uc = build();
+      const draft = await drafted(uc);
+      const body = moveBody({ taxDraftId: draft.draftId });
+      expect(await uc.move.execute(context(), body)).toEqual(
+        err({ code: 'second-factor.required', actionKey: 'catalog.category-tax.change' }),
+      );
+      expect(store.rows.get(cat(3))!.parentId).toBe(cat(2));
+      stepUp.proofs.add(draft.subject);
+      expect(await uc.move.execute(context(), body)).toMatchObject({ ok: true });
+      expect(store.rows.get(cat(3))!.parentId).toBe(cat(8));
+      expect(taxRules.drafts.size).toBe(0);
+      expect(audits.at(-1)).toMatchObject({
+        after: {
+          taxCategoriesChanged: 1,
+          taxDraftId: draft.draftId,
+          stepUpSessionId: PROOF_SESSION,
+        },
+      });
+    });
+
+    it('refuses a draft of another parent or category, and a caller without the tax key', async () => {
+      const uc = build();
+      const top = await drafted(uc, { ...target, parentId: cat(7) });
+      stepUp.proofs.add(top.subject);
+      const body = moveBody({ taxDraftId: top.draftId });
+      expect(await uc.move.execute(context(), body)).toEqual(err({ code: 'conflict.stale' }));
+      expect(await uc.move.execute(context(), { ...body, categoryId: cat(2) })).toMatchObject({
+        ok: false,
+      });
+      allowTax = false;
+      expect(await uc.move.execute(context(), body)).toEqual(err({ code: 'access.denied' }));
+      expect(store.rows.get(cat(3))!.parentId).toBe(cat(2));
+      expect(stepUp.proofs.size).toBe(1);
+    });
+
+    it('refuses a merge that changes the tax a subcategory or the category itself starts with', async () => {
+      const uc = build();
+      const merge = { categoryId: cat(2), treeVersion: 1, targetId: cat(8), reason: REASON };
+      const both = err({ code: 'category.tax-changes', total: 2 });
+      expect(await uc.merge.execute(context(), merge)).toEqual(both);
+      // The subcategory with its own rule keeps it wherever it goes; the merged one does not.
+      taxRules.put(cat(3), FIRST);
+      expect(await uc.merge.execute(context(), merge)).toEqual(changed);
+      expect(asked).toEqual([]);
+      taxRules.put(cat(2), SECOND);
+      expect(await uc.merge.execute(context(), merge)).toMatchObject({ ok: true });
+    });
+
+    describe('undoing a move (Admin Inbox > System requests)', () => {
+      const undoOf = () => {
+        const opened = review.opened[0]!;
+        return {
+          requestId: '01990000-0000-7000-8000-0000000000d1' as Id<'SystemRequest'>,
+          subjectKind: opened.subjectKind,
+          subjectRef: opened.subjectRef,
+          before: opened.before,
+          after: opened.after,
+        };
+      };
+
+      beforeEach(() => review.review('catalogue'));
+
+      it('refuses to change the tax back, also for an admin with the tax key', async () => {
+        const uc = build();
+        const draft = await drafted(uc);
+        stepUp.proofs.add(draft.subject);
+        await uc.move.execute(context(), moveBody({ taxDraftId: draft.draftId, note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('not-permitted');
+        expect(await reverter.revert(context(), undoOf())).toBe('not-permitted');
+        expect(store.rows.get(cat(3))!.parentId).toBe(cat(8));
+      });
+
+      it('refuses when a rule changed after a move that changed no tax', async () => {
+        const uc = build();
+        taxRules.put(cat(7), FIRST);
+        await uc.move.execute(context(), moveBody({ note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('ok');
+        taxRules.put(cat(1), SECOND);
+        expect(await reverter.check(context(), undoOf())).toBe('not-permitted');
+      });
+
+      it('refuses in the unit when a rule changed between the check and the undo', async () => {
+        const uc = build();
+        taxRules.put(cat(7), FIRST);
+        await uc.move.execute(context(), moveBody({ note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('ok');
+        taxRules.put(cat(1), SECOND);
+        const written = audits.length;
+        expect(await reverter.revert(context(), undoOf())).toBe('not-permitted');
+        expect(store.rows.get(cat(3))!.parentId).toBe(cat(8));
+        expect(audits).toHaveLength(written);
+      });
+
+      it('undoes a move that changes no tax', async () => {
+        const uc = build();
+        taxRules.put(cat(7), FIRST);
+        await uc.move.execute(context(), moveBody({ note: 'Aisles' }));
+        const reverter = new CategoryMoveReverter(uc.structure);
+        expect(await reverter.check(context(), undoOf())).toBe('ok');
+        expect(await reverter.revert(context(), undoOf())).toBe('reverted');
+        expect(store.rows.get(cat(3))!.parentId).toBe(cat(2));
+      });
+    });
+  });
+
   describe('move', () => {
     it('moves the subtree, marks the badges and writes one audit row and the events', async () => {
       productUnder(3, 1);
@@ -442,6 +600,10 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
             tagsMarked: 2,
             reasonGiven: true,
             requestId: null,
+            taxCategoriesChanged: 0,
+            taxDraftId: null,
+            stepUpSessionId: null,
+            stepUpVerifiedAt: null,
           },
         }),
       ]);
@@ -841,6 +1003,21 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
         expect(store.mergedInto.get(cat(2))).toBe(cat(6));
         expect(audits.map((a) => a.action)).toEqual(['catalog.platform-category.merged']);
         expect(audits[0]).toMatchObject({ after: { requestId: NO_REQUEST } });
+      });
+
+      it('the approval of a merge refuses a tax change set after the proposal, before or in the unit', async () => {
+        const [first] = policy.taxCategoryCodes(market) as [string];
+        review.review('catalogue');
+        const uc = build();
+        await uc.merge.execute(context(), { ...mergeBody, note });
+        const applier = new CategoryActionApplier(uc.structure, ['merge', 'archive']);
+        const request = requestOf(proposer.proposed[0]!);
+        expect(await applier.check(context(), request)).toBe('ok');
+        taxRules.put(cat(2), first);
+        expect(await applier.apply(context(), request)).toBe('not-permitted');
+        expect(await applier.check(context(), request)).toBe('not-permitted');
+        expect(store.rows.get(cat(2))).toMatchObject({ status: 'active' });
+        expect(audits).toEqual([]);
       });
 
       it('an archive files a proposal, then the approval archives it', async () => {

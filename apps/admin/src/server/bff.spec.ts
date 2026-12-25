@@ -7643,12 +7643,14 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     for (const target of [
       'languages/admin/languages/fa/gate',
       'languages/admin/languages/fa/turn-off-impact',
-      `languages/admin/languages/fa/legal-sign-offs/${signOff}/file`,
+      `languages/admin/legal-sign-offs/${signOff}/file`,
     ]) {
       expect((await relay(config, get(target), path(target), upstream)).status).toBe(200);
     }
-    for (const action of ['publish', 'turn-off', 'legal-sign-offs', 'native-review']) {
-      const target = `languages/admin/languages/fa/${action}`;
+    for (const target of [
+      ...['publish', 'turn-off', 'native-review'].map((a) => `languages/admin/languages/fa/${a}`),
+      'languages/admin/legal-sign-offs',
+    ]) {
       expect((await relay(config, send(target), path(target), upstream)).status).toBe(200);
     }
     expect(upstream).toHaveBeenCalledTimes(7);
@@ -7705,8 +7707,11 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     const upstream = upstreamOk();
     for (const target of [
       'languages/admin/languages/FA/gate',
-      'languages/admin/languages/fa/legal-sign-offs/nope/file',
-      `languages/admin/languages/fa/legal-sign-offs/${signOff}`,
+      'languages/admin/legal-sign-offs/nope/file',
+      `languages/admin/legal-sign-offs/${signOff}`,
+      'languages/admin/legal-sign-offs',
+      // A sign-off per language and page was replaced by one for the site.
+      `languages/admin/languages/fa/legal-sign-offs/${signOff}/file`,
     ]) {
       expect((await relay(config, get(target), path(target), upstream)).status).toBe(404);
     }
@@ -7722,10 +7727,10 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
 
   it('lets a lawyer sign-off carry a 5 MiB PDF as base64, and keeps the other writes at 16 KB', async () => {
     const upstream = upstreamOk();
-    const target = 'languages/admin/languages/fa/legal-sign-offs';
-    const large = JSON.stringify({ page: 'terms', file: 'A'.repeat(7 * 1024 * 1024) });
+    const target = 'languages/admin/legal-sign-offs';
+    const large = JSON.stringify({ legalVersion: '0', file: 'A'.repeat(7 * 1024 * 1024) });
     expect((await relay(config, send(target, large), path(target), upstream)).status).toBe(200);
-    const tooLarge = JSON.stringify({ page: 'terms', file: 'A'.repeat(7_300 * 1024) });
+    const tooLarge = JSON.stringify({ legalVersion: '0', file: 'A'.repeat(7_300 * 1024) });
     expect((await relay(config, send(target, tooLarge), path(target), upstream)).status).toBe(413);
     const turnOff = 'languages/admin/languages/fa/turn-off';
     expect((await relay(config, send(turnOff, large), path(turnOff), upstream)).status).toBe(413);

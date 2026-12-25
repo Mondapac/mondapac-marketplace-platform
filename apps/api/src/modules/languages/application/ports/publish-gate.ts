@@ -12,7 +12,7 @@ export interface PublishGateAnswer {
  * The pre-publish gate of a language (ADR-0057 decision 7: publish only with a green gate, checked
  * again on the server). Asked before the publish's unit; an error counts as not ready. Bound to
  * `StorePublishGate` (application/gate-flow.ts): site text and buyer emails reviewed, fixed lists,
- * claim words, the lawyer's sign-off of each legal page and the native reviewer's sign-off.
+ * claim words, the lawyer's sign-off of the legal pages and the native reviewer's sign-off.
  */
 export interface PublishGate {
   check(context: CallContext, language: string): Promise<PublishGateAnswer>;

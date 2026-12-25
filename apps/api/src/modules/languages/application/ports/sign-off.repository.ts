@@ -1,18 +1,14 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { LegalPage } from '../../domain/publish-gate';
+import type { SignedEnglish } from '../../domain/publish-gate';
 
-/** A lawyer's sign-off of one legal page's translation (insert-only; the newest counts). */
+/** A lawyer's sign-off of the Market's legal pages (insert-only; the newest counts). */
 export interface LegalSignOffRecord {
   readonly id: Id<'LegalSignOff'>;
-  readonly languageId: Id<'MarketLanguage'>;
-  readonly language: string;
-  readonly page: LegalPage;
   readonly lawyerName: string;
   /** The date on the lawyer's approval. */
   readonly signedOn: Temporal.PlainDate;
-  readonly englishFingerprint: string;
-  /** The page's Reviewed translation in the language it was signed against. */
-  readonly translationFingerprint: string;
+  /** The English of each page it was signed for. */
+  readonly pages: SignedEnglish;
   readonly fileKey: string;
   readonly fileSha256: Buffer;
   readonly fileSize: number;
@@ -30,15 +26,12 @@ export interface NativeReviewRecord {
 }
 
 /**
- * The gate's sign-offs (`languages.legal_sign_offs`, `languages.native_reviews`), insert-only and
- * scoped by the Market. Writes run in the caller's open read-write unit.
+ * The gate's sign-offs (`languages.site_legal_sign_offs`, `languages.native_reviews`), insert-only
+ * and scoped by the Market. Writes run in the caller's open read-write unit.
  */
 export interface SignOffRepository {
-  /** The newest sign-off of each legal page of one language row (at most one per page). */
-  newestLegal(
-    market: MarketContext,
-    languageId: Id<'MarketLanguage'>,
-  ): Promise<readonly LegalSignOffRecord[]>;
+  /** The Market's newest sign-off of its legal pages. */
+  newestLegal(market: MarketContext): Promise<LegalSignOffRecord | null>;
   findLegal(market: MarketContext, id: Id<'LegalSignOff'>): Promise<LegalSignOffRecord | null>;
   addLegal(market: MarketContext, record: LegalSignOffRecord): Promise<void>;
   nativeReview(

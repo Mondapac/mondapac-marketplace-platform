@@ -8,6 +8,7 @@ import {
   EDIT_PERMISSION,
   READ_PERMISSION,
   RESTRUCTURE_PERMISSION,
+  TAX_PERMISSION,
   type PageTab,
 } from '../../../../../src/categories/types.ts';
 import {
@@ -82,6 +83,7 @@ export default async function CategoryPage({
           id={id}
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
+          canManageTax={permissionKeys.includes(TAX_PERMISSION)}
           csrfToken={csrfToken}
           storefrontOrigin={panelConfig().storefrontOrigin ?? null}
           historyList={{ paging, accountId: gate.session.accountId, marketId, csrfToken }}
