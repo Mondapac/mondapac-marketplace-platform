@@ -364,6 +364,11 @@ only the Seller Owner has it, as with the invite link for customers
   that are hidden from screen readers: each row has its dates in words. The dates of an occasion are
   confirmed here.
 - The bell notice about a budget opens the campaign. Screenshots: `apps/admin/test/campaigns-shots`.
+- **Seller referral** (`/seller-referral`, `apps/admin/src/seller-referral`, PR 3.7) has the tabs Reward and
+  the list's states. The first form offers no amounts, because a Market's currency decides them. The
+  cost card asks the API again as the terms change and only warns. A decision stays with the row its dialog
+  opened on, and waits while the list is read again. The page shows the stored `status`, not the
+  softer words a shop reads. Screenshots: `apps/admin/test/seller-referral-shots`.
 
 ## Email consent per kind (PR 5.1)
 
