@@ -9380,6 +9380,11 @@ button.login {
   margin-top: 1px;
   color: var(--sf-teal);
 }
+.ac-steps {
+  margin: 6px 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
 .ac-warn {
   background: var(--sf-saffron-soft);
 }
@@ -11436,7 +11441,8 @@ button.login {
 .ac-sw2 input:disabled {
   cursor: not-allowed;
 }
-.ac-sw2 input:disabled + i {
+.ac-sw2 input:disabled + i,
+.ac-sw2 input[aria-disabled='true'] + i {
   opacity: 0.55;
 }
 .ac-sw2 input:focus-visible + i {

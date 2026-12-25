@@ -20,7 +20,7 @@ export {
   holdsBlockedTerm,
 } from './blocked-terms';
 export type { BlockedTermMatcher } from './blocked-terms';
-export { foldForClaims, hasClaimWord, hasLookAlikeScripts } from './claim-words';
+export { foldForClaims, hasClaimWord, hasClaimWordIn, hasLookAlikeScripts } from './claim-words';
 export { err, ok } from './result';
 export type { Result } from './result';
 

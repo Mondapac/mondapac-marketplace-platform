@@ -134,6 +134,21 @@ export async function call<T>(
 }
 
 /**
+ * One write with the token the page held when the buyer pressed, and never a second try: a consent
+ * must not land on another account that signed in on this browser meanwhile. The API then refuses
+ * with `request.csrf`.
+ */
+export function callAs<T>(
+  token: string,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body: object | undefined,
+  read: (json: Record<string, unknown>) => T | undefined,
+): Promise<ApiResult<T>> {
+  return callOnce(method, path, body, read, false, token);
+}
+
+/**
  * One request. `guest`: the route also serves a buyer without a session (the cart), so a write
  * with no session goes without a token; the API then uses the guest-cart cookie.
  */
@@ -143,12 +158,15 @@ async function callOnce<T>(
   body: object | undefined,
   read: (json: Record<string, unknown>) => T | undefined,
   guest: boolean,
+  token?: string,
 ): Promise<ApiResult<T>> {
   try {
     const headers: Record<string, string> = { accept: 'application/json' };
     // Sign-in, sign-up, "send it again" and the email confirmation are made without a session,
     // so they have no token to send.
-    if (method !== 'GET' && !NO_SESSION_PATHS.has(path)) {
+    if (token !== undefined) {
+      headers['x-csrf-token'] = token;
+    } else if (method !== 'GET' && !NO_SESSION_PATHS.has(path)) {
       if (csrfToken === null) {
         // No token yet (a page opened with a session from before): read the session for it.
         const session = await readSession();
@@ -211,6 +229,8 @@ async function callOnce<T>(
     const refusals =
       path.startsWith('customers/me/deletion-requests') ||
       path.startsWith('reviews/') ||
+      // Ten devices with notifications already.
+      path === 'notifications/me/push/devices' ||
       // Follow limit and "this link cannot be used" are 409s the screens word.
       path.startsWith('customers/me/followed-stores') ||
       path === 'customers/me/store-invitation' ||
