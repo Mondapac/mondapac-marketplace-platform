@@ -36,6 +36,8 @@ const target = (over: Partial<RefundTarget> = {}): RefundTarget => ({
   shippingTaxInclusive: true,
   total: 3500n,
   refunded: 0n,
+  credit: 0n,
+  refundedCredit: 0n,
   refundCount: 0,
   pending: false,
   lines: [line('l1', 2), line('l2', 1)],

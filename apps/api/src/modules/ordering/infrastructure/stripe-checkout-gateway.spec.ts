@@ -56,7 +56,7 @@ describe('StripeCheckoutGateway', () => {
       ['canceled', 'cancelled'],
       ['requires_capture', 'money-moving'],
       ['processing', 'money-moving'],
-      ['succeeded', 'money-moving'],
+      ['succeeded', 'taken'],
       // A state Stripe adds later is never treated as safe to cancel.
       ['some_new_state', 'money-moving'],
     ])('reads %s as %s with one GET and no idempotency key', async (status, state) => {

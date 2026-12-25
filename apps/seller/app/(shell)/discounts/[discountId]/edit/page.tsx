@@ -7,6 +7,7 @@ import {
   OFFERS_VIEW,
   discountHref,
   isForGroups,
+  typeOfTerms,
 } from '../../../../../src/discounts/types.ts';
 import { catalogGate } from '../../../../../src/server/catalog-page.ts';
 import { discountsPage } from '../../../../../src/server/discounts-page.tsx';
@@ -30,7 +31,7 @@ export default async function EditDiscountPage({
     ({ session, options, discount, marketId }) => {
       if (discount === null) return null;
       const forGroups = isForGroups(discount);
-      if (forGroups || !canEdit({ type: discount.type, status: discount.displayStatus })) {
+      if (forGroups || !canEdit({ type: typeOfTerms(discount), status: discount.displayStatus })) {
         return (
           <EmptyState
             size="page"

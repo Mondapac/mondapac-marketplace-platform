@@ -143,6 +143,7 @@ export async function redeem(
     deps,
     context,
     request,
+    settings.rules,
     recordsInPlay(preview.value, code),
     now,
   );

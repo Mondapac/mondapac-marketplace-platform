@@ -5,7 +5,7 @@ import type { SearchValidationFailed } from '../../domain/search-query';
 import type { ProductDetailDependencies } from '../product-detail-dependencies';
 import type { ImageRef } from '../../domain/image-ref';
 import { imageRefsOf } from '../product-images';
-import { saleKeyOf, type SaleUnitRef } from '../ports/sale-prices';
+import { saleKeyOf, type SaleUnitRef, type UnitSale } from '../ports/sale-prices';
 import { allowedWasPrices, salesOf } from '../sale-facts';
 import {
   detailKeyOf,
@@ -42,7 +42,7 @@ export interface ProductDetailUnit {
    * What one unit costs now while a sale makes it lower than `price` (promotions decides; marketing
    * plan PR 2.5); null without one.
    */
-  readonly sale: { readonly price: Money; readonly endsAt: Temporal.Instant | null } | null;
+  readonly sale: UnitSale | null;
   /**
    * The price to show struck through beside the special or the sale; null unless the Market's
    * was-price rule allows it.

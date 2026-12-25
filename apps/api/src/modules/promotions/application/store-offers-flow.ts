@@ -7,7 +7,7 @@ import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
-import { sellerShareCapBps } from './quote-flow';
+import { isSwitchedOff, sellerShareCapBps } from './quote-flow';
 import {
   isToldAsPrice,
   isUsedUp,
@@ -24,7 +24,8 @@ import {
 // `terms` (marketing plan PR 2.6): only a seller's own discount paid by the seller, in the words of
 // its rule; for the rest the caller says "has offers", never which. An offer on a
 // category, a brand or a collection is left out: whether the store sells such goods is not asked
-// here, and a store must never be shown with an offer it does not have.
+// here, and a store must never be shown with an offer it does not have. A gift with purchase is left
+// out for the same reason: the buyer has to add the gift, and whether it is in stock is not asked.
 
 const STORE_OFFER_TYPES: readonly PromotionRecord['type'][] = [
   'SELLER_SALE',
@@ -54,6 +55,7 @@ export async function listStoreOffers(
         (record) =>
           record.code === null &&
           !record.testMode &&
+          !isSwitchedOff(record, settings.rules) &&
           record.currency === settings.currency &&
           record.zones.length === 0 &&
           !namesGoodsGroup(record) &&
@@ -99,7 +101,8 @@ const KINDS: Partial<Record<PromotionRecord['type'], StoreOfferTerms['kind']>> =
 
 /**
  * The words of a seller's own discount, or null when the site may not tell it: it is not the
- * seller's own money, or the buyer already sees it as the price of the product.
+ * seller's own money, or the buyer already sees it as the price of the product. A near-expiry sale
+ * is never told in words: they have no place for the date on the pack.
  */
 function termsOf(
   record: PromotionRecord,
@@ -111,6 +114,7 @@ function termsOf(
     kind === undefined ||
     record.ownerSellerId === null ||
     record.funding !== 'SELLER' ||
+    record.packDate !== null ||
     isToldAsPrice(record)
   ) {
     return null;

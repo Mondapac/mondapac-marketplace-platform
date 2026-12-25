@@ -1225,6 +1225,21 @@
     }
   },
   {
+    "type": "ordering.order-credit-stuck.v1",
+    "aggregateType": "order-credit-alert",
+    "fields": {
+      "orderId": "id",
+      "step": "enumOf(refund)"
+    }
+  },
+  {
+    "type": "ordering.order-payment-stuck.v1",
+    "aggregateType": "order-credit-alert",
+    "fields": {
+      "orderId": "id"
+    }
+  },
+  {
     "type": "payments.dispute-changed.v1",
     "aggregateType": "dispute",
     "fields": {

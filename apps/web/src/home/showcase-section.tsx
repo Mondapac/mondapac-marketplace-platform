@@ -6,6 +6,7 @@ import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { ShowcaseGlyph } from '@mondapac/ui/showcase-icons';
 import type { CSSProperties } from 'react';
+import { PackDateLine } from '../product/pack-date-line.tsx';
 import type { ShowcaseCard, ShowcaseTile, ShowcaseView } from '../storefront/types.ts';
 import { BrandLogo } from '../brands/brand-pictures.tsx';
 import { CardPhoto } from './card-photo.tsx';
@@ -220,6 +221,7 @@ function Ranked({ view }: { readonly view: ShowcaseView }) {
                   <span className="gst">{t('including-gst')}</span>
                 </span>
               )}
+              <PackDateLine packDate={item.packDate} />
             </span>
           </li>
         );

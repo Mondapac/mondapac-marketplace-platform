@@ -6,6 +6,8 @@ import type { ReadOwnCustomerGroupMembership } from '../application/use-cases/re
 import type { ReadExclusiveSeller } from '../application/use-cases/read-exclusive-seller.use-case';
 import type { ReadOwnFoodPreferences } from '../application/use-cases/read-own-food-preferences.use-case';
 import type { ReadOwnLastOrder } from '../application/use-cases/read-own-last-order.use-case';
+import type { ReadCustomerSellerLastOrders } from '../application/use-cases/read-customer-seller-last-orders.use-case';
+import type { ReadOwnSellerLastOrders } from '../application/use-cases/read-own-seller-last-orders.use-case';
 import type { SellerOrderCustomers } from '../application/use-cases/seller-order-customers.use-case';
 import type { CustomersReadFacade } from '../contracts';
 
@@ -19,6 +21,8 @@ export class CustomersReadFacadeImplementation implements CustomersReadFacade {
     private readonly orderCustomers: SellerOrderCustomers,
     private readonly ownMembership?: ReadOwnCustomerGroupMembership,
     private readonly ownFood?: ReadOwnFoodPreferences,
+    private readonly sellerLastOrders?: ReadCustomerSellerLastOrders,
+    private readonly ownSellerLastOrders?: ReadOwnSellerLastOrders,
   ) {}
 
   async ownFoodPreferences(context: CallContext) {
@@ -42,6 +46,20 @@ export class CustomersReadFacadeImplementation implements CustomersReadFacade {
 
   ownLastOrderAt(context: CallContext) {
     return this.ownLastOrder.execute(context, {});
+  }
+
+  async lastOrdersWithSellers(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ) {
+    if (this.sellerLastOrders === undefined) return err({ code: 'access.unavailable' } as const);
+    return this.sellerLastOrders.execute(context, { accountId, sellerIds });
+  }
+
+  async ownLastOrdersWithSellers(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    if (this.ownSellerLastOrders === undefined) return err({ code: 'access.unavailable' } as const);
+    return this.ownSellerLastOrders.execute(context, { sellerIds });
   }
 
   isGroupMember(context: CallContext, groupId: string, accountId: Id<'Account'>) {

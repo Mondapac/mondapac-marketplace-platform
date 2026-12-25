@@ -128,7 +128,11 @@ export class ProductDetailController {
           sale:
             unit.sale === null
               ? null
-              : { price: money(unit.sale.price), endsAt: unit.sale.endsAt?.toString() ?? null },
+              : {
+                  price: money(unit.sale.price),
+                  endsAt: unit.sale.endsAt?.toString() ?? null,
+                  packDate: unit.sale.packDate,
+                },
           regularPrice: unit.regularPrice === null ? null : money(unit.regularPrice),
           stock: { status: unit.stock.status, onlyLeft: unit.stock.onlyLeft },
         })),

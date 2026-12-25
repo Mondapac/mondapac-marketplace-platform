@@ -33,6 +33,12 @@ export interface SellerCustomerRepository {
     accountId: Id<'Account'>,
   ): Promise<ReadonlyMap<Id<'Seller'>, string>>;
 
+  /** When the account last had an order confirmed, by seller; sellers it never ordered from are absent. */
+  lastOrdersOfAccount(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+  ): Promise<ReadonlyMap<Id<'Seller'>, Temporal.Instant>>;
+
   /** Whether the seller already gave this code to a customer. */
   codeTaken(market: MarketContext, sellerId: Id<'Seller'>, code: string): Promise<boolean>;
 

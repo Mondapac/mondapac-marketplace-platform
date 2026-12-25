@@ -20,6 +20,7 @@ import {
   MemoryBatchCodes,
   FakePriceHistory,
   FakeSellerCatalogue,
+  FakeProductNames,
   FakeSellerCommission,
   FakeSellerActivity,
   FakeStepUp,
@@ -32,6 +33,7 @@ import {
   MemoryFreeShipping,
   phase3Fakes,
   type FakeGoodsGroups,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -270,6 +272,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       priceHistory: history,
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
+      productNames: new FakeProductNames(),
       ...phase3Fakes(),
       stepUp,
       audit,
@@ -2433,6 +2436,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         currency,
         timeZone: config.timezone,
         testModeOnly: !rules.gstRulingConfirmed,
+        gifts: false,
         stepUpAbove: BigInt(rules.platformBudgetStepUpMinor),
         sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
         codeWarningBps: 1000,
@@ -3247,6 +3251,35 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       });
     });
 
+    it('never tells a near-expiry sale in words without its date, and drops it with its switch (PR 2.4)', async () => {
+      const switchedOff = deps.policy;
+      const made = await own({ maxUsesPerCustomer: 1 });
+      const near = (extra: Partial<PromotionRecord>) =>
+        promotions.records.set(made, {
+          ...promotions.records.get(made)!,
+          type: 'FLASH_SALE',
+          flashUnitLimit: 3,
+          flashTimeZone: 'UTC',
+          packDate: { kind: 'USE_BY', date: '2026-12-31' },
+          ...extra,
+        });
+      const scopes = async () => {
+        const answer = await make(ListSaleScopes).execute(anonymous, {});
+        return answer.ok ? answer.value.length : answer.error.code;
+      };
+      near({});
+      flashSales.sold = new Map([[made, 0]]);
+      expect([await list(), await scopes()]).toEqual([[], 0]);
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      expect(await list()).toMatchObject([{ sellerId: SELLER, terms: null }]);
+      near({ packDate: null });
+      expect(await list()).toMatchObject([{ terms: { kind: 'sale', limitedUnits: true } }]);
+      near({ maxUsesPerCustomer: null });
+      expect(await scopes()).toBe(1);
+      deps = { ...deps, policy: switchedOff };
+      expect(await scopes()).toBe(0);
+    });
+
     it('leaves out a code, a sale that has not started or has ended, and one that is used up', async () => {
       await own({ type: 'CART_CODE', code: 'SPRING10', productIds: [] });
       await own({ startsAt: T0.add(DAY).toString() });
@@ -3326,7 +3359,22 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       await own({ endsAt: ends.toString() });
       const answer = await ask();
       expect([...answer.entries()]).toEqual([
-        [`${unit(1).offerId}/${unit(1).variantId}`, { price: money(900n, currency), endsAt: ends }],
+        [
+          `${unit(1).offerId}/${unit(1).variantId}`,
+          { price: money(900n, currency), endsAt: ends, packDate: null },
+        ],
+      ]);
+    });
+
+    it('says the date on the pack of a near-expiry sale, and is gone with its switch (PR 2.4)', async () => {
+      const id = await own({ endsAt: T0.add({ hours: 24 }).toString() });
+      const packDate = { kind: 'BEST_BEFORE', date: '2026-12-31' } as const;
+      change(id, { type: 'FLASH_SALE', flashUnitLimit: 3, flashTimeZone: 'UTC', packDate });
+      flashSales.sold = new Map([[id, 0]]);
+      expect((await ask()).size).toBe(0);
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      expect([...(await ask()).values()]).toMatchObject([
+        { price: money(900n, currency), packDate },
       ]);
     });
 

@@ -7,7 +7,7 @@ import { callApi } from '../../api/client.ts';
 import { formatMinor, minorOf } from '../../price/money.ts';
 import { numberFormat } from '../../shared/intl.ts';
 import { DISCOUNTS_PREVIEW_PATH, type FormOptions } from '../types.ts';
-import { problemsFromApi, type DiscountForm, type FormProblems } from './discount-form.ts';
+import { isGift, problemsFromApi, type DiscountForm, type FormProblems } from './discount-form.ts';
 
 /** `POST promotions/seller/preview`. */
 export interface SampleSale {
@@ -59,7 +59,8 @@ export function SampleSaleCard({
   const locale = useLocale();
   const { currency } = options;
   const bundle = form.type === 'BUNDLE';
-  const [price, setPrice] = useState('');
+  const gift = isGift(form.type);
+  const [typedPrice, setPrice] = useState<string | null>(null);
   const [typedQuantity, setQuantity] = useState<string | null>(null);
   const [itemPrices, setItemPrices] = useState<Readonly<Record<string, string>>>({});
   const [checked, setChecked] = useState(false);
@@ -73,6 +74,8 @@ export function SampleSaleCard({
   );
 
   const quantity = typedQuantity ?? unitsOf(form);
+  // The smallest sale that earns the gift, until the seller types another.
+  const price = typedPrice ?? (gift ? form.minSpend : '');
   // What the answer belongs to: a later edit of the discount or of the sale makes it old.
   const key = JSON.stringify([form, price, quantity, itemPrices]);
   const latest = useRef(key);
@@ -114,7 +117,18 @@ export function SampleSaleCard({
               unitPriceMinor: minorOf(itemPrices[item.productId] ?? '', currency),
               quantity: Number(item.quantity),
             }))
-          : [{ unitPriceMinor: minorOf(price, currency), quantity: Number(quantity) }],
+          : [
+              { unitPriceMinor: minorOf(price, currency), quantity: Number(quantity) },
+              ...(gift
+                ? [
+                    {
+                      productId: form.giftProductId,
+                      unitPriceMinor: minorOf(form.amount, currency),
+                      quantity: Number(form.getQty),
+                    },
+                  ]
+                : []),
+            ],
       },
       csrfToken,
     );
@@ -171,7 +185,9 @@ export function SampleSaleCard({
             void run();
           }}
         >
-          <p className="text-sm text-fg-muted">{t(bundle ? 'body-bundle' : 'body')}</p>
+          <p className="text-sm text-fg-muted">
+            {t(bundle ? 'body-bundle' : gift ? 'body-gift' : 'body')}
+          </p>
           <div className="grid gap-4 @xs:grid-cols-2">
             {bundle ? (
               form.bundle.map((item, index) => (
@@ -190,19 +206,21 @@ export function SampleSaleCard({
               <>
                 <TextField
                   {...amountField}
-                  label={t('price', { currency })}
+                  label={t(gift ? 'price-gift' : 'price', { currency })}
                   value={price}
                   error={shown(errors.price)}
                   onChange={(event) => setPrice(event.target.value)}
                 />
-                <TextField
-                  label={t('quantity')}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={quantity}
-                  error={shown(errors.quantity)}
-                  onChange={(event) => setQuantity(event.target.value)}
-                />
+                {gift ? null : (
+                  <TextField
+                    label={t('quantity')}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={quantity}
+                    error={shown(errors.quantity)}
+                    onChange={(event) => setQuantity(event.target.value)}
+                  />
+                )}
               </>
             )}
           </div>

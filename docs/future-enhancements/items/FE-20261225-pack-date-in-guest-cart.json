@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-pack-date-in-guest-cart",
+  "area": "storefront",
+  "title": "Show the date on a pack in the cart of a guest",
+  "desc": "The cart of a guest gets its automatic discount as one amount, so the line of a near-expiry sale does not say the use-by or best-before date there. The product page and the checkout do.",
+  "src": "marketing plan PR 2.4",
+  "date": "2026-12-25",
+  "trig": "before promotions.nearExpirySale is switched on in a Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

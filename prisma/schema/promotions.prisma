@@ -15,7 +15,7 @@ model PromotionsPromotion {
   tenantId           String                     @map("tenant_id")
   /// SELLER_SALE, CART_DISCOUNT, CART_CODE, FREE_SHIPPING, CO_FUNDED_CAMPAIGN, TIERED_CART,
   /// BUY_X_GET_Y, MULTI_BUY, BUNDLE, FLASH_SALE, BATCH_CODE, CUSTOMER_GROUP, STORE_FOLLOWER,
-  /// REFERRAL or CASHBACK (CHECK). REFERRAL and CASHBACK give wallet credit, not a discount.
+  /// REFERRAL, CASHBACK or GIFT_WITH_PURCHASE (CHECK). REFERRAL and CASHBACK give wallet credit, not a discount.
   type               String
   /// PENDING_APPROVAL, ACTIVE, PAUSED or REJECTED (CHECK).
   status             String
@@ -54,8 +54,13 @@ model PromotionsPromotion {
   minSpendMinor      BigInt?                    @map("min_spend_minor")
   /// BUY_X_GET_Y: units to buy; set if and only if the type is BUY_X_GET_Y (CHECK).
   buyQty             Int?                       @map("buy_qty") @db.SmallInt
-  /// BUY_X_GET_Y: the cheapest units that get the reward per group.
+  /// BUY_X_GET_Y: the cheapest units that get the reward per group. GIFT_WITH_PURCHASE: the free
+  /// units of one order, 1 to 10.
   getQty             Int?                       @map("get_qty") @db.SmallInt
+  /// GIFT_WITH_PURCHASE: the free product (catalog; no foreign key across modules), set if and only
+  /// if that is the type (CHECK). `minSpendMinor` earns it; `rewardAmountMinor` (FIXED) is the
+  /// highest list price one gift unit may have.
+  giftProductId      String?                    @map("gift_product_id") @db.Uuid
   /// MULTI_BUY: units in one group, 2 or more; its price is `rewardAmountMinor` (FIXED).
   groupQty           Int?                       @map("group_qty") @db.SmallInt
   /// BUY_X_GET_Y, MULTI_BUY or BUNDLE: the most groups or sets in one order; null for no limit.
@@ -64,12 +69,18 @@ model PromotionsPromotion {
   /// both set if and only if the type is FLASH_SALE (CHECK), which also has an end.
   flashUnitLimit     Int?                       @map("flash_unit_limit")
   flashTimeZone      String?                    @map("flash_time_zone")
+  /// FLASH_SALE of a seller, a near-expiry sale (marketing plan PR 2.4): USE_BY or BEST_BEFORE and
+  /// the day on the pack, both or neither (CHECK). Written once: the application role may not update them.
+  packDateKind       String?                    @map("pack_date_kind")
+  packDate           DateTime?                  @map("pack_date") @db.Date
   /// CUSTOMER_GROUP: RETURNING_CUSTOMER, DELIVERY_ZONE (the zones are its ZONE targets),
-  /// MANUAL_GROUP or SELLER_EXCLUSIVE (a seller's own, seller-funded); always set on a
+  /// MANUAL_GROUP, or a seller's own, seller-funded: SELLER_EXCLUSIVE, SELLER_NEW (a first order from
+  /// the shop, one use per customer) or SELLER_RETURNING; always set on a
   /// CUSTOMER_GROUP. CASHBACK: null (the platform's) or SELLER_EXCLUSIVE (a seller's own, for its
   /// exclusive customers; customers phase 4c). Null on every other type (CHECK).
   segmentKind        String?                    @map("segment_kind")
-  /// RETURNING_CUSTOMER: whole days since the customer's last order (1 to 3650).
+  /// RETURNING_CUSTOMER, SELLER_RETURNING: whole days since the customer's last order, from anybody or
+  /// from the seller (1 to 3650).
   segmentMinDays     Int?                       @map("segment_min_days") @db.SmallInt
   /// A CART_CODE or BATCH_CODE of the platform may be MANUAL_GROUP too: a code for its members only.
   /// MANUAL_GROUP: the id of a manual customer group owned by `customers` (no foreign key across

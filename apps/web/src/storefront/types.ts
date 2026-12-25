@@ -61,6 +61,20 @@ export interface CertificationBadge {
   readonly verifiedWithIssuer?: boolean;
 }
 
+/** The use-by or best-before date on the pack of what a near-expiry sale sells. */
+export interface PackDate {
+  readonly kind: 'USE_BY' | 'BEST_BEFORE';
+  /** The day on the pack, `YYYY-MM-DD`. */
+  readonly date: string;
+}
+
+/** The units of a cart line with a {@link PackDate}, as the server's summary says. */
+export interface LinePackDate extends PackDate {
+  readonly offerId: string;
+  readonly variantId: string;
+  readonly units: number;
+}
+
 export interface ProductCard {
   readonly id: string;
   readonly name: string;
@@ -84,6 +98,8 @@ export interface ProductCard {
    * the cart lists the unit at this price and takes the sale off as a discount.
    */
   readonly cartPrice?: Money;
+  /** The date on the pack, only when `price` is the price of a near-expiry sale. */
+  readonly packDate?: PackDate;
   readonly certifications: readonly CertificationBadge[];
   /** Units left when stock is low; absent when stock is not low. */
   readonly lowStock?: number;
@@ -702,6 +718,8 @@ export interface ProductOffer {
   readonly onSpecial?: boolean;
   /** The price the cart keeps for the unit, only when `price` is a sale price (see ProductCard). */
   readonly cartPrice?: Money;
+  /** The date on the pack, only when `price` is the price of a near-expiry sale. */
+  readonly packDate?: PackDate;
   /** Badges built by certification from evaluateClaim for this offer. */
   readonly certifications: readonly CertificationBadge[];
   readonly lowStock?: number;
@@ -1145,10 +1163,26 @@ export interface CartCoupon extends CouponTerms {
 
 /** One discount of an order, for its own line in the summary. */
 export interface DiscountLine {
-  readonly kind: 'code' | 'first-order' | 'offer' | 'delivery';
-  /** The seller whose offer it is; null for a discount of the marketplace. */
+  readonly kind: 'code' | 'first-order' | 'gift' | 'offer' | 'delivery';
+  /** The seller whose offer or gift it is; null for a discount of the marketplace. */
   readonly sellerId: string | null;
   readonly amount: Money;
+}
+
+/** A gift with purchase of a store in the cart, as the server says it stands. */
+export interface CartGift {
+  readonly sellerId: string;
+  readonly productId: string;
+  readonly productName: string;
+  /** Free in this cart, earned but not in the cart, or for a bigger cart. */
+  readonly state: 'given' | 'earned' | 'spend-more';
+  readonly units: number;
+  /** `spend-more` only: what is still to add from this store. */
+  readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** Everything the cart drawer and the cart page need beside the lines themselves. */
