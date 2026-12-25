@@ -9,6 +9,7 @@ import { campaignFormOf, fromOccasion } from '../../src/marketing/campaign-form.
 import type { CampaignContentItem } from '../../src/marketing/campaign-content.ts';
 import { CampaignPage } from '../../src/marketing/campaign-page.tsx';
 import { CampaignsView } from '../../src/marketing/campaigns-view.tsx';
+import type { CampaignLinks } from '../../src/marketing/link-types.ts';
 import type {
   CampaignDetail,
   CampaignOptions,
@@ -254,6 +255,50 @@ const CALENDAR: MarketingCalendar = {
   ],
 };
 
+const link = (n: number, slug: string, label: string, path: string, opens: number) => ({
+  id: id(n),
+  slug,
+  label,
+  path,
+  active: n !== 23,
+  version: 1,
+  createdAt: '2027-01-20T02:00:00Z',
+  opens,
+});
+const LINKS: CampaignLinks = {
+  counting: true,
+  links: [
+    link(21, 'ramadan-bio', 'Instagram bio', '/offers', 1204),
+    link(22, 'ramadan-flyer', 'Flyer in Sunnybank shops', '/c/dates-and-dried-fruit', 86),
+    link(23, 'ramadan-2027-newsletter', 'Newsletter of January', '/', 0),
+  ],
+  offersState: 'read',
+  partners: [
+    {
+      id: id(31),
+      promotionId: id(14),
+      name: 'Brisbane iftar guide',
+      version: 1,
+      createdAt: '2027-01-20T02:00:00Z',
+      inCampaign: true,
+      code: 'IFTAR10',
+      promotionName: 'Iftar guide 10% off',
+      promotionStatus: 'ACTIVE',
+    },
+    {
+      id: id(32),
+      promotionId: id(15),
+      name: 'Home cook in Logan',
+      version: 1,
+      createdAt: '2027-01-21T02:00:00Z',
+      inCampaign: false,
+      code: 'COOK5',
+      promotionName: 'Cook 5% off',
+      promotionStatus: 'PAUSED',
+    },
+  ],
+};
+
 const shown = scenario === 'empty' ? [] : ROWS;
 const count = (state: string) => shown.filter((one) => one.state === state).length;
 const ANSWERS: Readonly<Record<string, unknown>> = {
@@ -275,6 +320,9 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     },
   },
   'lists/admin/saved-filters': { items: [] },
+  [`marketing/admin/campaigns/${id(1)}/links`]: LINKS,
+  [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
+  [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
   'storefront/admin/link-pages': {
     items: [
       {
@@ -310,6 +358,11 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
 globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const path = new URL(url, 'http://x').pathname.replace(/^\/api\//, '');
+  if (init?.method === 'POST') {
+    const fields = [{ path: 'slug', code: 'format' }];
+    const refusal = { statusCode: 400, code: 'validation.failed', details: { fields } };
+    return Promise.resolve(new Response(JSON.stringify(refusal), { status: 400 }));
+  }
   // The popup just added was archived by someone else.
   if (scenario === 'refused' && init?.method === 'PUT') {
     const details = { fields: [{ path: 'content.2', code: 'archived' }] };
@@ -341,6 +394,7 @@ function content() {
           content: { PAGE: scenario !== 'local', POPUP: true, SLIDE: true, SHOWCASE: true },
         }}
         csrfToken="tok"
+        siteOrigin="https://www.example.test"
         zone={zone}
       />
     );

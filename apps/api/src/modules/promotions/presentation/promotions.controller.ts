@@ -167,6 +167,9 @@ const PROMOTION_FIELDS = [
   'budgetMinor',
   'minSpendMinor',
   'productIds',
+  'categoryIds',
+  'brandIds',
+  'collectionIds',
   'sellerIds',
   'zones',
   'tiers',
@@ -696,12 +699,13 @@ export class AdminPromotionsController {
 
   @Post('promotions/:id/batch-codes')
   @ApiOperation({
-    summary: 'Generate unique single-use codes for a batch-code promotion (admin manager), as CSV',
+    summary: 'Generate unique codes for a batch-code promotion (admin manager), as CSV',
     description:
       'Needs promotions.promotion.manage; refused in an acting-as session. The answer is a CSV ' +
       '(`text/csv`, header `code`, one code per line): the only time the plain codes exist, since ' +
       'only their hashes are stored, so save it. A code is unguessable (cryptographic random, ' +
-      'the Market length and alphabet) and can be redeemed once. A promotion whose platform ' +
+      'the Market length and alphabet) and can be used by `maxUses` orders, of which one account ' +
+      'may place `maxUsesPerAccount` (both 1 when left out). A promotion whose platform ' +
       'budget is above the Market step-up amount needs a fresh two-step code: ' +
       'second-factor.required (403, details.actionKey) otherwise. Audited with the count, never ' +
       'the codes.',
@@ -727,8 +731,17 @@ export class AdminPromotionsController {
     @Body() requestBody: unknown,
   ) {
     noStore(response);
-    const { count } = bodyOf(request, requestBody, ['count']);
-    const result = await this.generateCodes.execute(context, { promotionId: id, count });
+    const { count, maxUses, maxUsesPerAccount } = bodyOf(request, requestBody, [
+      'count',
+      'maxUses',
+      'maxUsesPerAccount',
+    ]);
+    const result = await this.generateCodes.execute(context, {
+      promotionId: id,
+      count,
+      maxUses,
+      maxUsesPerAccount,
+    });
     const batch = settle(
       this.#logger,
       'promotions.generate-batch-codes-route',
@@ -747,7 +760,7 @@ export class AdminPromotionsController {
 
   @Get('promotions/:id/batch-codes')
   @ApiOperation({
-    summary: 'How many single-use codes a batch-code promotion holds and how many were used',
+    summary: 'How many codes a batch-code promotion holds and how many were used',
     description: 'Needs promotions.promotion.manage. Counts only; a code is never readable again.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
@@ -1215,6 +1228,7 @@ export class AdminPromotionsController {
       'customer',
       'promotion',
       'promotionId',
+      'insideProductIds',
     ]);
     const result = await this.preview.execute(context, body);
     return quoteBody(settle(this.#logger, 'promotions.preview-route', context, result, 'read'));
@@ -1461,7 +1475,9 @@ export class SellerPromotionsController {
     summary: 'Opt in to, or out of, a co-funded campaign',
     description:
       'For the seller own products only. Withdrawing is possible only before the campaign ' +
-      'starts (promotions.invalid-state after); it never changes what was already ordered.',
+      'starts (promotions.invalid-state after); it never changes what was already ordered. ' +
+      'Joining needs `expectedUpdatedAt`, the `updatedAt` of the campaign the seller read: terms that ' +
+      'changed since is promotions.invalid-state.',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id', format: 'uuid' })
@@ -1480,8 +1496,8 @@ export class SellerPromotionsController {
     @Body() requestBody: unknown,
   ) {
     noStore(response);
-    const { optIn } = bodyOf(request, requestBody, ['optIn']);
-    const result = await this.optIn.execute(context, { promotionId: id, optIn });
+    const body = bodyOf(request, requestBody, ['optIn', 'expectedUpdatedAt']);
+    const result = await this.optIn.execute(context, { ...body, promotionId: id });
     const value = settle(this.#logger, 'promotions.opt-in-route', context, result, 'set');
     return { promotionId: value.promotionId, optedIn: value.optedIn };
   }

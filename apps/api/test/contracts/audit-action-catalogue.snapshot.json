@@ -3242,6 +3242,71 @@
     }
   },
   {
+    "action": "marketing.campaign-link.changed",
+    "targetType": "marketing.campaign-link",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "active": "boolean"
+    },
+    "after": {
+      "active": "boolean",
+      "pageChanged": "boolean"
+    }
+  },
+  {
+    "action": "marketing.campaign-link.created",
+    "targetType": "marketing.campaign-link",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "campaignId": "id",
+      "active": "boolean"
+    }
+  },
+  {
+    "action": "marketing.campaign-link.removed",
+    "targetType": "marketing.campaign-link",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "campaignId": "id",
+      "active": "boolean"
+    },
+    "after": null
+  },
+  {
+    "action": "marketing.campaign-partner.added",
+    "targetType": "marketing.campaign-partner",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "campaignId": "id",
+      "promotionId": "id"
+    }
+  },
+  {
+    "action": "marketing.campaign-partner.removed",
+    "targetType": "marketing.campaign-partner",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "campaignId": "id",
+      "promotionId": "id"
+    },
+    "after": null
+  },
+  {
+    "action": "marketing.campaign-partner.renamed",
+    "targetType": "marketing.campaign-partner",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
     "action": "marketing.campaign.content-changed",
     "targetType": "marketing.campaign",
     "targetId": "id",
@@ -4271,6 +4336,8 @@
     "after": {
       "batchId": "id",
       "count": "integer",
+      "maxUses": "integer",
+      "maxUsesPerAccount": "integer",
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)"
     }
@@ -4285,7 +4352,8 @@
     },
     "after": {
       "optedIn": "boolean",
-      "sellerId": "id"
+      "sellerId": "id",
+      "termsUpdatedAt": "optional(instant)"
     }
   },
   {
@@ -4381,6 +4449,7 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
@@ -4406,6 +4475,7 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
@@ -4423,6 +4493,7 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
@@ -4819,6 +4890,17 @@
     "after": {
       "on": "boolean",
       "stepUpVerifiedAt": "optional(instant)"
+    }
+  },
+  {
+    "action": "sellers.pickup-address.read-by-buyer",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisionId": "id",
+      "sellerOrderId": "id"
     }
   },
   {

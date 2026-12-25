@@ -7982,6 +7982,13 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', `${one}/content`],
     ['PUT', occasion],
     ['DELETE', `${one}?expectedVersion=3`],
+    ['GET', `${one}/links`],
+    ['POST', `${one}/links`],
+    ['POST', `${one}/partners`],
+    ['PATCH', `marketing/admin/campaign-links/${id}`],
+    ['DELETE', `marketing/admin/campaign-links/${id}?expectedVersion=1`],
+    ['PATCH', `marketing/admin/campaign-partners/${id}`],
+    ['DELETE', `marketing/admin/campaign-partners/${id}?expectedVersion=1`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8004,6 +8011,10 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
   it.each([
     ['PUT', one],
     ['POST', `${one}/pause`],
+    ['GET', `${one}/partners`],
+    ['GET', `marketing/admin/campaign-links/${id}`],
+    // The buyer site's own server calls this one, never the panel.
+    ['POST', 'marketing/campaign-links/open'],
     ['POST', 'marketing/admin/campaigns/all/end'],
     ['PATCH', 'marketing/admin/campaigns/form-options'],
     ['PUT', 'marketing/admin/occasions/Eid/2027'],

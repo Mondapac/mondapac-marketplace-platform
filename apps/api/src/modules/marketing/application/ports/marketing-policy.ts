@@ -11,6 +11,8 @@ export interface MarketingSettings {
   readonly occasions: readonly Occasion[];
   /** Linked popups, slides and showcases show only while a planned campaign that holds them runs. */
   readonly campaignDisplay: boolean;
+  /** Whether campaign links are counted and tied to orders; off, a link only opens its page. */
+  readonly campaignLinks: boolean;
 }
 
 export interface MarketingPolicy {

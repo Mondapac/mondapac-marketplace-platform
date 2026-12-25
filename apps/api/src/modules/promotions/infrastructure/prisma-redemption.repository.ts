@@ -14,6 +14,7 @@ import { ORDER_KEY } from '../domain/redemption';
 import type {
   RedemptionKind,
   RedemptionRecord,
+  RedemptionSellerShare,
   RedemptionStatus,
   ReleaseReason,
 } from '../domain/redemption';
@@ -111,6 +112,30 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
       })),
     });
     if (written.count !== records.length) throw new RedemptionTakenError();
+  }
+
+  async insertSellerShares(
+    market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+    at: Temporal.Instant,
+  ): Promise<void> {
+    if (shares.length === 0) return;
+    await this.prisma.tx(market).promotionsRedemptionSellerShare.createMany({
+      data: shares.map((share) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        orderId: order.orderId,
+        promotionKey: share.promotionKey,
+        sellerId: share.sellerId,
+        onDelivery: share.onDelivery,
+        currency: order.currency,
+        amountMinor: share.amount,
+        sellerShareMinor: share.sellerShare,
+        platformShareMinor: share.platformShare,
+        recordedAt: toDate(at),
+      })),
+    });
   }
 
   async markReleased(
@@ -348,27 +373,70 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     market: MarketContext,
     codeHash: string,
     orderId: Id<'Order'>,
+    customerAccountId: Id<'Account'>,
     at: Temporal.Instant,
   ): Promise<boolean> {
     const tx = this.prisma.tx(market);
-    // One statement decides: the row is claimed only while it is unused, so two orders racing for
-    // one code cannot both win (the second waits on the row lock, then matches nothing).
-    const claimed = await tx.promotionsBatchCode.updateMany({
-      where: { marketId: market.marketId, codeHash, usedAt: null },
-      data: { usedAt: toDate(at), redeemedOrderId: orderId },
+    const { marketId } = market;
+    // The client sends no raw SQL: an update that adds zero takes the row lock and changes nothing.
+    // Two orders that want the last use queue here, and the second reads what the first left.
+    const locked = await tx.promotionsBatchCode.updateMany({
+      where: { marketId, codeHash },
+      data: { uses: { increment: 0 } },
     });
-    if (claimed.count === 1) return true;
-    const held = await tx.promotionsBatchCode.findFirst({
-      where: { marketId: market.marketId, codeHash, redeemedOrderId: orderId },
-      select: { codeHash: true },
+    if (locked.count !== 1) return false;
+    const held = await tx.promotionsCodeUse.findFirst({ where: { marketId, orderId } });
+    if (held !== null) return held.codeHash === codeHash && held.status !== 'RELEASED';
+    const code = await tx.promotionsBatchCode.findFirstOrThrow({ where: { marketId, codeHash } });
+    if (code.uses >= code.maxUses) return false;
+    const own = await tx.promotionsCodeUse.count({
+      where: { marketId, codeHash, customerAccountId, status: { not: 'RELEASED' } },
     });
-    return held !== null;
+    if (own >= code.maxUsesPerAccount) return false;
+    await tx.promotionsCodeUse.create({
+      data: {
+        marketId,
+        tenantId: market.tenantId,
+        orderId,
+        codeHash,
+        customerAccountId,
+        status: 'RESERVED',
+        reservedAt: toDate(at),
+      },
+    });
+    await tx.promotionsBatchCode.updateMany({
+      where: { marketId, codeHash },
+      data: { uses: { increment: 1 } },
+    });
+    return true;
   }
 
-  async unclaimCode(market: MarketContext, codeHash: string, orderId: Id<'Order'>): Promise<void> {
-    await this.prisma.tx(market).promotionsBatchCode.updateMany({
-      where: { marketId: market.marketId, codeHash, redeemedOrderId: orderId },
-      data: { usedAt: null, redeemedOrderId: null },
+  async confirmCodeUse(
+    market: MarketContext,
+    orderId: Id<'Order'>,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    await this.prisma.tx(market).promotionsCodeUse.updateMany({
+      where: { marketId: market.marketId, orderId, status: 'RESERVED' },
+      data: { status: 'CONFIRMED', confirmedAt: toDate(at) },
+    });
+  }
+
+  async unclaimCode(
+    market: MarketContext,
+    codeHash: string,
+    orderId: Id<'Order'>,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const released = await tx.promotionsCodeUse.updateMany({
+      where: { marketId: market.marketId, orderId, codeHash, status: { not: 'RELEASED' } },
+      data: { status: 'RELEASED', releasedAt: toDate(at) },
+    });
+    if (released.count === 0) return;
+    await tx.promotionsBatchCode.updateMany({
+      where: { marketId: market.marketId, codeHash },
+      data: { uses: { decrement: 1 } },
     });
   }
 

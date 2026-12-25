@@ -811,6 +811,10 @@
       "certification": {
         "seller-certificates": "Seller certificates to review",
         "product-certificates": "Product certificates to review"
+      },
+      "promotions": {
+        "budgets-near-limit": "Discounts that used 80% or more of their budget",
+        "reviews": "Seller discounts to review"
       }
     },
     "page": {
@@ -30278,11 +30282,13 @@
       },
       "campaigns-campaignId": {
         "title": "Campaign",
-        "about": "One campaign: its promotions and what is not ready yet, what it has spent, its goal and its time.",
+        "about": "One campaign: its promotions and what is not ready yet, its links and partner codes, what it has spent, its goal and its time.",
         "good": [
           "Spent here counts what the platform paid through a promotion while this campaign ran. The sellers’ part is not in it.",
           "The budget is checked every 5 minutes, so a campaign can go a little over it.",
           "Ending a campaign does not stop its promotions.",
+          "Openings are counted while the link is on and the campaign runs. They are numbers only: no buyer is stored.",
+          "An order counts for the partner whose code the buyer typed, else for the last campaign link they opened in the 7 days before.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
@@ -34219,6 +34225,14 @@
       "unnamed": "Category {id}",
       "failed": "The categories could not be read."
     },
+    "collection": {
+      "add": "Add collections…",
+      "choose": "Choose a collection…",
+      "search": "Search collections by name",
+      "no-results": "No published, hand-picked collections found.",
+      "unnamed": "Collection {id}",
+      "unusable": "Cannot be used now"
+    },
     "not-live": "Not live",
     "page": {
       "add": "Add pages…",
@@ -34660,7 +34674,13 @@
       "follower": "{discount} for customers who follow the store.",
       "referral": "{referrer} store credit for the person who refers, and {friend} for the new customer.",
       "cashback": "{percent} of the goods paid comes back as store credit after delivery.",
-      "products": "{count, plural, =0 {Any product} one {# chosen product} other {# chosen products}}",
+      "goods": {
+        "ALL": "Any product",
+        "PRODUCT": "{count, plural, one {# chosen product} other {# chosen products}}",
+        "CATEGORY": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+        "BRAND": "{count, plural, one {# chosen brand} other {# chosen brands}}",
+        "COLLECTION": "{count, plural, one {# chosen collection} other {# chosen collections}}"
+      },
       "sellers": "{count, plural, =0 {Any seller} one {# chosen seller} other {# chosen sellers}}",
       "any-zone": "All zones",
       "count": "{count, number}",
@@ -34675,7 +34695,7 @@
         "cap": "Most the discount can be",
         "max-per-order": "Most off one order",
         "max-repeats": "Times in one order",
-        "products": "Products",
+        "products": "Applies to",
         "sellers": "Sellers",
         "zones": "Delivery zones",
         "total-uses": "Total uses",
@@ -34799,6 +34819,7 @@
         "platformSplitBps": "Platform share",
         "ownerSellerId": "Seller",
         "combinable": "Combines with other discounts",
+        "goodsTarget": "Applies to",
         "hasCode": "Has a code",
         "startsAt": "Starts",
         "endsAt": "Ends",
@@ -34895,11 +34916,27 @@
         "no-access": "You need access to customers to choose a group."
       },
       "min-spend": "Minimum spend ({currency})",
-      "products": {
-        "label": "Products",
-        "help": "Leave empty for all products.",
-        "help-required": "Choose at least one product for the flash sale.",
-        "no-access": "{count, plural, =0 {All products. You need access to products to choose some.} one {# chosen product. You need access to products to change it.} other {# chosen products. You need access to products to change them.}}"
+      "goods": {
+        "label": "Applies to",
+        "option": {
+          "ALL": "Any product",
+          "PRODUCT": "Products",
+          "CATEGORY": "Categories",
+          "BRAND": "Brands",
+          "COLLECTION": "Collections"
+        },
+        "help": {
+          "PRODUCT": "Only these products get the discount.",
+          "CATEGORY": "Every product in these categories and the categories under them, also products added later.",
+          "BRAND": "Every product of these brands, also products added later.",
+          "COLLECTION": "The products of a published showcase that are picked by hand. A later change to the showcase changes the promotion too."
+        },
+        "no-access": {
+          "PRODUCT": "{count, plural, =0 {You need access to products to choose some.} one {# chosen product. You need access to products to change it.} other {# chosen products. You need access to products to change them.}}",
+          "CATEGORY": "{count, plural, =0 {You need access to categories to choose some.} one {# chosen category. You need access to categories to change it.} other {# chosen categories. You need access to categories to change them.}}",
+          "BRAND": "{count, plural, =0 {You need access to brands to choose some.} one {# chosen brand. You need access to brands to change it.} other {# chosen brands. You need access to brands to change them.}}",
+          "COLLECTION": "{count, plural, =0 {You need access to collections to choose some.} one {# chosen collection. You need access to collections to change it.} other {# chosen collections. You need access to collections to change them.}}"
+        }
       },
       "sellers": {
         "label": "Sellers",
@@ -34951,8 +34988,7 @@
       "ends-required": "A flash sale needs an end.",
       "summary": {
         "title": "Summary",
-        "empty": "Fill in the discount to see it in plain words.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "empty": "Fill in the discount to see it in plain words."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create promotion",
@@ -34968,7 +35004,11 @@
         "percent": "Enter a percentage above 0 and up to 100, such as 10.",
         "count": "Enter a whole number, 1 or more.",
         "split": "Enter less than 100, or make a promotion that the platform pays.",
-        "products": "Choose at least one product.",
+        "goods-PRODUCT": "Choose at least one product.",
+        "goods-CATEGORY": "Choose at least one category.",
+        "goods-BRAND": "Choose at least one brand.",
+        "goods-COLLECTION": "Choose at least one collection.",
+        "not-hand-picked": "Use only published collections whose products are picked by hand.",
         "zones": "Choose at least one zone.",
         "group": "Choose a customer group.",
         "date": "Enter a date and time.",
@@ -35179,6 +35219,7 @@
         "too-many": "More than {limit} promotions match. Add a search to see the rest.",
         "row-name": "{name}",
         "row-detail": "{type} · {count, plural, =0 {all products} one {# product} other {# products}}",
+        "row-detail-goods": "{type} · {goods}",
         "open-named": "Review {name}",
         "seller-unnamed": "Unnamed store",
         "error": {
@@ -35453,6 +35494,105 @@
       "starts": "Starts",
       "ends": "Ends",
       "created": "Created"
+    },
+    "links": {
+      "title": "Campaign links",
+      "help": "One link for each place you post or print, so you can see which place brings buyers. A link always opens its page, also after the campaign.",
+      "not-counting": "Counting links is switched off in this market. Links open their page, but no openings or orders are counted.",
+      "unavailable": "The links and partner codes of this campaign can’t be read right now.",
+      "retry": "Try again",
+      "loading": "Loading links and partner codes",
+      "col": {
+        "link": "Link",
+        "page": "Opens page",
+        "opens": "Openings",
+        "counts": "Counting",
+        "partner": "Partner",
+        "code": "Code",
+        "promotion": "Promotion"
+      },
+      "counts-for": "Count {name}",
+      "on": "On",
+      "off": "Off",
+      "turned-on": "{name} is counted again",
+      "turned-off": "{name} is no longer counted",
+      "no-links": "No links yet",
+      "no-links-help": "Add one for each place: an Instagram bio, a flyer, a newsletter.",
+      "add-link": "Add link…",
+      "actions": "Actions",
+      "actions-for": "Actions for {name}",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copy-failed": "The link couldn’t be copied. Select it in the table and copy it.",
+      "edit": "Edit…",
+      "rename": "Rename…",
+      "remove": "Remove…",
+      "remove-action": "Remove",
+      "partners": "Partner codes",
+      "partners-help": "Give a discount code of this campaign to a cook or a local page to see the orders it brings. Nobody is paid automatically.",
+      "codes-denied": "You need permission to manage promotions to see the codes.",
+      "codes-off": "Promotions are switched off in this market, so no code works.",
+      "codes-unavailable": "The codes can’t be read right now. Try again in a minute.",
+      "no-partners": "No partner codes yet",
+      "no-partners-help": "Choose one of this campaign’s discount codes and name its partner.",
+      "no-codes-help": "First create a promotion with a discount code and add it to this campaign.",
+      "no-partners-ended": "This campaign has ended.",
+      "partner-in-use": "Orders came from this partner, so it can’t be removed. You can rename it.",
+      "left-campaign": "Left the campaign",
+      "add-partner": "Add partner…",
+      "new-link": "New link",
+      "edit-link": "Edit “{name}”",
+      "create": "Create link",
+      "save": "Save",
+      "label": {
+        "label": "Name",
+        "help": "Where you use it, for example Instagram bio. Buyers do not see it."
+      },
+      "slug": {
+        "label": "Address",
+        "help": "3 to 40 small letters, digits and hyphens. It can’t be changed later, because it may be printed.",
+        "fixed": "The address of a link can’t be changed."
+      },
+      "page": {
+        "label": "Page to open",
+        "help": "A page of our own site. You can paste its full address."
+      },
+      "new-partner": "New partner code",
+      "rename-partner": "Rename “{name}”",
+      "create-partner": "Add partner",
+      "code": {
+        "label": "Discount code",
+        "help": "Codes of this campaign that have no partner yet. The discount and its limits are set in the promotion."
+      },
+      "name": {
+        "label": "Partner",
+        "help": "The cook or page that shares the code."
+      },
+      "link-added": "{name} was added",
+      "link-saved": "{name} was saved",
+      "partner-added": "{name} was added",
+      "partner-saved": "{name} was saved",
+      "remove-title": "Remove “{name}”?",
+      "remove-link-body": "Its address stops working. Only a link nobody has opened can be removed.",
+      "remove-partner-body": "The code keeps working; it just has no partner. Only a partner no order came from can be removed.",
+      "removed": "{name} was removed",
+      "problem": {
+        "network": "The connection failed. Reload the page to see if anything changed.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller.",
+        "changed": "This campaign changed while you were looking. Close this to see the latest.",
+        "link-taken": "This address is already used. Choose another one.",
+        "partner-taken": "This code already has a partner. Close this to see the latest.",
+        "in-use": "This link was already used, so it can’t be removed. Switch its counting off instead.",
+        "promotions-off": "Promotions were switched off in this market. Nothing was changed.",
+        "promotions-unavailable": "Promotions can’t be read right now. Nothing was changed. Try again in a minute.",
+        "too-many": "A campaign can have at most 50 links.",
+        "slug": "Use 3 to 40 small letters, digits and hyphens, starting and ending with a letter or digit.",
+        "label": "Enter a name of at most 60 characters.",
+        "path": "Choose a page of our own site, like /offers. The cart, checkout and account pages can’t be used.",
+        "name": "Enter a name of at most 80 characters.",
+        "code": "This code can’t be used. Choose a discount code of this campaign.",
+        "generic": "Something went wrong. Nothing was changed. Try again."
+      }
     },
     "dialog": {
       "cancel": "Cancel",

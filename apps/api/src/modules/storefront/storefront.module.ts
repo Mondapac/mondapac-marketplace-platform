@@ -255,6 +255,8 @@ import { PrepareStorefrontSlideCopy } from './application/use-cases/prepare-slid
 import { RestoreStorefrontSlideVersion } from './application/use-cases/restore-slide-version.use-case';
 import { UpdateStorefrontSlideDraft } from './application/use-cases/update-slide-draft.use-case';
 import { ViewStorefrontSlide } from './application/use-cases/view-slide.use-case';
+import { ViewHandPickedProducts } from './application/use-cases/view-hand-picked-products.use-case';
+import { ViewHandPickedProductsSystem } from './application/use-cases/view-hand-picked-products-system.use-case';
 import { ViewLiveShowcases } from './application/use-cases/view-live-showcases.use-case';
 import { DescribeCampaignPages } from './application/use-cases/describe-campaign-pages.use-case';
 import { DescribeCampaignPopups } from './application/use-cases/describe-campaign-popups.use-case';
@@ -962,6 +964,8 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewServedPlacements,
       ViewLiveShowcases,
       ViewLiveShowcasesSystem,
+      ViewHandPickedProducts,
+      ViewHandPickedProductsSystem,
       ViewLiveSlides,
       ViewLivePopup,
       DescribeCampaignPages,
@@ -1233,6 +1237,8 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         ViewServedPlacements,
         ViewLiveShowcases,
         ViewLiveShowcasesSystem,
+        ViewHandPickedProducts,
+        ViewHandPickedProductsSystem,
         LiveShowcasesToCheck,
         RecordShowcaseHealth,
         RedeemStorefrontPagePreview,
@@ -1243,6 +1249,10 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         servedPlacements: ViewServedPlacements,
         liveShowcases: ViewLiveShowcases,
         liveShowcasesSystem: ViewLiveShowcasesSystem,
+        handPickedProducts: ViewHandPickedProducts,
+        handPickedProductsSystem: ViewHandPickedProductsSystem,
+        ViewHandPickedProducts,
+        ViewHandPickedProductsSystem,
         liveShowcasesToCheck: LiveShowcasesToCheck,
         recordShowcaseHealth: RecordShowcaseHealth,
         redeemPagePreview: RedeemStorefrontPagePreview,
@@ -1253,6 +1263,8 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
           servedPlacements,
           liveShowcases,
           liveShowcasesSystem,
+          handPickedProducts,
+          handPickedProductsSystem,
           liveShowcasesToCheck,
           recordShowcaseHealth,
           redeemPagePreview,

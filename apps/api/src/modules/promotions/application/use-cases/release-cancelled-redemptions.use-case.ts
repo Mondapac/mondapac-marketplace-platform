@@ -11,7 +11,7 @@ import {
 /**
  * `promotions.release-cancelled-redemptions`: the handler of `ordering.order-cancelled.v1` (rule
  * `system`). The cancelled order's redemptions are released and what they took (usage counters,
- * budget, first-order money, a single-use code) is given back. Idempotent through the inbox.
+ * budget, first-order money, a generated code) is given back. Idempotent through the inbox.
  */
 export class ReleaseCancelledRedemptions extends UseCase<
   RedemptionEventInput,

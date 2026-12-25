@@ -1,4 +1,6 @@
+import type { PickupAddresses } from '../../src/modules/ordering/application/ports/pickup-addresses';
 import type { SellerZones } from '../../src/modules/ordering/application/ports/seller-zones';
+import type { OrderSources } from '../../src/modules/ordering/application/ports/order-sources';
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
 import { randomInt } from 'node:crypto';
 import {
@@ -1149,8 +1151,12 @@ export class MemoryOrders implements OrderRepository {
     return Promise.resolve(attempts);
   }
   markLedgerRecorded(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    let marked = false;
     for (const [orderId, order] of this.rows) {
       if (!order.sellerOrders.some((seller) => seller.id === sellerOrderId)) continue;
+      marked = order.sellerOrders.some(
+        (seller) => seller.id === sellerOrderId && seller.ledgerState === 'pending',
+      );
       const sellerOrders = order.sellerOrders.map((seller) =>
         seller.id === sellerOrderId && seller.ledgerState === 'pending'
           ? { ...seller, ledgerState: 'recorded' as const }
@@ -1158,7 +1164,7 @@ export class MemoryOrders implements OrderRepository {
       );
       this.rows.set(orderId, { ...order, sellerOrders });
     }
-    return Promise.resolve();
+    return Promise.resolve(marked);
   }
   markCancelled(_m: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
     const order = this.rows.get(orderId);
@@ -2499,6 +2505,15 @@ export class AllowAllDeliveryMethods implements DeliveryMethodPolicy {
   }
 }
 
+/** Keeps what checkout told marketing of each placed order. */
+export class FakeOrderSources implements OrderSources {
+  readonly told: Parameters<OrderSources['record']>[1][] = [];
+  record(_context: CallContext, order: Parameters<OrderSources['record']>[1]) {
+    this.told.push(order);
+    return Promise.resolve();
+  }
+}
+
 /** Counts card payment attempts per subject, like the shared counters; `breaks` makes it fail. */
 export class FakeAttemptLimits implements PaymentAttemptLimits {
   readonly counts = new Map<string, number>();
@@ -2543,6 +2558,19 @@ export class FakeCarrierProgress implements CarrierProgressReader {
 /** A random order reference for a fixture (as checkout draws one): unique across a test run. */
 export function testReference(): OrderReferenceCode {
   return newOrderReference((max) => randomInt(max));
+}
+
+/** Each seller's pickup address; none set is one that cannot be read. Records every ask. */
+export class FakePickupAddresses implements PickupAddresses {
+  readonly lines = new Map<string, readonly string[]>();
+  readonly asked: ({ context: CallContext } & Parameters<PickupAddresses['linesOf']>[1])[] = [];
+  linesOf(
+    context: CallContext,
+    request: Parameters<PickupAddresses['linesOf']>[1],
+  ): Promise<readonly string[] | null> {
+    this.asked.push({ context, ...request });
+    return Promise.resolve(this.lines.get(request.sellerId) ?? null);
+  }
 }
 
 /** Each seller's zone (the Market's by default); `down` makes every read throw. */

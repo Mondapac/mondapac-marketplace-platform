@@ -12,6 +12,11 @@ import {
   type DeliveryReportReader,
 } from '../application/ports/delivery-report.reader';
 import { NET_REVENUE_READER, type NetRevenueReader } from '../application/ports/net-revenue.reader';
+import {
+  ORDER_DISCOUNTS_READER,
+  type OrderDiscountsReader,
+} from '../application/ports/order-discounts.reader';
+import { PrismaOrderDiscountsReader } from './prisma-order-discounts.reader';
 import { PrismaNetRevenueReader } from './prisma-net-revenue.reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report.reader';
 import {
@@ -126,6 +131,9 @@ import {
   type CarrierProgressReader,
 } from '../application/ports/carrier-progress.reader';
 import { FacadeOrderTaxCategories } from './facade-order-tax-categories';
+import { MARKETING_ORDER_SOURCE_FACADE, type MarketingOrderSourceFacade } from '../../marketing';
+import { FacadeOrderSources } from './facade-order-sources';
+import { ORDER_SOURCES, type OrderSources } from '../application/ports/order-sources';
 import { FacadeOrderProducts } from './facade-order-products';
 import { ORDER_PRODUCTS, type OrderProducts } from '../application/ports/order-products';
 import { ShippingDeliveryMethodPolicy } from './shipping-delivery-method-policy';
@@ -145,6 +153,8 @@ import {
 } from '../application/ports/waiting-orders.reader';
 import { PrismaWaitingOrdersReader } from './prisma-waiting-orders.reader';
 import { PrismaWorkQueueCountReader } from './prisma-work-queue-count.reader';
+import { FacadePickupAddresses } from './facade-pickup-addresses';
+import { PICKUP_ADDRESSES, type PickupAddresses } from '../application/ports/pickup-addresses';
 import { FacadeSellerZones } from './facade-seller-zones';
 import { SELLER_ZONES, type SellerZones } from '../application/ports/seller-zones';
 import {
@@ -214,6 +224,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: NET_REVENUE_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): NetRevenueReader => new PrismaNetRevenueReader(prisma),
+  },
+  {
+    provide: ORDER_DISCOUNTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OrderDiscountsReader =>
+      new PrismaOrderDiscountsReader(prisma),
   },
   {
     provide: DELIVERY_REPORT_READER,
@@ -297,6 +313,13 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SELLERS_FACADE, MARKET_ZONES],
     useFactory: (sellers: SellersFacade, zones: MarketZones): SellerZones =>
       new FacadeSellerZones(sellers, zones),
+  },
+  /** Where the buyer collects a paid pickup part (read from sellers, never kept here). */
+  {
+    provide: PICKUP_ADDRESSES,
+    inject: [SELLERS_FACADE, MarketRegistry],
+    useFactory: (sellers: SellersFacade, markets: MarketRegistry): PickupAddresses =>
+      new FacadePickupAddresses(sellers, markets),
   },
   /** The XLSX writer of the Sales list exports (the shared list-export kit). */
   {
@@ -411,6 +434,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: ORDER_PRODUCTS,
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): OrderProducts => new FacadeOrderProducts(catalog),
+  },
+  {
+    provide: ORDER_SOURCES,
+    inject: [MARKETING_ORDER_SOURCE_FACADE],
+    useFactory: (marketing: MarketingOrderSourceFacade): OrderSources =>
+      new FacadeOrderSources(marketing),
   },
   {
     provide: ORDER_LABELS,

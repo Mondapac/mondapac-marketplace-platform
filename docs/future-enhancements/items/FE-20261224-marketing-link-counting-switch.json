@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-marketing-link-counting-switch",
+  "area": "admin",
+  "title": "Admin toggle for counting campaign links",
+  "desc": "Whether a Market counts campaign links and ties them to orders is Market config (marketing.campaignLinks.enabled), so switching it on needs a release. A toggle in the admin panel would let an admin do it.",
+  "src": "Marketing PR 4.3, docs/modules/marketing/notes.md",
+  "date": "2026-12-24",
+  "trig": "Before campaign links are used in a second Market, or when the owner wants to switch it without a release",
+  "prio": "پایین",
+  "status": "موکول"
+}

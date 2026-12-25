@@ -167,6 +167,15 @@ export class PrismaCampaignRepository implements CampaignRepository {
     return count === 1;
   }
 
+  async hasOrders(market: MarketContext, id: Id<'Campaign'>): Promise<boolean> {
+    const { marketId } = market;
+    const row = await this.prisma.tx(market).marketingOrderSource.findFirst({
+      where: { marketId, OR: [{ link: { campaignId: id } }, { partner: { campaignId: id } }] },
+      select: { orderId: true },
+    });
+    return row !== null;
+  }
+
   async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean> {
     const { count } = await this.prisma.tx(market).marketingCampaign.deleteMany({
       where: { marketId: market.marketId, id, version, status: 'DRAFT' },

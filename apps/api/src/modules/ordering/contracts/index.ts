@@ -14,6 +14,7 @@ export {
   ORDERING_SELLER_ORDER_VIEW,
 } from './permissions';
 export {
+  LedgerMarked,
   ORDERING_EVENTS,
   OrderCancelled,
   OrderPaid,
@@ -109,6 +110,8 @@ export {
   MAX_DELIVERY_MATCHES,
   MAX_REPORT_CHANGES,
   MAX_REPORT_CHECKOUTS,
+  MAX_REPEAT_BUYERS_DAYS,
+  MAX_REPEAT_BUYERS_WINDOW_DAYS,
   MAX_REPORT_FACTS,
   ORDERING_REPORTING_FACADE,
   type DeliveryMatches,
@@ -121,7 +124,11 @@ export {
   type NetRevenueRefundLine,
   type NetRevenueSellerOrder,
   type OrderingReportingFacade,
+  type OrderDiscountFacts,
   type OrderNetRevenueFacts,
+  type RepeatBuyers,
+  type ReportDiscountShares,
+  type SellerOrderDiscounts,
   type RefundReportFacts,
   type RefundReportLine,
   type ReportAmount,

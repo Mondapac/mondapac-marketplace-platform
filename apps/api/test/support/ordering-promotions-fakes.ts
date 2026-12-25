@@ -134,6 +134,14 @@ export class FakePromotions implements PromotionsFacade {
     return Promise.resolve(ok({ offers: [], more: false }));
   }
 
+  salePrices(): Promise<Result<ReadonlyMap<string, never>, PromotionsFacadeFailure>> {
+    return Promise.resolve(ok(new Map<string, never>()));
+  }
+
+  automaticDiscount(): Promise<Result<null, PromotionsFacadeFailure>> {
+    return Promise.resolve(ok(null));
+  }
+
   liveOffers(): Promise<Result<readonly never[], PromotionsFacadeFailure>> {
     return Promise.resolve(ok([]));
   }
@@ -206,7 +214,7 @@ export class FakePromotions implements PromotionsFacade {
             ? []
             : [
                 {
-                  promotionId: 'promotion-1',
+                  promotionId: '01990000-0000-7000-8000-0000000c0de1',
                   layer: 'ITEM' as const,
                   amount: discount,
                   sellerShare,
@@ -228,7 +236,7 @@ export class FakePromotions implements PromotionsFacade {
             ? []
             : [
                 {
-                  promotionId: 'free-shipping',
+                  promotionId: '01990000-0000-7000-8000-0000000c0de2',
                   layer: 'SHIPPING' as const,
                   amount: discount,
                   sellerShare: 0n,
@@ -248,7 +256,7 @@ export class FakePromotions implements PromotionsFacade {
       ...(goodsDiscount > 0n
         ? [
             {
-              promotionId: 'promotion-1',
+              promotionId: '01990000-0000-7000-8000-0000000c0de1',
               layer: 'ITEM' as const,
               amount: goodsDiscount,
               sellerShare,
@@ -259,7 +267,7 @@ export class FakePromotions implements PromotionsFacade {
       ...(shippingDiscount > 0n
         ? [
             {
-              promotionId: 'free-shipping',
+              promotionId: '01990000-0000-7000-8000-0000000c0de2',
               layer: 'SHIPPING' as const,
               amount: shippingDiscount,
               sellerShare: 0n,

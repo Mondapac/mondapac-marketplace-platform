@@ -154,6 +154,25 @@ export const RefundSucceeded = defineEvent({
 });
 
 /**
+ * A paid seller order, or a succeeded refund of it (`refundId`), is done with the seller ledger (net
+ * revenue, PR 2.2), once each, in the unit that marks it. `commission-payouts.ledger-recorded.v1`
+ * comes before the mark, and a posting without rows (a refund the platform bears, free lines) has
+ * none: only this says that ordering no longer waits. Ids only. The aggregate is the mark (a fresh
+ * id, version 1): the versions of the seller order and of the refund belong to their own events.
+ */
+export const LedgerMarked = defineEvent({
+  type: 'ordering.ledger-marked.v1',
+  aggregateType: 'ledger-mark',
+  payload: {
+    markId: eventField.id(),
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    /** Set for a refund only. */
+    refundId: eventField.optional(eventField.id()),
+  },
+});
+
+/**
  * A seller order was delivered (Phase 5 package 6b): the carrier reported the parcel delivered, the
  * seller marked it delivered, or the buyer collected a pickup order; once per seller order, in the
  * unit that records it. Ids only: no instant, source, address or amount. `commission-payouts` is told
@@ -221,4 +240,5 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   SellerOrderDelivered,
   RefundSucceeded,
   SellerRefundLimitReached,
+  LedgerMarked,
 ];

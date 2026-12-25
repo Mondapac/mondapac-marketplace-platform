@@ -34,6 +34,26 @@ import { ViewMarketplaceDeliveryResult } from './application/use-cases/view-mark
 import { ViewMarketplacePaidOrders } from './application/use-cases/view-marketplace-paid-orders.use-case';
 import { ViewMarketplaceShoppingFunnel } from './application/use-cases/view-marketplace-shopping-funnel.use-case';
 import { ViewMarketplaceDiscountCost } from './application/use-cases/view-marketplace-discount-cost.use-case';
+import type { DiscountUsesDependencies } from './application/discount-uses-sync';
+import type { MarketingDependencies } from './application/marketing-flow';
+import {
+  DISCOUNT_USE_SOURCES,
+  type DiscountUseSources,
+} from './application/ports/discount-use-sources';
+import {
+  DISCOUNT_USE_STORE,
+  MARKETING_READER,
+  type DiscountUseStore,
+  type MarketingReader,
+} from './application/ports/discount-use-store';
+import { MARKETING_SOURCES, type MarketingSources } from './application/ports/marketing-sources';
+import { BackfillDiscountUses } from './application/use-cases/backfill-discount-uses.use-case';
+import { SyncDiscountUses } from './application/use-cases/sync-discount-uses.use-case';
+import { ViewMarketplaceNewBuyers } from './application/use-cases/view-marketplace-new-buyers.use-case';
+import { ViewMarketplaceRunningDiscounts } from './application/use-cases/view-marketplace-running-discounts.use-case';
+import { FacadeDiscountUseSources } from './infrastructure/facade-discount-use-sources';
+import { FacadeMarketingSources } from './infrastructure/facade-marketing-sources';
+import { discountUsesJobs } from './presentation/jobs/discount-uses.jobs';
 import { DISCOUNT_SOURCES, type DiscountSources } from './application/ports/discount-sources';
 import { FacadeDiscountSources } from './infrastructure/facade-discount-sources';
 import {
@@ -163,6 +183,23 @@ import {
   type OrderNetRevenueSources,
 } from './application/ports/order-net-revenue-sources';
 import { FacadeOrderNetRevenueSources } from './infrastructure/facade-order-net-revenue-sources';
+import {
+  ORDER_NET_REVENUE_STORE,
+  type OrderNetRevenueStore,
+} from './application/ports/order-net-revenue-store';
+import {
+  OrderNetRevenueRecorder,
+  PlatformCreditRecorder,
+} from './application/order-net-revenue-recorder';
+import type { NetRevenueBackfillDependencies } from './application/order-net-revenue-backfill';
+import type { NetRevenueReconcileDependencies } from './application/order-net-revenue-reconcile';
+import type { OrderNetRevenueDependencies } from './application/order-net-revenue-sync';
+import { BackfillNetRevenue } from './application/use-cases/backfill-net-revenue.use-case';
+import { ReconcileNetRevenue } from './application/use-cases/reconcile-net-revenue.use-case';
+import { RecordNetRevenue } from './application/use-cases/record-net-revenue.use-case';
+import { backfillNetRevenueJob } from './presentation/jobs/backfill-net-revenue.job';
+import { reconcileNetRevenueJob } from './presentation/jobs/reconcile-net-revenue.job';
+import { netRevenueSubscriptions } from './presentation/subscribers/net-revenue.subscriptions';
 import type { AdminKpiDependencies } from './application/admin-kpi-flow';
 import type { BackfillDependencies } from './application/backfill-history';
 import { FactRecorder } from './application/fact-recorder';
@@ -214,6 +251,7 @@ const LEDGER_FACTS_DEPENDENCIES = Symbol('LEDGER_FACTS_DEPENDENCIES');
 const DELIVERY_COSTS_DEPENDENCIES = Symbol('DELIVERY_COSTS_DEPENDENCIES');
 const COURIER_INVOICES_DEPENDENCIES = Symbol('COURIER_INVOICES_DEPENDENCIES');
 const DELIVERY_REPORT_DEPENDENCIES = Symbol('DELIVERY_REPORT_DEPENDENCIES');
+const ORDER_NET_REVENUE_DEPENDENCIES = Symbol('ORDER_NET_REVENUE_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
 
@@ -226,12 +264,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
  * delivery costs from the reporting facades of ordering, shipping and commission-payouts (their
  * order, refund and courier events, a nightly reconcile and a backfill of their own); the net
  * revenue of each order from the reporting facades of ordering, commission-payouts, promotions,
- * payments and the wallet, added up with those delivery costs and ledger facts; the
+ * payments and the wallet, added up with those delivery costs and ledger facts (their events, a
+ * nightly check and a backfill of their own); the
  * shopping funnel's daily counts from ordering's checkouts and engagement's count (dashboards v2,
  * phase 2: a nightly snapshot, counts only); the zero-result searches from search's texts and
  * engagement's searcher counts (the same phase: texts at least ten customers searched); the
- * discount cost from promotions' reporting facade at request time (dashboards v2, phase 2;
- * nothing stored); the abandoned carts from cart's reporting facade (a nightly snapshot: a
+ * discount uses from the reporting facades of promotions and ordering (marketing plan, PR 0.8: a
+ * sync every five minutes, a nightly one and a backfill, for no event says when promotions has
+ * confirmed a use) with the running discounts and the returning buyers at request time; the abandoned carts from cart's reporting facade (a nightly snapshot: a
  * count and an approximate value); the names of the delivery cost report from sellers' facade and
  * ordering's references at request time (nothing stored); the Market's monthly revenue target from the settings
  * facade. No
@@ -499,6 +539,61 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         new FacadeOrderNetRevenueSources(ordering, ledger, promotions, payments, wallet),
     },
     {
+      provide: ORDER_NET_REVENUE_DEPENDENCIES,
+      inject: [
+        UNIT_OF_WORK,
+        ORDER_NET_REVENUE_SOURCES,
+        OrderNetRevenueRecorder,
+        PlatformCreditRecorder,
+        CLOCK,
+      ],
+      useFactory: (
+        unitOfWork: UnitOfWork,
+        sources: OrderNetRevenueSources,
+        orders: OrderNetRevenueRecorder,
+        credits: PlatformCreditRecorder,
+        clock: Clock,
+      ): OrderNetRevenueDependencies => ({ unitOfWork, sources, orders, credits, clock }),
+    },
+    {
+      provide: RecordNetRevenue,
+      inject: [USE_CASE_GATE, ORDER_NET_REVENUE_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: OrderNetRevenueDependencies) =>
+        new RecordNetRevenue(gate, deps),
+    },
+    {
+      provide: ReconcileNetRevenue,
+      inject: [
+        USE_CASE_GATE,
+        ORDER_NET_REVENUE_DEPENDENCIES,
+        ORDER_NET_REVENUE_STORE,
+        MARKET_ZONE,
+        LEDGER_FACTS_DEPENDENCIES,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        deps: OrderNetRevenueDependencies,
+        store: OrderNetRevenueStore,
+        zone: MarketZone,
+        ledger: LedgerFactsDependencies,
+      ) => {
+        const all: NetRevenueReconcileDependencies = { ...deps, store, zone, ledger };
+        return new ReconcileNetRevenue(gate, all);
+      },
+    },
+    {
+      provide: BackfillNetRevenue,
+      inject: [USE_CASE_GATE, ORDER_NET_REVENUE_DEPENDENCIES, BACKFILL_PROGRESS_STORE],
+      useFactory: (
+        gate: UseCaseGate,
+        deps: OrderNetRevenueDependencies,
+        progress: BackfillProgressStore,
+      ) => {
+        const all: NetRevenueBackfillDependencies = { ...deps, progress };
+        return new BackfillNetRevenue(gate, all);
+      },
+    },
+    {
       provide: DELIVERY_COSTS_DEPENDENCIES,
       inject: [
         UNIT_OF_WORK,
@@ -741,10 +836,96 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     },
     {
       provide: ViewMarketplaceDiscountCost,
-      inject: [USE_CASE_GATE, DISCOUNT_SOURCES, MARKET_ZONE, CLOCK],
-      useFactory: (gate: UseCaseGate, sources: DiscountSources, zone: MarketZone, clock: Clock) =>
-        new ViewMarketplaceDiscountCost(gate, { sources, zone, clock }),
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        DISCOUNT_SOURCES,
+        ADMIN_KPI_READER,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: DiscountSources,
+        sales: AdminKpiReader,
+        zone: MarketZone,
+        clock: Clock,
+      ) =>
+        new ViewMarketplaceDiscountCost(gate, { unitOfWork, reader, sources, sales, zone, clock }),
     },
+    // Analytics > Marketing (marketing plan PR 0.8): what each discount did, and the new buyers.
+    {
+      provide: MARKETING_SOURCES,
+      inject: [PROMOTIONS_REPORTING_FACADE, ORDERING_REPORTING_FACADE],
+      useFactory: (
+        promotions: PromotionsReportingFacade,
+        ordering: OrderingReportingFacade,
+      ): MarketingSources => new FacadeMarketingSources(promotions, ordering),
+    },
+    ...[ViewMarketplaceNewBuyers, ViewMarketplaceRunningDiscounts].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        MARKETING_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: MarketingSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => {
+        const deps: MarketingDependencies = { unitOfWork, reader, sources, zone, clock };
+        return new type(gate, deps);
+      },
+    })),
+    {
+      provide: DISCOUNT_USE_SOURCES,
+      inject: [PROMOTIONS_REPORTING_FACADE, ORDERING_REPORTING_FACADE],
+      useFactory: (
+        promotions: PromotionsReportingFacade,
+        ordering: OrderingReportingFacade,
+      ): DiscountUseSources => new FacadeDiscountUseSources(promotions, ordering),
+    },
+    ...[SyncDiscountUses, BackfillDiscountUses].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        DISCOUNT_USE_SOURCES,
+        DISCOUNT_USE_STORE,
+        BACKFILL_PROGRESS_STORE,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        sources: DiscountUseSources,
+        store: DiscountUseStore,
+        progress: BackfillProgressStore,
+        zone: MarketZone,
+        clock: Clock,
+      ) => {
+        const deps: DiscountUsesDependencies = {
+          unitOfWork,
+          sources,
+          store,
+          progress,
+          zone,
+          clock,
+        };
+        return new type(gate, deps);
+      },
+    })),
     // Abandoned carts (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: ABANDONED_CART_SOURCES,
@@ -817,6 +998,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceTopCategory,
         ViewMarketplaceDeliveryResult,
         ViewMarketplacePaidOrders,
+        ViewMarketplaceNewBuyers,
+        ViewMarketplaceRunningDiscounts,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -842,6 +1025,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         topCategory: ViewMarketplaceTopCategory,
         deliveryResult: ViewMarketplaceDeliveryResult,
         paidOrders: ViewMarketplacePaidOrders,
+        newBuyers: ViewMarketplaceNewBuyers,
+        runningDiscounts: ViewMarketplaceRunningDiscounts,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -862,22 +1047,31 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           abandonedCarts,
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
+          { newBuyers, runningDiscounts },
           { zone, clock },
         ),
     },
     registerSubscriptionsFrom(
       'reporting',
-      [RecordReportFacts, RecordLedgerFacts, RecordDeliveryCosts, RecordCourierInvoice],
+      [
+        RecordReportFacts,
+        RecordLedgerFacts,
+        RecordDeliveryCosts,
+        RecordCourierInvoice,
+        RecordNetRevenue,
+      ],
       (
         record: RecordReportFacts,
         ledger: RecordLedgerFacts,
         deliveryCosts: RecordDeliveryCosts,
         courierInvoices: RecordCourierInvoice,
+        netRevenue: RecordNetRevenue,
       ) => [
         ...reportFactsSubscriptions(record),
         ...ledgerFactsSubscriptions(ledger),
         ...deliveryCostsSubscriptions(deliveryCosts),
         ...courierInvoicesSubscriptions(courierInvoices),
+        ...netRevenueSubscriptions(netRevenue),
       ],
     ),
     registerJobsFrom(
@@ -892,6 +1086,10 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ReconcileDeliveryCosts,
         BackfillDeliveryCosts,
         SyncCourierInvoices,
+        SyncDiscountUses,
+        BackfillDiscountUses,
+        ReconcileNetRevenue,
+        BackfillNetRevenue,
       ],
       (
         reconcile: ReconcileReportFacts,
@@ -903,6 +1101,10 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         reconcileDeliveries: ReconcileDeliveryCosts,
         backfillDeliveries: BackfillDeliveryCosts,
         syncInvoices: SyncCourierInvoices,
+        syncDiscounts: SyncDiscountUses,
+        backfillDiscounts: BackfillDiscountUses,
+        reconcileNet: ReconcileNetRevenue,
+        backfillNet: BackfillNetRevenue,
       ) => [
         reconcileReportFactsJob(reconcile),
         backfillHistoryJob(backfill),
@@ -913,6 +1115,9 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         reconcileDeliveryCostsJob(reconcileDeliveries),
         backfillDeliveryCostsJob(backfillDeliveries),
         syncCourierInvoicesJob(syncInvoices),
+        ...discountUsesJobs(syncDiscounts, backfillDiscounts),
+        reconcileNetRevenueJob(reconcileNet),
+        backfillNetRevenueJob(backfillNet),
       ],
     ),
   ],

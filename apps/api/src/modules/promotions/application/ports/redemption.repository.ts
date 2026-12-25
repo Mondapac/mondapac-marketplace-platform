@@ -1,6 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { DiscountCostTotals } from '../../domain/discount-cost';
-import type { RedemptionRecord, ReleaseReason } from '../../domain/redemption';
+import type {
+  RedemptionRecord,
+  RedemptionSellerShare,
+  ReleaseReason,
+} from '../../domain/redemption';
 
 /** What a redemption or its release moves on one promotion's usage counters. */
 export interface UsageDelta {
@@ -14,7 +18,8 @@ export interface UsageDelta {
 
 /**
  * What orders took from the promotions (`promotions.redemptions`), and the state that moves with
- * it: the usage counters (`promotion_usage`) and the single-use codes (`promotion_batch_codes`).
+ * it: the usage counters (`promotion_usage`) and the generated codes (`promotion_batch_codes`, with
+ * one row per use in `promotion_code_uses`).
  * Every method runs in the caller's unit.
  */
 export interface RedemptionRepository {
@@ -25,6 +30,16 @@ export interface RedemptionRepository {
    * and key exists (a concurrent redemption, or the head row a cancellation wrote).
    */
   insertMany(market: MarketContext, records: readonly RedemptionRecord[]): Promise<void>;
+  /**
+   * Records what each discount of the order took from each seller's part of it, after
+   * {@link insertMany} in the same unit (the rows name their redemption). Written once, never changed.
+   */
+  insertSellerShares(
+    market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+    at: Temporal.Instant,
+  ): Promise<void>;
   /**
    * Writes the order's head row RELEASED when the order has none (a cancellation before the
    * redemption). Waits on, and then yields to, a redemption of the order still in progress.
@@ -94,17 +109,25 @@ export interface RedemptionRepository {
   /** The first-order money held (not RELEASED) in one month (`YYYY-MM`). */
   firstOrderSpent(market: MarketContext, budgetMonth: string): Promise<bigint>;
   /**
-   * Claims an unused single-use code for an order: true when this call set it (or the order already
-   * holds it), false when another order holds it.
+   * Takes one use of a generated code for an order, under the lock of the code's row: true when this
+   * call took it (or the order already holds one), false when the code or the account has none left.
    */
   claimCode(
     market: MarketContext,
     codeHash: string,
     orderId: Id<'Order'>,
+    customerAccountId: Id<'Account'>,
     at: Temporal.Instant,
   ): Promise<boolean>;
-  /** Gives a code back, only if this order holds it. */
-  unclaimCode(market: MarketContext, codeHash: string, orderId: Id<'Order'>): Promise<void>;
+  /** The order's reserved use of a code, if it has one, becomes final (the order is paid). */
+  confirmCodeUse(market: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant): Promise<void>;
+  /** Gives the order's use of the code back, once: a use given back before is not counted again. */
+  unclaimCode(
+    market: MarketContext,
+    codeHash: string,
+    orderId: Id<'Order'>,
+    at: Temporal.Instant,
+  ): Promise<void>;
   /** Orders with RESERVED rows older than `before`, by order id, after `after` when given. */
   staleReservations(
     market: MarketContext,

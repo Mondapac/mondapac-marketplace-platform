@@ -1922,6 +1922,47 @@ describe('relay allowlist for the seller discounts', () => {
   });
 });
 
+describe('relay allowlist for the shared campaigns', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000a1';
+  const relayed = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return upstream.mock.calls[0]?.[0];
+  };
+
+  it('relays the list, the opt-in and the preview with its own query keys only', async () => {
+    expect(await relayed('GET', 'promotions/seller/campaigns?sellerId=x')).toBe(
+      'http://api.test/promotions/seller/campaigns',
+    );
+    const optIn = `promotions/seller/campaigns/${ID}/opt-in`;
+    expect(await relayed('PUT', optIn)).toBe(`http://api.test/${optIn}`);
+    const preview = 'promotions/seller/payout-preview';
+    const query = `priceMinor=2000&promotionId=${ID}&offerId=${ID}&variantId=${ID}`;
+    expect(await relayed('GET', `${preview}?${query}&taxRateBps=0`)).toBe(
+      `http://api.test/${preview}?${query}`,
+    );
+  });
+
+  it('relays no other method or campaign path', async () => {
+    for (const [method, path] of [
+      ['POST', 'promotions/seller/campaigns'],
+      ['DELETE', `promotions/seller/campaigns/${ID}/opt-in`],
+      ['GET', `promotions/admin/promotions/${ID}/sellers`],
+    ] as const) {
+      expect(await relayed(method, path), `${method} ${path}`).toBeUndefined();
+    }
+  });
+});
+
 describe('relay allowlist for the seller reviews', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const send = (method: string, path: string) =>

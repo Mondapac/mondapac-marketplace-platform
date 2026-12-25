@@ -1058,8 +1058,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'uses_count',
       ],
     },
-    // Phase 2: tiers and bundle items are replaced as a set. Generated codes are inserted; package
-    // T2 claims and gives back a code (used_at with the redeeming order).
+    // Phase 2: tiers and bundle items are replaced as a set. Generated codes are inserted; only
+    // the counter of their uses moves, with a row per use that changes state only.
     'promotions.promotion_tiers': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'promotions.promotion_bundle_items': {
       table: ['DELETE', 'INSERT', 'SELECT'],
@@ -1067,13 +1067,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.promotion_batch_codes': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['redeemed_order_id', 'used_at'],
+      columnUpdate: ['uses'],
+    },
+    'promotions.promotion_code_uses': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['confirmed_at', 'released_at', 'status'],
     },
     // Package T2: a redemption is inserted and then only changes state; it is never deleted.
     'promotions.redemptions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'release_reason', 'released_at', 'status'],
     },
+    // Marketing PR 0.8: what a discount took from each seller's part of the order, insert-only.
+    'promotions.redemption_seller_shares': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Phase 3: a referral code is insert-only; a referral and a credit change state only and are
     // never deleted; the inbox of the delivery-credit handlers is appended to.
     'promotions.referral_codes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -1248,6 +1254,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Dashboards v2, phase 2: a Market day's abandoned carts are written once by the nightly
     // snapshot and never changed.
     'reporting.daily_abandoned_carts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 0.8: what a discount took off a seller order is written once; only what a
+    // cancellation or a refund gave back later changes.
+    'reporting.discount_uses': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_at', 'released', 'returned_platform_share', 'returned_seller_share'],
+    },
     // The backfill's cursor: its Market, kind, window end and start time stay.
     'reporting.backfill_progress': {
       table: ['INSERT', 'SELECT'],
@@ -1851,6 +1863,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['spent_from_minor', 'spent_minor'],
     },
+    // Marketing plan PR 4.3: a link's address and a partner's promotion never change, opens are only
+    // added to, and where an order came from is written once.
+    'marketing.campaign_links': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['active', 'label', 'path', 'updated_at', 'version'],
+    },
+    'marketing.campaign_link_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['opens'] },
+    'marketing.campaign_partners': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['name', 'updated_at', 'version'],
+    },
+    'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],

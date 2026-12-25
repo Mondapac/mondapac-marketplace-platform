@@ -8,4 +8,9 @@ export {
 } from './permissions';
 export { MARKETING_CAMPAIGN_BUDGET_STEP_UP, MARKETING_STEP_UP_ACTIONS } from './step-up';
 export { CampaignBudgetAlerted } from '../domain/events';
+export {
+  MARKETING_ORDER_SOURCE_FACADE,
+  type MarketingOrderSourceFacade,
+  type OrderSourceFacts,
+} from './marketing-order-source.facade';
 export { MARKETING_AUDIT_ACTIONS } from '../domain/audit';

@@ -13,6 +13,7 @@ export type {
   LineResult,
   ShippingResult,
 } from '../domain/calculation/types';
+export { CreditChanged } from '../domain/events';
 export { PROMOTIONS_STATUSES, type PromotionsStatus } from '../domain/market-status';
 export { summaryOf as discountSummaryOf } from '../domain/redemption';
 export {
@@ -39,7 +40,10 @@ export {
 export {
   BUYER_DISCOUNT_KINDS,
   CODE_REFUSAL_REASONS,
+  MAX_SALE_UNITS,
   PROMOTIONS_FACADE,
+  saleUnitKeyOf,
+  type AutomaticDiscountLine,
   type BuyerDiscount,
   type BuyerDiscountKind,
   type CartQuote,
@@ -53,10 +57,13 @@ export {
   type OfferHold,
   type SiteOfferPage,
   type SiteOfferStanding,
+  type SalePrice,
+  type SaleUnit,
   type StoreOffer,
   type PromotionsFacadeFailure,
   type DiscountSummary,
   type RedeemFacadeFailure,
+  type WasPriceUnit,
   type RedeemRequest,
   type RedeemResult,
   type RedemptionSettlement,
@@ -68,12 +75,19 @@ export {
 } from './promotions.facade';
 export { PROMOTIONS_PLATFORM_FUNDING_STEP_UP, PROMOTIONS_STEP_UP_ACTIONS } from './step-up';
 export {
+  BUDGET_WARNING_PERCENT,
   DISCOUNT_COST_KINDS,
   MAX_CREDIT_REPORT_IDS,
   MAX_CREDIT_REPORT_PAGE,
   MAX_DISCOUNT_COST_WINDOW_DAYS,
+  MAX_DISCOUNTED_ORDERS_PAGE,
+  MAX_RANKED_DISCOUNTS,
+  MAX_RUNNING_DISCOUNTS,
   PROMOTIONS_REPORTING_FACADE,
   REPORTED_CREDIT_KINDS,
+  RUNNING_FIRST_ORDER,
+  RUNNING_FREE_DELIVERY,
+  type BudgetLevel,
   type CreditReportFailure,
   type CreditReportPage,
   type CreditReportRow,
@@ -85,8 +99,14 @@ export {
   type DiscountCostKind,
   type DiscountCostRequest,
   type DiscountCostTotals,
+  type DiscountedOrdersPage,
+  type DiscountUseSeller,
+  type OrderDiscountUse,
   type PromotionsReportingFacade,
   type ReportedCreditKind,
+  type RunningBudget,
+  type RunningDiscount,
+  type RunningDiscounts,
 } from './promotions-reporting.facade';
 export {
   MAX_CAMPAIGN_OFFERS,

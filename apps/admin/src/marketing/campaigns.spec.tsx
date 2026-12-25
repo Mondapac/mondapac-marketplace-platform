@@ -12,6 +12,8 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+// It reads by itself and has its own spec (campaign-links.spec.tsx).
+vi.mock('./campaign-links.tsx', () => ({ CampaignLinksSection: () => null }));
 
 import { callApi } from '../api/client.ts';
 import { CampaignCalendar, spanOf } from './campaign-calendar.tsx';

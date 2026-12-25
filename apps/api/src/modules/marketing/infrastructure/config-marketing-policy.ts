@@ -15,6 +15,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       budgetStepUpMinor: BigInt(config.marketing.budgetStepUpMinor),
       occasions: config.marketing.occasions,
       campaignDisplay: config.marketing.campaignDisplay ?? false,
+      campaignLinks: config.marketing.campaignLinks?.enabled === true,
     };
   }
 }

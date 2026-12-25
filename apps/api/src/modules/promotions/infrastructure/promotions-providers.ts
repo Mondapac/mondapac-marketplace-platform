@@ -19,6 +19,7 @@ import {
 } from './facade-customer-order-history';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { TAX_FACADE, type TaxFacade } from '../../tax';
 import { WALLET_FACADE, type WalletFacade } from '../../wallet';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -33,6 +34,11 @@ import {
   type CreditRepository,
   type ReferralRepository,
 } from '../application/ports/credit.repository';
+import {
+  DISCOUNT_USE_READER,
+  type DiscountUseReader,
+} from '../application/ports/discount-use.reader';
+import { PrismaDiscountUseReader } from './prisma-discount-use.reader';
 import {
   CREDIT_REPORT_READER,
   type CreditReportReader,
@@ -70,9 +76,11 @@ import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/selle
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PRODUCT_NAMES, type ProductNames } from '../application/ports/product-names';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
+import { FacadeGoodsGroups } from './facade-goods-groups';
 import { FacadeProductNames } from './facade-product-names';
 import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
+import { GOODS_GROUPS, type GoodsGroups } from '../application/ports/goods-groups';
 import { SELLER_COMMISSION, type SellerCommission } from '../application/ports/seller-commission';
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
@@ -224,6 +232,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): SellerCatalogue => new FacadeSellerCatalogue(catalog),
   },
+  {
+    provide: GOODS_GROUPS,
+    inject: [CATALOG_FACADE, STOREFRONT_FACADE],
+    useFactory: (catalog: CatalogFacade, storefront: StorefrontFacade): GoodsGroups =>
+      new FacadeGoodsGroups(catalog, storefront),
+  },
   // Phase 3. The last-order read is `customers`' facade (customers phase 1); the reads no module
   // publishes yet are fail-closed adapters; store follows are `engagement`'s facade (phase 3) (see their file).
   {
@@ -275,6 +289,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: CREDIT_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CreditRepository => new PrismaCreditRepository(prisma),
+  },
+  {
+    provide: DISCOUNT_USE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DiscountUseReader => new PrismaDiscountUseReader(prisma),
   },
   {
     provide: CREDIT_REPORT_READER,

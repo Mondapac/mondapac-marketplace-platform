@@ -15,6 +15,7 @@ import {
 import { storefrontHostFor, type StorefrontApiConfig, type StorefrontHost } from './config.ts';
 import { isOrderReference, isPartReference } from '../account/order-reference.ts';
 import { isSocialTarget, relaySocialSignIn } from './social-sign-in-relay.ts';
+import { CAMPAIGN_COOKIE, rememberedLinkOf } from '../campaign-link/campaign-link.ts';
 import { CONSENT_COOKIE, consentOf } from '../consent/consent.ts';
 
 /** The paths the buyer site may reach with cookies, by method: the cart and the customer's own
@@ -470,6 +471,20 @@ export function personalizationAccepted(cookieHeader: string | null): boolean {
   );
 }
 
+/** The header checkout reads for the campaign link a buyer came by (marketing plan PR 4.3). */
+const CAMPAIGN_LINK = 'campaign-link';
+
+/**
+ * The campaign link the buyer agreed to have remembered, from the site's own cookies (HttpOnly; a
+ * header the browser sends is never passed on), or null. Global Privacy Control wins here too.
+ */
+export function campaignLinkFor(request: Request): string | null {
+  const cookies = request.headers.get('cookie');
+  if (request.headers.get('sec-gpc') === '1') return null;
+  if (consentOf(cookieValue(cookies, CONSENT_COOKIE) ?? undefined)?.campaigns !== true) return null;
+  return rememberedLinkOf(cookieValue(cookies, CAMPAIGN_COOKIE));
+}
+
 /** Paths that carry no cookie either way: anonymous, aggregate counts (showcases phase 5). */
 const COOKIELESS_TARGETS: ReadonlySet<string> = new Set([
   'engagement/showcases',
@@ -798,6 +813,8 @@ export async function relaySession(
     });
     return jsonError(503, 'access.unavailable');
   }
+  const campaignLink = target === CARD_PAY_TARGET ? campaignLinkFor(request) : null;
+  if (campaignLink !== null) outgoing.set(CAMPAIGN_LINK, campaignLink);
   let upstream: Response;
   try {
     const query =

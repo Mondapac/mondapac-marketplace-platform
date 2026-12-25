@@ -6,6 +6,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { sellUnitKeyOf, type SellUnitKey } from '../../contracts/inventory.facade';
 import type { AvailabilityItem } from '../ports/availability-reader';
 import { AvailabilitySystemQuery } from './availability-system.use-case';
 import { AvailabilityQuery } from './availability.use-case';
@@ -32,23 +33,25 @@ describe.each(['AU', 'ZZ'] as const)('inventory.availability in market %s', (cod
 
   function setup(items: AvailabilityItem[], lowFor: string[] = []) {
     const unitOfWork = new FakeUnitOfWork();
+    /** The keys of every status read, one entry per read. */
+    const statusReads: string[][] = [];
     const deps = {
       unitOfWork,
-      items: { itemsOfSellUnits: () => Promise.resolve(items) },
-      clock: { now: () => Temporal.Instant.from('2026-10-09T01:00:00Z') },
-      signals: {
-        find: (_m: MarketContext, offerId: string, variantId: string) =>
-          Promise.resolve(
-            lowFor.includes(`${offerId}/${variantId}`)
-              ? { id: id<'AvailabilitySignal'>(9), status: 'low' as const, onlyLeft: 3, version: 1 }
-              : null,
-          ),
+      items: {
+        itemsOfSellUnits: () => Promise.resolve(items),
+        lowSellUnits: (_m: MarketContext, asked: readonly SellUnitKey[]) => {
+          const askedKeys = asked.map(sellUnitKeyOf);
+          statusReads.push(askedKeys);
+          return Promise.resolve(new Set(askedKeys.filter((key) => lowFor.includes(key))));
+        },
       },
+      clock: { now: () => Temporal.Instant.from('2026-10-09T01:00:00Z') },
     } as never;
     return {
       query: new AvailabilityQuery(gate, deps),
       system: new AvailabilitySystemQuery(gate, deps),
       unitOfWork,
+      statusReads,
     };
   }
   const keys = [
@@ -95,6 +98,27 @@ describe.each(['AU', 'ZZ'] as const)('inventory.availability in market %s', (cod
       status: 'in-stock',
       onlyLeft: null,
     });
+  });
+
+  it('reads the stored status once for the whole list, only for sell units with stock', async () => {
+    const list = Array.from({ length: 48 }, (_, n) => ({
+      offerId: id<'Offer'>(100 + n),
+      variantId: id<'Variant'>(200 + n),
+    }));
+    const { query, statusReads } = setup(
+      list.map((key, n) => ({ ...key, onHand: n === 0 ? 0 : 5, held: 0 })),
+      [sellUnitKeyOf(list[1]!)],
+    );
+
+    const result = await query.execute(buyer, { keys: list });
+
+    if (!result.ok) throw new Error('expected ok');
+    expect(statusReads).toEqual([list.slice(1).map(sellUnitKeyOf)]);
+    expect([...result.value.values()].map((unit) => unit.status)).toEqual([
+      'out',
+      'low',
+      ...Array.from({ length: 46 }, () => 'in-stock'),
+    ]);
   });
 
   it('refuses a malformed key and more than 200 keys whole, before any read', async () => {

@@ -33,6 +33,7 @@ import {
   OrderingAuditWriter,
   TEST_DELIVERY_ADDRESS,
   FakeReferences,
+  FakeOrderSources,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { FakeStepUp } from '../../../../test/support/reviews-fakes';
@@ -170,6 +171,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: {
         append: (_context, events) => {

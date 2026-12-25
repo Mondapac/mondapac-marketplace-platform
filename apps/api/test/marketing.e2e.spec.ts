@@ -6,6 +6,15 @@ import request from 'supertest';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { AddCampaignPartner } from '../src/modules/marketing/application/use-cases/add-campaign-partner.use-case';
+import { CreateCampaignLink } from '../src/modules/marketing/application/use-cases/create-campaign-link.use-case';
+import { EditCampaignLink } from '../src/modules/marketing/application/use-cases/edit-campaign-link.use-case';
+import { OpenCampaignLink } from '../src/modules/marketing/application/use-cases/open-campaign-link.use-case';
+import { ViewLinkCounting } from '../src/modules/marketing/application/use-cases/view-link-counting.use-case';
+import { RemoveCampaignLink } from '../src/modules/marketing/application/use-cases/remove-campaign-link.use-case';
+import { RemoveCampaignPartner } from '../src/modules/marketing/application/use-cases/remove-campaign-partner.use-case';
+import { RenameCampaignPartner } from '../src/modules/marketing/application/use-cases/rename-campaign-partner.use-case';
+import { ViewCampaignLinks } from '../src/modules/marketing/application/use-cases/view-campaign-links.use-case';
 import { ConfirmOccasionDates } from '../src/modules/marketing/application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from '../src/modules/marketing/application/use-cases/count-campaigns.use-case';
 import { CreateCampaign } from '../src/modules/marketing/application/use-cases/create-campaign.use-case';
@@ -43,6 +52,10 @@ const id = <T extends string>(n: number): Id<T> => {
 const ADMIN = id<'Account'>(0xa001);
 const CAMPAIGN = id<'Campaign'>(0xca01);
 const PROMOTION = id<'Promotion'>(0xe001);
+const LINK = id<'CampaignLink'>(0xb001);
+const PARTNER = id<'CampaignPartner'>(0xb002);
+const LINK_TERMS = { label: 'Instagram bio', path: '/offers', active: true };
+const CREATED = { createdAt: START.toString() };
 const PAGE = { kind: 'PAGE', id: id<'StorefrontPage'>(0xb001) };
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
@@ -58,6 +71,9 @@ it('maps every refusal code of the marketing routes to its exact status', () => 
     'marketing.changed': 409,
     'marketing.invalid-state': 409,
     'marketing.promotion-taken': 409,
+    'marketing.link-taken': 409,
+    'marketing.partner-taken': 409,
+    'marketing.in-use': 409,
     'marketing.promotions-off': 409,
     'batch.too-large': 413,
     'access.unavailable': 503,
@@ -95,6 +111,15 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     ['end', EndCampaign],
     ['delete', DeleteCampaign],
     ['promotions', SetCampaignPromotions],
+    ['links', ViewCampaignLinks],
+    ['link-create', CreateCampaignLink],
+    ['link-edit', EditCampaignLink],
+    ['link-remove', RemoveCampaignLink],
+    ['partner-add', AddCampaignPartner],
+    ['partner-rename', RenameCampaignPartner],
+    ['partner-remove', RemoveCampaignPartner],
+    ['open', OpenCampaignLink],
+    ['counting', ViewLinkCounting],
     ['content', SetCampaignContent],
   ] as const;
 
@@ -248,6 +273,10 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       ['put', `${ONE}/promotions`],
       ['put', `${ONE}/content`],
       ['put', `${BASE}/occasions/ramadan/2027`],
+      ['post', `${ONE}/links`],
+      ['patch', `${BASE}/campaign-links/${CAMPAIGN}`],
+      ['post', `${ONE}/partners`],
+      ['patch', `${BASE}/campaign-partners/${CAMPAIGN}`],
     ] as const;
     for (const [method, path] of changes) {
       expect((await call(method, path, {}, { cookie: cookie! })).status).toBe(403);
@@ -266,6 +295,112 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       .send('x');
     expect(text.status).toBe(415);
     expect(calls).toEqual([]);
+  });
+
+  it('manages links and partner codes, and answers them without who made them', async () => {
+    const common = { version: 1, createdByAccountId: ADMIN, createdAt: START, updatedAt: START };
+    const link = { id: LINK, campaignId: CAMPAIGN, slug: 'eid-bread', ...LINK_TERMS, ...common };
+    const partner = { id: PARTNER, campaignId: CAMPAIGN, promotionId: PROMOTION, name: 'Cook' };
+    const linkBody = { id: LINK, slug: 'eid-bread', ...LINK_TERMS, version: 1, ...CREATED };
+    const partnerBody = {
+      id: PARTNER,
+      promotionId: PROMOTION,
+      name: 'Cook',
+      version: 1,
+      ...CREATED,
+    };
+    const oneLink = `${BASE}/campaign-links/${LINK}`;
+    const onePartner = `${BASE}/campaign-partners/${PARTNER}`;
+    const { label, path } = LINK_TERMS;
+    const version = { expectedVersion: 1 };
+
+    next = ok(link);
+    const made = await call('post', `${ONE}/links`, { slug: 'eid-bread', label, path });
+    const edited = await call('patch', oneLink, { ...LINK_TERMS, ...version });
+    expect([made.status, made.body]).toEqual([201, linkBody]);
+    expect([edited.status, edited.body]).toEqual([200, linkBody]);
+    next = ok({ ...partner, ...common });
+    const added = await call('post', `${ONE}/partners`, { promotionId: PROMOTION, name: 'Cook' });
+    const renamed = await call('patch', onePartner, { ...version, name: 'Cook' });
+    expect([added.status, added.body]).toEqual([201, partnerBody]);
+    expect([renamed.status, renamed.body]).toEqual([200, partnerBody]);
+    next = ok({ id: LINK });
+    expect((await call('delete', `${oneLink}?expectedVersion=1`)).status).toBe(204);
+    expect((await call('delete', `${onePartner}?expectedVersion=1`)).status).toBe(204);
+    expect(calls.map(({ name, input }) => [name, input])).toEqual([
+      ['link-create', { campaignId: CAMPAIGN, slug: 'eid-bread', label, path }],
+      ['link-edit', { linkId: LINK, ...version, ...LINK_TERMS }],
+      ['partner-add', { campaignId: CAMPAIGN, promotionId: PROMOTION, name: 'Cook' }],
+      ['partner-rename', { partnerId: PARTNER, ...version, name: 'Cook' }],
+      ['link-remove', { linkId: LINK, ...version }],
+      ['partner-remove', { partnerId: PARTNER, ...version }],
+    ]);
+
+    const offer = { name: 'Cook code', code: 'COOK10', status: 'ACTIVE' };
+    next = ok({
+      counting: true,
+      links: [{ link, opens: 12 }],
+      offersState: 'read',
+      partners: [
+        { partner: { ...partner, ...common }, inCampaign: true, offer },
+        { partner: { ...partner, ...common }, inCampaign: false, offer: null },
+      ],
+    });
+    const shown = await call('get', `${ONE}/links`);
+    expect(shown.headers['cache-control']).toBe('no-store');
+    expect(shown.body).toEqual({
+      counting: true,
+      links: [{ ...linkBody, opens: 12 }],
+      offersState: 'read',
+      partners: [
+        {
+          ...partnerBody,
+          inCampaign: true,
+          code: 'COOK10',
+          promotionName: 'Cook code',
+          promotionStatus: 'ACTIVE',
+        },
+        {
+          ...partnerBody,
+          inCampaign: false,
+          code: null,
+          promotionName: null,
+          promotionStatus: null,
+        },
+      ],
+    });
+  });
+
+  it('opens a link for anyone, reads no session, sets no cookie and passes Sec-GPC on', async () => {
+    const open = (payload: object, headers: Record<string, string> = {}) =>
+      request(app!.getHttpServer())
+        .post('/marketing/campaign-links/open')
+        .set({ 'x-market-id': code, ...headers })
+        .send(payload);
+    next = ok({ path: '/offers', counts: true });
+    const answered = await open({ slug: 'eid-bread', count: true });
+    expect([answered.status, answered.body]).toEqual([200, { path: '/offers', counts: true }]);
+    expect(answered.headers['cache-control']).toBe('no-store');
+    expect(answered.headers['set-cookie']).toBeUndefined();
+    await open({ slug: 'eid-bread', count: true }, { ...session, 'sec-gpc': '1' });
+    const input = { slug: 'eid-bread', count: true };
+    expect(calls).toEqual([
+      { name: 'open', input: { ...input, globalPrivacyControl: false }, actor: 'anonymous' },
+      { name: 'open', input: { ...input, globalPrivacyControl: true }, actor: 'anonymous' },
+    ]);
+    expect((await open({ ...input, visitor: 'x' })).status).toBe(400);
+    next = err({ code: 'marketing.not-found' });
+    expect((await open(input)).status).toBe(404);
+  });
+
+  it('tells anyone whether the Market counts links, and nothing else', async () => {
+    next = ok({ counting: true });
+    const answered = await request(app!.getHttpServer())
+      .get('/marketing/campaign-links/counting')
+      .set({ 'x-market-id': code, ...session });
+    expect([answered.status, answered.body]).toEqual([200, { counting: true }]);
+    expect(answered.headers['set-cookie']).toBeUndefined();
+    expect(calls).toEqual([{ name: 'counting', input: undefined, actor: 'anonymous' }]);
   });
 
   it('answers each refusal with its status and only codes, fields or the action', async () => {

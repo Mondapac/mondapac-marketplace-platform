@@ -361,6 +361,16 @@
     "reason": "The buyer site's server spends a staff-preview link (ADR-0057 decision 10). The one-time token an admin started (bound to the admin, session, Market and language, valid one hour) is the proof; one UPDATE spends it once. It answers a fresh preview-cookie secret, the language and the expiry; no account data; no-store and no-referrer."
   },
   {
+    "name": "marketing.open-campaign-link",
+    "rule": "anonymous",
+    "reason": "The buyer site asks where a campaign link goes for a visitor with no session: the page (a path of our own site) of one link of the request's Market, found by its public address, and whether the opening counts. It adds one to a number per link and day while the campaign runs, never with Sec-GPC: 1; nothing about the visitor is read, stored or logged, no cookie is set, and the route is rate limited."
+  },
+  {
+    "name": "marketing.view-link-counting",
+    "rule": "anonymous",
+    "reason": "The buyer site asks for permission to remember a campaign link only where links are counted: one boolean of the request's Market configuration; nothing is stored and nothing else is returned."
+  },
+  {
     "name": "notifications.send-support-message",
     "rule": "anonymous",
     "reason": "The storefront contact form (/help/contact) is for any shopper, signed in or not; it mails the support team only, stores nothing, takes the storefront origin only and is rate-limited per origin."

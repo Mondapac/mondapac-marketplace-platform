@@ -20,6 +20,7 @@ import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS } from './slides.ts';
 import { slidersOf } from './slider-source.ts';
 import { planProgramsOf, planSectionOf } from './plan-source.ts';
+import { onSale, type Sale } from './sale.ts';
 import type {
   CertificationBadge,
   Category,
@@ -208,6 +209,15 @@ const UNIT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 const uuidOf = (value: unknown): string | undefined =>
   typeof value === 'string' && UNIT_UUID.test(value) ? value.toLowerCase() : undefined;
 
+/** The `sale` of an item (`from`, `varies`, `was`), or undefined when it has none that is usable. */
+function saleOf(raw: unknown): Sale | undefined {
+  if (!isObject(raw)) return undefined;
+  const price = moneyOf(raw.from);
+  return price === undefined
+    ? undefined
+    : { price, was: moneyOf(raw.was), varies: raw.varies === true };
+}
+
 /**
  * A shelf item as a card, or null when it cannot be shown: no id or name, or a price that excludes
  * tax (the card says "including GST"). Without a price (category shelves carry none yet, nor
@@ -271,7 +281,7 @@ export function cardOf(
   const lowStock = onlyLeftOf(item.onlyLeft);
   // The card shows one Offer (its price, seller and seals), so its link opens that Offer.
   const sellerId = uuidOf(item.sellerId);
-  return {
+  const card: ShelfCard = {
     id: item.productId,
     name,
     sellerName: textOf(item.sellerName, 120) ?? '',
@@ -292,6 +302,7 @@ export function cardOf(
     ...(imageUrl === undefined || imageSet === undefined ? {} : { imageSet }),
     ...(large.length === 0 ? {} : { largeImages: large }),
   };
+  return onSale(card, saleOf(item.sale));
 }
 
 /**
@@ -321,7 +332,7 @@ export function searchCardOf(
     UNIT_UUID.test(offerId)
       ? { offerId: offerId.toLowerCase(), variantId: cartVariant.toLowerCase() }
       : undefined;
-  return {
+  const priced: ShelfCard = {
     ...card,
     ...(unit === undefined ? {} : { unit }),
     ...(price === undefined
@@ -329,6 +340,7 @@ export function searchCardOf(
       : { price, ...(isObject(rawPrice) && rawPrice.varies === true ? { priceFrom: true } : {}) }),
     ...(typeof variantId === 'string' && UNIT_UUID.test(variantId) ? { variantId } : {}),
   };
+  return onSale(priced, saleOf(item.sale));
 }
 
 /** The cards of a search answer's items (the store and brand pages), one per product, in order. */

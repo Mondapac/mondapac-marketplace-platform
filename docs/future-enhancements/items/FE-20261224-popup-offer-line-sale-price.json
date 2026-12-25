@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-offer-line-sale-price",
+  "area": "storefront",
+  "title": "Popup and slider offer line: use the sale price",
+  "desc": "The offer line of a popup or a slide reads only pricing specials (DescribeProductSpecials). A sale of promotions on the same product is not shown there, although its card shows it.",
+  "src": "Marketing PR 2.5, 24 Dec 2026",
+  "date": "2026-12-24",
+  "trig": "When an admin wants to announce a seller sale in a popup or a slide",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -2,8 +2,8 @@
 
 Speed mode (CLAUDE.md): no G1/G2 document. Source: section 6 and phase 4 of the owner's marketing
 plan (in the Project, outside the repo); the owner said «ساخت» on 24 Dec 2026. This note covers PR
-4.1 and the site content of a campaign (4.2). The links and partner codes (4.3), results (4.4) and messages (phase 5) come
-later.
+4.1 (campaigns, calendar, budget), the site content of a campaign (4.2) and PR 4.3 (campaign links
+and partner codes). Results (4.4) and messages (phase 5) come later.
 
 ## What a campaign is
 
@@ -11,6 +11,7 @@ One name, one time, one goal and one budget over some of the platform's promotio
 promotion does not start, stop, price or change it: promotions keep their own dates, budgets and
 rules; the one exception is the budget check below, which pauses them. Buyers and sellers see nothing
 of a campaign itself; with `marketing.campaignDisplay` on, it decides when its site content shows.
+The links have their own switch (below).
 
 - **Kind**: PLATFORM, CO_FUNDED (shared with sellers) or LOCAL (1 to 50 delivery zones). A seasonal
   campaign is one of these made from an occasion template. A seller's own campaign is not built.
@@ -101,6 +102,63 @@ started campaign, until a day after its end.
 - The reading is written over the campaign as it was read and does not raise its version, so it
   neither overwrites an admin's change nor refuses an open form.
 
+## Campaign links and partner codes (PR 4.3)
+
+How an order is tied to the campaign that brought it. Statistics only: nothing here prices, limits,
+refuses or pays anything, and no partner is paid automatically.
+
+- **A link** is `/go/<slug>` on the buyer site. The slug is unique in the Market and never changes,
+  because it is printed and posted; its label, its page (a path of our own site, never another host
+  or a private page) and whether it is on can change, also after the campaign. A campaign has at
+  most 50. One that was opened or brought an order is not removed, only switched off.
+- **A link always opens its page**, also when it is off, the campaign is over or the Market counts no
+  links. An opening **counts** only while the link is on, the campaign runs, the Market counts links
+  and the browser sends no `Sec-GPC: 1`. Only a number per link and Market day is kept
+  (`marketing.campaign_link_days`): no visitor, address, session or cookie. The route is public and
+  rate limited, so the numbers can be pushed up by someone who tries; no money depends on them.
+- **A partner code** is a `CART_CODE` promotion of the campaign plus the name of the cook or the page
+  it was made for. There is no second code mechanism: promotions price it and hold its limit in all
+  and per customer. One promotion has one partner. The code follows its promotion's own dates, not
+  the campaign's. The name may be a person's, so it is in no audit entry, log or event. A partner an
+  order came from cannot be removed: when a person asks for their name to be deleted, rename the
+  partner to something that names nobody.
+- **Where an order came from** (`marketing.order_sources`): one row per order, written once by
+  checkout after the payment step, through `MARKETING_ORDER_SOURCE_FACADE` and as the customer. It
+  keeps both facts, the partner of the code and the last link of the 7 days before; an order from
+  neither has no row. `sourceOf` gives the one source: **the code the buyer typed, then the link**.
+  A friend's invite (first order only) goes between the two when PR 3.2 builds its claims. A row
+  says only that the order was placed: results (4.4, 4.5) must leave out unpaid, cancelled and
+  refunded orders by the order's own state.
+- **It never fails an order** and never holds one up: ordering's `FacadeOrderSources` waits one
+  second at most, logs `ordering.order-source-lost` with a code (`slow` may still have been stored)
+  and goes on. Read this line when the numbers look low.
+- **The link of a buyer** reaches checkout as the header `Campaign-Link: <slug>.<unix seconds>` on
+  the card payment of an order. Only the site's own server sets it, from a cookie that exists only
+  for a buyer who agreed (next point); it is checked again here (known
+  link, the campaign ran when it was opened, 7 days). A buyer can forge their own header, which moves
+  their own order in the statistics and nothing else.
+- **The buyer site** (`apps/web/src/campaign-link`): `/go/<slug>` asks the API for the page
+  (`POST marketing/campaign-links/open`) and answers a 302 to a path of the site; an unknown link or
+  an API that fails leads to the home page. Only a browser's own navigation counts (`Sec-Fetch-*`; a
+  prefetch, a bot or a browser without these headers does not). What is kept of the buyer depends on
+  their cookie choice: agreed, the cookie `sf-campaign` for 7 days (HttpOnly, the last link wins);
+  not asked yet, nothing is stored and the link travels as `?cl=`, which the page takes out of the
+  address into its memory until the bar is answered (it is never reported to Google Analytics); refused, or Global Privacy Control, nothing.
+- **The question**: `sf-consent` gains a third part (`.c1` or `.c0`). The site reads
+  `GET marketing/campaign-links/counting` and asks only where it is true; there a buyer who chose
+  before is asked once more. Refusing later removes `sf-campaign`.
+- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, and try
+  one order through a link on the real site.
+- **Switch**: Market config `marketing.campaignLinks.enabled`, off when absent (AU is off). Off,
+  nothing is counted and no link is tied to an order; partner codes work, because the buyer typed
+  them. The site asks for permission only while it is on (owner decision 24 Dec 2026: a separate
+  switch in the cookie bar).
+- **Admin panel**: two sections on the page of a campaign (`apps/admin/src/marketing/campaign-links.tsx`),
+  read by the browser on their own, so a failure there leaves the rest of the page. Counting is a
+  switch per link that saves at once; the address of a link cannot be edited; a page address copied
+  from our own site loses its origin. The whole address needs the panel's `storefrontOrigin`; without
+  it the table shows `/go/<slug>`. Orders per link and partner come with the results of PR 4.4.
+
 ## Occasions
 
 The templates (name, when it usually falls in words, categories, weeks to prepare, suggested text)
@@ -120,7 +178,9 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 `campaign-list` (super list; `/counts`, `/export`; saved filters under `admin.marketing.campaigns`),
 `campaigns` (POST; GET, PATCH, DELETE `?expectedVersion=`; `/form-options`, `/:id/schedule`,
 `/:id/unschedule`, `/:id/end`, `/:id/promotions`, `/:id/content`), `calendar?from&to` (at most 400 days and 200 campaigns) and
-`occasions/:key/:year` (PUT). All are `no-store`; logs hold codes only.
+`occasions/:key/:year` (PUT); for PR 4.3 `campaigns/:id/links` (GET, POST), `campaigns/:id/partners`
+(POST), `campaign-links/:id` and `campaign-partners/:id` (PATCH, DELETE `?expectedVersion=`). Public: `campaign-links/counting` (GET) and
+`POST marketing/campaign-links/open`. All are `no-store`; logs hold codes only.
 
 ## Admin panel (`apps/admin/src/marketing`)
 
@@ -143,6 +203,9 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 
 ## Later
 
+- FE-20261224-marketing-friend-invite-source: the friend's invite as a source, with PR 3.2.
+- FE-20261224-marketing-link-counting-switch: a panel toggle in place of the Market config switch.
+- FE-20261224-marketing-order-source-retention: how long the rows of old campaigns are kept.
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
 - FE-20261224-marketing-slide-offer-state: a slide that follows an offer is judged without the offer.
 - FE-20261224-marketing-campaign-dates-in-editors: the popup, slider and showcase editors do not say

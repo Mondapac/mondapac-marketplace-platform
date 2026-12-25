@@ -15,6 +15,7 @@ import {
 import { Ga4 } from '../src/analytics/ga4.tsx';
 import { analyticsIdOf } from '../src/analytics/ga4-config.ts';
 import { nonceOf } from '../src/security/nonce.ts';
+import { loadLinkCounting } from '../src/campaign-link/link-counting.ts';
 import { CONSENT_COOKIE, consentOf } from '../src/consent/consent.ts';
 import { fontClassNames } from '../src/i18n/fonts.ts';
 import { directionOf, languageTag } from '../src/i18n/locale.ts';
@@ -94,6 +95,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     look,
     site,
     megaMenu,
+    campaignsAvailable,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -112,6 +114,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     loadLook(),
     loadSiteSeo(),
     loadMegaMenu(),
+    loadLinkCounting(),
   ]);
   const ga4Id = analyticsIdOf(site, incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);
@@ -161,6 +164,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               deliverGuess={deliverGuess}
               consent={consent}
               analyticsAvailable={ga4Id !== null}
+              campaignsAvailable={campaignsAvailable}
               signIn={checkout.customer}
               live={storefrontIsLive()}
               assistant={assistant}

@@ -387,31 +387,22 @@ check and the nightly match compare exactly those kinds.
   `goods.amount` is short by that tax too: do not take it as known.
 - `ledgerRecordedAt` is also set on a refund with nothing to post, such as one the platform bears.
 
-**Gaps in the events, for PR 2.2.** `commission-payouts.ledger-recorded.v1` alone does not tell
-reporting that an order stopped waiting:
+**Gaps in the events (closed by PR 2.2, below).** `commission-payouts.ledger-recorded.v1` alone does
+not tell reporting that an order stopped waiting:
 
 - It is published with the rows, BEFORE ordering marks the seller order or the refund in a unit of
-  its own. A quick subscriber still reads `pending`, or a null `ledgerRecordedAt`, and no later event
-  comes.
+  its own. A quick subscriber still reads `pending`, or a null `ledgerRecordedAt`.
 - A posting without rows publishes nothing: a refund the platform bears, a seller order or refund
   whose lines were all free. Ordering still marks it.
-- `decide-dispute` writes its `dispute-debit` or `dispute-reinstate` row without any event
-  (`seller-order-disputed` is about the hold), and `LEDGER_POSTING_CAUSES` has no cause for it.
+- `decide-dispute` writes its `dispute-debit` or `dispute-reinstate` row without that event.
 - The nightly windows do not see the marks either: `refundsSucceeded` goes by the time the refund
   succeeded, and `ledger_state` has no time at all.
-
-Proposed there: ordering publishes an ids-only event in the unit that marks a seller order or a
-refund; commission-payouts publishes `ledger-recorded` with a new cause for a dispute decision; the
-nightly check reads every order still waiting again, whatever its age. The cause is a closed list in
-the event: check that a worker of the older release does not refuse the new one during a deploy, or
-give the dispute decision an event of its own.
 
 ### Net revenue: the table, the rule and the writers (net revenue, PR 2.1)
 
 `reporting.order_net_revenue` holds one row per paid order with Mondapac's net revenue of it, and
-`reporting.platform_credits` the credit given outside an order. Nothing shows them yet: PR 2.2 brings
-the events, the nightly check and the backfills, PR 3.1 the figure. Until 2.2 a row is created by the
-delivery and the ledger worker and waits for its other owners.
+`reporting.platform_credits` the credit given outside an order. Nothing shows them yet: PR 3.1 brings
+the figure. The events, the nightly check and the backfills are in the next section.
 
 - **The rule** is `orderNetRevenueOf` (`domain/order-net-revenue.ts`), the only place that adds the
   parts up: commission + delivery result - goods discounts the platform paid - cashback - refunds the
@@ -447,16 +438,70 @@ delivery and the ledger worker and waits for its other owners.
   The delivery and the ledger recorder end the same way in their own units, so two writers of one
   order never lose each other's part. Any new writer must go through `OrderNetRevenueRecorder`.
 - **An older read never replaces a newer one**, owner by owner.
-- **For PR 2.2:** the ledger writer finds the order through `reporting.seller_orders`; a ledger row
-  that arrives before that fact refreshes nothing. The row then still waits, and the next read of the
-  order settles it. `recordOrderNetRevenue` stops at one order that is refused (`RangeError`,
-  `ReportingFactConflict`) with the 25 of its unit: before the nightly check and the backfill use it,
-  it must write that unit again order by order and log the refused ids, as `recordPage` of
-  `delivery-costs-sync.ts` does (required for 2.2 by the review of PR 2.1). The ledger backfill
-  now holds up to 200 order rows in one unit, and a lock timeout (55P03) is not retried by the unit
-  of work: check that a delivery event that meets it is delivered again.
+- The ledger writer finds the order through `reporting.seller_orders`; a ledger row that arrives
+  before that fact refreshes nothing. The row then still waits, and the next read settles it.
 - **Credits.** `recordPlatformCredits` takes referral rewards (promotions) and admin credits (wallet).
   A cashback and a reward that a seller funds are left out; a failed credit is kept with 0.
+
+### Net revenue: events, nightly check and backfill (net revenue, PR 2.2)
+
+**The events** (`presentation/subscribers/net-revenue.subscriptions.ts`). Each names an order or a
+credit; `RecordNetRevenue` reads the whole of it again from every owner and records it once per event
+(`reporting.inbox`). Never a difference: no order is promised between two events.
+
+| Event | Why |
+|---|---|
+| `ordering.order-paid.v1`, `ordering.refund-succeeded.v1` | the order appears; its goods change |
+| `ordering.ledger-marked.v1` (new) | ordering marked a seller order or a refund as handled by the ledger; also when the ledger had nothing to write |
+| `commission-payouts.seller-order-dispute-decided.v1` (new) | who bears a lost dispute was decided |
+| `payments.fee-charged.v1`, `payments.dispute-changed.v1` | the card fee, the dispute's fee, the dispute |
+| `promotions.credit-changed.v1` | a cashback goes to its order, a referral reward to `platform_credits` |
+| `wallet.admin-credit-given.v1` | to `platform_credits` |
+
+- The two new events have a type of their own, not a new `cause` of `ledger-recorded`: a worker of the
+  older release dead-letters a value it does not know, and the catalogue contract refuses the change.
+- A ledger row and a delivery cost need no subscription here: their workers add the order up again in
+  the unit that writes them.
+- An event that meets a lock timeout (55P03) throws, leaves no inbox row and is delivered again (30 s,
+  doubling to 1 h, ten attempts). Covered in `reporting-net-revenue-sync.db-spec.ts`.
+
+**The nightly check** `reporting.reconcile-net-revenue` (24 h) reads again and repairs:
+
+1. the orders changed, or refunded, in the last 7 days;
+2. the orders paid 14, 30, 60, 90, 120, 150 and 180 days ago, each on three nights in a row (a restart
+   can move the job by up to a day, which would skip a single day): a dispute, its decision or a
+   cashback taken back comes late, and only its event says so;
+3. every order that is `waiting`, `disputed` or `unknown`, **whatever its age**. A card fee of zero has
+   no event, and an order can go back to `waiting` without one. Where only reporting's ledger rows are
+   behind, they are fetched first through `recordLedgerOf` (closes FE-179 for the orders that wait);
+4. the credits given in the last 90 days. `givenAt` is taken before the commit, so a credit committed
+   just now can be missed by one night; the next night, and its event, bring it.
+
+- It logs `reporting.net-revenue-corrected` (a warning, order ids only) for each order that counted and
+  was wrong. That means an event was lost or late: look for dead deliveries of the
+  `reporting.net-revenue-*` subscribers. An order that only stopped waiting is no difference; it is in
+  the count `settled`.
+- An order whose part is `unknown` for good is read every night for ever. Watch `open` in the job's log;
+  the limit is in FE-20261224-net-revenue-late-corrections.
+- An order paid more than 182 days ago whose event was lost stays wrong until its next event. So does
+  one between two checkpoints until the next of them.
+
+**The backfill** `reporting.backfill-net-revenue` (5 min, 20 pages or one minute a run) has three rows
+in `reporting.backfill_progress`: `referral-credits`, `admin-credits` and `net-revenue`. The orders
+start only when `seller-orders`, `ledger` and `delivery-costs` have ended. A run after the end reads
+only the progress rows.
+
+- **For PR 3.1:** show no total until all three rows of the Market have `finished_at`.
+- A refused order or credit is logged by id (`reporting.fact-write-failed`), counted in `failed_facts`
+  and passed over; the rest of its batch is written. Fix the cause and delete the kind's progress row to
+  read the history again. A fact that failed for a passing reason stops that kind before its cursor
+  moves.
+
+**Deploy.** During a rolling deploy a worker of the older release can claim a delivery of one of the new
+subscribers and dead-letter it (`unknown-subscriber`). The backfill reads every order paid before it
+started and the nightly check the days after, so nothing has to be done by hand. After a rollback the
+rows stop moving; the nightly check of the next release repairs the last 7 days, the checkpoints and
+all that wait.
 
 ## Event worker and nightly reconcile (PR 10b)
 
@@ -1024,7 +1069,9 @@ ranges do not apply because the window is fixed.
 is stored in reporting: it asks promotions' reporting facade (`PROMOTIONS_REPORTING_FACADE`,
 `promotions.sum-discount-cost`) for the instants of the period's Market days and of the period
 before (`windowOf`, the Market's zone, never UTC days), in the Market's currency, with the caller's
-own context, so promotions checks the same key again. Two grouped reads (at most 8 groups each)
+own context, so promotions checks the same key again. (Since marketing plan PR 0.8 the totals come
+from reporting's own `discount_uses` once its backfill is done, see the next heading; this read
+stays for the time before.) Two grouped reads (at most 8 groups each)
 over the partial index `promotions.redemptions_confirmed_idx`; a live read is cheap, so no nightly
 snapshot was added. `domain/discount-cost.ts` checks that the shares and kinds add up (a mismatch
 throws and the section answers `error`, never a guessed number), holds the amounts back below five
@@ -1046,6 +1093,60 @@ That is accepted, because the viewer is a platform admin who holds both the mone
 management and can already see each promotion's spend in promotions; the hiding guards against a
 glance, not against that viewer. The kinds' shares use the largest remainder (ties to the earlier
 kind), so the shares shown add up to 10000 basis points.
+
+## Analytics > Marketing (marketing plan PR 0.8, 2026-12-24)
+
+Three sections, each with both keys `commission-payouts.settlement.view` and
+`promotions.promotion.manage`, for a platform admin acting as themselves: `discount-cost` (above,
+extended), `new-buyers` and `running-discounts`.
+
+**The table.** `reporting.discount_uses` holds one row per discount and seller order it fell on
+(columns: `docs/design/data/reporting.md`). There is no event to follow: promotions confirms a use
+from the same `ordering.order-paid.v1` a worker here would get, so reporting could read too early.
+Jobs read overlapping windows instead: every five minutes the last 3 hours, nightly the last 7 days,
+both over orders paid or cancelled (promotions) and refunds that succeeded (ordering). A use is
+therefore up to about five minutes late. A row is written once; a later read changes only `released`
+and what refunds gave back, and never replaces a newer read (`read_at`).
+
+**The backfill** (`backfill_progress` kind `discount-uses`) reads every older order once. An order
+whose facts do not fit each other is logged by id, counted in `failed_facts` and passed over;
+deleting the progress row after a fix reads everything again. While `failed_facts` is above 0 the
+figures lack those orders and the answer does not say so
+(FE-20261224-marketing-discount-uses-refused-orders). Until it is done, `discount-cost` falls
+back to promotions' totals and says `refundsCounted: false`, and the figures of the other two that
+need the table answer `preparing`.
+
+**Which seller order a discount was on** comes from promotions' record. For orders before that record
+only what is certain is filled: a seller's own promotion is on that seller's order, and an order of
+one seller has one place. Anything else is one row of the whole order without a seller: its cost
+counts, its sales do not, and the answer says so (`salesIncomplete`, or `sales: null`).
+
+**The refund rule** is Net revenue's: a discount stays a cost less the part on the units given back by
+refunds the seller bears. A refund the platform bears leaves it, and a refund of goods never gives a
+delivery discount back. It lowers the day of the payment, not of the refund. A cancelled order gives
+the whole discount back (`released`). Ordering keeps one discount per line, so between two
+discounts of the same payer on one seller order the split follows their size; the sum is exact.
+Each line is rounded down over all its returned units, so the total can differ from the ledger's
+refund rows by a cent per line.
+
+**New buyers.** Counted from `seller_orders.buyer_first_order`, each checkout once; the bar counts
+seller orders, with those before the flag as `unknown`. "Bought again in 30 days" is ordering's
+(`ordering.count-repeat-buyers`): two totals, so no customer enters reporting. Its group is as long as
+the period and ends 30 days before the last complete Market day; the dates are always answered, also
+when ordering cannot answer, or not within one second (`unavailable`), or the group is below five. The two figures of the
+first-order discount are null only when it is off and unused in the period; switched off since, its
+past cost still shows. The cost per new buyer leaves friend invite rewards out until marketing 3.3
+(FE-20261224-marketing-new-buyer-cost-invites).
+
+**Running discounts.** Promotions says what runs, reporting ranks by GMV of the period. A seller order
+with two discounts counts in both rows, so the rows do not add up. Used in 1 to 4 orders the figures
+are held back; `sales` is the goods with GST as paid, not lowered by refunds, like GMV.
+
+Reads: `(market_id, confirmed_day)`, grouped in the database. A single day range of a busy Market is
+the widest cost; revisit with a daily rollup if a 13-month range passes the section's 1.5 s
+(FE-20261224-marketing-discount-uses-rollup).
+
+Deploy: migrations first, then API and worker together. Nothing has to be started by hand.
 
 ## Abandoned carts (dashboards v2, phase 2, nightly snapshot)
 
