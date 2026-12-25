@@ -71,9 +71,9 @@ describe.each(['AU', 'ZZ'] as const)('same payout account in market %s', (code) 
     expect(await compare(A, NONE)).toEqual(ok('unknown'));
     shown.acct_b = ok(null);
     expect(await compare(A, B)).toEqual(ok('unknown'));
-    shown.acct_b = err({ code: 'payment.provider-rejected' } as ConnectFailure);
+    shown.acct_b = err({ code: 'payment.provider-rejected' });
     expect(await compare(A, B)).toEqual(ok('unknown'));
-    shown.acct_b = err({ code: 'payment.provider-unavailable' } as ConnectFailure);
+    shown.acct_b = err({ code: 'payment.provider-unavailable' });
     expect(await compare(A, B)).toEqual(err({ code: 'payments.unavailable' }));
   });
 

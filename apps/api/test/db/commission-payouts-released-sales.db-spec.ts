@@ -155,7 +155,7 @@ describe.each(TEST_MARKETS)('released sales in market %s (database)', (code) => 
           releasedAt: null,
           releasedBy: null,
           releaseReason: null,
-        } as Parameters<PrismaPayoutHoldRepository['insertIfAbsent']>[1]),
+        }),
       );
     };
     shop = ids.next<'Seller'>();

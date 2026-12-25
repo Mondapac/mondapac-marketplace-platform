@@ -57,9 +57,7 @@ const TERMS: PublishedReferralTerms = {
   publishedAt: START,
   publishedByAccountId: ACCOUNTS.admin,
 };
-const OFFER = {
-  version: 3,
-  currency: 'AUD',
+const TERMS_SENT = {
   goalMinor: '100000',
   goalDays: 90,
   yearlyLimit: 10,
@@ -67,6 +65,7 @@ const OFFER = {
   shop: { rate: { rateBps: 500, months: 3, capMinor: '20000' }, amount: null },
   shopRateStart: 'GOAL',
 };
+const OFFER = { version: 3, currency: 'AUD', ...TERMS_SENT };
 const PUBLISHED = {
   ...OFFER,
   open: true,
@@ -202,7 +201,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
     ]);
     expect(shown.headers['cache-control']).toBe('no-store');
     next = ok(TERMS);
-    const { version: _version, currency: _currency, ...terms } = { ...OFFER, open: true };
+    const terms = { ...TERMS_SENT, open: true };
     const sent = await call('post', `${ADMIN}/seller-referral-terms`, {
       expectedVersion: 2,
       ...terms,
@@ -364,7 +363,7 @@ describe.each(TEST_MARKETS)('shop referral over HTTP in market %s', (code) => {
   it('opens a code for anyone, reads no session and sets no cookie', async () => {
     next = ok({ store: { slug: 'al-noor', name: 'Al Noor' }, terms: TERMS });
     for (const headers of [{}, sessions.seller]) {
-      const answered = await call('post', OPEN, { code: CODE }, headers as Record<string, string>);
+      const answered = await call('post', OPEN, { code: CODE }, headers);
       expect([answered.status, answered.body]).toEqual([
         200,
         { store: { slug: 'al-noor', name: 'Al Noor' }, terms: OFFER },

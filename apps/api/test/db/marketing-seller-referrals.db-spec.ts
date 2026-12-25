@@ -1,4 +1,4 @@
-import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -145,7 +145,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
           audited.push({ context, entry });
           return Promise.resolve();
         },
-      } as unknown as SellerReferralDependencies['audit'],
+      },
       ids,
       clock,
     };
