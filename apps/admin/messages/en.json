@@ -36849,6 +36849,7 @@
       "actions": "Actions",
       "always": "Always on",
       "from": "Orders from ({currency})",
+      "from-prefix": "From",
       "range": "From {amount}",
       "new-range": "New range",
       "cell": "{plan}, {range}",

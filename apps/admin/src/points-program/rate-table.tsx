@@ -120,10 +120,11 @@ export function RateTable({
                     {index === 0 ? (
                       <span className="flex min-h-(--mp-size-control) items-center">{name}</span>
                     ) : (
-                      <div className="w-36">
+                      <div className="w-40">
                         <MoneyField
                           label={t('from', { currency })}
                           hideFieldLabel
+                          prefix={t('from-prefix')}
                           value={range.from}
                           error={errorOf(`rates.${index}.fromMinor`)}
                           onBlur={() => onTouched(`rates.${index}.fromMinor`)}
