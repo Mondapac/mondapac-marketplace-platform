@@ -16,6 +16,10 @@ import { RecordSellerOrderPaid } from '../../src/modules/commission-payouts/appl
 import { ReleaseCancelledRewards } from '../../src/modules/commission-payouts/application/use-cases/release-cancelled-rewards.use-case';
 import { SettleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/settle-reward-holds.use-case';
 import { StaleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/stale-reward-holds.use-case';
+import {
+  ViewOwnCommissionRewards,
+  viewOwnCommissionRewards,
+} from '../../src/modules/commission-payouts/application/use-cases/view-own-commission-rewards.use-case';
 import type {
   CommissionRewardGrant,
   RewardedSellerOrder,
@@ -357,6 +361,87 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     expect(await pay(order)).toEqual(ok('already-recorded'));
     expect(await commissionRows(order)).toEqual([['commission', 60n, 240n]]);
     expect(await statusOf(order)).toEqual(['USED']);
+  });
+
+  it('tells a shop what it has and used, never what the other shop of the source has', async () => {
+    const [sellerId, otherShop] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const [source, cancelledOne, foreign] = [sourceOf(), sourceOf(), sourceOf()];
+    await grant(source, amountFor(sellerId, 40n), {
+      part: 'SHOP_RATE',
+      sellerId: otherShop,
+      rateBps: 500,
+      months: 3,
+      capMinor: 700n,
+    });
+    await grant(cancelledOne, amountFor(sellerId, 50n));
+    await close(cancelledOne);
+    await grant(foreign, amountFor(otherShop, 60n));
+    expect(await hold(orderOf(sellerId))).toEqual(ok({ heldMinor: 40n }));
+    const asShop = (shopId: Id<'Seller'>, at: MarketContext = market) =>
+      testCallContext(
+        at,
+        testAuthenticatedActor(at, {
+          population: 'seller',
+          accountId: ids.next<'Account'>(),
+          sessionId: ids.next<'Session'>(),
+          sellerId: shopId,
+        }),
+        'rw-seller-abcd',
+      );
+    const sourceIds = [source, cancelledOne, foreign].map(({ id }) => id);
+    const view = new ViewOwnCommissionRewards(gate, deps);
+    const own = (context: CallContext, asked: readonly unknown[] = sourceIds) =>
+      view.execute(context, { kind: 'SELLER_REFERRAL', sourceIds: asked });
+    expect(await own(asShop(sellerId))).toEqual(
+      ok([
+        {
+          sourceId: source.id,
+          kind: 'AMOUNT',
+          rateBps: null,
+          capMinor: 40n,
+          usedMinor: 40n,
+          currency,
+          startsAt: T0,
+          endsAt: Temporal.Instant.from('2027-01-14T10:00:00Z'),
+        },
+      ]),
+    );
+    expect(await own(asShop(ids.next<'Seller'>()))).toEqual(ok([]));
+    expect(await own(asShop(sellerId, other))).toEqual(ok([]));
+    expect(await own(asShop(sellerId), [])).toEqual(ok([]));
+    for (const context of [system, customer]) expect((await own(context)).ok).toBe(false);
+    // As identity answers for a shop nobody approved: the use case never runs.
+    const pendingGate = createUseCaseGate(markets, {
+      check: (_context, declaration) =>
+        Promise.resolve(
+          declaration.whenSellerNotApproved === 'allow'
+            ? { allowed: true }
+            : {
+                allowed: false,
+                denial: { code: 'access.seller-not-approved', details: { state: 'pending' } },
+              },
+        ),
+    });
+    expect(
+      await new ViewOwnCommissionRewards(pendingGate, deps).execute(asShop(sellerId), {
+        kind: 'SELLER_REFERRAL',
+        sourceIds,
+      }),
+    ).toMatchObject(err({ code: 'access.seller-not-approved' }));
+    // A login-as session past the gate: the use case refuses it itself, and only it.
+    const shop = asShop(sellerId);
+    const loginAs: CallContext = {
+      ...shop,
+      actor: Object.assign({}, shop.actor, { actingAs: { adminAccountId: ids.next() } }),
+    };
+    const asked = { kind: 'SELLER_REFERRAL', sourceIds };
+    expect((await viewOwnCommissionRewards(deps, shop, asked)).ok).toBe(true);
+    expect(await viewOwnCommissionRewards(deps, loginAs, asked)).toEqual(
+      err({ code: 'access.denied' }),
+    );
+    const invalid = err({ code: 'validation.failed' });
+    expect(await own(asShop(sellerId), ['x'])).toEqual(invalid);
+    expect(await own(asShop(sellerId), Array<string>(201).fill(source.id))).toEqual(invalid);
   });
 
   it('never holds more on a line than its quote counted with', async () => {

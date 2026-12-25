@@ -123,6 +123,25 @@ export class PrismaCommissionRewardRepository implements CommissionRewardReposit
     return rows.map(toReward);
   }
 
+  async ofSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    kind: RewardSourceKind,
+    sourceIds: readonly Id[],
+  ) {
+    if (sourceIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).commissionPayoutsReward.findMany({
+      where: {
+        marketId: market.marketId,
+        sourceKind: kind,
+        sourceId: { in: [...sourceIds] },
+        sellerId,
+      },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(toReward);
+  }
+
   async lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>) {
     const row = await this.prisma.tx(market).commissionPayoutsReward.findFirst({
       where: { marketId: market.marketId, sellerId, kind: 'RATE', cancelledAt: null },

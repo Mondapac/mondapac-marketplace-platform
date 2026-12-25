@@ -1,71 +1,108 @@
 'use client';
 
-import { Button, Dialog, SettingsPage, SettingsSection } from '@mondapac/ui';
+import { Banner, Button, Dialog, Select, SettingsPage, SettingsSection, toast } from '@mondapac/ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { AddLanguageDialog } from './add-language-dialog.tsx';
 import { HistoryList } from './history-list.tsx';
-import { LanguageStateBadge } from './state-badge.tsx';
+import { SurfaceCell } from './surface-cell.tsx';
+import { TranslatorsSection } from './translators-section.tsx';
 import {
-  COVERAGE_PATH,
+  historyPath,
+  LANGUAGE_SURFACES,
+  LANGUAGE_SURFACES_PATH,
   LANGUAGES_PATH,
   languageHref,
-  languagePath,
+  PANEL_DEFAULT_LANGUAGE,
   type LanguageHistory,
   type LanguageHistoryEntry,
+  type LanguageSurface,
+  type LanguageSurfaces,
   type MarketLanguage,
-  type LanguageCoverage,
   type MarketLanguages,
-  type TranslationCoverage,
+  type TranslatorPerson,
+  type TranslatorScopes,
 } from './types.ts';
 
-/** Settings › Languages: the Market's buyer languages, one row each (always under 50 rows). */
+/**
+ * Settings › Languages: the Market's languages, one row each (always under 50 rows), with their
+ * state on the site, the seller panel and the admin panel; and who may translate what.
+ */
 export function LanguagesPanel({
   initial,
-  initialCoverage = null,
+  initialSurfaces = null,
+  translators = null,
   csrfToken,
   canManage,
 }: {
   readonly initial: MarketLanguages;
-  /** The coverage of every added language; null when it could not be read (dashes show). */
-  readonly initialCoverage?: TranslationCoverage | null;
+  /** The state of every added language on the three surfaces; null when it could not be read. */
+  readonly initialSurfaces?: LanguageSurfaces | null;
+  /** The Translators card; null for an admin who may not manage languages. */
+  readonly translators?: {
+    readonly scopes: TranslatorScopes | null;
+    /** The admin accounts; null when they could not be read or may not be seen. */
+    readonly people: readonly TranslatorPerson[] | null;
+    readonly ownAccountId: string;
+  } | null;
   readonly csrfToken: string;
   readonly canManage: boolean;
 }) {
   const t = useTranslations('languages');
   const [data, setData] = useState(initial);
-  const [coverage, setCoverage] = useState(initialCoverage);
+  const [surfaces, setSurfaces] = useState(initialSurfaces);
+  const [reading, setReading] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [historyOf, setHistoryOf] = useState<LanguageSurface>('site');
   const [history, setHistory] = useState<
     readonly LanguageHistoryEntry[] | 'loading' | 'failed' | null
   >(null);
+  // The last asked history: a slow answer for another surface, or after Close, is dropped.
+  const historyRead = useRef(0);
   const names = Object.fromEntries(
     data.languages.map((language) => [language.code, language.englishName ?? language.code]),
   );
   const onlyDefault = data.languages.every((language) => language.isDefault);
 
+  // Answers whether the read worked, so that Try again can say when it did not.
+  const readSurfaces = async (): Promise<boolean> => {
+    const result = await callApi<LanguageSurfaces>('GET', LANGUAGE_SURFACES_PATH);
+    if (result.ok) setSurfaces(result.body);
+    else if (result.failure.status === 401) window.location.assign('/session-ended');
+    return result.ok;
+  };
   const reload = async () => {
     const result = await callApi<MarketLanguages>('GET', LANGUAGES_PATH);
     if (result.ok) setData(result.body);
-    const covered = await callApi<TranslationCoverage>('GET', COVERAGE_PATH);
-    if (covered.ok) setCoverage(covered.body);
+    await readSurfaces();
   };
 
-  // The history of every added language, newest first (the API reads one language at a time).
-  async function openHistory() {
+  // The history of every added language on one surface, newest first (the API reads one language
+  // at a time). English has no history on a panel.
+  async function openHistory(surface: LanguageSurface) {
+    const read = (historyRead.current += 1);
+    setHistoryOf(surface);
     setHistory('loading');
-    const codes = data.languages.filter((language) => !language.isDefault).map((l) => l.code);
+    const codes = data.languages
+      .filter((language) => !language.isDefault)
+      .map((language) => language.code)
+      .filter((code) => surface === 'site' || code !== PANEL_DEFAULT_LANGUAGE);
     const answers = await Promise.all(
-      codes.map((code) => callApi<LanguageHistory>('GET', `${languagePath(code)}/history`)),
+      codes.map((code) => callApi<LanguageHistory>('GET', historyPath(code, surface))),
     );
+    if (read !== historyRead.current) return;
     if (answers.some((answer) => !answer.ok)) {
       setHistory('failed');
       return;
     }
     const all = answers.flatMap((answer) => (answer.ok ? answer.body.entries : []));
     setHistory([...all].sort((a, b) => b.changedAt.localeCompare(a.changedAt)));
+  }
+  function closeHistory() {
+    historyRead.current += 1;
+    setHistory(null);
   }
 
   return (
@@ -75,7 +112,7 @@ export function LanguagesPanel({
         <>
           <Button
             variant="secondary"
-            onClick={() => void openHistory()}
+            onClick={() => void openHistory('site')}
             disabled={onlyDefault && history === null}
           >
             {t('history.button')}
@@ -103,6 +140,24 @@ export function LanguagesPanel({
             <p className="mb-4 rounded-lg border border-line p-4 text-sm text-fg-muted">
               {t('only-default')}
             </p>
+          ) : surfaces === null ? (
+            <div className="mb-4 flex flex-col items-start gap-3">
+              <Banner tone="attention">{t('surfaces-failed')}</Banner>
+              <Button
+                variant="secondary"
+                loading={reading}
+                onClick={() => {
+                  setReading(true);
+                  void readSurfaces()
+                    .then((done) => {
+                      if (!done) toast.error(t('error.unavailable'));
+                    })
+                    .finally(() => setReading(false));
+                }}
+              >
+                {t('gate.retry')}
+              </Button>
+            </div>
           ) : null}
           <div className="relative overflow-x-auto rounded-lg border border-line">
             <table className="w-full text-start text-sm max-sm:block sm:min-w-160">
@@ -115,27 +170,31 @@ export function LanguagesPanel({
                   <th scope="col" className="px-3 py-3 font-medium">
                     {t('col.direction')}
                   </th>
-                  <th scope="col" className="px-3 py-3 font-medium">
-                    {t('col.status')}
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-medium">
-                    {t('col.coverage')}
-                  </th>
+                  {LANGUAGE_SURFACES.map((surface) => (
+                    <th key={surface} scope="col" className="px-3 py-3 font-medium">
+                      {t(`surface.${surface}`)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-row max-sm:block">
                 {data.languages.map((language) => (
-                  <LanguageRow
-                    key={language.code}
-                    language={language}
-                    coverage={coverage?.languages.find((c) => c.language === language.code) ?? null}
-                  />
+                  <LanguageRow key={language.code} language={language} surfaces={surfaces} />
                 ))}
               </tbody>
             </table>
           </div>
         </div>
       </SettingsSection>
+      {translators === null ? null : (
+        <TranslatorsSection
+          initial={translators.scopes}
+          people={translators.people}
+          ownAccountId={translators.ownAccountId}
+          languages={data.languages.filter((language) => !language.isDefault)}
+          csrfToken={csrfToken}
+        />
+      )}
       {adding ? (
         <AddLanguageDialog
           addable={data.addable}
@@ -147,6 +206,7 @@ export function LanguagesPanel({
               languages: [...current.languages, added],
               addable: current.addable.filter((entry) => entry.code !== added.code),
             }));
+            void readSurfaces();
           }}
           onRefused={() => void reload()}
         />
@@ -154,20 +214,31 @@ export function LanguagesPanel({
       <Dialog
         open={history !== null}
         title={t('history.title')}
-        onClose={() => setHistory(null)}
+        onClose={closeHistory}
         actions={
-          <Button variant="secondary" onClick={() => setHistory(null)}>
+          <Button variant="secondary" onClick={closeHistory}>
             {t('history.close')}
           </Button>
         }
       >
-        {history === 'loading' ? (
-          <p>{t('history.loading')}</p>
-        ) : history === 'failed' ? (
-          <p>{t('history.failed')}</p>
-        ) : history === null ? null : (
-          <HistoryList entries={history} names={names} showLanguage />
-        )}
+        <div className="flex flex-col gap-4">
+          <Select
+            label={t('surface.label')}
+            value={historyOf}
+            onChange={(event) => void openHistory(event.target.value as LanguageSurface)}
+            options={LANGUAGE_SURFACES.map((surface) => ({
+              value: surface,
+              label: t(`surface.${surface}`),
+            }))}
+          />
+          {history === 'loading' ? (
+            <p role="status">{t('history.loading')}</p>
+          ) : history === 'failed' ? (
+            <p role="alert">{t('history.failed')}</p>
+          ) : history === null ? null : (
+            <HistoryList entries={history} names={names} showLanguage />
+          )}
+        </div>
       </Dialog>
     </SettingsPage>
   );
@@ -175,19 +246,22 @@ export function LanguagesPanel({
 
 function LanguageRow({
   language,
-  coverage,
+  surfaces,
 }: {
   readonly language: MarketLanguage;
-  readonly coverage: LanguageCoverage | null;
+  readonly surfaces: LanguageSurfaces | null;
 }) {
   const t = useTranslations('languages');
   const english = language.englishName ?? language.code;
+  const states = surfaces?.languages.find((row) => row.code === language.code)?.surfaces ?? [];
   return (
-    <tr className="max-sm:block max-sm:space-y-1 max-sm:p-4">
+    <tr className="max-sm:block max-sm:space-y-2 max-sm:p-4">
       <td className="px-3 py-3 max-sm:block max-sm:p-0">
-        <Link href={languageHref(language.code)} className="font-medium text-link hover:underline">
+        <Link
+          href={languageHref(language.code)}
+          className="inline-flex items-center font-medium text-link hover:underline max-lg:min-h-11"
+        >
           {english}
-          {language.isDefault ? <span className="sr-only"> ({t('default')})</span> : null}
         </Link>
         {language.nativeName === null || language.nativeName === english ? null : (
           <div className="text-fg-muted">
@@ -196,21 +270,29 @@ function LanguageRow({
         )}
       </td>
       <td className="px-3 py-3 max-sm:block max-sm:p-0">
-        {language.direction === null ? '—' : language.direction.toUpperCase()}
+        {language.direction === null ? '—' : t(`direction.${language.direction}`)}
       </td>
-      <td className="px-3 py-3 max-sm:block max-sm:p-0">
-        <span className="inline-flex flex-wrap items-center gap-2">
-          <LanguageStateBadge state={language.state} />
-          {language.isDefault ? <span className="text-fg-muted">{t('default')}</span> : null}
-        </span>
-      </td>
-      <td className="px-3 py-3 text-fg-muted max-sm:block max-sm:p-0">
-        {coverage === null ? (
-          <span aria-label={t('coverage-later')}>—</span>
-        ) : (
-          <span>{t('coverage-value', { percent: coverage.percent, total: coverage.total })}</span>
-        )}
-      </td>
+      {LANGUAGE_SURFACES.map((surface) => (
+        <td key={surface} className="px-3 py-3 max-sm:block max-sm:p-0">
+          {surface !== 'site' && language.isDefault && language.code !== PANEL_DEFAULT_LANGUAGE ? (
+            // The panels of a Market whose default is not English start in English all the same.
+            <span className="inline-flex flex-wrap items-center gap-2 text-fg-muted">
+              <span className="sm:sr-only">{t(`surface.${surface}`)}</span>
+              {t('not-on-panels')}
+            </span>
+          ) : (
+            <SurfaceCell
+              code={language.code}
+              name={english}
+              surface={surface}
+              state={states.find((state) => state.surface === surface) ?? null}
+              isDefault={
+                surface === 'site' ? language.isDefault : language.code === PANEL_DEFAULT_LANGUAGE
+              }
+            />
+          )}
+        </td>
+      ))}
     </tr>
   );
 }

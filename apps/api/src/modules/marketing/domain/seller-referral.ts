@@ -403,22 +403,35 @@ export function verdictBeforeGiving(
   return verdict.holdReasons.some(isNew) ? verdict : { status: 'REACHED' };
 }
 
-/** What the referring shop is told; never why, how much the other shop sold, or its name. */
+/**
+ * What the two shops are told; the referring one never why, how much the other sold, or its name.
+ * `waiting`: Mondapac has to do something first. It is one word for a sign-up nobody approved yet,
+ * the last count after the time is over, and one an admin looks at, so none of them can be told
+ * from the others.
+ */
 export const REFERRAL_PROGRESS = ['waiting', 'on-the-way', 'reached', 'ended'] as const;
 export type ReferralProgress = (typeof REFERRAL_PROGRESS)[number];
-export function progressOf({
-  status,
-  rewardState,
-}: Pick<SellerReferral, 'status' | 'rewardState'>): ReferralProgress {
+export function progressOf(
+  {
+    status,
+    rewardState,
+    goalEndsAt,
+  }: Pick<SellerReferral, 'status' | 'rewardState' | 'goalEndsAt'>,
+  now: Temporal.Instant,
+): ReferralProgress {
+  const running =
+    goalEndsAt !== null && goalEndsAt.epochMilliseconds <= now.epochMilliseconds
+      ? 'waiting'
+      : 'on-the-way';
   switch (status) {
     case 'JOINED':
       return 'waiting';
     // One an admin looks at must not look different: `reached` is said once the reward is given.
     case 'RUNNING':
     case 'HELD':
-      return 'on-the-way';
+      return running;
     case 'REACHED':
-      return rewardState === 'GIVEN' ? 'reached' : 'on-the-way';
+      return rewardState === 'GIVEN' ? 'reached' : running;
     case 'EXPIRED':
     case 'REJECTED':
       return 'ended';

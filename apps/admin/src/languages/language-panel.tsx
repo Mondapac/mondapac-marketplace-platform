@@ -20,9 +20,11 @@ import { GateChecklist } from './gate-checklist.tsx';
 import { HistoryList } from './history-list.tsx';
 import { LegalSignOffDialog } from './legal-sign-off-dialog.tsx';
 import { LanguageStateBadge } from './state-badge.tsx';
+import { SurfaceTabs } from './surface-tabs.tsx';
 import {
   canPreview,
   gatePath,
+  hasPanels,
   LANGUAGES_HREF,
   nativeReviewPath,
   turnOffImpactPath,
@@ -37,7 +39,10 @@ import {
   type MarketLanguage,
 } from './types.ts';
 
-/** Settings › Languages › one language: its state, the publish checklist and its history. */
+/**
+ * Settings › Languages › one language on the site and in its emails: its state, the publish checklist
+ * and its history. The panels have pages of their own (`PanelLanguagePanel`).
+ */
 export function LanguagePanel({
   initial,
   initialGate = null,
@@ -254,7 +259,14 @@ export function LanguagePanel({
         window.location.assign('/session-ended');
         return;
       }
-      setProblem(errors(languageProblemOf(result.failure)));
+      // Shown on a panel, now or before: a reload would not help, so the general text does not fit.
+      setProblem(
+        errors(
+          result.failure.code === 'languages.state-invalid'
+            ? 'remove-refused'
+            : languageProblemOf(result.failure),
+        ),
+      );
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -322,6 +334,7 @@ export function LanguagePanel({
         )
       }
     >
+      {hasPanels(language) ? <SurfaceTabs code={language.code} active="site" /> : null}
       {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
       {language.isDefault ? (
         <SettingsSection title={t('page.default-title')}>
