@@ -497,7 +497,10 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   per provider, `buyer-sign-in-google` (`off`/`on`; on by default, as before the setting; safe value off).
   No migration (definitions in code, rows in `market_settings`).
 - Email (one-time code or password) has no switch, so no buyer is ever locked out. A buyer who joined with a
-  provider that is off now logs in with a code sent to the account's email, which that provider had verified.
+  provider that is off now logs in with a code sent to the account's email, which that provider had verified. A Market with
+  `socialSignIn` must have `emailCode` (checked at start-up). Codes share the Market's hourly mail cap, so
+  after a provider with many buyers goes off, watch the cap. Open sessions stay open when a provider goes
+  off, and connected accounts work again when it is back on.
 - A provider works when three things hold: its switch is on, the server holds its keys, and the Market names
   its redirect URI. `identity` checks all three when it lists the providers, at the start and at the callback
   (sign-in and connect), so a switch turned off while a person is at the provider ends that flow before the

@@ -445,6 +445,7 @@ export class IdentityFacadeImplementation implements IdentityFacade {
 
   async readySignInProviders(context: CallContext): Promise<readonly string[]> {
     const result = await this.useCases.describeSocialSignIn.execute(context, {});
-    return result.ok ? result.value.ready : [];
+    if (!result.ok) throw new Error('readySignInProviders: refused');
+    return result.value.ready;
   }
 }

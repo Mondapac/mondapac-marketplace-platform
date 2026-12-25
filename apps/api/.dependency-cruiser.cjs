@@ -777,7 +777,8 @@ module.exports = {
       severity: 'error',
       from: {
         pathNot: [
-          '^src/modules/identity/',
+          // Never through a barrel: a re-export would open the token to every module.
+          '^src/modules/identity/(?!(?:contracts/)?index\\.ts$)',
           '^src/modules/settings/sign-in-switches-binding\\.module\\.ts$',
         ],
       },

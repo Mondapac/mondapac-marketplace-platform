@@ -4519,6 +4519,22 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(store.written).toHaveLength(0);
     });
 
+    it('lets a review revert switch a provider off again, never on', async () => {
+      const revert = (before: string, after: string) =>
+        new SettingsReverter(deps).revert(adminCtx(), {
+          requestId: id<'SystemRequest'>(0x5e9),
+          subjectRef: 'buyer-sign-in-google',
+          before: { value: before },
+          after: { value: after },
+        });
+      await save({ changes: [off] });
+      expect(await revert('on', 'off')).toBe('not-permitted');
+      expect(await read()).toMatchObject({ value: { google: false } });
+      await save({ changes: [{ ...off, value: 'on', expectedVersion: 1 }] });
+      expect(await revert('off', 'on')).toBe('reverted');
+      expect(await read()).toMatchObject({ value: { google: false } });
+    });
+
     it('is behind its own protected keys and read by any caller through the facade', () => {
       const needs = (key: string) => ({ kind: 'permissions', allOf: [key] });
       expect(ViewSignInMethods.access.rule).toEqual(needs('settings.sign-in-methods.view'));

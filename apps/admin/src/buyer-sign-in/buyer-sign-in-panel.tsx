@@ -137,11 +137,14 @@ export function BuyerSignInPanel({
   const methodRow = (row: SignInMethodRow) => {
     const on = form.draft[row.method];
     const setup = row.ready === null ? 'unknown' : row.ready ? 'ready' : 'missing';
-    // What buyers see now needs both the switch and the server's setup: say which one is missing.
+    // What buyers see needs both the switch and the server's setup: say when the setup is missing.
+    const about = t(`${P}.${row.method}.help`);
     const help =
       setup === 'missing'
-        ? `${t(`${P}.${row.method}.help`)} ${t(`${P}.${row.method}.missing`)}`
-        : t(`${P}.${row.method}.help`);
+        ? `${about} ${t(`${P}.${row.method}.missing`)}`
+        : setup === 'unknown'
+          ? `${about} ${t(`${P}.setup-unknown`)}`
+          : about;
     return (
       <SettingRow
         key={row.method}

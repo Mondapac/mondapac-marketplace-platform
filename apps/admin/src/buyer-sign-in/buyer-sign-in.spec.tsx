@@ -65,10 +65,16 @@ describe('BuyerSignInPanel', () => {
     expect(screen.getByText('Ready')).toBeTruthy();
   });
 
-  it('says that buyers do not see a method the server is not set up for', () => {
-    mount(answer('on', false));
+  it.each(['on', 'off'])('says why buyers cannot use a method that is not set up (%s)', (value) => {
+    mount(answer(value, false));
     expect(screen.getByText('Not set up')).toBeTruthy();
-    expect(screen.getByText(/Buyers don't see it yet/)).toBeTruthy();
+    expect(screen.getByText(/the Google keys are missing on the server/)).toBeTruthy();
+  });
+
+  it('says when the setup could not be checked', () => {
+    mount(answer('on', null));
+    expect(screen.getByText('Setup not known')).toBeTruthy();
+    expect(screen.getByText(/We couldn't check the setup/)).toBeTruthy();
   });
 
   it('switches Google off and saves it with the version seen', async () => {

@@ -730,6 +730,7 @@ export interface IdentityFacade {
   /**
    * The buyer sign-in providers the server is set up for in the Market (keys, redirect URI and a
    * page to return to), whatever their switches in settings. Names only, for the admin page.
+   * Throws when it cannot be told.
    */
   readySignInProviders(context: CallContext): Promise<readonly string[]>;
 }

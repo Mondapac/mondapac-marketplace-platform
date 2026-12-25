@@ -9826,7 +9826,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
-        "buyer-sign-in": "Which accounts buyers can sign up and log in with",
+        "buyer-sign-in": "Which methods buyers can use to sign up and log in",
         "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, how long they have, and the stores' own opening hours",
         "order-alerts": "The sound of a new order in every shop, and how often it rings",
@@ -30310,10 +30310,11 @@
       },
       "settings-buyer-sign-in": {
         "title": "Buyer sign-in",
-        "about": "Which accounts buyers can sign up and log in with on the store site.",
+        "about": "Which methods buyers can use to sign up and log in on the buyer site.",
         "good": [
-          "Email always works, so switching an account off locks nobody out.",
+          "Email always works, so buyers can still log in when another method is off.",
           "A method shows to buyers only when it is on and its keys are on the server.",
+          "Buyers who are already logged in stay logged in when you switch a method off.",
           "Saving asks for a fresh two-step code."
         ],
         "related": [
@@ -31843,6 +31844,7 @@
       "on": "On",
       "off": "Off"
     },
+    "setup-unknown": "We couldn't check the setup. Reload the page to try again.",
     "setup": {
       "ready": "Ready",
       "missing": "Not set up",
@@ -31850,19 +31852,19 @@
     },
     "section": {
       "email": "Email",
-      "providers": "Other accounts"
+      "providers": "Other sign-in methods"
     },
-    "email-intro": "Email cannot be switched off, so no buyer is ever locked out.",
+    "email-intro": "Always available, so buyers can still log in if another method is off.",
     "email": {
       "label": "Email code or password",
       "help": "Buyers sign up with a code sent to their email. They log in with a new code or with their password.",
       "always": "Always on"
     },
-    "providers-intro": "Buyers can also use an account they already have. If you switch one off, buyers who joined with it log in with a code sent to their email.",
+    "providers-intro": "Let buyers use an account they already have. If you switch a method off, its buyers can log in with an email code.",
     "google": {
       "label": "Google",
       "help": "Shows \"Continue with Google\" on the sign-up and log-in pages.",
-      "missing": "Buyers don't see it yet: the Google keys are not on the server."
+      "missing": "Not set up: the Google keys are missing on the server. Buyers can't use it until they are added."
     },
     "error": {
       "invalid": "This change isn't allowed. Reload the page and try again.",

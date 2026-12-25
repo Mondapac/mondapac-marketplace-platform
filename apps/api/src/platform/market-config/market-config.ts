@@ -745,6 +745,14 @@ const identitySchema = z
         path: ['creditConfirmation'],
       });
     }
+    // A provider can be switched off in the admin panel; its buyers then log in with an email code.
+    if (identity.socialSignIn !== undefined && identity.emailCode === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'socialSignIn needs emailCode (the way in when a provider is switched off)',
+        path: ['socialSignIn'],
+      });
+    }
     // Admin sign-in is configured whole or not at all (slice 7b): an admin session needs the
     // challenge, the second-factor counter, the enrolment link and the admin pages.
     if (identity.sessions.admin !== undefined) {
