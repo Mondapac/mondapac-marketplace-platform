@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-referral-chains-of-accounts",
+  "area": "infra",
+  "title": "Referral check: chains of accounts and one card read",
+  "desc": "The friends of one referrer are compared with each other, but not over several steps: A invites B, B invites C, C invites D, and B and D pay with one card. A friend refused before their order was kept is not compared either. Also, each friend compared reads the order's own payment from Stripe again; one payments call that takes several accounts would read it once.",
+  "src": "Security review of the comparison of referred friends, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "when the first real refer-a-friend program shows chains of new accounts, or Stripe answers slowly during the referral job",
+  "prio": "متوسط",
+  "status": "موکول"
+}
