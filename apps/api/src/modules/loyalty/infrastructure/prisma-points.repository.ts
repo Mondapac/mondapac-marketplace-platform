@@ -65,7 +65,7 @@ export class PrismaPointsRepository implements PointsRepository {
 
   async programAt(market: MarketContext, at: Temporal.Instant) {
     const row = await this.prisma.tx(market).loyaltyProgramVersion.findFirst({
-      where: { marketId: market.marketId, effectiveFrom: { lte: toDate(at) } },
+      where: { marketId: market.marketId, effectiveFrom: { lte: toDate(at) }, cancellation: null },
       orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
     });
     if (row === null) return null;

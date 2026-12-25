@@ -16403,6 +16403,11 @@
           "approve": "approve platform promotion funding"
         }
       },
+      "loyalty": {
+        "program": {
+          "publish": "change the points program"
+        }
+      },
       "marketing": {
         "campaign-budget": {
           "approve": "plan a campaign with this budget"

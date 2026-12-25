@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-second-change-while-one-waits",
+  "area": "users",
+  "title": "A second change of the points program while one waits",
+  "desc": "One change of rates and rewards can wait at a time. An improvement that should start during the 60 days of a waiting loss needs the waiting one cancelled first. Allow it by comparing each version with the one before it in time.",
+  "src": "marketing PR 6.2",
+  "date": "2026-12-25",
+  "trig": "when an admin asks for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -2044,6 +2044,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // two shops, link, terms and joining time.
     // Marketing PR 6.1: versions, decisions and entries are append-only; nothing is ever deleted.
     'loyalty.program_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.program_cancellations': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.program_names': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.order_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.accounts': {
