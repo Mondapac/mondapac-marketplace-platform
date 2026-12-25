@@ -4433,6 +4433,11 @@
         "الان نمی‌توانیم دعوتی را که با آن آمده‌اید نشان دهیم."
       ],
       ["account.invite.retry", "d8b8392e2c54", "تلاش دوباره"],
+      [
+        "account.invite.order-first",
+        "a54d8f061e4e",
+        "برای گرفتن پیوند دعوت خودتان، اولین سفارشتان را ثبت کنید."
+      ],
       ["account.invite.off-title", "e43efdc00065", "دعوت از دوستان فعلاً باز نیست"],
       ["account.invite.off-body", "a03d36acab1a", "فعلاً کاری در این صفحه نیست."],
       ["account.invite.give-get", "7d12a169a701", "{give} هدیه بدهید، {get} بگیرید"],
@@ -8724,6 +8729,11 @@
         "لا يمكننا الآن عرض الدعوة التي انضممت بها."
       ],
       ["account.invite.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      [
+        "account.invite.order-first",
+        "a54d8f061e4e",
+        "قدّم طلبك الأول لتحصل على رابط الدعوة الخاص بك."
+      ],
       ["account.invite.off-title", "e43efdc00065", "الدعوات غير متاحة الآن"],
       ["account.invite.off-body", "a03d36acab1a", "لا يوجد ما تفعله هنا في الوقت الحالي."],
       ["account.invite.give-get", "7d12a169a701", "أهدِ {give} واحصل على {get}"],

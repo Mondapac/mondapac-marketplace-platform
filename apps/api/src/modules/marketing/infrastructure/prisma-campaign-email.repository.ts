@@ -16,7 +16,8 @@ import {
   type CountedMode,
   type EmailCount,
   type EmailSample,
-  type EmailTexts,
+  type MailTerms,
+  type PushTerms,
   type RecipientCounts,
   type RecipientState,
 } from '../domain/campaign-email';
@@ -27,11 +28,17 @@ type Row = Prisma.MarketingCampaignEmailGetPayload<object>;
 const orNull = <A, B>(value: A | null, map: (value: A) => B): B | null =>
   value === null ? null : map(value);
 
+/** The texts were written with their channel, which never changes. */
+const termsOfRow = (row: Row): MailTerms | PushTerms =>
+  row.channel === 'push'
+    ? { channel: 'push', texts: row.texts as unknown as PushTerms['texts'] }
+    : { channel: 'email', texts: row.texts as unknown as MailTerms['texts'] };
+
 const toEmail = (row: Row): CampaignEmailRecord => ({
   id: row.id as Id<'CampaignEmail'>,
   campaignId: row.campaignId as Id<'Campaign'>,
   kind: row.kind as CampaignEmailKind,
-  texts: row.texts as unknown as Readonly<Record<string, EmailTexts>>,
+  ...termsOfRow(row),
   linkId: row.linkId as Id<'CampaignLink'>,
   groupId: row.groupId as Id<'CustomerGroup'> | null,
   status: row.status as CampaignEmailStatus,
@@ -140,6 +147,7 @@ export class PrismaCampaignEmailRepository implements CampaignEmailRepository {
         marketId: market.marketId,
         tenantId: market.tenantId,
         campaignId: email.campaignId,
+        channel: email.channel,
         createdByAccountId: email.createdByAccountId,
         createdAt: toDate(email.createdAt),
       },

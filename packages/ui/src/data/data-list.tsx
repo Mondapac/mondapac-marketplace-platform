@@ -38,12 +38,16 @@ export function DataList({
               className="col-span-2 flex justify-between gap-3 border-t border-line pt-3 font-semibold text-fg"
             >
               <dt>{row.label}</dt>
-              <dd className="text-end tabular-nums">{row.value}</dd>
+              <dd className="text-end tabular-nums rtl:text-start">
+                <bdi>{row.value}</bdi>
+              </dd>
             </div>
           ) : (
             <div key={row.label} className="contents">
               <dt className="text-fg-muted">{row.label}</dt>
-              <dd className="text-end tabular-nums">{row.value}</dd>
+              <dd className="text-end tabular-nums rtl:text-start">
+                <bdi>{row.value}</bdi>
+              </dd>
             </div>
           ),
         )}

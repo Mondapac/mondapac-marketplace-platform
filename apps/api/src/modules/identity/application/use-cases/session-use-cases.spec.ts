@@ -201,6 +201,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         offerReviewAlertRecipients: undefined as never,
         seoIndexingAlertRecipients: undefined as never,
         orderAlertSessions: undefined as never,
+        customerPushSessions: undefined as never,
         ownOwnerEmail: undefined as never,
         ownAdminEmail: undefined as never,
         adminEndCustomerSessions: undefined as never,

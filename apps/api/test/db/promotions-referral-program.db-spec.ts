@@ -247,6 +247,7 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
 
   /** A friend who joined with the code of `referrer`, and the delivery of its first order. */
   const friend = async (referrer = ids.next<'Account'>()) => {
+    facts.orderHistory.lastOrder.set(referrer, clock.now());
     const { code: theirs } = await valueOf(
       make(ViewMyReferral).execute(as('customer', referrer), {}),
     );

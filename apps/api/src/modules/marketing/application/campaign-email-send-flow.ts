@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import type { CampaignMail, CampaignMailOutcome } from '../contracts/campaign-mail';
+import type { CampaignMailOutcome } from '../contracts/campaign-mail';
 import { auditEmailOf, CampaignEmailMoved } from '../domain/audit';
 import {
   changeUnder,
@@ -17,9 +17,14 @@ import {
   type EmailCount,
   type RecipientState,
 } from '../domain/campaign-email';
+import type { CampaignRecord } from '../domain/campaign';
+import type { CampaignLinkRecord } from '../domain/campaign-link';
 import {
   backToDraft,
   campaignMailOf,
+  campaignPushOf,
+  modeOf,
+  readinessOf,
   emailWithSurroundings,
   endedEmail,
   unapprovedAround,
@@ -40,6 +45,7 @@ export interface EmailSendDependencies extends Pick<
   | 'campaigns'
   | 'links'
   | 'mail'
+  | 'push'
   | 'languages'
   | 'policy'
   | 'audit'
@@ -70,8 +76,11 @@ export interface CampaignEmailRun {
   readonly failed: readonly Id<'CampaignEmail'>[];
 }
 
+type Send = (accountId: Id<'Account'>) => Promise<CampaignMailOutcome>;
+
 const OFF: CampaignEmailSettings = {
   mode: 'off',
+  pushMode: 'off',
   testAccountIds: [],
   approvalAbove: 0,
   holdOutBps: 0,
@@ -171,9 +180,15 @@ class CampaignEmailJob {
 
   /** The customers a page holds, less those a test may not reach. */
   async #page(email: CampaignEmailRecord, after: Id<'Account'> | null): Promise<AudiencePage> {
-    const { kind, groupId } = email;
-    const page = await this.deps.audience.page(this.context, { kind, groupId, after, limit: PAGE });
-    if (this.settings.mode !== 'test') return page;
+    const { channel, kind, groupId } = email;
+    const page = await this.deps.audience.page(this.context, {
+      channel,
+      kind,
+      groupId,
+      after,
+      limit: PAGE,
+    });
+    if (modeOf(this.settings, channel) !== 'test') return page;
     const accountIds = page.accountIds.filter((id) => this.settings.testAccountIds.includes(id));
     return { ...page, accountIds };
   }
@@ -200,7 +215,7 @@ class CampaignEmailJob {
       after = page.nextAfter;
     } while (after !== null);
     return {
-      mode: countedModeOf(this.settings.mode),
+      mode: countedModeOf(modeOf(this.settings, email.channel)),
       contentVersion: email.contentVersion,
       audience,
       groupVersion,
@@ -256,14 +271,16 @@ class CampaignEmailJob {
     if (over(email.sendBy) || over(campaign.endsAt)) {
       return this.#end(email, { status: 'STOPPED', halt: 'time-over' });
     }
-    const readiness = settings.mode === 'off' ? null : await deps.mail.readiness(context, now);
+    const setMode = modeOf(settings, email.channel);
+    const readiness =
+      setMode === 'off' ? null : await readinessOf(deps, context, email.channel, now);
     if (readiness === null || !readiness.senderReady || readiness.quiet) {
       // Nothing may go now. It stays due, and the wait does not count as a stall.
       await this.#progress(email, email.cursor);
       return;
     }
     let page = await this.#page(email, email.cursor);
-    const mode = countedModeOf(settings.mode);
+    const mode = countedModeOf(setMode);
     const { groupVersion } = page;
     const change = changeUnder(email, { campaign, link, groupVersion, mode });
     if (change !== null) return this.#changed(email, change);
@@ -276,7 +293,7 @@ class CampaignEmailJob {
     }
 
     const [language] = await deps.languages.writable(context);
-    const mail = campaignMailOf(email, link!, settings.linkOrigin, language ?? '');
+    const send = this.#sender(email, link!, campaign, language ?? '');
     const counts = await this.#read(() => deps.emails.countRecipients(context.market, [id]));
     let reachedSoFar = totalOf(counts.get(id) ?? noRecipients());
     let refusals = 0;
@@ -290,13 +307,13 @@ class CampaignEmailJob {
         // The cursor stays, so the next run finds the rest of this page.
         if (this.#outOfTime()) return;
         if (reachedSoFar >= (email.audienceLimit ?? 0)) return this.#outgrown(id, reachedSoFar);
-        const heldOut = settings.mode === 'live' && isHeldOut(id, accountId, settings.holdOutBps);
+        const heldOut = setMode === 'live' && isHeldOut(id, accountId, settings.holdOutBps);
         const taken = await this.#take(id, accountId, heldOut ? 'HELD_OUT' : 'TAKEN');
         // `there-already`: another run is at work on this page, and may give the customer back.
         if (taken !== 'taken') return;
         reachedSoFar += 1;
         if (heldOut) continue;
-        const outcome = await this.#mailTo(mail, id, accountId);
+        const outcome = await this.#sendTo(send, id, accountId);
         if (outcome === 'held' || outcome === 'not-sent') return;
         // It may have left; the row stays TAKEN.
         if (outcome === 'unknown') return this.#later(email, UNKNOWN_PAUSE_MINUTES);
@@ -417,8 +434,24 @@ class CampaignEmailJob {
     });
   }
 
-  async #mailTo(
-    mail: CampaignMail,
+  /** How one customer gets it, by its channel. */
+  #sender(
+    email: CampaignEmailRecord,
+    link: CampaignLinkRecord,
+    campaign: CampaignRecord,
+    language: string,
+  ): Send {
+    const { deps, context, settings } = this;
+    if (email.channel === 'push') {
+      const push = campaignPushOf(email, link, campaign, language);
+      return (accountId) => deps.push.send(context, push, accountId);
+    }
+    const mail = campaignMailOf(email, link, settings.linkOrigin, language);
+    return (accountId) => deps.mail.send(context, mail, accountId);
+  }
+
+  async #sendTo(
+    send: Send,
     id: Id<'CampaignEmail'>,
     accountId: Id<'Account'>,
   ): Promise<CampaignMailOutcome> {
@@ -427,7 +460,7 @@ class CampaignEmailJob {
     let outcome: CampaignMailOutcome;
     let cause = 'timeout';
     try {
-      outcome = await this.deps.mail.send(this.context, mail, accountId);
+      outcome = await send(accountId);
     } catch (error) {
       outcome = 'unknown';
       cause = error instanceof Error ? error.name : 'unknown';

@@ -35,7 +35,8 @@ export type TemplateId =
   | 'coupons-ending'
   | 'win-back'
   | 'offer-queue-backlog-alert'
-  | 'seo-indexing-changed';
+  | 'seo-indexing-changed'
+  | 'campaign-push-sample';
 
 /**
  * The family of the Mondapac email standard v1.0 (section 3) each mail belongs to: the pill of its
@@ -73,6 +74,7 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'win-back': 'marketing',
   'offer-queue-backlog-alert': 'account',
   'seo-indexing-changed': 'account',
+  'campaign-push-sample': 'account',
 };
 
 export interface TemplateText {
@@ -629,6 +631,27 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         '',
         'You get this email because you can change the search engine settings in this Market.',
         'If you did not expect this change, check it with your team now.',
+        '',
+      ),
+    },
+  },
+  // Marketing plan PR 5.5: an admin looks at the texts of a phone notification before customers get
+  // it. A mail, because an admin has no device of the buyer site.
+  'campaign-push-sample': {
+    en: {
+      subject: '[Test] Phone notification: {title}',
+      body: lines(
+        'Your phone notification',
+        '',
+        'Customers will see this text on their phone or computer.',
+        '',
+        'Language: {language}',
+        'Title: {title}',
+        'Text: {body}',
+        '',
+        'Open the page: {pageUrl}',
+        '',
+        'You get this email because you asked for a test of a campaign notification. No customer got it.',
         '',
       ),
     },

@@ -1,13 +1,33 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { KeySyncPlan, KeyState, TranslationStatus } from '../../domain/translation';
+import type {
+  KeyFacts,
+  KeyKind,
+  KeySyncPlan,
+  KeyState,
+  TranslationListStatus,
+  TranslationStatus,
+} from '../../domain/translation';
+import type {
+  TranslationGroup,
+  TranslationKeyRow,
+  TranslationSelector,
+  TranslationSort,
+  TranslationViewCounts,
+} from '../../domain/translation-list';
 
 /** One translatable key of the Market's catalogue, with the English of the release that synced it. */
 export interface TranslationKeyRecord {
   readonly key: string;
-  readonly kind: 'site' | 'email' | 'page';
+  readonly kind: KeyKind;
   readonly english: string;
   readonly fingerprint: string;
   readonly state: KeyState;
+}
+
+/** A key as a sync reads it: with the stored facts, null where none is stored yet. */
+export interface CatalogueKey extends TranslationKeyRecord {
+  readonly area: string | null;
+  readonly claimWord: boolean | null;
 }
 
 /** One translation of one key into one language. No record means Missing. */
@@ -59,6 +79,43 @@ export interface RecordedRelease {
   readonly hash: string;
 }
 
+/** Where the Market's key catalogue stands. */
+export interface KeySyncState {
+  /** The release last synced to the end; null when there is none. */
+  readonly recorded: RecordedRelease | null;
+  /** The newest release whose sync has started and not ended; null when none is under way. */
+  readonly syncing: number | null;
+}
+
+export type StatusCounts = Readonly<Record<TranslationListStatus, number>>;
+
+/** One page of the Translations list. `viewer` decides `mine` and `approvableByYou`. */
+export interface TranslationGroupQuery {
+  readonly language: string;
+  readonly viewer: Id<'Account'>;
+  readonly selector: TranslationSelector;
+  readonly sort: TranslationSort;
+  readonly direction: 'asc' | 'desc';
+  readonly offset: number;
+  /** 0 reads the counts alone. */
+  readonly limit: number;
+}
+
+/** One page of the keys of a language, one row per key. */
+export interface TranslationRowQuery {
+  readonly language: string;
+  readonly viewer: Id<'Account'>;
+  /** Null: every status. */
+  readonly statuses: readonly TranslationListStatus[] | null;
+  readonly area: string | null;
+  readonly mine: boolean;
+  readonly search: string | null;
+  /** By key, or the last saved first. */
+  readonly sort: 'key' | 'updated';
+  readonly offset: number;
+  readonly limit: number;
+}
+
 /**
  * The translation store of one Market (`languages.translation_keys`, `translation_release`,
  * `translations`, `translation_revisions`, `catalogue_versions`), always scoped by the Market.
@@ -70,16 +127,43 @@ export interface TranslationRepository {
   recordedRelease(market: MarketContext): Promise<RecordedRelease | null>;
   keys(market: MarketContext): Promise<readonly TranslationKeyRecord[]>;
   /**
-   * Applies a sync plan and records the release: new keys inserted; a key with changed English
-   * updated and its Draft, Reviewed and Needs-approval translations set to Changed; a revived key
-   * active again with its Obsolete translations set to Changed; a removed key Obsolete with its
-   * live translations set to Obsolete. Nothing is deleted. Answers the languages whose Reviewed
+   * The keys after `after` (null: from the first) in key order, at most `limit`: a sync reads the
+   * whole catalogue in such pages.
+   */
+  cataloguePage(
+    market: MarketContext,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly CatalogueKey[]>;
+  /** The keys of these names. */
+  catalogueKeys(market: MarketContext, keys: readonly string[]): Promise<readonly CatalogueKey[]>;
+  /** Where the catalogue stands (read it under the lock). */
+  syncState(market: MarketContext): Promise<KeySyncState>;
+  /** Notes that a sync of `release` is under way. */
+  startSync(market: MarketContext, release: number, at: Temporal.Instant): Promise<void>;
+  /** Records the release and ends the sync under way. */
+  recordRelease(
+    market: MarketContext,
+    release: RecordedRelease,
+    at: Temporal.Instant,
+  ): Promise<void>;
+  /** Stores the facts of existing keys; nothing else of a key moves. */
+  storeFacts(
+    market: MarketContext,
+    facts: readonly (KeyFacts & { readonly key: string })[],
+  ): Promise<void>;
+  /**
+   * Applies a sync plan, whole or for one batch of keys: new keys inserted; a key with changed
+   * English updated and its Draft, Reviewed and Needs-approval translations set to Changed; a
+   * revived key active again with its Obsolete translations set to Changed; a removed key Obsolete
+   * with its live translations set to Obsolete. New, changed and revived keys get their facts.
+   * Nothing is deleted, and the recorded release stays. Answers the languages whose Reviewed
    * (buyer-visible) texts were taken away.
    */
   applySync(
     market: MarketContext,
     plan: KeySyncPlan,
-    release: RecordedRelease,
+    release: number,
     at: Temporal.Instant,
   ): Promise<readonly string[]>;
   /** The keys whose name starts with `prefix`, of every kind and state (a page sync's view). */
@@ -95,8 +179,49 @@ export interface TranslationRepository {
   ): Promise<readonly string[]>;
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null>;
   find(market: MarketContext, language: string, key: string): Promise<TranslationRecord | null>;
+  /**
+   * One page of the Translations list with the count of every view over the rows the filters keep,
+   * in one statement. Needs a read-only unit, like the four reads below.
+   */
+  listGroups(
+    market: MarketContext,
+    query: TranslationGroupQuery,
+  ): Promise<{
+    readonly counts: TranslationViewCounts;
+    readonly groups: readonly TranslationGroup[];
+  }>;
+  /** The rows of the list with these ids (their first keys), in id order. */
+  groupsByIds(
+    market: MarketContext,
+    query: {
+      readonly language: string;
+      readonly viewer: Id<'Account'>;
+      readonly ids: readonly string[];
+    },
+  ): Promise<readonly TranslationGroup[]>;
+  /** One page of keys, the rows the filters keep, and the counts per status without them. */
+  listRows(
+    market: MarketContext,
+    query: TranslationRowQuery,
+  ): Promise<{
+    readonly rows: readonly TranslationKeyRow[];
+    readonly total: number;
+    readonly counts: StatusCounts;
+  }>;
+  /** The areas of the active keys and of the keys the language has a translation of, in order. */
+  areas(market: MarketContext, language: string): Promise<readonly string[]>;
+  /** The active keys, and per language the translations of them that are not Obsolete, by status. */
+  coverage(market: MarketContext): Promise<{
+    readonly activeKeys: number;
+    readonly byLanguage: ReadonlyMap<string, ReadonlyMap<TranslationStatus, number>>;
+  }>;
   /** Every translation of a language, whatever its status. */
   ofLanguage(market: MarketContext, language: string): Promise<readonly TranslationRecord[]>;
+  /**
+   * Holds an active key whose English is still `fingerprint` until the unit ends, so that no sync
+   * moves its English between this check and the save; false when it moved already.
+   */
+  holdKey(market: MarketContext, key: string, fingerprint: string): Promise<boolean>;
   /** Inserts a first translation; false when one exists already (nothing written). */
   insert(
     market: MarketContext,

@@ -42,7 +42,7 @@ export interface SupportedLanguage {
   /** Whether Stripe's card field (Payment Element) has this locale; else it shows in English. */
   readonly stripeCardSupported: boolean;
   /**
-   * Whether the shared claim-word check (`hasClaimWord`, shared kernel) reads this language's script
+   * Whether the shared claim-word check (`hasClaimWordIn`, shared kernel) surely reads this language's script
    * and spellings of the claim words (halal, gluten free, organic…), so a translation that adds a
    * claim is refused and one that carries a claim waits for a second person. A language whose
    * words the check does not cover cannot pass the publish gate (design 5.2, "Claim words").
@@ -61,8 +61,8 @@ const language = (entry: SupportedLanguage): SupportedLanguage =>
 // Stripe: the locales of Stripe.js Elements (docs.stripe.com/js/appendix/supported_locales, read
 // 25 Dec 2026: Persian and Hindi are not listed). Filipino is `fil`, never a second entry for Tagalog
 // (`tl`). Chinese is the Simplified script and Malay the Latin script of Malaysia (ADR-0068). A
-// language stays `claimWordsCovered: false` until its claim words are in the shared check, and so
-// cannot be published.
+// language stays `claimWordsCovered: false`, and so cannot be published, until a native reader has
+// checked its claim words (docs/modules/languages/claim-words.md) and its stored rows are judged again.
 export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = Object.freeze([
   language({
     code: 'en',
