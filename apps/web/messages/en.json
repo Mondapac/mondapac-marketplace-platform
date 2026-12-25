@@ -249,7 +249,8 @@
       "show-password": "Show password",
       "hide-password": "Hide password",
       "providers": {
-        "google": "Google"
+        "google": "Google",
+        "facebook": "Facebook"
       },
       "continue-with": "Continue with {provider}",
       "connecting": "Connecting to {provider}…",
@@ -378,9 +379,11 @@
         "signed-up": "Welcome to Mondapac. Your account is ready. Next time, log in with Google.",
         "linked": "Google is now connected. Next time, you can log in with Google.",
         "link-required": "You already have an account with this email. Log in once with an emailed code or your password, then connect Google.",
+        "email-needed": "Google does not give us your email. Log in or sign up with your email below, then press Connect Google. You only do this once.",
         "sign-in-required": "You were logged out before Google finished. Log in again, then connect Google.",
         "email-unverified": "Google has not confirmed the email of that account, so we cannot use it. Log in with your email instead.",
         "email-mismatch": "That Google account uses a different email from your Mondapac account. Choose the Google account with the same email.",
+        "session-old": "To connect Google, we need a recent log-in. Log out, press Continue with Google, then follow the steps.",
         "already-linked": "That Google account is already connected to an account, or this account already has a Google account. Nothing was changed.",
         "account-disabled": "This account is not available. Contact support if you think this is a mistake.",
         "cancelled": "Google sign-in was cancelled. Try again, or log in with your email.",
@@ -391,7 +394,36 @@
         "connect-body": "Connect your Google account? Then you can log in with Google next time.",
         "connect": "Connect Google",
         "connecting": "Connecting to Google…",
-        "not-now": "Not now"
+        "not-now": "Not now",
+        "connect-cancelled": "Google was not connected. Press Connect Google to try again.",
+        "connect-expired": "That took too long. Press Connect Google to try again.",
+        "connect-failed": "We could not connect Google. Press Connect Google to try again.",
+        "connect-not-configured": "Google cannot be connected right now. You can still log in with your email."
+      },
+      "facebook": {
+        "signed-up": "Welcome to Mondapac. Your account is ready. Next time, log in with Facebook.",
+        "linked": "Facebook is now connected. Next time, you can log in with Facebook.",
+        "link-required": "You already have an account with this email. Log in once with an emailed code or your password, then connect Facebook.",
+        "email-needed": "Facebook does not give us your email. Log in or sign up with your email below, then press Connect Facebook. You only do this once.",
+        "sign-in-required": "You were logged out before Facebook finished. Log in again, then connect Facebook.",
+        "email-unverified": "Facebook has not confirmed the email of that account, so we cannot use it. Log in with your email instead.",
+        "email-mismatch": "That Facebook account uses a different email from your Mondapac account. Choose the Facebook account with the same email.",
+        "session-old": "To connect Facebook, we need a recent log-in. Log out, press Continue with Facebook, then follow the steps.",
+        "already-linked": "That Facebook account is connected to another Mondapac account, or yours already has a different Facebook account. Nothing was changed. You can still log in with your email.",
+        "account-disabled": "This account is not available. Contact support if you think this is a mistake.",
+        "cancelled": "Facebook sign-in was cancelled. Try again, or log in with your email.",
+        "expired": "That took too long. Press Continue with Facebook again.",
+        "not-configured": "Facebook sign-in is not available right now. Log in with your email instead.",
+        "failed": "We could not log you in with Facebook. Try again, or log in with your email.",
+        "connect-title": "Connect Facebook",
+        "connect-body": "Connect your Facebook account? Then you can log in with Facebook next time.",
+        "connect": "Connect Facebook",
+        "connecting": "Connecting to Facebook…",
+        "not-now": "Not now",
+        "connect-cancelled": "Facebook was not connected. Press Connect Facebook to try again.",
+        "connect-expired": "That took too long. Press Connect Facebook to try again.",
+        "connect-failed": "We could not connect Facebook. Press Connect Facebook to try again.",
+        "connect-not-configured": "Facebook cannot be connected right now. You can still log in with your email."
       }
     },
     "overview": {
@@ -2488,6 +2520,18 @@
     "heading": "Sell your products to local shoppers",
     "lead": "Open a seller account, add your products and reach shoppers in {area} who look for local food they can trust.",
     "lead-unnamed": "Open a seller account, add your products and reach shoppers near you who look for local food they can trust.",
+    "identifier": {
+      "abn": "ABN",
+      "other": "business number"
+    },
+    "closed": {
+      "lead": "Local sellers use Mondapac to reach shoppers who look for local food they can trust.",
+      "title": "We're not taking new sellers right now",
+      "body": "Please check this page again later.",
+      "existing": "Already have a seller account?",
+      "sign-in": "Sign in",
+      "contact": "Have a question? <link>Contact us</link>"
+    },
     "benefits": {
       "certificate-title": "Certificate labels, checked by us",
       "certificate-body": "Upload your certificates. Once our team reviews them, shoppers see the certificate label on your products.",

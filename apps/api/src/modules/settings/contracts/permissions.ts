@@ -242,6 +242,24 @@ export const SETTINGS_STOREFRONT_LISTING_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/** See the Seller sign-up page (Settings › Sellers): whether the Market takes new sellers. */
+export const SETTINGS_SELLER_SIGN_UP_VIEW = definePermission('settings', {
+  key: 'settings.seller-sign-up.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Open or close seller sign-up. Protected: opening it lets anyone create a seller account, closing
+ * it stops every new seller. Every change needs a fresh two-step code
+ * (`settings.seller-sign-up.change`), is audited and reviewed where the Market reviews the area.
+ */
+export const SETTINGS_SELLER_SIGN_UP_MANAGE = definePermission('settings', {
+  key: 'settings.seller-sign-up.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 /**
  * See and change the Orders › Order alerts page (panel sound phase 1): how the seller panel rings
  * for a waiting order. Protected like the other settings keys given through a role.
@@ -340,6 +358,27 @@ export const SETTINGS_CONTENT_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/**
+ * See the Storefront › Buyer sign-in page: which sign-in providers the buyer site offers and
+ * whether the server is set up for each. Protected, like the other settings keys given through a
+ * role.
+ */
+export const SETTINGS_SIGN_IN_METHODS_VIEW = definePermission('settings', {
+  key: 'settings.sign-in-methods.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Switch a buyer sign-in provider on or off. Protected: it opens or closes a way into every
+ * buyer's account. Every change spends a fresh two-step code and is audited per setting.
+ */
+export const SETTINGS_SIGN_IN_METHODS_MANAGE = definePermission('settings', {
+  key: 'settings.sign-in-methods.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_AGENTS_MANAGE,
   SETTINGS_AGENTS_VIEW,
@@ -367,6 +406,8 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_SOCIAL_MEDIA_VIEW,
   SETTINGS_BUSINESS_DETAILS_MANAGE,
   SETTINGS_BUSINESS_DETAILS_VIEW,
+  SETTINGS_SELLER_SIGN_UP_MANAGE,
+  SETTINGS_SELLER_SIGN_UP_VIEW,
   SETTINGS_STOREFRONT_LISTING_MANAGE,
   SETTINGS_STOREFRONT_LISTING_VIEW,
   SETTINGS_ORDER_ALERTS_MANAGE,
@@ -375,4 +416,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_ADMIN_ALERTS_VIEW,
   SETTINGS_FOOD_DATA_MANAGE,
   SETTINGS_FOOD_DATA_VIEW,
+  SETTINGS_SIGN_IN_METHODS_MANAGE,
+  SETTINGS_SIGN_IN_METHODS_VIEW,
 ]);

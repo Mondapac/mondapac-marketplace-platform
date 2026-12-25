@@ -22,6 +22,9 @@ const SELLER_ACCESS_CONTRACT_FILE =
 // application layer does (sellers design 7.1a; Hassan L4). It is not exported by sellers' index.ts.
 // identity's agent join facade: a restricted contract, only for agents' join adapter (part 3b).
 const AGENT_JOIN_CONTRACT_FILE = '^src/modules/identity/contracts/agent-join\\.facade\\.ts$';
+// identity's binding of the buyer sign-in switches: only settings' binding module sets them.
+const SIGN_IN_SWITCHES_BINDING_FILE =
+  '^src/modules/identity/contracts/sign-in-switches\\.binding\\.ts$';
 const APPROVED_SELLER_ZONES_CONTRACT_FILE =
   '^src/modules/sellers/contracts/approved-seller-zones\\.contract\\.ts$';
 
@@ -658,6 +661,7 @@ module.exports = {
           SELLER_ACCESS_CONTRACT_FILE,
           APPROVED_SELLER_ZONES_CONTRACT_FILE,
           AGENT_JOIN_CONTRACT_FILE,
+          SIGN_IN_SWITCHES_BINDING_FILE,
           INVENTORY_ORDERING_PORT_FILE,
           CULTURE_DEMOTE_PORT_FILE,
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
@@ -763,6 +767,22 @@ module.exports = {
         ],
       },
       to: { path: AGENT_JOIN_CONTRACT_FILE },
+    },
+    {
+      name: 'sign-in-switches-binding-is-for-settings',
+      comment:
+        "Only identity itself and settings' binding module import identity's binding of the buyer " +
+        'sign-in switches (IDENTITY_SIGN_IN_SWITCHES): whoever binds it decides which sign-in ' +
+        "providers are open. identity's contracts index does not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          // Never through a barrel: a re-export would open the token to every module.
+          '^src/modules/identity/(?!(?:contracts/)?index\\.ts$)',
+          '^src/modules/settings/sign-in-switches-binding\\.module\\.ts$',
+        ],
+      },
+      to: { path: SIGN_IN_SWITCHES_BINDING_FILE },
     },
     {
       name: 'approved-seller-zones-use-cases-stay-in-sellers-reader',

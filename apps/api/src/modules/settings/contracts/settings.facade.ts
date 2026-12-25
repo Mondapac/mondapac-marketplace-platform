@@ -7,6 +7,7 @@ import type { OfferReviewPolicySettings } from '../application/use-cases/read-of
 import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
 import type { OrderAlertsSettings } from '../application/use-cases/read-order-alerts.use-case';
 import type { StoreHoursLimitsSettings } from '../application/use-cases/read-store-hours-limits.use-case';
+import type { SignInMethodsSettings } from '../application/use-cases/read-sign-in-methods.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
 export type {
@@ -16,6 +17,7 @@ export type {
   OrderAcceptanceSettings,
   OrderAlertsSettings,
   ReviewsStoredSettings,
+  SignInMethodsSettings,
   StoreHoursLimitsSettings,
 };
 
@@ -47,6 +49,13 @@ export interface SettingsFacade {
    * value (both methods off, no "low" label on a guess, "free from" only at 100 %).
    */
   foodDataSettings(context: CallContext): Promise<FoodDataSettings>;
+
+  /**
+   * Whether each buyer sign-in provider is switched on in the Market, for any caller. Never an
+   * error: an unreadable store, a refusal or a throw answers every provider off (the email ways
+   * have no switch and always work).
+   */
+  signInMethods(context: CallContext): Promise<SignInMethodsSettings>;
 
   /**
    * Whether the AI description writer is on in the Market (AIS-03). Never an error: a store that

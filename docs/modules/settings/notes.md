@@ -443,6 +443,26 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   numbered pages of 24. The first batch and the numbered pager are always in the HTML; `through` is capped
   at `maxProducts / pageSize`, and a `?through=` address is `noindex`. Brand, store and offers pages follow in phase 4.
 
+## Seller sign-up (seller sign-up journey PR 0.4)
+
+- One setting, `seller-sign-up` (`on` or `off`; default and safe value `off`): whether people can create a
+  seller account themselves. A Market with no row uses its config (`identity.sellerSignUp.open`; AU closed,
+  the local copy of `scripts/dev-panels-market.mjs` open). No migration.
+- Page Settings, Sellers, Seller sign-up. `GET` and `PUT settings/admin/seller-sign-up`; keys
+  `settings.seller-sign-up.view` and `.manage` (both protected, so given through a role), and every change
+  needs a fresh two-step code (`settings.seller-sign-up.change`). Audited; reviewed at high risk.
+- `identity` reads it through the platform port `SELLER_SIGN_UP_SWITCH`, provided here and made global by
+  `SellerSignUpSwitchModule.register(SettingsModule)` (as the mail company line is). No cache: a change holds
+  from the next sign-up. A store that cannot be read, or an unknown stored value, is closed and logged as
+  `settings.seller-sign-up-closed-on-failure`: alert on it, because nobody can sign up while it lasts.
+- Starting from config departs from ADR-0026 decision 5 (safe values not in config), as Reviews and store
+  hours do: a Market file with `open: true` opens sign-up without an audit row or a two-step code, so such a
+  file needs a security review. A test pins AU to closed.
+- A rejected or withdrawn change never opens sign-up; it may close it.
+- **Deploy:** the API before the site and the seller panel. AU is closed afterwards until an admin opens it.
+  No default role lists the two keys: check before the deploy who holds `.manage`. Rolling the API back
+  removes the check, so sign-up is open again.
+
 ## Allergen data entry (diet and allergen plan, DA1 part 2)
 
 - Brief: project file `handoffs/diet-allergens/build-brief.md` (owner said build 18 Dec 2026). The admin page
@@ -490,3 +510,27 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Only the text's form is checked, not its meaning (Hassan, PR 2005): a second admin's review or a preview
   before the switch goes on in production is register item FE-20261220-food-texts-second-review. "English"
   means the site's default language (`DEFAULT_LOCALE`), the same for every Market today.
+
+### Buyer sign-in providers (owner request of 25 Dec 2026)
+
+- Settings › Buyer accounts › Buyer sign-in decides which sign-in providers the buyer site offers: one switch
+  per provider, `buyer-sign-in-google` (`off`/`on`; on by default, as before the setting; safe value off)
+  and `buyer-sign-in-facebook` (off by default, owner decision; safe value off).
+  No migration (definitions in code, rows in `market_settings`).
+- Email (one-time code or password) has no switch, so no buyer is ever locked out. A buyer who joined with a
+  provider that is off now logs in with a code sent to the account's email, which that provider or an emailed code had verified. A Market with
+  `socialSignIn` must have `emailCode` (checked at start-up). Codes share the Market's hourly mail cap, so
+  after a provider with many buyers goes off, watch the cap. Open sessions stay open when a provider goes
+  off, and connected accounts work again when it is back on.
+- A provider works when three things hold: its switch is on, the server holds its keys, and the Market names
+  its redirect URI. `identity` checks all three when it lists the providers, at the start and at the callback
+  (sign-in and connect), so a switch turned off while a person is at the provider ends that flow before the
+  code is spent. Hiding the button is never the control.
+- Keys `settings.sign-in-methods.view` and `.manage`, both protected. `GET settings/admin/sign-in-methods`
+  answers the switches and, per provider, `ready` (keys and redirect URI are there; null when it cannot be
+  told). `PUT` (`changes` + `note`) spends a fresh two-step code on every change
+  (`settings.sign-in-methods.change`) and audits `market-setting.changed`. Reverting a change on the review
+  page never switches a provider on again.
+- Facade: `SettingsFacade.signInMethods(context)`, never an error; every provider off on an unreadable store.
+  `settings` imports `identity`, so `SignInSwitchesBindingModule` hands the switches to identity at start
+  through a restricted contract (`IDENTITY_SIGN_IN_SWITCHES`); unbound, every provider is off.

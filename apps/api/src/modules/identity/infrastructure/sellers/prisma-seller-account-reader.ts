@@ -105,6 +105,7 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       where: {
         marketId: market.marketId,
         registeredAt: { not: null },
+        erasedAt: null,
         ...(query.state === null ? {} : { state: query.state }),
         sellerId: {
           ...(query.after === null ? {} : { gt: query.after }),
@@ -133,6 +134,7 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       where: {
         marketId: market.marketId,
         registeredAt: { not: null },
+        erasedAt: null,
         sellerId: { in: [...sellerIds] },
       },
       select: SELLER_COLUMNS,
@@ -194,6 +196,7 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       where: {
         marketId: market.marketId,
         registeredAt: { not: null },
+        erasedAt: null,
         state: query.state,
         ...(query.reapply === null
           ? {}
@@ -214,7 +217,7 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
   async stateCounts(market: MarketContext): Promise<SellerStateCounts> {
     const groups = await this.prisma.tx(market).identitySellerAccess.groupBy({
       by: ['state'],
-      where: { marketId: market.marketId, registeredAt: { not: null } },
+      where: { marketId: market.marketId, registeredAt: { not: null }, erasedAt: null },
       _count: { _all: true },
     });
     const counts = { pending: 0, approved: 0, rejected: 0, suspended: 0 };
@@ -230,6 +233,7 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       where: {
         marketId: market.marketId,
         registeredAt: { not: null },
+        erasedAt: null,
         state: 'rejected',
         reapplyCount: { gte: limit },
       },
@@ -267,6 +271,7 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       where: {
         marketId,
         registeredAt: { not: null },
+        erasedAt: null,
         origin: 'invitation',
         ...(query.after === null ? {} : { sellerId: { gt: query.after } }),
         memberships: { none: { marketId } },

@@ -2,6 +2,7 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { ApproveSellerAccess } from '../application/use-cases/approve-seller-access.use-case';
+import type { EraseSellerAccess } from '../application/use-cases/erase-seller-access.use-case';
 import type { FindAccessDecisionsByBasis } from '../application/use-cases/find-access-decisions-by-basis.use-case';
 import type { ListSellerAccessDecisions } from '../application/use-cases/list-seller-access-decisions.use-case';
 import type { DescribeSellerStatus } from '../application/use-cases/describe-seller-status.use-case';
@@ -22,6 +23,8 @@ import type {
   ReviewerNoticeUnavailable,
   SellerAccessContract,
   SellerAccessDecisionHistory,
+  SellerAccessErasure,
+  SellerAccessErasureRefusal,
   SellerAccessDecisionOutcome,
   SellerAccessDecisionRefusal,
   SellerAccessState,
@@ -47,6 +50,7 @@ export interface SellerAccessContractUseCases {
   readonly describeSellerStatus: DescribeSellerStatus;
   readonly listSellerAccessDecisions: ListSellerAccessDecisions;
   readonly findAccessDecisionsByBasis: FindAccessDecisionsByBasis;
+  readonly eraseSellerAccess: EraseSellerAccess;
 }
 
 /**
@@ -167,6 +171,13 @@ export class SellerAccessContractImplementation implements SellerAccessContract 
     >
   > {
     return this.useCases.findAccessDecisionsByBasis.execute(context, { items });
+  }
+
+  eraseSellerAccess(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Result<SellerAccessErasure, AccessDenied | SellerAccessErasureRefusal>> {
+    return this.useCases.eraseSellerAccess.execute(context, { sellerId });
   }
 }
 

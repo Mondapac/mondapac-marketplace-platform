@@ -13,12 +13,12 @@ export interface RegisteredSeller {
  * `MarketContext` only; the Market and tenant of every row come from it.
  */
 export interface SellerAccessRepository {
-  /** The seller access with this id in this Market, registered or not, or null. */
+  /** The seller access with this id in this Market, registered, erased or neither, or null. */
   findById(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerAccess | null>;
 
   /**
-   * The registered sellers (`registered_at` set) among these ids, in no particular order: an
-   * unknown id, an id of another Market and a seller the purge may still delete are absent (8.1
+   * The registered sellers (`registered_at` set, not erased) among these ids, in no particular
+   * order: an unknown id, an id of another Market, an erased seller and one the purge may still delete are absent (8.1
    * `sellerAccessOf`). The caller bounds the list.
    */
   findRegistered(
@@ -45,6 +45,8 @@ export interface SellerAccessRepository {
    * suspends or rejects a seller updates the same row before it revokes the seller's sessions.
    * At READ COMMITTED the two serialise: either the session commits first and the revocation
    * ends it, or the sign-in reads the new state and refuses.
+   * The erasure of a never-approved seller takes it too, against a decision, a re-application, an
+   * invitation, an acceptance and a sign-in.
    */
   lockForSession(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
 
@@ -66,6 +68,13 @@ export interface SellerAccessRepository {
    * Otherwise `StaleAggregateError`.
    */
   removeUnregistered(market: MarketContext, access: SellerAccess): Promise<void>;
+
+  /**
+   * Stores a seller that `SellerAccess.erase` just erased, at the version read (else
+   * `StaleAggregateError`), and destroys its data key, so everything sealed under it, in
+   * `identity` and in `sellers`, never opens again (sellers design R-9). The row stays.
+   */
+  saveErased(market: MarketContext, access: SellerAccess): Promise<void>;
 }
 
 /** Nest token of the {@link SellerAccessRepository}. */

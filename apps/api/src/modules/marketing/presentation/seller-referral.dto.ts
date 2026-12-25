@@ -9,6 +9,7 @@ import {
   REFERRAL_HOLD_REASONS,
   REFERRAL_PROGRESS,
   REFERRAL_REJECT_REASONS,
+  REFERRAL_REWARD_STATES,
   REFERRAL_STATUSES,
   type PublishedReferralTerms,
   type ReferralReward,
@@ -93,6 +94,12 @@ export class SellerReferralBody {
   rejectReason!: string | null;
   @ApiProperty({ description: 'False also when the inviting shop had used its yearly limit.' })
   referrerRewarded!: boolean;
+  @ApiProperty({
+    enum: [...REFERRAL_REWARD_STATES],
+    description: 'With GIVEN, or an early rate, closing it needs a fresh two-step code.',
+  })
+  rewardState!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) earlyRateAt!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) decidedAt!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'uuid' })
   decidedByAccountId!: string | null;
@@ -205,6 +212,8 @@ export const sellerReferralBody = ({ referral, terms }: ReferralDetails): Seller
   holdReasons: referral.holdReasons,
   rejectReason: referral.rejectReason,
   referrerRewarded: referral.referrerReward !== null,
+  rewardState: referral.rewardState,
+  earlyRateAt: referral.earlyRateAt?.toString() ?? null,
   decidedAt: referral.decidedAt?.toString() ?? null,
   decidedByAccountId: referral.decidedByAccountId,
   version: referral.version,

@@ -10,6 +10,13 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
+vi.mock('./register-relookup.tsx', () => ({
+  RegisterRelookup: ({ disabled }: { disabled: boolean }) => (
+    <button disabled={disabled}>Ask the register again</button>
+  ),
+}));
+vi.mock('./decision-panel.tsx', () => ({ DecisionPanel: () => null }));
+
 import { ReviewView } from './review-view.tsx';
 import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.ts';
 
@@ -170,7 +177,9 @@ describe('admin seller review page', () => {
     );
     expect(screen.getByText('Not found or cancelled')).toBeTruthy();
     expect(screen.getByText('Postcode, Other')).toBeTruthy();
-    expect(screen.getByText(/Blocked until the register check passes/)).toBeTruthy();
+    expect(
+      screen.getByText('Blocked until the register shows the business as active'),
+    ).toBeTruthy();
   });
 
   it('shows the GST answer of the seller, and warns when it differs from the register', async () => {
@@ -231,5 +240,42 @@ describe('admin seller review page', () => {
     expect(document.querySelector('img')).toBeNull();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
     expect(within(document.body).getAllByText('Unknown').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the button that asks the register again', () => {
+  afterEach(cleanup);
+  const decide = { canDecide: false, canCheck: true, csrfToken: 'csrf' };
+  const button = () =>
+    screen.queryByRole<HTMLButtonElement>('button', { name: /Ask the register/ });
+  const show = async (over: Partial<ReviewRead>, by = decide) => {
+    cleanup();
+    render(await ReviewView({ review: review(over), decide: by }));
+    return button();
+  };
+
+  it('shows for a reviewer on a waiting application, and waits while a decision is settled', async () => {
+    expect((await show({}))?.disabled).toBe(false);
+    expect((await show({ decisionInProgress: true }))?.disabled).toBe(true);
+  });
+
+  it('is not there without the permission, without a lookup, or when nothing waits', async () => {
+    expect(await show({}, { ...decide, canCheck: false })).toBeNull();
+    expect(await show({ register: { ...review().register, lookup: 'none' } })).toBeNull();
+    expect(await show({ access: 'approved' })).toBeNull();
+    expect(
+      await show({ access: 'rejected', current: revision({ status: 'rejected' }) }),
+    ).toBeNull();
+    expect(await show({ current: revision({ status: 'withdrawn' }) })).toBeNull();
+  });
+
+  it('says that only the register clears a negative', async () => {
+    await show({ register: { ...review().register, state: 'negative', blocksApproval: true } });
+    expect(
+      screen.getByText('Blocked until the register shows the business as active'),
+    ).toBeTruthy();
+    const manualCheck = { observedOutcome: 'cancelled', recordedAt: '2026-10-08T01:00:00.000Z' };
+    await show({ register: { ...review().register, blocksApproval: true, manualCheck } });
+    expect(screen.getByText(/Blocked until a new manual check shows/)).toBeTruthy();
   });
 });

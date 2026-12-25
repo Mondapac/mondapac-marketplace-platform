@@ -192,6 +192,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'loyalty.earn-on-order-paid',
       'loyalty.settle-on-dispute-decided',
       'loyalty.settle-on-refund',
+      // Marketing plan PR 3.6: a closed shop referral loses what is left of its rewards.
+      'marketing.close-referral-rewards',
       // Membership plan PR 1.1: a buyer's delivered orders are counted for the club, also while off.
       'memberships.count-order-on-delivery',
       'memberships.count-order-on-refund',
@@ -381,6 +383,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.after-submission',
       // Hassan L4: the mail that tells a seller AI was switched on for them.
       'sellers.ai-access-notice',
+      // Seller sign-up journey PR 0.1: the receipt of a submitted application.
+      'sellers.application-receipt-mail',
       // Multi-culture package 2 (ADR-0048): a new seller's default "universal" cultures.
       'sellers.apply-signup-cultures',
       'sellers.close-decision-approved',

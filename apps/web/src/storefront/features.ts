@@ -22,7 +22,7 @@ export const TOP_RATED_SORT_SHOWN = false;
 export const TAX_INVOICE_SHOWN = false;
 
 /**
- * Log in or create an account with Google (buyer sign-in phase 1, PR 3; john chose Google only on
+ * Log in or create an account with Google or Facebook (buyer sign-in phase 1, PR 3; john chose Google only on
  * 3 Dec). On: live, the button still shows only when the Market's providers read names Google,
  * which needs john's Google Cloud client (GOOGLE_SIGN_IN_CLIENT_ID and _SECRET) and the Market's
  * `identity.socialSignIn.google.redirectUri`. Without them nothing shows.

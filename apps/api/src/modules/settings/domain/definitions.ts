@@ -1187,6 +1187,15 @@ const STOREFRONT_LISTING_DEFINITIONS: readonly SettingDefinition[] = [
 ];
 
 /**
+ * Whether people can create a seller account themselves in the Market (seller sign-up journey PR
+ * 0.4). Off by default and whenever the store cannot be read. A Market without a row uses its own
+ * Market config value (`identity.sellerSignUp.open`). `identity` asks it through the platform port
+ * `SELLER_SIGN_UP_SWITCH`; it stops new accounts only, never a seller who has one.
+ */
+export const SELLER_SIGN_UP_CODE = 'seller-sign-up';
+export const SELLER_SIGN_UP_VALUES = ['off', 'on'] as const;
+
+/**
  * The Orders › Order alerts page (panel sound phase 1): how the seller panel rings for an order that
  * waits for its seller. The tone, the volume and "repeat" are what a shop starts with and may change
  * for itself; the timing, "outside business hours" and "sellers may turn it off" are the Market's
@@ -1479,6 +1488,47 @@ export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
   FOOD_FREE_FROM_COVERAGE_CODE,
   ...FOOD_TEXT_CODES,
 ]);
+
+/**
+ * Which sign-in providers the buyer site offers (john, 25 Dec 2026; Settings › Storefront › Buyer
+ * sign-in): one switch per provider. The email ways (one-time code, password) have no switch, so
+ * no buyer is ever locked out: an account opened with a provider signs in with a code sent to its
+ * email when that provider is switched off. `identity` reads these through the settings facade and
+ * refuses a provider that is off, whatever the site shows. A switch that is on shows nothing until
+ * the server also holds the provider's keys and the Market its redirect URI.
+ *
+ * Google is on by default (as before this setting), Facebook off (john, 25 Dec 2026). Every provider is off when the store cannot
+ * be read.
+ */
+export const SIGN_IN_GOOGLE_CODE = 'buyer-sign-in-google';
+export const SIGN_IN_FACEBOOK_CODE = 'buyer-sign-in-facebook';
+export const SIGN_IN_METHOD_VALUES = ['off', 'on'] as const;
+/** The switch of each provider, in page order. */
+export const SIGN_IN_METHOD_SWITCHES = Object.freeze({
+  google: SIGN_IN_GOOGLE_CODE,
+  facebook: SIGN_IN_FACEBOOK_CODE,
+});
+export type SwitchedSignInMethod = keyof typeof SIGN_IN_METHOD_SWITCHES;
+export const SIGN_IN_METHOD_CODES: readonly string[] = Object.freeze(
+  Object.values(SIGN_IN_METHOD_SWITCHES),
+);
+
+const SIGN_IN_METHOD_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: SIGN_IN_GOOGLE_CODE,
+    label: 'Buyer sign-in: Google',
+    values: SIGN_IN_METHOD_VALUES,
+    defaultValue: 'on',
+    safeValue: 'off',
+  },
+  {
+    code: SIGN_IN_FACEBOOK_CODE,
+    label: 'Buyer sign-in: Facebook',
+    values: SIGN_IN_METHOD_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+];
 
 const FOOD_DATA_DEFINITIONS: readonly SettingDefinition[] = [
   {
@@ -2351,6 +2401,14 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   ...FOOD_DATA_DEFINITIONS,
   ...ORDER_ALERTS_DEFINITIONS,
   ...ADMIN_ALERTS_DEFINITIONS,
+  ...SIGN_IN_METHOD_DEFINITIONS,
+  {
+    code: SELLER_SIGN_UP_CODE,
+    label: 'Seller sign-up',
+    values: SELLER_SIGN_UP_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);

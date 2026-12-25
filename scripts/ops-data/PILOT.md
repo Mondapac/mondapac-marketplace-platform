@@ -69,6 +69,11 @@ After that the loader refuses to write to this database again.
 closes the windows of the last start, runs the new migrations and builds the API again. `scripts\ops-local.bat` refuses
 a pilot database and changes nothing.
 
+## Card payments (Stripe test mode)
+
+Off until two Stripe test keys are in `.env`; every start says whether they are on and what is missing.
+The steps, the test cards and where it can run: `scripts/stripe-test/PAY-TEST.md`.
+
 ## Undo
 
 `scripts\pilot-local.bat undo`, then type `UNDO`. It saves a copy of the pilot's data and brings back

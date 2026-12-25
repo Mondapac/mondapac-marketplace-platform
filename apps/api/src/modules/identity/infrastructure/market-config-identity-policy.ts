@@ -67,6 +67,11 @@ export class MarketConfigIdentityPolicy implements IdentityMarketPolicy, LinkTar
     return this.markets.get(market.marketId).sellers?.approvalRequired ?? true;
   }
 
+  /** `sellers.businessIdentifier.scheme`, for the sign-up page's copy only. */
+  sellerIdentifierScheme(market: MarketContext): string | null {
+    return this.markets.get(market.marketId).sellers?.businessIdentifier.scheme ?? null;
+  }
+
   signInThrottles(market: MarketContext): SignInThrottleRules {
     return this.markets.get(market.marketId).identity.signInThrottles;
   }

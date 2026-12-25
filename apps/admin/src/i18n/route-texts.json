@@ -121,6 +121,7 @@
     "catalog.tax",
     "lists-settings",
     "refund-limits",
+    "seller-sign-up-setting",
     "settings.bar",
     "settings.drawer",
     "settings.errors",
@@ -380,6 +381,12 @@
   "(shell)/settings/fleets": ["confirm-remove", "fleets"],
   "(shell)/settings/wallet": ["settings.danger", "wallet"],
   "(shell)/system-requests": ["identity.members.role", "identity.role", "system-requests"],
+  "(shell)/automatic-emails": [
+    "automatic-emails",
+    "campaigns.emails.result",
+    "settings.history",
+    "settings.last-changed"
+  ],
   "(shell)/catalog/products": [
     "attributes.select",
     "catalog",
@@ -561,6 +568,7 @@
     "setting-history"
   ],
   "(shell)/settings/photo-studio": ["photo-cutout"],
+  "(shell)/settings/buyer-sign-in": ["buyer-sign-in"],
   "(shell)/campaigns/[campaignId]": [
     "campaigns",
     "content.campaign-dates",

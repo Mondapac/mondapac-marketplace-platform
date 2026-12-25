@@ -216,7 +216,9 @@ export function analyticsHighlightsBody(
             status: cost.status,
             orders: cost.orders,
             amount: money(cost.amount, currency),
-            previousAmount: money(cost.previousAmount, currency),
+            ...(cost.previousAmount === null
+              ? {}
+              : { previousAmount: money(cost.previousAmount, currency) }),
             change: { ...cost.change },
           },
     ),

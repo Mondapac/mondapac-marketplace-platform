@@ -17,6 +17,7 @@ import {
 import { compareWithRegister, type DraftValues } from '../../domain/register-comparison';
 import {
   budgetAlertCount,
+  LOOKUP_ADMIN_LIMITS,
   lookupAccountLimits,
   lookupMarketLimits,
   lookupOriginLimits,
@@ -41,8 +42,8 @@ import type { AddressFormats } from '../ports/seller-market-formats';
 import type { TaxProfileRepository } from '../ports/tax-profile.repository';
 
 // The register lookup of a seller file (sellers design 7.7; slice 4a), shared by the use cases
-// that ask the register: the seller's `my-file.save-identifier` now, a reviewer's re-lookup in
-// slice 7a-read and the periodic job in slice 11. The call is made outside any unit of work, the
+// that ask the register: the seller's `my-file.save-identifier` and `my-file.submit`, a reviewer's
+// re-lookup (`review.register-relookup`) and the periodic job in slice 11. The call is made outside any unit of work, the
 // quotas are reserved before it, and no identifier or register value reaches a log.
 
 const logger = new Logger('SellersRegisterLookup');
@@ -244,6 +245,18 @@ export async function reserveLookupQuota(
     return err({ code: 'request.throttled', retryAfterSeconds: origin.value.retryAfterSeconds });
   }
 
+  const budget = await reserveMarketBudget(deps, context, settings);
+  if (!budget.ok) return budget;
+  return ok(budget.value.allowed ? 'go' : 'budget-exhausted');
+}
+
+/** Reserves one call of the Market's daily budget; logs the 80% alert when this call reaches it. */
+async function reserveMarketBudget(
+  deps: Pick<RegisterLookupDependencies, 'unitOfWork' | 'counters' | 'counterKeys' | 'clock'>,
+  context: CallContext,
+  settings: ConfiguredLookup,
+): Promise<Result<Reserved, AccessUnavailable>> {
+  const { market } = context;
   const budget = await reserveOne(
     deps,
     context,
@@ -258,7 +271,36 @@ export async function reserveLookupQuota(
       correlationId: context.correlationId,
     });
   }
-  return ok(budget.value.allowed ? 'go' : 'budget-exhausted');
+  return budget;
+}
+
+/**
+ * Reserves the quotas of one reviewer's re-lookup (design 6.5): the reviewer's own calls
+ * (`lookup.limit`), then the Market's budget (`request.throttled`, with the budget's wait: nothing
+ * is recorded, the last result stays). The per-origin limit is not used: it exists to slow seller
+ * accounts made in number from one place, and the reviewers of one office share an origin.
+ */
+export async function reserveReviewerLookupQuota(
+  deps: Pick<RegisterLookupDependencies, 'unitOfWork' | 'counters' | 'counterKeys' | 'clock'>,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  settings: ConfiguredLookup,
+): Promise<Result<void, LookupLimitReached | RequestThrottled | AccessUnavailable>> {
+  const own = await reserveOne(deps, context, LOOKUP_ADMIN_LIMITS[0]!, accountId);
+  if (!own.ok) return own;
+  if (!own.value.allowed) {
+    logger.warn({
+      msg: 'sellers.register-lookup.admin-limit',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return err({ code: 'lookup.limit', retryAfterSeconds: own.value.retryAfterSeconds });
+  }
+  const budget = await reserveMarketBudget(deps, context, settings);
+  if (!budget.ok) return budget;
+  return budget.value.allowed
+    ? ok(undefined)
+    : err({ code: 'request.throttled', retryAfterSeconds: budget.value.retryAfterSeconds });
 }
 
 /** What the draft says that the register can be compared with; null parts are not compared. */
@@ -356,6 +398,28 @@ async function askRegister(
   }
 }
 
+/** One answer of the register and how it differs from the draft; no register value. */
+export interface ComparedAnswer {
+  readonly outcome: RegisterAnswer['outcome'];
+  readonly mismatches: readonly RegisterMismatch[];
+}
+
+/** Asks the register (outside any unit) and compares an `active` answer with the draft. */
+export async function askAndCompare(
+  deps: RegisterLookupDependencies,
+  context: CallContext,
+  plan: LookupPlan,
+  run: LookupRun,
+): Promise<ComparedAnswer> {
+  const answer = await askRegister(plan, context, run);
+  if (answer.outcome !== 'active') return { outcome: answer.outcome, mismatches: [] };
+  const draft = await draftValuesOf(deps, context, run.sellerId, run.file);
+  return {
+    outcome: 'active',
+    mismatches: compareWithRegister(answer.values, draft, plan.settings.legalSuffixes),
+  };
+}
+
 /**
  * Asks the register (outside any unit), compares an `active` answer with the draft and records
  * the result in a unit of its own. Answers the stored row, or null when it could not be stored
@@ -368,23 +432,49 @@ export async function runLookup(
   plan: LookupPlan,
   run: LookupRun,
 ): Promise<RegisterCheck | null> {
-  const answer = await askRegister(plan, context, run);
-  let mismatches: readonly RegisterMismatch[] = [];
-  if (answer.outcome === 'active') {
-    const draft = await draftValuesOf(deps, context, run.sellerId, run.file);
-    mismatches = compareWithRegister(answer.values, draft, plan.settings.legalSuffixes);
-  }
-  return recordResult(deps, context, run, answer.outcome, mismatches);
+  const answer = await askAndCompare(deps, context, plan, run);
+  return recordResult(deps, context, run, answer.outcome, answer.mismatches);
 }
 
 /**
- * Records an outcome that needed no call (the Market budget is spent: `unavailable`), or the
- * answer of a call. An `active` answer is stamped with the instant of the draft snapshot it was
+ * Writes one answer in the open unit of the caller. An `active` answer is stamped with the instant of the draft snapshot it was
  * compared against (`run.snapshotAt`, the later of the snapshot's last change and its read), not
  * with the time the register answered, so any edit saved afterwards is later than the result and
  * makes it stale. In the same unit the file is read again: if its version is no longer the
  * snapshot's, an edit slipped in during the call and the result is stored already stale (stamped
  * one nanosecond before that edit), never as a clean `active` (Hassan M1, race).
+ */
+export async function writeResult(
+  deps: Pick<RegisterLookupDependencies, 'files' | 'registerChecks'>,
+  market: MarketContext,
+  run: Pick<LookupRun, 'sellerId' | 'index' | 'by' | 'file' | 'snapshotAt'>,
+  answer: ComparedAnswer,
+  now: Temporal.Instant,
+): Promise<RegisterCheck> {
+  let checkedAt = now;
+  if (answer.outcome === 'active') {
+    checkedAt = run.snapshotAt;
+    const latest = await deps.files.findById(market, run.sellerId);
+    if (latest === null || latest.state.version !== run.file.state.version) {
+      const changed = latest?.state.lastChangedAt ?? run.snapshotAt;
+      checkedAt = changed.subtract({ nanoseconds: 1 });
+      if (Temporal.Instant.compare(checkedAt, run.snapshotAt) > 0) checkedAt = run.snapshotAt;
+    }
+  }
+  return deps.registerChecks.record(market, run.sellerId, run.index, {
+    outcome: answer.outcome,
+    mismatches: answer.mismatches,
+    checkedAt,
+    checkedBy: run.by,
+    // The version the comparison read, never the latest one: a result is current only for
+    // the draft it was compared against (Hassan M1 residual).
+    comparedFileVersion: run.file.state.version,
+  });
+}
+
+/**
+ * Records an outcome that needed no call (the Market budget is spent: `unavailable`), or the
+ * answer of a call, in a unit of its own (`writeResult`). Null when it could not be stored.
  */
 export async function recordResult(
   deps: RegisterLookupDependencies,
@@ -396,29 +486,9 @@ export async function recordResult(
   const { market } = context;
   try {
     const now = deps.clock.now();
-    const stored = await deps.unitOfWork.run(market, async () => {
-      let checkedAt = now;
-      if (outcome === 'active') {
-        checkedAt = run.snapshotAt;
-        const latest = await deps.files.findById(market, run.sellerId);
-        if (latest === null || latest.state.version !== run.file.state.version) {
-          const changed = latest?.state.lastChangedAt ?? run.snapshotAt;
-          checkedAt = changed.subtract({ nanoseconds: 1 });
-          if (Temporal.Instant.compare(checkedAt, run.snapshotAt) > 0) checkedAt = run.snapshotAt;
-        }
-      }
-      return ok(
-        await deps.registerChecks.record(market, run.sellerId, run.index, {
-          outcome,
-          mismatches,
-          checkedAt,
-          checkedBy: run.by,
-          // The version the comparison read, never the latest one: a result is current only for
-          // the draft it was compared against (Hassan M1 residual).
-          comparedFileVersion: run.file.state.version,
-        }),
-      );
-    });
+    const stored = await deps.unitOfWork.run(market, async () =>
+      ok(await writeResult(deps, market, run, { outcome, mismatches }, now)),
+    );
     if (!stored.ok) return null;
     logger.log({
       msg: 'sellers.register-lookup',

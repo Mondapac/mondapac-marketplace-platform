@@ -18,10 +18,16 @@ import {
   type ExternalIdentity,
   type ExternalIdentityRepository,
 } from '../../src/modules/identity/application/ports/external-identity.repository';
+import type { SignInSwitchesBinding } from '../../src/modules/identity/contracts/sign-in-switches.binding';
+import {
+  SIGN_IN_METHOD_SWITCHES_PORT,
+  type SignInMethodSwitches,
+} from '../../src/modules/identity/application/ports/sign-in-method-switches';
 import {
   SIGN_IN_PROVIDERS_PORT,
   type ProviderExchangeFailure,
   type ProviderIdentity,
+  type SignInProviderName,
   type SignInProviders,
 } from '../../src/modules/identity/application/ports/sign-in-providers';
 import {
@@ -210,6 +216,7 @@ import {
 } from '../../src/platform/mail/mail-transport';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import { SELLER_SIGN_UP_SWITCH } from '../../src/platform/market-config/seller-sign-up-switch';
 import { SYSTEM_REQUEST_RECORDER } from '../../src/platform/change-review/change-review';
 import { fakeRunOnce } from './fake-run-once';
 import { RecordingReview } from './system-request-fakes';
@@ -223,6 +230,11 @@ const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
 
 /** A fake PHC string: `fake$<password>`; verify compares the password. */
 export const fakeHashOf = (password: string): string => `$argon2id$v=19$fake$${password}`;
+
+/** As the adapters read it: registered and not erased. */
+function isRegisteredSeller(state: SellerAccessState): boolean {
+  return SellerAccess.restore(state).isRegistered;
+}
 
 export class IdentityFakes {
   readonly accounts = new Map<string, AccountState>();
@@ -304,26 +316,43 @@ export class IdentityFakes {
    * exchange returns, `failure` makes it fail; every exchange is recorded.
    */
   readonly provider: {
+    /** Which provider it stands for; Google unless a test says Facebook. */
+    name: SignInProviderName;
     configured: boolean;
+    /** The admin's switch of the provider (Settings › Buyer sign-in); on by default. */
+    switchedOn: boolean;
     identity: ProviderIdentity;
     failure: ProviderExchangeFailure | null;
+    /** Runs during an exchange: what happens while the provider answers. */
+    onExchange: (() => void) | null;
     readonly exchanges: { code: string; codeVerifier: string; nonce: string }[];
   } = {
+    name: 'google',
     configured: false,
+    switchedOn: true,
     identity: { subject: 'google-sub-1', email: 'shopper@example.com', emailVerified: true },
     failure: null,
+    onExchange: null,
     exchanges: [],
   };
 
+  /** The Seller sign-up switch of every Market; these tests create sellers through sign-up. */
+  sellerSignUpOpen = true;
+  readonly signUpSwitch = { isOpen: () => Promise.resolve(this.sellerSignUpOpen) };
+
   reset(): void {
+    this.sellerSignUpOpen = true;
     this.externalIdentities.clear();
+    this.provider.name = 'google';
     this.provider.configured = false;
+    this.provider.switchedOn = true;
     this.provider.identity = {
       subject: 'google-sub-1',
       email: 'shopper@example.com',
       emailVerified: true,
     };
     this.provider.failure = null;
+    this.provider.onExchange = null;
     this.provider.exchanges.length = 0;
     this.accounts.clear();
     this.emailChangeNotices.clear();
@@ -672,7 +701,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               (query.state === null || a.state === query.state) &&
               (query.sellerIds === null || query.sellerIds.includes(a.sellerId)) &&
               (query.after === null || a.sellerId > query.after) &&
@@ -690,7 +719,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               sellerIds.includes(a.sellerId),
           )
           .map((a) => this.sellerRecord(a, false)),
@@ -701,7 +730,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               a.state === query.state &&
               (query.reapply === null ||
                 a.reapplyCount >= query.reapply.limit === query.reapply.reapplyLimitReached) &&
@@ -716,7 +745,7 @@ export class IdentityFakes {
         [...this.sellerAccess.values()].filter(
           (a) =>
             a.marketId === market.marketId &&
-            a.registeredAt !== null &&
+            isRegisteredSeller(a) &&
             a.state === 'rejected' &&
             a.reapplyCount >= limit,
         ).length,
@@ -724,7 +753,7 @@ export class IdentityFakes {
     stateCounts: (market) => {
       const counts = { pending: 0, approved: 0, rejected: 0, suspended: 0 };
       for (const a of this.sellerAccess.values()) {
-        if (a.marketId === market.marketId && a.registeredAt !== null) counts[a.state] += 1;
+        if (a.marketId === market.marketId && isRegisteredSeller(a)) counts[a.state] += 1;
       }
       return Promise.resolve(counts);
     },
@@ -753,7 +782,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               a.origin === 'invitation' &&
               (query.after === null || a.sellerId > query.after) &&
               ![...this.memberships.values()].some(
@@ -823,7 +852,7 @@ export class IdentityFakes {
           const state = this.sellerAccess.get(id);
           return state === undefined ||
             state.marketId !== market.marketId ||
-            state.registeredAt === null
+            !isRegisteredSeller(state)
             ? []
             : [SellerAccess.restore(state)];
         }),
@@ -834,7 +863,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               (after === null || a.sellerId > after),
           )
           .sort((a, b) => (a.sellerId < b.sellerId ? -1 : 1))
@@ -868,6 +897,15 @@ export class IdentityFakes {
       this.sellerAccess.delete(access.state.sellerId);
       return Promise.resolve();
     },
+    saveErased: (_market, access) => {
+      const stored = this.sellerAccess.get(access.state.sellerId);
+      if (stored === undefined || stored.version !== access.persistedVersion) {
+        return Promise.reject(new StaleAggregateError('seller-access', access.state.sellerId));
+      }
+      this.subjectKeys.set(access.state.sellerId, 'destroyed');
+      this.sellerAccess.set(access.state.sellerId, access.state);
+      return Promise.resolve();
+    },
   };
 
   /** The decisions of slice 9, their reasons through the fake subject keys (as the adapter). */
@@ -894,6 +932,15 @@ export class IdentityFakes {
         ? null
         : this.readDecision(market, stored);
     },
+    wasEverApproved: (market, sellerId) =>
+      Promise.resolve(
+        [...this.decisions.values()].some(
+          ({ state }) =>
+            state.marketId === market.marketId &&
+            state.sellerId === sellerId &&
+            state.decision !== 'rejected',
+        ),
+      ),
     latestOf: async (market, sellerId) => {
       const latest = [...this.decisions.values()]
         .filter((d) => d.state.marketId === market.marketId && d.state.sellerId === sellerId)
@@ -990,6 +1037,12 @@ export class IdentityFakes {
           )
           .map((m) => m.accountId)
           .sort(),
+      ),
+    findAllBySeller: (market, sellerId) =>
+      Promise.resolve(
+        [...this.memberships.values()]
+          .filter((m) => m.marketId === market.marketId && m.sellerId === sellerId)
+          .map((m) => SellerMembership.restore(m)),
       ),
     sellerHasMembers: (market, sellerId) =>
       Promise.resolve(
@@ -1796,14 +1849,21 @@ export class IdentityFakes {
     },
   };
 
+  /** The admin's switches; `bind` is what settings' binding module calls at start. */
+  readonly signInSwitches: SignInMethodSwitches & SignInSwitchesBinding = {
+    switchedOn: () => Promise.resolve(this.provider.switchedOn ? [this.provider.name] : []),
+    bind: () => undefined,
+  };
+
   readonly signInProviders: SignInProviders = {
-    configured: () => (this.provider.configured ? ['google'] : []),
+    configured: () => (this.provider.configured ? [this.provider.name] : []),
     authorizationUrl: (_market, _provider, flow) =>
       this.provider.configured
         ? `https://provider.test/auth?state=${flow.state}&nonce=${flow.nonce}&code_challenge=${flow.codeChallenge}`
         : null,
     exchange: (_market, _provider, code, flow) => {
       this.provider.exchanges.push({ code, codeVerifier: flow.codeVerifier, nonce: flow.nonce });
+      this.provider.onExchange?.();
       return Promise.resolve(
         this.provider.failure === null ? ok(this.provider.identity) : err(this.provider.failure),
       );
@@ -2197,6 +2257,13 @@ export class IdentityFakes {
   };
 
   readonly invitationRepository: InvitationRepository = {
+    removeAllOfSeller: (market, sellerId) => {
+      const rows = [...this.invitations.values()].filter(
+        (i) => i.marketId === market.marketId && i.sellerId === sellerId,
+      );
+      for (const row of rows) this.invitations.delete(row.id);
+      return Promise.resolve(rows.length);
+    },
     // The in-memory store runs one unit at a time, so the lock only records that it was taken.
     lockForAcceptance: (_market, id) => {
       this.invitationLocks.push(id);
@@ -2492,6 +2559,8 @@ export class IdentityFakes {
   /** Replaces every database port of identity, and the hasher, with these fakes. */
   override(builder: TestingModuleBuilder): TestingModuleBuilder {
     return builder
+      .overrideProvider(SELLER_SIGN_UP_SWITCH)
+      .useValue(this.signUpSwitch)
       .overrideProvider(UNIT_OF_WORK)
       .useValue(this.unitOfWork)
       .overrideProvider(SYSTEM_REQUEST_RECORDER)
@@ -2560,6 +2629,8 @@ export class IdentityFakes {
       .useValue(this.externalIdentityRepository)
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
       .useValue(this.signInProviders)
+      .overrideProvider(SIGN_IN_METHOD_SWITCHES_PORT)
+      .useValue(this.signInSwitches)
       .overrideProvider(AGENT_ACCESS_READER)
       .useValue(this.agentAccessReader)
       .overrideProvider(AGENT_ACCESS_WRITER)

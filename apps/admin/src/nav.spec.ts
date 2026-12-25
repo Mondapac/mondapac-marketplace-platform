@@ -267,6 +267,7 @@ describe('admin nav: daily work only', () => {
       'coupons',
       'buyer-referral',
       'campaigns',
+      'automatic-emails',
       'payouts',
       'payout-accounts',
       'disputes',
@@ -530,6 +531,14 @@ describe('admin nav: Marketing', () => {
         group: 'marketing',
         anyOf: ['marketing.campaign.view'],
       },
+      {
+        id: 'automatic-emails',
+        icon: 'tag',
+        labelKey: 'nav.automatic-emails',
+        href: '/automatic-emails',
+        group: 'marketing',
+        anyOf: ['notifications.automatic-mail.view'],
+      },
     ]);
   });
 
@@ -544,6 +553,10 @@ describe('admin nav: Marketing', () => {
 
   it('shows Campaigns for marketing.campaign.view alone', () => {
     expect(ids(['marketing.campaign.view'])).toEqual(['home', 'campaigns']);
+  });
+
+  it('shows Automatic emails for notifications.automatic-mail.view alone', () => {
+    expect(ids(['notifications.automatic-mail.view'])).toEqual(['home', 'automatic-emails']);
   });
 });
 

@@ -42,6 +42,7 @@ export const MY_FILE_STATUS = {
   'review.checklist-changed': 409,
   'review.register-negative': 409,
   'review.manual-register-check-required': 409,
+  'review.no-register-lookup': 409,
   'seller-access.owner-unverified': 409,
   'seller-access.reason-required': 400,
   'review.no-revision': 409,

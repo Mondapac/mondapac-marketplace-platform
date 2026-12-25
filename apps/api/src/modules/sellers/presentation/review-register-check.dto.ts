@@ -1,7 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { REGISTER_CHECKERS, REGISTER_MISMATCHES } from '../domain/register-check';
-
-const STATES = ['not-performed', 'active', 'negative', 'unavailable', 'stale'] as const;
+import {
+  REGISTER_CHECKERS,
+  REGISTER_MISMATCHES,
+  REGISTER_OUTCOMES,
+  REGISTER_STATES,
+  type RegisterOutcome,
+  type RegisterState,
+} from '../domain/register-check';
 
 /** The register state of a file's current number, for a reviewer (sellers design 3.4, ux 3.2a). */
 export class ReviewRegisterCheckBody {
@@ -15,12 +20,12 @@ export class ReviewRegisterCheckBody {
   identifierSaved!: boolean;
 
   @ApiProperty({
-    enum: STATES,
+    enum: REGISTER_STATES,
     description:
       'not-performed (also: no number, or no register in the Market), active, negative (not ' +
       'found or cancelled, sticky), unavailable, stale (an active result older than the maximum age).',
   })
-  state!: (typeof STATES)[number];
+  state!: RegisterState;
 
   @ApiProperty({
     type: [String],
@@ -43,4 +48,18 @@ export class ReviewRegisterCheckBody {
       'Approval is blocked on this state until a successful lookup or a recorded manual check.',
   })
   blocksApproval!: boolean;
+}
+
+/** What the register answered to a reviewer who asked again, and where the number stands now. */
+export class RegisterRelookupBody {
+  @ApiProperty({
+    enum: REGISTER_OUTCOMES,
+    description:
+      'The answer of this lookup. "unavailable": the register could not be reached, and an ' +
+      'earlier answer stays as it was.',
+  })
+  answer!: RegisterOutcome;
+
+  @ApiProperty({ enum: REGISTER_STATES, description: 'The register state of the number now.' })
+  state!: RegisterState;
 }

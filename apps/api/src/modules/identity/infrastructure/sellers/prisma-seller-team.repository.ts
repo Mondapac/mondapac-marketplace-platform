@@ -95,6 +95,19 @@ export class PrismaSellerMembershipRepository implements SellerMembershipReposit
     return rows.map(restoreMembership);
   }
 
+  async findAllBySeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<SellerMembership[]> {
+    // On the index (market_id, seller_id, state) of seller_memberships (data design 3.9).
+    const rows = await this.prisma.tx(market).identitySellerMembership.findMany({
+      where: { marketId: market.marketId, sellerId },
+      select: MEMBERSHIP,
+      orderBy: { accountId: 'asc' },
+    });
+    return rows.map(restoreMembership);
+  }
+
   async sellerHasMembers(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean> {
     const row = await this.prisma.tx(market).identitySellerMembership.findFirst({
       where: { marketId: market.marketId, sellerId },

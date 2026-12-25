@@ -36,6 +36,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
+import { SELLER_SIGN_UP_SWITCH } from '../../platform/market-config/seller-sign-up-switch';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
@@ -185,6 +186,7 @@ import { AcceptAgentInvitation } from './application/use-cases/accept-agent-invi
 import { AgentJoinAccount } from './application/use-cases/agent-join-account.use-case';
 import { FindAgentJoinInvitation } from './application/use-cases/find-agent-join-invitation.use-case';
 import { StartAgentInvitationAcceptance } from './application/use-cases/start-agent-invitation-acceptance.use-case';
+import { IDENTITY_SIGN_IN_SWITCHES } from './contracts/sign-in-switches.binding';
 import { IDENTITY_AGENT_JOIN } from './contracts/agent-join.facade';
 import { AgentJoinFacadeImplementation } from './presentation/agent-join.facade';
 import { ResendAdminInvitation } from './application/use-cases/resend-admin-invitation.use-case';
@@ -271,9 +273,11 @@ import { AdminSendCustomerPasswordReset } from './application/use-cases/admin-se
 import { EndAllCustomerSessions } from './application/use-cases/end-all-customer-sessions.use-case';
 import { EndOtherCustomerSessions } from './application/use-cases/end-other-customer-sessions.use-case';
 import { EraseCustomerAccount } from './application/use-cases/erase-customer-account.use-case';
+import { EraseSellerAccess } from './application/use-cases/erase-seller-access.use-case';
 import { PurgeUnverifiedAccounts } from './application/use-cases/purge-unverified-accounts.use-case';
 import { RegisterCustomer } from './application/use-cases/register-customer.use-case';
 import { ViewPasswordRules } from './application/use-cases/view-password-rules.use-case';
+import { ViewSellerSignUp } from './application/use-cases/view-seller-sign-up.use-case';
 import { RegisterSeller } from './application/use-cases/register-seller.use-case';
 import { RequestCustomerVerification } from './application/use-cases/request-customer-verification.use-case';
 import { RequestPasswordReset } from './application/use-cases/request-password-reset.use-case';
@@ -297,6 +301,7 @@ import {
   SIGN_IN_PROVIDER_FLOW_SECRETS,
   SIGN_IN_PROVIDERS_PORT,
 } from './application/ports/sign-in-providers';
+import { SIGN_IN_METHOD_SWITCHES_PORT } from './application/ports/sign-in-method-switches';
 import { socialSignInProviders } from './infrastructure/social/social-sign-in-providers';
 import { emailMarkProviders } from './infrastructure/email-marks/email-mark-providers';
 import { emailCodeProviders } from './infrastructure/email-code/email-code-providers';
@@ -380,6 +385,7 @@ import { SellerRolesController } from './presentation/seller-roles.controller';
 import { SellerTeamController } from './presentation/seller-team.controller';
 import { SellerSecondFactorController } from './presentation/seller-second-factor.controller';
 import { SellerSessionController } from './presentation/seller-session.controller';
+import { SellerSignUpRulesController } from './presentation/seller-sign-up-rules.controller';
 import { SellerSignUpController } from './presentation/seller-sign-up.controller';
 import { identityMailSubscriptions } from './presentation/subscribers/mail.subscriptions';
 
@@ -427,6 +433,7 @@ const PORT = {
   outbox: OUTBOX_WRITER,
   audit: AUDIT_WRITER,
   policy: IDENTITY_MARKET_POLICY,
+  signUpSwitch: SELLER_SIGN_UP_SWITCH,
   clock: CLOCK,
   ids: ID_GENERATOR,
   factors: SECOND_FACTOR_REPOSITORY,
@@ -438,6 +445,7 @@ const PORT = {
   stepUpActions: StepUpActionRegistry,
   stepUpConsumer: STEP_UP_CONSUMER_SOURCE,
   signInProviders: SIGN_IN_PROVIDERS_PORT,
+  signInSwitches: SIGN_IN_METHOD_SWITCHES_PORT,
   flowSecrets: SIGN_IN_PROVIDER_FLOW_SECRETS,
   externalIdentities: EXTERNAL_IDENTITY_REPOSITORY,
   emailChanges: EMAIL_CHANGE_STORE,
@@ -698,6 +706,7 @@ function useCaseProvider<D, U>(
     CustomerEmailVerificationController,
     CustomerEmailChangeController,
     SellerSignUpController,
+    SellerSignUpRulesController,
     SellerSessionController,
     SellerSecondFactorController,
     CustomerPasswordController,
@@ -817,6 +826,7 @@ function useCaseProvider<D, U>(
     },
 
     useCaseProvider(ViewPasswordRules, { policy: true }),
+    useCaseProvider(ViewSellerSignUp, { policy: true, signUpSwitch: true }),
     useCaseProvider(RegisterCustomer, {
       unitOfWork: true,
       accounts: true,
@@ -844,8 +854,17 @@ function useCaseProvider<D, U>(
       clock: true,
       ids: true,
     }),
-    useCaseProvider(DescribeSocialSignIn, { signInProviders: true, targets: true }),
-    useCaseProvider(StartSocialSignIn, { signInProviders: true, flowSecrets: true, targets: true }),
+    useCaseProvider(DescribeSocialSignIn, {
+      signInProviders: true,
+      signInSwitches: true,
+      targets: true,
+    }),
+    useCaseProvider(StartSocialSignIn, {
+      signInProviders: true,
+      signInSwitches: true,
+      flowSecrets: true,
+      targets: true,
+    }),
     useCaseProvider(SignInWithProvider, {
       unitOfWork: true,
       accounts: true,
@@ -857,6 +876,7 @@ function useCaseProvider<D, U>(
       tokens: true,
       outbox: true,
       signInProviders: true,
+      signInSwitches: true,
       flowSecrets: true,
       policy: true,
       clock: true,
@@ -961,7 +981,9 @@ function useCaseProvider<D, U>(
       creditConfirmations: true,
       accounts: true,
       externalIdentities: true,
+      sessions: true,
       signInProviders: true,
+      signInSwitches: true,
       flowSecrets: true,
       clock: true,
     }),
@@ -1128,6 +1150,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(RegisterSeller, {
+      signUpSwitch: true,
       teamAccess: true,
       seed: true,
       unitOfWork: true,
@@ -1640,6 +1663,17 @@ function useCaseProvider<D, U>(
       accounts: true,
       audit: true,
       emailMarks: true,
+      clock: true,
+    }),
+    useCaseProvider(EraseSellerAccess, {
+      unitOfWork: true,
+      accounts: true,
+      memberships: true,
+      assignments: true,
+      invitations: true,
+      sellerAccess: true,
+      decisions: true,
+      audit: true,
       clock: true,
     }),
     useCaseProvider(SendOtherSessionsSignedOutMail, {
@@ -2666,6 +2700,7 @@ function useCaseProvider<D, U>(
         AdminRevealCustomerSignIn,
         AdminSignOutCustomer,
         AdminSendCustomerPasswordReset,
+        DescribeSocialSignIn,
       ],
       useFactory: (
         describeActor: DescribeActor,
@@ -2713,6 +2748,7 @@ function useCaseProvider<D, U>(
         adminRevealCustomerSignIn: AdminRevealCustomerSignIn,
         adminSignOutCustomer: AdminSignOutCustomer,
         adminSendCustomerPasswordReset: AdminSendCustomerPasswordReset,
+        describeSocialSignIn: DescribeSocialSignIn,
       ) =>
         new IdentityFacadeImplementation({
           describeActor,
@@ -2760,6 +2796,7 @@ function useCaseProvider<D, U>(
           adminRevealCustomerSignIn,
           adminSignOutCustomer,
           adminSendCustomerPasswordReset,
+          describeSocialSignIn,
         }),
     },
     {
@@ -2780,6 +2817,7 @@ function useCaseProvider<D, U>(
         DescribeSellerStatus,
         ListSellerAccessDecisions,
         FindAccessDecisionsByBasis,
+        EraseSellerAccess,
       ],
       useFactory: (
         sellerAccessOf: SellerAccessOf,
@@ -2794,6 +2832,7 @@ function useCaseProvider<D, U>(
         describeSellerStatus: DescribeSellerStatus,
         listSellerAccessDecisions: ListSellerAccessDecisions,
         findAccessDecisionsByBasis: FindAccessDecisionsByBasis,
+        eraseSellerAccess: EraseSellerAccess,
       ) =>
         new SellerAccessContractImplementation({
           sellerAccessOf,
@@ -2808,6 +2847,7 @@ function useCaseProvider<D, U>(
           describeSellerStatus,
           listSellerAccessDecisions,
           findAccessDecisionsByBasis,
+          eraseSellerAccess,
         }),
     },
     registerJobsFrom(
@@ -2878,6 +2918,8 @@ function useCaseProvider<D, U>(
     SELLER_ACCESS_CONTRACT,
     STEP_UP_SOURCE,
     STEP_UP_CONSUMER_SOURCE,
+    // Bound by settings' SignInSwitchesBindingModule (settings keeps the switches).
+    IDENTITY_SIGN_IN_SWITCHES,
   ],
 })
 export class IdentityModule {}

@@ -43,6 +43,11 @@ import {
   FOOD_DATA_VIEW_PERMISSION,
 } from '../food-data-settings/types.ts';
 import {
+  BUYER_SIGN_IN_HREF,
+  SIGN_IN_METHODS_MANAGE_PERMISSION,
+  SIGN_IN_METHODS_VIEW_PERMISSION,
+} from '../buyer-sign-in/types.ts';
+import {
   EMERGENCY_STOP_HREF,
   EMERGENCY_STOP_PERMISSION,
 } from '../offer-review-emergency-stop/types.ts';
@@ -80,6 +85,11 @@ import {
 } from '../social-media/types.ts';
 import { LISTING_MANAGE_PERMISSION, LISTING_VIEW_PERMISSION } from '../storefront-listing/types.ts';
 import { APPEARANCE_MANAGE_PERMISSION, APPEARANCE_VIEW_PERMISSION } from '../appearance/types.ts';
+import {
+  SELLER_SIGN_UP_HREF,
+  SELLER_SIGN_UP_MANAGE_PERMISSION,
+  SELLER_SIGN_UP_VIEW_PERMISSION,
+} from '../seller-sign-up-setting/types.ts';
 import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 import {
@@ -169,6 +179,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: BUSINESS_DETAILS_HREF,
         view: [BUSINESS_DETAILS_VIEW_PERMISSION],
         manage: [BUSINESS_DETAILS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'sellers',
+    labelKey: 'settings.hub.group.sellers',
+    icon: 'store',
+    links: [
+      {
+        id: 'seller-sign-up',
+        labelKey: 'settings.hub.link.seller-sign-up',
+        descriptionKey: 'settings.hub.about.seller-sign-up',
+        keywordsKey: 'settings.hub.words.seller-sign-up',
+        href: SELLER_SIGN_UP_HREF,
+        view: [SELLER_SIGN_UP_VIEW_PERMISSION],
+        manage: [SELLER_SIGN_UP_MANAGE_PERMISSION],
       },
     ],
   },
@@ -337,6 +363,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: SITE_SEARCH_HREF,
         view: [SEARCH_SETTINGS_VIEW_PERMISSION],
         manage: [SEARCH_SETTINGS_MANAGE_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'buyers',
+    labelKey: 'settings.hub.group.buyers',
+    icon: 'user',
+    links: [
+      {
+        id: 'buyer-sign-in',
+        labelKey: 'settings.hub.link.buyer-sign-in',
+        descriptionKey: 'settings.hub.about.buyer-sign-in',
+        keywordsKey: 'settings.hub.words.buyer-sign-in',
+        href: BUYER_SIGN_IN_HREF,
+        view: [SIGN_IN_METHODS_VIEW_PERMISSION],
+        manage: [SIGN_IN_METHODS_MANAGE_PERMISSION],
       },
     ],
   },
@@ -567,6 +609,18 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'food-data',
     labelKey: 'palette.setting.food-buyer-display',
     keywordsKey: 'palette.setting.food-buyer-display-words',
+  },
+  {
+    id: 'buyer-sign-in-google',
+    pageId: 'buyer-sign-in',
+    labelKey: 'palette.setting.buyer-sign-in-google',
+    keywordsKey: 'palette.setting.buyer-sign-in-google-words',
+  },
+  {
+    id: 'buyer-sign-in-facebook',
+    pageId: 'buyer-sign-in',
+    labelKey: 'palette.setting.buyer-sign-in-facebook',
+    keywordsKey: 'palette.setting.buyer-sign-in-facebook-words',
   },
   {
     id: 'support-email',

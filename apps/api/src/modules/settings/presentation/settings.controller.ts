@@ -48,8 +48,12 @@ import { ViewAdminAlertsSettings } from '../application/use-cases/view-admin-ale
 import { ChangeAdminAlertsSettings } from '../application/use-cases/change-admin-alerts-settings.use-case';
 import { ViewAdminAlertsHistory } from '../application/use-cases/view-admin-alerts-history.use-case';
 import { ReadAdminAlerts } from '../application/use-cases/read-admin-alerts.use-case';
+import { ViewSellerSignUpSetting } from '../application/use-cases/view-seller-sign-up-setting.use-case';
+import { ChangeSellerSignUpSetting } from '../application/use-cases/change-seller-sign-up-setting.use-case';
 import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
+import { ViewSignInMethods } from '../application/use-cases/view-sign-in-methods.use-case';
+import { ChangeSignInMethods } from '../application/use-cases/change-sign-in-methods.use-case';
 import { ViewFoodDataSettings } from '../application/use-cases/view-food-data-settings.use-case';
 import {
   FOOD_DATA_SAFE_SETTINGS,
@@ -113,7 +117,9 @@ import {
   SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
   SETTINGS_FOOD_DATA_STEP_UP,
   SETTINGS_BUSINESS_DETAILS_STEP_UP,
+  SETTINGS_SELLER_SIGN_UP_STEP_UP,
   SETTINGS_REVIEWS_STEP_UP,
+  SETTINGS_SIGN_IN_METHODS_STEP_UP,
 } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
 import { CART_MODE_CODE } from '../domain/definitions';
@@ -138,6 +144,8 @@ import {
   SettingsChangeListBody,
   FoodDataSettingsBody,
   foodDataSettingsBody,
+  SignInMethodsBody,
+  signInMethodsBody,
   settingsChangeListBody,
   SettingsListBody,
   settingsListBody,
@@ -269,6 +277,8 @@ export class AdminSettingsController {
     private readonly changeBusinessDetails: ChangeBusinessDetails,
     private readonly viewAgents: ViewAgentsSettings,
     private readonly changeAgents: ChangeAgentsSettings,
+    private readonly viewSellerSignUp: ViewSellerSignUpSetting,
+    private readonly changeSellerSignUp: ChangeSellerSignUpSetting,
     private readonly viewStorefrontListing: ViewStorefrontListingSettings,
     private readonly changeStorefrontListing: ChangeStorefrontListingSettings,
     private readonly viewFoodData: ViewFoodDataSettings,
@@ -280,6 +290,8 @@ export class AdminSettingsController {
     private readonly changeAdminAlerts: ChangeAdminAlertsSettings,
     private readonly viewAdminAlertsHistory: ViewAdminAlertsHistory,
     private readonly readAdminAlerts: ReadAdminAlerts,
+    private readonly viewSignInMethods: ViewSignInMethods,
+    private readonly changeSignInMethods: ChangeSignInMethods,
   ) {}
 
   // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
@@ -1829,6 +1841,78 @@ export class AdminSettingsController {
     return settingsChangeListBody(result.value);
   }
 
+  @Get('seller-sign-up')
+  @ApiOperation({
+    summary: 'The Seller sign-up switch of the Market (admin)',
+    description:
+      'Needs settings.seller-sign-up.view. seller-sign-up (on or off; off by default): whether ' +
+      'people can create a seller account themselves, with its version (0 while the Market ' +
+      'starts from its configuration).',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async sellerSignUpSetting(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewSellerSignUp.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-seller-sign-up-setting-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('seller-sign-up')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_SELLER_SIGN_UP_STEP_UP)
+  @ApiOperation({
+    summary: 'Open or close seller sign-up in the Market (admin)',
+    description:
+      'Needs settings.seller-sign-up.manage (protected); refused in an acting-as session. Every ' +
+      'change needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` ' +
+      'for settings.seller-sign-up.change; without it 403 second-factor.required with ' +
+      'details.actionKey). `changes` holds the one setting with the version the admin saw; a ' +
+      'stale version is 409 settings.conflict. In force from the next sign-up; sellers who have ' +
+      'an account are not affected. Audited and, where reviewed, opens a review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, request.csrf or second-factor.required',
+  })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putSellerSignUp(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeSellerSignUp.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-seller-sign-up-setting-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
   @Get('storefront-listing')
   @ApiOperation({
     summary: 'The Storefront settings Product listings tab of the Market (admin)',
@@ -2119,6 +2203,78 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-admin-alerts-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('sign-in-methods')
+  @ApiOperation({
+    summary: 'The buyer sign-in providers of the Market (admin)',
+    description:
+      'Needs settings.sign-in-methods.view. buyer-sign-in-google (off or on; on by default) and ' +
+      'buyer-sign-in-facebook (off by default), with ' +
+      'its version (0 while the default is in force). `methods` says for each provider whether the ' +
+      'server is set up for it (its keys and the Market redirect URI; null: it cannot be told). ' +
+      'The buyer site offers a provider only when it is on and set up. The email code and the ' +
+      'password have no switch.',
+  })
+  @ApiOkResponse({ type: SignInMethodsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async signInMethods(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewSignInMethods.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-sign-in-methods-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return signInMethodsBody(result.value);
+  }
+
+  @Put('sign-in-methods')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_SIGN_IN_METHODS_STEP_UP)
+  @ApiOperation({
+    summary: 'Switch buyer sign-in providers on or off (admin)',
+    description:
+      'Needs settings.sign-in-methods.manage (protected); refused in an acting-as session. Every ' +
+      'change needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` ' +
+      'for settings.sign-in-methods.change; without it 403 second-factor.required with ' +
+      'details.actionKey). `changes` lists each changed switch once with the version the admin ' +
+      'saw. All or nothing: a stale version is 409 settings.conflict. Live at once: a provider ' +
+      'that is off is refused by the server too, also for a sign-in already on its way. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putSignInMethods(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeSignInMethods.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-sign-in-methods-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

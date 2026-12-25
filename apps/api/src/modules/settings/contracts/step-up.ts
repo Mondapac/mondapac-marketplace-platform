@@ -76,6 +76,14 @@ export const SETTINGS_FOOD_DATA_STEP_UP = 'settings.food-data.change';
  * every mail, so a hijacked session must not rebrand the company quietly (Hassan, PR 1930).
  */
 export const SETTINGS_BUSINESS_DETAILS_STEP_UP = 'settings.business-details.change';
+/** Opening or closing seller sign-up (`PUT settings/admin/seller-sign-up`). */
+export const SETTINGS_SELLER_SIGN_UP_STEP_UP = 'settings.seller-sign-up.change';
+
+/**
+ * Any change of the Buyer sign-in page (`PUT settings/admin/sign-in-methods`): it opens or closes
+ * a way into every buyer's account.
+ */
+export const SETTINGS_SIGN_IN_METHODS_STEP_UP = 'settings.sign-in-methods.change';
 
 /**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
@@ -133,10 +141,14 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   { key: SETTINGS_AGENTS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   // Allergen data entry (diet and allergen plan, DA1): every change.
   { key: SETTINGS_FOOD_DATA_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  // Seller sign-up (seller sign-up journey PR 0.4): opening and closing it.
+  { key: SETTINGS_SELLER_SIGN_UP_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   {
     key: SETTINGS_BUSINESS_DETAILS_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',
   },
+  // Buyer sign-in providers: every change.
+  { key: SETTINGS_SIGN_IN_METHODS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
 ];

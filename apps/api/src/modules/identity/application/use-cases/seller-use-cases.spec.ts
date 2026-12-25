@@ -97,7 +97,7 @@ const keys: ThrottleKeys = {
   origin: (market, origin) => Buffer.from(`${market.marketId}|${origin}`),
 };
 
-function setUp() {
+function setUp(signUpOpen = true) {
   const fakes = new IdentityFakes();
   const clock = new FixedClock(START);
   const ids = new SequenceIdGenerator(clock);
@@ -216,6 +216,7 @@ function setUp() {
     }),
     register: new RegisterSeller(gate, {
       ...common,
+      signUpSwitch: { isOpen: () => Promise.resolve(signUpOpen) },
       teamAccess: fakes.teamAccessRepository,
       seed: new CheckedInRoleSeed(),
       sellerAccess: fakes.sellerAccessRepository,
@@ -356,7 +357,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // `storefront.search-settings.view` is left out for the same reason (Site search settings).
     // `shipping.courier-invoice.view` is left out as finance data: what a fleet bills the platform
     // (delivery cost report, phase 3; the owner's decision of 2026-12-24).
+    // `legal.seller-acceptance.view` is left out until the admin screen that shows the record exists
+    // (seller sign-up journey PR 0.5a).
     const DECRYPTING_VIEW_KEYS = [
+      'legal.seller-acceptance.view',
       'shipping.courier-invoice.view',
       'storefront.appearance.view',
       'storefront.search-settings.view',
@@ -687,6 +691,27 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
   });
 
   describe('RegisterSeller', () => {
+    it('while closed, answers seller-sign-up.closed before it checks, hashes, counts or reads anything', async () => {
+      const s = setUp(false);
+      await s.seed.execute(system, {});
+      const hash = jest.spyOn(s.fakes.hasher, 'hash');
+      const units = s.units.length;
+
+      for (const input of [
+        { displayName: NAME, email: EMAIL, password: PASSWORD, origin: ORIGIN },
+        { displayName: '', email: 'not an address', password: 'x', origin: ORIGIN },
+      ]) {
+        await expect(s.register.execute(anonymous, input)).resolves.toEqual({
+          ok: false,
+          error: { code: 'seller-sign-up.closed' },
+        });
+      }
+      expect(hash).not.toHaveBeenCalled();
+      expect(s.units.length).toBe(units);
+      expect(s.fakes.accounts.size).toBe(0);
+      expect(s.fakes.sellerAccess.size).toBe(0);
+    });
+
     it('answers access.unavailable and writes nothing before the system roles are seeded', async () => {
       const s = setUp();
       const errors = jest.spyOn(Logger.prototype, 'error');

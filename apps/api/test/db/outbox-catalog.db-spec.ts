@@ -303,6 +303,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX commission_rewards_live_idx ON commission_payouts.commission_rewards USING btree (market_id, seller_id, ends_at) WHERE (cancelled_at IS NULL)',
   'commission_payouts.commission_rewards_rate_period_excl':
     "CREATE INDEX commission_rewards_rate_period_excl ON commission_payouts.commission_rewards USING gist (market_id, seller_id, tstzrange(starts_at, ends_at, '[)'::text)) WHERE ((kind = 'RATE'::text) AND (cancelled_at IS NULL))",
+  // Marketing plan PR 3.6: the cost of the rewards reads only the rows with a reward.
+  'commission_payouts.ledger_entries_market_id_occurred_at_reward_idx':
+    'CREATE INDEX ledger_entries_market_id_occurred_at_reward_idx ON commission_payouts.ledger_entries USING btree (market_id, occurred_at) WHERE (reward_amount IS NOT NULL)',
   // Customers 4b follow-up: the seller's savings by month read only the rows with a saving.
   'commission_payouts.ledger_entries_market_id_seller_id_occurred_at_saving_idx':
     'CREATE INDEX ledger_entries_market_id_seller_id_occurred_at_saving_idx ON commission_payouts.ledger_entries USING btree (market_id, seller_id, occurred_at) WHERE (saved_amount IS NOT NULL)',
@@ -609,7 +612,7 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':
-    "CREATE INDEX seller_referrals_open_idx ON marketing.seller_referrals USING btree (market_id, id) WHERE (status = ANY (ARRAY['JOINED'::text, 'RUNNING'::text, 'HELD'::text]))",
+    "CREATE INDEX seller_referrals_open_idx ON marketing.seller_referrals USING btree (market_id, id) WHERE ((status = ANY (ARRAY['JOINED'::text, 'RUNNING'::text, 'HELD'::text])) OR ((status = 'REACHED'::text) AND (reward_state = 'NONE'::text)) OR ((status = 'REJECTED'::text) AND (reward_state = ANY (ARRAY['NONE'::text, 'CANCELLING'::text]))))",
   'promotions.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':

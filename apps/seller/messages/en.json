@@ -531,6 +531,9 @@
       "membership": {
         "none": "This account isn't part of a seller team any more. Ask the shop owner to invite you again."
       },
+      "seller-sign-up": {
+        "closed": "We're not taking new sellers right now. Please try again later."
+      },
       "seller-access": {
         "suspended": "This seller account is suspended. Contact us for details."
       },
@@ -597,6 +600,13 @@
       "action": {
         "submit": "Create account",
         "sign-in": "Already have a seller account? Sign in"
+      },
+      "closed": {
+        "page-title": "Seller sign-up is closed – Mondapac",
+        "title": "We're not taking new sellers right now",
+        "body": "You can't create a seller account until we open again. Please check this page later.",
+        "existing": "If you already have a seller account, you can sign in as usual.",
+        "action": "Sign in"
       }
     },
     "check-email": {

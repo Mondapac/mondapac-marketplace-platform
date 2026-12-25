@@ -60,6 +60,8 @@
     "setting": {
       "support-email": "Support email address",
       "support-email-words": "contact, help, customer support, email address",
+      "buyer-sign-in-google": "Google sign-in for buyers",
+      "buyer-sign-in-facebook": "Facebook sign-in for buyers",
       "food-buyer-display": "Diet and allergen data shown to buyers",
       "assistant-enabled": "Assistant switched on",
       "assistant-audience": "Show to",
@@ -71,6 +73,8 @@
       "wallet-state": "Wallet state",
       "wallet-state-words": "store credit, pause, freeze, turn off",
       "two-step": "Two-step sign-in",
+      "buyer-sign-in-google-words": "sign up, log in, social login, buyer accounts, on, off",
+      "buyer-sign-in-facebook-words": "sign up, log in, social login, buyer accounts, Meta, on, off",
       "food-buyer-display-words": "allergens, allergy, diet, food preferences, buyer site, on, off",
       "assistant-enabled-words": "smart assistant, on, off, chat",
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
@@ -201,7 +205,52 @@
     "promotions": "Promotions",
     "coupons": "Coupons",
     "buyer-referral": "Buyer referral",
-    "campaigns": "Campaigns"
+    "campaigns": "Campaigns",
+    "automatic-emails": "Automatic emails"
+  },
+  "automatic-emails": {
+    "title": "Automatic emails",
+    "card": "Emails that go out by themselves",
+    "help": "They go only to customers who agreed to offers by email, at most two marketing emails a week together with your campaigns, and never at night. For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
+    "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent. The setting of the market is not on this page.",
+    "sender": "Nothing is sent until the business name, number and address are filled in under Settings, General, Business details, and there is a support email address.",
+    "mode-test": "Automatic emails are being tried. They go to test accounts only, never to customers.",
+    "view-only": "You can see this page, but not change it.",
+    "no-access": "You do not have access to this page.",
+    "unavailable": "The automatic emails could not be read. Try again.",
+    "weekly-limit": "{count, number} not sent: two emails in that week already",
+    "on": "On",
+    "off": "Off",
+    "changed": "{who}, {when}",
+    "col": {
+      "email": "Email",
+      "state": "State",
+      "sent": "Sent in the last {days, number} days"
+    },
+    "email": {
+      "welcome": {
+        "name": "Welcome",
+        "when": "From one hour after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
+      },
+      "coupon-ending": {
+        "name": "Coupon ends soon",
+        "when": "Up to three days before a coupon the customer can use ends, but not in the last 12 hours."
+      },
+      "win-back": {
+        "name": "It has been a while",
+        "when": "60 to 67 days after the last paid order. It has no coupon."
+      }
+    },
+    "done": {
+      "on": "{name} is on",
+      "off": "{name} is off"
+    },
+    "problem": {
+      "changed": "Another admin changed this first. The page now shows the latest.",
+      "network": "There is no connection. Nothing was changed.",
+      "denied": "You are not allowed to do this.",
+      "generic": "Something went wrong. Check the switch and try again."
+    }
   },
   "analytics": {
     "page-name": "Analytics / {page}",
@@ -525,7 +574,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -864,15 +913,19 @@
           "promotion": "Promotions",
           "first-order": "First-order discount",
           "free-shipping": "Free delivery",
-          "coupon": "Coupons"
+          "coupon": "Coupons",
+          "seller-referral": "Shop referrals"
         },
+        "seller-referral-note": "Not a discount: commission Mondapac did not charge, after refunds.",
+        "seller-referral-uses": "{count, plural, one {# order} other {# orders}}",
+        "seller-referral-held-back": "Fewer than 5 orders",
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
         "released": "{count, plural, one {# cancelled order} other {# cancelled orders}} gave back {amount} (not in the total).",
         "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders used a discount.",
+        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost.",
         "held": "Held back",
         "action": "View discounts",
         "of-gmv": "{share} of GMV",
@@ -1847,6 +1900,8 @@
         "at-submission": "At submission",
         "approval": "Approval",
         "blocks": "Blocked until the register check passes or a manual check is recorded",
+        "blocks-negative": "Blocked until the register shows the business as active",
+        "blocks-manual": "Blocked until a new manual check shows the business as active",
         "clear": "Not blocked",
         "state-value": {
           "not-performed": "Not checked",
@@ -1902,7 +1957,10 @@
       "reload": "Read the application again",
       "choose": "Choose",
       "cancel": "Cancel",
-      "blocked": "Approval is blocked until the register check is active. Record a manual check below, or wait for a lookup.",
+      "blocked": "Approval is blocked until the register shows the business as active. Ask the register again, or record a manual check.",
+      "blocked-no-lookup": "Approval is blocked until a manual register check is recorded.",
+      "blocked-negative": "Approval is blocked because the register shows this business as not found or cancelled. A manual check can't change that. Ask the register again, or reject the application.",
+      "blocked-manual": "Approval is blocked because the recorded manual check is out of date or didn't show the business as active. Look the business up again and record a new manual check.",
       "approve": "Approve",
       "approve-confirm": "Approve this application? The seller can start selling once it is approved.",
       "approve-yes": "Yes, approve",
@@ -2841,6 +2899,41 @@
       "labelled": "{hours} · {label}",
       "show-all": "Show all {count} days",
       "zone": "Times are on the store's clock ({zone})."
+    },
+    "relookup": {
+      "ask": "Ask the register again",
+      "help": "If the register's answer looks wrong or out of date, ask again. A match doesn't prove that the applicant controls the business.",
+      "answer": {
+        "active": "The register shows this business as active.",
+        "changed": "The register shows this business as active, but the seller has since changed their details. Ask again.",
+        "not-found": "The register doesn't show this business number.",
+        "cancelled": "The register shows this business number as cancelled.",
+        "kept": "The register couldn't be reached, so the last result stays. Try again later.",
+        "no-answer": "The register couldn't be reached. Try again later.",
+        "other": "The register was asked again."
+      },
+      "error": {
+        "daily-limit": "You've used today's register checks. Try again tomorrow.",
+        "market-limit": "This market has used today's register checks. Try again tomorrow.",
+        "no-lookup": "This market has no register lookup. Record a manual check instead.",
+        "no-number": "The seller hasn't saved a business number.",
+        "approved": "This seller is already approved.",
+        "in-progress": "A decision on this application is being settled. Try again in a minute.",
+        "number-changed": "The business number or its result changed meanwhile. Check the result shown now, and ask again if you need to.",
+        "not-found": "This seller no longer exists.",
+        "denied": "You don't have access to check the register.",
+        "csrf": "Your session could not be checked. Reload the page and try again.",
+        "unavailable": "The register check could not be sent. Try again later.",
+        "unknown": "Something went wrong. Try again."
+      },
+      "now": {
+        "title": "Register check for the saved number",
+        "body": "This is the business number the seller has saved now. It may differ from the one in their last application.",
+        "submit": "Submission",
+        "submit-blocked": "The seller can't submit until the register shows the business as active or they save another number",
+        "submit-open": "Not blocked by the register check"
+      },
+      "wait": "You can't ask the register while a decision is being settled. Reload the page in a minute."
     }
   },
   "certificates": {
@@ -9740,11 +9833,13 @@
       "no-access-body": "Your role doesn't include any settings page. Ask an admin who manages roles to add one.",
       "group": {
         "general": "General",
+        "sellers": "Sellers",
         "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
         "food": "Food & diet",
         "storefront": "Storefront",
+        "buyers": "Buyer accounts",
         "money": "Money & tax",
         "marketing": "Marketing",
         "ai": "AI",
@@ -9767,12 +9862,14 @@
         "roles": "Roles & permissions",
         "lists": "List paging",
         "business-details": "Business details",
+        "seller-sign-up": "Seller sign-up",
         "ai": "Write with AI",
         "ai-gateway": "AI Gateway",
         "ai-models": "AI Models",
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
+        "buyer-sign-in": "Buyer sign-in",
         "food-data": "Food data",
         "order-acceptance": "Order acceptance",
         "order-alerts": "Order alerts",
@@ -9795,12 +9892,14 @@
         "refund-limits": "Seller refund caps,refund cap",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
+        "seller-sign-up": "Registration,register,new sellers,open,closed,sign up",
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
+        "buyer-sign-in": "sign up,log in,login,register,Google,Facebook,social login,buyer accounts",
         "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready,store hours,opening hours,pause,busy,closed days,special days",
         "order-alerts": "Sound,ring,alert,volume,repeat,silence,mute,new order,notification",
@@ -9821,6 +9920,7 @@
         "service-areas": "Names customers and sellers see for each area",
         "lists": "Page numbers or previous and next in lists",
         "business-details": "The company's legal name, trading name, ABN and address, used by the footer, search engines and emails",
+        "seller-sign-up": "Whether new sellers can create an account themselves",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
         "tax": "How the tax of an order line is worked out",
@@ -9838,6 +9938,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
+        "buyer-sign-in": "Which methods buyers can use to sign up and log in",
         "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, how long they have, and the stores' own opening hours",
         "order-alerts": "The sound of a new order in every shop, and how often it rings",
@@ -16221,11 +16322,17 @@
         "content": {
           "change": "change the blocked words list"
         },
+        "sign-in-methods": {
+          "change": "change the Buyer sign-in settings"
+        },
         "food-data": {
           "change": "change the Food data settings"
         },
         "business-details": {
           "change": "change the business details"
+        },
+        "seller-sign-up": {
+          "change": "open or close seller sign-up"
         }
       },
       "assistant": {
@@ -25414,6 +25521,31 @@
       "unknown": "Something went wrong. Try again."
     }
   },
+  "seller-sign-up-setting": {
+    "title": "Seller sign-up",
+    "permission-view": "Seller sign-up: view",
+    "load-failed": "Couldn't load this setting.",
+    "read-only": "You can view this setting but not change it.",
+    "section": "New sellers",
+    "intro": "Sellers who already have an account are not affected.",
+    "review-section": "Review",
+    "version-defaults": "Not changed yet. The default is in force.",
+    "version": "Version {version}",
+    "saved": "Saved.",
+    "label": "Accept new sellers",
+    "help": "When closed, the Sell page and the seller panel say you are not taking new sellers, and nobody can create a seller account there. Team invitations keep working. Changing this asks for your two-step code.",
+    "open": "Open",
+    "closed": "Closed",
+    "error": {
+      "invalid": "This value isn't allowed.",
+      "conflict": "Someone changed this setting. Reload the page and try again.",
+      "denied": "You don't have permission to change this setting.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
   "variants": {
     "title": "Variants",
     "no-access": "You need the catalog.variant.view permission to see variants.",
@@ -30346,6 +30478,22 @@
         ],
         "related": []
       },
+      "settings-buyer-sign-in": {
+        "title": "Buyer sign-in",
+        "about": "Which methods buyers can use to sign up and log in on the buyer site.",
+        "good": [
+          "Email always works, so buyers can still log in when another method is off.",
+          "A method shows to buyers only when it is on and its keys are on the server.",
+          "Buyers who are already logged in stay logged in when you switch a method off.",
+          "Saving asks for a fresh two-step code."
+        ],
+        "related": [
+          {
+            "label": "Account deletion",
+            "href": "/settings/account-deletion"
+          }
+        ]
+      },
       "settings-food-data": {
         "title": "Food data",
         "about": "Whether buyers see diet and allergen data and the Food preferences page, how sellers enter food facts, and the numbers behind the low sugar, low salt and low carb labels.",
@@ -30721,6 +30869,17 @@
         ],
         "related": []
       },
+      "settings-seller-sign-up": {
+        "title": "Seller sign-up",
+        "about": "Whether people can create a seller account themselves. When it is closed, the Sell page and the seller panel say so, and the server refuses new accounts.",
+        "good": [
+          "Sellers who already have an account sign in, confirm their email and finish their application as before.",
+          "Invitations to a store's team keep working.",
+          "Saving asks for your two-step code.",
+          "A change is in force at once and is kept in the audit log."
+        ],
+        "related": []
+      },
       "settings-social-media": {
         "title": "Social media",
         "about": "Which social networks the storefront footer shows and their links. The company ABN is on Settings › Business details.",
@@ -31041,6 +31200,20 @@
             "label": "Promotion rules",
             "href": "/settings/promotions"
           }
+        ]
+      },
+      "automatic-emails": {
+        "title": "Automatic emails",
+        "about": "Three emails that go to a customer by themselves: a welcome, a coupon that ends soon, and a reminder after a while without an order.",
+        "good": [
+          "They go only to customers who agreed to offers by email.",
+          "A customer gets at most two marketing emails a week, campaigns included, and none at night.",
+          "A small part of the customers is left out of each email, so that its effect can be measured later.",
+          "Switching one on asks for a two-step code. Switching one off does not."
+        ],
+        "related": [
+          { "label": "Campaigns", "href": "/campaigns" },
+          { "label": "Coupons", "href": "/coupons" }
         ]
       },
       "campaigns": {
@@ -31853,6 +32026,56 @@
       "unknown": "Something went wrong. Try again."
     },
     "categories-link": "Flagged categories"
+  },
+  "buyer-sign-in": {
+    "title": "Buyer sign-in",
+    "permission-view": "View the Buyer sign-in settings",
+    "load-failed": "The Buyer sign-in settings could not be loaded.",
+    "read-only": "You can see these settings but not change them.",
+    "version-defaults": "Starting values, never changed",
+    "changed-before": "Changed before",
+    "saved": "Buyer sign-in settings saved.",
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "setup-unknown": "We couldn't check the setup. Reload the page to try again.",
+    "setup": {
+      "ready": "Ready",
+      "missing": "Not set up",
+      "unknown": "Setup not known"
+    },
+    "section": {
+      "email": "Email",
+      "providers": "Other sign-in methods"
+    },
+    "email-intro": "Always available, so buyers can still log in if another method is off.",
+    "email": {
+      "label": "Email code or password",
+      "help": "Buyers sign up with a code sent to their email. They log in with a new code or with their password.",
+      "always": "Always on"
+    },
+    "providers-intro": "Let buyers use an account they already have. If you switch a method off, its buyers can log in with an email code.",
+    "google": {
+      "label": "Google",
+      "help": "Shows \"Continue with Google\" on the sign-up and log-in pages.",
+      "missing": "Not set up: the Google keys are missing on the server. Buyers can't use it until they are added."
+    },
+    "facebook": {
+      "label": "Facebook",
+      "help": "Shows \"Continue with Facebook\" on the sign-up and log-in pages. Facebook gives us no email, so the first time, buyers log in or sign up with their email, then connect Facebook.",
+      "missing": "Not set up: the Facebook keys are missing on the server. Buyers can't use it until they are added."
+    },
+    "error": {
+      "invalid": "This change isn't allowed. Reload the page and try again.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
   },
   "food-data-settings": {
     "title": "Food data",
@@ -33508,6 +33731,7 @@
       "icu-placeholder-type": "Placeholder “{name}” has the wrong kind.",
       "icu-select-branches": "The choices of “{name}” do not match the English.",
       "icu-plural-forms": "The plural forms of “{name}” do not fit this language.",
+      "icu-plural-one": "In this language the form “one” of “{name}” is also used for other numbers. Write # in it, and put words for exactly one in =1.",
       "icu-tags": "The tags do not match the English: “{name}”.",
       "claim-new-claim": "The translation makes a claim that the English does not make.",
       "claim-check-unavailable": "The claim check is not available. Try again shortly."

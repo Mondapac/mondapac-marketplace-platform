@@ -143,9 +143,7 @@ export interface SaveInput {
  * ({@link hasNewClaim}), not a refusal, and the key decides whether the row is sensitive.
  */
 export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly SaveProblem[]> {
-  const problems: SaveProblem[] = [
-    ...checkTranslation(input.english, input.text, input.pluralCategories),
-  ];
+  const problems: SaveProblem[] = [...checkTranslation(input.english, input.text, input)];
   let inEnglish: boolean;
   let inText: boolean;
   try {

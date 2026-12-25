@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-storefront-published-version-content-guard",
+  "area": "storefront",
+  "title": "نگهبان پایگاه داده برای محتوای نسخهٔ منتشرشدهٔ صفحه‌ها",
+  "desc": "placements و layout نسخهٔ منتشرشده فقط در کد محافظت می‌شوند؛ نقش mondapac_app هنوز اجازهٔ UPDATE دارد. یک trigger روی storefront.page_versions باید پس از پر شدن published_at تغییر این دو ستون را رد کند، تا متنی که فروشنده پذیرفته است همیشه بماند. hash ثبت‌شده تغییر را نشان می‌دهد ولی متن را برنمی‌گرداند.",
+  "src": "بازبینی مجتبی و حسن، PR 0.5a مسیر ثبت‌نام فروشنده؛ docs/modules/legal/seller-acceptance.md",
+  "date": "2026-12-25",
+  "trig": "پیش از نخستین فروشندهٔ واقعی",
+  "prio": "متوسط",
+  "status": "موکول"
+}

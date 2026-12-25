@@ -72,6 +72,11 @@ import {
   ownerPath,
   type SellerOwnerRead,
 } from '../../../../src/sellers/owner-types.ts';
+import { RegisterNowCard } from '../../../../src/sellers/register-now-card.tsx';
+import {
+  registerCheckPath,
+  type RegisterCheckRead,
+} from '../../../../src/sellers/register-check-types.ts';
 import { SellerHeader } from '../../../../src/sellers/seller-header.tsx';
 import { known } from '../../../../src/sellers/format.ts';
 import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
@@ -467,6 +472,12 @@ export default async function SellerReviewPage({
       // Cultures follow approval: a pending or rejected application has none to decide yet.
       const showCultures = result.body.access !== 'pending' && result.body.access !== 'rejected';
       const cultures = showCultures ? await loadCultures(sellerId, true) : null;
+      // Not approved and nothing waiting (withdrawn, rejected): the saved number can differ from
+      // the one of the application shown, so its register state has a card of its own.
+      const registerNow =
+        showCultures || result.body.current.status === 'pending'
+          ? null
+          : await loadRegisterNow(sellerId, permissionKeys);
       panel = (
         <div className="flex flex-col gap-6">
           <ReviewView
@@ -479,6 +490,14 @@ export default async function SellerReviewPage({
               hideHref: `/sellers/${sellerId}?tab=business`,
             }}
           />
+          {registerNow === null ? null : (
+            <RegisterNowCard
+              sellerId={sellerId}
+              check={registerNow}
+              csrfToken={csrfToken}
+              zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+            />
+          )}
           {showCultures ? (
             <CulturesCard
               sellerId={sellerId}
@@ -762,17 +781,43 @@ export default async function SellerReviewPage({
   if (result.kind === 'not-found') return message('not-found');
   if (result.kind === 'conflict') {
     // Nothing submitted yet: the page shows where the seller stands instead of a dead end.
-    const progress = await loadProgress(sellerId, gate.session.permissionKeys);
+    const [progress, registerNow] = await Promise.all([
+      loadProgress(sellerId, gate.session.permissionKeys),
+      loadRegisterNow(sellerId, gate.session.permissionKeys),
+    ]);
+    const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
     return progress === null
       ? message('no-revision')
       : shell(
-          <ProgressView
-            progress={progress}
-            zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
-          />,
+          <div className="flex flex-col gap-6">
+            <ProgressView progress={progress} zone={zone} />
+            {registerNow === null ? null : (
+              <RegisterNowCard
+                sellerId={sellerId}
+                check={registerNow}
+                csrfToken={gate.session.csrfToken}
+                zone={zone}
+              />
+            )}
+          </div>,
         );
   }
   return message('unavailable');
+}
+
+/**
+ * The register state of the number the seller has saved, or null when there is nothing to ask again:
+ * the role may not, the Market has no lookup, no number is saved, or it cannot be read.
+ */
+async function loadRegisterNow(
+  sellerId: string,
+  permissionKeys: readonly string[],
+): Promise<RegisterCheckRead | null> {
+  if (!permissionKeys.includes(CHECK_PERMISSION)) return null;
+  const read = await serverGet<RegisterCheckRead>(registerCheckPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  if (read.kind !== 'ok') return null;
+  return read.body.lookup === 'configured' && read.body.identifierSaved ? read.body : null;
 }
 
 /** Where a seller with no submission stands, or null when the role cannot see it or it fails. */

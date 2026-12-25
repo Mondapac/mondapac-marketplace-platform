@@ -5,7 +5,7 @@ import { SETTINGS_ADMIN_NAMES, type AdminNames } from './application/ports/admin
 import { ChangeOfferReviewEmergencyStop } from './application/use-cases/change-offer-review-emergency-stop.use-case';
 import { ViewOfferReviewEmergencyStop } from './application/use-cases/view-offer-review-emergency-stop.use-case';
 import { FacadeAdminNames } from './infrastructure/facade-admin-names';
-import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import { Logger, Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
@@ -67,6 +67,7 @@ import { ChangeMonthlyRevenueTargetSetting } from './application/use-cases/chang
 import { ReadMonthlyRevenueTarget } from './application/use-cases/read-monthly-revenue-target.use-case';
 import { ViewMonthlyRevenueTargetSetting } from './application/use-cases/view-monthly-revenue-target-setting.use-case';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
+import { SELLER_SIGN_UP_SWITCH_SOURCE } from '../../platform/market-config/seller-sign-up-switch';
 import { ViewAiSettings } from './application/use-cases/view-ai-settings.use-case';
 import { ChangeOfferReviewSettings } from './application/use-cases/change-offer-review-settings.use-case';
 import { ViewOfferReviewSettings } from './application/use-cases/view-offer-review-settings.use-case';
@@ -82,6 +83,11 @@ import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
 import { ReadStoreHoursLimits } from './application/use-cases/read-store-hours-limits.use-case';
+import {
+  SettingsSellerSignUpSwitch,
+  sellerSignUpDefaultOf,
+  type SignUpOpenAtStart,
+} from './application/seller-sign-up-switch';
 import { storeHoursDefaultOf } from './application/store-hours-defaults';
 import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-order-acceptance.use-case';
 import { ViewAgentsSettings } from './application/use-cases/view-agents-settings.use-case';
@@ -92,12 +98,18 @@ import { ViewSocialMediaSettings } from './application/use-cases/view-social-med
 import { ChangeSocialMediaSettings } from './application/use-cases/change-social-media-settings.use-case';
 import { ViewBusinessDetails } from './application/use-cases/view-business-details.use-case';
 import { ChangeBusinessDetails } from './application/use-cases/change-business-details.use-case';
+import { ViewSellerSignUpSetting } from './application/use-cases/view-seller-sign-up-setting.use-case';
+import { ChangeSellerSignUpSetting } from './application/use-cases/change-seller-sign-up-setting.use-case';
 import { ViewStorefrontListingSettings } from './application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from './application/use-cases/change-storefront-listing-settings.use-case';
 import { ViewFoodDataSettings } from './application/use-cases/view-food-data-settings.use-case';
 import { ChangeFoodDataSettings } from './application/use-cases/change-food-data-settings.use-case';
 import { ReadFoodDataSettings } from './application/use-cases/read-food-data-settings.use-case';
 import { ReadFoodDataSettingsSystem } from './application/use-cases/read-food-data-settings-system.use-case';
+import { ViewSignInMethods } from './application/use-cases/view-sign-in-methods.use-case';
+import { ChangeSignInMethods } from './application/use-cases/change-sign-in-methods.use-case';
+import { ReadSignInMethods } from './application/use-cases/read-sign-in-methods.use-case';
+import { FacadeSignInReadiness } from './infrastructure/facade-sign-in-readiness';
 import { ViewOrderAlertsSettings } from './application/use-cases/view-order-alerts-settings.use-case';
 import { ChangeOrderAlertsSettings } from './application/use-cases/change-order-alerts-settings.use-case';
 import { ReadOrderAlerts } from './application/use-cases/read-order-alerts.use-case';
@@ -156,6 +168,12 @@ import {
 } from './presentation/settings.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: SettingsDependencies) => U;
+
+/** `identity.sellerSignUp.open` of the Market's config; a Market without it starts closed. */
+const signUpOpenAtStart =
+  (markets: MarketRegistry): SignUpOpenAtStart =>
+  (market) =>
+    markets.get(market.marketId).identity.sellerSignUp?.open === true;
 
 const PORTS: readonly [keyof SettingsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
@@ -253,6 +271,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChangeFoodDataSettings,
       ReadFoodDataSettings,
       ReadFoodDataSettingsSystem,
+      ChangeSignInMethods,
+      ReadSignInMethods,
       ViewMonthlyRevenueTargetSetting,
       ReadMonthlyRevenueTarget,
       ChangeReviewsEmergencyStop,
@@ -276,6 +296,28 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           reviewsDefaultOf(markets.get(context.market.marketId).reviews),
         ),
     })),
+    // The Seller sign-up page: with no row the Market's config value, closed when it has none.
+    ...[ViewSellerSignUpSetting, ChangeSellerSignUpSetting].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
+        new type(gate, dependenciesOf(values), sellerSignUpDefaultOf(signUpOpenAtStart(markets))),
+    })),
+    // The platform port identity asks, bound by SellerSignUpSwitchModule.register.
+    {
+      provide: SELLER_SIGN_UP_SWITCH_SOURCE,
+      inject: [UNIT_OF_WORK, MARKET_SETTING_REPOSITORY, MarketRegistry],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        markets: MarketRegistry,
+      ) =>
+        new SettingsSellerSignUpSwitch(
+          { unitOfWork, settings },
+          signUpOpenAtStart(markets),
+          new Logger(SettingsSellerSignUpSwitch.name),
+        ),
+    },
     // The Order acceptance page: a store hours limit with no row is the Market's config value.
     ...[ViewOrderAcceptanceSettings, ChangeOrderAcceptanceSettings].map(
       (type): FactoryProvider => ({
@@ -576,6 +618,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (identity: IdentityFacade): AdminNames => new FacadeAdminNames(identity),
     },
     {
+      provide: ViewSignInMethods,
+      inject: [USE_CASE_GATE, IDENTITY_FACADE, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, identity: IdentityFacade, ...values: unknown[]) =>
+        new ViewSignInMethods(gate, {
+          settings: dependenciesOf(values),
+          readiness: new FacadeSignInReadiness(identity),
+        }),
+    },
+    {
       provide: ViewOfferReviewEmergencyStop,
       inject: [USE_CASE_GATE, SETTINGS_ADMIN_NAMES, ...PORTS.map(([, token]) => token)],
       useFactory: (gate: UseCaseGate, names: AdminNames, ...values: unknown[]) =>
@@ -633,6 +684,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadOrderAlerts,
         ReadOrderAlertsSystem,
         ReadStoreHoursLimits,
+        ReadSignInMethods,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -652,6 +704,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         orderAlerts: ReadOrderAlerts,
         orderAlertsSystem: ReadOrderAlertsSystem,
         storeHoursLimits: ReadStoreHoursLimits,
+        signInMethods: ReadSignInMethods,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -671,6 +724,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           orderAlerts,
           orderAlertsSystem,
           storeHoursLimits,
+          signInMethods,
         ),
     },
   ],
@@ -679,6 +733,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AI_GATEWAY_CONTROLS,
     AI_IN_HOUSE_ROLLBACK_NOTICES,
     MAIL_COMPANY_DETAILS,
+    SELLER_SIGN_UP_SWITCH_SOURCE,
   ],
 })
 export class SettingsModule {}

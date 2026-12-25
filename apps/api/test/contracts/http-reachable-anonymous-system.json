@@ -330,6 +330,11 @@
     "reason": "The storefront's Create account form shows the Market's password length rule before the visitor has an account; the answer is the Market's configuration only."
   },
   {
+    "name": "identity.view-seller-sign-up",
+    "rule": "anonymous",
+    "reason": "The seller sign-up pages show whether the Market takes new sellers, the password length rule and the kind of business number before the visitor has an account; the answer is the Market's public configuration only."
+  },
+  {
     "name": "languages.end-language-preview",
     "rule": "anonymous",
     "reason": "Exit on the buyer site's staff-preview bar (ADR-0057 decision 10), called by the site's server. The request carries the preview cookie's secret in a header, which is the proof; it can only close that one preview of the request's Market, and answers whether there was one open. No account data."
