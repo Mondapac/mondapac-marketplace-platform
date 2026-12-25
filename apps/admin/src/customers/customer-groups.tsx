@@ -54,7 +54,7 @@ export function CustomerGroups({
 
   const read = useCallback(async () => {
     setLoad({ state: 'loading' });
-    const result = await callApi<CustomerGroupsAnswer>('GET', 'customers/admin/groups');
+    const result = await callApi<CustomerGroupsAnswer>('GET', 'customers/admin/groups?counts=live');
     if (result.ok) {
       setLoad({ state: 'ready', items: result.body.items });
       return;
@@ -97,7 +97,7 @@ export function CustomerGroups({
       id: 'members',
       header: t('col.members'),
       numeric: true,
-      cell: (group) => number(group.memberCount),
+      cell: (group) => (group.memberCount === null ? '—' : number(group.memberCount)),
     },
     {
       id: 'kind',

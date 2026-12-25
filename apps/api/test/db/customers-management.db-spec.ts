@@ -148,13 +148,13 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       };
       expect(await inUnit(market, () => groups.update(market, change))).toBe('ok');
       expect(await inUnit(market, () => groups.update(market, change))).toBe('stale');
-      const found = await inUnit(market, () => groups.find(market, made.id, T0));
+      const found = await inUnit(market, () => groups.find(market, made.id));
       expect([found?.name, found?.version, found?.description]).toEqual([
         `${tag} renamed`,
         2,
         'Cafés',
       ]);
-      expect(await inUnit(other, () => groups.find(other, made.id, T0))).toBeNull();
+      expect(await inUnit(other, () => groups.find(other, made.id))).toBeNull();
     });
 
     it('adds only the Market’s directory rows, once, and the list filters and shows the group', async () => {
@@ -170,7 +170,7 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       expect(
         await inUnit(market, () => groups.addMembers(market, made.id, [a], admin, T0)),
       ).toEqual([]);
-      const found = await inUnit(market, () => groups.find(market, made.id, T0));
+      const found = await inUnit(market, () => groups.find(market, made.id));
       expect(found?.memberCount).toBe(2);
       const listed = await inUnit(market, () =>
         reader.ids(market, { selector: { ...BLANK, group: made.id }, now: T0, zone: 'UTC' }, 100),
@@ -181,6 +181,7 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       expect(await inUnit(market, () => groups.isMember(market, made.id, a, T0))).toEqual({
         member: true,
         archived: false,
+        kind: 'manual',
       });
       expect(await inUnit(other, () => groups.isMember(other, made.id, a, T0))).toBeNull();
       const removed = await inUnit(market, () =>
@@ -190,6 +191,7 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       expect(await inUnit(market, () => groups.isMember(market, made.id, a, T0))).toEqual({
         member: false,
         archived: false,
+        kind: 'manual',
       });
     });
 
@@ -424,6 +426,6 @@ describe.each(TEST_MARKETS)('customers management in market %s (database)', (cod
       );
       expect([table, left.rowCount]).toEqual([table, 0]);
     }
-    expect((await inUnit(market, () => groups.find(market, made.id, T0)))?.memberCount).toBe(0);
+    expect((await inUnit(market, () => groups.find(market, made.id)))?.memberCount).toBe(0);
   });
 });

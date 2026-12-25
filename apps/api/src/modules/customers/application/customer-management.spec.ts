@@ -325,13 +325,19 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
       });
       const { groupId } = made.value;
       const member = (accountId: string) => t.membership.execute(t.system, { groupId, accountId });
-      expect(await member(newcomer.accountId)).toEqual(ok({ member: true }));
-      expect(await member(regular.accountId)).toEqual(ok({ member: false }));
-      expect(await member(disabled.accountId)).toEqual(ok({ member: false }));
+      expect(await member(newcomer.accountId)).toEqual(ok({ member: true, kind: 'rule' }));
+      expect(await member(regular.accountId)).toEqual(ok({ member: false, kind: 'rule' }));
+      expect(await member(disabled.accountId)).toEqual(ok({ member: false, kind: 'rule' }));
       // The first order takes the customer out at once; nobody edits a list.
       t.listReader.rowsOf.set(market.marketId, [{ ...newcomer, orderCount: 1, lastOrderAt: NOW }]);
-      expect(await member(newcomer.accountId)).toEqual(ok({ member: false }));
-      const listed = await t.list.execute(manager.context, {});
+      expect(await member(newcomer.accountId)).toEqual(ok({ member: false, kind: 'rule' }));
+      // Only the Groups page asks for the count; a picker needs the name.
+      const named = await t.list.execute(manager.context, {});
+      expect(named.ok && named.value.items[0]!.memberCount).toBeNull();
+      expect(failure(await t.list.execute(manager.context, { counts: 'all' }))).toBe(
+        'validation.failed',
+      );
+      const listed = await t.list.execute(manager.context, { counts: 'live' });
       expect(listed.ok && listed.value.items[0]!.memberCount).toBe(0);
     });
 
@@ -395,6 +401,11 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
         ok({ version: 2, memberCount: 1, liveSegmentUse: 'some' }),
       );
       expect(failure(await t.update.execute(manager.context, change))).toBe('customers.conflict');
+      // Every rule stays readable under the version that set it, areas included.
+      expect(t.groups.rules.map(({ version, rule }) => [version, rule.orders?.max])).toEqual([
+        [1, 0],
+        [2, undefined],
+      ]);
       expect(t.audits.at(-1)).toMatchObject({
         action: 'customers.customer-group.changed',
         before: { ordersMax: 0, lastOrderOlderThanDays: null },
@@ -416,7 +427,7 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
       const { leaving } = { leaving: t.listReader.rowsOf.get(market.marketId)![2]! };
       expect(
         await t.membership.execute(t.system, { groupId, accountId: leaving.accountId }),
-      ).toEqual(ok({ member: false }));
+      ).toEqual(ok({ member: false, kind: 'rule' }));
     });
 
     it('holds at most 50 of them in a Market', async () => {

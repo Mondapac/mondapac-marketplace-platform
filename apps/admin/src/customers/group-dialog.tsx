@@ -10,7 +10,7 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { GroupRuleFields } from './group-rule-fields.tsx';
 import { RulePreviewNote, useRulePreview } from './group-rule-preview.tsx';
@@ -76,6 +76,8 @@ export function GroupDialog({
   // Counts refused saves: each one takes the admin to the first field to correct.
   const [refusals, setRefusals] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const [start, setStart] = useState('');
+  const noteId = useId();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function GroupDialog({
     if (!open) return;
     setKind(group?.kind ?? 'manual');
     setRuleForm(group?.rule ? ruleFormOf(group.rule) : EMPTY_RULE_FORM);
+    setStart('');
     setChecked(false);
     setName(group?.name ?? '');
     setDescription(group?.description ?? '');
@@ -101,7 +104,12 @@ export function GroupDialog({
 
   useEffect(() => {
     if (refusals > 0) {
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      const first = formRef.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"], [data-rule-error]',
+      );
+      first?.focus();
+      // The field's message sits under it: keep both clear of the pinned footer.
+      first?.scrollIntoView?.({ block: 'center' });
     }
   }, [refusals]);
 
@@ -187,10 +195,26 @@ export function GroupDialog({
           <Button variant="secondary" disabled={pending} onClick={close}>
             {t('cancel')}
           </Button>
-          <Button loading={pending} disabled={counting} onClick={() => void save()}>
+          <Button
+            loading={pending}
+            softDisabled={counting}
+            aria-describedby={kind === 'rule' ? noteId : undefined}
+            onClick={() => void save()}
+          >
             {group === null ? t('create') : t('save')}
           </Button>
         </>
+      }
+      // Beside the button, so the number is seen before saving however long the form is.
+      actionsNote={
+        kind === 'rule' ? (
+          <RulePreviewNote
+            id={noteId}
+            preview={preview}
+            changed={group !== null && ruleChanged}
+            onRetry={retry}
+          />
+        ) : undefined
       }
     >
       <form
@@ -227,6 +251,7 @@ export function GroupDialog({
               label: t(`kind.${value}`),
               help: t(`kind.${value}-help`),
             }))}
+            note={t('kind.note')}
             onChange={(value) => {
               setKind(value === 'rule' ? 'rule' : 'manual');
               setChecked(false);
@@ -234,21 +259,14 @@ export function GroupDialog({
           />
         ) : null}
         {kind === 'rule' ? (
-          <>
-            <GroupRuleFields
-              form={ruleForm}
-              errors={checked && read?.ok === false ? read.errors : {}}
-              startingPoints={group === null}
-              canReadAreas={canReadAreas}
-              disabled={pending}
-              onChange={setRuleForm}
-            />
-            <RulePreviewNote
-              preview={preview}
-              changed={group !== null && ruleChanged}
-              onRetry={retry}
-            />
-          </>
+          <GroupRuleFields
+            form={ruleForm}
+            errors={checked && read?.ok === false ? read.errors : {}}
+            start={group === null ? { value: start, onChange: setStart } : null}
+            canReadAreas={canReadAreas}
+            disabled={pending}
+            onChange={setRuleForm}
+          />
         ) : null}
         {error === null ? null : (
           <p role="alert" className="text-sm text-critical-fg">

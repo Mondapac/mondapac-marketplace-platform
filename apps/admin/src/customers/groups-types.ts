@@ -32,7 +32,8 @@ export interface CustomerGroup {
   readonly rule: GroupRule | null;
   readonly archived: boolean;
   readonly archivedAt: string | null;
-  readonly memberCount: number;
+  /** Null for a group with conditions, unless the read asked for it (`counts=live`). */
+  readonly memberCount: number | null;
   readonly createdByAccountId: string;
   readonly createdAt: string;
   readonly updatedAt: string;

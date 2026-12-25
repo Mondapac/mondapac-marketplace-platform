@@ -2197,6 +2197,7 @@ describe('relay of the customers list and customer page', () => {
 
     it.each([
       ['GET', 'customers/admin/groups'],
+      ['GET', 'customers/admin/groups?counts=live'],
       ['POST', 'customers/admin/groups'],
       ['POST', 'customers/admin/groups/preview'],
       ['GET', `customers/admin/groups/${G}`],

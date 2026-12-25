@@ -1645,6 +1645,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'customers.customer_group_members': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Marketing plan PR 5.2: the order facts of the rule-based groups are deleted and inserted by
     // the sync, never updated; the erasure cascades from the directory row.
+    'customers.customer_group_rules': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'customers.customer_recent_orders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'customers.customer_order_marks': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'customers.customer_notes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },

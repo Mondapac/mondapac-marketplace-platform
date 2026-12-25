@@ -35,7 +35,7 @@ interface GroupRow {
   readonly _count: { readonly members: number };
 }
 
-/** A group with its member rows; a rule group's count is worked out by the caller. */
+/** A group with its member rows; a rule group's members are not counted here. */
 const groupOf = (row: GroupRow): CustomerGroupWithCount => ({
   id: row.id as Id<'CustomerGroup'>,
   name: row.name,
@@ -47,17 +47,14 @@ const groupOf = (row: GroupRow): CustomerGroupWithCount => ({
   createdAt: instant(row.createdAt),
   updatedAt: instant(row.updatedAt),
   version: row.version,
-  memberCount: row._count.members,
+  memberCount: row.kind === 'rule' ? null : row._count.members,
 });
 
 /** {@link CustomerGroupRepository} on Prisma; `marketId` in every `where`, no raw SQL. */
 export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(
-    market: MarketContext,
-    now: Temporal.Instant,
-  ): Promise<readonly CustomerGroupWithCount[]> {
+  async list(market: MarketContext): Promise<readonly CustomerGroupWithCount[]> {
     const rows = await this.prisma.tx(market).customersCustomerGroup.findMany({
       where: { marketId: market.marketId },
       include: { _count: { select: { members: true } } },
@@ -67,21 +64,7 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
         { id: 'desc' },
       ],
     });
-    const out: CustomerGroupWithCount[] = [];
-    // One count per rule group, and a Market has at most RULE_GROUPS_PER_MARKET_MAX of them.
-    for (const row of rows) out.push(await this.#counted(market, groupOf(row), now));
-    return out;
-  }
-
-  /** The group with the customers who meet its rule now; a manual one as it is. */
-  async #counted(
-    market: MarketContext,
-    group: CustomerGroupWithCount,
-    now: Temporal.Instant,
-  ): Promise<CustomerGroupWithCount> {
-    if (group.kind === 'manual') return group;
-    const memberCount = group.rule === null ? 0 : await this.countMatching(market, group.rule, now);
-    return { ...group, memberCount };
+    return rows.map(groupOf);
   }
 
   countMatching(
@@ -94,12 +77,35 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
     });
   }
 
-  async find(market: MarketContext, id: Id<'CustomerGroup'>, now: Temporal.Instant) {
+  async find(market: MarketContext, id: Id<'CustomerGroup'>) {
     const row = await this.prisma.tx(market).customersCustomerGroup.findFirst({
       where: { marketId: market.marketId, id },
       include: { _count: { select: { members: true } } },
     });
-    return row === null ? null : this.#counted(market, groupOf(row), now);
+    return row === null ? null : groupOf(row);
+  }
+
+  async recordRule(
+    market: MarketContext,
+    entry: {
+      readonly groupId: Id<'CustomerGroup'>;
+      readonly version: number;
+      readonly rule: CustomerGroupRule;
+      readonly setAt: Temporal.Instant;
+    },
+  ): Promise<void> {
+    await this.prisma.tx(market).customersCustomerGroupRule.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          groupId: entry.groupId,
+          version: entry.version,
+          rule: ruleJson(entry.rule),
+          setAt: date(entry.setAt),
+        },
+      ],
+    });
   }
 
   count(market: MarketContext, kind?: CustomerGroupKind): Promise<number> {
@@ -259,13 +265,17 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
           : await tx.customersCustomerDirectory.count({
               where: { marketId: market.marketId, accountId, AND: ruleWhere(rule, now) },
             });
-      return { member: matches > 0, archived: group.archivedAt !== null };
+      return { member: matches > 0, archived: group.archivedAt !== null, kind: 'rule' as const };
     }
     const member = await tx.customersCustomerGroupMember.findFirst({
       where: { marketId: market.marketId, groupId, accountId },
       select: { accountId: true },
     });
-    return { member: member !== null, archived: group.archivedAt !== null };
+    return {
+      member: member !== null,
+      archived: group.archivedAt !== null,
+      kind: 'manual' as const,
+    };
   }
 }
 

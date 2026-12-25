@@ -214,16 +214,17 @@ describe('a new group by conditions', () => {
     fireEvent.click(screen.getByRole('radio', { name: /By conditions/ }));
     expect(screen.getByRole('status').textContent).toMatch(/Fill in the conditions/);
     fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
-    expect(screen.getByText('Turn on at least one condition.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByText('Turn on at least one condition.'));
     fireEvent.click(screen.getByRole('switch', { name: 'Recent orders' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
     // A refused save goes to the first field to correct.
     expect(document.activeElement).toBe(screen.getByLabelText('At least this many orders'));
     fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'loyal' } });
     // No save while the count is on its way.
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create group' }).disabled).toBe(
-      true,
-    );
+    const create = screen.getByRole('button', { name: 'Create group' });
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(create);
+    expect(sent('POST', 'customers/admin/groups')).toEqual([]);
     expect(await screen.findByText('41 customers meet these conditions now.')).toBeTruthy();
     expect(sent('POST', 'customers/admin/groups/preview')).toEqual([
       ['POST', 'customers/admin/groups/preview', { rule: LOYAL }, 'csrf'],

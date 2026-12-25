@@ -153,8 +153,12 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
     const listed = await inUnit(() =>
       reader.ids(market, { selector: { ...BLANK, group: groupId }, now: T0, zone: 'UTC' }, 10_000),
     );
-    const found = await inUnit(() => groups.find(market, groupId, T0));
-    expect(found?.memberCount).toBe(listed.length);
+    const found = await inUnit(() => groups.find(market, groupId));
+    expect(found?.memberCount).toBeNull();
+    const rule = found?.rule ?? null;
+    if (rule !== null) {
+      expect(await inUnit(() => groups.countMatching(market, rule, T0))).toBe(listed.length);
+    }
     const names: string[] = [];
     for (const [name, accountId] of Object.entries(people)) {
       const answer = await inUnit(() => groups.isMember(market, groupId, accountId, T0));
@@ -274,8 +278,13 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
     expect(await inUnit(() => groups.count(market))).toBeGreaterThanOrEqual(before);
     await customer({ marks: [{ kind: 'area', key: area, lastOrderedAt: daysAgo(3) }] });
     const row = async () =>
-      (await inUnit(() => groups.list(market, T0))).find((group) => group.id === groupId);
-    expect(await row()).toMatchObject({ kind: 'rule', memberCount: 1, version: 1 });
+      (await inUnit(() => groups.list(market))).find((group) => group.id === groupId);
+    expect(await row()).toMatchObject({ kind: 'rule', memberCount: null, version: 1 });
+    const countOf = async () => {
+      const rule = (await row())!.rule!;
+      return inUnit(() => groups.countMatching(market, rule, T0));
+    };
+    expect(await countOf()).toBe(1);
     const change = {
       id: groupId,
       expectedVersion: 1,
@@ -287,7 +296,15 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
     };
     expect(await inUnit(() => groups.update(market, change))).toBe('ok');
     expect(await inUnit(() => groups.update(market, change))).toBe('stale');
-    expect(await row()).toMatchObject({ rule: change.rule, memberCount: 0, version: 2 });
+    expect(await row()).toMatchObject({ rule: change.rule, version: 2 });
+    expect(await countOf()).toBe(0);
+    // Each rule stays under its version, insert only.
+    const entry = { groupId, version: 2, rule: change.rule, setAt: T0 };
+    await inUnit(() => groups.recordRule(market, entry));
+    await expect(inUnit(() => groups.recordRule(market, entry))).rejects.toThrow();
+    await expect(
+      sql.query('DELETE FROM customers.customer_group_rules WHERE group_id = $1', [groupId]),
+    ).rejects.toThrow(/permission denied/);
   });
 
   it('matches nobody with a rule it cannot read', async () => {
@@ -298,10 +315,9 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
       [groupId],
     );
     expect(await membersAmong(groupId, { someone: accountId })).toEqual([]);
-    expect(await inUnit(() => groups.find(market, groupId, T0))).toMatchObject({
+    expect(await inUnit(() => groups.find(market, groupId))).toMatchObject({
       kind: 'rule',
       rule: null,
-      memberCount: 0,
     });
   });
 

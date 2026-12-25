@@ -199,6 +199,17 @@ export class PrismaCustomerReadModelRepository implements CustomerReadModelRepos
     });
   }
 
+  async dropOrderFactsBefore(market: MarketContext, before: Temporal.Instant): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const { marketId } = market;
+    await tx.customersCustomerRecentOrder.deleteMany({
+      where: { marketId, orderedAt: { lt: toDate(before) } },
+    });
+    await tx.customersCustomerOrderMark.deleteMany({
+      where: { marketId, lastOrderedAt: { lt: toDate(before) } },
+    });
+  }
+
   async findStats(
     market: MarketContext,
     accountId: Id<'Account'>,

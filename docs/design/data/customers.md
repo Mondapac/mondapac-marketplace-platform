@@ -99,7 +99,8 @@ Migration `20261116060000_customers_groups_notes_timeline/` (down drops the four
   `(market_id, archived_at, created_at desc)`. Grants: SELECT, INSERT, UPDATE of name, description,
   archived_at, updated_at and version (no DELETE).
   Migration `20261225169000_customers_rule_groups` adds the kind `rule` with `rule` (jsonb object, at
-  most 8,192 bytes, CHECK: present exactly for that kind), UPDATE on `rule`, and two read model
+  most 8,192 bytes, CHECK: present exactly for that kind), UPDATE on `rule`, the insert-only
+  history `customer_group_rules` (the rule by group version; SELECT, INSERT) and two read model
   tables that cascade from the directory row (SELECT, INSERT, DELETE): `customer_recent_orders`
   (rank 1 to 20, `ordered_at`) and `customer_order_marks` (`kind` area or category, `key`,
   `last_ordered_at`). Its down migration deletes the groups with conditions.

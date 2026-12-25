@@ -119,6 +119,7 @@ export async function syncCustomer(
 
   let stats: CustomerStatsEntry | null = null;
   let facts: CustomerOrderFacts | null = null;
+  let factsMissing = false;
   if (record !== null) {
     const totals = await deps.ordering.customerOrderStats(context, accountId);
     if (!totals.ok) return err({ code: 'customers.unavailable' });
@@ -134,8 +135,8 @@ export async function syncCustomer(
     };
     if (stats.orderCount > 0) {
       const read = await orderFactsOf(deps, context, accountId);
-      if (!read.ok) return read;
-      facts = read.value;
+      if (read.ok) facts = read.value;
+      else factsMissing = true;
     }
   }
 
@@ -153,6 +154,12 @@ export async function syncCustomer(
     }
     return ok({ kept: true });
   };
+  if (factsMissing) {
+    // What is known is written at once, outside the once-only unit: a customer who just ordered must
+    // not stay "never ordered" while catalog or shipping is down. The failure still asks for a retry.
+    const known = await deps.unitOfWork.run(context.market, work);
+    return known.ok ? err({ code: 'customers.unavailable' }) : known;
+  }
   const written =
     delivery === null
       ? await deps.unitOfWork.run(context.market, work)
@@ -205,6 +212,8 @@ export async function accountOfRefund(
 export interface ReconcileCounts {
   readonly directoryRows: number;
   readonly customersWithOrders: number;
+  /** Customers whose sync failed; the run goes on past them and the next run tries again. */
+  readonly failed: number;
   /** Rows removed because identity no longer has the account. */
   readonly swept: number;
 }
@@ -277,7 +286,16 @@ export async function reconcileReadModels(
     if (ids.value.length < SWEEP_PAGE) break;
   }
 
+  // A year is the longest a condition looks back: facts of customers no event syncs go too.
+  const keepSince = deps.clock.now().subtract({ hours: FACTS_KEPT_HOURS });
+  const dropped = await deps.unitOfWork.run<null, ReadModelFailure>(context.market, async () => {
+    await deps.readModels.dropOrderFactsBefore(context.market, keepSince);
+    return ok(null);
+  });
+  if (!dropped.ok) return dropped;
+
   let customersWithOrders = 0;
+  let failed = 0;
   after = null;
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const accounts = await deps.ordering.customerOrderAccounts(context, {
@@ -288,11 +306,11 @@ export async function reconcileReadModels(
     if (accounts.value.accountIds.length === 0) break;
     for (const accountId of accounts.value.accountIds) {
       const synced = await syncCustomer(deps, context, accountId, null);
-      if (!synced.ok) return synced;
-      customersWithOrders += 1;
+      if (synced.ok) customersWithOrders += 1;
+      else failed += 1;
     }
     after = accounts.value.accountIds[accounts.value.accountIds.length - 1]!;
     if (accounts.value.accountIds.length < ORDER_ACCOUNT_PAGE) break;
   }
-  return ok({ directoryRows, customersWithOrders, swept });
+  return ok({ directoryRows, customersWithOrders, failed, swept });
 }

@@ -748,7 +748,8 @@ function GroupField({
   const optionOf = (group: CustomerGroup) => ({
     value: group.groupId,
     label: group.name,
-    description: t('members', { count: group.memberCount }),
+    description:
+      group.memberCount === null ? t('by-conditions') : t('members', { count: group.memberCount }),
     ...(group.archived ? { note: t('archived') } : {}),
   });
   const chosen = rows.find((group) => group.groupId === value);

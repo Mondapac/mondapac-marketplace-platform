@@ -47,21 +47,23 @@ const byConditions = async (page) => {
   await page.getByRole('button', { name: 'Create group' }).click();
   await page.getByText('Choose at least one.').waitFor();
 };
+const noneOn = async (page) => {
+  await open(page);
+  await page.getByRole('radio', { name: /By conditions/ }).check();
+  await page.getByRole('button', { name: 'Create group' }).click();
+  await page.getByText('Turn on at least one condition.').waitFor();
+};
 const start = async (page) => {
   await open(page);
   await page.getByRole('radio', { name: /By conditions/ }).check();
   await page.getByLabel('Start from').selectOption('bought-once');
-  const counted = page.getByText(/128 customers meet/);
-  await counted.waitFor();
-  await counted.scrollIntoViewIfNeeded();
+  await page.getByText(/128 customers meet/).waitFor();
 };
 const edit = async (page) => {
   await press('Edit…')(page);
   await page.getByText(/128 customers meet/).waitFor();
   await page.getByLabel('In the last (days)', { exact: true }).fill('60');
-  const warning = page.getByText(/uses this group/);
-  await warning.waitFor();
-  await warning.scrollIntoViewIfNeeded();
+  await page.getByText(/uses this group/).waitFor();
 };
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
@@ -69,6 +71,7 @@ const views = [
   ['new', 'list', 'Newcomers', open, false],
   ['new-count', 'list', 'Newcomers', start, false],
   ['new-errors', 'list', 'Newcomers', byConditions, false],
+  ['new-none-on', 'list', 'Newcomers', noneOn, false],
   ['page', 'page', /to: Logan, Brisbane South/, still, true],
   ['edit', 'page', /to: Logan, Brisbane South/, edit, false],
 ];

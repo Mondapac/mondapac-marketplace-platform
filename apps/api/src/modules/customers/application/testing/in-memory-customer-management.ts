@@ -29,6 +29,13 @@ const key = (market: MarketContext, id: string) => `${market.marketId}:${id}`;
 export class InMemoryCustomerGroups implements CustomerGroupRepository {
   readonly groups = new Map<string, CustomerGroup>();
   readonly members = new Map<string, Set<Id<'Account'>>>();
+  /** Every rule a group was given, in the order written. */
+  readonly rules: {
+    readonly marketId: string;
+    readonly groupId: string;
+    readonly version: number;
+    readonly rule: CustomerGroupRule;
+  }[] = [];
 
   constructor(private readonly directory: InMemoryCustomerList) {}
 
@@ -60,14 +67,8 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
     return Promise.resolve(this.#matching(market, rule, now).length);
   }
 
-  #withCount(
-    market: MarketContext,
-    group: CustomerGroup,
-    now: Temporal.Instant,
-  ): CustomerGroupWithCount {
-    if (group.rule !== null) {
-      return { ...group, memberCount: this.#matching(market, group.rule, now).length };
-    }
+  #withCount(market: MarketContext, group: CustomerGroup): CustomerGroupWithCount {
+    if (group.kind === 'rule') return { ...group, memberCount: null };
     return { ...group, memberCount: this.members.get(key(market, group.id))?.size ?? 0 };
   }
 
@@ -94,21 +95,34 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
     );
   }
 
-  list(market: MarketContext, now: Temporal.Instant): Promise<readonly CustomerGroupWithCount[]> {
+  list(market: MarketContext): Promise<readonly CustomerGroupWithCount[]> {
     const all = this.#ofMarket(market).sort((a, b) => {
       const live = Number(a.archivedAt !== null) - Number(b.archivedAt !== null);
       return live !== 0 ? live : Temporal.Instant.compare(b.createdAt, a.createdAt);
     });
-    return Promise.resolve(all.map((group) => this.#withCount(market, group, now)));
+    return Promise.resolve(all.map((group) => this.#withCount(market, group)));
   }
 
-  find(
-    market: MarketContext,
-    id: Id<'CustomerGroup'>,
-    now: Temporal.Instant,
-  ): Promise<CustomerGroupWithCount | null> {
+  find(market: MarketContext, id: Id<'CustomerGroup'>): Promise<CustomerGroupWithCount | null> {
     const group = this.groups.get(key(market, id));
-    return Promise.resolve(group === undefined ? null : this.#withCount(market, group, now));
+    return Promise.resolve(group === undefined ? null : this.#withCount(market, group));
+  }
+
+  recordRule(
+    market: MarketContext,
+    entry: {
+      readonly groupId: Id<'CustomerGroup'>;
+      readonly version: number;
+      readonly rule: CustomerGroupRule;
+    },
+  ): Promise<void> {
+    this.rules.push({
+      marketId: market.marketId,
+      groupId: entry.groupId,
+      version: entry.version,
+      rule: entry.rule,
+    });
+    return Promise.resolve();
   }
 
   count(market: MarketContext, kind?: CustomerGroupKind): Promise<number> {
@@ -212,7 +226,7 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
     groupId: Id<'CustomerGroup'>,
     accountId: Id<'Account'>,
     now: Temporal.Instant,
-  ): Promise<{ readonly member: boolean; readonly archived: boolean } | null> {
+  ): ReturnType<CustomerGroupRepository['isMember']> {
     const group = this.groups.get(key(market, groupId));
     if (group === undefined) return Promise.resolve(null);
     return Promise.resolve({
@@ -221,6 +235,7 @@ export class InMemoryCustomerGroups implements CustomerGroupRepository {
           ? (this.members.get(key(market, groupId))?.has(accountId) ?? false)
           : this.#matching(market, group.rule, now).some((row) => row.accountId === accountId),
       archived: group.archivedAt !== null,
+      kind: group.kind,
     });
   }
 

@@ -74,7 +74,7 @@ export interface CustomerGroup {
   readonly version: number;
 }
 
-/** A group with how many customers it holds (a rule group: how many match now). */
+/** A group with how many customers it holds; null for a rule group until its members are counted. */
 export interface CustomerGroupWithCount extends CustomerGroup {
-  readonly memberCount: number;
+  readonly memberCount: number | null;
 }

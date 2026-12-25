@@ -329,7 +329,9 @@ describe.each(TEST_MARKET_IDS)('customer read models in market %s', (code) => {
   it('backfills every account and refreshes every customer with an order', async () => {
     peers.accounts.set(BOB, record(BOB, { email: 'bob@example.com' }));
     const result = await new ReconcileCustomerReadModels(gate, deps).execute(system, {});
-    expect(result).toEqual(ok({ directoryRows: 2, customersWithOrders: 1, swept: 0 }));
+    expect(result).toEqual(ok({ directoryRows: 2, customersWithOrders: 1, failed: 0, swept: 0 }));
+    // Facts older than the longest window go, also for customers no event syncs.
+    expect(models.droppedBefore).not.toBeNull();
     expect(models.directory.size).toBe(2);
     // Bob never ordered: he still gets the all-zero stats row, so every customer sorts as a number.
     expect(models.stats.size).toBe(2);
@@ -420,16 +422,31 @@ describe.each(TEST_MARKET_IDS)('customer read models in market %s', (code) => {
       expect(peers.quotesAsked).toEqual(['new', 'lost']);
     });
 
+    it('goes on past a customer whose sync fails in the nightly run, and counts them', async () => {
+      purchases();
+      peers.failing = 'catalog';
+      expect(await new ReconcileCustomerReadModels(gate, deps).execute(system, {})).toEqual(
+        ok({ directoryRows: 1, customersWithOrders: 0, failed: 1, swept: 0 }),
+      );
+    });
+
     it.each(['facts', 'catalog', 'shipping'] as const)(
-      'writes nothing when %s cannot answer, so the event comes again',
+      'keeps the order count but no facts when %s cannot answer, and the event comes again',
       async (failing) => {
         purchases();
         peers.failing = failing;
         expect(await sync().execute(system, { accountId: ALICE, delivery: delivery(32) })).toEqual(
           err({ code: 'customers.unavailable' }),
         );
-        expect(models.stats.size).toBe(0);
+        // Who just ordered must not stay "never ordered" while a peer is down.
+        expect(models.stats.get(key)?.orderCount).toBeGreaterThan(0);
         expect(models.facts.size).toBe(0);
+        peers.failing = null;
+        // The delivery was not used up: the same one syncs the facts.
+        expect(await sync().execute(system, { accountId: ALICE, delivery: delivery(32) })).toEqual(
+          ok({ kept: true }),
+        );
+        expect(models.facts.size).toBe(1);
       },
     );
 

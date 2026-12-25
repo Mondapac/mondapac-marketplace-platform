@@ -52,6 +52,9 @@ export interface CustomerReadModelRepository {
     keepSince: Temporal.Instant,
   ): Promise<void>;
 
+  /** Removes every customer's recent orders and marks from before `before` (the year they are kept). */
+  dropOrderFactsBefore(market: MarketContext, before: Temporal.Instant): Promise<void>;
+
   /** The stats row of one customer, or null when it has none. */
   findStats(market: MarketContext, accountId: Id<'Account'>): Promise<CustomerStatsEntry | null>;
 

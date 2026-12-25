@@ -2095,6 +2095,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'ordering/admin/saved-filters': ['listKey'],
   'customers/admin/saved-filters': ['listKey'],
+  // The Groups page asks how many customers meet the conditions of each live group.
+  'customers/admin/groups': ['counts'],
   'lists/admin/saved-filters': ['listKey'],
   'notifications/admin/notices': ['show', 'before'],
   'storefront/admin/slides': ['state', 'position'],
@@ -4520,6 +4522,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'catalog/admin/saved-filters': { listKey: /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*){1,3}$/ },
   'ordering/admin/saved-filters': { listKey: /^admin\.ordering\.orders$/ },
   'customers/admin/saved-filters': { listKey: /^admin\.customers\.[a-z][a-z0-9-]*$/ },
+  'customers/admin/groups': { counts: /^live$/ },
   'ordering/admin/orders': { accountId: UUID },
   'wallet/admin/customers/:id/history': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },
   'promotions/admin/customers/:id/credits': { limit: /^[0-9]{1,3}$/, cursor: CURSOR },

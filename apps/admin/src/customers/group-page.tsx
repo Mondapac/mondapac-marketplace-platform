@@ -149,9 +149,11 @@ export function GroupPage({
               <p className="text-fg-muted wrap-anywhere">{group.description}</p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-fg-secondary">
-                {t('members-count', { count: group.memberCount })}
-              </span>
+              {group.memberCount === null ? null : (
+                <span className="text-sm text-fg-secondary">
+                  {t('members-count', { count: group.memberCount })}
+                </span>
+              )}
               <Badge tone="neutral">{t(`kind.${group.kind}`)}</Badge>
               {group.archived ? <Badge tone="neutral">{t('archived-badge')}</Badge> : null}
             </div>
@@ -173,8 +175,10 @@ export function GroupPage({
       </Card>
       {hasRule ? (
         <Card>
-          <h2 className="mb-1 text-lg font-semibold">{t('rule.legend')}</h2>
-          <p className="mb-3 text-sm text-fg-muted">{t('rule.page-help')}</p>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg font-semibold">{t('rule.legend')}</h2>
+            <p className="text-sm text-fg-muted">{t('rule.page-help')}</p>
+          </div>
           {group.rule === null ? (
             <Banner tone="attention">{t('rule.unreadable')}</Banner>
           ) : (

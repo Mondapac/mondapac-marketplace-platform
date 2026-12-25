@@ -27,32 +27,28 @@ export function storedRule(row: {
 export function ruleWhere(rule: CustomerGroupRule, now: Temporal.Instant): Where[] {
   const and: Where[] = [{ status: 'active' }];
   const { orders, recentOrders, lastOrder, areas, categories } = rule;
-  if (orders !== null) {
+  if (orders !== null || lastOrder !== null) {
     // Every synced customer has a stats row (all zero before the first order). One without it is
     // not known yet, so it does not count as "never ordered".
     and.push({
       stats: {
         is: {
           orderCount: {
-            ...(orders.min === null ? {} : { gte: orders.min }),
-            ...(orders.max === null ? {} : { lte: orders.max }),
+            ...(orders?.min == null ? {} : { gte: orders.min }),
+            ...(orders?.max == null ? {} : { lte: orders.max }),
           },
-        },
-      },
-    });
-  }
-  if (lastOrder !== null) {
-    and.push({
-      stats: {
-        is: {
-          lastOrderAt: {
-            ...(lastOrder.olderThanDays === null
-              ? {}
-              : { lt: daysBefore(now, lastOrder.olderThanDays) }),
-            ...(lastOrder.withinDays === null
-              ? {}
-              : { gte: daysBefore(now, lastOrder.withinDays) }),
-          },
+          ...(lastOrder === null
+            ? {}
+            : {
+                lastOrderAt: {
+                  ...(lastOrder.olderThanDays === null
+                    ? {}
+                    : { lt: daysBefore(now, lastOrder.olderThanDays) }),
+                  ...(lastOrder.withinDays === null
+                    ? {}
+                    : { gte: daysBefore(now, lastOrder.withinDays) }),
+                },
+              }),
         },
       },
     });

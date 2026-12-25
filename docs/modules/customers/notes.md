@@ -53,7 +53,7 @@ This note records what is built and the rules it keeps.
 ## Next packages
 
 3. Customer profile API. 4. Marketing consent record in `legal`.
-4. Customer account deletion (v1.5, CUS-03), built in three PRs: 5a and 5b (below, built), 5c.
+5. Customer account deletion (v1.5, CUS-03), built in three PRs: 5a and 5b (below, built), 5c.
 
 ## Package 5a: account deletion setting and server lock (API only)
 
@@ -66,7 +66,7 @@ manual admin deletion.
   (built-in default false) and `waitingPeriodDays` (default 30, allowed 7 to 90). Version 0 is the
   built-in defaults. Each row also keeps the admin account, the time and the `reason`.
 - **Admin routes** (population `admin`, `no-store`): `GET` and `PUT
-customers/admin/account-deletion-settings`. View needs `customers.account-deletion-settings.view`
+  customers/admin/account-deletion-settings`. View needs `customers.account-deletion-settings.view`
   (plain, in the Viewer default role, seed version 15). Change needs
   `customers.account-deletion-settings.manage`, a protected key held by the Platform Administrator
   only. The body is `{ expectedVersion, settings: { enabled, waitingPeriodDays }, reason }`; CSRF
@@ -105,8 +105,8 @@ Owner approved design v2 on 2026-10-26. No screens (Reza later). The flow lives 
 the customers barrel.
 
 - **Routes** (customer sessions, `no-store`, CSRF on the unsafe ones): `POST
-customers/me/deletion-requests` (body `{ confirm: true }`; 201 `{ status, requestedAt,
-scheduledFor, waitingPeriodDays }`), `GET .../current` (404
+  customers/me/deletion-requests` (body `{ confirm: true }`; 201 `{ status, requestedAt,
+  scheduledFor, waitingPeriodDays }`), `GET .../current` (404
   `customers.account-deletion-request-not-found` when none), `DELETE .../current` (204).
 - **Request order.** (1) `assertAccountDeletionAllowed` (403 `customers.account-deletion-disabled`
   before any module is asked); (2) blockers, each through the owning module's facade: open orders
@@ -191,7 +191,7 @@ scheduledFor, waitingPeriodDays }`), `GET .../current` (404
 - **Erase callers are not restricted by a boundaries allow-list.** `identity.eraseCustomerAccount`,
   `endAllCustomerSessions` and `customerAccountExists` are `system` use cases reachable from any
   module that holds the identity facade; only `customers` should call them, and no `pnpm
-boundaries` rule enforces it yet.
+  boundaries` rule enforces it yet.
 - **Claim hand-back.** A request that was already `executing` when a run took it (a resumed stale
   claim) is handed back to `pending` only after `identity.customerAccountExists` says the account
   is still there; if it is already erased the run finishes the remaining steps with a warn log
@@ -214,11 +214,11 @@ Owner said «ساخت» on 2026-10-28 (design v2 section 4-ب, decision ح5). No
 admin deletes a buyer's account for them, from a support ticket.
 
 - **Routes** (population `admin`, `no-store`, CSRF on the unsafe ones, `@RequiresStepUp
-('customers.buyer-account.delete')`, acting-as refused): `POST customers/admin/buyers/:accountId/
-deletion-requests` (body `{ ticketRef, reason, confirm: true }`, closed; 201 `{ requestId, status,
-requestedAt, scheduledFor, waitingPeriodDays }`), `DELETE customers/admin/deletion-requests/
-:requestId` (body `{ reason }`; 204) and `GET customers/admin/deletion-requests?status=pending
-&cursor&limit` (page of `{ requestId, accountId, requestedAt, scheduledFor, status, requestedBy }`
+  ('customers.buyer-account.delete')`, acting-as refused): `POST customers/admin/buyers/:accountId/
+  deletion-requests` (body `{ ticketRef, reason, confirm: true }`, closed; 201 `{ requestId, status,
+  requestedAt, scheduledFor, waitingPeriodDays }`), `DELETE customers/admin/deletion-requests/
+  :requestId` (body `{ reason }`; 204) and `GET customers/admin/deletion-requests?status=pending
+  &cursor&limit` (page of `{ requestId, accountId, requestedAt, scheduledFor, status, requestedBy }`
   and `nextCursor`; earliest date first; no names, emails or ticket text).
 - **Permissions.** `customers.buyer-account.delete` (protected: Platform Administrator or a custom
   role; the spec's `buyers.account.delete` cannot be declared by `customers` because a key starts
@@ -271,7 +271,7 @@ requestedAt, scheduledFor, waitingPeriodDays }`), `DELETE customers/admin/deleti
 ### 5c review follow-ups (not built)
 
 - **Keyset `OR` form (Mojtaba 2).** The pending list pages with `scheduled_for > x OR (scheduled_for = x
-AND id > y)`. A row-value comparison (`(scheduled_for, id) > (x, y)`) would use the partial index
+  AND id > y)`. A row-value comparison (`(scheduled_for, id) > (x, y)`) would use the partial index
   more exactly; do it when the list grows past a screen of rows (Prisma needs a raw query).
 - **Probe before the proof (Hassan L2).** The admin request reads the buyer's account and the
   blockers before the step-up proof is spent, so an admin with a valid proof can probe whether an
@@ -422,7 +422,7 @@ AND id > y)`. A row-value comparison (`(scheduled_for, id) > (x, y)`) would use 
 - **Members list = the Customers super list.** The list gains the filter `group` (a group id) and
   the column `groups` (names, archived flagged), also in the export. No second list was built.
 - **Promotions.** A `CUSTOMER_GROUP` discount can take the segment `{ kind: "MANUAL_GROUP",
-groupId }` (column `promotions.segment_group_id`, migration
+  groupId }` (column `promotions.segment_group_id`, migration
   `20261116060001_promotions_manual_group_segment`; a CHECK ties the id to that segment). The quote
   asks `CustomersReadFacade.isGroupMember` as the system actor (at checkout `isOwnGroupMember` as
   the buyer), once per group; a refusal, an error,
@@ -528,7 +528,7 @@ Stacked on PR 2a (#929). What landed, by handoff item:
     a 500). A day whose midnight a DST change skips starts at its first real instant.
   - The refunds, payments and disputes lists (owned by ordering and payments) take ISO instants,
     as the admin Orders list does: the panel converts the admin's days.
-    The page-open dedup stays "once per UTC day".
+  The page-open dedup stays "once per UTC day".
 - **Tombstone (h).** `GET customers/admin/customers/:accountId` answers
   `{ accountId, status: 'deleted', deletedAt }` for an account whose erasure completed here
   (partial index `account_deletion_requests_completed_idx`); the open is audited, no timeline row.
@@ -648,6 +648,7 @@ Not built in part 2 (remaining):
 - **Sent emails.** notifications keeps no per-account log of sent emails, so there is nothing
   to show; not built (in-app notices go to sellers and admins only).
 - **Promotion usages (e)** remain as above.
+
 
 ## Phase 2b, part 3 (reviews) (16 Nov 2026)
 
@@ -969,6 +970,7 @@ card, the storefront's invite banner and the admin list's screens follow in the 
   when the Market has none), `zone` (the Market's), `months` (the last 12, per currency, savings
   less what refunds gave back, by the rows' `occurred_at`) and `thisMonth`.
 
+
 ## Phase 4c-1: the seller's cashback for its exclusive customers (2026-11-17)
 
 - A seller makes a `CASHBACK` promotion with the segment `SELLER_EXCLUSIVE` (the only way a
@@ -1091,26 +1093,47 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 - **RED LINE.** Religion, ethnicity and health are never guessed. There is no condition on food
   preferences, culture, language, allergens or certifications, the API refuses any unknown key, and
   no such key may be added. The panel says so where the conditions are chosen.
+- **The limit of that list (Hassan).** It blocks a religion field, not a stand-in for one: a category
+  named after a diet or an occasion, or an area drawn around one neighbourhood, could still act as a
+  proxy. The owner approved category and delivery area as conditions with the marketing plan (24 Dec
+  2026, section 12); using them to guess religion, ethnicity or health is not allowed, and the audit
+  can show it: every rule stays in `customer_group_rules` (insert only) under the group version that
+  set it, with its areas. Before a category named after a religion, an origin, a diet or a health
+  need is created, build `FE-20261225-category-not-for-audiences`.
 - **Before saving:** `POST customers/admin/groups/preview` answers how many active customers meet
   the conditions, and for a saved group whether a live, waiting or paused promotion names it
   (`liveSegmentUse`). A number only, writes nothing, same keys as making a group.
+- **Counts on the list.** `GET customers/admin/groups` answers `memberCount: null` for a group with
+  conditions; only the Groups page asks for the live ones with `counts=live` (measured by Mojtaba on
+  100,000 customers: 50 groups in 3 to 4 seconds; 5,000 customers: under 0.2 seconds).
 - **Where the facts come from.** `customer_order_stats` as before, plus two small tables written by
   the same sync: `customer_recent_orders` (the last 20 paid instants) and `customer_order_marks`
   (the last paid order per area and per category). `ordering`, `shipping` and `catalog` are asked
-  through their facades; when one does not answer the sync fails and the event is tried again.
+  through their facades. When one does not answer, the directory row and the order totals are still
+  written (a new buyer must not stay "never ordered") and the event is tried again for the facts. The
+  nightly reconcile goes on past a customer that fails and reports `failed`.
 - **What an admin should know.**
   - The facts follow a paid order by seconds. A "Newcomer" discount can therefore be used twice in
     that gap: the promotion's limit per customer is the control, not the group.
   - The area is known only for orders synced within about a day of payment (the delivery quote is
     asked while it is fresh), so orders from before this release have no area.
   - A fully refunded order still counts as an order.
-  - Marks are kept for a year (the longest a condition can ask) and stay when the product or its
+  - Marks are kept for a year (the longest a condition can ask; the nightly run drops older ones)
+    and stay when the product or its
     category later goes offline.
   - A stored rule that this version cannot read matches nobody, never everybody.
 - **Members are not changed by hand** in a group with conditions: `customers.group-has-rule` (409).
   The panel leaves such groups out of "Add to group…" and "Remove from group…", and out of the
-  reviews Team group, whose members are team accounts.
-- **Erasure.** Both tables cascade from the customer's directory row.
+  reviews Team group, whose members are team accounts; `reviews` itself trusts only a `manual` group
+  (the membership answers carry `kind`).
+- **Export.** The audit row of a Customers export names the group the list was narrowed to.
+- **Erasure.** Both fact tables cascade from the customer's directory row.
+- **Privacy notice.** It must say that the delivery area and the categories of orders are kept for a
+  year for offers (with the texts of PR 5.1 or 5.3, before the first group with one is used).
+- **Deploy.** An older API node shows a group with conditions as a manual one with no members, and its
+  discount reaches nobody. Keep the mixed time short.
 - Not built (register): `FE-20261225-audience-groups-in-popups`,
-  `FE-20261225-rule-groups-on-customer-page`, `FE-20261225-audience-member-pages`. Consent, the
+  `FE-20261225-rule-groups-on-customer-page`, `FE-20261225-audience-member-pages`,
+  `FE-20261225-category-not-for-audiences`, `FE-20261225-reconcile-resume-cursor`,
+  `FE-20261225-group-discount-needs-limit`. Consent, the
   weekly limit, quiet hours and the hold-out of campaign mail are PR 5.3.

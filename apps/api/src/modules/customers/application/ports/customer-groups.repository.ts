@@ -24,13 +24,23 @@ export interface GroupChange {
  * members of a rule group are worked out at `now`, from the active customers only.
  */
 export interface CustomerGroupRepository {
-  /** Every group of the Market with its member count, live ones first, newest first. */
-  list(market: MarketContext, now: Temporal.Instant): Promise<readonly CustomerGroupWithCount[]>;
-  find(
+  /**
+   * Every group of the Market, live ones first, newest first, with the members of the manual ones.
+   * Those of a rule group are asked for with {@link countMatching}: each is a query of its own.
+   */
+  list(market: MarketContext): Promise<readonly CustomerGroupWithCount[]>;
+  /** One group, as {@link list} tells it. */
+  find(market: MarketContext, id: Id<'CustomerGroup'>): Promise<CustomerGroupWithCount | null>;
+  /** Keeps the rule a group has from this version on (insert only). */
+  recordRule(
     market: MarketContext,
-    id: Id<'CustomerGroup'>,
-    now: Temporal.Instant,
-  ): Promise<CustomerGroupWithCount | null>;
+    entry: {
+      readonly groupId: Id<'CustomerGroup'>;
+      readonly version: number;
+      readonly rule: CustomerGroupRule;
+      readonly setAt: Temporal.Instant;
+    },
+  ): Promise<void>;
   /** The groups of the Market (of one kind), archived ones included. */
   count(market: MarketContext, kind?: CustomerGroupKind): Promise<number>;
   /** How many customers meet a rule at `now`. */
@@ -77,7 +87,11 @@ export interface CustomerGroupRepository {
     groupId: Id<'CustomerGroup'>,
     accountId: Id<'Account'>,
     now: Temporal.Instant,
-  ): Promise<{ readonly member: boolean; readonly archived: boolean } | null>;
+  ): Promise<{
+    readonly member: boolean;
+    readonly archived: boolean;
+    readonly kind: CustomerGroupKind;
+  } | null>;
 }
 
 export const CUSTOMER_GROUP_REPOSITORY = Symbol('CUSTOMER_GROUP_REPOSITORY');

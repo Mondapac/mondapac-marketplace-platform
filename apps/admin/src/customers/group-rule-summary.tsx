@@ -16,12 +16,18 @@ export function GroupRuleSummary({
   const t = useTranslations('customers.groups.rule.summary');
   const areas = useServiceAreas(canReadAreas && rule.areas !== null);
   const categories = useSiteCategories();
-  const names = (ids: readonly string[], nameOf: (id: string) => string | null): string => {
+  const names = (
+    kind: 'areas' | 'categories',
+    loading: boolean,
+    ids: readonly string[],
+    nameOf: (id: string) => string | null,
+  ): string => {
+    if (loading) return '…';
     const known = ids.map(nameOf).filter((name) => name !== null);
     const list = known.join(', ');
     const more = ids.length - known.length;
     return known.length === 0
-      ? t('unnamed', { count: more })
+      ? t(`unnamed.${kind}`, { count: more })
       : more === 0
         ? list
         : t('and-unnamed', { list, count: more });
@@ -45,13 +51,26 @@ export function GroupRuleSummary({
   }
   if (rule.areas !== null) {
     lines.push(
-      t('areas', { names: names(rule.areas.codes, areas.areaNameOf), days: rule.areas.days }),
+      t('areas', {
+        names: names(
+          'areas',
+          canReadAreas && areas.read === 'loading',
+          rule.areas.codes,
+          areas.areaNameOf,
+        ),
+        days: rule.areas.days,
+      }),
     );
   }
   if (rule.categories !== null) {
     lines.push(
       t('categories', {
-        names: names(rule.categories.ids, (id) => categories.rowOf(id)?.name ?? null),
+        names: names(
+          'categories',
+          categories.state === 'loading',
+          rule.categories.ids,
+          (id) => categories.rowOf(id)?.name ?? null,
+        ),
         days: rule.categories.days,
       }),
     );

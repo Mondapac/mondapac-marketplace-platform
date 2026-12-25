@@ -2,7 +2,7 @@
 
 import { Select, SwitchRow, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ServiceAreaPickerField } from '../shared/picker/service-area-picker-field.tsx';
 import {
   SiteCategoryPickerField,
@@ -46,7 +46,7 @@ const RANGE: Readonly<Record<NumberField, readonly [number, number]>> = {
 export function GroupRuleFields({
   form,
   errors,
-  startingPoints,
+  start,
   canReadAreas,
   disabled,
   onChange,
@@ -54,14 +54,15 @@ export function GroupRuleFields({
   readonly form: RuleForm;
   /** Shown only after a refused save. */
   readonly errors: RuleErrors;
-  readonly startingPoints: boolean;
+  /** The starting point last chosen ('' for none); null for a saved group, which has none. */
+  readonly start: { readonly value: string; readonly onChange: (value: string) => void } | null;
   readonly canReadAreas: boolean;
   readonly disabled: boolean;
   readonly onChange: (form: RuleForm) => void;
 }) {
   const t = useTranslations('customers.groups.rule');
-  const [start, setStart] = useState('');
   const categories = useSiteCategories();
+  const chosen: StartingPoint | undefined = STARTING_POINTS.find((each) => each === start?.value);
 
   const problem = (field: RuleField, range?: readonly [number, number]) => {
     const code = errors[field];
@@ -132,18 +133,22 @@ export function GroupRuleFields({
 
   return (
     <>
-      {startingPoints ? (
+      {start !== null ? (
         <Select
           label={t('start')}
-          help={start === '' ? t('start-help') : t(`start-option-help.${start as StartingPoint}`)}
-          value={start}
+          help={
+            chosen === undefined
+              ? t('start-help')
+              : `${t(`start-option-help.${chosen}`)} ${t('start-help')}`
+          }
+          value={start.value}
           placeholder={t('start-placeholder')}
           disabled={disabled}
           options={STARTING_POINTS.filter((point) => canReadAreas || point !== 'region').map(
             (point) => ({ value: point, label: t(`start-option.${point}`) }),
           )}
           onChange={(event) => {
-            setStart(event.target.value);
+            start.onChange(event.target.value);
             const point = STARTING_POINTS.find((each) => each === event.target.value);
             if (point !== undefined) onChange(formOfStart(point));
           }}
@@ -153,14 +158,20 @@ export function GroupRuleFields({
         <legend className="mb-1 text-sm font-medium text-fg">{t('legend')}</legend>
         <p className="text-sm text-fg-muted">{t('help')}</p>
         {errors.on === undefined ? null : (
-          <p role="alert" className="text-sm text-critical-fg">
+          <p role="alert" tabIndex={-1} data-rule-error className="text-sm text-critical-fg">
             {t('error.none-on')}
           </p>
         )}
         {CONDITIONS.filter(
-          (condition) => condition !== 'areas' || canReadAreas || form.on.areas,
+          (condition) =>
+            condition !== 'areas' || canReadAreas || form.on.areas || form.areaCodes.length > 0,
         ).map((condition) => (
-          <div key={condition} className="flex min-w-0 flex-col gap-3 border-t border-line pt-3">
+          <div
+            key={condition}
+            role="group"
+            aria-label={t(`condition.${condition}`)}
+            className="flex min-w-0 flex-col gap-3 border-t border-line pt-3"
+          >
             <SwitchRow
               label={t(`condition.${condition}`)}
               checked={form.on[condition]}

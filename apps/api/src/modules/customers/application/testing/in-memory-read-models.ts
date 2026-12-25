@@ -11,6 +11,7 @@ export class InMemoryReadModels implements CustomerReadModelRepository {
   readonly directory = new Map<string, CustomerDirectoryEntry>();
   readonly stats = new Map<string, CustomerStatsEntry>();
   /** The facts last recorded, as given (the additive marks are the database test's). */
+  droppedBefore: Temporal.Instant | null = null;
   readonly facts = new Map<string, CustomerOrderFacts & { keepSince: Temporal.Instant }>();
 
   private key(market: MarketContext, accountId: string): string {
@@ -37,6 +38,11 @@ export class InMemoryReadModels implements CustomerReadModelRepository {
 
   recordOrderFacts(market: MarketContext, facts: CustomerOrderFacts, keepSince: Temporal.Instant) {
     this.facts.set(this.key(market, facts.accountId), { ...facts, keepSince });
+    return Promise.resolve();
+  }
+
+  dropOrderFactsBefore(_market: MarketContext, before: Temporal.Instant) {
+    this.droppedBefore = before;
     return Promise.resolve();
   }
 

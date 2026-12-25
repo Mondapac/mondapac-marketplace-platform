@@ -13,7 +13,7 @@ import type { OrderingDependencies } from '../checkout-flow';
 /** Orders older than this say nothing about a rule-based group (its conditions look back a year). */
 const LOOK_BACK_HOURS = 365 * 24;
 /** The newest orders read for the offers; a customer with more in a year keeps their newest. */
-const ORDERS_READ = 200;
+const ORDERS_READ = 100;
 
 /**
  * `ordering.customer-audience-facts`: when one customer ordered in the last year, the offers they

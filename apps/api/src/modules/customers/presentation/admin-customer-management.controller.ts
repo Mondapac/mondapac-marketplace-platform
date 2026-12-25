@@ -22,6 +22,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiPayloadTooLargeResponse,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -182,20 +183,23 @@ export class AdminCustomerManagementController {
     summary: 'List the customer groups',
     description:
       'Needs customers.customers.view. Every group of the Market (at most 500) with its `kind` ' +
-      '(manual or rule), its `rule` and its member count (of a rule group: the customers who meet ' +
-      'its conditions now), live ones first, newest first. A group’s members are `POST customers/admin/list` with ' +
-      '`filters.group`.',
+      '(manual or rule), its `rule` and its member count, live ones first, newest first. A group’s members are `POST customers/admin/list` with ' +
+      '`filters.group`. The count of a rule group (the customers who meet its conditions now) is ' +
+      'null, unless `counts=live` asks for it on the live ones.',
   })
+  @ApiQuery({ name: 'counts', required: false, enum: ['live'] })
   @ApiOkResponse({ type: Object })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async listGroups(
     @Call() context: CallContext,
+    @Query('counts') counts: unknown,
     @Res({ passthrough: true }) response: Response,
   ): Promise<unknown> {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.groupsList.execute(context, {});
+    const result = await this.groupsList.execute(context, counts === undefined ? {} : { counts });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return result.value;
   }

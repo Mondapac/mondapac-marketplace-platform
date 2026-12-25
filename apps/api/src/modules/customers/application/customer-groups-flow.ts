@@ -62,7 +62,11 @@ export interface CustomerGroupView {
   readonly rule: CustomerGroupRule | null;
   readonly archived: boolean;
   readonly archivedAt: string | null;
-  readonly memberCount: number;
+  /**
+   * The members; of a rule group the customers who meet its rule now, null where they were not
+   * counted (each group costs a query: see {@link listGroups}).
+   */
+  readonly memberCount: number | null;
   readonly createdByAccountId: string;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -109,19 +113,67 @@ function closed(
   return ok(input);
 }
 
-/** Every group of the Market, live ones first, with its member count. */
+/** The view with the customers who meet a rule group's rule now, in the open read-only unit. */
+async function countedView(
+  deps: CustomerManagementDependencies,
+  context: CallContext,
+  group: CustomerGroupWithCount,
+): Promise<CustomerGroupView> {
+  const view = groupView(group);
+  if (group.kind !== 'rule') return view;
+  // A rule this version cannot read matches nobody.
+  const memberCount =
+    group.rule === null
+      ? 0
+      : await deps.groups.countMatching(context.market, group.rule, deps.clock.now());
+  return { ...view, memberCount };
+}
+
+/** {@link countedView} after a write committed: the count holds no lock, and may fail alone. */
+async function countedAfterwards(
+  deps: CustomerManagementDependencies,
+  context: CallContext,
+  group: CustomerGroupWithCount,
+): Promise<CustomerGroupView> {
+  const read = await deps.unitOfWork.run<CustomerGroupView, GroupFailure>(
+    context.market,
+    async () => ok(await countedView(deps, context, group)),
+    { readOnly: true },
+  );
+  return read.ok ? read.value : groupView(group);
+}
+
+/**
+ * Every group of the Market, live ones first, with the members of the manual groups. With
+ * `counts: 'live'` also those of the live rule groups, one query each: for the Groups page only,
+ * not for the pickers that need a name.
+ */
 export async function listGroups(
   deps: CustomerManagementDependencies,
   context: CallContext,
+  input: unknown,
 ): Promise<Result<{ readonly items: readonly CustomerGroupView[] }, GroupFailure>> {
   if (adminAccountOf(context) === null) return err({ code: 'access.denied' });
+  const body = closed(input, ['counts']);
+  if (!body.ok) return body;
+  const counts = body.value['counts'];
+  if (counts !== undefined && counts !== 'live') return invalidField('counts', 'unknown');
   const read = await deps.unitOfWork.run(
     context.market,
-    async () => ok(await deps.groups.list(context.market, deps.clock.now())),
+    async () => {
+      const items: CustomerGroupView[] = [];
+      for (const group of await deps.groups.list(context.market)) {
+        items.push(
+          counts === 'live' && group.archivedAt === null
+            ? await countedView(deps, context, group)
+            : groupView(group),
+        );
+      }
+      return ok({ items });
+    },
     { readOnly: true },
   );
-  if (!read.ok) return err({ code: 'access.unavailable' });
-  return ok({ items: read.value.map(groupView) });
+  return read.ok ? read : err({ code: 'access.unavailable' });
 }
 
 /** One group, for the members page's header. */
@@ -137,13 +189,14 @@ export async function viewGroup(
   if (groupId === null) return err({ code: 'customers.group-not-found' });
   const read = await deps.unitOfWork.run(
     context.market,
-    async () => ok(await deps.groups.find(context.market, groupId, deps.clock.now())),
+    async () => {
+      const group = await deps.groups.find(context.market, groupId);
+      return ok(group === null ? null : await countedView(deps, context, group));
+    },
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'access.unavailable' });
-  return read.value === null
-    ? err({ code: 'customers.group-not-found' })
-    : ok(groupView(read.value));
+  return read.value === null ? err({ code: 'customers.group-not-found' }) : ok(read.value);
 }
 
 /** The `kind` and `rule` of a new group: a rule exactly for the kind `rule`. */
@@ -246,7 +299,7 @@ export async function createGroup(
     updatedAt: now,
     version: 1,
   };
-  return deps.unitOfWork.run<CustomerGroupView, GroupFailure>(
+  const written = await deps.unitOfWork.run<CustomerGroup, GroupFailure>(
     context.market,
     async () => {
       if ((await deps.groups.count(context.market)) >= GROUPS_PER_MARKET_MAX) {
@@ -261,18 +314,24 @@ export async function createGroup(
       if ((await deps.groups.insert(context.market, group)) === 'name-taken') {
         return err({ code: 'customers.group-name-taken' });
       }
+      if (rule !== null) {
+        const entry = { groupId: group.id, version: 1, rule, setAt: now };
+        await deps.groups.recordRule(context.market, entry);
+      }
       await deps.audit.record(
         context,
         CustomerGroupCreated.entry(group.id, {
           after: { kind, version: 1, ...ruleAuditOf(rule) },
         }),
       );
-      const memberCount =
-        rule === null ? 0 : await deps.groups.countMatching(context.market, rule, now);
-      return ok(groupView({ ...group, memberCount }));
+      return ok(group);
     },
     // The count and the insert are one decision: two admins at the limit do not both pass.
     { isolation: 'serializable' },
+  );
+  if (!written.ok) return written;
+  return ok(
+    await countedAfterwards(deps, context, { ...group, memberCount: rule === null ? 0 : null }),
   );
 }
 
@@ -329,8 +388,12 @@ export async function updateGroup(
   const liveUse =
     archived === true || rule !== null ? await liveUseOf(deps, context, groupId) : null;
   const now = deps.clock.now();
-  return deps.unitOfWork.run<CustomerGroupView, GroupFailure>(context.market, async () => {
-    const group = await deps.groups.find(context.market, groupId, now);
+  interface Written {
+    readonly group: CustomerGroupWithCount;
+    readonly tellUse: boolean;
+  }
+  const written = await deps.unitOfWork.run<Written, GroupFailure>(context.market, async () => {
+    const group = await deps.groups.find(context.market, groupId);
     if (group === null) return err({ code: 'customers.group-not-found' });
     if (group.version !== expected) return err({ code: 'customers.conflict' });
     // The kind is fixed: a manual group gets no conditions.
@@ -346,9 +409,9 @@ export async function updateGroup(
     const describedChanged = nextDescription !== group.description;
     const archiving = !wasArchived && nextArchivedAt !== null;
     if (!renamed && !describedChanged && !ruleChanged && nextArchivedAt === group.archivedAt) {
-      return ok(groupView(group));
+      return ok({ group, tellUse: false });
     }
-    const written = await deps.groups.update(context.market, {
+    const changed = await deps.groups.update(context.market, {
       id: groupId,
       expectedVersion: expected,
       name: nextName,
@@ -357,8 +420,12 @@ export async function updateGroup(
       archivedAt: nextArchivedAt,
       updatedAt: now,
     });
-    if (written === 'stale') return err({ code: 'customers.conflict' });
-    if (written === 'name-taken') return err({ code: 'customers.group-name-taken' });
+    if (changed === 'stale') return err({ code: 'customers.conflict' });
+    if (changed === 'name-taken') return err({ code: 'customers.group-name-taken' });
+    if (ruleChanged && nextRule !== null) {
+      const entry = { groupId, version: group.version + 1, rule: nextRule, setAt: now };
+      await deps.groups.recordRule(context.market, entry);
+    }
     await deps.audit.record(
       context,
       CustomerGroupChanged.entry(groupId, {
@@ -374,7 +441,7 @@ export async function updateGroup(
         },
       }),
     );
-    const view = groupView({
+    const next: CustomerGroupWithCount = {
       ...group,
       name: nextName,
       description: nextDescription,
@@ -382,13 +449,13 @@ export async function updateGroup(
       archivedAt: nextArchivedAt,
       updatedAt: now,
       version: group.version + 1,
-      memberCount:
-        ruleChanged && nextRule !== null
-          ? await deps.groups.countMatching(context.market, nextRule, now)
-          : group.memberCount,
-    });
-    return ok(archiving || ruleChanged ? { ...view, liveSegmentUse: liveUse ?? 'unknown' } : view);
+    };
+    return ok({ group: next, tellUse: archiving || ruleChanged });
   });
+  if (!written.ok) return written;
+  const { group, tellUse } = written.value;
+  const view = await countedAfterwards(deps, context, group);
+  return ok(tellUse ? { ...view, liveSegmentUse: liveUse ?? 'unknown' } : view);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -461,7 +528,7 @@ export async function changeMembers(
   const zone = await deps.dayZone.zoneOf(context);
 
   return deps.unitOfWork.run<MembersChangeOutput, GroupFailure>(market, async () => {
-    const group = await deps.groups.find(market, groupId, now);
+    const group = await deps.groups.find(market, groupId);
     if (group === null) return err({ code: 'customers.group-not-found' });
     if (group.kind === 'rule') return err({ code: 'customers.group-has-rule' });
     if (change === 'add' && group.archivedAt !== null)

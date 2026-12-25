@@ -269,10 +269,28 @@ model CustomersCustomerGroup {
   /// Optimistic version (P 10); 1 at insert.
   version            Int
   members            CustomersCustomerGroupMember[]
+  rules              CustomersCustomerGroupRule[]
 
   @@unique([marketId, id])
   @@index([marketId, archivedAt, createdAt(sort: Desc)])
   @@map("customer_groups")
+  @@schema("customers")
+}
+
+/// Every rule a rule group has had, under the group version that set it: insert only, so it can be
+/// told later whom a discount could reach at a given time (Hassan, marketing plan PR 5.2). The admin
+/// is on the audit row of the same version. CHECKs and grants are hand-written in the migration.
+model CustomersCustomerGroupRule {
+  marketId String                 @map("market_id") @db.VarChar(8)
+  tenantId String                 @map("tenant_id")
+  groupId  String                 @map("group_id") @db.Uuid
+  version  Int
+  rule     Json                   @db.JsonB
+  setAt    DateTime               @map("set_at") @db.Timestamptz(6)
+  group    CustomersCustomerGroup @relation(fields: [marketId, groupId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, groupId, version])
+  @@map("customer_group_rules")
   @@schema("customers")
 }
 

@@ -2393,6 +2393,7 @@
     "before": null,
     "after": {
       "format": "enumOf(csv|xlsx)",
+      "groupId": "optional(id)",
       "rowCount": "integer",
       "selection": "enumOf(ids|filter)",
       "stepUpSessionId": "id",

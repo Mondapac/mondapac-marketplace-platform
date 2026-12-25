@@ -13184,6 +13184,11 @@
           "never-ordered": "Every customer has ordered",
           "disabled": "No disabled accounts",
           "pending-deletion": "No accounts waiting for deletion"
+        },
+        "group": "No customers in this group",
+        "group-help": {
+          "rule": "Customers appear here when they meet the conditions.",
+          "manual": "Add customers from the Customers list or a customer’s page."
         }
       },
       "select": {
@@ -13714,12 +13719,13 @@
         "manual": "Added by hand",
         "manual-help": "You add and remove customers yourself.",
         "rule": "By conditions",
-        "rule-help": "Whoever meets the conditions is in it, and leaves it when they no longer do."
+        "rule-help": "Whoever meets the conditions is in it, and leaves it when they no longer do.",
+        "note": "You can’t change this after the group is created."
       },
       "rule": {
         "start": "Start from",
         "start-placeholder": "Choose a starting point",
-        "start-help": "Fills in the conditions below. You can change every value.",
+        "start-help": "This fills in the conditions below and replaces what is there. You can change every value.",
         "start-option": {
           "newcomer": "Newcomer",
           "bought-once": "Bought once",
@@ -13729,15 +13735,15 @@
           "category": "Category interest"
         },
         "start-option-help": {
-          "newcomer": "Signed up, with no order yet.",
-          "bought-once": "One order, and nothing for 14 days.",
-          "loyal": "Three orders in the last 90 days.",
-          "leaving": "No order for 60 days.",
-          "region": "Had an order delivered to one of the areas you choose.",
-          "category": "Bought from one of the categories you choose."
+          "newcomer": "Starts with: signed up, no order yet.",
+          "bought-once": "Starts with: exactly 1 order, more than 14 days ago.",
+          "loyal": "Starts with: at least 3 orders in the last 90 days.",
+          "leaving": "Starts with: last order more than 60 days ago.",
+          "region": "Starts with: an order delivered to one of the areas you choose.",
+          "category": "Starts with: bought from one of the categories you choose."
         },
         "legend": "Conditions",
-        "help": "A customer must meet every condition that is on. Groups are never made from religion, origin or health.",
+        "help": "A customer must meet every condition that is on. Never use a group to guess religion, ethnicity or health.",
         "page-help": "A customer is in the group while every condition below is met.",
         "unreadable": "The conditions can’t be read, so no one is in this group now. Edit the group and set them again.",
         "condition": {
@@ -13752,8 +13758,8 @@
           "ordersMax": "At most",
           "recentMin": "At least this many orders",
           "recentDays": "In the last (days)",
-          "olderThanDays": "More than (days ago)",
-          "withinDays": "Within the last (days)",
+          "olderThanDays": "More than this many days ago",
+          "withinDays": "Within this many days",
           "areaCodes": "Areas",
           "areaDays": "Delivered there in the last (days)",
           "categoryIds": "Categories",
@@ -13791,7 +13797,10 @@
           "within": "Last order within the last {days, plural, one {day} other {# days}}",
           "areas": "Order delivered in the last {days, plural, one {day} other {# days}} to: {names}",
           "categories": "Bought in the last {days, plural, one {day} other {# days}} from: {names}",
-          "unnamed": "{count, plural, one {# that can’t be shown by name} other {# that can’t be shown by name}}",
+          "unnamed": {
+            "areas": "{count, plural, one {# area} other {# areas}} (names not available)",
+            "categories": "{count, plural, one {# category} other {# categories}} (names not available)"
+          },
           "and-unnamed": "{list} and {count, number} more"
         }
       },
@@ -13856,7 +13865,7 @@
       "show-all": "Show all {count, number}",
       "remove-from": "Remove from {name}",
       "card-title": "Groups",
-      "card-empty": "Not in any group.",
+      "card-empty": "Not in any group made by hand. Groups with conditions aren’t shown here.",
       "add-to": "Add to group…",
       "add-title": "{count, plural, one {Add # customer to a group} other {Add # customers to a group}}",
       "remove-title": "{count, plural, one {Remove # customer from a group} other {Remove # customers from a group}}",
@@ -13885,7 +13894,7 @@
         "name-taken": "A group with this name already exists.",
         "limit": "This Market has the most groups of this type it can hold ({max, number}), archived ones included.",
         "conflict": "Another admin changed this group. Reload to see their change.",
-        "invalid": "Check the name, the description and the conditions."
+        "invalid": "Check what you entered and try again."
       },
       "more-chips": "+{count, number}",
       "groups-failed": "The groups could not be loaded."
@@ -29049,7 +29058,7 @@
         "about": "Groups of customers, for promotions and follow-up: made by hand, or by conditions on their orders.",
         "good": [
           "A group is a label for admins: do not put personal details in its name or description.",
-          "Conditions look only at orders, delivery areas and categories bought. Never use a group to guess a customer’s religion, origin or health."
+          "Conditions look only at orders, delivery areas and categories bought. Never use a group to guess a customer’s religion, ethnicity or health."
         ],
         "related": [
           {
@@ -29064,9 +29073,10 @@
       },
       "customers-groups-groupId": {
         "title": "Customer group",
-        "about": "One group and its members. Add or remove customers here, or edit the conditions that decide who is in it.",
+        "about": "One group and its members. In a group made by hand you add and remove customers; in a group with conditions you edit the conditions.",
         "good": [
-          "A group is a label for admins: do not put personal details in its name or description."
+          "A group is a label for admins: do not put personal details in its name or description.",
+          "Conditions look only at orders, delivery areas and categories bought. Never use a group to guess a customer’s religion, ethnicity or health."
         ],
         "related": [
           {
@@ -35099,7 +35109,8 @@
         "unknown": "The chosen group",
         "archived": "Archived",
         "members": "{count, plural, one {# customer} other {# customers}}",
-        "no-access": "You need access to customers to choose a group."
+        "no-access": "You need access to customers to choose a group.",
+        "by-conditions": "By conditions"
       },
       "min-spend": "Minimum spend ({currency})",
       "goods": {

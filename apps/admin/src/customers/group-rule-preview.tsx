@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button } from '@mondapac/ui';
+import { Button } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -16,7 +16,9 @@ interface PreviewAnswer {
 }
 
 export type RulePreview =
-  | { readonly state: 'incomplete' | 'loading' | 'failed' }
+  | { readonly state: 'incomplete' | 'loading' }
+  /** The button that asks again stays while it does, so focus is not lost. */
+  | { readonly state: 'failed'; readonly retrying: boolean }
   | {
       readonly state: 'ready';
       readonly count: number;
@@ -35,6 +37,7 @@ export function useRulePreview(
 ): { readonly preview: RulePreview; readonly retry: () => void } {
   const [answer, setAnswer] = useState<{ readonly key: string; readonly preview: RulePreview }>();
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   const key = rule === null ? null : ruleKey(rule);
   const latest = useRef(rule);
   latest.current = rule;
@@ -54,6 +57,7 @@ export function useRulePreview(
           window.location.assign('/session-ended');
           return;
         }
+        setRetrying(false);
         setAnswer({
           key,
           preview: result.ok
@@ -62,7 +66,7 @@ export function useRulePreview(
                 count: result.body.count,
                 liveUse: result.body.liveSegmentUse ?? null,
               }
-            : { state: 'failed' },
+            : { state: 'failed', retrying: false },
         });
       });
     }, WAIT_MS);
@@ -77,21 +81,29 @@ export function useRulePreview(
       key === null
         ? { state: 'incomplete' }
         : answer?.key === key
-          ? answer.preview
+          ? answer.preview.state === 'failed'
+            ? { state: 'failed', retrying }
+            : answer.preview
           : { state: 'loading' },
     retry: () => {
-      setAnswer(undefined);
+      setRetrying(true);
       setAttempt((count) => count + 1);
     },
   };
 }
 
-/** The count before saving, and a warning when a live promotion already uses the group. */
+/**
+ * The count before saving, and a warning when a live promotion already uses the group: short lines
+ * for the footer of the dialog, always in view beside the button that saves.
+ */
 export function RulePreviewNote({
+  id,
   preview,
   changed,
   onRetry,
 }: {
+  /** What the save button is described by. */
+  readonly id: string;
   readonly preview: RulePreview;
   /** The conditions differ from the saved ones, so saving changes who a promotion reaches. */
   readonly changed: boolean;
@@ -100,21 +112,27 @@ export function RulePreviewNote({
   const t = useTranslations('customers.groups.rule.preview');
   const liveUse = preview.state === 'ready' && changed ? preview.liveUse : null;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-md bg-muted p-3">
-        <p role="status" className="min-w-0 text-sm font-medium text-fg">
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-3 sm:justify-end">
+        <p
+          id={id}
+          role="status"
+          className={preview.state === 'ready' ? 'font-medium text-fg' : undefined}
+        >
           {preview.state === 'ready'
             ? t('count', { count: preview.count })
             : t(preview.state === 'failed' ? 'failed' : preview.state)}
         </p>
         {preview.state === 'failed' ? (
-          <Button variant="secondary" onClick={onRetry}>
+          <Button variant="link" loading={preview.retrying} onClick={onRetry}>
             {t('retry')}
           </Button>
         ) : null}
       </div>
       {liveUse === 'some' || liveUse === 'unknown' ? (
-        <Banner tone="attention">{t(`live-${liveUse}`)}</Banner>
+        <p role="status" className="text-attention-fg">
+          {t(`live-${liveUse}`)}
+        </p>
       ) : null}
     </div>
   );

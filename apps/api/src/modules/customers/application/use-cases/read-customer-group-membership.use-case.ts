@@ -1,12 +1,19 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { CustomerGroupKind } from '../../domain/customer-groups';
 import type { CustomerManagementDependencies } from '../customer-management-dependencies';
 
 export type GroupMembershipFailure =
   | { readonly code: 'validation.failed' }
   /** No such group in the caller's Market: the caller treats it as "not a member". */
   | { readonly code: 'customers.group-not-found' };
+
+export interface GroupMembership {
+  readonly member: boolean;
+  /** A caller that trusts only members added by hand refuses `rule`. */
+  readonly kind: CustomerGroupKind;
+}
 
 export interface GroupMembershipInput {
   readonly groupId: string;
@@ -21,7 +28,7 @@ export interface GroupMembershipInput {
  */
 export class ReadCustomerGroupMembership extends UseCase<
   GroupMembershipInput,
-  { readonly member: boolean },
+  GroupMembership,
   GroupMembershipFailure
 > {
   static override readonly access: AccessDeclaration = {
@@ -39,7 +46,7 @@ export class ReadCustomerGroupMembership extends UseCase<
   protected handle(
     context: CallContext,
     input: GroupMembershipInput,
-  ): Promise<Result<{ readonly member: boolean }, GroupMembershipFailure>> {
+  ): Promise<Result<GroupMembership, GroupMembershipFailure>> {
     const groupId =
       typeof input?.groupId === 'string' ? parseId<'CustomerGroup'>(input.groupId) : null;
     const accountId =
@@ -47,7 +54,7 @@ export class ReadCustomerGroupMembership extends UseCase<
     if (groupId === null || !groupId.ok || accountId === null || !accountId.ok) {
       return Promise.resolve(err({ code: 'validation.failed' }));
     }
-    return this.deps.unitOfWork.run<{ readonly member: boolean }, GroupMembershipFailure>(
+    return this.deps.unitOfWork.run<GroupMembership, GroupMembershipFailure>(
       context.market,
       async () => {
         const answer = await this.deps.groups.isMember(
@@ -57,7 +64,7 @@ export class ReadCustomerGroupMembership extends UseCase<
           this.deps.clock.now(),
         );
         if (answer === null) return err({ code: 'customers.group-not-found' } as const);
-        return ok({ member: answer.member && !answer.archived });
+        return ok({ member: answer.member && !answer.archived, kind: answer.kind });
       },
       { readOnly: true },
     );

@@ -125,6 +125,8 @@ export const CustomersExported = defineAuditAction({
     selection: auditField.enumOf(['ids', 'filter'] as const),
     withClub: auditField.boolean(),
     withCredit: auditField.boolean(),
+    /** The customer group the list was narrowed to; null without one, or for picked ids. */
+    groupId: auditField.optional(auditField.id()),
     stepUpSessionId: auditField.id(),
     stepUpVerifiedAt: auditField.instant(),
   },
@@ -200,7 +202,8 @@ export const CUSTOMER_GROUP_TARGET = 'customers.customer-group';
 /**
  * The conditions of a rule group as audit fields (marketing plan PR 5.2), so who was in a group at
  * the time of a discount can be worked out later. All null for a manual group. Numbers, category
- * ids and how many areas; no customer.
+ * ids and how many areas (the codes are in
+ * `customer_group_rules` under the same version); no customer.
  */
 const RULE_FIELDS = {
   ordersMin: auditField.optional(auditField.integer()),
