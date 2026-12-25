@@ -1,9 +1,15 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
+import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { PayoutAccountChangeOf } from '../../src/modules/payments/application/use-cases/payout-account-change.use-case';
 import { PrismaConnectedAccountStore } from '../../src/modules/payments/infrastructure/prisma-connected-account-store';
 import { PrismaStripeEventInbox } from '../../src/modules/payments/infrastructure/prisma-stripe-event-inbox';
-import { TEST_MARKETS } from '../support/test-config';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
   marketOf,
@@ -24,6 +30,8 @@ const DENIED = '42501';
 const FOREIGN_KEY = '23503';
 const UNIQUE = '23505';
 const RESTRICT = '23001';
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
 let sequence = 0;
 const nextEvent = () => `evt_test_${process.pid}_${(sequence += 1)}_${Date.now()}`;
 const nextRef = () => `acct_test_${process.pid}_${(sequence += 1)}_${Date.now()}`;
@@ -54,8 +62,7 @@ describe.each(TEST_MARKETS)('payout account changes in market %s (database)', (c
     return result.value;
   };
   /** A seller with a linked account. */
-  const seller = async (at = T0) => {
-    const sellerId = randomUUID();
+  const seller = async (at = T0, sellerId: string = randomUUID()) => {
     await value(market, () => store.insert(market, sellerId, at));
     await value(market, () => store.linkRef(market, sellerId, nextRef(), at));
     return sellerId;
@@ -71,6 +78,34 @@ describe.each(TEST_MARKETS)('payout account changes in market %s (database)', (c
     coolingOffUntil: until,
     sourceEventId: nextEvent(),
     detectedBy: 'webhook' as const,
+  });
+
+  it('tells marketing whether an account changed, never the first one a shop connects', async () => {
+    const now = T0.add({ hours: 10 });
+    const useCase = new PayoutAccountChangeOf(gate, {
+      unitOfWork: db.unitOfWork,
+      accounts: store,
+      clock: new FixedClock(now),
+    });
+    const ids = new UuidV7IdGenerator({ now: () => Temporal.Now.instant() });
+    const sellerId = ids.next<'Seller'>();
+    await seller(T0, sellerId);
+    const ask = (since: Temporal.Instant, target = market) =>
+      useCase.execute(testCallContext(target, 'system', 'payout-change-0001'), { sellerId, since });
+    const before = T0.subtract({ hours: 1 });
+    const first = change('initial', T0, null);
+    await value(market, () => store.recordChange(market, sellerId, first, null, null, T0));
+    expect(await ask(before)).toEqual(ok({ changed: false, waiting: false }));
+    const at = T0.add({ hours: 2 });
+    const until = at.add({ hours: 24 });
+    const second = change('updated', at, until);
+    await value(market, () => store.recordChange(market, sellerId, second, first.id, until, at));
+    expect(await ask(before)).toEqual(ok({ changed: true, waiting: true }));
+    // Before the moment asked about, but its waiting time still runs.
+    expect(await ask(at)).toEqual(ok({ changed: false, waiting: true }));
+    expect(await ask(before, other)).toEqual(ok({ changed: false, waiting: false }));
+    const anonymous = testCallContext(market, 'anonymous', 'payout-change-0002');
+    expect((await useCase.execute(anonymous, { sellerId, since: before })).ok).toBe(false);
   });
 
   it('records changes guarded by the latest change, once per Stripe event, newest first', async () => {

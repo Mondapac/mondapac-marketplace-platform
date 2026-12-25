@@ -1,7 +1,7 @@
 # config/storefront-page-seeds
 
 The starting text of a Market's storefront system pages, one `<CODE>.json` per Market (footer pages
-phase 1). `pages` maps a system page key (`terms`, `privacy`, `seller-terms`, ...) to its slots, each
+phase 1). `pages` maps a system page key (`terms`, `privacy`, `cookies`, `seller-terms`, ...) to its slots, each
 a list of `{ module, config }` exactly as the admin editor stores them. The API checks every page
 against its template and every module against its settings check at start-up, and refuses to start
 on a bad file.

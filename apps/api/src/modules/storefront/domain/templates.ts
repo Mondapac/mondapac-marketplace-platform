@@ -362,7 +362,7 @@ export interface SystemPageDefinition {
   /** The page's path in the buyer site; a `:name` part is filled by the app. */
   readonly path: string;
   /**
-   * A legal page (terms, privacy, seller terms; john's Q5, 7 Dec 2026): a second person publishes
+   * A legal page (terms, privacy, cookie policy, seller terms; john's Q5, 7 Dec 2026): a second person publishes
    * it, never an admin who changed its draft.
    */
   readonly legal: boolean;
@@ -399,6 +399,9 @@ export const SYSTEM_PAGE_LIST: readonly SystemPageDefinition[] = [
   system('about', 'system.info', 'full', '/about'),
   system('terms', 'system.info', 'full', '/terms', true),
   system('privacy', 'system.info', 'full', '/privacy', true),
+  // What the shop stores in a browser. `/cookies` stays the page where a buyer makes the choice.
+  // The key is the one a language's publish gate asks for (`legal.cookies.*`).
+  system('cookies', 'system.info', 'full', '/cookie-policy', true),
   system('seller-guidelines', 'system.info', 'full', '/sell/guidelines'),
   system('seller-terms', 'system.info', 'full', '/sell/terms', true),
   // How buyer reviews work (reviews v2, owner approval 7 Dec 2026); not a legal page.
