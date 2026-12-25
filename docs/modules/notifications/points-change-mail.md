@@ -50,4 +50,5 @@ loss beside an older worker would only delay the mails until the worker is new.
 
 ## Later
 
-FE-20261225-points-change-cancelled-mail, FE-20261225-points-notice-late-alert.
+FE-20261225-points-change-cancelled-mail, FE-20261225-points-notice-late-alert,
+FE-20261225-points-notice-switched-off-club.
