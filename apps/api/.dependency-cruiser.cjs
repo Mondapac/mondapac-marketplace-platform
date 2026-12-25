@@ -782,7 +782,8 @@ module.exports = {
       severity: 'error',
       from: {
         pathNot: [
-          '^src/modules/identity/',
+          // Never through a barrel: a re-export would open the token to every module.
+          '^src/modules/identity/(?!(?:contracts/)?index\\.ts$)',
           '^src/modules/reporting/infrastructure/facade-guest-sign-up-sources\\.ts$',
           '^src/modules/reporting/reporting\\.module\\.ts$',
         ],
