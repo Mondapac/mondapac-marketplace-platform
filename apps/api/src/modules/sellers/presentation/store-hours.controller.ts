@@ -186,7 +186,7 @@ export class StoreHoursController {
     summary: "The store's weekly hours and special days",
     description:
       'Needs sellers.store-hours.view; an approved seller, or one that waits with an application it ' +
-      'sent (ADR-0071; in development and test only).',
+      'sent (ADR-0071, where the stack allows it).',
   })
   @ApiOkResponse({ type: StoreHoursBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: 'session.invalid' })

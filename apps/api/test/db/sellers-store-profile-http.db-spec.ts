@@ -12,7 +12,11 @@ import {
 import { Client } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
+import { RejectSellerAccess } from '../../src/modules/identity/application/use-cases/reject-seller-access.use-case';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
+import { decodeBase32Secret } from '../../src/modules/identity/domain/otpauth';
+import { TOTP } from '../../src/modules/identity/domain/totp';
+import { hotp } from '../../src/modules/identity/infrastructure/second-factor/totp';
 import { MyFileWithdraw } from '../../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
 import {
   MARKET_HOURS_SOURCE,
@@ -451,7 +455,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       beforeAll(() => boot('on'));
       afterAll(shutdown);
 
-      it('saves hours, text and logo that nobody else sees, and the approval publishes them', async () => {
+      it('saves hours, text and logo that nobody else sees, and that show after the approval', async () => {
         const seller = await waitingSeller();
         const { sellerId, headers, slug, context } = seller;
         const facade = app.get<SellersFacade>(SELLERS_FACADE);
@@ -550,6 +554,62 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         await setState(sellerId, 'suspended');
         expect(await facade.draftingEligibility(context)).toBe('closed');
         for (const page of PAGES) expect((await get(page, headers)).status).toBe(401);
+      });
+    });
+
+    // Its own application: a Market's sign-up allowance of one address is small.
+    describe('two-step sign-in', () => {
+      beforeAll(() => boot());
+      afterAll(shutdown);
+
+      it("a rejection ends an open two-step enrolment: the app's right code is refused", async () => {
+        const post = (route: string, headers: Record<string, string>, body: object) =>
+          http().post(`/identity/seller/second-factor/${route}`).set(headers).send(body);
+        const factorsOf = async (accountId: string) =>
+          (
+            await sql.query<{ state: string }>(
+              'SELECT state FROM identity.second_factors WHERE account_id = $1',
+              [accountId],
+            )
+          ).rows.map((row) => row.state);
+        const start = async () => {
+          const seller = await waitingSeller();
+          const started = await post('enrolment', seller.headers, { password: PASSWORD });
+          expect(started.status).toBe(200);
+          const { challengeToken, secret } = started.body as Record<string, string>;
+          const { actor } = seller.context;
+          if (actor.kind !== 'authenticated') throw new Error('a signed-in seller');
+          const confirm = () =>
+            post(
+              'enrolment/confirm',
+              { 'x-market-id': code, ...panelHeaders(code, 'seller') },
+              {
+                challengeToken,
+                code: hotp(
+                  decodeBase32Secret(secret!)!,
+                  Math.floor(Date.now() / 1000 / TOTP.periodSeconds),
+                ),
+              },
+            );
+          return { sellerId: seller.sellerId, accountId: actor.accountId, confirm };
+        };
+
+        // The same steps without a decision work, so the refusal below is the decision's.
+        const waiting = await start();
+        expect((await waiting.confirm()).status).toBe(200);
+        expect(await factorsOf(waiting.accountId)).toEqual(['active']);
+
+        const rejected = await start();
+        expect(
+          await app.get(RejectSellerAccess).execute(admin(), {
+            sellerId: rejected.sellerId,
+            reason: 'The documents do not match.',
+            basisId: null,
+          }),
+        ).toMatchObject({ ok: true });
+        const refused = await rejected.confirm();
+        expect([refused.status, refused.body]).toMatchObject([400, { code: 'challenge.rejected' }]);
+        expect(await factorsOf(rejected.accountId)).not.toContain('active');
       });
     });
 

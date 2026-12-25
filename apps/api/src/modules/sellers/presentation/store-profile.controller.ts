@@ -219,7 +219,7 @@ export class StoreProfileController {
     description:
       'The About text of each Market locale, the logo and banner references, the version a text ' +
       'save must name and the limits. Needs sellers.store-profile.view and an approved ' +
-      'seller, or one that waits with an application it sent (ADR-0071; in development and test only).',
+      'seller, or one that waits with an application it sent (ADR-0071, where the stack allows it).',
   })
   @ApiOkResponse({ type: StoreProfileBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: UNAUTHORIZED })

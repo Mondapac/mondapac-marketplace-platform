@@ -811,7 +811,8 @@ const REVIEW_DECISION_PORTS = {
     }),
     useCaseProvider(PublishedStoreImageRead, { ...PUBLISHED_STORE_PORTS, objectStore: true }),
     // Slice 12 part 2, the seller's own store profile (design 3.7, 6.2) over HTTP through
-    // StoreProfileController, under `sellers.store-profile.view` / `.edit`, approved sellers only.
+    // StoreProfileController, under `sellers.store-profile.view` / `.edit`: an approved
+    // seller, or a waiting one the drafting contract lets in (ADR-0071 decision 2).
     useCaseProvider(StoreProfileRead, { ...STORE_PROFILE_READ_PORTS, ...DRAFTING_PORTS }),
     useCaseProvider(StoreProfileClaimTerms, { claimCheck: true }),
     useCaseProvider(StoreProfileSaveAbout, {

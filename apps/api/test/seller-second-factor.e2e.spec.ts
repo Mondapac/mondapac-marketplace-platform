@@ -580,8 +580,37 @@ describe('seller second factor over HTTP (integration)', () => {
       });
       const [seller] = [...fakes.sellerAccess.values()];
       fakes.seedSellerAccess({ ...seller!, state: 'suspended' });
-      expect([401, 403]).toContain((await enrol()).status);
+      expect((await enrol()).status).toBe(401);
       expect(fakes.factors.size).toBe(0);
+    });
+
+    it.each(
+      TEST_MARKETS.flatMap((code) => [[code, 'rejected'] as const, [code, 'suspended'] as const]),
+    )('a decision while the password is checked wins, in %s (%s)', async (code, state) => {
+      await boot();
+      const session = await signedUpSeller(code, 'pending');
+      const headers = { cookie: session.cookie, 'x-csrf-token': session.csrf };
+      const reserved = JSON.stringify([...fakes.throttles.entries()]);
+      const verify = fakes.hasher.verify.bind(fakes.hasher);
+      const decided = jest.spyOn(fakes.hasher, 'verify').mockImplementationOnce((plain, stored) => {
+        const [seller] = [...fakes.sellerAccess.values()];
+        fakes.seedSellerAccess({ ...seller!, state });
+        return verify(plain, stored);
+      });
+
+      const refused = await post('second-factor/enrolment', code, { password: PASSWORD }, headers);
+
+      expect(decided).toHaveBeenCalledTimes(1);
+      decided.mockRestore();
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject(
+        state === 'rejected'
+          ? { code: 'access.seller-not-approved', details: { state } }
+          : { code: 'access.denied' },
+      );
+      expect(fakes.factors.size).toBe(0);
+      expect(fakes.challenges.size).toBe(0);
+      expect(JSON.stringify([...fakes.throttles.entries()])).toBe(reserved);
     });
 
     it('a member who is not the owner waits for the approval', async () => {

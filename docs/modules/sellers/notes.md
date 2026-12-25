@@ -212,7 +212,9 @@ Nothing is decrypted and the index does not leave the module.
 - **The list.** `apps/api/test/contracts/drafting-use-cases.json` names every use case that asks the contract. A
   use case that starts or stops asking it fails `drafting-use-cases.contract.spec.ts`; each one is run in every
   state of the seller, on both Market fixtures, in `application/drafting/drafting-eligibility.spec.ts`. PR 3.1b and
-  3.1c add theirs there.
+  3.1c add their names to the same file and run their own use cases as pending, rejected and suspended in a
+  spec of their own module. They ask through their own port, whose method is also called `draftingEligibility`:
+  that name is what the contract test looks for in a use case.
 - **The zone.** A waiting seller's hours are in the zone of the application it sent last (`ownZoneOf`). Every
   other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
   approval, and are simply there after it.

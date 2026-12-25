@@ -119,18 +119,20 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  * Open to every member of an approved seller and, while the seller waits for its approval, to the
  * Seller Owner, whether or not the application was sent (ADR-0071 decision 2): `identity` reads its
  * own committed state and never asks `sellers` (ADR-0022 decision 3). A rejected seller gets
- * `access.seller-not-approved`; a suspended one never passes the gate. A session alone never starts an enrolment (HF6): the account's password
- * is needed in the same request, so a hijacked session cannot bind a device the owner does not
- * hold.
+ * `access.seller-not-approved`; a suspended one never passes the gate. A session alone never starts
+ * an enrolment (HF6): the account's password is needed in the same request, so a hijacked session
+ * cannot bind a device the owner does not hold.
  *
- * 1. **Reservation unit**: the seller's state (a refusal reserves nothing), the account, and the sign-in counters of its address and origin
- *    reserved as {@link ChangePassword} does (guessing the password here is throttled like
- *    guessing it at sign-in); a counter at its limit refuses without hashing.
+ * 1. **Reservation unit**: the seller's state (a refusal reserves nothing), the account, and the
+ *    sign-in counters of its address and origin reserved as {@link ChangePassword} does (guessing
+ *    the password here is throttled like guessing it at sign-in); a counter at its limit refuses
+ *    without hashing.
  * 2. The password is verified outside any unit (HF12); a wrong one stays counted and blocks a
  *    counter at its limit. A new 160-bit secret is sealed under the account's key and the
  *    challenge's token minted, outside any unit.
  * 3. **Closing unit**: the credential lock, the account read again and the hash compared (HF11);
- *    then the seller access row's lock and its state read again, in the order a sign-in takes them.
+ *    the counters given back, then the seller access row's lock and its state read again, in the
+ *    order a sign-in takes them.
  *    A rejection takes that row first and then voids the account's challenges, so either it waits
  *    and ends this challenge, or this unit reads the new state and refuses.
  *    An active factor refuses the start (`second-factor.unavailable`: remove it first). A stale
@@ -299,12 +301,13 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
         const now = this.deps.clock.now();
         const locked = await this.deps.accounts.lockCredential(market, accountId);
         const current = locked ? await this.deps.accounts.findById(market, accountId) : null;
+        // Given back before the seller row is locked, the order of a sign-in: two members of one
+        // seller behind the same address then never wait for each other in a circle.
+        await throttles.release(market, reservations);
         if (current === null || current.state.status !== 'active') {
-          await throttles.release(market, reservations);
           return ok({ kind: 'refused', code: 'session.invalid' });
         }
         if (current.state.credential.passwordHash !== verifiedHash) {
-          await throttles.release(market, reservations);
           await this.record(context, input.client, 'password.current-incorrect', now);
           return ok({ kind: 'refused', code: 'password.current-incorrect' });
         }
@@ -313,12 +316,10 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
           ? await this.notOpen(market, sellerId, accountId)
           : ({ code: 'access.denied' } as const);
         if (notOpen !== null) {
-          await throttles.release(market, reservations);
           return ok({ kind: 'not-open', refusal: notOpen });
         }
         const existing = await this.deps.factors.findByAccount(market, accountId);
         if (existing !== null && existing.isActive) {
-          await throttles.release(market, reservations);
           return ok({ kind: 'active' });
         }
         // A stale pending factor gives way to the new one, in this unit.
@@ -347,7 +348,6 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
           now,
         });
         await this.deps.challenges.add(market, challenge, issued.tokenHash);
-        await throttles.release(market, reservations);
         await this.record(context, input.client, 'second-factor-enrolment-started', now);
         return ok({ kind: 'started', expiresAt: challenge.expiresAt });
       });

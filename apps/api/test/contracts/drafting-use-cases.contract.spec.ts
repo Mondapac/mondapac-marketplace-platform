@@ -30,7 +30,11 @@ const files = sources(path.join(SRC, 'modules')).map((file) => ({
   text: readFileSync(file, 'utf8'),
 }));
 
-/** A call of the contract: inside sellers its function, elsewhere the facade's method. */
+/**
+ * A call of the contract: inside sellers its function, elsewhere the facade's method. Another module
+ * asks through its own port, whose method has the same name, `draftingEligibility`: the match is then
+ * the use case that asks. The adapter behind the port is in `infrastructure/` and is not counted.
+ */
 const ASKS = /\bdraftingStandingOf\(|\.draftingEligibility\(/;
 /** The contract itself and the facade that carries it. */
 const HOME = [
@@ -43,7 +47,12 @@ const nameOf = (file: string) =>
 describe('the use cases drafting before approval opens', () => {
   it('are exactly the files that ask the contract', () => {
     const asking = files
-      .filter(({ file, text }) => !HOME.includes(file) && ASKS.test(text))
+      .filter(
+        ({ file, text }) =>
+          !HOME.includes(file) &&
+          !/^modules\/[^/]+\/infrastructure\//.test(file) &&
+          ASKS.test(text),
+      )
       .map(({ file }) => nameOf(file));
     expect(asking.sort()).toEqual([...LIST.asksTheContract].sort());
   });

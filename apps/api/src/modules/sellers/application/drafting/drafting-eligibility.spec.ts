@@ -56,8 +56,8 @@ import { StoreProfileSave } from '../use-cases/store-profile-save.use-case';
 import { StoreSchedules } from '../use-cases/store-schedules.use-case';
 
 // Drafting before approval (ADR-0071 decision 2) in memory, in both Market fixtures: the contract's
-// answers, and every use case of the second checked-in list in each state of the seller. HTTP and
-// PostgreSQL, with the real gate, are in test/db/seller-drafting.db-spec.ts.
+// answers, and sellers' use cases of the second checked-in list in each state of the seller. HTTP and
+// PostgreSQL, with the real gate, are in test/db/sellers-store-profile-http.db-spec.ts.
 
 const DRAFTING_USE_CASES = JSON.parse(
   readFileSync(
@@ -65,6 +65,10 @@ const DRAFTING_USE_CASES = JSON.parse(
     'utf8',
   ),
 ) as { readonly asksTheContract: readonly string[] };
+/** This module's own; another module runs its use cases of the list in its own spec. */
+const SELLERS_USE_CASES = DRAFTING_USE_CASES.asksTheContract.filter((name) =>
+  name.startsWith('sellers.'),
+);
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const WEEK = weekOfBusinessHours({ days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' })!;
 const notApproved = (state: 'pending' | 'rejected') => ({
@@ -207,12 +211,10 @@ describe.each(TEST_MARKETS)('drafting before approval in market %s', (code) => {
     return answer.value;
   };
   /** Every use case the contract opens, the contract's own question left out. */
-  const opened = DRAFTING_USE_CASES.asksTheContract.filter(
-    (name) => name !== 'sellers.drafting-eligibility',
-  );
+  const opened = SELLERS_USE_CASES.filter((name) => name !== 'sellers.drafting-eligibility');
 
-  it('runs every use case of the checked-in list below', () => {
-    expect(Object.keys(runners).sort()).toEqual([...DRAFTING_USE_CASES.asksTheContract].sort());
+  it('runs every sellers use case of the checked-in list below', () => {
+    expect(Object.keys(runners).sort()).toEqual([...SELLERS_USE_CASES].sort());
   });
 
   it('answers approved for an approved seller, whatever the switch says', async () => {

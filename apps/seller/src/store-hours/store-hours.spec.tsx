@@ -143,7 +143,7 @@ describe('the week', () => {
     expect(button('Save changes').disabled).toBe(false);
   });
 
-  it('before the approval has nothing to close, and says that no buyer sees the hours', async () => {
+  it('before the approval has nothing to close, and says that no buyer sees the hours', () => {
     answers(view({ version: 4 }));
     mount(view(), true, true);
     expect(screen.getByText(/Buyers can't see this until we approve your store/)).toBeTruthy();
