@@ -122,7 +122,7 @@ export function fieldProblemsOf(failure: ApiFailure): readonly FieldProblem[] | 
     }
     const [, language, field, place] = /^texts\.([^.]+)\.(\w+)(?:\.(\d))?$/u.exec(path ?? '') ?? [];
     if (language === undefined || field === undefined) return [];
-    const known = TEXT_CODES.includes(code ?? '') ? code! : 'other';
+    const known = code !== undefined && TEXT_CODES.includes(code) ? code : 'other';
     if (field === 'paragraphs') {
       const paragraph = place === undefined ? null : Number(place) + 1;
       return [{ language, field: 'text', code: known, paragraph }];

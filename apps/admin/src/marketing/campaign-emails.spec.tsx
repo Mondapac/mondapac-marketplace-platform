@@ -7,7 +7,7 @@ import '../../test/confirm-question.ts';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('@mondapac/ui', async (original) => ({
-  ...(await original<typeof import('@mondapac/ui')>()),
+  ...(await original<Record<string, unknown>>()),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));

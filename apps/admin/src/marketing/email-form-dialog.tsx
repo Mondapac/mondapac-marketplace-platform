@@ -21,7 +21,6 @@ import {
   paragraphsOf,
   type CampaignEmail,
   type EmailField,
-  type EmailKind,
   type EmailProblem,
   type FieldProblem,
 } from './email-types.ts';
@@ -74,7 +73,7 @@ export function EmailFormDialog({
   const td = useTranslations('campaigns.dialog');
   const first = languages[0] ?? 'en';
   const [initial] = useState(() => ({
-    kind: email?.kind ?? ('offers' as EmailKind),
+    kind: email?.kind ?? 'offers',
     linkId: email?.linkId ?? links.find((link) => link.active)?.id ?? '',
     groupId: email?.groupId ?? '',
     texts: Object.fromEntries(
@@ -82,7 +81,7 @@ export function EmailFormDialog({
         language,
         { ...rest, text: paragraphs.join('\n') },
       ]),
-    ) as Readonly<Record<string, TextForm>>,
+    ),
   }));
   const [form, setForm] = useState(initial);
   const [language, setLanguage] = useState(first);
