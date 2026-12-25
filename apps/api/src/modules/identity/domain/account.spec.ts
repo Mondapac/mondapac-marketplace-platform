@@ -279,6 +279,60 @@ describe.each(['AU', 'ZZ'])('Account in market %s (identity design 2.1, 3.1, 3.2
     });
   });
 
+  describe('claimSeller (ADR-0071 decision 6)', () => {
+    const LATER = NOW.add({ hours: 3 });
+    const claim = { passwordHash: NEW_HASH, displayName: 'Amina', now: LATER };
+    const seller = () =>
+      Account.registerSeller({
+        id: ACCOUNT_ID,
+        marketId,
+        email: EMAIL,
+        displayName: 'Someone Else',
+        passwordHash: HASH,
+        now: NOW,
+      });
+
+    it('replaces the password and name of an unconfirmed seller, then verifies it', () => {
+      const account = Account.restore({ ...seller().state, version: 2 });
+      expect(account.canBeClaimed).toBe(true);
+
+      expect(account.claimSeller(claim)).toBe(true);
+
+      expect(account.state).toMatchObject({
+        population: 'seller',
+        emailVerifiedAt: LATER,
+        signedUpAt: LATER,
+        displayName: 'Amina',
+        credential: { passwordHash: NEW_HASH, changedAt: LATER },
+        version: 4,
+      });
+      expect(account.credentialChanged).toBe(true);
+      expect(account.pendingEvents.map((e) => [e.type, e.aggregateVersion])).toEqual([
+        ['identity.sign-up-repeated.v1', 3],
+        ['identity.account-email-verified.v1', 4],
+      ]);
+      expect(account.claimSeller(claim)).toBe(false);
+    });
+
+    it.each([
+      ['a verified', { emailVerifiedAt: NOW }],
+      ['a disabled', { status: 'disabled' as const }],
+    ])('does not change %s account', (_name, state) => {
+      const account = Account.restore({ ...seller().state, ...state });
+      expect(account.canBeClaimed).toBe(false);
+      expect(account.claimSeller(claim)).toBe(false);
+      expect(account.state).toMatchObject({ credential: { passwordHash: HASH }, version: 1 });
+      expect(account.pendingEvents).toEqual([]);
+    });
+
+    it('takes a seller and a name only', () => {
+      expect(() => Account.restore(register().state).claimSeller(claim)).toThrow(/seller/);
+      expect(() =>
+        Account.restore(seller().state).claimSeller({ ...claim, displayName: ' ' }),
+      ).toThrow(AccountInvariantError);
+    });
+  });
+
   describe('restore', () => {
     it.each(['seller', 'admin'] as const)(
       'refuses a %s account without a display name',

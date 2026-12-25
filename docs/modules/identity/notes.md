@@ -517,3 +517,41 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   popup keeps its own "open again after a reload" state.
 - Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
 - Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
+
+## Seller sign-up with an emailed code (ADR-0071 decision 6; seller sign-up PR 1.1, 2026-12-25)
+
+API only. The public page, the panel's code page and the end of the password on the public page are PR 1.2;
+until then `POST identity/seller/sign-up` with a password and its `ml1_` links work as before.
+
+| Route under `identity/seller/sign-up/code` | Body | Answer |
+|---|---|---|
+| `POST` (also from the storefront, HF14) | `displayName`, `email` | 202 `seller-sign-up.code-sent` with `reference`, `expiresInSeconds`, `resendAfterSeconds` |
+| `POST open` | `reference` | 200 `seller-sign-up.opened` with the email and the times; sets `__Host-sign-up-seller-<MARKET>` |
+| `POST resend` | `{}` | 202; the same browser keeps the request |
+| `POST verify` | `code` | 200 `password-required` (`email`, `windowSeconds`) or `account-exists` |
+| `POST password` | `password` | 200 `signed-in` with the session cookie; `account-exists` (409) |
+
+- The first step creates a request, not an account, and reads no account. The answer, the mail and the work
+  are the same for every address. Who already has a confirmed account is told only after the right code.
+- The reference (`sr1_`) and the browser token (`sc1_`) are 32 random bytes; only hashes are stored. The code
+  is minted while the mail is written, and only its keyed hash is kept, under an HMAC domain of its own, so no
+  buyer code or cookie fits here.
+- The table is separate from the buyers' (`docs/design/data/identity.md` 3.13). The build brief asked for a
+  population column; the reasons for the difference are there.
+- Limits (`identity.sellerSignUpCode`): the seller population's own counters for mails and wrong codes, and an
+  hourly number of its own (AU 100, our figure). When it is reached no code goes out and an error with
+  `alarm: 'abuse'` is logged; an admin bell is FE-20261225-seller-code-cap-bell.
+- A request held by a limit (a second press within 45 seconds) gets the same answer with a reference that
+  opens nothing, and the first request still works. **For PR 1.2:** stop a double press on the public page, and
+  answer `reference.rejected` with "start again".
+- A verified request compares the code again on a second press or a reload; any other six digits are refused.
+- The password step claims a sign-up nobody confirmed: password, name, second factor, links, challenges,
+  sign-in counters and sessions of whoever made it are gone, and its seller stays the same one. A confirmed
+  account is never changed, also when it was confirmed after the code was entered.
+- The sign-up switch is asked at the first step, at a new code and at the password step. Closed: 403
+  `seller-sign-up.closed`.
+- **For PR 1.2:** the reference goes in the URL fragment; the panel posts it once and removes it from the
+  address bar. The page keeps its state for a reload in sessionStorage, as checkout does; there is no status
+  route. The panel's relay must pass the new cookie both ways.
+- Deploy: the migration first, then every API and worker node, before any page calls the routes: an old worker
+  does not know the event of the mail.

@@ -623,6 +623,45 @@ model IdentityEmailSignInCode {
   @@schema("identity")
 }
 
+/// A request to sign up as a seller (ADR-0071 decision 6): what a name and an email on the public page
+/// create in place of an account. One row per address and Market; a new request replaces the older
+/// one. It holds no account id: nothing that creates it reads whether the address has an account.
+/// Held first by a reference (URL fragment, one use), then by the browser that opened it; exactly one
+/// of the two hashes is set. Not versioned: it changes only by single guarded statements. Rows live
+/// about an hour and are purged hourly. The CHECKs and the grants are hand-written in the migration.
+model IdentitySellerSignUpRequest {
+  /// UUIDv7; the requestId of identity.seller-sign-up-code-requested.v1.
+  id               String    @id @db.Uuid
+  marketId         String    @map("market_id") @db.VarChar(8)
+  tenantId         String    @map("tenant_id")
+  /// As typed; personal data that lives about an hour.
+  emailTyped       String    @map("email_typed")
+  emailNormalized  String    @map("email_normalized")
+  /// The name for the account; personal data that lives about an hour.
+  displayName      String    @map("display_name")
+  /// SHA-256 of the reference (32 bytes); NULL once it was swapped for the cookie.
+  referenceHash    Bytes?    @map("reference_hash")
+  /// SHA-256 of the token in the opening browser's cookie (32 bytes); NULL until then.
+  browserTokenHash Bytes?    @map("browser_token_hash")
+  /// HMAC-SHA-256 of the code (32 bytes); NULL until the mail handler mints and mails it.
+  codeHash         Bytes?    @map("code_hash")
+  /// Reserved checks; the limit is policy (identity.challenges.maxAttempts).
+  attempts         Int       @db.SmallInt
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
+
+  /// One request per address: a new one replaces the older (a new code voids the old).
+  @@unique([marketId, emailNormalized])
+  /// The single use of the reference.
+  @@unique([marketId, referenceHash])
+  /// The lookup when the browser presents its cookie.
+  @@unique([marketId, browserTokenHash])
+  @@map("seller_sign_up_requests")
+  @@schema("identity")
+}
+
 /// A code that confirms a buyer's session before store credit is spent (marketing 3.1e): one per
 /// session, a new one replaces the older. It holds no address, lives minutes and goes with its
 /// session. The CHECKs and the grants are hand-written in the migration.

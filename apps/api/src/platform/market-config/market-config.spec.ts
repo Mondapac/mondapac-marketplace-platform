@@ -3042,6 +3042,56 @@ describe('identity.creditConfirmation (marketing 3.1e)', () => {
   });
 });
 
+describe('identity.sellerSignUpCode (ADR-0071 decision 6)', () => {
+  const RULES = {
+    resendSeconds: 45,
+    passwordWindowMinutes: 30,
+    failedThrottle: { limit: 10, windowMinutes: 1440, blockMinutes: 1440 },
+    hourlyCap: 100,
+  };
+  const CHALLENGES = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).get(
+    testMarketId('AU'),
+  )!.identity.challenges;
+  const load = (sellerSignUpCode: object | undefined, challenges: unknown = CHALLENGES) => {
+    const identity = JSON.parse(
+      JSON.stringify({ ...IDENTITY, challenges: challenges ?? undefined, sellerSignUpCode }),
+    ) as unknown;
+    return loadMarketConfigs(
+      [directoryWith({ 'QQ.json': { ...VALID, identity } })],
+      [testMarketId('QQ')],
+    ).get(testMarketId('QQ'))!.identity.sellerSignUpCode;
+  };
+
+  it('is set in both fixtures, with different values', () => {
+    const markets = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS);
+    const [au, zz] = [...markets.values()].map((market) => market.identity.sellerSignUpCode);
+    expect(au).toEqual(RULES);
+    expect(zz).toBeDefined();
+    expect(zz).not.toEqual(au);
+  });
+
+  it('accepts the rules, and a Market without them', () => {
+    expect(load(RULES)).toEqual(RULES);
+    expect(load(undefined)).toBeUndefined();
+  });
+
+  it.each([
+    ['more than 10 wrong codes', { failedThrottle: { ...RULES.failedThrottle, limit: 11 } }],
+    ['a lock under a day', { failedThrottle: { ...RULES.failedThrottle, blockMinutes: 60 } }],
+    ['a window under a day', { failedThrottle: { ...RULES.failedThrottle, windowMinutes: 60 } }],
+    ['a new code after a few seconds', { resendSeconds: 5 }],
+    ['a password window of hours', { passwordWindowMinutes: 61 }],
+    ['no cap', { hourlyCap: 0 }],
+    ['an unknown key', { popupSharePercent: 40 }],
+  ])('refuses %s', (_name, change) => {
+    expect(() => load({ ...RULES, ...change })).toThrow(/sellerSignUpCode/);
+  });
+
+  it('refuses the rules without the challenge rules', () => {
+    expect(() => load(RULES, null)).toThrow(/sellerSignUpCode needs challenges/);
+  });
+});
+
 describe('identity.socialSignIn', () => {
   it('needs the emailed-code rules, the way in when a provider is switched off', () => {
     const { challenges, emailCode } = loadMarketConfigs(

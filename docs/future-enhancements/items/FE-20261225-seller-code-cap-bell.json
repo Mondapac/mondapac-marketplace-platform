@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-code-cap-bell",
+  "area": "users",
+  "title": "Admin bell when the hourly number of seller sign-up codes is reached",
+  "desc": "Buyer codes warn the admins at half, at 80% and at the cap (identity.email-code-cap-alerted.v1). Seller sign-up codes have their own cap and only log an error with alarm: abuse. Give the event a new version that names the population, and a bell text for sellers.",
+  "src": "seller sign-up PR 1.1",
+  "date": "2026-12-25",
+  "trig": "Before seller sign-up opens in Australia",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -10,6 +10,7 @@ import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repo
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
+import type { SellerSignUpRequestRepository } from '../ports/seller-sign-up-request.repository';
 import type { SessionRepository } from '../ports/session.repository';
 import type { SignInChallengeRepository } from '../ports/sign-in-challenge.repository';
 import type { SignInRecordRepository } from '../ports/sign-in-record.repository';
@@ -37,6 +38,8 @@ export interface PurgeExpiredOutput {
   readonly pendingEmails?: number;
   /** Buyer sign-in phase 1: sign-in code requests that can no longer be used. */
   readonly emailCodes?: number;
+  /** ADR-0071 decision 6: seller sign-up requests that can no longer be used. */
+  readonly sellerSignUps?: number;
   /** Marketing 3.2 (R22): marks of erased accounts' addresses past their retention. */
   readonly emailMarks?: number;
   /** Marketing 3.1e: expired credit confirmation codes. */
@@ -62,6 +65,8 @@ export interface PurgeExpiredDependencies {
   readonly emailChanges?: EmailChangeStore;
   /** Buyer sign-in phase 1: the sign-in code requests (absent in tests that predate them). */
   readonly emailSignInCodes?: EmailSignInCodeRepository;
+  /** ADR-0071 decision 6: the seller sign-up requests (absent in tests that predate them). */
+  readonly sellerSignUps?: SellerSignUpRequestRepository;
   /** Marketing 3.2: the marks of erased accounts' addresses (absent in tests that predate them). */
   readonly emailMarks?: EmailMarks;
   /** Marketing 3.1e: the credit confirmation codes (absent in tests that predate them). */
@@ -194,6 +199,19 @@ export class PurgeExpired extends UseCase<
               ),
             ),
           );
+    const signUps = this.deps.sellerSignUps;
+    const signUpPolicy = this.deps.policy.sellerSignUpCodePolicy(market);
+    const purgedSignUps =
+      signUps === undefined || signUpPolicy === null
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(
+              await signUps.purgeExpired(
+                market,
+                now.subtract({ minutes: signUpPolicy.passwordWindowMinutes }),
+              ),
+            ),
+          );
     const marks = this.deps.emailMarks;
     const purgedMarks =
       marks === undefined
@@ -211,6 +229,9 @@ export class PurgeExpired extends UseCase<
       ...(purgedCreditCodes === null
         ? {}
         : { creditCodes: purgedCreditCodes.ok ? purgedCreditCodes.value : 0 }),
+      ...(purgedSignUps === null
+        ? {}
+        : { sellerSignUps: purgedSignUps.ok ? purgedSignUps.value : 0 }),
       ...(purgedCodes === null ? {} : { emailCodes: purgedCodes.ok ? purgedCodes.value : 0 }),
       ...(purgedPending === null
         ? {}

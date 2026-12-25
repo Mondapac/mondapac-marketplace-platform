@@ -305,6 +305,16 @@ import { SIGN_IN_METHOD_SWITCHES_PORT } from './application/ports/sign-in-method
 import { socialSignInProviders } from './infrastructure/social/social-sign-in-providers';
 import { emailMarkProviders } from './infrastructure/email-marks/email-mark-providers';
 import { emailCodeProviders } from './infrastructure/email-code/email-code-providers';
+import { sellerSignUpProviders } from './infrastructure/seller-sign-up/seller-sign-up-providers';
+import { SELLER_SIGN_UP_REQUEST_REPOSITORY } from './application/ports/seller-sign-up-request.repository';
+import { SELLER_SIGN_UP_SECRETS } from './application/ports/seller-sign-up-secrets';
+import { CompleteSellerSignUp } from './application/use-cases/complete-seller-sign-up.use-case';
+import { OpenSellerSignUp } from './application/use-cases/open-seller-sign-up.use-case';
+import { RequestSellerSignUp } from './application/use-cases/request-seller-sign-up.use-case';
+import { ResendSellerSignUpCode } from './application/use-cases/resend-seller-sign-up-code.use-case';
+import { SendSellerSignUpCodeMail } from './application/use-cases/send-seller-sign-up-code-mail.use-case';
+import { VerifySellerSignUpCode } from './application/use-cases/verify-seller-sign-up-code.use-case';
+import { SellerSignUpCodeController } from './presentation/seller-sign-up-code.controller';
 import { EMAIL_CODES } from './application/ports/email-code-secrets';
 import { EMAIL_MARKS } from './application/ports/email-marks';
 import { EMAIL_SIGN_IN_CODE_REPOSITORY } from './application/ports/email-sign-in-code.repository';
@@ -457,6 +467,8 @@ const PORT = {
   review: SYSTEM_REQUEST_RECORDER,
   proposer: SYSTEM_ACTION_PROPOSER,
   emailSignInCodes: EMAIL_SIGN_IN_CODE_REPOSITORY,
+  sellerSignUps: SELLER_SIGN_UP_REQUEST_REPOSITORY,
+  sellerSignUpSecrets: SELLER_SIGN_UP_SECRETS,
   emailMarks: EMAIL_MARKS,
   emailCodes: EMAIL_CODES,
   creditConfirmations: CREDIT_CONFIRMATION_REPOSITORY,
@@ -708,6 +720,7 @@ function useCaseProvider<D, U>(
     CustomerSessionController,
     CustomerSocialSignInController,
     CustomerEmailCodeController,
+    SellerSignUpCodeController,
     CustomerCreditConfirmationController,
     CustomerEmailVerificationController,
     CustomerEmailChangeController,
@@ -760,6 +773,7 @@ function useCaseProvider<D, U>(
     ...secondFactorProviders,
     ...socialSignInProviders,
     ...emailCodeProviders,
+    ...sellerSignUpProviders,
     ...emailMarkProviders,
     ...creditConfirmationProviders,
     adminAccountReaderProvider,
@@ -1017,6 +1031,7 @@ function useCaseProvider<D, U>(
       clock: true,
       emailChanges: true,
       emailSignInCodes: true,
+      sellerSignUps: true,
       emailMarks: true,
       creditConfirmations: true,
     }),
@@ -1174,6 +1189,91 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       ids: true,
+    }),
+    // Seller sign-up with an emailed code (ADR-0071 decision 6).
+    useCaseProvider(RequestSellerSignUp, {
+      unitOfWork: true,
+      sellerSignUps: true,
+      sellerSignUpSecrets: true,
+      signUpSwitch: true,
+      throttles: true,
+      keys: true,
+      outbox: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(OpenSellerSignUp, {
+      unitOfWork: true,
+      sellerSignUps: true,
+      sellerSignUpSecrets: true,
+      policy: true,
+      clock: true,
+    }),
+    useCaseProvider(ResendSellerSignUpCode, {
+      unitOfWork: true,
+      sellerSignUps: true,
+      sellerSignUpSecrets: true,
+      signUpSwitch: true,
+      throttles: true,
+      keys: true,
+      outbox: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(VerifySellerSignUpCode, {
+      unitOfWork: true,
+      sellerSignUps: true,
+      sellerSignUpSecrets: true,
+      throttles: true,
+      keys: true,
+      accounts: true,
+      records: true,
+      securityEvents: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(CompleteSellerSignUp, {
+      unitOfWork: true,
+      sellerSignUps: true,
+      sellerSignUpSecrets: true,
+      signUpSwitch: true,
+      accounts: true,
+      sellerAccess: true,
+      teamAccess: true,
+      seed: true,
+      memberships: true,
+      assignments: true,
+      roles: true,
+      decisions: true,
+      grants: true,
+      links: true,
+      factors: true,
+      challenges: true,
+      sessions: true,
+      throttles: true,
+      keys: true,
+      records: true,
+      securityEvents: true,
+      audit: true,
+      outbox: true,
+      tokens: true,
+      hasher: true,
+      commonPasswords: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SendSellerSignUpCodeMail, {
+      unitOfWork: true,
+      sellerSignUps: true,
+      sellerSignUpSecrets: true,
+      composer: true,
+      transport: true,
+      policy: true,
+      clock: true,
     }),
     useCaseProvider(SignInSeller, {
       unitOfWork: true,
@@ -2890,6 +2990,7 @@ function useCaseProvider<D, U>(
         SendEmailChangedMail,
         SendEmailSignInCodeMail,
         SendCreditConfirmationMail,
+        SendSellerSignUpCodeMail,
       ],
       (
         sendLinkMail: SendLinkMail,
@@ -2904,6 +3005,7 @@ function useCaseProvider<D, U>(
         sendEmailChangedMail: SendEmailChangedMail,
         sendEmailSignInCodeMail: SendEmailSignInCodeMail,
         sendCreditConfirmationMail: SendCreditConfirmationMail,
+        sendSellerSignUpCodeMail: SendSellerSignUpCodeMail,
       ) =>
         identityMailSubscriptions(
           sendLinkMail,
@@ -2918,6 +3020,7 @@ function useCaseProvider<D, U>(
           sendEmailChangedMail,
           sendEmailSignInCodeMail,
           sendCreditConfirmationMail,
+          sendSellerSignUpCodeMail,
         ),
     ),
     // Counts for the languages Turn off impact line (language module build phase 10).

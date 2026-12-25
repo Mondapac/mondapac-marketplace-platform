@@ -468,6 +468,16 @@
     "sellerSignUp": {
       "open": false
     },
+    "sellerSignUpCode": {
+      "resendSeconds": 45,
+      "passwordWindowMinutes": 30,
+      "failedThrottle": {
+        "limit": 10,
+        "windowMinutes": 1440,
+        "blockMinutes": 1440
+      },
+      "hourlyCap": 100
+    },
     "sellerReapplyLimit": 3,
     "customRoleLimits": { "seller": 20, "platform": 50 },
     "sellerMemberLimit": 25,

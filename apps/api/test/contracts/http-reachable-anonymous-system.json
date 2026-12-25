@@ -210,6 +210,11 @@
     "reason": "Second step of seller sign-in with the pending sign-in ticket: no session exists until it passes."
   },
   {
+    "name": "identity.complete-seller-sign-up",
+    "rule": "anonymous",
+    "reason": "The password after a correct seller sign-up code creates or claims the account: the caller has no session yet."
+  },
+  {
     "name": "identity.confirm-customer-email",
     "rule": "anonymous",
     "reason": "Customer email-confirmation link: the visitor is not signed in yet."
@@ -245,6 +250,11 @@
     "reason": "The storefront asks which sign-in providers the Market offers, to show their buttons to a visitor who has no session; configuration only."
   },
   {
+    "name": "identity.open-seller-sign-up",
+    "rule": "anonymous",
+    "reason": "The seller panel swaps the one-time reference for the cookie of this browser: the caller has no session yet."
+  },
+  {
     "name": "identity.register-customer",
     "rule": "anonymous",
     "reason": "Customer sign-up form."
@@ -265,9 +275,19 @@
     "reason": "Password-reset mail request by a visitor who cannot sign in."
   },
   {
+    "name": "identity.request-seller-sign-up",
+    "rule": "anonymous",
+    "reason": "The first step of seller sign-up: the caller has no account or session; the answer is the same for every address."
+  },
+  {
     "name": "identity.request-seller-verification",
     "rule": "anonymous",
     "reason": "Resend of the seller verification mail; the answer never reveals whether the account exists."
+  },
+  {
+    "name": "identity.resend-seller-sign-up-code",
+    "rule": "anonymous",
+    "reason": "A new seller sign-up code for the browser that opened the request: the caller has no session yet."
   },
   {
     "name": "identity.reset-password",
@@ -323,6 +343,11 @@
     "name": "identity.verify-email-sign-in-code",
     "rule": "anonymous",
     "reason": "Customer sign-in with the emailed code: the caller has no session yet."
+  },
+  {
+    "name": "identity.verify-seller-sign-up-code",
+    "rule": "anonymous",
+    "reason": "Seller sign-up with the emailed code: the caller has no session yet."
   },
   {
     "name": "identity.view-password-rules",

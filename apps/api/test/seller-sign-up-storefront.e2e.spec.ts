@@ -122,9 +122,10 @@ class AllMethodsController {
 class ClassLevelController {}
 
 describe('@AcceptsStorefrontOrigin at start-up', () => {
-  it('lists exactly the two seller sign-up routes', () => {
+  it('lists exactly the three seller sign-up routes', () => {
     expect([...STOREFRONT_ORIGIN_ROUTES]).toEqual([
       'POST identity/seller/sign-up',
+      'POST identity/seller/sign-up/code',
       'POST identity/seller/verification-email',
     ]);
   });
@@ -172,6 +173,13 @@ describe('seller sign-up from the storefront (HF14, ADR-0037)', () => {
   const resend = (headers: Record<string, string>, target = app) =>
     post(target, '/identity/seller/verification-email', headers).send({ email: SIGN_UP.email });
 
+  /** The first step of sign-up with an emailed code (ADR-0071 decision 6). */
+  const requestCode = (headers: Record<string, string>, target = app) =>
+    post(target, '/identity/seller/sign-up/code', headers).send({
+      displayName: SIGN_UP.displayName,
+      email: SIGN_UP.email,
+    });
+
   beforeAll(async () => {
     ({ app } = await createTestApp({
       env: BFF_ENV,
@@ -201,6 +209,23 @@ describe('seller sign-up from the storefront (HF14, ADR-0037)', () => {
   it('accepts sign-up and "send it again" from the storefront through its BFF', async () => {
     await signUp(fromStorefront('ZZ')).expect(202);
     await resend(fromStorefront('ZZ')).expect(202);
+  });
+
+  it('accepts the request of a sign-up code from the storefront, and from nowhere else outside the panel', async () => {
+    const response = await requestCode(fromStorefront('ZZ')).expect(202);
+    expect(response.body).toMatchObject({ code: 'seller-sign-up.code-sent' });
+    expect(response.headers['set-cookie']).toBeUndefined();
+
+    const unprovenHeaders: Record<string, string> = fromStorefront('ZZ');
+    delete unprovenHeaders['x-client-address'];
+    for (const refused of [
+      () => requestCode(fromStorefront('AU')),
+      () => requestCode(fromStorefront('ZZ', 'panel')),
+      () => requestCode({ ...fromStorefront('ZZ'), 'sec-fetch-site': 'cross-site' }),
+      () => requestCode(unprovenHeaders, unproven),
+    ]) {
+      expect((await refused().expect(403)).body).toEqual(CSRF);
+    }
   });
 
   it('accepts a later storefront key generation (ADR-0037 rotation)', async () => {
@@ -298,7 +323,14 @@ describe('seller sign-up from the storefront (HF14, ADR-0037)', () => {
     // A sanity floor: the seller sign-in and confirm-email routes and many more are covered.
     expect(routes.length).toBeGreaterThan(20);
     expect(routes.map((route) => route.path)).toEqual(
-      expect.arrayContaining(['identity/seller/sign-in', 'identity/seller/confirm-email']),
+      expect.arrayContaining([
+        'identity/seller/sign-in',
+        'identity/seller/confirm-email',
+        'identity/seller/sign-up/code/open',
+        'identity/seller/sign-up/code/resend',
+        'identity/seller/sign-up/code/verify',
+        'identity/seller/sign-up/code/password',
+      ]),
     );
 
     const server = request(app.getHttpServer());

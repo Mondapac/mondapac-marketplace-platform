@@ -101,7 +101,12 @@ while the assistant is off.
   `blockMinutes` 1440 to 10080), `hourlyCap` (codes per hour in the Market; the admins are told at
   half, at 80% and when it is reached) and `popupSharePercent` (1 to 80: the part of `hourlyCap`
   that the sign-up popup may use); 45, 30, 10/1440/1440, 500 and 40 for AU; a Market without it answers
-  `email-code.unavailable` and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
+  `email-code.unavailable`, the optional `sellerSignUpCode` of seller sign-up with an emailed code
+  (ADR-0071 decision 6; it requires `challenges` too, and is separate from the buyers' `emailCode`):
+  `resendSeconds` 30 to 300, `passwordWindowMinutes` 5 to 60 (how long a right code stays good for
+  setting the password), `failedThrottle` as above and `hourlyCap` (seller sign-up codes per hour in the
+  Market); 45, 30, 10/1440/1440 and 100 for AU; without it those routes answer `access.unavailable`,
+  and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
   `blockMinutes` 1440 to 10080, never 0: the block is the lock; 10, 1440 and 1440 for AU;
   identity design 6.8, HF2). The optional `signOutOthersThrottle` (`limit` 1 to 20,
   `windowMinutes` 10 to 1440, `blockMinutes` 0 to 1440; 5, 60 and 0 for AU) limits how often an

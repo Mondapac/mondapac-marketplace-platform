@@ -1069,6 +1069,13 @@
     }
   },
   {
+    "type": "identity.seller-sign-up-code-requested.v1",
+    "aggregateType": "seller-sign-up-request",
+    "fields": {
+      "requestId": "id"
+    }
+  },
+  {
     "type": "identity.sign-up-repeated.v1",
     "aggregateType": "account",
     "fields": {
