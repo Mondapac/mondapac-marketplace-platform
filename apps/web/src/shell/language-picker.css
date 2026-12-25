@@ -1,0 +1,234 @@
+/* The language picker of the store header (translation plan 3.2). Everything that changes the header
+   itself is under `[data-lang]`, which is there only while the picker is: with the picker off the
+   header is exactly as before. */
+.langbtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-width: 44px;
+  padding-inline: 12px 14px;
+  border: 0;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.langbtn:hover {
+  background: var(--sf-mist-soft);
+}
+.langbtn[aria-expanded='true'] {
+  background: var(--sf-mist-soft);
+  box-shadow: inset 0 0 0 1.5px var(--sf-teal);
+}
+.lchev {
+  display: inline-grid;
+}
+
+/* The list: a small panel under the button, a sheet from the bottom on a phone. Both are on <body>,
+   over the bottom bar (.dock) and the shop's share menu, under a promotion popup. */
+.langscrim {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+}
+.langpop {
+  position: fixed;
+  z-index: 66;
+  top: var(--lang-top, 72px);
+  inset-inline-end: var(--lang-end, 16px);
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-height: calc(100dvh - var(--lang-top, 72px) - 16px);
+  padding: 6px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  box-shadow: 0 12px 32px var(--sf-shadow-pop);
+}
+.langhead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding-inline: 12px;
+  font-family: var(--sf-font-head);
+}
+.langhead .iconbtn {
+  margin-inline-end: -10px;
+}
+.langfail {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sf-surface);
+}
+.langfail .ico {
+  flex: none;
+}
+.langpop ul {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 420px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* A row that takes the focus stops above the fade. */
+  scroll-padding-block-end: 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* More languages below: the last row fades until the list is at its end. */
+.langpop ul[data-more] {
+  mask-image: linear-gradient(var(--sf-black) calc(100% - 44px), transparent);
+}
+.langpop li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--sf-ink);
+  font-weight: 600;
+  text-align: start;
+}
+.langpop li button:hover {
+  background: var(--sf-surface);
+}
+.langpop li button:focus-visible {
+  outline-offset: -2px;
+}
+.langpop li button[aria-current] {
+  background: var(--sf-mist-soft);
+  color: var(--sf-teal);
+}
+.langpop li button[aria-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+.langpop li small {
+  color: var(--sf-slate);
+  font-weight: 500;
+}
+.langpop li .ico,
+.langspin {
+  flex: none;
+  margin-inline-start: auto;
+}
+.langspin {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--sf-line);
+  border-block-start-color: var(--sf-teal);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .langspin {
+    animation: langspin 0.8s linear infinite;
+  }
+  @keyframes langspin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}
+
+/* A long suburb ends in an ellipsis instead of reaching over the logo or squeezing the search box: the
+   actions never outgrow their column, and beside the search box the address has a widest size. */
+.top-in[data-lang] .acts {
+  max-width: 100%;
+}
+@media (min-width: 900px) and (max-width: 1339.98px) {
+  .top-in[data-lang] .deliver {
+    max-width: 220px;
+  }
+}
+
+/* Under 1100px the header row has no room for the name: the globe alone, named by its label. */
+@media (max-width: 1099.98px) {
+  .lname,
+  .lchev {
+    display: none;
+  }
+  .langbtn {
+    width: 44px;
+    padding: 0;
+  }
+}
+/* The panel stops above the tab bar; it may cover the cookie bar that stands on it. */
+@media (max-width: 899.98px) {
+  .langpop {
+    max-height: calc(
+      100dvh - var(--lang-top, 72px) - var(--sf-tabbar-height) - env(safe-area-inset-bottom, 0px) -
+        8px
+    );
+  }
+}
+@media (max-width: 699.98px) {
+  :root:has(.langpop) {
+    overflow: hidden;
+  }
+  .langscrim {
+    background: var(--sf-scrim);
+  }
+  .langpop {
+    inset: auto 0 0;
+    width: auto;
+    max-height: calc(100dvh - var(--sf-header-height) - env(safe-area-inset-top, 0px));
+    padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .langpop ul {
+    max-height: 475px;
+  }
+  .langpop li button {
+    min-height: 50px;
+  }
+  /* Room for the globe: the delivery pill drops its chevron, and on a narrow header row, measured like
+     the rules in globals.css and mega-menu.css, it keeps only the pin (its label has the address). */
+  .top-in[data-lang] .deliver {
+    gap: 6px;
+    padding: 0 12px;
+  }
+  .top-in[data-lang] .deliver .dc {
+    display: none;
+  }
+}
+@container header (max-width: 310px) {
+  .top-in[data-lang] .deliver {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .top-in[data-lang] .deliver .dt {
+    display: none;
+  }
+}
+@container header (max-width: 382px) {
+  .top-in[data-lang][data-menu] .deliver {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .top-in[data-lang][data-menu] .deliver .dt {
+    display: none;
+  }
+}

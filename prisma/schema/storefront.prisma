@@ -769,6 +769,10 @@ model StorefrontAppearanceSettings {
   fontEnBody     String   @map("font_en_body") @db.VarChar(32)
   fontFa         String   @map("font_fa") @db.VarChar(32)
   fontAr         String   @map("font_ar") @db.VarChar(32)
+  /// The language picker of the buyer site's header is on.
+  languagePicker Boolean  @default(false) @map("language_picker")
+  /// The languages ticked for the picker, besides the Market's default: bare codes (CHECK).
+  pickerLanguages String[] @default([]) @map("picker_languages")
   changedAt      DateTime @map("changed_at") @db.Timestamptz(6)
   changedBy      String   @map("changed_by") @db.Uuid
 

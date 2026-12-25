@@ -352,6 +352,13 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
   event of `languages.outbox` is delivered. Check also that no plan and no slider holds more than ten
   languages: the old code refuses them.
 
+## A guest's language (translation plan 3.2)
+
+A guest can choose a language only in the store header's picker, which an admin switches on in Settings >
+Storefront > Appearance and fills from the published languages. Turning a language off here needs no step
+there: the picker and the guest's cookie follow the published list. See
+`docs/modules/storefront/appearance.md`, "Store header".
+
 ## Ready for 37,000 texts (translation plan 0.3)
 
 - **The list reads one statement.** `languages.translation-groups` (raw read port, ADR-0030) joins the

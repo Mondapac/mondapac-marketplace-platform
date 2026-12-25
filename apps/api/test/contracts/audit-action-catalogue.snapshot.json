@@ -6255,7 +6255,7 @@
       "version": "integer"
     },
     "after": {
-      "changed": "listOf(enumOf(colours|shape|fonts), max 3)",
+      "changed": "listOf(enumOf(colours|shape|fonts|header), max 4)",
       "version": "integer"
     }
   },

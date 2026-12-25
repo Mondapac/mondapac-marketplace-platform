@@ -504,7 +504,7 @@ export const StorefrontSiteLogoChanged = defineAuditAction({
 export const APPEARANCE_LOOK_TARGET = 'storefront.appearance-look';
 
 /**
- * An admin saved the appearance look (palettes, shape, fonts): who, when and which sections changed
+ * An admin saved the appearance look (palettes, shape, fonts, header): who, when and which sections changed
  * (the values are in the insert-only `storefront.appearance_settings` history).
  */
 export const StorefrontAppearanceChanged = defineAuditAction({

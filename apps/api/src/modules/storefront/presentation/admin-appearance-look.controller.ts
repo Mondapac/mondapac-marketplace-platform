@@ -74,6 +74,29 @@ export class AppearanceLookBody {
     description: 'Admin only: the font ids per role.',
   })
   fontChoices?: Record<string, string[]>;
+  @ApiPropertyOptional({ description: 'Admin only: the store header has a language picker.' })
+  languagePicker?: boolean;
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Admin only: the languages ticked for the picker, without the default language (always ' +
+      'shown). A ticked language that is not published now is not offered to buyers.',
+  })
+  pickerLanguages?: string[];
+  @ApiPropertyOptional({
+    type: [String],
+    nullable: true,
+    description:
+      'Admin only: the languages published on the site, the default first; null when they cannot ' +
+      'be read now.',
+  })
+  siteLanguages?: string[] | null;
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Public only: the languages the store header offers, the default first; empty means no picker.',
+  })
+  headerLanguages?: string[];
 }
 
 export class SaveAppearanceLookRequest {
@@ -99,6 +122,17 @@ export class SaveAppearanceLookRequest {
   @ApiProperty({ enum: ['standard', 'larger'] }) textSize!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   fonts!: Record<string, string>;
+  @ApiPropertyOptional({
+    description: 'The language picker of the store header. Left out: stays as it is.',
+  })
+  languagePicker?: boolean;
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'The languages to show in the picker, without the default one. A language that was not ticked ' +
+      'before must be published on the site. Left out: stays as it is.',
+  })
+  pickerLanguages?: string[];
 }
 
 /**
@@ -168,6 +202,8 @@ export class AdminAppearanceLookController {
       'corners',
       'textSize',
       'fonts',
+      'languagePicker',
+      'pickerLanguages',
     ]);
     if (invalid !== null) throw invalid;
     const result = await this.save.execute(context, requestBody);

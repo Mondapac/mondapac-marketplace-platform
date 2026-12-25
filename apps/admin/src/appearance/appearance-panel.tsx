@@ -40,6 +40,7 @@ import { FONT_ROLES, LOOK_PATH, lookAnswerOf, type LookAnswer } from './look-typ
 import { PaletteDrawer } from './palette-drawer.tsx';
 import { FontsCard } from './fonts-card.tsx';
 import { ShapeCard } from './shape-card.tsx';
+import { languageName, StoreHeaderCard } from './store-header-card.tsx';
 import { StorefrontTabs } from './storefront-tabs.tsx';
 import {
   LOGO_ACCEPT,
@@ -103,7 +104,7 @@ const sameId = (a: LogoPicture | null, b: LogoPicture | null) => a?.imageId === 
 
 /**
  * Settings › Storefront › Appearance (16 Dec 2026). The tab is a page of cards: Logo, Colours and
- * Shape (Fonts follows as a card of its own), a live preview of the look, and one save bar for the
+ * Shape (Fonts and the Store header are cards of their own), a live preview of the look, and one save bar for the
  * whole tab. A picture is uploaded when chosen (the server rebuilds it as PNG, WebP and AVIF) and
  * only takes effect on the buyer site when the tab is saved. The logo and the look are two
  * resources with a version each: one save writes the part that changed, logo first, with the
@@ -177,6 +178,8 @@ export function AppearancePanel({
     corners: t(`${P}.shape.corners.label`),
     textSize: t(`${P}.shape.text-size.label`),
     fonts: t(`${P}.fonts.title`),
+    languagePicker: t(`${P}.store-header.picker.label`),
+    pickerLanguages: t(`${P}.store-header.languages.label`),
   };
   const lookForm = useSettingsForm<LookAnswer, LookDraft>({
     initial: initialLook,
@@ -206,6 +209,13 @@ export function AppearancePanel({
               t.has(`${P}.fonts.names.${id}`) ? t(`${P}.fonts.names.${id}`) : id
             }`;
           }).join('; ');
+        if (field === 'languagePicker')
+          return t(`${P}.store-header.picker.${d.languagePicker ? 'on' : 'off'}`);
+        if (field === 'pickerLanguages')
+          return (
+            [...d.pickerLanguages].sort().map(languageName).join(', ') ||
+            t(`${P}.store-header.languages.only-default`)
+          );
         return t(`${P}.shape.text-size.${d.textSize}`);
       });
     },
@@ -558,6 +568,12 @@ export function AppearancePanel({
           canManage={canManage}
         />
         <ShapeCard
+          saved={lookForm.saved}
+          draft={lookDraft}
+          setDraft={setLook}
+          canManage={canManage}
+        />
+        <StoreHeaderCard
           saved={lookForm.saved}
           draft={lookDraft}
           setDraft={setLook}
