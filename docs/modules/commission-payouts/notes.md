@@ -285,7 +285,7 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   used reward first. A platform refund and a lost dispute return nothing.
 - **Cost.** `commissionRewardCost` of the reporting facade answers the admin's Marketing cost card: totals of
   a window (at most 400 days), less every later return, by the key `commission-payouts.settlement.view`. It is
-  the one read of that facade that is not rule `system`. Served by the partial index of migration 20261225178300.
+  the one read of that facade that is not rule `system`. Served by the partial index of migration 20261225182300.
 - **The lower rates of one shop follow each other.** A second one starts when the first ends, by date, also
   when the first ran out of its limit earlier. Two grants from different sources at the same moment: the
   database refuses one, which is tried again in a new unit and starts after the other.
