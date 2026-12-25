@@ -535,6 +535,8 @@ admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
 - The coverage is answered in every state. The change against the period before needs both whole.
 - The commission read takes every order whose commission is known, also one that waits for a fee, so it
   can differ a little from the breakdown's row. The panel never shows the two side by side.
+  It waits for all three histories too; showing it earlier is deferred
+  (FE-20261225-commission-without-credit-history).
 - `estimatedDeliveries` is every estimate of the period's days less those of the orders left out. Read
   only when an amount shows, so at most a fifth of the orders' ids are fetched.
 - Today's five-part `finance.kpis.net` and `marketplaceNetRevenue` stay as they are until PR 3.2 draws

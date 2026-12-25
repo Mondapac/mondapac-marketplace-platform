@@ -127,6 +127,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       discountCost: null,
       deliveryCosts: null,
       deliveryCostsToCheck: null,
+      netRevenue: null,
+      commission: null,
       abandonedCarts: null,
       ordersByStatus: {
         status: 'ok',
@@ -193,6 +195,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topCategories: null,
       health: null,
       highlights: null,
+      netRevenue: null,
+      commission: null,
       marketTarget: null,
       reviews: null,
       finance: {
@@ -248,6 +252,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       zeroResultSearches: { status: 'error' },
       discountCost: { status: 'error' },
       deliveryCosts: { status: 'error' },
+      netRevenue: { status: 'error' },
+      commission: { status: 'error' },
       deliveryCostsToCheck: null,
       abandonedCarts: { status: 'error' },
       ordersByStatus: { status: 'error' },
@@ -267,6 +273,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       shoppingFunnel: { status: 'error' },
       zeroResultSearches: { status: 'error' },
       deliveryCosts: { status: 'error' },
+      netRevenue: { status: 'error' },
+      commission: { status: 'error' },
       discountCost: { status: 'error' },
       abandonedCarts: { status: 'error' },
       finance: null,
@@ -303,6 +311,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       ...base,
       deliveryCosts: null,
       deliveryCostsToCheck: null,
+      netRevenue: null,
+      commission: null,
       discountCost: {
         status: 'ok',
         value: {
@@ -372,6 +382,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       ...base,
       deliveryCosts: null,
       deliveryCostsToCheck: null,
+      netRevenue: null,
+      commission: null,
       discountCost: {
         status: 'ok',
         value: {
