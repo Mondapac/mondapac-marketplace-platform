@@ -53,14 +53,17 @@ function changeRows(notice: ProgramNotice, locale: string, row: Row): readonly s
   const unit = money(10n ** BigInt(minorUnitExponent(notice.currency)));
   const planName = (id: string) => {
     const name = notice.planNames.get(id);
-    return name === undefined ? row('other-plan') : plainLine(name);
+    return name === undefined ? row('older-plan') : plainLine(name);
   };
 
   function rateRow(change: Extract<NoticeChange, { kind: 'RATE' }>): string {
-    const except = change.otherPlanIds
-      .filter((id) => notice.planNames.has(id))
-      .map(planName)
-      .join(', ');
+    // A retired plan keeps its rate and may still have members, so it is an exception too.
+    const [known, older] = [true, false].map((has) =>
+      change.otherPlanIds.filter((id) => notice.planNames.has(id) === has),
+    ) as [string[], string[]];
+    const except = [...known.map(planName), ...(older.length > 0 ? [row('older-plans')] : [])].join(
+      ', ',
+    );
     const buyers =
       change.planId !== null
         ? planName(change.planId)
@@ -152,7 +155,7 @@ function changeRows(notice: ProgramNotice, locale: string, row: Row): readonly s
     return rows;
   }
 
-  return notice.changes.flatMap((change): string[] => {
+  const rows = notice.changes.flatMap((change): string[] => {
     switch (change.kind) {
       case 'RATE':
         return [rateRow(change)];
@@ -169,6 +172,8 @@ function changeRows(notice: ProgramNotice, locale: string, row: Row): readonly s
         ];
     }
   });
+  // Two retired plans can read the same.
+  return [...new Set(rows)];
 }
 
 export function pointsChangeMail(input: {

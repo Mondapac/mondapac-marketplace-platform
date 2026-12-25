@@ -14,7 +14,7 @@ export interface ProgramNotice {
   /** What buyers call the points. */
   readonly pointsName: string;
   readonly changes: readonly NoticeChange[];
-  /** The names of the plans that are not retired. */
+  /** The names of the plans; one of `changes` that is not here was retired. */
   readonly planNames: ReadonlyMap<string, string>;
 }
 

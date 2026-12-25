@@ -2,7 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { ProgramNotice } from '../contracts/loyalty-notice.facade';
-import { noticeChanges } from '../domain/change-notice';
+import { noticeChanges, type NoticeChange } from '../domain/change-notice';
 import type { LoyaltyFailure } from './loyalty-failure';
 import type { ProgramPolicy } from './ports/loyalty-policy';
 import type { PointsRepository } from './ports/points.repository';
@@ -52,7 +52,20 @@ export async function readPendingNotice(
   // Outside the unit: memberships answers in its own.
   const planNames = await deps.peers.planNames(context);
   if (planNames === null) return err({ code: 'loyalty.unavailable' });
-  return ok({ ...read.value, planNames });
+  // A plan without members earns nobody points, and its name may not be public yet.
+  const hidden = (planId: string) => planNames.get(planId)?.known === false;
+  const changes = read.value.changes.flatMap((change): NoticeChange[] => {
+    if (change.kind !== 'RATE') return [change];
+    if (change.planId !== null && hidden(change.planId)) return [];
+    return [{ ...change, otherPlanIds: change.otherPlanIds.filter((id) => !hidden(id)) }];
+  });
+  if (changes.length === 0) return ok(null);
+  return ok({
+    ...read.value,
+    changes,
+    // Also those that only a reward names: buyers see the rewards.
+    planNames: new Map([...planNames].map(([id, { name }]): [string, string] => [id, name])),
+  });
 }
 
 export const isChangePending = (

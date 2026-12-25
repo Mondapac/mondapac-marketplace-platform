@@ -43,7 +43,7 @@ describe.each(['AU', 'ZZ'])('the notice of a change of the points program in mar
   const NAMES = new Map([['gold', 'Gold']]);
   let clock: FixedClock;
   let programs: InMemoryPrograms;
-  let planNames: ReadonlyMap<string, string> | null;
+  let planNames: ReadonlyMap<string, { name: string; known: boolean }> | null;
   let deps: ChangeNoticeDependencies;
   const asked: unknown[] = [];
 
@@ -77,7 +77,7 @@ describe.each(['AU', 'ZZ'])('the notice of a change of the points program in mar
       version({}),
       version({ version: 2, effectiveFrom: START, worse: true, expiryMonths: 9 }),
     );
-    planNames = NAMES;
+    planNames = new Map([['gold', { name: 'Gold', known: true }]]);
     asked.length = 0;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -121,6 +121,40 @@ describe.each(['AU', 'ZZ'])('the notice of a change of the points program in mar
     clock.set(START);
     expect(await read()).toEqual(ok(null));
     expect(await pending(2)).toEqual(ok(false));
+  });
+
+  it('says nothing of the rate of a plan that buyers do not know yet', async () => {
+    const [first, loss] = programs.versions as [ProgramVersion, ProgramVersion];
+    const rows = (base: number, secret: number) => [
+      {
+        fromMinor: 0n,
+        on: true,
+        base,
+        plans: new Map([
+          ['gold', 200],
+          ['secret', secret],
+        ]),
+      },
+    ];
+    planNames = new Map([
+      ['gold', { name: 'Gold', known: true }],
+      ['secret', { name: 'Secret', known: false }],
+    ]);
+    programs.versions.splice(
+      0,
+      2,
+      { ...first, rows: rows(100, 200) },
+      {
+        ...loss,
+        expiryMonths: 12,
+        rows: rows(50, 100),
+      },
+    );
+    expect(await read()).toMatchObject({
+      value: { changes: [{ planId: null, otherPlanIds: ['gold'] }] },
+    });
+    programs.versions.splice(1, 1, { ...loss, expiryMonths: 12, rows: rows(100, 100) });
+    expect(await read()).toEqual(ok(null));
   });
 
   it('says so when the plans cannot be read, so that no mail leaves without their names', async () => {

@@ -156,8 +156,8 @@ model NotificationsAutomaticMail {
 }
 
 /// One buyer's mail about one change of the points program (marketing plan R20): an attempt is taken
-/// before the send, `sent_at` closes it. Ids, a count and instants: no address, no content. Deleted a
-/// year after it was made. The CHECKs and the grants are hand-written in the migration.
+/// before the send, `sent_at` closes it. Ids, a count and instants: no address, no content. Deleted
+/// 500 days after it was made. The CHECKs and the grants are hand-written in the migration.
 model NotificationsPointsChangeNotice {
   marketId       String    @map("market_id") @db.VarChar(8)
   /// The version of the points program in `loyalty` (a plain number, no foreign key).

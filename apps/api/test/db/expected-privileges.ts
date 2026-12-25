@@ -2418,7 +2418,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['first_taken_at', 'second_taken_at'],
     },
     // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
-    // sent instant are updated; deleted by retention after a year.
+    // sent instant are updated; deleted by retention after 500 days.
     'notifications.points_change_notices': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],

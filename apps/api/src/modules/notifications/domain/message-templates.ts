@@ -89,7 +89,8 @@ export const BUYER_ACCOUNT_TEMPLATES: readonly TemplateId[] = ['points-change'];
 export const POINTS_CHANGE_ROWS = {
   everyone: 'All buyers',
   except: 'All buyers except {plans}',
-  'other-plan': 'Another plan',
+  'older-plan': 'An older plan',
+  'older-plans': 'older plans',
   below: '{who}, orders under {to}',
   from: '{who}, orders of {from} or more',
   between: '{who}, orders of {from} or more and under {to}',

@@ -15,6 +15,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import type { ProgramNotice } from '../../loyalty';
+import { MAX_AHEAD_DAYS } from '../../loyalty/domain/program-draft';
 import type { NoticeRecord } from '../domain/points-change-notice';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import type {
@@ -179,19 +180,20 @@ describe.each(['AU', 'ZZ'])('the points change mails in market %s', (code) => {
     expect(sent).toHaveLength(1);
   });
 
-  it('tries one bad address again, later each time and 8 times at most', async () => {
+  it('tries one bad address again, later each time and then weekly', async () => {
     refuses = (to) => to.startsWith(ALICE);
     expect(await run()).toMatchObject(outcome(1, 0, 1));
     expect(await run()).toMatchObject(outcome(0));
-    for (const wait of [1, 2, 4, 8, 16, 24, 24]) {
+    for (const wait of [1, 2, 4, 8, 16, 24, 24, 168, 168]) {
       clock.set(clock.now().add({ minutes: wait * 60 - 1 }));
       expect(await run()).toMatchObject(outcome(0));
       clock.set(clock.now().add({ minutes: 1 }));
       expect(await run()).toMatchObject(outcome(0, 0, 1));
     }
-    later(48);
-    expect(await run()).toMatchObject(outcome(0));
-    expect(sent).toHaveLength(1);
+    refuses = () => false;
+    later(168);
+    expect(await run()).toMatchObject(outcome(1));
+    expect(sent).toHaveLength(2);
   });
 
   it('counts a buyer without an address, and asks again later', async () => {
@@ -240,10 +242,17 @@ describe.each(['AU', 'ZZ'])('the points change mails in market %s', (code) => {
     expect(new Set(sent.map(({ to }) => to)).size).toBe(502);
   });
 
-  it('deletes the rows after a year, also when no change waits', async () => {
+  it('tells nobody twice about a change that is planned as far ahead as can be', async () => {
+    await run();
+    clock.set(T0.add({ hours: MAX_AHEAD_DAYS * 24 }));
+    expect(await run()).toMatchObject(outcome(0, 0, 0, { version: 3, purged: 0 }));
+    expect(sent).toHaveLength(2);
+  });
+
+  it('deletes the rows in the end, also when no change waits', async () => {
     await run();
     notice = null;
-    later(365 * 24);
+    later(500 * 24);
     expect(await run()).toMatchObject({ value: { purged: 0 } });
     later(1);
     expect(await run()).toMatchObject({ value: { version: null, purged: 2 } });

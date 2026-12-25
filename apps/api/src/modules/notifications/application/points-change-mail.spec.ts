@@ -103,12 +103,13 @@ describe('the mail about a change of the points program', () => {
         rate({ ...others, belowMinor: 15000n }),
         rate({ fromMinor: 15000n }),
         rate({ planId: 'retired', fromMinor: 5000n, belowMinor: 15000n }),
+        rate({ planId: 'retired-too', fromMinor: 5000n, belowMinor: 15000n }),
       ]),
     ).toEqual([
       'All buyers: 1 point for every $1.00 instead of 2',
-      'All buyers except Silver, Gold, orders under $150.00: 1.75 points for every $1.00 instead of 2',
+      'All buyers except Silver, Gold, older plans, orders under $150.00: 1.75 points for every $1.00 instead of 2',
       'Gold, orders of $150.00 or more: 1.75 points for every $1.00 instead of 2',
-      'Another plan, orders of $50.00 or more and under $150.00: 1.75 points for every $1.00 instead of 2',
+      'An older plan, orders of $50.00 or more and under $150.00: 1.75 points for every $1.00 instead of 2',
     ]);
   });
 

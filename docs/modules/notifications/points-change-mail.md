@@ -16,20 +16,24 @@ The job `notifications.points-change-notices` (every 15 minutes, `SendPointsChan
 - It is an account notice, not marketing: no consent, no quiet hours, no weekly limit, no unsubscribe link.
 - The job goes on until the change starts, so a buyer who gets the first points meanwhile is told too.
 - A mail that did not leave, or a buyer without a usable address, is tried again 1, 2, 4, 8, 16, 24 and 24
-  hours later, 8 times in all. One bad address does not stop the others; five refusals in a row end the
+  hours later, then once a week until the change starts. One bad address does not stop the others; five refusals in a row end the
   run and report it failed.
 - A crash between the send and closing the row can send one mail a second time. The other way round a buyer
   would not be told.
-- One run makes 2,000 attempts or takes 4 minutes at most; the next goes on.
-- The table holds ids, a count and instants, for a year. Logs carry counts only.
+- One run makes 2,000 attempts or takes 4 minutes at most; the next goes on. That is at most 192,000 buyers
+  a day, and the notice time leaves one day for sending: before about 150,000 buyers hold points, send
+  faster or raise `SENDING_DAYS` in loyalty.
+- The table holds ids, a count and instants, for 500 days: a change can be planned 400 days ahead, and
+  without its row a buyer would be told again. Logs carry counts only.
 
 ## The text
 
 The owner approved the text on 25 December 2026. `points-change` in `domain/message-templates.ts` is the
 frame and `POINTS_CHANGE_ROWS` the lines; `application/points-change-mail.ts` names every loss and nothing
 that stays or gets better. The name of the points comes from the admin's setting. A common rate says
-which plans it does not cover ("All buyers except Silver, Gold"). A plan that is retired is "Another
-plan".
+which plans it does not cover ("All buyers except Silver, Gold, older plans"). A retired plan is "An older
+plan": it keeps its rate while it has members. The rate of a plan that was never published, or
+whose program is off while nobody has the plan, is left out with its name.
 
 The lines are translated like the other buyer mails (`notifications.points-change.<line>` in the
 translation manifest). When one is missing in the buyer's language, the whole mail is English.

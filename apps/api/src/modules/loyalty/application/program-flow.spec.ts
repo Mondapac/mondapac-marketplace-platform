@@ -347,7 +347,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       new FacadeProgramPeers(
         {
           programChoices: () => Promise.resolve(programs_ as never),
-          buyerPlanNames: () => Promise.resolve(new Map([[GOLD, 'Gold']])),
+          buyerPlanNames: () => Promise.resolve(new Map([[GOLD, { name: 'Gold', known: true }]])),
         },
         { marketplaceFinance: answer },
         { labelsOf },

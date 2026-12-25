@@ -1,6 +1,6 @@
 -- Marketing PR 6.2, part 2 (R20): which buyer was mailed about which change of the points program. One
 -- row per buyer and version: an attempt is taken before the send and `sent_at` closes the row after
--- it. Ids, a count and instants only: no address, no content. Deleted a year after it was made.
+-- it. Ids, a count and instants only: no address, no content. Deleted 500 days after it was made.
 
 -- Safety: a blocked statement fails instead of queueing.
 SET lock_timeout = '5s';

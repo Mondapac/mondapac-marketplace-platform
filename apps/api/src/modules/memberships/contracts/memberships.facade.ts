@@ -60,6 +60,16 @@ export interface PreviewProgram extends PublicProgram {
   readonly draft: boolean;
 }
 
+/** A plan of the buyers' club, for a text that buyers read. */
+export interface BuyerPlanName {
+  readonly name: string;
+  /**
+   * Buyers may hear of it: it is published and its program is on, or somebody has it. Otherwise it has
+   * no members, and its name is not public yet.
+   */
+  readonly known: boolean;
+}
+
 /** A program an admin may put on a page: names and states only, no price and no value. */
 export interface ProgramChoice {
   readonly id: string;
@@ -139,10 +149,10 @@ export interface MembershipsFacade {
    */
   programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null>;
   /**
-   * The names of the buyers' plans that are not retired, by plan id (a job only; rule `system`). Null
-   * when the store cannot be read.
+   * The buyers' plans that are not retired, by plan id (a job only; rule `system`). Null when the store
+   * cannot be read.
    */
-  buyerPlanNames(context: CallContext): Promise<ReadonlyMap<string, string> | null>;
+  buyerPlanNames(context: CallContext): Promise<ReadonlyMap<string, BuyerPlanName> | null>;
   /**
    * The buyer programs, and the plan each of these customers (at most 500) is on, as last evaluated.
    * Rule `permissions [memberships.member.view]`, admins only, with the caller's own context. A

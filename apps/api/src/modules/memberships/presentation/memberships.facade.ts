@@ -16,6 +16,7 @@ import {
   emptyEntitlements,
   type BuyerLevel,
   type BuyerPlanAt,
+  type BuyerPlanName,
   type MemberBenefits,
   type MemberSubject,
   type MembershipsFacade,
@@ -111,7 +112,7 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
     return result.ok ? result.value : null;
   }
 
-  async buyerPlanNames(context: CallContext): Promise<ReadonlyMap<string, string> | null> {
+  async buyerPlanNames(context: CallContext): Promise<ReadonlyMap<string, BuyerPlanName> | null> {
     const result = await this.reads.planNames.execute(context, {});
     return result.ok ? result.value : null;
   }

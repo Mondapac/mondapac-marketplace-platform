@@ -17,8 +17,11 @@ export const MAX_POINTS_NOTICES_PER_RUN = 2000;
 export const POINTS_NOTICE_RUN_MS = 240_000;
 /** This many refusals in a row end the run: the mail provider refuses everything. */
 export const MAX_NOTICE_REFUSALS_IN_A_ROW = 5;
-/** A row is kept this long: past the notice time, the change and questions about it. */
-export const POINTS_NOTICE_KEPT_DAYS = 365;
+/**
+ * A row is kept this long. It must outlive the change it is about, which can be planned 400 days
+ * ahead: without its row a buyer would be told again.
+ */
+export const POINTS_NOTICE_KEPT_DAYS = 500;
 /** Rows deleted per unit, and units per run; the next run continues. */
 export const POINTS_NOTICE_PURGE_BATCH = 1000;
 export const MAX_POINTS_NOTICE_PURGE_BATCHES = 10;
@@ -53,7 +56,7 @@ class RunFailed extends Error {}
  * what a published change of the points program takes away, before it starts. An account notice, not
  * marketing: no consent, quiet hours or weekly limit. It asks loyalty again before each mail whether
  * the change still waits, so nobody is told about a cancelled one. An attempt is taken before the
- * send and the row closed after it: a mail that did not leave is tried again (at most 8 times), and
+ * send and the row closed after it: a mail that did not leave is tried again, later each time, and
  * a crash between the two can send one a second time. Buyers who get their first points while the
  * change waits are told too. Safe to run twice and concurrently.
  */
@@ -109,7 +112,9 @@ export class SendPointsChangeNotices extends UseCase<
     let after: Id<'Account'> | null = null;
     let tried = 0;
     let refusals = 0;
-    for (;;) {
+    const timeIsUp = () =>
+      clock.now().epochMilliseconds - start.epochMilliseconds > POINTS_NOTICE_RUN_MS;
+    while (!timeIsUp()) {
       const buyers: readonly Id<'Account'>[] = answer(
         await loyalty.buyersWithPoints(context, { after, limit: POINTS_NOTICE_PAGE_SIZE }),
       );
@@ -124,8 +129,7 @@ export class SendPointsChangeNotices extends UseCase<
         const now = clock.now();
         const record = records.get(accountId);
         if (!isNoticeDue(record, now)) continue;
-        const spent = now.epochMilliseconds - start.epochMilliseconds;
-        if (tried === MAX_POINTS_NOTICES_PER_RUN || spent > POINTS_NOTICE_RUN_MS) return;
+        if (tried === MAX_POINTS_NOTICES_PER_RUN || timeIsUp()) return;
         // Cancelled or started meanwhile: nobody else is told.
         if (!answer(await loyalty.isPending(context, notice.version))) return;
         const attempts = record?.attempts ?? 0;
