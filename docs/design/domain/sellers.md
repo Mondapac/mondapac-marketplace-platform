@@ -912,7 +912,7 @@ has the measured pace of identity's slices.
 - `SellerFile.changesRevisionId` names the open request. It stays through a later submission, so a withdrawn one shows the request again; an approval or a rejection of a later revision clears it.
 - `my-file.read` gives the request with its texts to the Seller Owner while no submission waits. `review.read` gives it beside the new submission; in a masked answer the texts are null. Neither says who asked. A text that cannot be opened makes the read `sellers.unavailable`, never an empty text.
 - `mayApplyAgain` (my file, draft progress, both seller lists): true or false for a rejected seller, null for any other. No limit in the Market gives true.
-- **Two releases.** Release 1: the tables, every reader, the mail handler, both panels accepting both shapes. Release 2: the use case that writes a request, and the change of meaning (3.3: every rejected seller is `not-approved`). Release 2 starts only when every API and worker node runs release 1: an older node cannot read the status `changes-requested`.
+- **Two releases.** Release 1: the tables, every reader, the mail handler, both panels accepting both shapes. Release 2: the use case that writes a request, and the change of meaning (3.3: every rejected seller is `not-approved`). Release 2 starts only when every API node, every worker node and both panels run release 1: an older node cannot read the status `changes-requested`, and an older seller panel tells a rejected seller who may apply again that no application is left.
 
 ## 12. Dependencies (for the owner's bundled list, ADR-0018 decision 8)
 | Need | Standard library? | Recommendation |

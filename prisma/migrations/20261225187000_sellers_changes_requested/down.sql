@@ -4,6 +4,9 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+REVOKE SELECT, INSERT ON TABLE "sellers"."change_request_marks" FROM "mondapac_app";
+REVOKE SELECT, INSERT, UPDATE ("extra_submission_window_at") ON TABLE "sellers"."change_requests" FROM "mondapac_app";
+
 DROP INDEX "sellers"."seller_files_market_id_seller_id_changes_idx";
 ALTER TABLE "sellers"."seller_files"
   DROP CONSTRAINT "seller_files_changes_revision_id_check",

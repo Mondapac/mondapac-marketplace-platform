@@ -45,6 +45,7 @@ audit log. **V3** is not used (no snapshot of another module's record).
 | `sellers.rate_counters` | Lookup quotas and rate limits (D 6.5, 7.7): per account, admin, origin, seller file and Market | None: transient counters | Slice 2 |
 | `sellers.business_file_revisions` | `BusinessFileRevision` | V1 revision | Slice 5 |
 | `sellers.review_checks` | `ReviewCheck` | None: child of a revision | Slice 7a-read |
+| `sellers.change_requests`, `sellers.change_request_marks` | What a reviewer asked to change on a revision, and the marks (D 11.10) | None: append-only children of a revision | Sign-up 2.3 |
 | `sellers.identifier_claims` | `IdentifierClaim` | None | Slice 7a-decide |
 | `sellers.contact_detail_history` | V4 history of phone and contact email (D 2.3) | V4 append-only | Slice 10 |
 | `sellers.admin_flags` | Flags for an admin: identifier-claim conflict (Hassan M3), register re-check (AC 35) (D 14.4 Q-M20) | None: open or cleared; clearing audited | Slice 7a-decide; code added in 11 |
@@ -64,9 +65,10 @@ it follows ADR-0007 decision 1 and arrives with its own data design change.
                                    |  ^   |                                   |
            identifier_claims ------+  |   +-- register_checks            seller_allowed_product_types
            contact_detail_history -+  |   |
-                                      |   +-- business_file_revisions --- review_checks
+                                      |   +-- business_file_revisions --- review_checks, change_requests --- change_request_marks
             approved_revision_id -----+       (pointer target: market_id, seller_id, id)
             decision_revision_id -----+
+            changes_revision_id ------+
  seller_tax_profiles -- tax_registration_periods (EXCLUDE no overlap)
  store_profiles -- store_profile_revisions  (published_revision_id pointer)
  rate_counters (no FK; keyed hashes only)
@@ -175,7 +177,7 @@ encrypted column under S4.
 | `seller_id` | `uuid` | no | FK `(market_id, seller_id)` → `seller_files`, RESTRICT |
 | `kind` | `text` | no | CHECK `onboarding`, `identity-change` |
 | `revision_no` | `integer` | no | CHECK `>= 1`. Unique `(market_id, seller_id, revision_no)` |
-| `status` | `text` | no | CHECK `pending`, `approved`, `rejected`, `withdrawn`, `superseded` (D 3.1) |
+| `status` | `text` | no | CHECK `pending`, `approved`, `rejected`, `withdrawn`, `superseded`, and `changes-requested` for `onboarding` only (D 3.1) |
 | `author_kind` | `text` | no | CHECK `seller`, `admin` |
 | `author_account_id` | `uuid` | no | C4. NOT NULL because D creates a revision only from a person's submission (Q-M15) |
 | `content_ciphertext` | `text` | no | **Personal**, Enc, `sellers.business-file-revision.content`: the sorted-key JSON of D 2.4 rule 2 (store name, business name, operating address, registered address when it differs, identifier, contact details at that moment, tax registration answer). One ciphertext per revision: nothing ever queries inside it, and the reviewer reads it whole |
@@ -204,7 +206,7 @@ encrypted column under S4.
   second pending insert is refused.
 - **Partial unique `(market_id, seller_id) WHERE status = 'approved'`**: at most one live approved
   revision; the others are `superseded`. A backstop to the pointer (3.1), cheap at this size.
-- Unique `(market_id, seller_id, id)`: target of the two pointer FKs on `seller_files`.
+- Unique `(market_id, seller_id, id)`: target of the three pointer FKs on `seller_files`.
 - Partial `(market_id, identifier_index) WHERE identifier_index IS NOT NULL` (slice 7a-read): brief
   s7 says the reviewer sees **every** seller with the same identifier, in any state. A seller whose
   pending, rejected or withdrawn revision carries the value but whose draft has moved on is found
@@ -449,7 +451,7 @@ One table for every limit of D 6.5 and the lookup quotas of D 7.7, in the shape 
 | `lookup.origin` | Origin | 30 per 24 h | 4a |
 | `lookup.market` | The Market (a constant subject) | 1,000 per 24 h; alert at 80%; the periodic job stops at 50% | 4a |
 | `lookup.admin` | Admin account id | 30 re-lookups per 24 h | 7a-read |
-| `submit.file` | Seller id | 5 per 24 h (submit, submit again, request-change) | 5 |
+| `submit.file` | Seller id | 5 per 24 h (submit, submit again, request-change), one more for each changes request in its window (3.14a) | 5 |
 | `withdraw.file` | Seller id (D 14.4 Q-M22) | 10 per 24 h (withdraw and cancel) | 5 |
 | `bulk.admin` | Admin account id | 10 bulk requests per minute | 8 |
 | `reviewer-notice.seller` | Seller id (Ali R-3) | 1 per fixed 6 h window | 5 |
@@ -703,6 +705,7 @@ widens them first.
 |---|---|---|
 | Which revision status follows which; a revision is created only from a complete draft; an edit of a held field withdraws the pending revision (D 3.1) | Transitions and cross-row reads | `SellerFile` aggregate, under its version |
 | The pointer names the revision whose status is `approved` | Cross-row, cross-table | The approval unit sets both; the partial unique on `approved` and the same-seller FK narrow what can go wrong |
+| `changes_revision_id` names a revision whose status is `changes-requested`, and every such revision has a row in `change_requests` with at least one mark | Cross-row, cross-table | The unit that asks for changes writes all of them (D 11.10); the same-seller FK narrows the pointer |
 | Review checks change only while their revision is pending; the required checks of the Market are recorded before approval | Depends on the revision's status and on configuration | Aggregate; approval guard (D 7.3) |
 | A definite negative is sticky for its value (D 3.4) | A transition rule | The aggregate reads `definite_negative_at`; the CHECK only forces it to be set with a negative outcome |
 | The draft is complete for the Market (`draft_complete` true only when it is) | Fields are encrypted, and the rule is Market configuration | The aggregate computes it at each save; submission re-checks |
@@ -997,7 +1000,7 @@ sign-up opens in a deployed environment (Hassan L11).
 **Re-validation first (Hassan M7).** The unit's first statement claims the root:
 
 ```
-updateMany seller_files SET version = $v + 1
+updateMany seller_files SET version = $v + 1, changes_revision_id = NULL
  WHERE market_id = $1 AND seller_id = $2 AND version = $v
    AND approved_revision_id IS NULL AND decision_intent IS NULL AND last_changed_at < $cutoff
 ```
@@ -1019,7 +1022,8 @@ Then, in this order, each statement with `market_id` and `seller_id` at the top 
 `seller_files` (where `version = $v + 1`). In the same unit, the outbox row
 `sellers.seller-file-purged.v1` with aggregate version `$v + 1`, so the outbox unique key holds.
 The approved and decision pointers of `seller_files` are NULL by the selection; `changes_revision_id`
-may be set and is reset to NULL in the first statement, before the revisions go (sign-up 2.3). The `identity` side (R-9) runs in `sellers`' handler of that event (D 8.4, Q-M6
+may be set and is reset to NULL in the first statement, before the revisions go (sign-up 2.3): its FK is RESTRICT, so a purge that forgets it fails for every
+seller with an open request. The purge's PR tests a file with an open request and a note. The `identity` side (R-9) runs in `sellers`' handler of that event (D 8.4, Q-M6
 confirmed), at least once through the outbox and once through the inbox.
 
 One seller per unit, up to 50 sellers per run: a failure rolls back one seller only, and a run is
@@ -1055,7 +1059,7 @@ Erasure either clears `approved_revision_id` in the same unit that destroys the 
 | Rows | Rule |
 |---|---|
 | Rate-counter rows | Hourly `sellers.purge-expired`: window started more than 48 hours ago |
-| Withdrawn, rejected and superseded revisions of an approved seller | Kept: ADR-0009 decision 7 prunes "unpublished drafts after a configurable period", and no period is set. Open (14, O6) |
+| Withdrawn, rejected, superseded and changes-requested revisions of an approved seller, with their changes requests | Kept: ADR-0009 decision 7 prunes "unpublished drafts after a configurable period", and no period is set. Open (14, O6) |
 | Store profile revisions | Kept (each was published; ADR-0009 decision 7) |
 | Old `register_checks` rows of values no longer used | Kept: a sticky negative must survive for its value. Bounded by the quota |
 
