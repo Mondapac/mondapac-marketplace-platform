@@ -139,6 +139,11 @@ export interface MembershipsFacade {
    */
   programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null>;
   /**
+   * The names of the buyers' plans that are not retired, by plan id (a job only; rule `system`). Null
+   * when the store cannot be read.
+   */
+  buyerPlanNames(context: CallContext): Promise<ReadonlyMap<string, string> | null>;
+  /**
    * The buyer programs, and the plan each of these customers (at most 500) is on, as last evaluated.
    * Rule `permissions [memberships.member.view]`, admins only, with the caller's own context. A
    * customer without an entry has never been evaluated: say so, do not name a plan.

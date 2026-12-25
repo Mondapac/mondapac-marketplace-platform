@@ -78,6 +78,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       peers: {
         plans: () => Promise.resolve(plans),
         salesOfLastMonth: () => Promise.resolve(sales),
+        planNames: () => Promise.resolve(new Map()),
         adminNames: () => Promise.resolve(new Map()),
       },
       policy: {
@@ -344,7 +345,10 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       ok({ refreshedAt, current: { gmvWithTax: 7n } }) as never;
     const peers = (programs_: unknown, answer: () => Promise<never>) =>
       new FacadeProgramPeers(
-        { programChoices: () => Promise.resolve(programs_ as never) },
+        {
+          programChoices: () => Promise.resolve(programs_ as never),
+          buyerPlanNames: () => Promise.resolve(new Map([[GOLD, 'Gold']])),
+        },
         { marketplaceFinance: answer },
         { labelsOf },
       );

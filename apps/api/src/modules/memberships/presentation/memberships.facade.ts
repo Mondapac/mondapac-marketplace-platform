@@ -7,6 +7,7 @@ import type { ReadSellerEntitlements } from '../application/use-cases/read-selle
 import type { ReadBuyerLevel } from '../application/use-cases/read-buyer-level.use-case';
 import type { ReadMemberBenefits } from '../application/use-cases/read-member-benefits.use-case';
 import type { ReadBuyerPlanAt } from '../application/use-cases/read-buyer-plan-at.use-case';
+import type { ReadBuyerPlanNames } from '../application/use-cases/read-buyer-plan-names.use-case';
 import type { ReadBuyerPlans } from '../application/use-cases/read-buyer-plans.use-case';
 import type { ReadBuyersOnPlan } from '../application/use-cases/read-buyers-on-plan.use-case';
 import type { ReadOwnBuyerLevel } from '../application/use-cases/read-own-buyer-level.use-case';
@@ -35,6 +36,7 @@ export interface MembershipsReads {
   readonly preview: ReadPreviewProgram;
   readonly choices: ListProgramChoices;
   readonly planAt: ReadBuyerPlanAt;
+  readonly planNames: ReadBuyerPlanNames;
   readonly buyerPlans: ReadBuyerPlans;
   readonly buyersOnPlan: ReadBuyersOnPlan;
 }
@@ -106,6 +108,11 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
 
   async programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null> {
     const result = await this.reads.choices.execute(context, {});
+    return result.ok ? result.value : null;
+  }
+
+  async buyerPlanNames(context: CallContext): Promise<ReadonlyMap<string, string> | null> {
+    const result = await this.reads.planNames.execute(context, {});
     return result.ok ? result.value : null;
   }
 

@@ -2541,9 +2541,10 @@ const marketSchema = z
      * admin sets them (PR 6.2), within `maxRewardMinor`, the most money one reward gives (AU A$20),
      * and `maxReturnBps`, the most of a purchase the points give back (AU 10%). A free delivery and a
      * month of a plan have no price, so they cost at least `minDeliveryPoints` and `minPlanMonthPoints`
-     * (AU 300 each): a mistyped reward would stand for the 60 days of a loss. `lossNoticeOn` stays
-     * false until this Market mails buyers about a loss (PR 6.2, part 2): without it none is published. Without this section the
-     * admin side is unavailable.
+     * (AU 300 each): a mistyped reward would stand for the 60 days of a loss. `lossNoticeOn`: a
+     * change that takes something away from buyers may be published, and `notifications` mails the
+     * buyers with points about it; it needs `notifications.pointsPage`. Off, none is published.
+     * Without this section the admin side is unavailable.
      */
     loyalty: z
       .strictObject({
@@ -2671,6 +2672,12 @@ const marketSchema = z
          * marketing mail.
          */
         oneClickUnsubscribeUrl: pageUrl.optional(),
+        /**
+         * The storefront page where a buyer sees their points (sign-in needed; no personal data in
+         * the URL): the link of the mail about a change of the points program (marketing plan R20).
+         * `loyalty.lossNoticeOn` needs it.
+         */
+        pointsPage: pageUrl.optional(),
         /**
          * Whether a customer chooses the kinds of marketing email in Settings (marketing plan
          * PR 5.1; read by `legal`). Off or absent: one choice for all kinds. Kinds a customer
@@ -2866,6 +2873,16 @@ const marketSchema = z
           path: ['shipping', 'postcodeRegions', region],
         });
       }
+    }
+  })
+  .superRefine((market, context) => {
+    // Buyers are told about a loss by a mail that links to their points.
+    if (market.loyalty?.lossNoticeOn === true && market.notifications?.pointsPage === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'loyalty.lossNoticeOn needs notifications.pointsPage',
+        path: ['loyalty', 'lossNoticeOn'],
+      });
     }
   })
   .superRefine((market, context) => {

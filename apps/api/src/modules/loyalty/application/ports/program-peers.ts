@@ -10,6 +10,8 @@ export interface ProgramPeers {
    * when the admin may not see it.
    */
   salesOfLastMonth(context: CallContext): Promise<bigint | null>;
+  /** The names of the buyers' plans, for the system actor; null when they cannot be read. */
+  planNames(context: CallContext): Promise<ReadonlyMap<string, string> | null>;
   /** The names of these admins; one that cannot be named is absent. */
   adminNames(
     context: CallContext,
