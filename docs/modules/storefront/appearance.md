@@ -159,11 +159,14 @@ before: every rule that changes it is under `[data-lang]` in `src/shell/language
   Choosing the default language removes it, and so does saving a language on the account.
 - **Signed in**: the picker saves the same account value as Settings > Language. A buyer who picked a
   language as a guest and has none on the account sees it preselected in Settings and can save it.
+  English is stored on the account as "no choice", so a buyer who chose it on one device still sees the
+  language a guest picked in another browser until they choose there too.
 - **Failure**: the page changes only after the choice was kept. A refused save, a browser without cookies,
   no connection, or a language that was turned off a moment ago leaves the old language with a message.
 - **Layout**: globe and name from 1100px, the globe alone below, a sheet from the bottom under 700px. While
   the picker is there the delivery pill gives way: no chevron on a phone, the pin alone on a header row of
   310px or less (382px with the mega menu button), at most 220px wide between 900 and 1339px.
 - **Deploy**: migration, then API, then panel and buyer site (the panel's save sends two fields that an
-  older API refuses). Rollback in the reverse order. Do not switch it on before the site's fonts and
+  older API refuses). Rollback in the reverse order; a look
+  saved by an older API turns the picker off and drops its ticks. Do not switch it on before the site's fonts and
   catalogue memory (plan 3.1), the cookie policy text (0.5b) and plan 3.3 are live.

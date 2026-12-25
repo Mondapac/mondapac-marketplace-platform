@@ -34,7 +34,8 @@ export function pickerRows(offered: readonly string[], current: string): readonl
   return offered.length === 0 || offered.includes(current) ? offered : [...offered, current];
 }
 
-const kept = (): string | null =>
+/** The guest's language this browser keeps now, or null. */
+export const keptLanguageChoice = (): string | null =>
   languageChoiceOf(
     document.cookie
       .split('; ')
@@ -54,8 +55,8 @@ export function forgetLanguageChoice(): void {
 export function saveLanguageChoice(code: string, fallback: string): boolean {
   if (code === fallback) {
     forgetLanguageChoice();
-    return kept() === null;
+    return keptLanguageChoice() === null;
   }
   document.cookie = `${LANGUAGE_COOKIE}=${code}; Path=/; Max-Age=${YEAR}; SameSite=Lax; Secure`;
-  return kept() === code;
+  return keptLanguageChoice() === code;
 }

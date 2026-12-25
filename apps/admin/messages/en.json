@@ -34156,6 +34156,7 @@
     },
     "error": {
       "invalid": "One of these values isn't allowed.",
+      "language-unpublished": "A language you ticked for the store header is no longer published. Untick it, or reload the page.",
       "conflict": "Someone changed these settings. Reload the page and try again.",
       "image-missing": "A chosen picture is no longer available. Choose it again.",
       "file-type": "Use a PNG, WebP or JPEG picture.",

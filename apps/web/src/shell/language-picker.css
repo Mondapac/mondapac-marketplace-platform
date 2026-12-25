@@ -81,6 +81,8 @@
   max-height: 420px;
   overflow: auto;
   overscroll-behavior: contain;
+  /* A row that takes the focus stops above the fade. */
+  scroll-padding-block-end: 48px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -166,9 +168,13 @@
     padding: 0;
   }
 }
+/* The panel stops above the tab bar; it may cover the cookie bar that stands on it. */
 @media (max-width: 899.98px) {
   .langpop {
-    max-height: calc(100dvh - var(--lang-top, 72px) - var(--sf-dock-height) - 8px);
+    max-height: calc(
+      100dvh - var(--lang-top, 72px) - var(--sf-tabbar-height) - env(safe-area-inset-bottom, 0px) -
+        8px
+    );
   }
 }
 @media (max-width: 699.98px) {

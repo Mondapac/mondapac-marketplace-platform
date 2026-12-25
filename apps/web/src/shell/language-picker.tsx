@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom';
 import { saveLanguage } from '../account/customer-api.ts';
 import { useDialog } from '../account/use-dialog.ts';
 import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
-import { saveLanguageChoice } from '../i18n/language-choice.ts';
+import { keptLanguageChoice, saveLanguageChoice } from '../i18n/language-choice.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from './store-context.tsx';
 
@@ -42,6 +42,8 @@ export function LanguagePicker({ languages }: { readonly languages: readonly str
   // The page is being read again in the chosen language.
   const [reading, startReading] = useTransition();
   const asked = useRef<string | null>(null);
+  /** The guest's cookie before this choice, put back when the page could not follow it. */
+  const before = useRef<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -113,7 +115,9 @@ export function LanguagePicker({ languages }: { readonly languages: readonly str
   // The page was read again and still has the old language (the chosen one was turned off a moment
   // ago): nothing changed, and the list says so.
   useEffect(() => {
-    if (asked.current !== null && !reading) fail();
+    if (asked.current === null || reading) return;
+    if (before.current !== null) saveLanguageChoice(before.current, DEFAULT_LOCALE);
+    fail();
   }, [reading, fail]);
 
   async function choose(code: string) {
@@ -127,10 +131,9 @@ export function LanguagePicker({ languages }: { readonly languages: readonly str
       customer !== null || !sessionReady
         ? await saveLanguage(code === DEFAULT_LOCALE ? null : code)
         : null;
-    const saved =
-      result === null || result.kind === 'signed-out'
-        ? saveLanguageChoice(code, DEFAULT_LOCALE)
-        : result.kind === 'ok';
+    const guest = result === null || result.kind === 'signed-out';
+    before.current = guest ? (keptLanguageChoice() ?? DEFAULT_LOCALE) : null;
+    const saved = guest ? saveLanguageChoice(code, DEFAULT_LOCALE) : result.kind === 'ok';
     if (!saved) return fail();
     startReading(() => {
       asked.current = code;
@@ -197,6 +200,9 @@ export function LanguagePicker({ languages }: { readonly languages: readonly str
                           aria-current={code === current ? 'true' : undefined}
                           aria-busy={code === busy ? 'true' : undefined}
                           aria-disabled={busy !== null && code !== busy ? 'true' : undefined}
+                          onFocus={(event) =>
+                            event.currentTarget.scrollIntoView?.({ block: 'nearest' })
+                          }
                           onClick={() => void choose(code)}
                         >
                           <bdi lang={language?.htmlLang ?? code}>{nativeName(code)}</bdi>

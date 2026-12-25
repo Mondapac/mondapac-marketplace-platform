@@ -131,6 +131,13 @@ describe('appearance answers', () => {
     expect(appearanceProblemOf({ status: 409, code: 'storefront.conflict' })).toBe('conflict');
     expect(appearanceProblemOf({ status: 422, code: 'file.bad-shape' })).toBe('file-bad-shape');
     expect(appearanceProblemOf({ status: 0, code: 'network' })).toBe('unavailable');
+    expect(
+      appearanceProblemOf({
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'pickerLanguages', code: 'value' }] },
+      }),
+    ).toBe('language-unpublished');
   });
 });
 

@@ -160,6 +160,11 @@ describe('the language picker of the header', () => {
     fireEvent.click(row(/Persian/u));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(nav.refresh).toHaveBeenCalledTimes(1);
+    // The cookie goes back to what it was, so a later page does not change language by itself.
+    expect(keep.mock.calls).toEqual([
+      ['fa', 'en'],
+      ['en', 'en'],
+    ]);
   });
 
   it('treats an ended session as a guest', async () => {

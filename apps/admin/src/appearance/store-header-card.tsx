@@ -102,13 +102,15 @@ export function StoreHeaderCard({
         disabled={!canManage || !on}
       >
         <div className="flex flex-col gap-2.5 max-lg:gap-0">
-          <CheckboxRow
-            label={rowName(fallback ?? 'en')}
-            help={t('languages.always')}
-            checked
-            disabled
-            readOnly
-          />
+          {fallback === undefined ? null : (
+            <CheckboxRow
+              label={rowName(fallback)}
+              help={t('languages.always')}
+              checked
+              disabled
+              readOnly
+            />
+          )}
           {listed.map((code) => (
             <CheckboxRow
               key={code}
@@ -119,11 +121,10 @@ export function StoreHeaderCard({
               onChange={() => toggle(code)}
             />
           ))}
-          {note === null ? null : (
-            <p role="status" className="text-sm text-fg-secondary">
-              {t(note)}
-            </p>
-          )}
+          {/* Always there, so a screen reader hears the text when it changes. */}
+          <p role="status" className="text-sm text-fg-secondary empty:hidden">
+            {note === null ? null : t(note)}
+          </p>
           {resting.length === 0 ? null : (
             <p className="text-sm text-fg-muted">
               {t('languages.resting', { languages: resting.map(languageName).join(', ') })}
