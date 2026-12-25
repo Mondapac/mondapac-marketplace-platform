@@ -60,6 +60,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'INVENTORY');
   await createCopy(name, 'AUDIT');
   await createCopy(name, 'ADMIN_TEAM');
+  await createCopy(name, 'PEOPLE_REVIEW');
+  await createCopy(name, 'ROLE_EDITOR');
   await createCopy(name, 'CERTIFICATION');
   await createCopy(name, 'CATALOG_CLAIMS');
   await createCopy(name, 'CLAIM_FACTS');
@@ -126,6 +128,10 @@ export default async function globalSetup(): Promise<void> {
  *   as the owner and resets it between cases, so no other file's audit rows live there;
  * - `admin_team`: admin-roles.db-spec.ts counts every active Platform Administrator of a Market
  *   (HF8), so no other file's admin accounts live there;
+ * - `people_review`, `role_editor`: the db-spec of that name changes roles and accounts in SERIALIZABLE
+ *   units. On these small tables the predicate locks cover whole relations or pages, so the units of
+ *   other identity files met them as false conflicts and used up the four attempts (40001, which a
+ *   caller sees as 409 `conflict.retry`). Each keeps its own copy, so only its own units meet.
  * - `certification`: certification-published-types-reader.db-spec.ts reads every type of a
  *   Market, so no other file's types (drafts without terms or pointer) live there;
  * - `claim_facts`: certification-claim-facts-reader.db-spec.ts seeds types without a published
@@ -237,6 +243,8 @@ async function createCopy(
     | 'INVENTORY'
     | 'AUDIT'
     | 'ADMIN_TEAM'
+    | 'PEOPLE_REVIEW'
+    | 'ROLE_EDITOR'
     | 'CERTIFICATION'
     | 'CATALOG_CLAIMS'
     | 'CLAIM_FACTS'

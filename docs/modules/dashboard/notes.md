@@ -36,6 +36,9 @@ read only when the session holds `ordering.seller-order.view`:
 Tracked in the central register (FE-066 to FE-081), among them: overdue thresholds editable in admin
 Settings, and counts from a read model if the work queue's p95 grows. Also FE-095: a delivery-by
 promise for instant and same-day orders once shipped (today only their ready-by time is a promise).
+- A queue's count and its overdue part are two statements, so a row settled between them
+  can leave overdue above count for one read, which the composer refuses as malformed
+  (FE-20261225-work-queue-count-one-snapshot).
 
 ## Review notes (PR 1225)
 
@@ -814,4 +817,3 @@ only; an acting-as session is refused), counts only (no text, buyer or seller):
   index and the open-report count reads the market's report rows; both stay small because a held
   review or an open report is a short-lived state. Revisit with a partial index
   (`WHERE status = 'held'`, `WHERE status = 'open'`) if a Market ever keeps thousands waiting.
-
