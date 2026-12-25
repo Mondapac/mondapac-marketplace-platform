@@ -3,7 +3,6 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { readToReview } from '../reviews/reviews-api.ts';
-import { useClub } from './club/club-api.ts';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { useStore } from '../shell/store-context.tsx';
 
@@ -12,7 +11,7 @@ export const ACCOUNT_NAV: readonly {
   readonly key:
     | 'overview'
     | 'orders'
-    | 'club'
+    | 'rewards'
     | 'addresses'
     | 'lists'
     | 'stores'
@@ -24,7 +23,7 @@ export const ACCOUNT_NAV: readonly {
 }[] = [
   { key: 'overview', href: '/account', icon: 'dash' },
   { key: 'orders', href: '/account/orders', icon: 'receipt' },
-  { key: 'club', href: '/account/club', icon: 'gift' },
+  { key: 'rewards', href: '/account/rewards', icon: 'gift' },
   { key: 'addresses', href: '/account/addresses', icon: 'pin' },
   { key: 'lists', href: '/account/lists', icon: 'heart' },
   { key: 'stores', href: '/account/stores', icon: 'store' },
@@ -36,9 +35,9 @@ export const ACCOUNT_NAV: readonly {
 
 /**
  * The entries to show: Reviews only while the Market's reviews are open (the page itself says
- * "not open yet" otherwise, so the menu never leads to a dead end); Notifications for a live
- * signed-in buyer; Club only while the buyer club is on for this buyer. The answer is read once a
- * minute at most, for the rail, the drawer and the phone menu together.
+ * "not open yet" otherwise, so the menu never leads to a dead end); Notifications and Rewards for a
+ * live signed-in buyer, with the buyer club on or off (its page opens from Rewards). The answer is read
+ * once a minute at most, for the rail, the drawer and the phone menu together.
  */
 export function useAccountNav(): typeof ACCOUNT_NAV {
   const { live, customer } = useStore();
@@ -56,15 +55,13 @@ export function useAccountNav(): typeof ACCOUNT_NAV {
       current = false;
     };
   }, [live, customer]);
-  const { state: club } = useClub();
-  const hasClub = club.kind === 'ok' || club.kind === 'unknown';
-  // Notifications only for a live signed-in buyer (the sample store has none to show).
+  // Notifications and Rewards only for a live signed-in buyer (the sample store has none to show).
   const signedIn = live && customer !== null;
   return ACCOUNT_NAV.filter(
     (item) =>
       (item.key !== 'reviews' || open) &&
       (item.key !== 'notifications' || signedIn) &&
-      (item.key !== 'club' || hasClub),
+      (item.key !== 'rewards' || signedIn),
   );
 }
 
@@ -87,10 +84,14 @@ export function forgetReviewsOpen(): void {
   openRead = null;
 }
 
-/** The menu entry of the current page; an order's details belong to Orders. */
+/**
+ * The menu entry of the current page: an order's details belong to Orders, and the club's page and
+ * Store credit, which have no entry of their own, to Rewards.
+ */
 export function useAccountCurrent(): string | undefined {
   const path = usePathname();
   if (path.startsWith('/account/orders')) return '/account/orders';
+  if (path === '/account/club' || path === '/account/credit') return '/account/rewards';
   return ACCOUNT_NAV.find((n) => n.href === path)?.href;
 }
 

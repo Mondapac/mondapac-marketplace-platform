@@ -11,4 +11,10 @@ export class FacadeCustomerAccounts implements CustomerAccounts {
     if (!found.ok) return 'unknown';
     return found.value === null ? 'not-found' : 'active';
   }
+
+  async isOwnAccount(context: CallContext, accountId: Id<'Account'>) {
+    const own = await this.identity.customerAccountIsOwn(context, accountId);
+    if (!own.ok) return 'unknown';
+    return own.value ? 'own' : 'other';
+  }
 }

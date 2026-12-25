@@ -14,6 +14,11 @@ export interface CouponRepository {
    * fails its unit, so that the code row goes too.
    */
   insert(market: MarketContext, coupon: CouponRecord): Promise<'inserted' | 'duplicate'>;
+  /**
+   * The coupon with its code row locked, as a checkout locks it: a checkout that takes the coupon
+   * at the same time is over before its uses are read here, or finds what this unit did.
+   */
+  findForUpdate(market: MarketContext, id: Id<'Coupon'>): Promise<CouponRecord | null>;
   /** Cancels an open coupon; false when it was cancelled before. */
   cancel(
     market: MarketContext,

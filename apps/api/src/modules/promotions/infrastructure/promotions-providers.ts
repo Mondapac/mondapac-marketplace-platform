@@ -85,9 +85,11 @@ import {
 import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/seller-activity';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PRODUCT_NAMES, type ProductNames } from '../application/ports/product-names';
+import { PUBLIC_STORES, type PublicStores } from '../application/ports/public-stores';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
 import { FacadeGoodsGroups } from './facade-goods-groups';
 import { FacadeProductNames } from './facade-product-names';
+import { FacadePublicStores } from './facade-public-stores';
 import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
 import { GOODS_GROUPS, type GoodsGroups } from '../application/ports/goods-groups';
@@ -127,9 +129,18 @@ import {
 } from './prisma-settings.repository';
 import { CryptoBatchCodeCrypto } from './crypto-batch-code-crypto';
 import { FacadeCustomerAccounts } from './facade-customer-accounts';
+import { BoundApologyOrders } from './bound-apology-orders';
+import { PrismaApologyRepository } from './prisma-apology.repository';
+import { PrismaCouponListReader } from './prisma-coupon-list.reader';
 import { PrismaCouponRepository } from './prisma-coupon.repository';
 import { PrismaSavedCodeRepository } from './prisma-saved-code.repository';
 import { SubjectCodeTryCounters } from './subject-code-try-counters';
+import { APOLOGY_ORDERS } from '../application/ports/apology-orders';
+import {
+  APOLOGY_REPOSITORY,
+  type ApologyRepository,
+} from '../application/ports/apology.repository';
+import { COUPON_LIST_READER, type CouponListReader } from '../application/ports/coupon-list.reader';
 import { PrismaBatchCodeRepository } from './prisma-batch-code.repository';
 import { RedemptionFlashSales } from './redemption-flash-sales';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
@@ -217,6 +228,18 @@ export const promotionsProviders: readonly FactoryProvider[] = [
       new SubjectCodeTryCounters(counters),
   },
   {
+    provide: COUPON_LIST_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CouponListReader => new PrismaCouponListReader(prisma),
+  },
+  {
+    provide: APOLOGY_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ApologyRepository => new PrismaApologyRepository(prisma),
+  },
+  // Bound to ordering's facade by `PromotionsOrderEventsModule` (ordering imports promotions).
+  { provide: APOLOGY_ORDERS, useFactory: () => new BoundApologyOrders() },
+  {
     provide: CUSTOMER_ACCOUNTS,
     inject: [IDENTITY_FACADE],
     useFactory: (identity: IdentityFacade): CustomerAccounts =>
@@ -240,6 +263,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     useFactory: (sellers: SellersFacade): SellerActivity => new FacadeSellerActivity(sellers),
   },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
+  {
+    provide: PUBLIC_STORES,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): PublicStores => new FacadePublicStores(sellers),
+  },
   {
     provide: SELLER_NAMES,
     inject: [SELLERS_FACADE],

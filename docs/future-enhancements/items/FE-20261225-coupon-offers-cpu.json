@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-coupon-offers-cpu",
+  "area": "orders",
+  "title": "Bound the work of pricing many coupons on one cart",
+  "desc": "Every checkout summary prices the cart once per coupon of the buyer, up to 50, without a pause (about 30 to 220 ms for 50 coupons on a large cart). Few customers have more than a handful today, because an admin gives them one by one. Missing: a lower cap or a pause between coupons, and one log line instead of one per pricing for a malformed promotion.",
+  "src": "Reviews of marketing PR 1.3 (choose a coupon at checkout), 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "before coupon packs, points or invites give customers many coupons (marketing phase 6, membership 3.4)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

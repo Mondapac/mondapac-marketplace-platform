@@ -30,6 +30,7 @@ import {
   CampaignPromotionsDialog,
   type CampaignStep,
 } from './campaign-dialogs.tsx';
+import { CampaignLinksSection } from './campaign-links.tsx';
 import { CampaignBudget, CampaignStateBadge, occasionText } from './campaign-labels.tsx';
 import {
   CAMPAIGNS_HREF,
@@ -54,18 +55,22 @@ export interface CampaignPageGates {
 
 /**
  * One campaign (marketing plan section 6, PR 4.1): its parts with what is not ready yet and why,
- * its budget, goal and time. Its site content is a card of its own (PR 4.2);
- * the messages of a campaign join with phase 5; its results with PR 4.4.
+ * its budget, goal and time. Its site content is a card of its own (PR 4.2) and its links and
+ * partner codes a section of their own (PR 4.3); the messages of a campaign join with phase 5;
+ * its results with PR 4.4.
  */
 export function CampaignPage({
   initial,
   gates,
   csrfToken,
+  siteOrigin = null,
   zone,
 }: {
   readonly initial: CampaignDetail;
   readonly gates: CampaignPageGates;
   readonly csrfToken: string;
+  /** The buyer site, for the whole address of a campaign link. */
+  readonly siteOrigin?: string | null;
   /** The IANA zone the page shows its times in (ADR-0005). */
   readonly zone: string;
 }) {
@@ -254,6 +259,13 @@ export function CampaignPage({
           <Banner tone="info">{td(`offers-${offers.state}`, { count: offers.count })}</Banner>
         )}
       </Card>
+
+      <CampaignLinksSection
+        campaign={campaign}
+        manage={gates.manage}
+        csrfToken={csrfToken}
+        siteOrigin={siteOrigin}
+      />
 
       <CampaignContentCard
         campaign={campaign}

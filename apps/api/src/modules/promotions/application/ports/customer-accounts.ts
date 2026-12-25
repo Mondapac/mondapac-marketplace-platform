@@ -7,6 +7,14 @@ export interface CustomerAccounts {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<'active' | 'not-found' | 'unknown'>;
+  /**
+   * Whether the customer is the admin who asks (the same sign-in address). `unknown` when it cannot
+   * be read: the caller gives nothing.
+   */
+  isOwnAccount(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<'own' | 'other' | 'unknown'>;
 }
 
 export const CUSTOMER_ACCOUNTS = Symbol('PROMOTIONS_CUSTOMER_ACCOUNTS');

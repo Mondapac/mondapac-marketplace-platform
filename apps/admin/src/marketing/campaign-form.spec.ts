@@ -50,7 +50,7 @@ const saved = (patch: Partial<CampaignDetail> = {}): CampaignDetail => ({
   kind: 'PLATFORM',
   occasion: { key: 'ramadan', year: 2027 },
   occasionName: 'Ramadan',
-  content: { notReady: 0, items: [] },
+  content: { notReady: 0, byCampaignDates: false, items: [] },
   state: 'SCHEDULED',
   startsAt: '2027-02-07T14:00:30Z',
   endsAt: '2027-03-09T14:00:00Z',

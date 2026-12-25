@@ -114,6 +114,7 @@ import {
   FakeStoreSchedules,
   FakeReferences,
   testReference,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -297,6 +298,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },
       audit,

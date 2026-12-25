@@ -3,6 +3,8 @@ import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../../test/support/pricing-fakes';
 import { EMPTY_SLIDER, SHOW_EVERYWHERE, type SliderSlide } from '../../domain/sliders';
+import { slideRef } from '../campaign-display';
+import { MemoryCampaignDisplay } from '../memory-campaign-display';
 import { liveSlides } from './live-slides';
 import { MemorySliderStore } from './memory-slider-store';
 
@@ -95,6 +97,19 @@ describe.each(['AU', 'ZZ'] as const)('the slides engagement may count in market 
     expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
     clock.set(T0.add({ hours: 2 }));
     expect(await read([HOME])).toEqual([[HOME, [id(1), id(3)]]]);
+  });
+
+  it('leaves out the slides whose campaigns do not run now', async () => {
+    await add(HOME, [slide(1), slide(2), slide(3)]);
+    const campaignDisplay = new MemoryCampaignDisplay();
+    const at = (hours: number) => T0.add({ hours });
+    campaignDisplay.hold(slideRef(HOME, id(1)), { start: at(-1), end: at(1) });
+    campaignDisplay.hold(slideRef(HOME, id(2)), { start: at(-2), end: at(-1) });
+    const read = async () =>
+      liveSlides({ unitOfWork, sliders: store, clock, campaignDisplay }, buyer, { ids: [HOME] });
+    expect(await read()).toEqual({ ok: true, value: [{ id: HOME, slideIds: [id(1), id(3)] }] });
+    campaignDisplay.down = true;
+    expect(await read()).toEqual({ ok: true, value: [{ id: HOME, slideIds: [] }] });
   });
 
   it('counts the fallback both while it stands by and while it is shown alone', async () => {

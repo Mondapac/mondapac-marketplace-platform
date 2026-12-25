@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-issuer-contacts-in-panel",
+  "area": "admin",
+  "title": "Add an issuer's registered contacts in the admin panel",
+  "desc": "The review page records an issuer's confirmation against one of the issuer's registered contacts (email domain, phone or web page), but no route, use case or screen adds one, so the form shows for no real issuer. Build adding and retiring a contact, with permission and audit, and a card on the issuer page (ux.md CA5). Until then the review page could say that the issuer has no registered contact.",
+  "src": "Try of the whole certificate path on the real API",
+  "date": "2026-12-25",
+  "trig": "Before reviewers have to confirm certificates with issuers",
+  "prio": "بالا",
+  "status": "موکول"
+}

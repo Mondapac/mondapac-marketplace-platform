@@ -3,8 +3,8 @@ import type { ReviewPage } from './types.ts';
 /**
  * The fields the review screen shows, copied out of the API answer. The answer also carries
  * decrypted data this screen does not use (other submissions' numbers and reason texts, the
- * confirmation reference, issuer contact values, addresses); none of it travels on to the
- * components.
+ * confirmation reference, addresses); none of it travels on to the components. The issuer's
+ * registered contacts do: the form that records an issuer's confirmation names one of them.
  */
 export function pickReviewPage(body: ReviewPage): ReviewPage {
   const { certificate, submission, scope, confirmation, business, decision } = body;
@@ -32,6 +32,11 @@ export function pickReviewPage(body: ReviewPage): ReviewPage {
               issuerId: submission.issuer.issuerId,
               displayName: submission.issuer.displayName,
               state: submission.issuer.state,
+              channels: (submission.issuer.channels ?? []).map((channel) => ({
+                channelId: channel.channelId,
+                kind: channel.kind,
+                value: channel.value,
+              })),
             },
       certificateNumber: submission.certificateNumber,
       issueDate: submission.issueDate,

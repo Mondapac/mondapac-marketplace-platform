@@ -276,7 +276,8 @@ export class CustomerCouponsController {
     summary: "The customer's own coupons and added codes, newest first",
     description:
       'At most the 200 newest. An empty list while promotions are off. A ready one whose ' +
-      'promotion cannot be used now is left out until it can. To use one, send its `use` as the ' +
+      'promotion cannot be used now is left out until it can. `firstOrder` is the first-order ' +
+      'discount while this customer would really get it; it needs no code. To use a coupon, send its `use` as the ' +
       '`code` of the cart: one code per order, so it takes the place of a typed code.',
   })
   @ApiOkResponse({ type: MyCouponsBody })
