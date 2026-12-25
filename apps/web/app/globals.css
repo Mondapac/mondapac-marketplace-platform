@@ -13743,7 +13743,7 @@ button.login {
   color: inherit;
 }
 /* On a phone each product is a line of its own, tall enough for a finger. */
-@media (max-width: 640px) {
+@media (max-width: 699.98px) {
   .ofl-goods > span {
     display: block;
   }
