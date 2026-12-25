@@ -53,7 +53,7 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
   const run = async <T>(work: () => Promise<T>): Promise<T> => {
     const answer = await db.unitOfWork.run(market, async () => ok(await work()));
     if (!answer.ok) throw new Error('the unit failed');
-    return answer.value as T;
+    return answer.value;
   };
 
   const promotion = async (type: 'BATCH_CODE' | 'CART_CODE' | 'CART_DISCOUNT' = 'BATCH_CODE') => {

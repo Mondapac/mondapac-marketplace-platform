@@ -140,9 +140,8 @@ describe('discountCostOf', () => {
     const old = discountCostOf(before, before);
     const now = discountCostOf({ ...before, codes }, before);
     if (old.status !== 'available' || now.status !== 'available') throw new Error('expected both');
-    const { byKind: _old, ...oldTotal } = old;
-    const { byKind, ...total } = now;
-    expect(total).toEqual(oldTotal);
+    const { byKind } = now;
+    expect({ ...now, byKind: [] }).toEqual({ ...old, byKind: [] });
     expect(byKind).toEqual([
       { kind: 'promotion', uses: 12, amount: 5_000n, platformShare: 1_000n, shareBp: 5000 },
       { kind: 'first-order', uses: 6, amount: 2_000n, platformShare: 2_000n, shareBp: 2000 },

@@ -352,7 +352,7 @@ describe.each(TEST_MARKETS)('reporting discount uses in market %s (database)', (
       promotions: expect.arrayContaining([
         { key: a, uses: 2, amount: 500n, platformShare: 500n, sellerShare: 0n },
         { key: b, uses: 1, amount: 300n, platformShare: 0n, sellerShare: 300n },
-      ]),
+      ]) as unknown,
       released: { orders: 1, amount: 300n, platformShare: 300n, sellerShare: 0n },
       returned: { orders: 1, amount: 400n },
     });

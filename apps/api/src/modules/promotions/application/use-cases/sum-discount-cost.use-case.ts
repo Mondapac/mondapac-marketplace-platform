@@ -10,7 +10,6 @@ import {
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../../commission-payouts';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
 import {
-  MAX_DISCOUNT_COST_WINDOW_DAYS,
   type DiscountCostFailure,
   type DiscountCostRequest,
   type DiscountCostTotals,
@@ -30,7 +29,7 @@ const logger = new Logger('SumDiscountCost');
  * Rule: both `commission-payouts.settlement.view` (the dashboard's money key) and
  * `promotions.promotion.manage` (in promotions, spend is for managers: a holder of
  * `promotions.promotion.view` alone, such as the default Viewer, sees usage counts only; owner
- * decision of 28 October); a platform admin acting as themselves only. The window is at most {@link MAX_DISCOUNT_COST_WINDOW_DAYS}
+ * decision of 28 October); a platform admin acting as themselves only. The window is at most `MAX_DISCOUNT_COST_WINDOW_DAYS`
  * days (13 months of Market days). One read-only unit (ADR-0025).
  */
 export class SumDiscountCost extends UseCase<
