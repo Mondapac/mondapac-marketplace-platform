@@ -201,6 +201,7 @@ export function shelfCardOf(product: ProductDetail): ShelfCard {
     price: offer.price,
     ...(offer.wasPrice === undefined ? {} : { wasPrice: offer.wasPrice }),
     ...(offer.onSpecial === true ? { onSpecial: true } : {}),
+    ...(offer.cartPrice === undefined ? {} : { cartPrice: offer.cartPrice }),
     certifications: offer.certifications,
     ...(offer.lowStock === undefined ? {} : { lowStock: offer.lowStock }),
     ...(product.photos[0] === undefined ? {} : { imageUrl: product.photos[0] }),

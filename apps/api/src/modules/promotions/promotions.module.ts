@@ -67,6 +67,7 @@ import { PROMOTIONS_POLICY } from './application/ports/promotions-policy';
 import { REDEMPTION_REPOSITORY } from './application/ports/redemption.repository';
 import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.repository';
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
+import { GOODS_GROUPS } from './application/ports/goods-groups';
 import { SELLER_CATALOGUE } from './application/ports/seller-catalogue';
 import { SELLER_COMMISSION } from './application/ports/seller-commission';
 import {
@@ -94,11 +95,15 @@ import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-g
 import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes.use-case';
 import { ViewBatchCodeSummary } from './application/use-cases/view-batch-code-summary.use-case';
 import { CheckWasPrice } from './application/use-cases/check-was-price.use-case';
+import { CampaignPlatformSpendQuery } from './application/use-cases/campaign-platform-spend.use-case';
+import { StopCampaignOffers } from './application/use-cases/stop-campaign-offers.use-case';
 import { DescribeCampaignOffers } from './application/use-cases/describe-campaign-offers.use-case';
 import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
+import { ListSalePrices } from './application/use-cases/list-sale-prices.use-case';
+import { ViewAutomaticDiscount } from './application/use-cases/view-automatic-discount.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
 import { ViewFreeShippingThreshold } from './application/use-cases/view-free-shipping-threshold.use-case';
 import { CreateOwnPromotion } from './application/use-cases/create-own-promotion.use-case';
@@ -122,8 +127,13 @@ import { ListPromotionsFull } from './application/use-cases/list-promotions-full
 import { ListAdminPromotions } from './application/use-cases/list-admin-promotions.use-case';
 import { CountAdminPromotions } from './application/use-cases/count-admin-promotions.use-case';
 import { ExportAdminPromotions } from './application/use-cases/export-admin-promotions.use-case';
+import { ListReviewQueue } from './application/use-cases/list-review-queue.use-case';
+import { CountReviewQueue } from './application/use-cases/count-review-queue.use-case';
+import { ExportReviewQueue } from './application/use-cases/export-review-queue.use-case';
+import { ViewPromotionReview } from './application/use-cases/view-promotion-review.use-case';
 import { PromotionManageProbe } from './application/use-cases/promotion-manage-probe.use-case';
 import { PROMOTIONS_LISTS } from './application/saved-filters/list-definitions';
+import { PRODUCT_NAMES } from './application/ports/product-names';
 import { SELLER_NAMES } from './application/ports/seller-names';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { ListsModule, registerLists } from '../lists';
@@ -183,6 +193,7 @@ import {
 import { StorefrontSiteOffers } from './infrastructure/site-offers';
 import { StorefrontPopupOffers } from './infrastructure/popup-offers';
 import { AdminPromotionListController } from './presentation/admin-promotion-list.controller';
+import { AdminPromotionReviewListController } from './presentation/admin-promotion-review-list.controller';
 import { SellerPromotionListController } from './presentation/seller-promotion-list.controller';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
 import { PromotionsCampaignFacadeImplementation } from './presentation/promotions-campaign.facade';
@@ -208,6 +219,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['priceHistory', PRICE_HISTORY],
   ['sellerCommission', SELLER_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
+  ['goodsGroups', GOODS_GROUPS],
   ['orderHistory', CUSTOMER_ORDER_HISTORY],
   ['storeFollows', STORE_FOLLOWS],
   ['groupMembership', CUSTOMER_GROUP_MEMBERSHIP],
@@ -252,6 +264,7 @@ function listUseCaseProvider<U>(
     inject: [
       USE_CASE_GATE,
       SELLER_NAMES,
+      PRODUCT_NAMES,
       PromotionManageProbe,
       SHEET_WRITER,
       ...PORTS.map(([, token]) => token),
@@ -259,6 +272,7 @@ function listUseCaseProvider<U>(
     useFactory: (
       gate: UseCaseGate,
       sellerNames: PromotionListDependencies['sellerNames'],
+      productNames: PromotionListDependencies['productNames'],
       manageProbe: PromotionManageProbe,
       sheetWriter: PromotionListDependencies['sheetWriter'],
       ...values: unknown[]
@@ -268,6 +282,7 @@ function listUseCaseProvider<U>(
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PromotionsDependencies),
         sellerNames,
+        productNames,
         manageProbe,
         sheetWriter,
       }),
@@ -301,6 +316,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   ],
   controllers: [
     AdminPromotionListController,
+    // Before AdminPromotionsController: `reviews/list` is not an id of its `reviews/:id`.
+    AdminPromotionReviewListController,
     AdminPromotionsController,
     SellerPromotionListController,
     SellerPromotionsController,
@@ -333,6 +350,10 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(ExportAdminPromotions),
     listUseCaseProvider(ExportOwnPromotions),
     listUseCaseProvider(ViewPromotion),
+    listUseCaseProvider(ListReviewQueue),
+    listUseCaseProvider(CountReviewQueue),
+    listUseCaseProvider(ExportReviewQueue),
+    listUseCaseProvider(ViewPromotionReview),
     ...[
       ViewPromotionsSettings,
       SetPromotionsStatus,
@@ -386,6 +407,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListAdvertisableOffers,
       ListPublicOffers,
       ListStoreOffers,
+      ListSalePrices,
+      ViewAutomaticDiscount,
       ViewFreeShippingThreshold,
       ListPromotionCredits,
       ListCustomerPromotionCredits,
@@ -421,6 +444,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListStoreOffers,
         DescribeSiteOffers,
         ListAdvertisableOffers,
+        ListSalePrices,
+        ViewAutomaticDiscount,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -436,6 +461,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         storeOffers: ListStoreOffers,
         siteOffers: DescribeSiteOffers,
         advertisable: ListAdvertisableOffers,
+        salePrices: ListSalePrices,
+        automaticDiscount: ViewAutomaticDiscount,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -451,6 +478,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           storeOffers,
           siteOffers,
           advertisable,
+          salePrices,
+          automaticDiscount,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.
@@ -473,11 +502,16 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     },
     // What marketing reads of the promotions in a campaign (marketing plan PR 4.1).
     useCaseProvider(DescribeCampaignOffers),
+    useCaseProvider(CampaignPlatformSpendQuery),
+    useCaseProvider(StopCampaignOffers),
     {
       provide: PROMOTIONS_CAMPAIGN_FACADE,
-      inject: [DescribeCampaignOffers],
-      useFactory: (describe: DescribeCampaignOffers) =>
-        new PromotionsCampaignFacadeImplementation(describe),
+      inject: [DescribeCampaignOffers, CampaignPlatformSpendQuery, StopCampaignOffers],
+      useFactory: (
+        describe: DescribeCampaignOffers,
+        spend: CampaignPlatformSpendQuery,
+        stop: StopCampaignOffers,
+      ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop),
     },
     // Net revenue PR 1.2: reporting's system reads of the wallet credits promotions owe.
     ...[CashbackOfOrdersQuery, ReferralCreditsQuery, ReferralCreditsGivenQuery].map((type) => ({

@@ -383,7 +383,17 @@ describe('the seller store settings over HTTP (integration)', () => {
           busyStepsMinutes: [15, 30],
           closedDaysMax: 30,
         };
-        const hours = { version: 3, zone: 'Asia/Tokyo', week, marketWeek: week, limits };
+        const holiday = { date: '2027-01-11', name: 'Harbour Day', note: null };
+        const calendar = { holidays: [holiday], occasions: ['Ramadan'] };
+        const hours = {
+          enabled: true,
+          version: 3,
+          zone: 'Asia/Tokyo',
+          week,
+          marketWeek: week,
+          limits,
+          calendar,
+        };
         const putHours = (headers: Record<string, string>, body: unknown) =>
           http()
             .put(PATH)
@@ -398,6 +408,10 @@ describe('the seller store settings over HTTP (integration)', () => {
             value: {
               ...hours,
               specialDays: [{ ...special, date: Temporal.PlainDate.from(special.date) }],
+              calendar: {
+                ...calendar,
+                holidays: [{ ...holiday, date: Temporal.PlainDate.from(holiday.date) }],
+              },
             },
           };
           stubs.hoursRead.next = next;

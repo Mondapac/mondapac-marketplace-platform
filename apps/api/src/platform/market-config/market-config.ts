@@ -1244,6 +1244,50 @@ const storeHoursLimitsSchema = z
   });
 
 /**
+ * What a store picks its special days from (seller panel upgrade PR 1.4). `holidays` are public
+ * holidays with a date an official source has published, for the stores of the named zones;
+ * `occasions` are days whose date moves and is announced late, so they are names only and the
+ * store gives the dates itself. A label takes the limits of a special day's name.
+ */
+const specialDayCalendarSchema = z
+  .strictObject({
+    holidays: z
+      .array(
+        z.strictObject({
+          date: z.iso.date(),
+          name: z.string().trim().min(1).max(60),
+          /** Shown to the store when it picks, never to buyers. */
+          note: z.string().trim().min(1).max(60).optional(),
+          zones: z.array(z.string().min(1)).min(1),
+        }),
+      )
+      .max(500),
+    occasions: z.array(z.string().trim().min(1).max(60)).max(20),
+  })
+  .superRefine(({ holidays, occasions }, context) => {
+    const seen = new Set<string>();
+    holidays.forEach(({ date, zones }, index) =>
+      zones.forEach((zone) => {
+        if (seen.has(`${zone} ${date}`)) {
+          context.addIssue({
+            code: 'custom',
+            message: `${zone} has two holidays on ${date}`,
+            path: ['holidays', index],
+          });
+        }
+        seen.add(`${zone} ${date}`);
+      }),
+    );
+    if (new Set(occasions).size !== occasions.length) {
+      context.addIssue({
+        code: 'custom',
+        message: 'occasions must not repeat',
+        path: ['occasions'],
+      });
+    }
+  });
+
+/**
  * The `sellers` section of a Market file. It starts with what slice 2 (complete details) needs;
  * later slices add the rest of design 4.1 here, each with its own readiness gate (ADR-0013).
  */
@@ -1271,6 +1315,8 @@ const sellersSchema = z
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
     storeHours: storeHoursLimitsSchema,
+    /** Required, possibly empty: a Market without a checked calendar says so. */
+    specialDayCalendar: specialDayCalendarSchema,
   })
   .superRefine((sellers, context) => {
     const known = new Set<string>();
@@ -1296,6 +1342,15 @@ const sellersSchema = z
         }
       }
     }
+    sellers.specialDayCalendar.holidays.forEach(({ zones }, index) => {
+      for (const zone of zones.filter((one) => !known.has(one))) {
+        context.addIssue({
+          code: 'custom',
+          message: `${zone} does not belong to any of timezones.countries`,
+          path: ['specialDayCalendar', 'holidays', index, 'zones'],
+        });
+      }
+    });
     const regions = sellers.address.regions;
     const zoned = Object.keys(sellers.timezones.byRegion);
     const missing = regions.filter((region) => !zoned.includes(region));

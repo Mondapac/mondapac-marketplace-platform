@@ -612,10 +612,22 @@ issuers, active, so tests prove the model generic (AC 3).
 `system`) runs as the job of the same name at worker start and daily, per hosted Market. Seed files
 are `config/certification-seed/AU.json` (loaded by `infrastructure/seed/file-type-seed.ts`, which refuses relaxed shapes) and `infrastructure/seed/zz.types.seed.ts`; each revision passes
 `validateTypeRevision` before anything is written. It only creates a type whose code is missing and
-never edits an existing one. No issuer and no platform subject is seeded yet (no real issuer is
-known; the subject is needed with the first encrypted issuer reference). Seeded revisions carry the
+never edits an existing one. No platform subject is seeded (it is made with the first encrypted
+issuer reference). Issuers: see the next note. Seeded revisions carry the
 nil UUID as `author_account_id` (the column is NOT NULL and the seed has no account). ZZ types:
 `qorvane` (document, expiry, issuer registry) and `zedpure` (active `SELF_DECLARATION`, auto-approve).
+
+**Amended 2026-12-24.** AU also seeds Organic, active, in the shape of Halal (THIRD_PARTY_DOCUMENT,
+registry, document, expiry, `SELLER_REQUIRED`), with the terms `organic` and `certified organic`.
+
+**Issuers, as built (2026-12-24).** `SeedCertificationIssuers` (`certification.seed-certification-issuers`,
+rule `system`) runs in the same job, after the types and also when the types were refused. Its files
+are `config/certification-issuer-seed/<MARKET>.json` (README there) and
+`infrastructure/seed/zz.issuers.seed.ts`. Every issuer is written `proposed`, in ZZ too (this
+replaces "its own issuers, active" above: tests that need an active issuer activate one). The id is
+computed from Market, type code and the row's permanent key, so an issuer an admin renamed is
+recognised; a taken id or name key is left as it is. A type that is missing or not live is skipped.
+One `certification.issuer.seeded` audit row per issuer.
 
 ## 6. `ActorContext` and `MarketContext`
 
@@ -948,7 +960,7 @@ the type revision id, AC 22): `certification.seller-certification.approved`, `.c
 `certification.review-check.recorded` (one per new row, M6), `certification.issuer-confirmation.recorded`;
 `certification.document.downloaded`, `certification.history.viewed`,
 `certification.review-page.viewed`; `certification.type.revised`, `.activated`, `.deactivated`;
-`certification.issuer.created`, `.activated`, `.closed-to-new`, `.derecognised`;
+`certification.issuer.created`, `.seeded` (system actor), `.activated`, `.closed-to-new`, `.derecognised`;
 `certification.issuer-request.answered`; `certification.product-certification.recorded`, `.edited`,
 `.approved`, `.rejected`, `.suspended`, `.reinstated`, `.revoked`, `.expired`;
 `certification.claim-policy.revised`. No row holds the change reason: the type and policy revision

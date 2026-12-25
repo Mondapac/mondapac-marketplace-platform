@@ -15,6 +15,8 @@ import { LiveShowcasesToCheck } from '../../src/modules/storefront/application/u
 import { RecordShowcaseHealth } from '../../src/modules/storefront/application/use-cases/record-showcase-health.use-case';
 import { RedeemStorefrontPagePreview } from '../../src/modules/storefront/application/use-cases/redeem-page-preview.use-case';
 import type { PagePreviewDependencies } from '../../src/modules/storefront/application/page-preview-flow';
+import { ViewHandPickedProducts } from '../../src/modules/storefront/application/use-cases/view-hand-picked-products.use-case';
+import { ViewHandPickedProductsSystem } from '../../src/modules/storefront/application/use-cases/view-hand-picked-products-system.use-case';
 import { ViewLiveShowcases } from '../../src/modules/storefront/application/use-cases/view-live-showcases.use-case';
 import { ViewLivePopup } from '../../src/modules/storefront/application/use-cases/view-live-popup.use-case';
 import { ViewLiveSlides } from '../../src/modules/storefront/application/use-cases/view-live-slides.use-case';
@@ -86,6 +88,8 @@ describe.each(TEST_MARKETS)('block counts in market %s (database)', (code) => {
       servedPlacements: new ViewServedPlacements(gate, storefrontDeps),
       liveShowcases: new ViewLiveShowcases(gate, storefrontDeps),
       liveShowcasesSystem: new ViewLiveShowcasesSystem(gate, storefrontDeps),
+      handPickedProducts: new ViewHandPickedProducts(gate, storefrontDeps),
+      handPickedProductsSystem: new ViewHandPickedProductsSystem(gate, storefrontDeps),
       liveShowcasesToCheck: new LiveShowcasesToCheck(gate, storefrontDeps),
       recordShowcaseHealth: new RecordShowcaseHealth(gate, storefrontDeps),
       liveSlides: new ViewLiveSlides(gate, storefrontDeps),

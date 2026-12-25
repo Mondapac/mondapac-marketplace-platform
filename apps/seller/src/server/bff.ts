@@ -36,6 +36,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // How the shop rings for a new order, and its history (query: `after`, `limit`).
     'sellers/store-settings/order-alerts',
     'sellers/store-settings/order-alerts/history',
+    // The store's opening hours and special days (ADR-0064): read again after a stale save.
+    'sellers/store-hours',
+    // What the store is doing now: open, busy, paused or closed for days (ADR-0064).
+    'sellers/store-status',
     // The store's business activities and its change requests (sellers, business activities v2).
     'sellers/own-activity-requests',
     // The seller's reviews (query: `cursor`), read again for "Show more".
@@ -62,6 +66,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/seller/list/counts',
     'promotions/seller/list/export',
     'promotions/seller/form-options',
+    // The shared campaigns a seller may join and what it receives from a sale in one (PR 0.7).
+    'promotions/seller/campaigns',
+    'promotions/seller/payout-preview',
     // The Offer list (list mode: tabs, search, filters, sort and page; the API validates every value).
     'catalog/seller/offers',
     // The Offers export (file): the list's selector, the format, the columns and the selected ids.
@@ -181,9 +188,16 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/store-settings/handled-allergens',
     // How the shop rings for a new order (panel sound, phase 1): key sellers.store-settings.edit.
     'sellers/store-settings/order-alerts',
+    // The opening hours and special days, whole (ADR-0064): key sellers.store-hours.manage.
+    'sellers/store-hours',
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([
+    // Close the store for days, after the open orders of those days; end a closing or a pause
+    // (ADR-0064): key sellers.store-status.manage.
+    'sellers/store-status/closing/preview',
+    'sellers/store-status/closing',
+    'sellers/store-status/end',
     // Read a food label photo into a draft of the Food facts card (DA3 part 5b; photo-sized body).
     'catalog/seller/food-facts/label-read',
     // Propose the seller's own brand (catalog brand package; brands v2 phase 4 shows it): name,
@@ -284,6 +298,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   PUT: [
+    // Join a shared campaign, or leave it before it starts (marketing plan PR 0.7).
+    'promotions/seller/campaigns/:id/opt-in',
     // A saved filter of a generic seller list: its name and who can use it (lists).
     'lists/seller/saved-filters/:id',
     // A saved view of the order list: its name (ordering).
@@ -561,6 +577,13 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     paging: /^(pages|prev-next)$/,
   },
   'promotions/seller/list/counts': OWN_DISCOUNT_FILTERS,
+  // One unit at a price in a shared campaign; `discountBps` of the API is not used by the panel.
+  'promotions/seller/payout-preview': {
+    priceMinor: /^[1-9][0-9]{0,12}$/,
+    promotionId: UUID,
+    offerId: UUID,
+    variantId: UUID,
+  },
   // The Discounts export: the ids of the ticked rows (at most 200) or the list's selector.
   'promotions/seller/list/export': {
     ...OWN_DISCOUNT_SELECTOR,

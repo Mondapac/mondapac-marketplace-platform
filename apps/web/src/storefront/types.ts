@@ -78,6 +78,11 @@ export interface ProductCard {
    * shows the "Special price" pill and the special colour. Never a saving amount on its own.
    */
   readonly onSpecial?: boolean;
+  /**
+   * The price the cart keeps for the unit, only when `price` is a sale price (the API's `sale`):
+   * the cart lists the unit at this price and takes the sale off as a discount.
+   */
+  readonly cartPrice?: Money;
   readonly certifications: readonly CertificationBadge[];
   /** Units left when stock is low; absent when stock is not low. */
   readonly lowStock?: number;
@@ -694,6 +699,8 @@ export interface ProductOffer {
    * through is the was-price rule's decision, never this flag's.
    */
   readonly onSpecial?: boolean;
+  /** The price the cart keeps for the unit, only when `price` is a sale price (see ProductCard). */
+  readonly cartPrice?: Money;
   /** Badges built by certification from evaluateClaim for this offer. */
   readonly certifications: readonly CertificationBadge[];
   readonly lowStock?: number;
@@ -1072,6 +1079,16 @@ export interface ServerIncludedTax {
   readonly cartKey: string;
 }
 
+/**
+ * What the API takes off the goods of one cart without a code and whoever buys (sales and offers of
+ * the sellers). It holds for that cart only, like {@link ServerIncludedTax}.
+ */
+export interface ServerCartDiscount {
+  readonly amount: Money;
+  /** The cart the figure is for (`cartKey`). */
+  readonly cartKey: string;
+}
+
 /** What became of a discount code the buyer typed, as the server says it. */
 export type DiscountCodeAnswer =
   | { readonly status: 'applied' }
@@ -1107,6 +1124,8 @@ export interface CartSource {
   readonly sellers: Readonly<Record<string, SellerTerms>>;
   /** Null when the server could not work the tax out: the cart then shows no tax line. */
   readonly tax: IncludedTaxPreview | ServerIncludedTax | null;
+  /** Absent when the API gives nothing off (or, for a sample cart, never). */
+  readonly automaticDiscount?: ServerCartDiscount;
   /**
    * SAMPLE ONLY: the codes the sample accepts, by code. The backend's validate endpoint replaces
    * this list; who funds a discount and its GST treatment are not settled.

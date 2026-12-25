@@ -626,6 +626,16 @@
     }
   },
   {
+    "type": "commission-payouts.seller-order-dispute-decided.v1",
+    "aggregateType": "dispute-decision",
+    "fields": {
+      "decisionId": "id",
+      "disputeId": "id",
+      "orderId": "id",
+      "sellerOrderId": "id"
+    }
+  },
+  {
     "type": "commission-payouts.seller-order-disputed.v1",
     "aggregateType": "seller-order",
     "fields": {
@@ -1100,6 +1110,14 @@
     }
   },
   {
+    "type": "marketing.campaign-budget-alert.v1",
+    "aggregateType": "campaign-budget-alert",
+    "fields": {
+      "alert": "enumOf(near-limit|used-up)",
+      "campaignId": "id"
+    }
+  },
+  {
     "type": "legal.marketing-consent-changed.v1",
     "aggregateType": "marketing-consent-change",
     "fields": {
@@ -1114,6 +1132,16 @@
       "orderId": "id",
       "sellerOrderIds": "listOf(id)",
       "sellerIds": "listOf(id)"
+    }
+  },
+  {
+    "type": "ordering.ledger-marked.v1",
+    "aggregateType": "ledger-mark",
+    "fields": {
+      "markId": "id",
+      "orderId": "id",
+      "sellerOrderId": "id",
+      "refundId": "optional(id)"
     }
   },
   {

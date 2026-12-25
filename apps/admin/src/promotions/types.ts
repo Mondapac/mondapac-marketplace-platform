@@ -84,6 +84,8 @@ export interface PromotionRow {
   readonly endsAt: string | null;
   readonly usesCount: number;
   readonly createdAt: string;
+  /** The entry of the review queue that waits for a decision; null for a viewer. */
+  readonly openReviewId: string | null;
   /** Null for a viewer. */
   readonly money: {
     readonly funding: Funding;
@@ -107,6 +109,20 @@ export interface Reward {
   readonly bps: number | null;
   readonly amountMinor: string | null;
 }
+
+/** The goods a promotion is for, by what names them, and the field that holds their ids. */
+export const GOODS_FIELDS = {
+  PRODUCT: 'productIds',
+  CATEGORY: 'categoryIds',
+  BRAND: 'brandIds',
+  COLLECTION: 'collectionIds',
+} as const;
+export type GoodsKind = keyof typeof GOODS_FIELDS;
+export const GOODS_KINDS = ['PRODUCT', 'CATEGORY', 'BRAND', 'COLLECTION'] as const;
+/** What names the goods of a promotion; null for one on any product. */
+export const goodsKindOf = (
+  promotion: Pick<PromotionDetail, (typeof GOODS_FIELDS)[GoodsKind]>,
+): GoodsKind | null => GOODS_KINDS.find((kind) => promotion[GOODS_FIELDS[kind]].length > 0) ?? null;
 
 export interface PromotionDetail {
   readonly id: string;
@@ -138,6 +154,10 @@ export interface PromotionDetail {
   readonly maxUsesPerCustomer: number | null;
   /** Empty is any product, any seller, any delivery zone. */
   readonly productIds: readonly string[];
+  /** Goods named by a group instead: one of the four lists is filled at most. */
+  readonly categoryIds: readonly string[];
+  readonly brandIds: readonly string[];
+  readonly collectionIds: readonly string[];
   readonly sellerIds: readonly string[];
   readonly zones: readonly string[];
   readonly tiers: readonly { readonly thresholdMinor: string; readonly reward: Reward }[];
@@ -159,7 +179,14 @@ export interface PromotionDetail {
     readonly sellerShareMinor: string;
     readonly platformShareMinor: string;
   };
+  /** The entry of the review queue that waits for a decision, if there is one. */
+  readonly openReviewId: string | null;
+  /** Why an admin rejected it; null when it was not, or before reasons were kept. */
+  readonly rejection: { readonly reason: string; readonly note: string | null } | null;
 }
+
+/** What the plain words of a rule read of a promotion. */
+export type PromotionTerms = Omit<PromotionDetail, 'displayStatus' | 'openReviewId' | 'rejection'>;
 
 /** What a command needs to know of a promotion, from a row or from its page. */
 export interface PromotionTarget {

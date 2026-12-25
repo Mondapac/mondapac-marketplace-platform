@@ -1186,8 +1186,12 @@ export class MemoryOrders implements OrderRepository {
     return Promise.resolve(attempts);
   }
   markLedgerRecorded(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    let marked = false;
     for (const [orderId, order] of this.rows) {
       if (!order.sellerOrders.some((seller) => seller.id === sellerOrderId)) continue;
+      marked = order.sellerOrders.some(
+        (seller) => seller.id === sellerOrderId && seller.ledgerState === 'pending',
+      );
       const sellerOrders = order.sellerOrders.map((seller) =>
         seller.id === sellerOrderId && seller.ledgerState === 'pending'
           ? { ...seller, ledgerState: 'recorded' as const }
@@ -1195,7 +1199,7 @@ export class MemoryOrders implements OrderRepository {
       );
       this.rows.set(orderId, { ...order, sellerOrders });
     }
-    return Promise.resolve();
+    return Promise.resolve(marked);
   }
   markCancelled(_m: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
     const order = this.rows.get(orderId);

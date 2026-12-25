@@ -1275,6 +1275,35 @@ describe('relay of the shop order alerts', () => {
   });
 });
 
+describe("relay of the store's opening hours", () => {
+  it.each([
+    ['GET', 'store-hours', 200],
+    ['PUT', 'store-hours', 200],
+    ['POST', 'store-hours', 404],
+    ['DELETE', 'store-hours', 404],
+    ['GET', 'store-status', 200],
+    ['POST', 'store-status/closing/preview', 200],
+    ['POST', 'store-status/closing', 200],
+    ['POST', 'store-status/end', 200],
+    ['POST', 'store-status', 404],
+    ['DELETE', 'store-status/closing', 404],
+  ])('%s %s answers %i', async (method, path, status) => {
+    const upstream = upstreamOk();
+    const answer = await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/sellers/${path}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      ['sellers', ...path.split('/')],
+      upstream,
+    );
+    expect(answer.status).toBe(status);
+    expect(upstream).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+  });
+});
+
 describe('relay of phone notifications', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const send = async (method: string, extra: readonly string[] = []) => {
@@ -1918,6 +1947,47 @@ describe('relay allowlist for the seller discounts', () => {
       ['GET', 'promotions/seller/preview'],
     ] as const) {
       expect((await relayed(method, path)).url, `${method} ${path}`).toBeUndefined();
+    }
+  });
+});
+
+describe('relay allowlist for the shared campaigns', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000a1';
+  const relayed = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return upstream.mock.calls[0]?.[0];
+  };
+
+  it('relays the list, the opt-in and the preview with its own query keys only', async () => {
+    expect(await relayed('GET', 'promotions/seller/campaigns?sellerId=x')).toBe(
+      'http://api.test/promotions/seller/campaigns',
+    );
+    const optIn = `promotions/seller/campaigns/${ID}/opt-in`;
+    expect(await relayed('PUT', optIn)).toBe(`http://api.test/${optIn}`);
+    const preview = 'promotions/seller/payout-preview';
+    const query = `priceMinor=2000&promotionId=${ID}&offerId=${ID}&variantId=${ID}`;
+    expect(await relayed('GET', `${preview}?${query}&taxRateBps=0`)).toBe(
+      `http://api.test/${preview}?${query}`,
+    );
+  });
+
+  it('relays no other method or campaign path', async () => {
+    for (const [method, path] of [
+      ['POST', 'promotions/seller/campaigns'],
+      ['DELETE', `promotions/seller/campaigns/${ID}/opt-in`],
+      ['GET', `promotions/admin/promotions/${ID}/sellers`],
+    ] as const) {
+      expect(await relayed(method, path), `${method} ${path}`).toBeUndefined();
     }
   });
 });

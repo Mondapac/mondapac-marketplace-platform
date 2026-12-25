@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-campaign-price-on-product-cards",
+  "area": "storefront",
+  "title": "Product cards: price of a campaign that depends on the commission",
+  "desc": "A campaign paid by Mondapac out of the commission can become smaller at checkout, so its price is not promised on a card or a product page; the cart shows it. Showing it needs the commission of the unit before checkout, read from commission-payouts inside promotions, never sent to the site.",
+  "src": "Marketing PR 2.5, 24 Dec 2026; docs/modules/promotions/notes.md (Sale prices on the site)",
+  "date": "2026-12-24",
+  "trig": "Before the first shared campaign runs (after the tax ruling, gstRulingConfirmed)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -15,6 +15,7 @@ import type {
   CustomerOrderHistory,
   StoreFollows,
 } from './ports/customer-facts';
+import type { GoodsGroups } from './ports/goods-groups';
 import type { DeliveredOrderFacts } from './ports/order-facts';
 import type { ReferralSignals } from './ports/referral-signals';
 import type { WalletCredit } from './ports/wallet-credit';
@@ -29,6 +30,7 @@ import type { PromotionsPolicy } from './ports/promotions-policy';
 import type { ReviewQueueRepository } from './ports/review-queue.repository';
 import type { SellerActivity } from './ports/seller-activity';
 import type { SellerCatalogue } from './ports/seller-catalogue';
+import type { ProductNames } from './ports/product-names';
 import type { SellerNames } from './ports/seller-names';
 import type { SheetWriter } from '../../../platform/list-export';
 import type { PermissionProbe } from '../../../platform/list-query';
@@ -61,6 +63,8 @@ export interface PromotionsDependencies {
   /** Seller campaigns (package PB2): the commission rate and the seller's catalogue. */
   readonly sellerCommission: SellerCommission;
   readonly sellerCatalogue: SellerCatalogue;
+  /** Which goods a category, a brand or a collection stands for (marketing plan PR 2.1). */
+  readonly goodsGroups: GoodsGroups;
   // Phase 3.
   /** When a customer last ordered (customer-group segment; "new customer" of a referral). */
   readonly orderHistory: CustomerOrderHistory;
@@ -95,6 +99,8 @@ export interface PromotionsDependencies {
 export interface PromotionListDependencies extends PromotionsDependencies {
   /** The store names of the sellers that own a promotion. */
   readonly sellerNames: SellerNames;
+  /** The names of the products a promotion under review covers. */
+  readonly productNames: ProductNames;
   /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
   readonly manageProbe: PermissionProbe;
   readonly sheetWriter: SheetWriter;

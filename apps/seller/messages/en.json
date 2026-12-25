@@ -72,6 +72,8 @@
       "store-name": "Store name",
       "store-logo": "Store logo",
       "store-banner": "Store banner",
+      "store-hours-own": "Your own opening hours",
+      "store-hours-own-words": "open, close, closed, holiday, special day, weekend, hours, Ramadan",
       "stock-locations": "Stock locations",
       "stock-locations-words": "warehouse, pickup address, where stock is kept",
       "order-alerts-repeat": "Keep ringing until answered",
@@ -123,6 +125,7 @@
       "requests": "Requests",
       "sales": "Sales",
       "catalogue": "Catalogue",
+      "marketing": "Marketing",
       "customers": "Customers",
       "accounting": "Accounting"
     },
@@ -134,7 +137,13 @@
     "payoutAccountWords": "bank, BSB, payments, get paid",
     "customers": "Customers",
     "discounts": "Discounts",
-    "discountsWords": "promotions, sale, coupon, code, bundle, offer"
+    "discountsWords": "promotions, sale, coupon, code, bundle, offer",
+    "campaigns": "Campaigns",
+    "campaignsWords": "join, shared, co-funded, promotion, event, season",
+    "inviteCustomers": "Invite customers",
+    "inviteCustomersWords": "invite link, QR code, share, sign-ups",
+    "exclusivePerks": "Exclusive perks",
+    "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward"
   },
   "home": {
     "title": "Dashboard",
@@ -148,11 +157,9 @@
       "card": "This could not be loaded. Reload the page to try again."
     },
     "none": {
-      "title": "Nothing to show here yet",
-      "body": "Your role has no dashboard widgets. Use the menu to open the sections you can use."
-    },
-    "scope": {
-      "latest": "Latest {count}"
+      "title": "Your role has no figures here",
+      "body": "You work in other parts of the store. Open the menu, or start with {section}.",
+      "action": "Go to {section}"
     },
     "notice": {
       "payout-unreadable": "We could not check your payout account just now.",
@@ -185,22 +192,17 @@
           "title": "A certificate's issuer is no longer recognised",
           "body": "Offers with its badge can't be bought. Submit a certificate from a recognised issuer."
         }
-      }
-    },
-    "orders": {
-      "title": "Recent orders",
-      "empty": "No paid orders yet.",
-      "col": {
-        "order": "Order",
-        "status": "Status",
-        "total": "Total",
-        "paid": "Paid"
       },
-      "status": {
-        "to-ship": "To ship",
-        "shipped": "Shipped",
-        "delivered": "Delivered",
-        "unknown": "Unknown"
+      "health": {
+        "action": "Open Performance",
+        "at-risk": {
+          "title": "Your store health is at risk",
+          "body": "See which measure pulls your score down and what to work on first."
+        },
+        "unhealthy": {
+          "title": "Your store health needs attention",
+          "body": "See which measure pulls your score down and what to work on first."
+        }
       }
     },
     "low-stock": {
@@ -213,14 +215,6 @@
       },
       "scope": "Out of stock first, then low stock",
       "left": "{count} left"
-    },
-    "actions": {
-      "title": "Quick actions",
-      "add-product": "Add a product",
-      "stock-locations": "Stock locations",
-      "payout-account": "Payout account",
-      "invite-team": "Invite a team member",
-      "offers": "Offers"
     },
     "kpi": {
       "title": "Sales and performance",
@@ -292,28 +286,6 @@
         "insufficient": "Not enough data yet",
         "insufficient-hint": "A ranking needs at least {count} paid orders in the period."
       },
-      "health": {
-        "title": "Store health",
-        "action": "View performance",
-        "none": "No health score yet.",
-        "new": "Your score appears after your first orders.",
-        "orders": "{count, plural, one {# order} other {# orders}} scored",
-        "band": {
-          "healthy": "Healthy",
-          "at-risk": "At risk",
-          "unhealthy": "Unhealthy"
-        },
-        "out-of": "/100",
-        "scope": "Updated daily · score out of 100",
-        "measures": "Scored measures",
-        "insufficient": "Not enough data yet",
-        "table": "Store health measures as a table",
-        "col": {
-          "measure": "Measure",
-          "score": "Score",
-          "status": "Status"
-        }
-      },
       "def": {
         "what": "What is {name}?",
         "sales": "Gross sales: goods of paid orders with GST, before refunds. Delivery fees are not included. Days are counted in your Market time.",
@@ -321,7 +293,6 @@
         "earnings": "What you keep from your sales after commission, refunds and cashback you fund, without GST. It comes from your earnings ledger and is shown once a week of ledger records is in.",
         "payout": "The estimated amount of your next payout and the day it is looked at. It can change before payout day if an order is refunded or disputed.",
         "categories": "Your categories ranked by net sales: goods of paid orders with GST after refunds, so the figures can be lower than Sales. Products are not ranked yet.",
-        "health": "Your store health is the lowest of six measures, each scored 0 to 100 (cancellations, late orders, late acceptance, rating, disputes, reports). 67 or more is healthy. It is updated daily and needs enough orders to be scored.",
         "goal": "Your sales with GST this calendar month (Market time) against your own goal. The month does not follow the period above. The forecast is an estimate: your sales so far divided by the time passed, times the length of the month. It shows from the 4th. Only you see your goal."
       },
       "earnings": {
@@ -480,7 +451,7 @@
       "oldest": "Oldest {age}"
     },
     "clear": "{count, plural, one {# task is} other {# tasks are}} all clear",
-    "all-clear": "All clear: nothing needs you right now.",
+    "all-clear": "Nothing to do right now",
     "queue": {
       "ordering": {
         "late-orders": "Orders past their delivery promise",
@@ -5732,6 +5703,201 @@
       "action": "Open counter screen"
     }
   },
+  "store-hours": {
+    "title": "Opening hours",
+    "on": "On",
+    "off": "Off",
+    "open": "Open",
+    "closed": "Closed",
+    "cancel": "Cancel",
+    "saved": "Opening hours saved.",
+    "view-only": "Your role can't change the opening hours.",
+    "no-access": {
+      "title": "You can't open opening hours",
+      "body": "This page isn't available for your store yet, or your role doesn't include it. Ask the account owner if you need it."
+    },
+    "own": {
+      "label": "Use your own opening hours",
+      "help-on": "Set the hours of each day below.",
+      "help-off": "Your store follows Mondapac's usual hours, shown below. Turn this on to set your own."
+    },
+    "week": {
+      "title": "Weekly hours",
+      "help": "Times are in your store's time zone ({zone})."
+    },
+    "period": {
+      "start": "{day}, opening time {number}",
+      "end": "{day}, closing time {number}",
+      "to": "to",
+      "add": "Add hours",
+      "add-name": "Add hours to {day}",
+      "remove": "Remove {name}",
+      "remove-name": "{day}, {hours}",
+      "unfinished": "unfinished hours",
+      "same-day": "{start} to {end}",
+      "next-day": "{start} to {end} (next day)",
+      "all-day": "Open 24 hours",
+      "day-long": "24 hours from {start}",
+      "span": {
+        "whole-day": "24 hours",
+        "midnight": "Midnight",
+        "next-day": "Next day"
+      }
+    },
+    "copy": {
+      "action": "Copy to other days",
+      "title": "Copy hours to other days",
+      "from": "Copy the hours of",
+      "to": "To these days",
+      "option": "{day}: {hours}",
+      "confirm": "{count, plural, =0 {Copy} one {Copy to # day} other {Copy to # days}}"
+    },
+    "special": {
+      "title": "Special days",
+      "help": "On these days, these hours replace your weekly hours.",
+      "add": "Add a day",
+      "calendar": "Add from calendar",
+      "empty": "No special days yet. Add the days when you close or keep different hours.",
+      "full": "You have reached the limit of {max} special days. Remove one to add another.",
+      "name": "{name}, {range}",
+      "edit": "Edit {name}",
+      "remove": "Remove {name}",
+      "none": "Not set",
+      "change": "Special day, {date}"
+    },
+    "dialog": {
+      "add-title": "Add a special day",
+      "edit-title": "Edit special day",
+      "add": "Add",
+      "apply": "Apply",
+      "first": "Date",
+      "last": "Last date",
+      "last-help": "Only for several days in a row.",
+      "optional": "optional",
+      "open": "Open on this day",
+      "open-help": "Leave it off to close for the whole day.",
+      "day": "Special day",
+      "name": "Name",
+      "name-help": "Buyers see this name next to the date.",
+      "error": {
+        "first": "Choose a date.",
+        "past": "Choose today or a later date.",
+        "too-far": "Choose a date up to {date}.",
+        "order": "The last date is before the first date.",
+        "taken": "{range} is already a special day. Edit that one instead.",
+        "too-many": "You can have up to {max} special days."
+      }
+    },
+    "calendar": {
+      "title": "Add from calendar",
+      "holidays": "Public holidays",
+      "holidays-help": "They are added as closed days. To open on one of them, edit it after you add it.",
+      "holiday": "{date} · {name}",
+      "added": "Already a special day",
+      "add": "{count, plural, =0 {Add days} one {Add # closed day} other {Add # closed days}}",
+      "too-many": "{count, plural, =0 {You have reached the limit of special days.} one {You can add only # more special day.} other {You can add only # more special days.}}",
+      "occasions": "Other occasions",
+      "occasions-help": "The dates of these change every year. Choose one, then enter its dates and hours.",
+      "occasion": "Add {name}"
+    },
+    "preview": {
+      "title": "Next 7 days",
+      "help": "With the changes on this page.",
+      "today": "Today"
+    },
+    "effects": {
+      "title": "What this changes",
+      "buyers": "Buyers see “Open now” or your next opening time.",
+      "instant": "Instant and Same day delivery are offered only while you are open.",
+      "windows": "Delivery windows are only within your opening hours. Buyers see when they can collect a pickup order.",
+      "accept": "Your time to accept an order counts only while you are open."
+    },
+    "error": {
+      "incomplete": "Enter an opening and a closing time.",
+      "overlap-same-day": "These hours overlap. Change one of the times.",
+      "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
+      "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
+      "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
+      "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
+      "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
+      "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
+      "claim-term": "This name can't mention a certification. Change the name.",
+      "check": "This can't be saved. Check the dates, times and name."
+    },
+    "failed": {
+      "denied": "You don't have permission to change the opening hours.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "invalid": "The hours were not saved. Fix what is marked below.",
+      "stale": "Someone changed the opening hours. Reload the page and try again.",
+      "unavailable": "The hours were not saved. Try again."
+    },
+    "closing": {
+      "title": "Closed for days",
+      "help": "Stop taking orders for a while. Your weekly hours stay as they are.",
+      "open": "Close for days",
+      "none": "Your store isn't closed for any days.",
+      "unreadable": "This couldn't be loaded. Reload the page.",
+      "now": "Closed now",
+      "planned": "Planned",
+      "message": "Message for buyers: {message}",
+      "change": "Change dates",
+      "end-now": "Open again",
+      "end-planned": "Cancel closing",
+      "end": {
+        "title-now": "Open the store again?",
+        "title-planned": "Cancel this closing?",
+        "body-now": "Buyers can order again in your opening hours.",
+        "body-planned": "Your store stays open on these days: {range}.",
+        "keep": "Go back"
+      },
+      "ended-now": "Your store is open again.",
+      "ended-planned": "Closing cancelled.",
+      "done": "Closing saved.",
+      "dialog": {
+        "title": "Close the store for some days",
+        "first": "First day",
+        "first-fixed": "Your store is already closed, so only the last day can change.",
+        "last": "Last day",
+        "last-help": "Up to {max} days.",
+        "message": "Message for buyers",
+        "optional": "optional",
+        "message-help": "One line, for example when you are back.",
+        "check": "Choose both dates to see the orders you still have.",
+        "checking": "Checking your orders…",
+        "unread": "Your orders couldn't be loaded.",
+        "retry": "Try again",
+        "no-orders": "You have no open orders on these days.",
+        "orders": "{count, plural, one {# order needs you before you close} other {# orders need you before you close}}",
+        "many": "You have many open orders. The first {count} are shown.",
+        "orders-list": "Open orders",
+        "orders-help": "Closing does not cancel them.",
+        "accept": "Waiting for your answer",
+        "prepare": "To prepare",
+        "ready": "Ready",
+        "rest": "and {count} more",
+        "agree": "I will finish or reject these orders",
+        "confirm": "{count, plural, =0 {Close the store} one {Close for # day} other {Close for # days}}"
+      },
+      "error": {
+        "before-first": "The last day is before the first day.",
+        "past": "Choose today or a later day.",
+        "too-far": "This is too far ahead. Choose an earlier day.",
+        "closed-now": "Your store is already closed. Only the last day can change.",
+        "closed-too-long": "You can close for up to {max} days in a row, including closed special days next to them.",
+        "too-little-open-time": "Too little open time is left around these days to accept orders in time. Choose fewer days.",
+        "claim-term": "The message can't mention a certification. Change the message.",
+        "message": "This message can't be used. Change the message.",
+        "check": "This can't be saved. Check the dates and the message.",
+        "orders-changed": "Your open orders have changed. Check the list again.",
+        "stale": "This closing has changed. Reload the page.",
+        "denied": "You don't have permission to close the store.",
+        "csrf": "Your session expired. Reload the page.",
+        "throttled": "Too many tries. Wait a moment and try again.",
+        "unavailable": "This didn't work. Try again."
+      }
+    }
+  },
   "disputes": {
     "badge": "Payment disputed",
     "held": "Held until the dispute is closed.",
@@ -6051,16 +6217,14 @@
       "no-access-body": "Your role doesn't include any settings page. Ask the account owner to add one.",
       "group": {
         "store": "Store",
-        "team": "Team",
-        "customers": "Customers"
+        "team": "Team"
       },
       "link": {
         "store-profile": "Store profile",
+        "store-hours": "Opening hours",
         "stock-locations": "Stock locations",
         "order-alerts": "Order alerts",
         "team": "Members",
-        "invite-customers": "Invite customers",
-        "exclusive-perks": "Exclusive perks",
         "certificates": "Certificates"
       }
     },
@@ -6594,6 +6758,7 @@
         "body": "Ask the account owner to give your role access to promotions."
       },
       "intro": "Perks for customers who joined through your invite link. You choose the discount and the cashback; the lower commission is applied automatically.",
+      "intro-commission": "Orders from customers who joined through your invite link have a lower commission. It is applied automatically.",
       "loading": "Loading perks…",
       "off": "Promotions are not available in your Market",
       "discount": {
@@ -6605,8 +6770,8 @@
         "who": "Who",
         "dates": "Dates",
         "no-end": "no end date",
-        "pending": "This discount is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this discount. Only MondaPac can resume it.",
+        "pending": "This discount is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this discount. Only Mondapac can resume it.",
         "edit": "Edit…",
         "pause": "Pause…",
         "resume": "Resume…"
@@ -6631,10 +6796,10 @@
         "percent": "Cashback",
         "cap": "Most per order",
         "since": "Since",
-        "terms": "Credit is added after delivery from that store's order amount and can be spent at any MondaPac store. It is paid from your payout.",
+        "terms": "Credit is added after delivery from that store's order amount and can be spent at any Mondapac store. It is paid from your payout.",
         "wallet-off": "Cashback needs the customer wallet, which is off in your Market.",
-        "pending": "This cashback is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this cashback. Only MondaPac can resume it.",
+        "pending": "This cashback is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this cashback. Only Mondapac can resume it.",
         "form": {
           "title-create": "Create exclusive cashback",
           "title-edit": "Edit exclusive cashback",
@@ -6860,7 +7025,7 @@
     "pages": {
       "home": {
         "title": "Dashboard",
-        "about": "What needs attention in your shop today, and your latest activity.",
+        "about": "What needs you in your shop today, and how your sales are going.",
         "good": [],
         "related": [
           {
@@ -6870,6 +7035,10 @@
           {
             "label": "Offers",
             "href": "/offers"
+          },
+          {
+            "label": "Performance",
+            "href": "/performance"
           }
         ]
       },
@@ -7137,11 +7306,11 @@
         "related": [
           {
             "label": "Invite customers",
-            "href": "/settings/invite-customers"
+            "href": "/invite-customers"
           },
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
@@ -7152,11 +7321,11 @@
         "related": [
           {
             "label": "Invite customers",
-            "href": "/settings/invite-customers"
+            "href": "/invite-customers"
           },
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
@@ -7257,6 +7426,19 @@
         "good": ["Changes are public as soon as you save them."],
         "related": []
       },
+      "settings-store-hours": {
+        "title": "Opening hours",
+        "about": "When your store is open, in your store's own time zone.",
+        "good": [
+          "While your own hours are off, your store follows Mondapac's usual hours.",
+          "A closing time before the opening time is on the next day. For example, 4:00 pm to 1:00 am.",
+          "A special day replaces the weekly hours of that date. Use it for holidays, and for longer or shorter days.",
+          "Use Close for days when you are away. Orders you already have are not cancelled.",
+          "Buyers see the name of a special day, so keep it short and clear.",
+          "Next 7 days shows how your store opens with the changes you have not saved yet."
+        ],
+        "related": []
+      },
       "settings-stock-locations": {
         "title": "Stock locations",
         "about": "Where you keep stock, in the order we use it to fill orders.",
@@ -7283,22 +7465,23 @@
         ],
         "related": []
       },
-      "settings-invite-customers": {
+      "invite-customers": {
         "title": "Invite customers",
         "about": "Share your link or QR code. People who sign up through it become your exclusive customers.",
         "good": [],
         "related": [
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
-      "settings-exclusive-perks": {
+      "exclusive-perks": {
         "title": "Exclusive perks",
         "about": "Perks for customers who joined through your invite link.",
         "good": [
-          "You choose the discount and the cashback; the lower commission is applied automatically."
+          "You choose the discount and the cashback; the lower commission is applied automatically.",
+          "A team member sees the discount and the cashback with access to promotions, and the commission with access to earnings."
         ],
         "related": []
       },
@@ -7414,7 +7597,7 @@
         "about": "Your discounts: which run now, which wait for approval, how often they were used and what is left of their budget.",
         "good": [
           "You pay for these discounts: they come out of what you receive.",
-          "Buyers see a discount in the cart only.",
+          "A sale on your products shows on product cards and product pages. A code, an offer for several items, a discount on the cart and a sale with a limit per customer or a maximum discount show in the cart.",
           "Mondapac paused a discount? Only Mondapac can resume it."
         ],
         "related": [
@@ -7451,6 +7634,41 @@
           {
             "label": "Discounts",
             "href": "/discounts"
+          }
+        ]
+      },
+      "campaigns": {
+        "title": "Campaigns",
+        "about": "Discounts that Mondapac shares with stores. You choose which ones your products take part in.",
+        "good": [
+          "Mondapac pays part of the discount and you pay the rest.",
+          "Look at what you receive before you join.",
+          "You can leave a campaign only before it starts.",
+          "Your own discounts are on the Discounts page."
+        ],
+        "related": [
+          {
+            "label": "Discounts",
+            "href": "/discounts"
+          },
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
+      },
+      "campaigns-campaignId": {
+        "title": "A campaign",
+        "about": "What the campaign takes off, who pays for it, and what you receive from a sale.",
+        "good": [
+          "Choose one of your products under You receive to use its own price and tax rate.",
+          "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again.",
+          "In most campaigns buyers see the discount in the cart. Product pages show it only when every buyer gets the same price."
+        ],
+        "related": [
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
           }
         ]
       }
@@ -8478,6 +8696,8 @@
       "code": "{discount} the products from your store with the code {code}.",
       "exclusive": "{discount} for customers who joined through your invite link.",
       "products": "{count, plural, =0 {All your products} one {# chosen product} other {# chosen products}}",
+      "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
         "products": "Products",
         "min-spend": "Minimum spend",
@@ -8513,8 +8733,18 @@
       "budget-none": "No budget is set, so the discount runs until it ends or you pause it.",
       "waiting": "Mondapac checks this discount first. Buyers do not get it until it is approved.",
       "rejected": "Mondapac did not approve this discount, so buyers do not get it. Duplicate it, change it and send it again.",
+      "rejection": {
+        "reason": "Reason: {reason}",
+        "note": "Note from Mondapac: {note}",
+        "MISLEADING": "Misleading discount or price",
+        "DISCOUNT_TOO_HIGH": "Discount too high",
+        "WRONG_PRODUCTS": "Wrong products",
+        "NAME_OR_TEXT": "Name or text not allowed",
+        "OTHER": "Other"
+      },
       "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
-      "exclusive": "You change this discount in Settings, under Exclusive perks.",
+      "exclusive": "You change this discount on the Exclusive perks page.",
+      "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
       "more-products": "{count, plural, one {and # more product} other {and # more products}}"
@@ -8620,8 +8850,7 @@
       "summary": {
         "title": "Summary",
         "empty": "Fill in the discount to see it in plain words.",
-        "pays": "You pay for this discount: it comes out of what you receive.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "pays": "You pay for this discount: it comes out of what you receive."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create discount",
@@ -8714,6 +8943,144 @@
         "network": "The connection failed. Try again.",
         "denied": "You do not have permission to do this.",
         "disabled": "Discounts were switched off in your market.",
+        "generic": "Something went wrong. Try again."
+      }
+    }
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "off": {
+      "title": "Campaigns are not available yet",
+      "body": "Discounts are switched off in your market. You will find this page here once they are on."
+    },
+    "badge": {
+      "joined": "Joined",
+      "running": "Running",
+      "upcoming": "Not started",
+      "test": "Test"
+    },
+    "list": {
+      "joined": "Joined",
+      "available": "Open to join",
+      "joined-none": "You are not in a campaign.",
+      "available-none": "There is no other campaign to join right now.",
+      "empty": "No campaigns right now",
+      "empty-body": "When Mondapac opens a campaign that your store can join, it shows here.",
+      "open": "View campaign",
+      "open-name": "View {name}",
+      "look": "See terms and join",
+      "look-name": "See terms and join {name}"
+    },
+    "terms": {
+      "off": "{amount} off your products",
+      "off-each": "{amount} off each unit",
+      "you-pay": "You pay",
+      "mondapac-pays": "Mondapac pays",
+      "of-price": "{amount} of the price",
+      "of-each": "{amount} on each unit",
+      "label-products": "Your products",
+      "products-all": "All your products",
+      "products-categories": "Your products in {count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "products-brands": "Your products of {count, plural, one {# chosen brand} other {# chosen brands}}",
+      "products": "{count, plural, =0 {None of your products} one {# of your products} other {# of your products}}",
+      "products-unknown": "Chosen products. The number could not be loaded.",
+      "order-limit": "Most off one order",
+      "combines": "Cart discounts and codes",
+      "combines-yes": "Can be added on top",
+      "combines-no": "Not added on top; the buyer gets the better one",
+      "starts": "Starts",
+      "ends": "Ends",
+      "no-end": "No end date",
+      "joined": "You joined"
+    },
+    "detail": {
+      "title": "Campaign",
+      "join": "Join campaign…",
+      "leave": "Leave campaign…",
+      "terms": "Terms",
+      "products": "Your products in this campaign",
+      "closed": "This campaign is no longer open. It ended or Mondapac paused it.",
+      "stale": "This campaign could not be loaded again, so what you see may be out of date. Reload the page.",
+      "test": "This campaign is a test. You can join it, but buyers do not get the discount. If it becomes real, you will be asked to join again.",
+      "joined-running": "Your store is in this campaign. It has started, so you cannot leave it yourself. Contact Mondapac support if you need to.",
+      "joined-upcoming": "Your store is in this campaign. You can leave it until it starts on {start}.",
+      "left": "Your store has been out of this campaign since {date}. If you did not leave it yourself, Mondapac changed the terms. Check them and join again if you agree.",
+      "no-products": "You do not sell any of the products in this campaign now. If you join, they are included once you sell them.",
+      "note-limit": "These are the most each side pays. In most campaigns Mondapac pays no more than its commission on the order. The discount can then be smaller, and your part gets smaller with it.",
+      "note-own-sale": "If a product also has your own sale, the buyer gets the bigger of the two, not both.",
+      "note-budget": "The campaign can stop early when its total budget is used up.",
+      "note-where": "In most campaigns buyers see the discount in the cart, because its size depends on the whole order. Product pages show it only when every buyer gets the same price.",
+      "product-gone": "Product no longer in your store",
+      "product-unknown": "Product name not loaded",
+      "product-loading": "Loading…",
+      "more-products": "{count, plural, one {and # more product} other {and # more products}}",
+      "done-joined": "Your store joined “{name}”.",
+      "done-left": "Your store left “{name}”."
+    },
+    "dialog": {
+      "cancel": "Cancel",
+      "reload": "Reload",
+      "join": {
+        "title": "Join “{name}”?",
+        "action": "Join campaign",
+        "pays": "You pay up to {amount}. It comes out of what you receive.",
+        "started": "The campaign has already started, so you cannot leave it yourself after you join.",
+        "not-started": "You can leave until it starts on {start}. After that you cannot leave it yourself.",
+        "ends": "It ends on {end}.",
+        "no-end": "It has no end date.",
+        "terms-change": "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again."
+      },
+      "leave": {
+        "title": "Leave “{name}”?",
+        "action": "Leave campaign",
+        "body": "Your products will not get the campaign discount. You can join again while the campaign is open."
+      },
+      "problem": {
+        "network": "The connection failed. Reload the page to see whether your store is in the campaign.",
+        "denied": "You do not have permission to do this. Ask the account owner.",
+        "disabled": "Discounts were switched off in your market. Nothing was changed.",
+        "changed": "This campaign changed while you were looking. Nothing was changed for your store. Reload to see the latest.",
+        "generic": "Something went wrong. Reload the page to see whether your store is in the campaign."
+      }
+    },
+    "sample": {
+      "title": "You receive",
+      "body": "See what you get from one sale in this campaign. Choose a product, or only type a price. Nothing is saved.",
+      "body-typed": "See what you get from one sale in this campaign. Nothing is saved.",
+      "product": "Product",
+      "choose": "Choose a product",
+      "no-product": "No product, only a price",
+      "products-failed": "Your products could not be loaded.",
+      "search": "Search your products",
+      "no-results": "No products on sale match",
+      "loading": "Loading your products",
+      "retry": "Try again",
+      "size": "Size",
+      "units-failed": "The price of this product could not be loaded. Type a price; the result is then an estimate.",
+      "units-none": "This product has no price yet. Type one; the result is then an estimate.",
+      "price": "Price of one unit ({currency})",
+      "price-error": "Enter a price.",
+      "action": "Show what I receive",
+      "old": "You changed something. Work it out again to see the new amounts.",
+      "none": "This sale does not get the discount.",
+      "smaller": "The discount is smaller here than the campaign says, because of the limits in the terms.",
+      "note": "For one unit with your commission rate. Delivery and refunds are not included.",
+      "note-estimated": "An estimate for one unit, with your commission rate and the usual tax rate. Choose a product for its own tax rate. Delivery and refunds are not included.",
+      "row": {
+        "price": "Price",
+        "you-pay": "You pay of the discount",
+        "commission": "Commission ({rate})",
+        "receive": "You receive",
+        "without": "You receive without the campaign",
+        "buyer": "Buyer pays",
+        "mondapac-pays": "Mondapac pays of the discount"
+      },
+      "problem": {
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "disabled": "Discounts were switched off in your market.",
+        "closed": "This campaign or this product is no longer available. Reload the page.",
+        "unavailable": "This cannot be worked out right now. If you chose a product, check that it is published, or type only a price.",
         "generic": "Something went wrong. Try again."
       }
     }

@@ -1307,6 +1307,8 @@ export class PrismaOrderRepository implements OrderRepository {
         acceptedAt: true,
         readyAt: true,
         readyPrepMinutes: true,
+        readyDeadlineAt: true,
+        collectDeadlineAt: true,
         order: { select: { reference: true } },
       },
       orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
@@ -1328,6 +1330,8 @@ export class PrismaOrderRepository implements OrderRepository {
       acceptedAt: at(row.acceptedAt),
       readyAt: at(row.readyAt),
       readyPrepMinutes: row.readyPrepMinutes,
+      readyDeadlineAt: at(row.readyDeadlineAt),
+      collectDeadlineAt: at(row.collectDeadlineAt),
     }));
   }
 
@@ -1594,10 +1598,11 @@ export class PrismaOrderRepository implements OrderRepository {
   }
 
   async markLedgerRecorded(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
-    await this.prisma.tx(market).orderingSellerOrder.updateMany({
+    const marked = await this.prisma.tx(market).orderingSellerOrder.updateMany({
       where: { marketId: market.marketId, id: sellerOrderId, ledgerState: 'pending' },
       data: { ledgerState: 'recorded' },
     });
+    return marked.count === 1;
   }
 
   async markCancelled(

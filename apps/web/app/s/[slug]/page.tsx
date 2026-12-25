@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
 import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
 import { throughOf } from '../../../src/catalog/listing-state.ts';
@@ -16,6 +17,14 @@ interface Props {
   /** `page` pages the Products tab of a real store. */
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
+
+/**
+ * One read of the store per request: the head and the page both need it, and its products list is
+ * the heaviest read of the page. Plain values as arguments, so both calls share the one answer.
+ */
+const readShop = cache((slug: string, page: number, pageSize: number, span: number) =>
+  loadSeller(slug, page, { pageSize, span }),
+);
 
 /** Whether the shop shows at least one product: the sample's list or a real store's page. */
 function hasListedProducts(shop: SellerShop): boolean {
@@ -36,10 +45,7 @@ async function resolve(params: Props['params'], searchParams: Props['searchParam
   const settings = await loadListingSettings();
   const through =
     settings.style === 'numbered' ? page : throughOf(query, page, maxThroughOf(settings));
-  const shop = await loadSeller(slug, page, {
-    pageSize: settings.pageSize,
-    span: through - page + 1,
-  });
+  const shop = await readShop(slug, page, settings.pageSize, through - page + 1);
   if (shop) return { shop, listing: { settings, through } } as const;
   const closed = await loadClosedStore(slug);
   return closed ? ({ closed } as const) : undefined;

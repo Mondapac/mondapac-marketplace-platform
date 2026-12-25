@@ -2,8 +2,15 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_STORE_STATUS_MANAGE } from '../../contracts/permissions';
+import { SAVE_LIMITS } from '../../domain/rate-limits';
 import { parseClosingDates } from '../../domain/store-status';
-import { sellerActorOf } from '../draft/draft-support';
+import {
+  reserveRateLimits,
+  sellerActorOf,
+  type AccessUnavailable,
+  type RateLimitDependencies,
+  type RequestThrottled,
+} from '../draft/draft-support';
 import type { DraftValidationFailed } from '../draft/draft-view';
 import type { StoreOpenOrders } from '../ports/store-open-orders';
 import { guarded } from '../store-settings/order-alerts';
@@ -22,9 +29,11 @@ export interface StoreClosingDates {
   readonly lastDate?: unknown;
 }
 
-export type StoreClosingPreviewFailure = StoreHoursFailure | DraftValidationFailed;
+export type StoreClosingPreviewFailure =
+  StoreHoursFailure | DraftValidationFailed | RequestThrottled | AccessUnavailable;
 
-export interface StoreClosingPreviewDependencies extends StoreHoursReadDependencies {
+export interface StoreClosingPreviewDependencies
+  extends StoreHoursReadDependencies, RateLimitDependencies {
   readonly openOrders: StoreOpenOrders;
 }
 
@@ -33,7 +42,7 @@ export type { ClosingPlan };
 /**
  * `store-closing.preview` (ADR-0064 decision 9): whether the store may close on these dates, the
  * open orders it still has in them, and the confirmation a save of the closing must name. Writes
- * nothing. Rule `permissions [sellers.store-status.manage]`, approved sellers only; the list holds
+ * nothing; counted with the saves, because it reads orders. Rule `permissions [sellers.store-status.manage]`, approved sellers only; the list holds
  * references and times, no customer, goods or money.
  */
 export class StoreClosingPreview extends UseCase<
@@ -64,6 +73,9 @@ export class StoreClosingPreview extends UseCase<
       context,
       'sellers.store-closing-preview.failed',
       async () => {
+        const { accountId } = owner;
+        const reserved = await reserveRateLimits(this.deps, context, SAVE_LIMITS, accountId);
+        if (!reserved.ok) return reserved;
         const dates = parseClosingDates(input ?? {});
         if (!dates.ok) return err({ code: 'validation.failed', fields: dates.error });
         const rules = await storeMarketRules(this.deps, context);

@@ -74,6 +74,30 @@ export class StoreHoursLimitsBody {
   closedDaysMax!: number;
 }
 
+export class CalendarHolidayBody {
+  @ApiProperty({ example: '2027-03-26' }) date!: string;
+  @ApiProperty({ description: 'May be sent as the label of a special day.' }) name!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'For the store only, for example where the holiday applies.',
+  })
+  note!: string | null;
+}
+
+export class SpecialDayCalendarBody {
+  @ApiProperty({
+    type: [CalendarHolidayBody],
+    description: "Published public holidays in the store's zone, by date. None is set by itself.",
+  })
+  holidays!: CalendarHolidayBody[];
+  @ApiProperty({
+    type: [String],
+    description: 'Occasions whose date moves: names only, the store gives the dates.',
+  })
+  occasions!: string[];
+}
+
 export class SaveStoreHoursRequest {
   @ApiProperty({ description: 'The version they were read at (stale: conflict.stale).' })
   expectedVersion!: number;
@@ -88,6 +112,10 @@ export class SaveStoreHoursRequest {
 }
 
 export class StoreHoursBody {
+  @ApiProperty({
+    description: "The Market's switch: false, the hours have no effect and no page shows them.",
+  })
+  enabled!: boolean;
   @ApiProperty({ description: 'Name this as expectedVersion in the next save (0: never saved).' })
   version!: number;
   @ApiProperty({ description: "The store's own IANA time zone." }) zone!: string;
@@ -102,6 +130,7 @@ export class StoreHoursBody {
   @ApiProperty({ type: [SpecialDayBody], description: 'From today on, by date.' })
   specialDays!: SpecialDayBody[];
   @ApiProperty({ type: StoreHoursLimitsBody }) limits!: StoreHoursLimitsBody;
+  @ApiProperty({ type: SpecialDayCalendarBody }) calendar!: SpecialDayCalendarBody;
 }
 
 const FIELDS = ['expectedVersion', 'week', 'specialDays'] as const;
@@ -115,6 +144,7 @@ const weekBody = (week: StoreHoursView['marketWeek']): WeeklyPeriodBody[] =>
   week.map((period) => ({ startDay: period.startDay, ...periodBody(period) }));
 
 const bodyOf = (view: StoreHoursView): StoreHoursBody => ({
+  enabled: view.enabled,
   version: view.version,
   zone: view.zone,
   week: view.week === null ? null : weekBody(view.week),
@@ -125,6 +155,14 @@ const bodyOf = (view: StoreHoursView): StoreHoursBody => ({
     label,
   })),
   limits: { ...view.limits, busyStepsMinutes: [...view.limits.busyStepsMinutes] },
+  calendar: {
+    holidays: view.calendar.holidays.map(({ date, name, note }) => ({
+      date: date.toString(),
+      name,
+      note,
+    })),
+    occasions: [...view.calendar.occasions],
+  },
 });
 
 /**

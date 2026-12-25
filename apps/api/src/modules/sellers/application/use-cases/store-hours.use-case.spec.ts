@@ -183,6 +183,26 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     });
   });
 
+  it("carries the Market's switch, and the holidays of the store's zone from today on", async () => {
+    marketHours = { ...MARKET_HOURS, enabled: true };
+    const answer = await read.execute(mine, {});
+    if (!answer.ok) throw new Error(answer.error.code);
+    const all = markets.get(market.marketId).sellers!.specialDayCalendar;
+    const last = day(markets.get(market.marketId).sellers!.storeHours.daysAheadMax);
+    const expected = all.holidays.filter(
+      ({ date, zones: of }) => of.includes(zone) && date >= day(0) && date <= last,
+    );
+    expect(answer.value.enabled).toBe(true);
+    expect(answer.value.calendar.occasions).toEqual(all.occasions);
+    expect(answer.value.calendar.holidays.map(({ date }) => date.toString())).toEqual(
+      expected.map(({ date }) => date),
+    );
+    expect(expected.length).toBeGreaterThan(0);
+
+    zones.set(me, 'Pacific/Chatham');
+    expect(await read.execute(mine, {})).toMatchObject({ value: { calendar: { holidays: [] } } });
+  });
+
   it('saves the hours whole and audits them as numbers, the label only as changed', async () => {
     const specialDays = [
       { date: day(3), periods: [], label: 'Family day' },

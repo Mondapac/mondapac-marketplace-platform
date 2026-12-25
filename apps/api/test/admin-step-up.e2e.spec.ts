@@ -239,6 +239,39 @@ describe.each(TEST_MARKETS)('the admin step-up over HTTP in market %s', (code) =
     expect(fakes.audits.filter((a) => a.action === 'identity.admin-step-up.verified')).toEqual([]);
   });
 
+  it('takes a subject for an action that binds one, and spends no code on a bad request', async () => {
+    const secret = await acceptedAdmin();
+    const session = await signedIn(secret);
+    clock.advance(STEP);
+    const code = codeFor(secret);
+    const problem = (problemCode: string) => ({
+      code: 'validation.failed',
+      details: { fields: [{ path: 'subject', code: problemCode }] },
+    });
+
+    const uncalledFor = await verify(session, { actionKey: ACTION, code, subject: 'type-1:2' });
+    expect(uncalledFor.status).toBe(400);
+    expect(uncalledFor.body).toMatchObject(problem('unknown-field'));
+
+    // The same action, declared as one that binds a subject.
+    const registry = app.get(StepUpActionRegistry);
+    const declared = registry.get(ACTION)!;
+    jest.spyOn(registry, 'get').mockReturnValue({ ...declared, subjectBound: true });
+    expect((await verify(session, { actionKey: ACTION, code })).body).toMatchObject(
+      problem('required'),
+    );
+    expect(
+      (await verify(session, { actionKey: ACTION, code, subject: 'Free text' })).body,
+    ).toMatchObject(problem('format'));
+    expect(fakes.stepUpProofs.size).toBe(0);
+
+    expect((await verify(session, { actionKey: ACTION, code, subject: 'type-1:2' })).body).toEqual({
+      code: 'step-up-verified',
+      actionKey: ACTION,
+    });
+    expect([...fakes.stepUpSubjects.values()]).toEqual(['type-1:2']);
+  });
+
   it('refuses the code the admin just signed in with, within the same time step', async () => {
     const secret = await acceptedAdmin();
     const session = await signedIn(secret);
@@ -340,17 +373,18 @@ describe.each(TEST_MARKETS)('the admin step-up over HTTP in market %s', (code) =
     const adminKeys = app
       .get(StepUpActionRegistry)
       .list()
-      .filter((action) => action.audience === 'admin')
-      .map((action) => action.key);
+      .filter((action) => action.audience === 'admin');
     expect(adminKeys.length).toBeGreaterThan(0);
 
     const refused: Array<{ actionKey: string; result: unknown }> = [];
-    for (const actionKey of adminKeys) {
+    for (const { key: actionKey, subjectBound } of adminKeys) {
       // One code per time step: a code already spent in this step is refused as a replay.
       clock.advance(STEP);
-      const result = await app
-        .get(VerifyAdminStepUp)
-        .execute(context, { actionKey, code: codeFor(secret) });
+      const result = await app.get(VerifyAdminStepUp).execute(context, {
+        actionKey,
+        code: codeFor(secret),
+        ...(subjectBound ? { subject: 'record-1:1' } : {}),
+      });
       if (!result.ok) refused.push({ actionKey, result });
     }
     expect(refused).toEqual([]);

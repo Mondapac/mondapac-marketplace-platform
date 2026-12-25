@@ -35,7 +35,7 @@ export interface RedemptionRecord {
   readonly kind: RedemptionKind;
   /** Null only on the head row of an order cancelled before it was redeemed. */
   readonly customerAccountId: string | null;
-  /** The hash of the single-use code the order redeemed (never the code). */
+  /** The hash of the generated code the order redeemed (never the code). */
   readonly codeHash: string | null;
   readonly currency: string | null;
   readonly amount: bigint;

@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import messages from '../../messages/en.json';
 import { adminNav } from '../nav.ts';
 import { adminPaletteEntries } from '../palette.ts';
-import { ANALYTICS_PAGES, analyticsNavItems, maySeeAnalyticsPage } from './pages.ts';
+import {
+  ANALYTICS_PAGES,
+  analyticsNavItems,
+  highlightPages,
+  maySeeAnalyticsPage,
+} from './pages.ts';
 
 const MONEY = 'commission-payouts.settlement.view';
 const ORDERS = 'ordering.order.view';
@@ -96,6 +101,42 @@ describe('the Analytics pages', () => {
         );
       }
     }
+  });
+});
+
+describe('the pages of the dashboard highlights', () => {
+  const PROMOTIONS = 'promotions.promotion.manage';
+  const DISPUTES = 'commission-payouts.dispute.view';
+  const ids = (...keys: string[]) => highlightPages(keys).map((page) => page.id);
+
+  // The rules of the API's `highlight-*` sections (dashboard/application/admin-kpi-sections.ts).
+  it.each([
+    ['sales', [MONEY]],
+    ['orders', [ORDERS]],
+    ['delivery-costs', ['reporting.delivery-report.view']],
+    ['sellers', [ORDERS]],
+    ['catalogue', ['catalog.product.view']],
+    ['customers', [ORDERS]],
+    ['marketing', [MONEY, PROMOTIONS]],
+    ['finance', [DISPUTES, ORDERS]],
+  ])('shows %s with the keys of its figure and with none of them missing', (id, keys) => {
+    expect(ids(...keys)).toContain(id);
+    for (const missing of keys) {
+      expect(ids(...keys.filter((key) => key !== missing))).not.toContain(id);
+    }
+  });
+
+  it('leaves out a page that opens for another card than the one of its figure', () => {
+    // These keys open Catalogue, Customers, Sellers and Finance, but not the highlighted figure.
+    expect(ids('certification.seller-certificate.view')).toEqual([]);
+    expect(ids('reviews.settings.view')).toEqual([]);
+    expect(ids('sellers.seller.view')).toEqual([]);
+    expect(ids(MONEY)).toEqual(['sales']);
+    expect(ids(ORDERS)).toEqual(['orders', 'sellers', 'customers']);
+  });
+
+  it('names a card the page has', () => {
+    for (const page of ANALYTICS_PAGES) expect(page.cards).toHaveProperty(page.highlight);
   });
 });
 

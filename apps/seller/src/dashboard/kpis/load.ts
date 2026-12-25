@@ -5,7 +5,6 @@ import type { CategoryTree } from '../../catalog/products-list-types.ts';
 import { EARNINGS_VIEW_PERMISSION } from '../../earnings/types.ts';
 import type { NextPayout } from '../../earnings/payout-types.ts';
 import { ORDER_VIEW_PERMISSION } from '../../orders/types.ts';
-import { HEALTH_PATH, type OwnHealth } from '../../performance/types.ts';
 import { serverGet, type ServerGet } from '../../server/server-fetch.ts';
 import type { SellerSession } from '../../server/session.ts';
 import type { Widget } from '../types.ts';
@@ -28,8 +27,6 @@ export interface SellerKpiSources {
   readonly kpis: DashboardSource<Widget<SellerKpis>> | null;
   /** The public category tree, to name the top categories; a failure leaves the ids unnamed. */
   readonly categories: DashboardSource<CategoryTree | null> | null;
-  /** The seller's own health (no key: every approved seller sees it). */
-  readonly health: DashboardSource<Widget<OwnHealth>>;
   /**
    * The seller's net earnings of the period (key `commission-payouts.earnings.view`); null without
    * the key, or once the API refuses (the card is then left out).
@@ -77,7 +74,6 @@ export function startSellerKpis(
   const query = periodQuery(selection).toString();
   const kpis =
     orders && !refused ? serverGet<SellerKpis>(`${KPIS_PATH}?${query}`).then(widgetOf) : null;
-  const health = serverGet<OwnHealth>(HEALTH_PATH).then(widgetOf);
   const categories =
     orders && !refused
       ? serverGet<CategoryTree>('catalog/categories', { anonymous: true }).then((answer) =>
@@ -92,12 +88,12 @@ export function startSellerKpis(
     ? serverGet<NextPayout>('commission-payouts/seller/payouts/next').then(optionalWidgetOf)
     : null;
   // The page reads them while it streams; a rejection (the redirect) is not unhandled until then.
-  for (const read of [kpis, health, categories, netEarnings, nextPayout]) {
+  for (const read of [kpis, categories, netEarnings, nextPayout]) {
     read?.catch(() => undefined);
   }
   const goal = {
     canManage: session.permissionKeys.includes(SELLER_GOAL_MANAGE_PERMISSION),
     csrfToken: session.csrfToken,
   };
-  return { refused, kpis, categories, health, netEarnings, nextPayout, goal };
+  return { refused, kpis, categories, netEarnings, nextPayout, goal };
 }

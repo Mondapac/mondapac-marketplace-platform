@@ -172,11 +172,46 @@ describe('seeded vocabulary', () => {
     expect(hits('AU', 'vegan')).toContain('vegan');
   });
 
-  it('AU: marks halal active and kosher and vegan inactive', () => {
+  it('AU: finds organic alone, in a phrase, split or inside a longer word, and nothing near it', () => {
+    for (const text of [
+      'Organic honey',
+      'certified organic',
+      'o-r-g-a-n-i-c',
+      'organically',
+      'Morgan ice',
+    ]) {
+      expect(hits('AU', text)).toEqual(['organic']);
+    }
+    for (const text of ['organ meat', 'Morgan apples', 'natural honey', 'oregano']) {
+      expect(hits('AU', text)).toEqual([]);
+    }
+  });
+
+  it('AU: organic needs an issuer, a document and an expiry date, on its own artwork', () => {
+    const organic = seed
+      .types(testMarketContext('AU', 'default'))
+      .find((t) => t.code === 'organic');
+    expect(organic?.content).toMatchObject({
+      verificationMode: 'THIRD_PARTY_DOCUMENT',
+      requiresIssuerRegistry: true,
+      requiresDocument: true,
+      requiresExpiry: true,
+      defaultBasis: 'SELLER_REQUIRED',
+      autoApproveSelfDeclaration: false,
+      badgeIconKey: 'organic',
+    });
+  });
+
+  it('AU: marks halal and organic active and kosher and vegan inactive', () => {
     const byCode = Object.fromEntries(
       seed.types(testMarketContext('AU', 'default')).map((t) => [t.code, t.status]),
     );
-    expect(byCode).toEqual({ halal: 'active', kosher: 'inactive', vegan: 'inactive' });
+    expect(byCode).toEqual({
+      halal: 'active',
+      kosher: 'inactive',
+      vegan: 'inactive',
+      organic: 'active',
+    });
   });
 
   it('ZZ: finds its own types and none of the AU words', () => {

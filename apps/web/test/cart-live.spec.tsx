@@ -216,6 +216,23 @@ describe('the real cart', () => {
       expect(called('POST', 'orders/summary')).toHaveLength(0);
     });
 
+    it('gives a guest what the API takes off, in the cart and on the header button', async () => {
+      const body = { ...cartBody(line(2)), discount: aud('500') };
+      renderLive(
+        liveCartOf(body, null),
+        <>
+          <Header delivery={{ label: 'Brisbane', postcode: '4000' } as never} />
+          <CartPage />
+        </>,
+      );
+
+      expect(await within(main()).findByText('Special offer')).toBeTruthy();
+      expect(within(main()).getAllByText('−A$5.00').length).toBeGreaterThan(0);
+      expect(within(main()).getAllByText('A$20.00').length).toBeGreaterThan(0);
+      expect(document.querySelector('.cartpill .ct')?.textContent).toBe('A$20.00');
+      expect(called('POST', 'orders/summary')).toHaveLength(0);
+    });
+
     it('shows no discount for a guest and does not ask the server', async () => {
       renderLive(liveCartOf(cartBody(line(2)), null));
 
@@ -398,6 +415,29 @@ describe('the real cart', () => {
       quantity: 1,
     });
     expect(within(main()).getByText('1')).toBeTruthy();
+  });
+
+  it('keeps the unit at its own price when an offer on sale is added', async () => {
+    answers['POST cart/items'] = ok({ lineId: LINE, quantity: 1, changed: true });
+    answers['GET cart'] = { status: 503 };
+    const offer = {
+      id: OFFER,
+      variantId: VARIANT,
+      price: { amount: 1000, currency: 'AUD' },
+      cartPrice: { amount: 1250, currency: 'AUD' },
+      seller: { name: 'Halal Corner' },
+    } as unknown as ProductOffer;
+    renderLive(
+      liveCartOf(cartBody(), null),
+      <>
+        <Header delivery={{ label: 'Brisbane', postcode: '4000' } as never} />
+        <BuyControl offer={offer} variant="wide" />
+      </>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to cart' }));
+    await waitFor(() =>
+      expect(document.querySelector('.cartpill .ct')?.textContent).toBe('A$12.50'),
+    );
   });
 });
 
