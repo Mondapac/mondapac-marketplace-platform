@@ -8,6 +8,7 @@ import { SellerDashboard } from '../../src/dashboard/dashboard.tsx';
 import type { SellerKpiSources } from '../../src/dashboard/kpis/load.ts';
 import type { Selection } from '../../src/dashboard/kpis/range.ts';
 import type { SellerGoalFigures, SellerKpis } from '../../src/dashboard/kpis/types.ts';
+import type { GetReady } from '../../src/dashboard/get-ready/types.ts';
 import type { SellerDashboardData } from '../../src/dashboard/types.ts';
 import { sellerNav, sellerNavItems } from '../../src/nav.ts';
 import type { WorkQueueAnswer } from '../../src/work-queue/queues.ts';
@@ -170,7 +171,7 @@ const tasks = {
   panel: 'seller',
   generatedAt: NOW,
   queues:
-    scenario === 'na-clear' || scenario === 'no-figures-clear'
+    scenario === 'na-clear' || scenario === 'no-figures-clear' || scenario.startsWith('get-ready')
       ? clearTasks
       : [
           q('ordering.late-orders', 'critical', 2, 2, 1),
@@ -183,11 +184,73 @@ const tasks = {
 } as unknown as WorkQueueAnswer;
 // Members with fewer keys: only the earnings cards, or no card at all.
 const noFigures = scenario === 'no-figures' || scenario === 'no-figures-clear';
+// "Get ready to sell": a shop approved just now, and one with every kind of step.
+const getReady: GetReady = {
+  sellerId: ID(900),
+  address:
+    scenario === 'get-ready-long'
+      ? 'Unit 1204, Building C, Upper Mount Gravatt Industrial Estate\n1234 Old Cleveland Road East\nUpper Mount Gravatt QLD 4122'
+      : '12 Example Street\nUnderwood QLD 4119',
+  supportEmail: 'help@example.com',
+  steps:
+    scenario === 'get-ready-long'
+      ? [
+          { id: 'two-step', state: 'done', text: 'done' },
+          {
+            id: 'hours',
+            state: 'unknown',
+            text: 'todo',
+            action: { href: '#', label: 'set-hours' },
+          },
+          { id: 'product', state: 'done', text: 'checking-product', count: 12 },
+          {
+            id: 'payout',
+            state: 'todo',
+            text: 'rejected',
+            action: { href: '#', label: 'open-payout' },
+          },
+          { id: 'pickup', state: 'todo', text: 'todo' },
+          {
+            id: 'stock',
+            state: 'todo',
+            text: 'location-first',
+            action: { href: '#', label: 'add-location' },
+          },
+        ]
+      : scenario === 'get-ready-new'
+        ? [
+            {
+              id: 'two-step',
+              state: 'todo',
+              text: 'todo',
+              action: { href: '#', label: 'turn-on' },
+            },
+            { id: 'hours', state: 'todo', text: 'todo', action: { href: '#', label: 'set-hours' } },
+            {
+              id: 'product',
+              state: 'todo',
+              text: 'todo',
+              action: { href: '#', label: 'add-product' },
+            },
+            { id: 'payout', state: 'waiting', text: 'two-step-first' },
+            { id: 'pickup', state: 'todo', text: 'todo' },
+            { id: 'stock', state: 'waiting', text: 'product-first' },
+          ]
+        : [
+            { id: 'two-step', state: 'done', text: 'done' },
+            { id: 'hours', state: 'done', text: 'done' },
+            { id: 'product', state: 'done', text: 'checking-product', count: 2 },
+            { id: 'payout', state: 'todo', text: 'todo', action: { href: '#', label: 'connect' } },
+            { id: 'pickup', state: 'todo', text: 'todo' },
+            { id: 'stock', state: 'todo', text: 'todo', action: { href: '#', label: 'add-stock' } },
+          ],
+};
 const data = {
   tasks: scenario === 'no-figures' ? null : ok(tasks),
   certificates: null,
   health: ok(health),
-  payout: null,
+  getReady: scenario.startsWith('get-ready') ? getReady : null,
+  payout: scenario === 'get-ready-hidden' ? ok({ ready: false }) : null,
   sources: null,
   lowStock:
     noFigures || scenario === 'no-stock'
@@ -306,7 +369,7 @@ const pick = noFigures
     ? earningsOnly
     : scenario === 'sparse'
       ? sparse
-      : scenario === 'empty' || scenario === 'custom-empty'
+      : scenario === 'empty' || scenario === 'custom-empty' || scenario.startsWith('get-ready')
         ? empty
         : scenario === 'custom-bad'
           ? refused
@@ -379,6 +442,7 @@ createRoot(document.getElementById('root')!).render(
         kpis={pick}
         selection={selection}
         today="2026-11-23"
+        getReadyCookie={scenario === 'get-ready-hidden' ? `${ID(900)}.hidden` : undefined}
       />
     </Shell>
   </NextIntlClientProvider>,

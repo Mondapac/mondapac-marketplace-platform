@@ -13,6 +13,7 @@ import {
   sellerQueue,
   type WorkQueueAnswer,
 } from '../work-queue/queues.ts';
+import { READ_TIMEOUT_MS, readGetReady } from './get-ready/load.ts';
 import {
   COUNT_LIMIT,
   type LowStockPage,
@@ -50,6 +51,13 @@ function widget<T>(
  */
 export function startSellerDashboard(session: SellerSession): SellerDashboardSources {
   const keys = new Set(session.permissionKeys);
+  // "Get ready to sell" waits for these two as well, so neither may hang.
+  const payout = widget<PayoutAccount>(keys.has(PAYOUT_VIEW_PERMISSION), () =>
+    serverGet<PayoutAccount>('payments/seller/payout-account', { timeoutMs: READ_TIMEOUT_MS }),
+  );
+  const sources = widget<SourcesView>(keys.has(STOCK_VIEW_PERMISSION), () =>
+    serverGet<SourcesView>('inventory/seller/sources', { timeoutMs: READ_TIMEOUT_MS }),
+  );
   return {
     // No key of its own: asked when the member holds a key of one task, and absent when the API
     // shows no task the panel knows. Always the session's own store (the API reads it).
@@ -61,12 +69,8 @@ export function startSellerDashboard(session: SellerSession): SellerDashboardSou
           sellerQueue(key) === null ? null : { label: key, href: null, signal: 'age' },
         ).length > 0,
     ),
-    payout: widget<PayoutAccount>(keys.has(PAYOUT_VIEW_PERMISSION), () =>
-      serverGet<PayoutAccount>('payments/seller/payout-account'),
-    ),
-    sources: widget<SourcesView>(keys.has(STOCK_VIEW_PERMISSION), () =>
-      serverGet<SourcesView>('inventory/seller/sources'),
-    ),
+    payout,
+    sources,
     // A full page of signals, so the few shown are the latest ones.
     lowStock: widget<LowStockPage>(keys.has(STOCK_VIEW_PERMISSION), () =>
       serverGet<LowStockPage>(`inventory/seller/low-stock?limit=${COUNT_LIMIT}`),
@@ -77,5 +81,6 @@ export function startSellerDashboard(session: SellerSession): SellerDashboardSou
     ),
     // No key: every approved seller's member may read it, whatever other reads they have.
     health: widget<OwnHealth>(true, () => serverGet<OwnHealth>(HEALTH_PATH)),
+    getReady: readGetReady(session, { payout, sources }),
   };
 }

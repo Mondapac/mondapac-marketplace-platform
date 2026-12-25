@@ -23,15 +23,16 @@ import { startSellerDashboard } from './load.ts';
 /** Every read of the dashboard, awaited. */
 async function loadSellerDashboard(session: SellerSession): Promise<SellerDashboardData> {
   const sources = startSellerDashboard(session);
-  const [tasks, payout, sourcesView, lowStock, certificates, health] = await Promise.all([
+  const [tasks, payout, sourcesView, lowStock, certificates, health, getReady] = await Promise.all([
     sources.tasks,
     sources.payout,
     sources.sources,
     sources.lowStock,
     sources.certificates,
     sources.health,
+    sources.getReady,
   ]);
-  return { tasks, payout, sources: sourcesView, lowStock, certificates, health };
+  return { tasks, payout, sources: sourcesView, lowStock, certificates, health, getReady };
 }
 
 const wrap = (node: React.ReactNode, locale = 'en-AU') => (
@@ -177,6 +178,7 @@ const full: SellerDashboardData = {
   }),
   certificates: null,
   health: null,
+  getReady: null,
 };
 const none: SellerDashboardData = {
   tasks: null,
@@ -185,6 +187,7 @@ const none: SellerDashboardData = {
   lowStock: null,
   certificates: null,
   health: null,
+  getReady: null,
 };
 const KEYS = [
   'ordering.seller-order.view',

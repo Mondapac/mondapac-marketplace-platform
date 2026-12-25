@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-offer-sent-back-reason-email",
+  "area": "seller",
+  "title": "دلیل برگشت Offer ایمیل نمی‌شود، ولی صفحهٔ Offer می‌گوید می‌شود",
+  "desc": "متن catalog.offer با وضعیت changes-needed در صفحهٔ Offer می‌گوید «emailed you the reason»، ولی برای رویداد OfferChangesRequested فقط اعلان درون پنل فرستاده می‌شود. یا این ایمیل ساخته شود، یا متن بگوید دلیل در Notifications است.",
+  "src": "بازبینی دوم رضا روی PR 3.3 ثبت‌نام فروشنده (PR 2445)",
+  "date": "2026-12-25",
+  "trig": "پیش از ورود اولین فروشندهٔ واقعی، یا همراه طرح متن ایمیل‌ها",
+  "prio": "متوسط",
+  "status": "موکول"
+}
