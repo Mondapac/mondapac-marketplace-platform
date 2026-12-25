@@ -312,15 +312,16 @@ export function DiscountBox({
     const isCoupon = isCouponReference(discount.code);
     // Chosen from the list: not yet asked about, as a typed code was before it was kept.
     const chosen = isCoupon || discount.coupon !== undefined;
-    const mine = coupons.find((coupon) => coupon.use === discount.code) ?? discount.coupon;
+    const listed = coupons.find((coupon) => coupon.use === discount.code);
+    const mine = listed ?? discount.coupon;
     const refused =
       chosen && priceFailed && newer === null
         ? t('coupon-failed')
         : answer === undefined
           ? null
           : answer.status === 'refused' &&
-              mine?.outcome.status === 'refused' &&
-              mine.outcome.reason === 'held'
+              listed?.outcome.status === 'refused' &&
+              listed.outcome.reason === 'held'
             ? t('coupon-refused-held')
             : answer.status === 'refused' && answer.reason === 'minimum-spend' && mine?.limitedItems
               ? t('coupon-refused-minimum-spend-limited', {

@@ -1095,11 +1095,11 @@ export interface AppliedDiscount {
   /** The server's last answer to the code; absent until it answered (and on sample data). */
   readonly answer?: DiscountCodeAnswer;
   /** The coupon as it was chosen: its name while the server lists none. Not kept over a reload. */
-  readonly coupon?: CartCoupon;
+  readonly coupon?: CouponTerms;
 }
 
-/** A coupon of this buyer against this cart, as the server priced it. */
-export interface CartCoupon {
+/** What a coupon of this buyer gives. */
+export interface CouponTerms {
   /** Sent as the code. Not shown: it may be a reference, which is nothing the buyer knows. */
   readonly use: string;
   /** The text of a public code the buyer added to their account; null for the others. */
@@ -1114,6 +1114,10 @@ export interface CartCoupon {
   readonly timeZone: string;
   /** Good for some products or shops only. */
   readonly limitedItems: boolean;
+}
+
+/** A coupon of this buyer against this cart, as the server priced it. */
+export interface CartCoupon extends CouponTerms {
   readonly outcome:
     /** What more comes off than with no code. */
     | { readonly status: 'usable'; readonly saving: Money }

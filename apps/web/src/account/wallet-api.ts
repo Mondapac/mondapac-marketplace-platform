@@ -28,6 +28,12 @@ export interface WalletView {
   readonly expiringSoon: readonly ExpiringCredit[];
 }
 
+/**
+ * Whether checkout takes store credit. Marketing plan PR 3.1 turns it on together with its checkout: the
+ * Rewards page then stops saying that it cannot, and may advise to use credit that ends soon.
+ */
+export const CREDIT_SPENDS_AT_CHECKOUT: boolean = false;
+
 const CURRENCY = /^[A-Z]{3}$/;
 const MINOR = /^-?[0-9]{1,15}$/;
 const STATUSES: ReadonlySet<string> = new Set(['active', 'paused', 'frozen']);

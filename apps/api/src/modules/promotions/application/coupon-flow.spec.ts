@@ -35,7 +35,12 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import type { QuoteRequest } from '../contracts/promotions.facade';
 import { couponCodeText, couponIdOf, couponReference, type CouponRecord } from '../domain/coupon';
 import type { PromotionRecord } from '../domain/promotion';
-import { summaryOf } from '../domain/redemption';
+import {
+  budgetMonthOf,
+  FIRST_ORDER_KEY,
+  summaryOf,
+  type RedemptionRecord,
+} from '../domain/redemption';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import {
   cancelCoupon,
@@ -46,6 +51,9 @@ import {
   listMyCoupons,
   type GrantCouponInput,
 } from './coupon-flow';
+import { viewMyRewards } from './my-rewards-flow';
+import type { FirstOrderSettings } from './ports/promotions-policy';
+import type { PublicStore } from './ports/public-stores';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { ListCouponOffers } from './use-cases/list-coupon-offers.use-case';
 import { couponOffers, MAX_COUPON_OFFERS } from './coupon-offers-flow';
@@ -580,6 +588,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
           maxUses: 1,
           uses: 0,
           limitedItems: false,
+          sellerId: null,
         },
       ]);
       await stored({ status: 'PAUSED' });
@@ -616,6 +625,158 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       expect(
         await listCouponsOfCustomer(deps, as('customer', OWNER), { customerAccountId: OWNER }),
       ).toMatchObject({ error: { code: 'access.denied' } });
+    });
+  });
+
+  describe('the Rewards page', () => {
+    const OTHER_SELLER = id<'Seller'>(0x5e2);
+    const FIRST: FirstOrderSettings = {
+      enabled: true,
+      kind: 'FIXED',
+      percentBps: null,
+      amountMinor: 800n,
+      capMinor: null,
+      minSpendMinor: 3000n,
+      monthlyBudgetMinor: 100_000n,
+    };
+    let stores: Map<Id<'Seller'>, PublicStore>;
+    let asked: (readonly Id<'Seller'>[])[];
+    let firstOrder: MemoryFirstOrder;
+
+    beforeEach(() => {
+      stores = new Map([[SELLER, { name: 'Sample Bakery', slug: 'sample-bakery' }]]);
+      asked = [];
+      firstOrder = deps.firstOrder as MemoryFirstOrder;
+      firstOrder.row = FIRST;
+      phase3.orderHistory.lastOrder.set(OWNER, null);
+    });
+
+    const rewards = (context = as('customer', OWNER)) =>
+      viewMyRewards(
+        {
+          ...deps,
+          publicStores: {
+            storesOf: (_context, sellerIds) => {
+              asked.push(sellerIds);
+              return Promise.resolve(stores);
+            },
+          },
+        },
+        context,
+      );
+    const read = async () => {
+      const result = await rewards();
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      return result.value;
+    };
+    const addCodeOf = async (extra: Partial<PromotionRecord>) => {
+      await stored({
+        type: 'CART_CODE',
+        code: 'SPRING10',
+        testMode: false,
+        funding: 'SELLER',
+        budgetMinor: null,
+        ...extra,
+      });
+      expect(await saveCode(deps, as('customer', OWNER), { code: 'SPRING10' })).toMatchObject({
+        value: { refusal: null },
+      });
+    };
+
+    it('names the shop of a coupon of one seller, and none for several or for a shop not on show', async () => {
+      await addCodeOf({ ownerSellerId: SELLER });
+      expect((await read()).coupons).toMatchObject([
+        { code: 'SPRING10', store: stores.get(SELLER) },
+      ]);
+      expect(asked).toEqual([[SELLER]]);
+
+      await stored({
+        ...promotions.records.get(PROMOTION),
+        ownerSellerId: null,
+        sellerIds: [SELLER],
+      });
+      expect((await read()).coupons[0]?.store).toEqual(stores.get(SELLER));
+
+      await stored({
+        ...promotions.records.get(PROMOTION),
+        ownerSellerId: null,
+        sellerIds: [SELLER, OTHER_SELLER],
+      });
+      expect((await read()).coupons[0]).toMatchObject({ store: null, limitedItems: true });
+
+      await stored({ ...promotions.records.get(PROMOTION), sellerIds: [OTHER_SELLER] });
+      expect((await read()).coupons[0]?.store).toBeNull();
+    });
+
+    it('tells of the first-order discount only when an order of this customer would get it', async () => {
+      const there = {
+        reward: { kind: 'fixed', amount: money(800n, currency) },
+        cap: null,
+        minSpend: money(3000n, currency),
+        currency,
+      };
+      expect((await read()).firstOrder).toEqual(gstRulingConfirmed ? there : null);
+      firstOrder.row = { ...FIRST, enabled: false };
+      expect((await read()).firstOrder).toBeNull();
+      firstOrder.row = { ...FIRST, monthlyBudgetMinor: 0n };
+      expect((await read()).firstOrder).toBeNull();
+
+      firstOrder.row = FIRST;
+      phase3.orderHistory.lastOrder.set(OWNER, T0);
+      expect((await read()).firstOrder).toBeNull();
+      phase3.orderHistory.lastOrder.delete(OWNER);
+      expect((await read()).firstOrder).toBeNull();
+      phase3.orderHistory.throws = true;
+      expect(await read()).toMatchObject({ firstOrder: null, canAddCode: true });
+    });
+
+    it('does not promise it while an unpaid order holds it, or once the money of the month is gone', async () => {
+      const month = budgetMonthOf(deps.clock.now(), settings.timeZone);
+      const taken = (
+        customerAccountId: Id<'Account'>,
+        budgetMonth: string,
+        amount: bigint,
+      ): RedemptionRecord => ({
+        id: 'r1',
+        orderId: 'o1',
+        promotionKey: FIRST_ORDER_KEY,
+        promotionId: null,
+        kind: 'FIRST_ORDER',
+        customerAccountId,
+        codeHash: null,
+        currency,
+        amount,
+        sellerShare: 0n,
+        platformShare: amount,
+        units: null,
+        budgetMonth,
+        status: 'RESERVED',
+        releaseReason: null,
+        reservedAt: T0,
+        confirmedAt: null,
+        releasedAt: null,
+      });
+      const rows = (deps.redemptions as MemoryRedemptions).rows;
+      const isThere = async () => (await read()).firstOrder !== null;
+
+      rows.push(taken(OTHER, month, 99_999n));
+      expect(await isThere()).toBe(gstRulingConfirmed);
+      rows[0] = taken(OTHER, month, 100_000n);
+      expect(await isThere()).toBe(false);
+      rows[0] = taken(OTHER, '2020-01', 100_000n);
+      expect(await isThere()).toBe(gstRulingConfirmed);
+      rows[0] = taken(OWNER, '2020-01', 800n);
+      expect(await isThere()).toBe(false);
+    });
+
+    it('is empty and takes no code while promotions are off, and is for customers only', async () => {
+      await addCodeOf({ ownerSellerId: SELLER });
+      expect((await read()).canAddCode).toBe(true);
+      setting.row = null;
+      expect(await read()).toEqual({ coupons: [], canAddCode: false, firstOrder: null });
+      for (const context of [admin, system]) {
+        expect(await rewards(context)).toMatchObject({ error: { code: 'access.denied' } });
+      }
     });
   });
 

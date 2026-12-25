@@ -85,9 +85,11 @@ import {
 import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/seller-activity';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PRODUCT_NAMES, type ProductNames } from '../application/ports/product-names';
+import { PUBLIC_STORES, type PublicStores } from '../application/ports/public-stores';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
 import { FacadeGoodsGroups } from './facade-goods-groups';
 import { FacadeProductNames } from './facade-product-names';
+import { FacadePublicStores } from './facade-public-stores';
 import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
 import { GOODS_GROUPS, type GoodsGroups } from '../application/ports/goods-groups';
@@ -240,6 +242,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     useFactory: (sellers: SellersFacade): SellerActivity => new FacadeSellerActivity(sellers),
   },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
+  {
+    provide: PUBLIC_STORES,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): PublicStores => new FacadePublicStores(sellers),
+  },
   {
     provide: SELLER_NAMES,
     inject: [SELLERS_FACADE],

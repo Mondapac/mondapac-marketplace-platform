@@ -61,6 +61,21 @@
   --sf-silver-ink: #35424e;
   --sf-gold-soft: #fbecb8;
   --sf-gold-ink: #5a4200;
+  /* The medal of a club level (Rewards): light and dark metal, its rim, and the ribbon. */
+  --sf-bronze-light: #f3cfae;
+  --sf-bronze-metal: #c98a55;
+  --sf-bronze-rim: #8a4f1f;
+  --sf-silver-metal: #c3ccd5;
+  --sf-silver-rim: #8794a1;
+  --sf-gold-light: #ffeaa0;
+  --sf-gold-metal: #f2b93b;
+  --sf-gold-rim: #b97d0c;
+  --sf-ribbon: #f2a93b;
+  --sf-ribbon-light: #ffd286;
+  /* Where the Rewards card's colour ends; white text stands on it. */
+  --sf-card-end: var(--sf-lagoon);
+  --sf-ticket-cut: color-mix(in srgb, var(--sf-teal) 34%, transparent);
+  --sf-field-line: color-mix(in srgb, var(--sf-ink) 50%, var(--sf-white));
   --sf-scrim: rgb(20 33 31 / 0.5);
   /* Slider: the scrim that keeps the text readable over any image (tone light: light text on a dark
      scrim; tone dark: dark text on a light scrim). Strong behind the text, clear at the far side. */
@@ -143,6 +158,7 @@
 :root[data-palette='D'] {
   --sf-teal: #4b22d6;
   --sf-lagoon: #ff5c4d;
+  --sf-card-end: color-mix(in srgb, var(--sf-teal) 60%, var(--sf-lagoon));
   --sf-saffron: #ffb627;
   --sf-mist: #e8e1ff;
   --sf-ink: #170b3b;
@@ -9788,7 +9804,8 @@ button.login {
   justify-content: space-between;
   gap: 8px;
 }
-.club-card:focus {
+.club-card:focus,
+.rw-coupons:focus {
   outline: none;
 }
 .club-place {
@@ -9884,6 +9901,394 @@ button.login {
   gap: 8px;
   margin: 0;
   padding-inline-start: 20px;
+}
+/* Rewards (marketing plan section 11): the member card, the next step and the coupon tickets. */
+.rw-top {
+  display: grid;
+  gap: 16px;
+}
+.rw-card {
+  display: grid;
+  align-content: space-between;
+  gap: 18px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: var(--sf-radius-hero);
+  background: linear-gradient(120deg, var(--sf-teal), var(--sf-card-end));
+  color: var(--sf-white);
+}
+.rw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rw-head > div {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rw-card p,
+.rw-card small,
+.rw-lab {
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.rw-card h2 {
+  font-size: calc(21px * var(--fs));
+  line-height: calc(28px * var(--fs));
+  font-weight: 800;
+}
+.rw-medal {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.rw-r1 {
+  fill: var(--sf-ribbon);
+}
+.rw-r2 {
+  fill: var(--sf-ribbon-light);
+}
+.rw-m1 {
+  stop-color: var(--sf-white);
+}
+.rw-m2 {
+  stop-color: var(--sf-mist);
+}
+.rw-rim,
+.rw-in {
+  stroke: var(--sf-teal);
+  stroke-width: 2;
+}
+.rw-in {
+  stroke-width: 1.2;
+  opacity: 0.7;
+}
+.rw-star {
+  fill: var(--sf-teal);
+}
+.rw-medal.bronze .rw-m1 {
+  stop-color: var(--sf-bronze-light);
+}
+.rw-medal.bronze .rw-m2 {
+  stop-color: var(--sf-bronze-metal);
+}
+.rw-medal.bronze :is(.rw-rim, .rw-in) {
+  stroke: var(--sf-bronze-rim);
+}
+.rw-medal.bronze .rw-star {
+  fill: var(--sf-bronze-ink);
+}
+.rw-medal.silver .rw-m2 {
+  stop-color: var(--sf-silver-metal);
+}
+.rw-medal.silver :is(.rw-rim, .rw-in) {
+  stroke: var(--sf-silver-rim);
+}
+.rw-medal.silver .rw-star {
+  fill: var(--sf-silver-ink);
+}
+.rw-medal.gold .rw-m1 {
+  stop-color: var(--sf-gold-light);
+}
+.rw-medal.gold .rw-m2 {
+  stop-color: var(--sf-gold-metal);
+}
+.rw-medal.gold :is(.rw-rim, .rw-in) {
+  stroke: var(--sf-gold-rim);
+}
+.rw-medal.gold .rw-star {
+  fill: var(--sf-gold-ink);
+}
+.rw-level {
+  display: grid;
+  gap: 8px;
+}
+.rw-level .club-bar {
+  background: var(--sf-on-teal-border);
+}
+.rw-level .club-bar i {
+  background: var(--sf-saffron);
+}
+.rw-level .club-bar b {
+  background: var(--sf-white);
+}
+.rw-level p {
+  display: grid;
+}
+.rw-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--sf-on-teal-border);
+  list-style: none;
+}
+.rw-stats li {
+  flex: 1 1 112px;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.rw-stats a {
+  display: grid;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.rw-stats a:hover b {
+  text-decoration: underline;
+}
+.rw-lab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rw-lab .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.rw-stats b {
+  font-size: calc(22px * var(--fs));
+  line-height: calc(30px * var(--fs));
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.rw-stats .lnk {
+  justify-self: start;
+  color: inherit;
+}
+.rw-card :focus-visible {
+  outline-color: var(--sf-white);
+}
+.rw-side {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: var(--sf-radius-hero);
+  background: var(--sf-mist-soft);
+}
+.rw-side h2 {
+  font-size: calc(20px * var(--fs));
+  line-height: calc(28px * var(--fs));
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.rw-side p b {
+  display: block;
+}
+.rw-side .btn {
+  justify-self: start;
+  max-width: 100%;
+  margin-top: 4px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.rw-side .rw-kicker {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  font-weight: 700;
+}
+.rw-coupons,
+.rw-top,
+.rw-ch,
+.rw-add,
+.rw-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rw-coupons {
+  scroll-margin-top: calc(var(--sf-header-height) + 16px);
+}
+.rw-ch {
+  display: grid;
+  gap: 12px;
+}
+.rw-add {
+  display: grid;
+  gap: 6px;
+}
+.rw-add > div {
+  display: flex;
+  gap: 8px;
+}
+.rw-add input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--sf-field-line);
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  font: inherit;
+}
+.rw-add input[aria-invalid='true'] {
+  border-color: var(--sf-error);
+}
+.rw-add .btn {
+  flex: none;
+  border: 1.5px solid var(--sf-teal);
+  color: var(--sf-teal);
+}
+.ac-card p.rw-err {
+  color: var(--sf-error);
+  text-align: start;
+}
+.ac-card p.rw-added {
+  color: var(--sf-ok-ink);
+  font-weight: 700;
+  text-align: start;
+}
+/* Kept for screen readers while it is empty, without its gap in the grid. */
+.rw-added:empty {
+  position: absolute;
+}
+.ac-card p.rw-note {
+  color: var(--sf-slate);
+  text-align: start;
+}
+.rw-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rw-list[hidden] {
+  display: none;
+}
+.rw-coupons > .lnk {
+  justify-self: start;
+}
+.rw-tk {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+}
+.ac-card p.rw-val {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: max-content;
+  min-width: 92px;
+  max-width: 45%;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  border-inline-end: 2px dashed var(--sf-ticket-cut);
+  background: var(--sf-mist);
+  color: var(--sf-teal);
+  font-size: calc(19px * var(--fs));
+  line-height: calc(25px * var(--fs));
+  font-weight: 800;
+  text-align: center;
+}
+/* "A$12.50" on one line. */
+.ac-card p.rw-val.long {
+  font-size: calc(17px * var(--fs));
+}
+.rw-val small {
+  display: block;
+  font-size: calc(13px * var(--fs));
+  line-height: calc(17px * var(--fs));
+  font-weight: 600;
+}
+.rw-tb {
+  flex: 1;
+  display: grid;
+  align-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 14px 4px;
+}
+.rw-tb > div:first-child {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.rw-tb > div:first-child span {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.rw-tb > div:first-child .rw-chosen {
+  color: var(--sf-ok-ink);
+  font-weight: 700;
+}
+.rw-tf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  min-height: 44px;
+}
+.rw-tf .lnk {
+  min-width: 44px;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  text-decoration: none;
+}
+.rw-badge {
+  padding: 3px 10px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-line);
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 700;
+}
+.rw-badge.soon {
+  background: var(--sf-warn-soft);
+  color: var(--sf-warn-ink);
+}
+.ac-card .rw-tk.past p.rw-val {
+  background: var(--sf-surface);
+  color: var(--sf-slate);
+}
+.rw-tk.past b {
+  color: var(--sf-slate);
+}
+@media (max-width: 699.98px) {
+  .rw-list > .wide {
+    display: none;
+  }
+}
+@media (min-width: 700px) {
+  .rw-card,
+  .rw-side {
+    padding: 22px;
+  }
+  .rw-coupons > .lnk.narrow {
+    display: none;
+  }
+  .rw-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ac-card p.rw-val {
+    min-width: 104px;
+  }
+  .ac-card p.rw-val:not(.long) {
+    font-size: calc(21px * var(--fs));
+  }
+  .rw-ch {
+    grid-template-columns: 1fr minmax(0, 340px);
+    align-items: start;
+  }
+  .rw-ch h2 {
+    padding-top: 8px;
+  }
+}
+@media (min-width: 900px) {
+  .rw-top:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* You hub, PR 2: one line for a card's item count and total; status lines take two lines' room so
    the progress bars line up across cards (Reza, PR 1 review). */

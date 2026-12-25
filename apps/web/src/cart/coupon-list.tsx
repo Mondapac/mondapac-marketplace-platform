@@ -5,13 +5,13 @@ import { useId, useState } from 'react';
 import { formatInstantDay } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
 import { ltr } from '../i18n/bidi.ts';
-import type { CartCoupon } from '../storefront/types.ts';
+import type { CartCoupon, CouponTerms } from '../storefront/types.ts';
 
 /** The coupons shown before "Show all". */
 const SHOWN = 3;
 
 /** A coupon by what it gives ("A$5.00 off"), its only name for the buyer. */
-export function useCouponTitle(): (coupon: CartCoupon) => string {
+export function useCouponTitle(): (coupon: Pick<CouponTerms, 'reward' | 'cap'>) => string {
   const t = useTranslations('cart');
   const locale = useLocale();
   return ({ reward, cap }) =>

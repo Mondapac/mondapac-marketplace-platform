@@ -139,6 +139,8 @@ import { ViewPromotionReview } from './application/use-cases/view-promotion-revi
 import { PromotionManageProbe } from './application/use-cases/promotion-manage-probe.use-case';
 import { PROMOTIONS_LISTS } from './application/saved-filters/list-definitions';
 import { PRODUCT_NAMES } from './application/ports/product-names';
+import type { MyRewardsDependencies } from './application/my-rewards-flow';
+import { PUBLIC_STORES } from './application/ports/public-stores';
 import { SELLER_NAMES } from './application/ports/seller-names';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { ListsModule, registerLists } from '../lists';
@@ -409,6 +411,21 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(CountReviewQueue),
     listUseCaseProvider(ExportReviewQueue),
     listUseCaseProvider(ViewPromotionReview),
+    {
+      provide: ListMyCoupons,
+      inject: [USE_CASE_GATE, PUBLIC_STORES, ...PORTS.map(([, token]) => token)],
+      useFactory: (
+        gate: UseCaseGate,
+        publicStores: MyRewardsDependencies['publicStores'],
+        ...values: unknown[]
+      ) =>
+        new ListMyCoupons(gate, {
+          ...(Object.fromEntries(
+            PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as PromotionsDependencies),
+          publicStores,
+        }),
+    },
     ...[
       ViewPromotionsSettings,
       SetPromotionsStatus,
@@ -424,7 +441,6 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       GrantCoupon,
       CancelCoupon,
       ListCustomerCoupons,
-      ListMyCoupons,
       ListCouponOffers,
       ForgetCouponOwner,
       SaveCode,
