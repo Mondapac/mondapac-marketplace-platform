@@ -382,6 +382,7 @@ describe('claim words', () => {
     expect(Object.keys(claimWords).sort()).toEqual([
       'foldForClaims',
       'hasClaimWord',
+      'hasClaimWordIn',
       'hasLookAlikeScripts',
     ]);
   });

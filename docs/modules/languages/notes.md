@@ -80,9 +80,10 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Statuses: `draft`, `reviewed`, `needs-approval`, `changed`, `obsolete`; only `reviewed` reaches buyers.
 - Saving checks the ICU message against the English (same placeholders and types, same select branches,
   every plural form of the language, exactly the English rich tags, no other HTML, no control or bidi
-  characters U+202A–202E and U+2066–2069). A claim word (`hasClaimWord`, fails closed) in the English or
-  the text, or a key under `legal.`, makes the row sensitive: it waits as `needs-approval` until someone
-  other than its author approves it (a CHECK also keeps approver different from author).
+  characters U+202A–202E and U+2066–2069). A claim word in the English (`hasClaimWord`) or in the text
+  (`hasClaimWordIn` with its language, `claim-words.md`; both fail closed), or a key under `legal.`,
+  makes the row sensitive: it waits as `needs-approval` until someone other than its author approves it
+  (a CHECK also keeps approver different from author).
 - `expectedVersion` is the version the user saw; 0 means nothing is saved yet (first save races end as `translations.conflict`).
 - Catalogue API: `GET languages/catalogue/version` and `GET languages/catalogue` (anonymous, published
   languages only, Reviewed texts). A save marks the language `pending`; changes inside a 5 second window
@@ -122,6 +123,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   menu (Export XLSX translator file, Import) comes with phase 6.
 
 ## Storefront reads the Market's languages (build phase 8, part 1)
+
 - `apps/web/src/i18n/catalogue-source.ts`: the published list (`GET languages/catalogue`) and a language's
   catalogue version are each reused at most 5 s (a failure 2 s); the body is read only when the version moves
   and is kept by (Market, language, version), 8 bodies per process. Any failure shows English.
@@ -129,13 +131,16 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   are dropped). `proxy.ts` sets `Cache-Control: private, no-store` on documents once a second language is published.
 - Needs the API routes of PR 1697; without them the site stays English. Staff preview (Draft languages) is the
   next PR.
+
 ## Public catalogue hardening (before build phase 8)
+
 - `GET languages/catalogue` (new): the default language first, then the Published ones; never cached.
 - `GET languages/catalogue/:language` and `/:language/version` carry the strong ETag `"<language>.<version>"`,
   `Cache-Control: no-cache` and `Vary: X-Market-Id`; `If-None-Match` of the current version answers 304, and
   the body route decides that from the cheap version read, without loading the texts.
 - Own rate-limit class `public-catalogue` (Market `requestLimits.publicCataloguePerMinute`, AU 120, Redis
   store; migration 20261206030000 widens the counter key CHECK).
+
 ## Translator XLSX file (language module build phase 6)
 
 - Export: `GET languages/admin/translations/export?language=fa` (needs `languages.translation.edit`) answers an
@@ -147,7 +152,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Notes column: `translatorNote()` in `packages/translation-kit` (from the full ICU parse: real placeholders,
   plural forms, select words, tags; never words inside a branch).
 - Import: `POST languages/admin/translations/import` with JSON `{language, data (base64 XLSX, at most 10 MiB),
-  asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cookie and the CSRF header
+asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cookie and the CSRF header
   (`isTranslationImportUploadRequest`). The file is read by the shared hardened reader `platform/xlsx-import`
   (zip-bomb and container checks, no macro, no formula, isolated worker, one parse at a time, 5,000 rows) and
   only the sheet named after the language (`ParseOptions.sheet`; `file.sheet-not-found` otherwise). Required
@@ -172,6 +177,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   (FE-20261206-language-translation-export-csv).
 
 ## Staff preview of a language (build phase 8, part 2)
+
 - Permission: `languages.language.view` (design 6.5: "preview" is in the view key), checked when the preview
   starts and again on every read of it. Refused in an acting-as session.
 - `POST languages/admin/preview {language}` (admin, CSRF): an added Draft or Published language, never the
@@ -219,8 +225,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   (certification), counted by `FixedListCoverageSource`s (platform/languages/fixed-list-coverage.ts)
   that `LanguagesGateBindingModule` binds at start. A list with no source, or a count that fails,
   makes the check not done (fail closed). Counts only; the gate's use case checks access.
-- Claim words: the registry flag `claimWordsCovered` (the shared `hasClaimWord` reads the
-  language's script and spellings): en, fa and ar are covered.
+- Claim words: the registry flag `claimWordsCovered` (the shared check reads the language's script
+  and spellings, and a native reader confirmed it): en, fa and ar are covered.
 - Legal pages: `terms`, `privacy`, `cookies`; their texts are the keys `legal.<page>.*`. The page's
   English fingerprint is the fingerprint of all its active keys. A lawyer sign-off
   (`languages.legal_sign_offs`, insert-only; newest per page counts) holds the lawyer's name, the
@@ -298,7 +304,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   fingerprint, ICU and claim checks and gets the module's review state. A language that already has texts,
   or is not a Draft, is left alone. Nothing publishes a language: buyers see no change.
 - Texts: `scripts/ops-data/translations/draft-fa-ar.json` (the 5 Dec workbook, rows `[key, fingerprint,
-  text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
+text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
   `second-approval` (the translator marked a claim the claim check does not find: 1 Arabic row) and
   `reworded` (2 per language, see below). The 14 identity-mail rows whose English changed only from
   "MondaPac" to "Mondapac" carry the new fingerprint (their text already said Mondapac).
@@ -312,7 +318,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   panel has no button and the BFF does not relay the routes yet): FE-20261206-language-translations-file-menu.
 - Showcase texts (showcases phase 2, 22 Dec 2026): page keys also take the prefix
   `showcase.<lowercase uuid>.`; storefront syncs them through `syncPageTexts`. `pageTextsOf(context,
-  language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
+language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
   Reviewed texts of several showcases in one query; a fault answers `null`.
 - Popup texts (popup upgrade PR 4.3, 24 Dec 2026): page keys `page.p-<popup id>.<part>`, synced by
   storefront through `syncPageTexts`. `reviewedPageKeys(context, keys)` (at most 3,000 keys,
@@ -325,8 +331,8 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `node scripts/generate-language-registry.mjs`, and commit both files. `pnpm boundaries` fails while
   they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
 - `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
-  It becomes `true` per language together with its claim words, after a native reader's check, and
-  only in a change that judges every stored row of that language again: claim words are looked at
+  Their claim words are in the check (`claim-words.md`); the flag becomes `true` per language after
+  a native reader's check of that list, and only in a change that judges every stored row of that language again: claim words are looked at
   when a row is saved, so rows saved before stay `reviewed` although they hold one.
 - `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
   (Chinese, Japanese, Korean). The files arrive with the panel and site work.
