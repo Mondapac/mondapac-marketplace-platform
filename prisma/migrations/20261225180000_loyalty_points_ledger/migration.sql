@@ -340,7 +340,8 @@ BEGIN
   SELECT "closed_at" IS NOT NULL INTO closed FROM "loyalty"."accounts"
    WHERE "market_id" = part."market_id" AND "account_id" = part."account_id";
   IF total.given <> part."given" OR total.reversed <> part."reversed" OR total.last_step <> part."reversed"
-     OR (part."state" = 'WAITING' AND (total.finals <> 0 OR total.still_pending <= 0 OR closed))
+     OR (part."state" = 'WAITING' AND (total.finals <> 0 OR total.still_pending <= 0
+       OR total.still_pending <> part."given" - part."reversed" OR closed))
      OR (part."state" = 'FINAL' AND (total.finals <> 1 OR total.still_pending <> 0))
      -- Ended: all of it was taken back, or the buyer's account was closed.
      OR (part."state" = 'ENDED' AND (total.finals <> 0 OR (total.still_pending <> 0 AND NOT closed))) THEN
