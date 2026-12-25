@@ -22,6 +22,17 @@ export interface RewardHold {
 }
 
 /**
+ * A lower-rate period meets another one of the seller: a grant from another source took the time at
+ * the same moment. A new unit sees it and starts after it.
+ */
+export class RewardPeriodTakenError extends Error {
+  override readonly name = 'RewardPeriodTakenError';
+  constructor() {
+    super('commission-payouts: the seller has another lower-rate period at this time');
+  }
+}
+
+/**
  * The commission rewards of one Market (marketing plan PR 3.6). Every unit that changes one takes its
  * locks in one order: the source, the holds by seller order id, the rewards by id. What it decides
  * from (the entries, the ledger) is read after the locks.
@@ -42,10 +53,7 @@ export interface CommissionRewardRepository {
   bySource(market: MarketContext, source: RewardSource): Promise<readonly CommissionReward[]>;
   /** The end of the seller's last lower-rate period that is not cancelled. */
   lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>): Promise<Temporal.Instant | null>;
-  /**
-   * Throws when a lower-rate period meets another one of the seller (a concurrent grant from another
-   * source took the time first): nothing is written, and the caller grants again.
-   */
+  /** Throws {@link RewardPeriodTakenError}; the unit is over then, and nothing is written. */
   insert(market: MarketContext, rewards: readonly CommissionReward[]): Promise<void>;
   cancel(
     market: MarketContext,

@@ -1287,8 +1287,13 @@ async function holdCommissionRewards(
       ...fields,
       ...(held.ok ? {} : { code: held.error.code }),
     });
-  } catch {
-    logger.warn({ msg: 'ordering.commission-rewards-not-held', ...fields });
+  } catch (error) {
+    // The kind of error alone: a full lock queue is normal, anything else is a fault to look at.
+    logger.warn({
+      msg: 'ordering.commission-rewards-not-held',
+      ...fields,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
   }
 }
 

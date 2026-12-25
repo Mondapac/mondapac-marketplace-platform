@@ -375,6 +375,11 @@ export async function recordSellerOrderPaid(
         context.market,
         used.size === 0 ? entries : entries.map((entry) => lowered(entry, used)),
       );
+      // Another worker wrote the seller order since it was read above: its rows know no reward, so the
+      // unit is undone, and the sweep gives back what the seller order holds.
+      if (inserted === 0 && used.size > 0) {
+        throw new Error('commission-payouts: the seller order was recorded without its rewards');
+      }
       if (inserted > 0) {
         await publishPosting(deps, context, {
           sellerOrderId: paid.sellerOrderId,

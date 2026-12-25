@@ -285,6 +285,6 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   used reward first. A platform refund and a lost dispute return nothing.
 - **The lower rates of one shop follow each other.** A second one starts when the first ends, by date, also
   when the first ran out of its limit earlier. Two grants from different sources at the same moment: the
-  database refuses one, and its caller grants again.
+  database refuses one, which is tried again in a new unit and starts after the other.
 - The seller ledger answers and exports `rewardAmount` ("Reward"); the admin ledger list has it as an
   optional column.

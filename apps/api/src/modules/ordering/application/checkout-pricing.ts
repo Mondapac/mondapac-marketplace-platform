@@ -187,7 +187,8 @@ export async function quoteDiscounts(
   // The order's commission as the ledger will post it: on each line after the seller's share of
   // its discount. The first quote is given the commission with no discount; when the shares it
   // answers move the commission and the platform funds part of the discounts, the cart is quoted
-  // again with the commission those shares give (the platform's share is capped by it). What a
+  // again with the commission those shares give (the platform's share of a discount on
+  // goods is capped by it). What a
   // seller's rewards take off its commission is not there to fund a discount (marketing 3.6).
   const commissionOf = (
     sellerShares: ReadonlyMap<string, bigint>,

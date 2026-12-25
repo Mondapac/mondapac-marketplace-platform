@@ -277,6 +277,21 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     expect(audited).toHaveLength(1);
   });
 
+  it('puts the lower rates of two sources after each other when they are given at once', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const sources = [sourceOf(), sourceOf(), sourceOf()];
+    const answers = await Promise.all(
+      sources.map((source) => grant(source, rateFor(sellerId, null))),
+    );
+    expect(answers).toEqual(Array(3).fill(ok('granted')));
+    const starts = (await Promise.all(sources.map(rewardsOf))).flat().map((one) => one.startsAt);
+    expect(starts.map(String).sort()).toEqual([
+      '2026-10-14T10:00:00Z',
+      '2026-11-14T10:00:00Z',
+      '2026-12-14T10:00:00Z',
+    ]);
+  });
+
   it('gives nothing while the tax answer is open, and says so; a finished grant stays given', async () => {
     const sellerId = ids.next<'Seller'>();
     const [given, waiting] = [sourceOf(), sourceOf()];
@@ -404,6 +419,57 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     expect(await taken(source)).toEqual([300n]);
   });
 
+  it('gives back a hold the ledger never saw: by the sweep, or when two workers record at once', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const source = sourceOf();
+    await grant(source, amountFor(sellerId, 900n));
+    // The state a hold between two workers leaves: the ledger's rows have no reward, the hold is held.
+    const order = orderOf(sellerId);
+    await hold(order);
+    const recorded = ledger.hasSellerOrder.bind(ledger);
+    const unseen = { ...deps, rewards: Object.create(rewards) as PrismaCommissionRewardRepository };
+    unseen.rewards.lockHolds = () => Promise.resolve([]);
+    const facts = {
+      orderId: order.orderId,
+      sellerOrderId: order.sellerOrderId,
+      sellerId,
+      currency,
+      shipping: 0n,
+      paidAt: T0,
+      lines: [order.line],
+    };
+    expect(await new RecordSellerOrderPaid(gate, unseen).execute(system, facts)).toEqual(
+      ok('recorded'),
+    );
+    // The second worker did not see the rows when it looked: it writes nothing at all.
+    ledger.hasSellerOrder = () => Promise.resolve(false);
+    try {
+      await expect(pay(order)).rejects.toThrow('without its rewards');
+    } finally {
+      ledger.hasSellerOrder = recorded;
+    }
+    expect(await statusOf(order)).toEqual(['HELD']);
+    expect(await settle(order, 'confirmed')).toEqual(ok('released'));
+    expect(await taken(source)).toEqual([0n]);
+    expect(await commissionRows(order)).toEqual([['commission', 300n, null]]);
+  });
+
+  it('lets a hold and a payment meet in any order', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const source = sourceOf();
+    await grant(source, amountFor(sellerId, 9000n));
+    for (let round = 0; round < 5; round += 1) {
+      const order = orderOf(sellerId);
+      const before = (await taken(source))[0]!;
+      const [, paid] = await Promise.all([hold(order), pay(order)]);
+      expect(paid).toEqual(ok('recorded'));
+      await settle(order, 'confirmed');
+      const [row] = await commissionRows(order);
+      const given = (await taken(source))[0]! - before;
+      expect(row).toEqual(['commission', 300n - given, given === 0n ? null : given]);
+    }
+  });
+
   it('lets only one of a payment and a cancellation have the hold', async () => {
     const sellerId = ids.next<'Seller'>();
     const source = sourceOf();
@@ -490,6 +556,11 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       invalid,
     );
     expect(await grant(sourceOf(), { ...rateFor(sellerId, null), months: 25 })).toEqual(invalid);
+    const bothRates = [
+      rateFor(sellerId, null),
+      { ...rateFor(sellerId, null), part: 'REFERRER_RATE' },
+    ];
+    expect(await grant(sourceOf(), ...(bothRates as CommissionRewardGrant[]))).toEqual(invalid);
     expect(await close(source, 'BECAUSE')).toEqual(invalid);
     const line = { ...order.held.lines[0]!, quotedReward: -1n };
     expect(await hold({ ...order, held: { ...order.held, lines: [line] } })).toEqual(invalid);

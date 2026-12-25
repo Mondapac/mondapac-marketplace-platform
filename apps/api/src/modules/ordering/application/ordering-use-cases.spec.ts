@@ -111,6 +111,7 @@ import {
 import { ComparablePaymentsQuery } from './use-cases/comparable-payments.use-case';
 import { CompareOrderContact } from './use-cases/compare-order-contact.use-case';
 import { finishWait } from './finish-credit-orders';
+import { CheckoutSummaryOf } from './use-cases/checkout-summary.use-case';
 import { FinishCreditOrders } from './use-cases/finish-credit-orders.use-case';
 import { SettleCancelledCredit } from './use-cases/settle-cancelled-credit.use-case';
 import { OrderPaymentRefQuery } from './use-cases/order-payment-ref.use-case';
@@ -5840,6 +5841,28 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect([held.lineAmount, held.quotedReward]).toEqual([1000n, commissionOf(1000n)]);
       });
 
+      it('holds what the returned quote counted when the shares go back and forth', async () => {
+        let first: bigint | null = null;
+        const calculate = promotions.calculate.bind(promotions);
+        promotions.calculate = (request) => {
+          first ??= request.orderCommission.amount;
+          const fits = request.orderCommission.amount >= first;
+          promotions.lineDiscount = (l) =>
+            l.productId === (OFFER_1 as string)
+              ? fits
+                ? { sellerShare: 1000n, platformShare: 10n }
+                : { sellerShare: 0n, platformShare: 5n }
+              : null;
+          return calculate(request);
+        };
+        // More than the commission of the smaller line: only the full line can carry it.
+        amountOf(SELLER_A, 200n);
+        const order = await placed();
+        expect(order.lines.find((l) => lineKey(l) === OFFER_1)!.discountAmount).toBe(5n);
+        const quoted = commissionRewards.held[0]!.sellerOrders.flatMap((one) => one.lines);
+        expect(quoted.reduce((sum, line) => sum + line.quotedReward, 0n)).toBe(200n);
+      });
+
       it.each(['refused', 'down'] as const)(
         'goes on to the card when the hold is %s',
         async (mode) => {
@@ -5856,7 +5879,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const started = await start();
         if (!started.ok) throw new Error('not started');
         expect(started.value.total).toEqual(money(3349n, currency));
-        expect(Object.keys(started.value).join(' ')).not.toMatch(/reward|commission/iu);
+        const summary = await new CheckoutSummaryOf(gate, deps).execute(customer, {
+          addressId: ADDRESS,
+        });
+        expect(summary.ok).toBe(true);
+        const told = JSON.stringify([started, summary], (_key, value: unknown) =>
+          typeof value === 'bigint' ? value.toString() : value,
+        );
+        expect(told).toContain('3349');
+        expect(told).not.toMatch(/reward|commission/iu);
       });
     });
 

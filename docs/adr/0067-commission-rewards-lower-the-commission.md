@@ -18,8 +18,8 @@ reward is written, when it counts as spent, and who decides that it was earned.
    kind, so payouts, statements and reports stay right without knowing about rewards.
 2. **The lowest rate wins; rates never add up.** A reward's rate counts only below the line's own
    rate. An amount then takes what is left. A line's commission is never below zero.
-3. **It is counted in the quote.** Mondapac's share of a discount is capped by the commission left
-   after the rewards, so an order never costs more than it earns.
+3. **It is counted in the quote.** Mondapac's share of a discount on goods is capped by the commission
+   left after the rewards. What was never under that cap (free delivery, special campaigns) still is not.
 4. **It is held when the order is stored, never more than the quote counted.** Paid: used. Cancelled:
    given back, by the event, with a sweep behind it. A hold that fails never stops a buyer: the
    seller pays the full commission of that order.

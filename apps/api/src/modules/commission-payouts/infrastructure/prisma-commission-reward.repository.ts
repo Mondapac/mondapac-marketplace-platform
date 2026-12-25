@@ -1,10 +1,12 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import { sqlStateOf } from '../../../platform/persistence/conflict-classifier';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type {
-  CommissionRewardRepository,
-  RewardHold,
-  RewardSource,
+import {
+  RewardPeriodTakenError,
+  type CommissionRewardRepository,
+  type RewardHold,
+  type RewardSource,
 } from '../application/ports/commission-reward.repository';
 import type {
   CommissionReward,
@@ -16,6 +18,8 @@ import type {
   RewardSourceKind,
   RewardSourcePart,
 } from '../domain/commission-reward';
+
+const EXCLUSION_VIOLATION = '23P01';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -135,24 +139,29 @@ export class PrismaCommissionRewardRepository implements CommissionRewardReposit
   async insert(market: MarketContext, rewards: readonly CommissionReward[]) {
     if (rewards.length === 0) return;
     // Never `skipDuplicates`: it would also swallow a refused lower-rate period.
-    await this.prisma.tx(market).commissionPayoutsReward.createMany({
-      data: rewards.map((reward) => ({
-        id: reward.id,
-        marketId: market.marketId,
-        tenantId: market.tenantId,
-        sellerId: reward.sellerId,
-        sourceKind: reward.sourceKind,
-        sourceId: reward.sourceId,
-        sourcePart: reward.sourcePart,
-        kind: reward.kind,
-        rateBps: reward.rateBps,
-        capMinor: reward.capMinor,
-        currency: reward.currency,
-        startsAt: toDate(reward.startsAt),
-        endsAt: toDate(reward.endsAt),
-        grantedAt: toDate(reward.grantedAt),
-      })),
-    });
+    try {
+      await this.prisma.tx(market).commissionPayoutsReward.createMany({
+        data: rewards.map((reward) => ({
+          id: reward.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          sellerId: reward.sellerId,
+          sourceKind: reward.sourceKind,
+          sourceId: reward.sourceId,
+          sourcePart: reward.sourcePart,
+          kind: reward.kind,
+          rateBps: reward.rateBps,
+          capMinor: reward.capMinor,
+          currency: reward.currency,
+          startsAt: toDate(reward.startsAt),
+          endsAt: toDate(reward.endsAt),
+          grantedAt: toDate(reward.grantedAt),
+        })),
+      });
+    } catch (error) {
+      if (sqlStateOf(error) === EXCLUSION_VIOLATION) throw new RewardPeriodTakenError();
+      throw error;
+    }
   }
 
   async cancel(
