@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-country-of-origin-translated",
+  "area": "storefront",
+  "title": "Show the country of origin in the buyer's language",
+  "desc": "A country code stored as a text specification is turned into its English name by the API. A site in another language shows the English name too.",
+  "src": "small faults of the browser try, 25 December 2026",
+  "date": "2026-12-25",
+  "trig": "with the first buyer language after English",
+  "prio": "پایین",
+  "status": "موکول"
+}

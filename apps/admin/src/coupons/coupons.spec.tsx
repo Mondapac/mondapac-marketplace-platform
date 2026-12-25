@@ -436,6 +436,29 @@ describe('giving a coupon', () => {
     expect(second?.[2]).toEqual(first?.[2]);
   });
 
+  it('finds an order by a part of its number, and asks the API only for a whole one', async () => {
+    card();
+    fireEvent.click(await screen.findByRole('button', { name: 'Give an apology coupon' }));
+    fireEvent.click(await screen.findByRole('combobox', { name: /^Order/ }));
+    await screen.findByRole('option', { name: /MP-7K3D-9QXA/ });
+    const search = async (text: string) => {
+      const before = reads('ordering/').length;
+      fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+        target: { value: text },
+      });
+      await waitFor(() => expect(reads('ordering/').length).toBe(before + 1));
+      return reads('ordering/').at(-1);
+    };
+    expect(await search('7k3d')).not.toContain('q=');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
+    expect(await search('mp-7k3d-9')).not.toContain('q=');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
+    expect(await search('ZZZZ')).not.toContain('q=');
+    await waitFor(() => expect(screen.queryByRole('option', { name: /MP-/ })).toBeNull());
+    expect(await search('7k3d 9qxa')).toContain('q=7k3d+9qxa');
+    expect(await screen.findByRole('option', { name: /MP-7K3D-9QXA/ })).toBeTruthy();
+  });
+
   it('gives an apology for a paid order and says beforehand that it needs a second admin', async () => {
     reply.command = () => ok({ status: 'PENDING', coupon: null });
     card();

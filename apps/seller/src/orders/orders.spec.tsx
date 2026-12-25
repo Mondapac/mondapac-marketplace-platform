@@ -471,7 +471,7 @@ describe('OrderDetail', () => {
     expect(screen.getByText('Instant, under 2 hours')).toBeTruthy();
   });
 
-  it('marks the order ready with an empty body, then shows it as ready and arranged by MondaPac', async () => {
+  it('marks the order ready with an empty body, then shows it as ready and arranged by Mondapac', async () => {
     call.mockResolvedValue({
       ok: true,
       status: 200,
@@ -488,7 +488,7 @@ describe('OrderDetail', () => {
     );
     expect(await screen.findByText('Ready', { selector: 'span' })).toBeTruthy();
     expect(screen.getByText(/You marked this order ready 14 Oct.*11:00 am/)).toBeTruthy();
-    expect(screen.getByText(/MondaPac is arranging the delivery/)).toBeTruthy();
+    expect(screen.getByText(/Mondapac is arranging the delivery/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mark ready' })).toBeNull();
     // Focus moves to the announced result instead of being lost with the button.
     const result = screen.getByRole('status');
@@ -501,7 +501,7 @@ describe('OrderDetail', () => {
     const button = screen.getByRole('button', { name: 'Mark ready' });
     const hint = document.getElementById(button.getAttribute('aria-describedby') ?? '');
     expect(hint?.textContent).toBe(
-      "Tell MondaPac this order is packed. MondaPac chooses the courier and delivers it, so you don't need to.",
+      "Tell Mondapac this order is packed. Mondapac chooses the courier and delivers it, so you don't need to.",
     );
     expect(screen.getByText('Preparing', { selector: 'span' })).toBeTruthy();
   });
@@ -556,7 +556,7 @@ describe('OrderDetail', () => {
     expect(screen.queryByText(/UTC/)).toBeNull();
     expect(
       screen.getByText(
-        'MondaPac is still assigning a courier. Keep the order packed and ready. No action needed.',
+        'Mondapac is still assigning a courier. Keep the order packed and ready. No action needed.',
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^(Mark|Confirm)/ })).toBeNull();
@@ -693,7 +693,7 @@ describe('Pickup handover', () => {
   it('tells the shop when the customer must collect by, and not on other methods', () => {
     mountDetail(readyPickup({ collectBy: '2026-10-15T11:00:00.000Z' }));
     expect(
-      screen.getByText(/The customer must collect it by .* MondaPac cancels the order/),
+      screen.getByText(/The customer must collect it by .* Mondapac cancels the order/),
     ).toBeTruthy();
     cleanup();
     mountDetail(readyPickup({ collectBy: null }));

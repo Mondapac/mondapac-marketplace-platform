@@ -258,6 +258,9 @@ describe('the form', () => {
     expect(sent()).toHaveLength(0);
     fireEvent.click(screen.getByRole('combobox', { name: /^Customer group/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Staff/ }));
+    expect(
+      await screen.findByText(/only for the customers of the customer group “Staff”\./),
+    ).toBeTruthy();
     // The test cart asks whether its customer is in the group.
     expect(screen.getByRole('switch', { name: 'The customer belongs to the group' })).toBeTruthy();
     press('Create promotion');

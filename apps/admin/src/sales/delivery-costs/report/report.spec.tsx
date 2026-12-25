@@ -242,7 +242,7 @@ describe('Delivery cost report', () => {
       within(table())
         .getAllByRole('rowheader')
         .map((cell) => cell.textContent);
-    expect(names()).toEqual(['MondaPac Drive', 'Uber Direct', 'Zoom2u', 'Not known', 'Total']);
+    expect(names()).toEqual(['Mondapac Drive', 'Uber Direct', 'Zoom2u', 'Not known', 'Total']);
     fireEvent.click(screen.getByRole('radio', { name: 'State' }));
     expect(names()).toEqual(['QLD', 'NSW', 'Total']);
     fireEvent.click(screen.getByRole('radio', { name: 'Method' }));

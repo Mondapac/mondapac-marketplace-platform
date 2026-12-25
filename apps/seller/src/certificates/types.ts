@@ -230,7 +230,7 @@ export interface CertificateActivities {
   readonly held: readonly string[];
   /** Activity id to its name; an activity that is no longer offered is absent. */
   readonly names: Readonly<Record<string, string>>;
-  /** The member may ask MondaPac for other activities (the Store profile page). */
+  /** The member may ask Mondapac for other activities (the Store profile page). */
   readonly canAskForChange: boolean;
 }
 

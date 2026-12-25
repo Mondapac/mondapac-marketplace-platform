@@ -16,6 +16,7 @@ import { panelHostFor } from '../../../src/server/bff.ts';
 import { loadCatalogPage } from '../../../src/server/catalog-page.ts';
 import { panelConfig } from '../../../src/server/config.ts';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
+import { readSellerZone } from '../../../src/server/seller-zone.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 
 export async function generateMetadata() {
@@ -80,7 +81,7 @@ export default async function ReviewsPage({
         accountId={session.accountId}
         marketId={marketId}
         csrfToken={session.csrfToken}
-        timeZone={session.timezone}
+        timeZone={session.timezone ?? (await readSellerZone())}
       />
     </SellerShell>
   );

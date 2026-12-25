@@ -492,6 +492,26 @@ interface FoundCustomer {
   readonly displayName: string | null;
 }
 const CHOICES = 20;
+/** One full page: a part of an order number is looked for in the customer's latest orders. */
+const ORDER_CHOICES = 100;
+/** An order number as it is compared: case, dashes and spaces do not matter, O is 0, I and L are 1. */
+const orderKey = (text: string): string =>
+  text
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/gu, '')
+    .replace(/^MP(?=.{8})/u, '')
+    .replace(/O/gu, '0')
+    .replace(/[IL]/gu, '1');
+/** The API finds an order only by its whole number, with or without the seller's part, or its id. */
+const isWholeOrderNumber = (text: string): boolean =>
+  /^\s*(?:MP)?[\s-]*[0-9A-Z]{4}[\s-]*[0-9A-Z]{4}(?:[\s-]+[1-9]\d{0,2})?\s*$/iu.test(text) ||
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(text.trim());
+/** The orders a part of a number names; every order the API answered for a whole one or none. */
+function ordersOf(orders: readonly AdminOrderRow[], text: string): readonly AdminOrderRow[] {
+  if (isWholeOrderNumber(text)) return orders;
+  const typed = orderKey(text.replace(/^\s*MP?(?:[\s-]+|$)/iu, ''));
+  return typed === '' ? orders : orders.filter((row) => orderKey(row.reference).includes(typed));
+}
 
 function CustomerField({
   value,
@@ -576,9 +596,9 @@ function OrderField({
       const query = new URLSearchParams({
         accountId,
         paymentState: 'captured',
-        ...(text === '' ? {} : { q: text }),
+        ...(isWholeOrderNumber(text) ? { q: text } : {}),
         page: '1',
-        pageSize: String(CHOICES),
+        pageSize: String(ORDER_CHOICES),
         paging: 'prev-next',
       });
       const result = await callApi<Pick<AdminOrderPage, 'orders'>>(
@@ -586,7 +606,9 @@ function OrderField({
         `ordering/admin/orders?${query.toString()}`,
       );
       // The orders list names its rows `orders`, not `items`.
-      return result.ok ? { ...result, body: { items: result.body.orders } } : result;
+      return result.ok
+        ? { ...result, body: { items: ordersOf(result.body.orders, text) } }
+        : result;
     },
     [accountId],
   );

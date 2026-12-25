@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
-import { displayZone } from '../../shared/format.ts';
+import { localZone } from '../../shared/format.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import { FooterEditor } from './footer-editor.tsx';
 import {
@@ -25,7 +25,7 @@ export async function FooterRoute() {
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  const { permissionKeys, timezone, csrfToken } = gate.session;
+  const { permissionKeys, timezone, marketTimezone, csrfToken } = gate.session;
   if (!permissionKeys.includes(FOOTER_READ_PERMISSION)) {
     return <ContentNoAccess session={gate.session} activeId="footer" />;
   }
@@ -45,7 +45,7 @@ export async function FooterRoute() {
           canEdit={permissionKeys.includes(FOOTER_EDIT_PERMISSION)}
           canPublish={permissionKeys.includes(FOOTER_PUBLISH_PERMISSION)}
           csrfToken={csrfToken}
-          zone={displayZone(timezone)}
+          zone={localZone(timezone, marketTimezone)}
         />
       )}
     </AdminShell>

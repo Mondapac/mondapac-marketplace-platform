@@ -191,7 +191,9 @@ shop (`SELLER`). `marketing.seller_sources` holds the one source of a shop, anot
 The templates (name, when it usually falls in words, categories, weeks to prepare, suggested text)
 are Market config `marketing.occasions`. The system never works out a date: an admin confirms the
 first and last day of each year (`marketing.occasion_dates`), and until then the calendar lists the
-occasion without dates. An occasion belongs to the year it starts in. Days are calendar days of the
+occasion without dates. It stops asking once the occasion cannot be ahead any more: after the config's
+`overBy` (`MM-DD`, the last day it can be on in any year), or, for one that moves through the whole
+year and has no `overBy`, when less of the year is left than its weeks to prepare. An occasion belongs to the year it starts in. Days are calendar days of the
 Market's zone.
 
 ## Access
