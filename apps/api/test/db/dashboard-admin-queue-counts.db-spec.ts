@@ -36,7 +36,11 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
   let listings: () => Promise<{ active: number; outOfStock: number }>;
 
   beforeAll(() => {
-    db = createPersistence();
+    // A count and its overdue part are two statements. Each unit below reads both on one snapshot,
+    // so a row another file writes between them cannot make them disagree.
+    db = createPersistence({
+      urlParameters: { options: '-c default_transaction_isolation=repeatable\\ read' },
+    });
     const catalog = new PrismaCatalogWorkQueueCountReader(db.service);
     const pricing = new PrismaPricingWorkQueueCountReader(db.service);
     const security = new PrismaSecurityWorkQueueCountReader(db.service);
@@ -78,9 +82,8 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
   afterAll(() => db.close());
 
   const read = async <T>(work: () => Promise<T>) => {
-    const result = await db.unitOfWork.run(market, async () => ok(await work()), {
-      readOnly: true,
-    });
+    // Not `readOnly`: such a unit opens no transaction (ADR-0025), so it has no snapshot.
+    const result = await db.unitOfWork.run(market, async () => ok(await work()));
     if (!result.ok) throw new Error('read failed');
     return result.value;
   };
@@ -149,8 +152,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
     expect(whole(await read(() => opened(BEFORE_ANY, AFTER_ALL)))).toBe(true);
     expect(await read(() => opened(BEFORE_ANY, BEFORE_ANY.add({ hours: 1 })))).toBe(0);
     const live = await read(listings);
-    // Two counts side by side with no transaction: other files' writes may land between them,
-    // so only their shape is checked.
+    // Other files write listings at the same time, so only the shape of the counts is checked.
     expect(whole(live.active) && whole(live.outOfStock)).toBe(true);
   });
 });
