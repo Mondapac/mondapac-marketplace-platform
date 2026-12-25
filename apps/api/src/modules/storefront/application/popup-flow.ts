@@ -12,6 +12,7 @@ import {
   parseNewPopup,
   picturesOf,
   popupStatusOf,
+  isStoredSignUp,
   readContent,
   readTargeting,
   readTiming,
@@ -23,7 +24,7 @@ import {
   type PopupStatus,
   type PopupTargeting,
   type PopupTiming,
-  unservedTargets,
+  unservedParts,
 } from '../domain/popups';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
@@ -71,8 +72,8 @@ export type PopupFailure =
   /** Approve of a draft whose page scope is not live in this Market, or whose area it does not have. */
   | { readonly code: 'storefront.popup-target-invalid'; readonly fields: Problems }
   /**
-   * Approve or resume of a version aimed at a page kind the buyer site does not show yet, or at an
-   * area saved before areas were named by code (popup upgrade Y5): it would be live and not seen
+   * Approve or resume of a version with a layout the buyer site does not have yet (the sign-up form,
+   * until guest sign-up PR 1.3), aimed at a page kind it does not show yet, or at an area saved before areas were named by code (popup upgrade Y5): it would be live and not seen
    * there (partly or at all). One field per refused part.
    */
   | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
@@ -235,8 +236,8 @@ export function attentionOf(
 ): PopupAttention[] {
   const over = Temporal.Instant.compare(now, popup.endsAt) >= 0;
   if (live === null || popup.state === 'archived' || over) return [];
-  const targeting = readTargeting(live.targeting);
-  return targeting !== null && unservedTargets(targeting).length > 0 ? ['target-not-served'] : [];
+  const unserved = unservedParts(readContent(live.content), readTargeting(live.targeting));
+  return unserved.length > 0 ? ['target-not-served'] : [];
 }
 
 export function summaryOf(
@@ -297,6 +298,9 @@ export async function detailOf(
               'content.body': draft.content.body,
               'content.ctaLabel': draft.content.ctaLabel,
               'content.dismissLabel': draft.content.dismissLabel,
+              ...Object.fromEntries(
+                draft.content.benefits.map((text, index) => [`content.benefits[${index}]`, text]),
+              ),
               'content.image.alt': draft.content.image?.alt,
               'content.picture.description': draft.content.picture?.description,
             },
@@ -532,6 +536,16 @@ export async function updatePopupDraft(
     const popup = locked.popup;
     const parsed = parseDraft(input.body, popup.format);
     if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
+    // A popup never turns into a sign-up form, or out of one: its audience, its trigger and what is
+    // counted of it would change under the people who already met it.
+    const current = await deps.popups.versionsByIds(
+      context.market,
+      [popup.draftVersionId ?? popup.liveVersionId].filter((id) => id !== null),
+    );
+    const signUp = parsed.value.content.layout === 'sign-up';
+    if (current[0] !== undefined && isStoredSignUp(current[0].content) !== signUp) {
+      return err(invalidField('content.layout', 'fixed'));
+    }
     const missing = await libraryImageProblems(deps, context, parsed.value.content);
     if (missing.length > 0) return err({ code: 'validation.failed', fields: missing });
     const saved = await saveNextDraft(deps, context, popup, parsed.value, stamp);

@@ -2,7 +2,7 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Problems } from '../domain/fields';
 import { sharedPages, sharedWindow } from '../domain/popup-overlap';
-import { servedOrder, type PopupStatus } from '../domain/popups';
+import { hasNoEnd, servedOrder, type PopupStatus } from '../domain/popups';
 import { adminOf } from './page-flow';
 import {
   readPopupRows,
@@ -105,7 +105,10 @@ export async function viewPopupCalendar(
       ranked.slice(index + 1).flatMap((second) => {
         const both = sharedWindow(first.view, second.view);
         const window = both === null ? null : sharedWindow(both, asked);
-        return window === null ? [] : [{ first, second, window }];
+        if (both === null || window === null) return [];
+        // Cut to the asked days, but two popups without an end have no end here either.
+        const endsAt = hasNoEnd(both.endsAt) ? both.endsAt : window.endsAt;
+        return [{ first, second, window: { ...window, endsAt } }];
       }),
     )
     .sort((a, b) => Temporal.Instant.compare(a.window.startsAt, b.window.startsAt));

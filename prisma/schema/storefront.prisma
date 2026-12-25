@@ -391,7 +391,8 @@ model StorefrontPopup {
   internalName       String                   @map("internal_name")
   state              String
   startsAt           DateTime                 @map("starts_at") @db.Timestamptz(6)
-  /// Required, after startsAt and at most 2160 hours (90 days) later (CHECK).
+  /// Required, after startsAt and at most 2160 hours (90 days) later, or 9999-12-31: no end, for a
+  /// sign-up form only (CHECK here for the two moments, on the versions for the layout too).
   endsAt             DateTime                 @map("ends_at") @db.Timestamptz(6)
   /// 1 to 100; the larger number is shown first when several popups qualify (CHECK).
   priority           Int

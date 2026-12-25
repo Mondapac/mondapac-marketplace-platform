@@ -6,8 +6,10 @@ import type { ReactNode } from 'react';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { PopupButtonPath } from './popup-button-path.tsx';
 import { CountedHelp, EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
+import { BENEFIT_FIELDS } from './popup-form.ts';
 import { PopupDesignFields, PopupPictureFields, type PopupPictureTools } from './popup-picture.tsx';
 import {
+  BENEFIT_MAX,
   BODY_MAX,
   CTA_MAX,
   EYEBROW_MAX,
@@ -20,7 +22,9 @@ import {
  * What buyers read, and the name only admins see. The format was chosen when the popup was started
  * and cannot be changed; a top bar has no small line, text, picture or "No thanks", and is the only
  * one with a choice of where its text stands. A picture-only popup has its designed picture, what
- * the picture opens and "Not now" instead of the words. `translations` stands under the fields
+ * the picture opens and "Not now" instead of the words, and a
+ * sign-up form has a title, a text and lines about what an account is good for: the form itself is the
+ * site's own. `translations` stands under the fields
  * and stays usable where they are read-only: a translator needs no popup permission to edit.
  */
 export function PopupContentSection({
@@ -44,7 +48,7 @@ export function PopupContentSection({
     <>
       <p className="m-0 text-sm text-fg">
         {t('format-fixed', {
-          format: form.layout === 'picture' ? t('format-picture') : tformat(form.format),
+          format: form.layout === 'card' ? tformat(form.format) : t(`format-${form.layout}`),
         })}
       </p>
       <TextField
@@ -97,6 +101,88 @@ export function PopupContentSection({
       </ContentCard>
     );
   }
+  // No offer can be linked to a sign-up form, so its warning about a typed amount says so.
+  const numbers = form.layout === 'sign-up' ? 'no-offer' : 'offer';
+  const headline = (
+    <TextField
+      label={t('headline')}
+      value={form.headline}
+      autoComplete="off"
+      error={errorOf('headline')}
+      help={
+        <CountedHelp
+          text={t(form.layout === 'sign-up' ? 'headline-help-sign-up' : 'headline-help')}
+          value={form.headline}
+          max={HEADLINE_MAX}
+          warnNumbers={numbers}
+        />
+      }
+      onChange={(event) => change({ headline: event.target.value }, 'headline')}
+    />
+  );
+  const body = (
+    <TextAreaField
+      label={t('body')}
+      optionalLabel={t('optional')}
+      rows={3}
+      value={form.body}
+      error={errorOf('body')}
+      help={
+        <CountedHelp text={t('body-help')} value={form.body} max={BODY_MAX} warnNumbers={numbers} />
+      }
+      onChange={(event) => change({ body: event.target.value }, 'body')}
+    />
+  );
+  if (form.layout === 'sign-up') {
+    return (
+      <ContentCard title={t('section.content')} disabled={disabled} translations={translations}>
+        {start}
+        {headline}
+        {body}
+        <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+          <legend className="mb-1.5 p-0 text-sm font-medium text-fg">{t('benefits')}</legend>
+          <p className="m-0 text-sm text-fg-muted">{t('benefits-help')}</p>
+          {BENEFIT_FIELDS.map((field, index) => (
+            <TextField
+              key={field}
+              label={t('benefit', { number: index + 1 })}
+              optionalLabel={t('optional')}
+              value={form.benefits[index] ?? ''}
+              autoComplete="off"
+              error={errorOf(field)}
+              help={
+                <CountedHelp
+                  text={t('benefit-help')}
+                  value={form.benefits[index] ?? ''}
+                  max={BENEFIT_MAX}
+                  warnNumbers={numbers}
+                />
+              }
+              onChange={(event) =>
+                // A line may be a problem only because of another one, so all are read again.
+                change(
+                  { benefits: form.benefits.with(index, event.target.value) },
+                  ...BENEFIT_FIELDS,
+                )
+              }
+            />
+          ))}
+        </fieldset>
+        <TextField
+          label={t('keep-browsing')}
+          optionalLabel={t('optional')}
+          value={form.dismissLabel}
+          autoComplete="off"
+          error={errorOf('dismissLabel')}
+          help={
+            <CountedHelp text={t('keep-browsing-help')} value={form.dismissLabel} max={CTA_MAX} />
+          }
+          onChange={(event) => change({ dismissLabel: event.target.value }, 'dismissLabel')}
+        />
+        <p className="m-0 text-sm text-fg-muted">{t('sign-up-own')}</p>
+      </ContentCard>
+    );
+  }
   return (
     <ContentCard title={t('section.content')} disabled={disabled} translations={translations}>
       {start}
@@ -112,44 +198,27 @@ export function PopupContentSection({
               text={t('eyebrow-help')}
               value={form.eyebrow}
               max={EYEBROW_MAX}
-              warnNumbers
+              warnNumbers={numbers}
             />
           }
           onChange={(event) => change({ eyebrow: event.target.value }, 'eyebrow')}
         />
       )}
-      <TextField
-        label={t('headline')}
-        value={form.headline}
-        autoComplete="off"
-        error={errorOf('headline')}
-        help={
-          <CountedHelp
-            text={t('headline-help')}
-            value={form.headline}
-            max={HEADLINE_MAX}
-            warnNumbers
-          />
-        }
-        onChange={(event) => change({ headline: event.target.value }, 'headline')}
-      />
-      {form.format === 'top-bar' ? null : (
-        <TextAreaField
-          label={t('body')}
-          optionalLabel={t('optional')}
-          rows={3}
-          value={form.body}
-          error={errorOf('body')}
-          help={<CountedHelp text={t('body-help')} value={form.body} max={BODY_MAX} warnNumbers />}
-          onChange={(event) => change({ body: event.target.value }, 'body')}
-        />
-      )}
+      {headline}
+      {form.format === 'top-bar' ? null : body}
       <TextField
         label={t('cta')}
         value={form.ctaLabel}
         autoComplete="off"
         error={errorOf('ctaLabel')}
-        help={<CountedHelp text={t('cta-help')} value={form.ctaLabel} max={CTA_MAX} warnNumbers />}
+        help={
+          <CountedHelp
+            text={t('cta-help')}
+            value={form.ctaLabel}
+            max={CTA_MAX}
+            warnNumbers={numbers}
+          />
+        }
         onChange={(event) => change({ ctaLabel: event.target.value }, 'ctaLabel')}
       />
       <PopupButtonPath
