@@ -18,7 +18,7 @@ export const MARKETING_SELLER_REFERRAL_TERMS_STEP_UP = 'marketing.seller-referra
  * Approving a shop referral that is held (PR 3.6): it opens a reward the check would not. The use
  * case spends the proof in the unit that writes the decision.
  */
-export const MARKETING_SELLER_REFERRAL_APPROVE_STEP_UP = 'marketing.seller-referral.approve';
+export const MARKETING_SELLER_REFERRAL_DECIDE_STEP_UP = 'marketing.seller-referral.decide';
 
 export const MARKETING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   {
@@ -34,7 +34,7 @@ export const MARKETING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     audience: 'admin',
   },
   {
-    key: MARKETING_SELLER_REFERRAL_APPROVE_STEP_UP,
+    key: MARKETING_SELLER_REFERRAL_DECIDE_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

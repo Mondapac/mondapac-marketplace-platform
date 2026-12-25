@@ -720,7 +720,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       });
     stepUp.fresh = false;
     expect(await approve()).toMatchObject({
-      error: { code: 'second-factor.required', actionKey: 'marketing.seller-referral.approve' },
+      error: { code: 'second-factor.required', actionKey: 'marketing.seller-referral.decide' },
     });
     expect((await rowOf(held)).status).toBe('HELD');
     stepUp.fresh = true;

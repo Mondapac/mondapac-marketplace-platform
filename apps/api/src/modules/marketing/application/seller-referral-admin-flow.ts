@@ -2,7 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor, type ConsumedStepUp } from '../../../platform/authz';
 import {
-  MARKETING_SELLER_REFERRAL_APPROVE_STEP_UP,
+  MARKETING_SELLER_REFERRAL_DECIDE_STEP_UP,
   MARKETING_SELLER_REFERRAL_TERMS_STEP_UP,
 } from '../contracts/step-up';
 import {
@@ -221,7 +221,7 @@ export async function decideSellerReferral(
     const details = await detailsOf(deps, context, before);
     let proof: ConsumedStepUp | null = null;
     if (decision === 'approve') {
-      const spent = await spendProof(deps, context, MARKETING_SELLER_REFERRAL_APPROVE_STEP_UP);
+      const spent = await spendProof(deps, context, MARKETING_SELLER_REFERRAL_DECIDE_STEP_UP);
       if (!spent.ok) return spent;
       proof = spent.value;
     }

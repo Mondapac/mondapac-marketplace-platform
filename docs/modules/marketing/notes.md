@@ -223,7 +223,7 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
   (`identity_holds`: a business, bank account or owner that is not known, one owner's contact, a changed
   bank account) stays until an admin settles it, whatever a later check finds and also while the goal is
   lost again; the database refuses `REACHED` before that. An admin can approve only within 24 hours of
-  the last whole comparison, with a fresh two-step code (`marketing.seller-referral.approve`).
+  the last whole comparison, with a fresh two-step code (`marketing.seller-referral.decide`).
 - **The yearly limit** counts the inviting shop's rewards in a calendar year of the Market; each
   takes a numbered place under a unique key, so two at once never share one. Over the limit the new
   shop still has its reward and the inviting shop has none (`referrerRewarded: false`).
