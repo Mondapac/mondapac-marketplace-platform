@@ -94,6 +94,9 @@ function mount(tab: 'offer' | 'revision' = 'offer') {
         marketId="AU"
         csrfToken="csrf-1"
         zone="Australia/Brisbane"
+        products
+        promotions={null}
+        canOpenSellers={false}
       />
     </NextIntlClientProvider>,
   );

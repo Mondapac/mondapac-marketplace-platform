@@ -87,6 +87,27 @@ describe('gallery on a phone', () => {
   });
 });
 
+describe('the sticky buy bar', () => {
+  const bar = () => document.querySelector<HTMLElement>('.buybar b')!;
+
+  it('marks a sale price by colour and in words, and leaves a normal one plain', async () => {
+    const view = await page((p) => ({
+      ...p,
+      offers: [{ ...p.offers[0], onSpecial: true }],
+    }));
+    expect(bar().className).toBe('sp');
+    expect(within(bar()).getByText('Special price').className).toBe('sr-only');
+    view.unmount();
+    await page((p) => {
+      const plain = { ...p.offers[0] };
+      delete plain.onSpecial;
+      delete plain.wasPrice;
+      return { ...p, offers: [plain] };
+    });
+    expect(bar().className).toBe('');
+  });
+});
+
 describe('collapsible Details and Specifications', () => {
   const sections = () => Array.from(document.querySelectorAll<HTMLDetailsElement>('details.acc'));
 

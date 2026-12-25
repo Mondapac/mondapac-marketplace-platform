@@ -165,6 +165,16 @@ export interface OwnPickupCodeView extends PickupStatus {
   readonly code: string;
 }
 
+/**
+ * Where the buyer collects one pickup part, in the buyer's own view only. PERSONAL DATA of the
+ * seller: never logged, stored, cached, mailed or put in an event.
+ */
+export interface OwnPickupAddressView {
+  readonly sellerId: Id<'Seller'>;
+  /** The address as display lines; null when it cannot be read now. */
+  readonly lines: readonly string[] | null;
+}
+
 export interface AdminOrderView extends OrderView {
   readonly accountId: Id<'Account'>;
   readonly paymentIntentId: string | null;

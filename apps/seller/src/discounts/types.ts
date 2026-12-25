@@ -21,7 +21,6 @@ export const editDiscountHref = (id: string): string => `${discountHref(id)}/edi
 export const newDiscountHref = (type: DiscountType): string => `${DISCOUNTS_HREF}/new?type=${type}`;
 export const duplicateDiscountHref = (id: string): string =>
   `${DISCOUNTS_HREF}/new?from=${encodeURIComponent(id)}`;
-export const EXCLUSIVE_PERKS_HREF = '/settings/exclusive-perks';
 export const discountPath = (id: string): string =>
   `${DISCOUNTS_WRITE_PATH}/${encodeURIComponent(id)}`;
 
@@ -109,6 +108,9 @@ export interface DiscountTerms {
   readonly combinable: boolean;
   /** Empty is any product of the shop. */
   readonly productIds: readonly string[];
+  /** Whole categories or brands (the API takes them; this panel's form does not offer them yet). */
+  readonly categoryIds: readonly string[];
+  readonly brandIds: readonly string[];
   readonly buyQty: number | null;
   readonly getQty: number | null;
   readonly groupQty: number | null;
@@ -116,6 +118,10 @@ export interface DiscountTerms {
   readonly maxRepeatsPerOrder: number | null;
   readonly flash: { readonly unitLimit: number; readonly timeZone: string } | null;
 }
+
+/** Whether a discount is for whole categories or brands, not for products. */
+export const isForGroups = (terms: Pick<DiscountTerms, 'categoryIds' | 'brandIds'>): boolean =>
+  terms.categoryIds.length > 0 || terms.brandIds.length > 0;
 
 /** `GET promotions/seller/promotions/:id`. */
 export interface DiscountDetail extends DiscountTerms {
@@ -132,6 +138,8 @@ export interface DiscountDetail extends DiscountTerms {
   readonly spentMinor: string;
   /** Null without a budget. */
   readonly budgetUse: BudgetUse | null;
+  /** Why an admin rejected it, with the admin's note; null when it was not. */
+  readonly rejection: { readonly reason: string; readonly note: string | null } | null;
 }
 
 /** `GET promotions/seller/form-options`. */

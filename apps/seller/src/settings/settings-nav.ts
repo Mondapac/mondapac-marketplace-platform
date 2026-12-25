@@ -4,12 +4,16 @@ import {
   CERTIFICATE_VIEW_PERMISSION,
   CERTIFICATES_PATH,
 } from '../certificates/types.ts';
-import { INVITE_LINK_PERMISSION } from '../customers/types.ts';
 import {
   ORDER_ALERTS_DEVICE_PERMISSION,
   ORDER_ALERTS_EDIT_PERMISSION,
   ORDER_ALERTS_HREF,
 } from '../order-alerts/types.ts';
+import {
+  STORE_HOURS_HREF,
+  STORE_HOURS_MANAGE_PERMISSION,
+  STORE_HOURS_VIEW_PERMISSION,
+} from '../store-hours/types.ts';
 import { SOURCE_EDIT_PERMISSION, STOCK_VIEW_PERMISSION } from '../stock/types.ts';
 import {
   STORE_PROFILE_EDIT_PERMISSION,
@@ -23,11 +27,11 @@ import {
 
 // The one map of the seller Settings pages (settings UX design, hub section). The hub, the
 // settings sub-navigation and the sidebar's single Settings item all read it, so they can never
-// disagree. Pages of a phase that has not shipped are absent, not disabled (Delivery & hours,
+// disagree. Pages of a phase that has not shipped are absent, not disabled (Delivery,
 // Roles). Personal account pages (profile, two-step sign-in, sessions) are not
 // settings cards: they live only in the account menu. Payout account is under Accounting in the
-// main menu (menu design v2). Filtering is presentation only: the server
-// authorises every route.
+// main menu (menu design v2), Invite customers and Exclusive perks under Marketing (seller panel
+// upgrade, john, 24 Dec 2026). Filtering is presentation only: the server authorises every route.
 
 export interface SettingsLink {
   readonly id: string;
@@ -66,6 +70,14 @@ export const settingsGroups: readonly SettingsGroup[] = [
         manage: [STORE_PROFILE_EDIT_PERMISSION],
       },
       {
+        // Absent while the Market's switch is off: the session then lacks both keys (R18).
+        id: 'store-hours',
+        labelKey: 'settings.hub.link.store-hours',
+        href: STORE_HOURS_HREF,
+        view: [STORE_HOURS_VIEW_PERMISSION],
+        manage: [STORE_HOURS_MANAGE_PERMISSION],
+      },
+      {
         id: 'stock-locations',
         labelKey: 'settings.hub.link.stock-locations',
         href: '/settings/stock-locations',
@@ -102,32 +114,6 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/team',
         view: [TEAM_VIEW_PERMISSION],
         manage: [TEAM_INVITE_PERMISSION, TEAM_ASSIGN_PERMISSION],
-      },
-    ],
-  },
-  {
-    id: 'customers',
-    labelKey: 'settings.hub.group.customers',
-    icon: 'users',
-    links: [
-      {
-        id: 'invite-customers',
-        labelKey: 'settings.hub.link.invite-customers',
-        href: '/settings/invite-customers',
-        view: [INVITE_LINK_PERMISSION],
-        manage: [INVITE_LINK_PERMISSION],
-      },
-      {
-        id: 'exclusive-perks',
-        labelKey: 'settings.hub.link.exclusive-perks',
-        href: '/settings/exclusive-perks',
-        // Held by any seller role that sees or manages promotions; each card hides on its own key.
-        view: [
-          'promotions.promotion.view',
-          'promotions.promotion.manage',
-          'commission-payouts.earnings.view',
-        ],
-        manage: ['promotions.promotion.manage'],
       },
     ],
   },
@@ -182,6 +168,12 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
   { id: 'store-name', pageId: 'store-profile', labelKey: 'palette.setting.store-name' },
   { id: 'store-logo', pageId: 'store-profile', labelKey: 'palette.setting.store-logo' },
   { id: 'store-banner', pageId: 'store-profile', labelKey: 'palette.setting.store-banner' },
+  {
+    id: 'store-hours-own',
+    pageId: 'store-hours',
+    labelKey: 'palette.setting.store-hours-own',
+    keywordsKey: 'palette.setting.store-hours-own-words',
+  },
   {
     id: 'stock-locations',
     pageId: 'stock-locations',

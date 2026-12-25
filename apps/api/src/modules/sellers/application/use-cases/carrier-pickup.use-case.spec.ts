@@ -25,6 +25,7 @@ import {
   type BusinessFileRevision,
 } from '../../domain/business-file-revision';
 import { identifierIndexKeyOf } from '../../domain/business-identifier';
+import { BuyerPickupAddressRead } from './buyer-pickup-address.use-case';
 import { CarrierPickupRead } from './carrier-pickup.use-case';
 import { RebookCarrierPickupRead } from './rebook-carrier-pickup.use-case';
 
@@ -244,6 +245,53 @@ describe.each(['AU', 'ZZ'] as const)('carrierPickup in Market %s', (code) => {
     });
     expect(!system.ok && system.error.code).toBe('access.denied');
     expect(audit.rows).toHaveLength(1);
+  });
+
+  // The buyer who collects in person (seller panel upgrade 0.2): the same audited read, address only.
+  it('serves the operating address alone to a customer, audited as a read by the buyer', async () => {
+    const approved = await addRevision(1, 'approved');
+    await addRevision(2, 'pending');
+    const actorOf = (population: 'customer' | 'seller' | 'admin') =>
+      testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population,
+          accountId: ids.next<'Account'>(),
+          sessionId: ids.next<'Session'>(),
+          sellerId: population === 'seller' ? sellerId : null,
+        }),
+      );
+    const read = (context: CallContext) =>
+      new BuyerPickupAddressRead(createUseCaseGate(markets, admitAll), {
+        unitOfWork: new TransactionalUnitOfWork([revisions]),
+        revisions,
+        sealer,
+        audit,
+      }).execute(context, { sellerId, sellerOrderId });
+
+    expect(await read(actorOf('customer'))).toEqual({
+      ok: true,
+      value: { sellerId, operatingAddress: { line1: '1 George St', suburb: 'Brisbane' } },
+    });
+    expect(audit.rows).toEqual([
+      expect.objectContaining({
+        action: 'sellers.pickup-address.read-by-buyer',
+        targetId: sellerId,
+        after: { revisionId: approved.id, sellerOrderId },
+      }),
+    ]);
+    expect(JSON.stringify(audit.rows)).not.toContain('George');
+
+    for (const refused of [actorOf('seller'), actorOf('admin'), system]) {
+      const denied = await read(refused);
+      expect(!denied.ok && denied.error.code).toBe('access.denied');
+    }
+    expect(audit.rows).toHaveLength(1);
+    audit.refuse = true;
+    expect(await read(actorOf('customer'))).toEqual({
+      ok: false,
+      error: { code: 'sellers.unavailable' },
+    });
   });
 
   it('returns nothing when the audit row is refused or the content hash does not match', async () => {

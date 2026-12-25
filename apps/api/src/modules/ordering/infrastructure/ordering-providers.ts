@@ -145,6 +145,8 @@ import {
 } from '../application/ports/waiting-orders.reader';
 import { PrismaWaitingOrdersReader } from './prisma-waiting-orders.reader';
 import { PrismaWorkQueueCountReader } from './prisma-work-queue-count.reader';
+import { FacadePickupAddresses } from './facade-pickup-addresses';
+import { PICKUP_ADDRESSES, type PickupAddresses } from '../application/ports/pickup-addresses';
 import { FacadeSellerZones } from './facade-seller-zones';
 import { SELLER_ZONES, type SellerZones } from '../application/ports/seller-zones';
 import { FacadeStoreSchedules } from './facade-store-schedules';
@@ -305,6 +307,13 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: STORE_SCHEDULES,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): StoreSchedules => new FacadeStoreSchedules(sellers),
+  },
+  /** Where the buyer collects a paid pickup part (read from sellers, never kept here). */
+  {
+    provide: PICKUP_ADDRESSES,
+    inject: [SELLERS_FACADE, MarketRegistry],
+    useFactory: (sellers: SellersFacade, markets: MarketRegistry): PickupAddresses =>
+      new FacadePickupAddresses(sellers, markets),
   },
   /** The XLSX writer of the Sales list exports (the shared list-export kit). */
   {

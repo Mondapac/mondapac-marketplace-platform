@@ -87,7 +87,9 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
       unitOfWork,
       storeHours: inMemoryStoreHours(() => rows),
       storeHoursLimits: new MarketConfigStoreHoursLimits(markets),
-      marketHours: { read: () => Promise.resolve({ week: WEEK, acceptanceMinutes: 480 }) },
+      marketHours: {
+        read: () => Promise.resolve({ enabled: true, week: WEEK, acceptanceMinutes: 480 }),
+      },
       revisions: {
         approvedZones: () => Promise.resolve(new Map([[me, { operatingTimezone: zone }]])),
       } as unknown as BusinessFileRevisionRepository,

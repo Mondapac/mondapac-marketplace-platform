@@ -1,0 +1,109 @@
+{
+  "market": "AU",
+  "note": "Starting list of certificate issuers. Every row is written as proposed, never active: the lists below are for export, so an expert's approval is still needed for each issuer. Read README.md before changing a key.",
+  "lists": [
+    {
+      "typeCode": "halal",
+      "source": {
+        "publisher": "Department of Agriculture, Fisheries and Forestry",
+        "title": "List of recognised Islamic bodies for halal certification of red meat",
+        "url": "https://www.agriculture.gov.au/export/controlled-goods/meat/elmer-3/list-islamic-halal-certification",
+        "purpose": "export",
+        "currentAsOf": "2026-10-01",
+        "readOn": "2026-12-24"
+      },
+      "issuers": [
+        {
+          "key": "al-sadeq-association",
+          "displayName": "Al Sadeq Association",
+          "locality": "Thomastown VIC"
+        },
+        {
+          "key": "australian-halal-development-and-accreditation",
+          "displayName": "Australian Halal Development and Accreditation",
+          "locality": "Archerfield QLD"
+        },
+        {
+          "key": "australian-halal-authority-and-advisers",
+          "displayName": "Australian Halal Authority and Advisers",
+          "locality": "Dallas VIC"
+        },
+        {
+          "key": "australian-halal-food-services",
+          "displayName": "Australian Halal Food Services",
+          "locality": "Springwood QLD"
+        },
+        {
+          "key": "australian-national-imams-council",
+          "displayName": "Australian National Imams Council",
+          "locality": "Chullora NSW"
+        },
+        {
+          "key": "global-australian-halal-certification",
+          "displayName": "Global Australian Halal Certification Pty Ltd",
+          "locality": "Carlton VIC"
+        },
+        {
+          "key": "global-halal-trade-centre",
+          "displayName": "Global Halal Trade Centre Pty Ltd",
+          "locality": "Sunnybank Hills QLD"
+        },
+        {
+          "key": "the-halal-approval",
+          "displayName": "The Halal Approval Pty Ltd",
+          "locality": "Auburn NSW"
+        },
+        {
+          "key": "halal-australia",
+          "displayName": "Halal Australia Pty Ltd",
+          "locality": "Parramatta NSW"
+        },
+        {
+          "key": "halal-certification-authority",
+          "displayName": "Halal Certification Authority Pty Ltd",
+          "locality": "Sydney NSW"
+        },
+        {
+          "key": "islamic-coordinating-council-of-victoria",
+          "displayName": "Islamic Coordinating Council of Victoria",
+          "locality": "Airport West VIC"
+        },
+        {
+          "key": "national-halal-accreditation-services-australia",
+          "displayName": "National Halal Accreditation Services Australia",
+          "locality": "Dallas VIC"
+        },
+        {
+          "key": "national-halal-authority",
+          "displayName": "National Halal Authority",
+          "locality": "Coburg North VIC"
+        },
+        {
+          "key": "perth-mosque",
+          "displayName": "Perth Mosque Incorporated",
+          "locality": "Mount Lawley WA"
+        },
+        {
+          "key": "supreme-islamic-council-of-halal-meat-in-australia",
+          "displayName": "Supreme Islamic Council of Halal Meat in Australia Inc",
+          "locality": "South Granville NSW"
+        },
+        {
+          "key": "western-australia-halal-authority",
+          "displayName": "Western Australia Halal Authority",
+          "locality": "Maddington WA"
+        },
+        {
+          "key": "wht-certification-australia",
+          "displayName": "WHT Certification Australia Pty Ltd",
+          "locality": "Weir Views VIC"
+        },
+        {
+          "key": "world-halal-certification-body",
+          "displayName": "World Halal Certification Body",
+          "locality": "Kilkenny SA"
+        }
+      ]
+    }
+  ]
+}

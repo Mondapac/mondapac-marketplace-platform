@@ -122,7 +122,7 @@ describe('cashback card', () => {
     expect(screen.getByRole('button', { name: 'Pause…' })).toBeTruthy();
     expect(
       screen.getByText(
-        "Credit is added after delivery from that store's order amount and can be spent at any MondaPac store. It is paid from your payout.",
+        "Credit is added after delivery from that store's order amount and can be spent at any Mondapac store. It is paid from your payout.",
       ),
     ).toBeTruthy();
     expect(call.mock.calls.map((c) => c[1])).toContain(
@@ -155,7 +155,7 @@ describe('cashback card', () => {
       cashback: [ok({ items: [cashback({ status: 'PAUSED', pausedBy: 'ADMIN' })] })],
     });
     mount();
-    expect(await screen.findByText(/MondaPac paused this cashback/)).toBeTruthy();
+    expect(await screen.findByText(/Mondapac paused this cashback/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Resume…' })).toBeNull();
   });
 

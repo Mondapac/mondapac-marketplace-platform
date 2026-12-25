@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-showcase-used-by-promotions",
+  "area": "admin",
+  "title": "Show on a showcase that promotions use it",
+  "desc": "An editor of a hand-picked showcase can change what a collection discount covers without the promotions permission. Show 'used by N promotions' on the showcase and before it is published.",
+  "src": "PR 2283 (Mojtaba, Mohammad, Hassan)",
+  "date": "2026-12-24",
+  "trig": "Before collection discounts are used with real money",
+  "prio": "پایین",
+  "status": "موکول"
+}

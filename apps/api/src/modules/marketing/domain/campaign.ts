@@ -1,5 +1,6 @@
 import { err, ok, parseMinorUnits, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
+import type { CampaignSpend } from './budget';
 
 // A marketing campaign (marketing plan section 6, PR 4.1): one name, one time, one budget and one
 // goal over the offers (promotions) that belong to it. A campaign never prices anything: linking a
@@ -60,6 +61,8 @@ export interface CampaignRecord extends CampaignTerms {
   readonly id: Id<'Campaign'>;
   readonly status: CampaignStatus;
   readonly currency: string;
+  /** Written by the budget check alone. */
+  readonly spend: CampaignSpend;
   /** Optimistic lock: every change adds one. */
   readonly version: number;
   readonly createdByAccountId: Id<'Account'>;

@@ -32,7 +32,7 @@ export const PROMOTION_TYPES = [
   'BUNDLE',
   /** An item sale in a time window with a limit of units (a seller's or the platform's). */
   'FLASH_SALE',
-  /** A platform cart discount that applies once per generated single-use code. */
+  /** A platform cart discount that applies with a generated code. */
   'BATCH_CODE',
   /** A platform cart discount for a customer segment (a returning customer, a delivery zone). */
   'CUSTOMER_GROUP',
@@ -182,7 +182,7 @@ export interface CalculationPromotion {
    * units already sold); null for no limit. One order never discounts more units than this.
    */
   readonly unitLimit?: number | null;
-  /** The promotion's single-use code was already redeemed: the entered code matches but gives nothing. */
+  /** No use is left of the promotion's generated code: the entered code matches but gives nothing. */
   readonly codeUsed?: boolean;
   /** Who the promotion is for; absent or null is every customer. */
   readonly audience?: Audience | null;

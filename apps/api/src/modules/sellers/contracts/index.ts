@@ -63,6 +63,7 @@ export type { StoreScheduleAnswer } from '../domain/store-schedule-answer';
 export {
   SELLERS_FACADE,
   type AllowedProductTypesOf,
+  type BuyerPickupAddress,
   type CarrierPickup,
   type OfferReviewFlagOf,
   type OfferReviewFlagsOf,

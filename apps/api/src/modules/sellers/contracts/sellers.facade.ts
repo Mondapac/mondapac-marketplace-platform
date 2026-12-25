@@ -94,6 +94,17 @@ export interface CarrierPickup {
   readonly operatingAddress: Readonly<Record<string, string>>;
 }
 
+/**
+ * What `buyerPickupAddress` returns: where the buyer of a paid pickup order collects it, from the
+ * approved revision. PERSONAL DATA (some sellers work from home): shown to that buyer only, never
+ * logged, stored, cached, mailed or put in an event.
+ */
+export interface BuyerPickupAddress {
+  readonly sellerId: Id<'Seller'>;
+  /** The operating address: the fields of the Market's `address.format`. */
+  readonly operatingAddress: Readonly<Record<string, string>>;
+}
+
 /** The seller is unknown here, or has no approved revision yet. Both answer alike. */
 export interface SellerDetailsNotFound {
   readonly code: 'seller.details-not-found';
@@ -499,6 +510,25 @@ export interface SellersFacade {
   ): Promise<
     Result<
       CarrierPickup,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  >;
+
+  /**
+   * `buyerPickupAddress` (seller panel upgrade 0.2): the operating address of the seller's
+   * **approved** revision, for the signed-in customer who collects a paid order there. The caller
+   * must already have found `sellerOrderId` among that customer's own paid pickups: sellers knows
+   * no orders and cannot check it. Rule `own-resources`, customers only. Personal data: one
+   * `sellers.pickup-address.read-by-buyer` audit row is written per read, and a refused row means
+   * nothing is returned. An unknown id, another Market's seller and a seller with no approved
+   * revision are `seller.details-not-found`. Not exposed over HTTP.
+   */
+  buyerPickupAddress(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      BuyerPickupAddress,
       AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
     >
   >;

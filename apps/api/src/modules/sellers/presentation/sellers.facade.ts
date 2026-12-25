@@ -19,6 +19,7 @@ import type { MayProposeCategories } from '../application/use-cases/may-propose-
 import type { AllowedProductTypesSystem } from '../application/use-cases/allowed-product-types-system.use-case';
 import type { AllowedProductTypes } from '../application/use-cases/allowed-product-types.use-case';
 import type { CarrierPickupRead } from '../application/use-cases/carrier-pickup.use-case';
+import type { BuyerPickupAddressRead } from '../application/use-cases/buyer-pickup-address.use-case';
 import type { RebookCarrierPickupRead } from '../application/use-cases/rebook-carrier-pickup.use-case';
 import type { OperatingZones } from '../application/use-cases/operating-zones.use-case';
 import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.use-case';
@@ -48,6 +49,7 @@ import type { HandledAllergensSystem } from '../application/use-cases/handled-al
 import type { SellerSummaries } from '../application/use-cases/seller-summaries.use-case';
 import type {
   AllowedProductTypesOf,
+  BuyerPickupAddress,
   CarrierPickup,
   OfferReviewFlagsOf,
   ReviewerBusinessDetails,
@@ -110,6 +112,7 @@ export interface SellersFacadeUseCases {
   readonly publishedStoreRead: PublishedStoreRead;
   readonly carrierPickup: CarrierPickupRead;
   readonly rebookCarrierPickup: RebookCarrierPickupRead;
+  readonly buyerPickupAddress: BuyerPickupAddressRead;
   readonly pickupPostcodes: PickupPostcodes;
   readonly pickupPostcodesSystem: PickupPostcodesSystem;
   readonly operatingZones: OperatingZones;
@@ -405,6 +408,21 @@ export class SellersFacadeImplementation implements SellersFacade {
     >
   > {
     return this.useCases.rebookCarrierPickup.execute(context, {
+      sellerId: request?.sellerId,
+      sellerOrderId: request?.sellerOrderId,
+    });
+  }
+
+  buyerPickupAddress(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      BuyerPickupAddress,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  > {
+    return this.useCases.buyerPickupAddress.execute(context, {
       sellerId: request?.sellerId,
       sellerOrderId: request?.sellerOrderId,
     });

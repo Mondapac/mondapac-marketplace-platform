@@ -23,6 +23,7 @@ import type { ProductImages, PublicImage } from './ports/product-images';
 import type { PublicVisibility } from './ports/public-visibility';
 import type { PublishedVariants } from './ports/published-variants';
 import type { ShelfDocumentsReader } from './ports/shelf-documents.reader';
+import { StubSalePrices } from './testing/stub-sale-prices';
 import {
   MAX_DETAIL_KEYS,
   BADGES_DEADLINE_MS,
@@ -178,6 +179,8 @@ describe.each([
   let variants: StubVariants;
   let images: StubImages;
   let deps: ProductDetailDependencies;
+  let sales: StubSalePrices;
+  let wasAllowed: Set<Id<'Variant'>>;
 
   const content = (): DetailProduct => ({
     name: 'Dates',
@@ -197,6 +200,7 @@ describe.each([
       price: money(amount),
       taxInclusive: true,
       special: null,
+      regularPrice: null,
       ...extra,
     });
   };
@@ -210,6 +214,8 @@ describe.each([
     variants = new StubVariants();
     images = new StubImages();
     sources.product_ = { product: content() };
+    sales = new StubSalePrices();
+    wasAllowed = new Set();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       shelves,
@@ -218,6 +224,10 @@ describe.each([
       policy: new ConfigSearchPolicy(markets),
       variants,
       images,
+      sales,
+      wasPrice: {
+        eligible: (_context, unit) => Promise.resolve(wasAllowed.has(unit.variantId)),
+      },
     };
   });
 
@@ -242,6 +252,62 @@ describe.each([
       expect.objectContaining({ variantId: variant(2), label: null, price: money(1200n) }),
     ]);
     expect(shelves.asked).toEqual([{ productId: PRODUCT, limit: MAX_DETAIL_OFFERS }]);
+  });
+
+  it('shows the sale of a unit, and orders the Offers by what they cost now', async () => {
+    const ends = Temporal.Instant.from('2027-01-02T00:00:00Z');
+    shelves.documents = [hit(1), hit(2)];
+    price(1, 1, 900n);
+    price(1, 2, 1200n);
+    price(2, 1, 700n);
+    sales.set({ offerId: offer(1), variantId: variant(1) }, money(600n), ends);
+    wasAllowed.add(variant(1));
+
+    const result = await run();
+
+    expect(result.ok && result.value.offers.map((o) => o.offerId)).toEqual([offer(1), offer(2)]);
+    expect(result.ok && result.value.offers[0]?.units).toMatchObject([
+      { price: money(900n), sale: { price: money(600n), endsAt: ends }, regularPrice: money(900n) },
+      { price: money(1200n), sale: null, regularPrice: null },
+    ]);
+    expect(result.ok && result.value.offers[1]?.units[0]?.regularPrice).toBeNull();
+    expect(sales.asked[0]).toMatchObject({
+      actor: 'anonymous',
+      units: [{ productId: PRODUCT }, { productId: PRODUCT }, { productId: PRODUCT }],
+    });
+  });
+
+  it('shows the regular price of a special only when the was-price rule allows it', async () => {
+    shelves.documents = [hit(1)];
+    const special = { endsAt: Temporal.Instant.from('2027-01-02T00:00:00Z') };
+    price(1, 1, 900n, { special, regularPrice: money(1100n) });
+    const refused = await run();
+    expect(refused.ok && refused.value.offers[0]?.units[0]?.regularPrice).toBeNull();
+
+    wasAllowed.add(variant(1));
+    const shown = await run();
+    expect(shown.ok && shown.value.offers[0]?.units[0]).toMatchObject({
+      special,
+      sale: null,
+      regularPrice: money(1100n),
+    });
+
+    // A sale on top of the special: still the regular price, never the special, is struck.
+    sales.set({ offerId: offer(1), variantId: variant(1) }, money(800n));
+    const both = await run();
+    expect(both.ok && both.value.offers[0]?.units[0]?.regularPrice).toEqual(money(1100n));
+  });
+
+  it('shows the prices without a sale when promotions fail', async () => {
+    shelves.documents = [hit(1)];
+    price(1, 1, 900n);
+    sales.failing = true;
+    const result = await run();
+    expect(result.ok && result.value.offers[0]?.units[0]).toMatchObject({
+      price: money(900n),
+      sale: null,
+      regularPrice: null,
+    });
   });
 
   it("carries the product's specifications from catalog, grouped and in catalog's order", async () => {
@@ -521,6 +587,7 @@ describe.each([
       price: money(100n, currency === 'AUD' ? 'JPY' : 'AUD'),
       taxInclusive: true,
       special: null,
+      regularPrice: null,
     });
     price(2, 1, 500n);
     variants.units.set(offer(2), [variant(1), variant(2)]);

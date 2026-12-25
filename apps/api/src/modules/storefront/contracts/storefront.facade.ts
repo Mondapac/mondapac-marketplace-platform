@@ -129,6 +129,12 @@ export interface PagePreviewRead {
   readonly sliderNotes: readonly PagePreviewSliderNote[];
 }
 
+/** The most showcases one {@link StorefrontFacade.handPickedProducts} read takes. */
+export const MAX_HAND_PICKED_LISTS = 50;
+
+/** The products of each hand-picked showcase, as its published version lists them. */
+export type HandPickedProducts = ReadonlyMap<Id<'StorefrontShowcase'>, readonly Id<'Product'>[]>;
+
 /**
  * What other modules may ask `storefront`. Nothing here changes a page, and nothing about a
  * shopper is known to storefront; the one write is the showcase health rows of search's job.
@@ -162,6 +168,18 @@ export interface StorefrontFacade {
     ids: readonly string[],
     language?: string,
   ): Promise<Result<readonly LiveShowcase[], AccessDenied>>;
+
+  /**
+   * The published product list of each showcase among `ids` (at most 50; more are not read) whose
+   * products an admin picked by hand, for promotions aimed at a collection (marketing plan PR 2.1).
+   * Any other showcase, an archived and a never published one, an unknown id and another Market's
+   * are left out, all alike. A pause or the showcase's window does not change the answer: a
+   * promotion has dates of its own. An `anonymous` / `system` pair. In-process only.
+   */
+  handPickedProducts(
+    context: CallContext,
+    ids: readonly string[],
+  ): Promise<Result<HandPickedProducts, AccessDenied>>;
 
   /**
    * The sliders among `ids` (at most 6) that are published, not paused and not archived in the

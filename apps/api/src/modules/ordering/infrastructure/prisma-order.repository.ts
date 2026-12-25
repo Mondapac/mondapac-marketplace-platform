@@ -1598,10 +1598,11 @@ export class PrismaOrderRepository implements OrderRepository {
   }
 
   async markLedgerRecorded(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
-    await this.prisma.tx(market).orderingSellerOrder.updateMany({
+    const marked = await this.prisma.tx(market).orderingSellerOrder.updateMany({
       where: { marketId: market.marketId, id: sellerOrderId, ledgerState: 'pending' },
       data: { ledgerState: 'recorded' },
     });
+    return marked.count === 1;
   }
 
   async markCancelled(

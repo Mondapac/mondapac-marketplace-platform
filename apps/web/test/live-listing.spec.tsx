@@ -26,11 +26,22 @@ import type { ShelfCard } from '../src/storefront/types.ts';
 // is answered from the route and what is left empty rather than taken from the sample.
 
 const MEAT = '0b5e1c3a-0000-4000-8000-000000000001';
-const reads = vi.hoisted(() => ({ paths: [] as string[], config: true }));
+const LAMB = '0b5e1c3a-0000-4000-8000-0000000000c1';
+const LAMB_PHOTO = '0b5e1c3a-0000-4000-8000-0000000000d1';
+const reads = vi.hoisted((): { paths: string[]; config: boolean; imageOrigin: string | null } => ({
+  paths: [],
+  config: true,
+  imageOrigin: 'https://img.example',
+}));
 
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ host: 'shop.example' })),
+}));
 vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
 vi.mock('../src/storefront/config.ts', () => ({
-  storefrontApiConfig: () => (reads.config ? {} : null),
+  storefrontApiConfig: () => (reads.config ? { imageOrigin: reads.imageOrigin } : null),
+  storefrontHostFor: (_config: unknown, host: string | null) =>
+    host === 'shop.example' ? { marketId: 'NZ' } : undefined,
 }));
 vi.mock('../src/storefront/category-tree.ts', async (original) => ({
   ...(await original<typeof CategoryTree>()),
@@ -49,11 +60,17 @@ vi.mock('../src/storefront/category-tree.ts', async (original) => ({
             items: [
               {
                 offerId: MEAT,
-                productId: '0b5e1c3a-0000-4000-8000-0000000000c1',
+                productId: LAMB,
                 sellerId: MEAT,
                 name: 'Lamb shoulder, 1 kg',
                 shortText: null,
                 categoryIds: [MEAT],
+                primaryImage: {
+                  imageId: LAMB_PHOTO,
+                  width: 1200,
+                  height: 900,
+                  alt: 'Lamb shoulder, 1 kg',
+                },
               },
             ],
             // One product in the index: only the first read has a next page to ask for.
@@ -66,6 +83,7 @@ vi.mock('../src/storefront/category-tree.ts', async (original) => ({
 beforeEach(() => {
   reads.paths = [];
   reads.config = true;
+  reads.imageOrigin = 'https://img.example';
 });
 afterEach(cleanup);
 
@@ -89,6 +107,23 @@ describe('catalog reads with the API on', () => {
     expect(result).toMatchObject({ page: 1, pageSize: 12, hasMore: false });
     expect(result.total).toBeUndefined();
     expect(result.items.map((p) => p.name)).toEqual(['Lamb shoulder, 1 kg']);
+  });
+
+  it.each([
+    ['a category', { category: 'meat' }],
+    ['a search', { q: 'lamb' }],
+  ])("gives the cards of %s the product's own photo", async (_name, scope) => {
+    const [card] = (await findProducts({ ...scope, page: 1, pageSize: 12 })).items;
+    const photo = `https://img.example/catalog/public-images/NZ/${LAMB}/${LAMB_PHOTO}`;
+    expect(card?.imageUrl).toBe(`${photo}/medium`);
+    expect(card?.imageSet?.srcSet).toContain(`${photo}/thumb 240w`);
+  });
+
+  it('keeps the illustration of a card when no photo origin is set', async () => {
+    reads.imageOrigin = null;
+    const [card] = (await findProducts({ category: 'meat', page: 1, pageSize: 12 })).items;
+    expect(card?.name).toBe('Lamb shoulder, 1 kg');
+    expect(card?.imageUrl).toBeUndefined();
   });
 
   it("sends the route's own attribute and price filters (variants V8)", async () => {

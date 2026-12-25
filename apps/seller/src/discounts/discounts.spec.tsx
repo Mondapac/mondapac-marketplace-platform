@@ -263,6 +263,7 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   code: 'SPRING15',
   displayStatus: 'ACTIVE',
   pausedBy: null,
+  rejection: null,
   combinable: true,
   startsAt: '2026-11-01T00:00:00Z',
   endsAt: null,
@@ -278,6 +279,8 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [],
+  categoryIds: [],
+  brandIds: [],
   buyQty: null,
   getQty: null,
   groupQty: null,
@@ -307,9 +310,7 @@ describe('the page of one discount', () => {
     expect(screen.getByText('312')).toBeTruthy();
     expect(screen.getByText('$1,680.40')).toBeTruthy();
     expect(screen.getByText(/84% of the budget is used/)).toBeTruthy();
-    expect(
-      screen.getByText('Buyers see this discount in the cart only, not on product pages.'),
-    ).toBeTruthy();
+    expect(screen.queryByText(/in the cart only/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
       `/discounts/${id('a1')}/edit`,
     );
@@ -331,6 +332,17 @@ describe('the page of one discount', () => {
     cleanup();
     page(detail({ displayStatus: 'PAUSED', pausedBy: 'SELLER' }));
     expect(screen.getByRole('button', { name: 'Resume…' })).toBeTruthy();
+  });
+
+  it('says why Mondapac did not approve it, with the note', () => {
+    const rejection = { reason: 'WRONG_PRODUCTS', note: 'Leave the honey out.' };
+    page(detail({ displayStatus: 'REJECTED', rejection }));
+    expect(screen.getByText('Reason: Wrong products')).toBeTruthy();
+    expect(screen.getByText('Note from Mondapac: Leave the honey out.')).toBeTruthy();
+    cleanup();
+    page(detail({ displayStatus: 'REJECTED', rejection: { reason: 'NEWER', note: null } }));
+    expect(screen.getByText('Reason: Other')).toBeTruthy();
+    expect(screen.queryByText(/Note from Mondapac/)).toBeNull();
   });
 
   it('names the products, and says which one is gone from the store', async () => {
@@ -362,6 +374,19 @@ describe('the page of one discount', () => {
     expect(reads('productIds=')).toHaveLength(1);
   });
 
+  it.each([
+    [{ categoryIds: [id('c1')] }, '1 chosen category, with the categories under it'],
+    [{ brandIds: [id('c1'), id('c2')] }, '2 chosen brands'],
+  ])('shows one for whole categories or brands, and does not edit or copy it', (goods, words) => {
+    page(detail(goods));
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText('All your products')).toBeNull();
+    expect(screen.getByText(/can't edit or duplicate it here yet/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Pause/ })).toBeTruthy();
+  });
+
   it('asks for no product without the right to read them', () => {
     page(detail({ type: 'SELLER_SALE', productIds: [id('b1')] }), false);
     expect(call).not.toHaveBeenCalled();
@@ -371,7 +396,7 @@ describe('the page of one discount', () => {
   it('sends an exclusive perk to its own settings page', () => {
     page(detail({ type: 'CASHBACK', code: null }));
     expect(screen.getByRole('link', { name: 'Open Exclusive perks' }).getAttribute('href')).toBe(
-      '/settings/exclusive-perks',
+      '/exclusive-perks',
     );
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();
