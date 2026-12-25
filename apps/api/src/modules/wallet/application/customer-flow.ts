@@ -1,6 +1,7 @@
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { JournalKind } from './ports/wallet.repository';
+import { notPromo, spendable, type Lot } from '../domain/lots';
 import { refusalFor, type WalletStatus } from '../domain/wallet-status';
 import type { WalletDependencies } from './wallet-dependencies';
 import type { SpendableCredit } from '../contracts/wallet.facade';
@@ -109,9 +110,6 @@ export async function viewMyWallet(
   );
 }
 
-/** More lots than one wallet can have expired between two sweeps. */
-const EXPIRED_LIMIT = 1000;
-
 /**
  * What the customer could hold for an order now, or null when a hold would be refused whatever its
  * amount: the Market's wallet is not active, or the customer's is not. Credit that expired but that
@@ -132,22 +130,18 @@ export async function spendableCreditOf(
       if (refusalFor(setting?.status ?? 'off', 'hold') !== null) return ok(null);
       const wallet = await deps.wallet.findWallet(context.market, customerAccountId);
       const zero = money(0n, policy.currency);
-      if (wallet === null) return ok({ spendable: zero, held: zero });
+      if (wallet === null) return ok({ spendable: zero, withoutPromo: zero, held: zero });
       if (accountGate(wallet, policy.currency) !== null) return ok(null);
       const balance = await deps.wallet.readBalance(context.market, wallet.id);
-      const expired = await deps.wallet.expiringLots(
-        context.market,
-        wallet.id,
-        now,
-        Temporal.Instant.fromEpochMilliseconds(0),
-        EXPIRED_LIMIT,
-      );
-      const gone = expired.reduce((sum, lot) => sum + lot.remaining, 0n);
-      return ok({
-        spendable: money(
-          balance.availableMinor > gone ? balance.availableMinor - gone : 0n,
+      const lots = spendable(await deps.wallet.lotsWithCredit(context.market, wallet.id), now);
+      const sumOf = (some: readonly Lot[]) =>
+        money(
+          some.reduce((sum, lot) => sum + lot.remaining, 0n),
           policy.currency,
-        ),
+        );
+      return ok({
+        spendable: sumOf(lots),
+        withoutPromo: sumOf(notPromo(lots)),
         held: money(balance.heldMinor, policy.currency),
       });
     },

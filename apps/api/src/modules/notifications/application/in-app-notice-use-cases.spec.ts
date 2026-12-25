@@ -24,10 +24,11 @@ import {
   AI_IN_HOUSE_ROLLBACK_TASKS,
 } from '../../settings';
 import type { CatalogFacade } from '../../catalog';
-import type { OrderingFacade, OrderNotice } from '../../ordering';
+import { CANCELS_HELD_CAUSES, type OrderingFacade, type OrderNotice } from '../../ordering';
 import {
   ADMIN_NOTICES_PER_MARKET,
   ADMIN_DELIVERY_FALLBACK_OVER_CAP,
+  ADMIN_CANCELS_HELD,
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
@@ -36,6 +37,7 @@ import {
   AI_IN_HOUSE_ROLLBACK_TASK_CODES,
   ASSISTANT_SPEND_CAPS,
   CAMPAIGN_BUDGET_ALERT_CODES,
+  CANCELS_HELD_CAUSE_CODES,
   LANGUAGE_CODES,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -288,6 +290,11 @@ describe('parseNoticeParams', () => {
       { sellerId: id(1), limit: 'speed' },
     ],
     [
+      'a held cancels notice with an unknown cause',
+      ADMIN_CANCELS_HELD,
+      { sellerId: id(1), cause: 'weather' },
+    ],
+    [
       'a spend cap notice with an unknown cap',
       ADMIN_ASSISTANT_SPEND_CAP_REACHED,
       { cap: 'weekly' },
@@ -331,6 +338,7 @@ describe('the assistant spend caps', () => {
 describe('the campaign budget alerts', () => {
   it("match the alerts of marketing's event, both ways", () => {
     expect([...CAMPAIGN_BUDGET_ALERT_CODES].sort()).toEqual([...CAMPAIGN_BUDGET_ALERTS].sort());
+    expect(CANCELS_HELD_CAUSE_CODES).toEqual(CANCELS_HELD_CAUSES);
   });
 });
 
@@ -804,6 +812,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       },
       refundLimit: { kind: ADMIN_SELLER_REFUND_LIMIT_REACHED, sellerId: SELLER_B, limit: 'amount' },
       spendCap: { kind: ADMIN_ASSISTANT_SPEND_CAP_REACHED, cap: 'daily' },
+      cancelsHeld: { kind: ADMIN_CANCELS_HELD, sellerId: SELLER_A, cause: 'store-hours' },
     };
     const review = (item: AdminReviewItem, eventNo = nextEvent++) =>
       new RecordAdminReviewNotice(gate, deps).execute(system, {
@@ -820,6 +829,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         'shipping.delivery-settings.view',
         'ordering.refund-limits.view',
         'assistant.settings.view',
+        'settings.order-acceptance.view',
       ]);
       adminKeys.set(ADMIN_PRICES, ['pricing.price-hold.decide']);
     });
@@ -884,6 +894,13 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
           sellerId: null,
           kind: ADMIN_ASSISTANT_SPEND_CAP_REACHED,
           params: { cap: 'daily' },
+          m: code,
+        },
+        {
+          audience: 'admin',
+          sellerId: null,
+          kind: ADMIN_CANCELS_HELD,
+          params: { sellerId: SELLER_A, cause: 'store-hours' },
           m: code,
         },
       ]);
@@ -1063,6 +1080,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('shows an admin each kind only while they hold its permission', async () => {
         const all = await list(admin(ADMIN_ALL));
         expect(all.ok && all.value.items.map((item) => item.kind)).toEqual([
+          ADMIN_CANCELS_HELD,
           ADMIN_ASSISTANT_SPEND_CAP_REACHED,
           ADMIN_SELLER_REFUND_LIMIT_REACHED,
           ADMIN_DELIVERY_FALLBACK_OVER_CAP,
@@ -1097,8 +1115,8 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('reads per admin: one admin marking all leaves the others unread', async () => {
         expect(await mark(admin(ADMIN_PRICES), { all: true })).toEqual(ok({ marked: 1 }));
         const all = await count(admin(ADMIN_ALL));
-        expect(all.ok && all.value.unread).toBe(7);
-        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_ASSISTANT_SPEND_CAP_REACHED);
+        expect(all.ok && all.value.unread).toBe(8);
+        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_CANCELS_HELD);
 
         const certificate = notices.rows.find(
           (row) => row.kind === ADMIN_SELLER_CERTIFICATE_SUBMITTED,

@@ -73,6 +73,18 @@ describe.each(['AU', 'ZZ'] as const)('ordering.cancel-unready-orders job in mark
     );
   });
 
+  it('warns while sellers cannot answer their orders', async () => {
+    await job(ok({ ...none, heldUnreadable: 3 })).definition.run(context);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: 'ordering.ready-deadline.unreadable',
+        held: 3,
+        marketId: code,
+      }),
+    );
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it('fails the run when the use case refuses it', async () => {
     await expect(job(err({ code: 'access.denied' })).definition.run(context)).rejects.toThrow(
       CANCEL_UNREADY_ORDERS_JOB,

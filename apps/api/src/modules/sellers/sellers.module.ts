@@ -201,6 +201,7 @@ import { StoreHoursSave } from './application/use-cases/store-hours-save.use-cas
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
 import { StoreOpeningsRead } from './application/use-cases/store-openings.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
+import { LATER_ORDER_METHODS } from './application/ports/later-order-methods';
 import { STORE_OPEN_ORDERS } from './application/ports/store-open-orders';
 import { StoreClosingPreview } from './application/use-cases/store-closing-preview.use-case';
 import { StoreClosingSave } from './application/use-cases/store-closing-save.use-case';
@@ -447,6 +448,7 @@ const PORT = {
   storeHoursLimits: STORE_HOURS_LIMITS_POLICY,
   marketHours: MARKET_HOURS_SOURCE,
   openOrders: STORE_OPEN_ORDERS,
+  laterMethods: LATER_ORDER_METHODS,
   contacts: SELLER_OWNER_CONTACT,
   transport: MAIL_TRANSPORT,
   mailPolicy: SELLER_MAIL_POLICY,
@@ -934,7 +936,7 @@ const REVIEW_DECISION_PORTS = {
       localesPolicy: true,
     }),
     // What a buyer sees of it, over HTTP through StoreOpeningsController.
-    useCaseProvider(StoreOpeningsRead, STORE_SCHEDULE_PORTS),
+    useCaseProvider(StoreOpeningsRead, { ...STORE_SCHEDULE_PORTS, laterMethods: true }),
     useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
@@ -1985,7 +1987,8 @@ const REVIEW_DECISION_PORTS = {
   // STORE_TEXT_CLAIM_CHECK, BUSINESS_ACTIVITY_DIRECTORY, CULTURE_DIRECTORY,
   // SELLER_CERTIFICATE_DIRECTORY and STORE_CERTIFICATE_LABELS: SellerStoreProfileModule binds them.
   // SELLER_HEALTH_SIGNALS: SellerHealthModule binds the three feeds to it at start.
-  // STORE_OPEN_ORDERS: SellerStoreStatusModule binds ordering to it at start.
+  // STORE_OPEN_ORDERS and LATER_ORDER_METHODS: SellerStoreStatusModule binds ordering and shipping
+  // to them at start.
   exports: [
     SELLERS_WORK_QUEUE_FACADE,
     SELLERS_BUSINESS_IDENTIFIER_CHECK,
@@ -2001,6 +2004,7 @@ const REVIEW_DECISION_PORTS = {
     STORE_CERTIFICATE_LABELS,
     SELLER_HEALTH_SIGNALS,
     STORE_OPEN_ORDERS,
+    LATER_ORDER_METHODS,
     SELLERS_CULTURE_DEMOTE_PORT,
     // The handlers of certification's certificate ends and catalog's approvals-invalidated event
     // (package 3a): SellerStoreProfileModule registers the subscriptions, since certification and

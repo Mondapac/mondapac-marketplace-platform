@@ -138,7 +138,13 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   outside the module because ordering imports sellers. Not bound or failing: `sellers.unavailable`, and
   the store is not closed.
 - **A save in the middle of a read.** One read of the hours is several statements. A special day without
-  its periods is read again, and after three tries the read fails, so an open day never passes for a closed one.
+  its periods is read again, only for the stores that need it, and after three tries that store alone is
+  `unreadable`, so an open day never passes for a closed one and one damaged store never stops the others.
+  The log says `sellers.store-hours.damaged` with the seller. The store's own pages answer
+  `sellers.unavailable` until the row is repaired.
+- **While the Market's switch is off** a save of the hours, a busy time, a pause and a closing answer
+  `store-hours.switched-off` (409): nothing waits unseen for the day the switch goes on. End still works,
+  so a status set before the switch went off can be ended.
 - **What is public.** The closing message (claim check, content filter). The pause reason is for Mondapac:
   the panel's own answer and the audit hold it, `storeSchedulesOf` does not.
 - **For the panel's control (PR 1.5).** The answer also has `enabled`, the Market's switch of store
@@ -178,6 +184,10 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
 - **What it says.** The store's zone, status, `openNow`, `closesAt`, `opensAt`, `changesAt`, the busy minutes, the
   week, the special days of the next 28 days and the closed days. The first and last closed
   day are given ahead, so a buyer can plan; the store's message only once the closed days have begun. No reason, name of a member or audit data.
+- **Orders for later.** `takesOrdersForLater` says of a paused store, or one closed for days, whether a buyer can
+  order for after it opens: it offers Pickup, or a Scheduled delivery whose days ahead reach the opening day.
+  Null for any other store, and when shipping cannot be read; the hours are still told. The port
+  `LATER_ORDER_METHODS` is bound to shipping by `SellerStoreStatusModule`, and asked only when needed.
 - **Cost.** `domain/store-opening.ts` walks 4 days, then 10, then 61 only when nothing was found, because the full
   60-day walk costs about 17 ms a store and most stores open within 4 days.
 - The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".

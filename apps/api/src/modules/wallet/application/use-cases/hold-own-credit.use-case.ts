@@ -36,6 +36,7 @@ export class HoldOwnCredit extends UseCase<HoldOwnCreditRequest, HoldResult, Wal
       orderId: input?.orderId,
       amount: input?.amount,
       expiresAt: input?.expiresAt,
+      withoutPromo: input?.withoutPromo,
       idempotencyKey: input?.idempotencyKey,
       customerAccountId: customer,
     });
