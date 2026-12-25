@@ -18,6 +18,16 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
 import { publishCreditChanges, type ChangedCredit } from './credit-events';
+import {
+  capReached,
+  isLive,
+  lockProgram,
+  minFirstOrderOf,
+  payFor,
+  readProgram,
+  reserveRewards,
+  shortageOf,
+} from './referral-reward';
 import { locked } from './shared';
 
 // Wallet credit after a delivery (promotions phase 3): cashback and the refer-a-friend reward.
@@ -116,7 +126,7 @@ export async function handled(
  * The settings while promotions are on. Off, or a Market without promotions settings, is "nothing
  * to do" (the event is handled); a switch that cannot be read is a fault (retry).
  */
-async function switchState(
+export async function switchState(
   deps: PromotionsDependencies,
   context: CallContext,
 ): Promise<'off' | 'fault' | PromotionsSettings> {
@@ -130,11 +140,6 @@ async function switchState(
   if (!row.ok) return 'fault';
   return row.value !== null && row.value.status === 'active' ? settings : 'off';
 }
-
-const isLive = (record: PromotionRecord, now: Temporal.Instant): boolean =>
-  record.status === 'ACTIVE' &&
-  record.startsAt.epochMilliseconds <= now.epochMilliseconds &&
-  (record.endsAt === null || record.endsAt.epochMilliseconds > now.epochMilliseconds);
 
 function toWalletRequest(credit: CreditRecord) {
   return {
@@ -170,7 +175,7 @@ export async function sellerFunderOf(
  * stops the whole delivery (it is retried; the credits stay reserved); a final refusal settles
  * that credit as FAILED. Returns what to settle, or null when the delivery must be retried.
  */
-async function grantPending(
+export async function grantPending(
   deps: PromotionsDependencies,
   context: CallContext,
   credits: readonly CreditRecord[],
@@ -259,7 +264,7 @@ async function settleInUnit(
 }
 
 /** Settles the credits and records the event, in the one `runOnce` unit. */
-async function settleAndHandle(
+export async function settleAndHandle(
   deps: PromotionsDependencies,
   context: CallContext,
   delivery: EventDelivery,
@@ -290,7 +295,7 @@ function outcomeOfSettled(credits: readonly CreditRecord[]): CreditFlowOutput['o
  * ones and settles them, or records the event when nothing is left to do. Needs no switch and no
  * live program (see the header).
  */
-async function finishReserved(
+export async function finishReserved(
   deps: PromotionsDependencies,
   context: CallContext,
   delivery: EventDelivery,
@@ -563,59 +568,10 @@ type Qualification =
   | { readonly kind: 'decided'; readonly outcome: 'rejected' | 'expired' | 'held' }
   | { readonly kind: 'nothing' };
 
-/** The terms a live referral program pays under. */
-interface ReferralTerms {
-  readonly mode: Exclude<CreditMode, 'SKIP'>;
-  readonly limits: NonNullable<PromotionsSettings['rules']['referral']>;
-  readonly referrerReward: bigint;
-  readonly refereeReward: bigint;
-  readonly maxPerReferrer: number;
-}
-
 /**
- * Whether this program may pay for this order now, or null: paused, ended or malformed, under the
- * minimum spend, or nothing to be paid yet. The referral then waits (it expires on its own).
- */
-function termsFor(
-  promotion: PromotionRecord | null,
-  settings: PromotionsSettings,
-  facts: DeliveredSellerOrderFacts,
-  now: Temporal.Instant,
-): ReferralTerms | null {
-  // The Market's limits as they are now: a promotion made under wider limits is clamped.
-  const limits = settings.rules.referral ?? null;
-  if (
-    limits === null ||
-    promotion === null ||
-    promotion.type !== 'REFERRAL' ||
-    !isLive(promotion, now) ||
-    promotion.currency !== settings.currency ||
-    promotion.reward.kind !== 'FIXED' ||
-    promotion.refereeRewardMinor === null ||
-    promotion.maxUsesPerCustomer === null ||
-    (promotion.minSpendMinor !== null && facts.goodsPaid.amount < promotion.minSpendMinor)
-  ) {
-    return null;
-  }
-  const mode = creditModeFor({
-    promotionTestMode: promotion.testMode,
-    orderIsTest: facts.testOrder,
-    gstRulingConfirmed: settings.rules.gstRulingConfirmed,
-  });
-  if (mode === 'SKIP') return null;
-  return {
-    mode,
-    limits,
-    referrerReward: promotion.reward.amount,
-    refereeReward: promotion.refereeRewardMinor,
-    maxPerReferrer: promotion.maxUsesPerCustomer,
-  };
-}
-
-/**
- * Decides a pending referral inside the caller's unit: a refusal when one card paid for both, the
- * promotion's caps, its budget, a hold for a person when the abuse check was not clear, then the two
- * credits (the referrer's and the new customer's) reserved together.
+ * Decides a pending referral inside the caller's unit: a refusal when one card paid for both or a cap
+ * is reached, a hold for a person when the abuse check was not clear or a promised reward cannot be
+ * paid now, else the rewards of the referrer and of the new customer, given together.
  * In test mode (RECORD) the intended credits are only noted and the referral is left PENDING: it
  * is not counted toward the referrer's cap, and a real program may still reward it.
  */
@@ -630,13 +586,15 @@ async function qualifyInUnit(
 ): Promise<Result<Qualification, CreditFlowFailure>> {
   const { market } = context;
   const now = deps.clock.now();
-  const lock = await locked(() => deps.promotions.findForUpdate(market, referral.promotionId));
-  if (!lock.ok) return tryAgain();
-  const promotion = lock.value;
-  const terms = termsFor(promotion, settings, facts, now);
-  if (promotion === null || terms === null) return ok({ kind: 'nothing' });
-  const { mode, limits } = terms;
-  const record = mode === 'RECORD';
+  const program = await lockProgram(deps, context, referral);
+  if (program === 'busy') return tryAgain();
+  if (program === null || facts.goodsPaid.amount < minFirstOrderOf(program)) {
+    return ok({ kind: 'nothing' });
+  }
+  const pay = payFor(program, settings, facts, now);
+  if (pay === null) return ok({ kind: 'nothing' });
+  const { promotion } = program;
+  const record = pay.mode === 'RECORD';
   // A test-mode run decides nothing about the referral, so it neither rejects nor qualifies it.
   const reject = async (reason: ReferralRejectReason) => {
     if (record) return ok({ kind: 'nothing' } as const);
@@ -644,43 +602,22 @@ async function qualifyInUnit(
     return ok({ kind: 'decided', outcome: 'rejected' } as const);
   };
   if (check === 'same-card') return reject('SAME_PAYMENT');
-  if (
-    (await deps.referrals.countByReferrer(
-      market,
-      referral.referrerAccountId,
-      promotion.id,
-      'QUALIFIED',
-    )) >= terms.maxPerReferrer ||
-    (promotion.maxTotalUses !== null &&
-      (await deps.referrals.countByPromotion(market, promotion.id, 'QUALIFIED')) >=
-        promotion.maxTotalUses)
-  ) {
-    return reject('CAP_REACHED');
-  }
-  const referrerAmount =
-    terms.referrerReward < limits.maxRewardMinor ? terms.referrerReward : limits.maxRewardMinor;
-  const refereeAmount =
-    terms.refereeReward < limits.maxRewardMinor ? terms.refereeReward : limits.maxRewardMinor;
-  const reserved = await deps.credits.reservedTotal(market, promotion.id);
-  if (
-    promotion.budgetMinor !== null &&
-    promotion.budgetMinor - reserved < referrerAmount + refereeAmount
-  ) {
-    return reject('BUDGET_EXHAUSTED');
-  }
-  if (check.length > 0) {
-    // A person releases or refuses the referral; the caps and the budget are checked again then, so
-    // nothing is reserved here. A test-mode run decides nothing.
+  if (await capReached(deps, context, referral, promotion, pay)) return reject('CAP_REACHED');
+  // A lock on a coupon's promotion that cannot be taken is a fault of the moment: the delivery is
+  // tried again.
+  const short = await locked(() => shortageOf(deps, context, settings, program, pay, now));
+  if (!short.ok) return tryAgain();
+  if (program.own === null && short.value === 'BUDGET_USED') return reject('BUDGET_EXHAUSTED');
+  const reasons = short.value === null ? check : [...check, short.value];
+  const order = { orderId: facts.orderId, sellerOrderId: facts.sellerOrderId };
+  if (reasons.length > 0) {
+    // A person releases or refuses the referral; everything is checked again then, so nothing is
+    // reserved here. A test-mode run decides nothing.
     if (record) return ok({ kind: 'nothing' });
     const held = await deps.referrals.decide(
       market,
       referral.id,
-      {
-        status: 'HELD',
-        orderId: facts.orderId,
-        sellerOrderId: facts.sellerOrderId,
-        reasons: check,
-      },
+      { status: 'HELD', ...order, reasons },
       now,
     );
     return ok(held ? { kind: 'decided', outcome: 'held' } : { kind: 'nothing' });
@@ -689,53 +626,30 @@ async function qualifyInUnit(
     const decided = await deps.referrals.decide(
       market,
       referral.id,
-      { status: 'QUALIFIED', orderId: facts.orderId, sellerOrderId: facts.sellerOrderId },
+      { status: 'QUALIFIED', ...order, costMinor: pay.costMinor },
       now,
     );
     if (!decided) return ok({ kind: 'nothing' });
   }
-  const credit = (
-    kind: 'REFERRER_REWARD' | 'REFEREE_REWARD',
-    recipient: Id<'Account'>,
-    amount: bigint,
-  ): CreditRecord => ({
-    id: deps.ids.next<'PromotionCredit'>(),
-    promotionId: promotion.id,
-    kind,
-    recipientAccountId: recipient,
-    orderId: facts.orderId,
-    sourceKind: 'REFERRAL',
-    sourceId: referral.id,
-    amountMinor: amount,
-    currency: settings.currency,
-    status: record ? 'RECORDED' : 'PENDING',
-    failureCode: null,
-    walletJournalId: null,
-    idempotencyKey: creditKey(kind, referral.id),
-    createdAt: now,
-    settledAt: record ? now : null,
-    grantAfter: null,
-    earnedOn: null,
-  });
-  const records = [
-    credit('REFERRER_REWARD', referral.referrerAccountId, referrerAmount),
-    credit('REFEREE_REWARD', referral.refereeAccountId, refereeAmount),
-  ];
-  // A note made by an earlier attempt (a crash before the event was recorded) stays as it is.
-  const reservedNow: ChangedCredit[] = [];
-  for (const entry of records) {
-    const inserted = (await deps.credits.insert(market, entry)) === 'inserted';
-    if (inserted && !record) reservedNow.push({ credit: entry, change: 'reserved' });
-  }
-  await publishCreditChanges(deps, context, reservedNow, causedBy);
-  return ok({ kind: 'credits', credits: records, mode });
+  const credits = await reserveRewards(
+    deps,
+    context,
+    settings,
+    referral,
+    facts.orderId,
+    pay,
+    now,
+    causedBy,
+  );
+  if (!credits.ok) return tryAgain();
+  return ok({ kind: 'credits', credits: credits.value, mode: pay.mode });
 }
 
 /**
  * Whether the referrer is the one source of the buyer. An account whose older row marketing has not
  * copied yet has no source: its referral stands, unless a shop's invite came before the code.
  */
-async function broughtByReferrer(
+export async function broughtByReferrer(
   deps: PromotionsDependencies,
   context: CallContext,
   referral: ReferralRecord,
@@ -798,13 +712,20 @@ export async function qualifyReferralOnDelivery(
   if (settings === 'fault') return tryAgain();
   if (settings === 'off') return handled(deps, context, input.delivery, 'nothing');
 
-  const live = await deps.unitOfWork.run(
+  // A program that is off still pays the friends who joined before: only a Market that never had one
+  // has nothing to do.
+  const everOffered = await deps.unitOfWork.run(
     market,
-    async () => ok(await deps.promotions.listLiveOfTypes(market, deps.clock.now(), ['REFERRAL'])),
+    async () =>
+      ok(
+        (await deps.referralTerms.latest(market)) !== null ||
+          (await deps.promotions.listLiveOfTypes(market, deps.clock.now(), ['REFERRAL'])).length >
+            0,
+      ),
     { readOnly: true },
   );
-  if (!live.ok) return tryAgain();
-  if (live.value.length === 0) return handled(deps, context, input.delivery, 'nothing');
+  if (!everOffered.ok) return tryAgain();
+  if (!everOffered.value) return handled(deps, context, input.delivery, 'nothing');
 
   const facts = await deps.orderFacts.read(context, ids);
   if (!facts.known) {
@@ -836,7 +757,8 @@ export async function qualifyReferralOnDelivery(
               await deps.credits.findBySource(market, 'REFERRER_REWARD', referral.id),
               await deps.credits.findBySource(market, 'REFEREE_REWARD', referral.id),
             ].flatMap((c) => (c === null ? [] : [c]));
-      return ok({ referral, credits });
+      const program = referral === null ? null : await readProgram(deps, context, referral, false);
+      return ok({ referral, credits, program });
     },
     { readOnly: true },
   );
@@ -884,8 +806,12 @@ export async function qualifyReferralOnDelivery(
   if (broughtBy === 'no') return rejectReferral('OTHER_SOURCE');
 
   // An order the program would not pay for is not compared (it costs reads of Stripe).
-  const program = live.value.find((promotion) => promotion.id === referral.promotionId) ?? null;
-  if (termsFor(program, settings, order, now) === null) {
+  const { program } = read.value;
+  if (
+    program === null ||
+    order.goodsPaid.amount < minFirstOrderOf(program) ||
+    payFor(program, settings, order, now) === null
+  ) {
     return handled(deps, context, input.delivery, 'pending');
   }
 
@@ -1042,7 +968,7 @@ async function grantOneDue(
 
 /**
  * The grant job: the credits whose payout release has come, oldest first, each on its own, and
- * any cashback left PENDING with no wait for a while (a run or a delivery stopped between the
+ * any credit left PENDING with no wait for a while (a run or a delivery stopped between the
  * fix and the settle: its amount is final, and the wallet and the ledger answer a repeat with the
  * first result). Runs whatever the switch says: the money was committed when the credit was
  * reserved.

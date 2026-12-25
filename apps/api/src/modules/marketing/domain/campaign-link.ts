@@ -142,12 +142,14 @@ export function orderCountsForLink(
   return campaignStateOf(campaign, openedAt) === 'RUNNING';
 }
 
-/** What is known about where one order came from; at least one of the two is there. */
+/** What is known about where one order came from; at least one of the three is there. */
 export interface OrderSourceRecord {
   readonly orderId: Id<'Order'>;
   /** The partner whose code the buyer typed. */
   readonly partnerId: Id<'CampaignPartner'> | null;
   readonly link: { readonly id: Id<'CampaignLink'>; readonly openedAt: Temporal.Instant } | null;
+  /** Another buyer's invite brought the buyer's account; who that was is not said. */
+  readonly friendInvite: boolean;
   readonly recordedAt: Temporal.Instant;
 }
 
@@ -155,14 +157,31 @@ export type OrderSource =
   | { readonly kind: 'PARTNER_CODE'; readonly id: Id<'CampaignPartner'> }
   | { readonly kind: 'CAMPAIGN_LINK'; readonly id: Id<'CampaignLink'> };
 
+/** The source of an order, as far as it can be told without knowing whether it was a first order. */
+export interface SourceOfOrder {
+  /** Null: nothing but, maybe, a friend's invite. */
+  readonly source: OrderSource | null;
+  /** On the buyer's first order a friend's invite is the source in place of `source`. */
+  readonly friendIfFirst: boolean;
+}
+
 /**
- * The one source of an order: a partner code the buyer typed wins, then the last campaign link of
- * the seven days before. A friend's invite takes its place between the two, for a first order only,
- * with FE-20261224-marketing-friend-invite-source; both facts are kept, so nothing is lost until then.
+ * The one source of an order: a partner code the buyer typed wins, then a friend's invite, for a
+ * first order only, then the last campaign link of the seven days before. Which order was a buyer's
+ * first is known at its payment and to others, so the reader decides that step.
  */
-export function sourceOf(
-  record: Pick<OrderSourceRecord, 'partnerId' | 'link'>,
-): OrderSource | null {
-  if (record.partnerId !== null) return { kind: 'PARTNER_CODE', id: record.partnerId };
-  return record.link === null ? null : { kind: 'CAMPAIGN_LINK', id: record.link.id };
+export function sourceOf(record: {
+  /** Null also for a code that is nobody's at the time of the order. */
+  readonly partnerId: Id<'CampaignPartner'> | null;
+  readonly linkId: Id<'CampaignLink'> | null;
+  readonly friendInvite: boolean;
+}): SourceOfOrder {
+  const { partnerId, linkId, friendInvite } = record;
+  if (partnerId !== null) {
+    return { source: { kind: 'PARTNER_CODE', id: partnerId }, friendIfFirst: false };
+  }
+  return {
+    source: linkId === null ? null : { kind: 'CAMPAIGN_LINK', id: linkId },
+    friendIfFirst: friendInvite,
+  };
 }

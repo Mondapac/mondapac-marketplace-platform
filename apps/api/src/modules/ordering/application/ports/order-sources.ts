@@ -1,7 +1,8 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 
 /**
- * Tells marketing which partner's code or campaign link an order came with (marketing plan PR 4.3).
+ * Tells marketing of a placed order and the codes and campaign link it came with (marketing plan
+ * PR 4.3): every order, because marketing alone knows whether a friend's invite brought the buyer.
  * Advisory: it never throws and answers nothing, so statistics can never fail a paid order.
  */
 export interface OrderSources {

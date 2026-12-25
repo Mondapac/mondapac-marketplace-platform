@@ -5,7 +5,7 @@
   "desc": "marketing.campaign_link_days and marketing.order_sources are kept without an end. They hold no visitor, only an order id and numbers. Decide how long the rows of old campaigns stay, together with the results of campaigns.",
   "src": "Marketing PR 4.3, docs/modules/marketing/notes.md",
   "date": "2026-12-24",
-  "trig": "Marketing PR 4.4 or 4.5, or one year after the first campaign link",
+  "trig": "One year after the first campaign link, or before order_sources holds a million rows",
   "prio": "پایین",
   "status": "موکول"
 }

@@ -74,6 +74,14 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
             },
       firstOrderDefaults: defaults,
       timeZone: config.timezone,
+      referralOrderMargin:
+        promotions.referral?.costCheck === undefined
+          ? null
+          : {
+              exampleOrderMinor: BigInt(promotions.referral.costCheck.exampleOrderMinor),
+              paymentFeeBps: promotions.referral.costCheck.paymentFeeBps,
+              paymentFeeFixedMinor: BigInt(promotions.referral.costCheck.paymentFeeFixedMinor),
+            },
       standardCommission:
         config.commissionPayouts === undefined
           ? null

@@ -119,7 +119,9 @@ function exported(
     | 'TEST_PROMOTIONS_CORE_DATABASE_URL'
     | 'TEST_PROMOTIONS_CORE_OWNER_DATABASE_URL'
     | 'TEST_PROMOTIONS_REDEMPTIONS_DATABASE_URL'
-    | 'TEST_PROMOTIONS_REDEMPTIONS_OWNER_DATABASE_URL',
+    | 'TEST_PROMOTIONS_REDEMPTIONS_OWNER_DATABASE_URL'
+    | 'TEST_REFERRAL_PROGRAM_DATABASE_URL'
+    | 'TEST_REFERRAL_PROGRAM_OWNER_DATABASE_URL',
 ): string {
   const url = process.env[name];
   if (!url) {
@@ -677,6 +679,15 @@ export function promotionsRedemptionsTestDatabaseUrl(): string {
 
 export function promotionsRedemptionsOwnerTestDatabaseUrl(): string {
   return exported('TEST_PROMOTIONS_REDEMPTIONS_OWNER_DATABASE_URL');
+}
+
+/** Its own copy: publishing the Market's referral program changes what every referral is paid. */
+export function referralProgramTestDatabaseUrl(): string {
+  return exported('TEST_REFERRAL_PROGRAM_DATABASE_URL');
+}
+
+export function referralProgramOwnerTestDatabaseUrl(): string {
+  return exported('TEST_REFERRAL_PROGRAM_OWNER_DATABASE_URL');
 }
 
 /**

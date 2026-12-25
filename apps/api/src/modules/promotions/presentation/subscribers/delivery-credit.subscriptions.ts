@@ -3,13 +3,16 @@ import {
   type RegisteredSubscription,
 } from '../../../../platform/events/event-subscriptions';
 import { RefundSucceeded, SellerOrderDelivered } from '../../../ordering';
+import type { CheckHeldReferral } from '../../application/use-cases/check-held-referral.use-case';
 import type { ClawBackOnRefund } from '../../application/use-cases/claw-back-on-refund.use-case';
 import type { CashbackOnDelivery } from '../../application/use-cases/cashback-on-delivery.use-case';
 import type { QualifyReferralOnDelivery } from '../../application/use-cases/qualify-referral-on-delivery.use-case';
+import { ReferralCheckRequested } from '../../domain/events';
 
 /** The subscriber names: also the `handler` of `promotions.inbox`. */
 export const CASHBACK_ON_DELIVERY_SUBSCRIBER = 'promotions.cashback-on-delivery';
 export const QUALIFY_REFERRAL_ON_DELIVERY_SUBSCRIBER = 'promotions.qualify-referral-on-delivery';
+export const CHECK_HELD_REFERRAL_SUBSCRIBER = 'promotions.check-held-referral';
 export const CLAW_BACK_ON_REFUND_SUBSCRIBER = 'promotions.claw-back-on-refund';
 
 /**
@@ -76,6 +79,29 @@ export function refundClawbackSubscriptions(clawBack: ClawBackOnRefund): Registe
         });
         if (!result.ok) {
           throw new Error(`${CLAW_BACK_ON_REFUND_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
+  ];
+}
+
+/**
+ * Promotions' subscription to its own `promotions.referral-check-requested.v1` (marketing plan PR
+ * 3.3): the worker answers an admin who released a held referral or wants it compared again. An
+ * entry adapter like the ones above.
+ */
+export function referralCheckSubscriptions(check: CheckHeldReferral): RegisteredSubscription[] {
+  return [
+    subscription({
+      name: CHECK_HELD_REFERRAL_SUBSCRIBER,
+      event: ReferralCheckRequested,
+      handle: async (event, delivery, context) => {
+        const result = await check.execute(context, {
+          delivery,
+          referralId: event.payload.referralId,
+        });
+        if (!result.ok) {
+          throw new Error(`${CHECK_HELD_REFERRAL_SUBSCRIBER} refused: ${result.error.code}`);
         }
       },
     }),

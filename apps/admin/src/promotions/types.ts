@@ -235,6 +235,12 @@ export interface BudgetTarget {
 export const canPause = (status: PromotionStatus): boolean =>
   status === 'ACTIVE' || status === 'SCHEDULED' || status === 'BUDGET_USED_UP';
 export const canResume = (status: PromotionStatus): boolean => status === 'PAUSED';
+/**
+ * The promotion that carries the published buyer referral reward: it has no budget of its own, and
+ * Marketing › Buyer referral starts, stops and changes it. An older referral promotion has a budget.
+ */
+export const isReferralReward = (type: PromotionType, budgetMinor: string | null): boolean =>
+  type === 'REFERRAL' && budgetMinor === null;
 /** The platform sets the budget of its own promotions; a seller sets its own. */
 export const canChangeBudget = (status: PromotionStatus, seller: PromotionOwner | null): boolean =>
   seller === null && status !== 'REJECTED' && status !== 'ENDED';

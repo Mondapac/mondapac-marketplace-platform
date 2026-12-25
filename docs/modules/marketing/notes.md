@@ -124,13 +124,17 @@ refuses or pays anything, and no partner is paid automatically.
   partner to something that names nobody.
 - **Where an order came from** (`marketing.order_sources`): one row per order, written once by
   checkout after the payment step, through `MARKETING_ORDER_SOURCE_FACADE` and as the customer. It
-  keeps both facts, the partner of the code and the last link of the 7 days before; an order from
-  neither has no row. `sourceOf` gives the one source: **the code the buyer typed, then the link**.
-  A friend's invite (first order only) goes between the two, but not yet: the row does not say who
-  bought, so the results of a campaign (4.4) still give such an order to its link. It is
-  `FE-20261224-marketing-friend-invite-source`, needed before link counting is switched on. A row
-  says only that the order was placed: results (4.4, 4.5) must leave out unpaid, cancelled and
-  refunded orders by the order's own state.
+  keeps every fact: the partner of the code, the last link of the 7 days before, and whether a
+  friend's invite brought the buyer (yes or no, never who); an order from none has no row. `sourceOf`
+  gives the one source: **the code the buyer typed, then a friend's invite on a first order, then the
+  link**. A row says only that the order was placed: results (4.4, 4.5) must leave out unpaid,
+  cancelled and refunded orders by the order's own state.
+- **A friend's invite** (PR 4.5, part 1) is read from `marketing.account_sources` when the order is
+  placed, so checkout tells marketing of every order. Which order was a buyer's first is frozen by
+  ordering at its payment, so the invite is kept with every order of that buyer and the reader
+  decides: `friendIfFirst` says that the invite takes the order if it was a first one. An invite not
+  copied into `account_sources` yet is missed, so let `marketing.move-account-sources` finish once.
+  Invites count in every Market with marketing on, also where links are not counted.
 - **It never fails an order** and never holds one up: ordering's `FacadeOrderSources` waits one
   second at most, logs `ordering.order-source-lost` with a code (`slow` may still have been stored)
   and goes on. Read this line when the numbers look low.
@@ -149,8 +153,8 @@ refuses or pays anything, and no partner is paid automatically.
 - **The question**: `sf-consent` gains a third part (`.c1` or `.c0`). The site reads
   `GET marketing/campaign-links/counting` and asks only where it is true; there a buyer who chose
   before is asked once more. Refusing later removes `sf-campaign`.
-- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, build
-  FE-20261224-marketing-friend-invite-source, and try one order through a link on the real site.
+- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, and try one
+  order through a link on the real site.
 - **Switch**: Market config `marketing.campaignLinks.enabled`, off when absent (AU is off). Off,
   nothing is counted and no link is tied to an order; partner codes work, because the buyer typed
   them. The site asks for permission only while it is on (owner decision 24 Dec 2026: a separate
@@ -319,8 +323,6 @@ campaign: docs/modules/marketing/campaign-emails.md.
 
 ## Later
 
-- FE-20261224-marketing-friend-invite-source: the friend's invite as the source of an order, before
-  link counting is switched on.
 - FE-20261224-marketing-link-counting-switch: a panel toggle in place of the Market config switch.
 - FE-20261224-marketing-order-source-retention: how long the rows of old campaigns are kept.
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.

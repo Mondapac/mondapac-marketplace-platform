@@ -33,10 +33,16 @@ export {
 export {
   MARKETING_REPORT_FACADE,
   MAX_CAMPAIGN_ORDERS,
+  MAX_PERIOD_ORDERS,
   type CampaignForReport,
   type CampaignForReportFailure,
   type CampaignSourcedOrder,
+  type LinkForReport,
   type MarketingReportFacade,
+  type OrderSourcesForReport,
+  type OrderSourcesForReportFailure,
+  type OrderSourcesWindow,
+  type PeriodSourcedOrder,
 } from './marketing-report.facade';
 export { MARKETING_AUDIT_ACTIONS } from '../domain/audit';
 export {

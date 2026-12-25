@@ -112,6 +112,9 @@ model PromotionsPromotion {
   savedCodes         PromotionsSavedCode[]
   apologies          PromotionsApology[]
   referrals          PromotionsReferral[]
+  referralTerms      PromotionsReferralTerms[]  @relation("ReferralTermsProgram")
+  referrerCoupons    PromotionsReferralTerms[]  @relation("ReferralTermsReferrerCoupon")
+  refereeCoupons     PromotionsReferralTerms[]  @relation("ReferralTermsRefereeCoupon")
   creditIssuances    PromotionsCreditIssuance[]
   redemptions        PromotionsRedemption[]
 
@@ -543,35 +546,98 @@ model PromotionsReferralCode {
   @@schema("promotions")
 }
 
+/// One published version of the buyer referral reward (marketing plan PR 3.3): what the buyer who
+/// invites and the friend get, and the limits. Never updated or deleted (triggers): a change is a
+/// new version, and a referral keeps the version it was made under. The newest version says whether
+/// new invites are taken and what one month may cost.
+model PromotionsReferralTerms {
+  id                        String               @id @db.Uuid
+  marketId                  String               @map("market_id") @db.VarChar(8)
+  tenantId                  String               @map("tenant_id")
+  /// 1, 2, ... in the Market; two admins who publish at once clash on it.
+  version                   Int
+  /// The Market's one REFERRAL promotion that carries the program: its row lock holds the limits.
+  promotionId               String               @map("promotion_id") @db.Uuid
+  /// New invites are taken while the newest version is enabled.
+  enabled                   Boolean
+  testMode                  Boolean              @map("test_mode")
+  currency                  String               @db.VarChar(3)
+  minFirstOrderMinor        BigInt               @map("min_first_order_minor")
+  qualifyWithinDays         Int                  @map("qualify_within_days") @db.SmallInt
+  maxRewardedPerReferrer    Int                  @map("max_rewarded_per_referrer")
+  monthlyBudgetMinor        BigInt               @map("monthly_budget_minor")
+  /// What each side gets: a store credit, a personal coupon of a platform promotion with an amount
+  /// of its own, or both; at least one (CHECK). `...CouponDays` null: good as long as its promotion.
+  referrerCreditMinor       BigInt?              @map("referrer_credit_minor")
+  referrerCouponPromotionId String?              @map("referrer_coupon_promotion_id") @db.Uuid
+  referrerCouponAmountMinor BigInt?              @map("referrer_coupon_amount_minor")
+  referrerCouponDays        Int?                 @map("referrer_coupon_days") @db.SmallInt
+  refereeCreditMinor        BigInt?              @map("referee_credit_minor")
+  refereeCouponPromotionId  String?              @map("referee_coupon_promotion_id") @db.Uuid
+  refereeCouponAmountMinor  BigInt?              @map("referee_coupon_amount_minor")
+  refereeCouponDays         Int?                 @map("referee_coupon_days") @db.SmallInt
+  publishedAt               DateTime             @map("published_at") @db.Timestamptz(6)
+  publishedByAccountId      String               @map("published_by_account_id") @db.Uuid
+  promotion                 PromotionsPromotion  @relation("ReferralTermsProgram", fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  referrerCoupon            PromotionsPromotion? @relation("ReferralTermsReferrerCoupon", fields: [marketId, referrerCouponPromotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  refereeCoupon             PromotionsPromotion? @relation("ReferralTermsRefereeCoupon", fields: [marketId, refereeCouponPromotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  referrals                 PromotionsReferral[]
+
+  @@unique([marketId, version])
+  /// The foreign-key target of a referral: its terms are of its own promotion.
+  @@unique([marketId, promotionId, id])
+  @@map("referral_terms")
+  @@schema("promotions")
+}
+
 /// A new customer who applied a referrer's code. At most one per referred customer in a Market.
 /// PENDING until the referred customer's first qualifying order is delivered; then QUALIFIED
 /// (the two credits are issued), REJECTED (an abuse check failed), HELD (the check was not clear: a
 /// person then releases or rejects it) or EXPIRED (no qualifying order in time). Never deleted.
 model PromotionsReferral {
-  id                      String              @id @db.Uuid
-  marketId                String              @map("market_id") @db.VarChar(8)
-  tenantId                String              @map("tenant_id")
-  /// The REFERRAL promotion in force when the code was applied; its terms pay the credits.
-  promotionId             String              @map("promotion_id") @db.Uuid
-  referrerAccountId       String              @map("referrer_account_id") @db.Uuid
-  refereeAccountId        String              @map("referee_account_id") @db.Uuid
+  id                          String                   @id @db.Uuid
+  marketId                    String                   @map("market_id") @db.VarChar(8)
+  tenantId                    String                   @map("tenant_id")
+  /// The REFERRAL promotion in force when the code was applied; its credits are under it.
+  promotionId                 String                   @map("promotion_id") @db.Uuid
+  /// The published terms in force when the code was applied (marketing plan PR 3.3); never changed.
+  /// Null for a referral made before terms had versions: the promotion's own numbers pay it.
+  termsId                     String?                  @map("terms_id") @db.Uuid
+  referrerAccountId           String                   @map("referrer_account_id") @db.Uuid
+  refereeAccountId            String                   @map("referee_account_id") @db.Uuid
   /// PENDING, HELD, QUALIFIED, REJECTED or EXPIRED (CHECK).
-  status                  String
-  /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED, BUDGET_EXHAUSTED or OTHER_SOURCE (CHECK); null otherwise.
-  rejectReason            String?             @map("reject_reason")
-  createdAt               DateTime            @map("created_at") @db.Timestamptz(6)
-  expiresAt               DateTime            @map("expires_at") @db.Timestamptz(6)
-  decidedAt               DateTime?           @map("decided_at") @db.Timestamptz(6)
+  status                      String
+  /// Why a referral was rejected: SAME_HOUSEHOLD, SAME_PAYMENT, CAP_REACHED, BUDGET_EXHAUSTED,
+  /// OTHER_SOURCE, NOT_GENUINE or ORDER_RETURNED (CHECK); null otherwise.
+  rejectReason                String?                  @map("reject_reason")
+  createdAt                   DateTime                 @map("created_at") @db.Timestamptz(6)
+  expiresAt                   DateTime                 @map("expires_at") @db.Timestamptz(6)
+  decidedAt                   DateTime?                @map("decided_at") @db.Timestamptz(6)
+  /// The admin who released or refused a held referral; null for what the system decided (CHECK).
+  decidedByAccountId          String?                  @map("decided_by_account_id") @db.Uuid
+  /// What the rewards can cost, credits and coupons together, set when a referral with terms
+  /// qualifies (CHECK). The month's budget is their sum: hand-written partial index
+  /// referrals_month_cost_idx on (market_id, promotion_id, decided_at) WHERE status = 'QUALIFIED',
+  /// referrals_qualifying_order_idx on (market_id, qualifying_order_id) and referrals_ever_held_idx on
+  /// (market_id, held_at, id), both where the column is not null.
+  costMinor                   BigInt?                  @map("cost_minor")
   /// When the referral was held for a person, and why: codes of what is shared or could not be
   /// compared (CHECK). Kept after the decision; empty when it was never held.
-  heldAt                  DateTime?           @map("held_at") @db.Timestamptz(6)
-  holdReasons             String[]            @default([]) @map("hold_reasons")
+  heldAt                      DateTime?                @map("held_at") @db.Timestamptz(6)
+  holdReasons                 String[]                 @default([]) @map("hold_reasons")
+  /// An admin wants the held referral released; the worker looks at it again, then pays or clears this.
+  releaseRequestedAt          DateTime?                @map("release_requested_at") @db.Timestamptz(6)
+  releaseRequestedByAccountId String?                  @map("release_requested_by_account_id") @db.Uuid
+  /// The last look at a held referral and what it found; empty: nothing (CHECK).
+  checkedAt                   DateTime?                @map("checked_at") @db.Timestamptz(6)
+  checkReasons                String[]                 @default([]) @map("check_reasons")
   /// The delivered seller order that qualified the referral, or that it was held at (ids only).
   /// Hand-written partial index (migration 20261225173000): referrals_held_idx on
   /// (market_id, held_at, id) WHERE status = 'HELD', for the list of referrals waiting for a person.
-  qualifyingOrderId       String?             @map("qualifying_order_id") @db.Uuid
-  qualifyingSellerOrderId String?             @map("qualifying_seller_order_id") @db.Uuid
-  promotion               PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  qualifyingOrderId           String?                  @map("qualifying_order_id") @db.Uuid
+  qualifyingSellerOrderId     String?                  @map("qualifying_seller_order_id") @db.Uuid
+  promotion                   PromotionsPromotion      @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  terms                       PromotionsReferralTerms? @relation(fields: [marketId, promotionId, termsId], references: [marketId, promotionId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([marketId, id])
   /// A customer is referred once in a Market.

@@ -5,14 +5,21 @@ import {
   testAuthenticatedActor,
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
-import type { CampaignForReport, CampaignForReportFailure } from '../../src/modules/marketing';
+import type {
+  CampaignForReport,
+  CampaignForReportFailure,
+  OrderSourcesForReport,
+  OrderSourcesForReportFailure,
+} from '../../src/modules/marketing';
 import { OrderNetRevenueRecorder } from '../../src/modules/reporting/application/order-net-revenue-recorder';
 import {
   ViewCampaignMargin,
   type CampaignMarginDependencies,
 } from '../../src/modules/reporting/application/use-cases/view-campaign-margin.use-case';
 import { ViewCampaignResults } from '../../src/modules/reporting/application/use-cases/view-campaign-results.use-case';
+import { ViewMarketplaceCampaignLinkSales } from '../../src/modules/reporting/application/use-cases/view-marketplace-campaign-link-sales.use-case';
 import type { MarketDay } from '../../src/modules/reporting/domain/facts';
+import { PrismaAdminKpiReader } from '../../src/modules/reporting/infrastructure/prisma-admin-kpi-reader';
 import { PrismaCampaignReportReader } from '../../src/modules/reporting/infrastructure/prisma-campaign-report-reader';
 import { PrismaOrderNetRevenueStore } from '../../src/modules/reporting/infrastructure/prisma-order-net-revenue-store';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -85,8 +92,12 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
       ...over,
     });
   };
-  const byLink = (orderIds: readonly Id<'Order'>[]) =>
-    orderIds.map((orderId) => ({ orderId, source: { kind: 'CAMPAIGN_LINK' as const, id: LINK } }));
+  const byLink = (orderIds: readonly Id<'Order'>[], friendIfFirst = false) =>
+    orderIds.map((orderId) => ({
+      orderId,
+      source: { kind: 'CAMPAIGN_LINK' as const, id: LINK },
+      friendIfFirst,
+    }));
 
   interface Placed {
     readonly paidAt?: Temporal.Instant;
@@ -95,6 +106,8 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
     readonly discount?: { readonly key: string; readonly returned?: bigint };
     readonly target?: MarketContext;
     readonly net?: boolean;
+    /** Whether it was the buyer's first order; true when left out. */
+    readonly first?: boolean | null;
   }
   /** A paid order of one seller: goods of 10,000 with tax, and maybe a refund, a discount, a net row. */
   const placed = async (over: Placed = {}): Promise<Id<'Order'>> => {
@@ -125,8 +138,8 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
             cancelledAt: dateOf(paidAt),
             cancelledDay: dayOf(paidAt),
           }),
-          buyerFirstOrder: true,
-          buyerFirstWithSeller: true,
+          buyerFirstOrder: over.first === undefined ? true : over.first,
+          buyerFirstWithSeller: over.first === undefined ? true : over.first,
         },
       });
       if (over.refunded !== undefined) {
@@ -299,6 +312,27 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
     });
   });
 
+  it('gives a first order that a friend brought to the friend, not to the link', async () => {
+    const key = promotionId;
+    const plain = await several(5);
+    const invited = [
+      await placed({ net: true }),
+      // A discount of the campaign keeps the order in it, as one of a discount only.
+      await placed({ discount: { key } }),
+      // Its discount was used after the end, when only a link made the order the campaign's.
+      await placed({ discount: { key }, paidAt: END }),
+    ];
+    const later = [await placed({ first: false }), await placed({ first: null })];
+    campaign({ orders: [...byLink(plain), ...byLink([...invited, ...later], true)] });
+    expect(await results()).toMatchObject({
+      orders: 8,
+      leftOut: { cancelled: 0, refunded: 0, waiting: 0 },
+      figures: { sales: 80_000n, cost: { platform: 600n, sellers: 300n } },
+    });
+    // Net revenue is of the same orders: the invited one with a net row is not among them.
+    expect(await margin()).toMatchObject({ coverage: { orders: 8, counted: 0 } });
+  });
+
   it('leaves out cancelled and refunded orders, and never reads another Market', async () => {
     const orders = [
       ...(await several(5)),
@@ -333,6 +367,77 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
     });
     read.orders = false;
     expect(await margin()).toMatchObject({ status: 'withheld', reason: 'history-not-loaded' });
+  });
+
+  describe('the sales by campaign link of a period', () => {
+    // A year of its own: GMV is of every order of the Market in the period.
+    const paidAt = at('2044-07-10T03:00:00Z');
+    const window = { from: '2044-07-09', to: '2044-07-11' } as const;
+    let sources: Result<OrderSourcesForReport, OrderSourcesForReportFailure>;
+    let asked: { from: Temporal.Instant; to: Temporal.Instant } | null;
+    const sales = async (context: CallContext = admin) => {
+      const out = await new ViewMarketplaceCampaignLinkSales(openGate(), {
+        unitOfWork: db.unitOfWork,
+        reader: deps.reader,
+        sales: new PrismaAdminKpiReader(db.service),
+        sources: {
+          orderSources: (_context, wanted) => {
+            asked = wanted;
+            return Promise.resolve(sources);
+          },
+        },
+        zone,
+        clock: new FixedClock(at('2044-08-01T00:00:00Z')),
+      }).execute(context, { period: window as never });
+      return out.ok ? out.value.linkSales : out.error.code;
+    };
+    const told = (orders: OrderSourcesForReport['orders']) => {
+      const link = { id: LINK, label: 'Bio', campaignId: input.campaignId, campaignName: 'Eid' };
+      sources = ok({ countsLinks: true, orders, links: [link] });
+    };
+    beforeEach(() => {
+      asked = null;
+    });
+
+    it('reads the orders paid in the period, each under its one source', async () => {
+      const linked = await several(5, { paidAt, first: false });
+      const invited = await several(5, { paidAt, refunded: 1_000n });
+      const earlier = await placed({ paidAt: at('2044-07-01T03:00:00Z') });
+      const foreign = await placed({ paidAt, target: other });
+      told([
+        ...byLink([...linked, earlier, foreign]),
+        ...invited.map((orderId) => ({ orderId, source: null, friendIfFirst: true })),
+      ]);
+      expect(await sales()).toEqual({
+        status: 'available',
+        countsLinks: true,
+        orders: 10,
+        sales: 95_000n,
+        gmvShareBp: null,
+        rows: [
+          { source: { kind: 'link', id: LINK }, orders: 5, sales: 50_000n },
+          { source: { kind: 'friend-invites' }, orders: 5, sales: 45_000n },
+        ],
+        links: [{ id: LINK, label: 'Bio', campaignId: input.campaignId, campaignName: 'Eid' }],
+      });
+      // Marketing knows when an order was placed, up to a week before it is paid, and
+      // stores it a moment after.
+      const start = Temporal.PlainDate.from('2044-07-09').toZonedDateTime(zone.zoneOf(market));
+      expect(asked!.from.equals(start.toInstant().subtract({ hours: 168 }))).toBe(true);
+      expect(asked!.to.equals(start.add({ days: 3, hours: 1 }).toInstant())).toBe(true);
+    });
+
+    it('says why there are no figures, and passes on a refusal', async () => {
+      told(byLink(await several(2, { paidAt })));
+      expect(await sales()).toMatchObject({ status: 'not-enough-data', none: false, minimum: 5 });
+      told(null);
+      expect(await sales()).toEqual({ status: 'too-many-orders', countsLinks: true });
+      sources = err({ code: 'marketing.unavailable' });
+      expect(await sales()).toEqual({ status: 'off' });
+      sources = err({ code: 'access.denied' });
+      expect(await sales()).toBe('access.denied');
+      expect(await sales(testCallContext(market, 'system'))).toBe('access.denied');
+    });
   });
 
   it('says why a campaign has no figures', async () => {

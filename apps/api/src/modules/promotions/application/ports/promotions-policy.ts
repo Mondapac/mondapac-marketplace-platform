@@ -1,6 +1,7 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { ApologyLimits } from '../../domain/apology';
 import type { PromotionRules } from '../../domain/promotion';
+import type { OrderMargin } from '../../domain/referral-terms';
 
 /** The first-order discount as the calculation sees it. */
 export interface FirstOrderSettings {
@@ -48,6 +49,8 @@ export interface PromotionsSettings {
    * seller may carry its own rate). Null when the Market configures no commission.
    */
   readonly standardCommission: { readonly rateBps: number; readonly taxRateBps: number } | null;
+  /** The example order of the referral cost check; null when the Market gives none. */
+  readonly referralOrderMargin: OrderMargin | null;
 }
 
 export interface PromotionsPolicy {

@@ -3,6 +3,8 @@ import {
   campaignMarginOf,
   campaignOrdersOf,
   campaignResultsOf,
+  firstOrdersOf,
+  withoutLinksOf,
   type CampaignDiscountUse,
   type CampaignNetGroup,
   type CampaignOrderSource,
@@ -56,6 +58,23 @@ describe('the orders of a campaign', () => {
     const orders = campaignOrdersOf(TIME, sourced(['both', 'late', 'plain'], LINK), uses);
     expect(orders.orderIds).toEqual(['both', 'late', 'plain', 'start']);
     expect(orders.uses.map((one) => one.orderId)).toEqual(['both', 'start', 'late']);
+  });
+
+  it('lose the links of first orders a friend brought, and keep their discounts of the time', () => {
+    const uses = [use('discounted'), use('late', { confirmedAt: TIME.endsAt })];
+    const all = ['plain', 'second', 'unknown', 'unpaid', 'first', 'discounted', 'late'];
+    const orders = campaignOrdersOf(TIME, sourced(all, LINK), uses);
+    const taken = firstOrdersOf(new Set(all.slice(1)), [
+      sold('plain', { buyerFirstOrder: true }),
+      sold('second'),
+      sold('unknown', { buyerFirstOrder: null }),
+      ...['first', 'discounted', 'late'].map((id) => sold(id, { buyerFirstOrder: true })),
+    ]);
+    expect([...taken]).toEqual(['first', 'discounted', 'late']);
+    const own = withoutLinksOf(TIME, orders, taken);
+    expect([...own.sources.keys()]).toEqual(['plain', 'second', 'unknown', 'unpaid']);
+    expect(own.orderIds).toEqual(['plain', 'second', 'unknown', 'unpaid', 'discounted']);
+    expect(own.uses.map((one) => one.orderId)).toEqual(['discounted']);
   });
 });
 
