@@ -225,10 +225,12 @@ export function SummaryTotals({
               <dt>{t('summary-credit')}</dt>
               <dd className="num">{money(credit.used)}</dd>
             </div>
-            <div>
-              <dt>{t('summary-card')}</dt>
-              <dd className="num">{money(credit.card)}</dd>
-            </div>
+            {credit.card.amount === 0 ? null : (
+              <div>
+                <dt>{t('summary-card')}</dt>
+                <dd className="num">{money(credit.card)}</dd>
+              </div>
+            )}
           </>
         )}
       </dl>

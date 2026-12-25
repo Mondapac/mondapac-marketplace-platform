@@ -145,6 +145,7 @@ function problemOf(result: ApiResult<unknown>): Problem {
 export function CreditConfirm({
   submitLabel,
   email,
+  order,
   blocked,
   onConfirmed,
   onLocked,
@@ -154,9 +155,12 @@ export function CreditConfirm({
   readonly submitLabel: string;
   /** The account's address, where the code goes. */
   readonly email: string;
+  /** Names the order and its amounts as the button shows them; another one is another order. */
+  readonly order: string;
   /** Pay is off for another reason (an address, a delivery): the code waits. */
   readonly blocked: boolean;
-  readonly onConfirmed: () => void;
+  /** `same`: the order is still the one the button was pressed for, so Pay may go on by itself. */
+  readonly onConfirmed: (same: boolean) => void;
   /** The sign-in details changed lately: no credit until then. */
   readonly onLocked: (until: string | null) => void;
   readonly onSignedOut: () => void;
@@ -174,8 +178,8 @@ export function CreditConfirm({
   const [checking, setChecking] = useState(false);
   const [wait, setWait] = useState(0);
   // The page's handlers as they are when an answer comes, not as they were when it was asked.
-  const page = useRef({ onConfirmed, onLocked, onSignedOut });
-  page.current = { onConfirmed, onLocked, onSignedOut };
+  const page = useRef({ order, blocked, onConfirmed, onLocked, onSignedOut });
+  page.current = { order, blocked, onConfirmed, onLocked, onSignedOut };
   const open = useRef(false);
 
   /** Handles an answer that ends the step; true when it did. */
@@ -241,11 +245,12 @@ export function CreditConfirm({
     }
     setProblem(null);
     setChecking(true);
+    const pressedFor = order;
     void verifyCreditConfirmation(digits).then((result) => {
       if (!open.current || ended(result)) return;
       setChecking(false);
       if (result.kind === 'ok') {
-        page.current.onConfirmed();
+        page.current.onConfirmed(page.current.order === pressedFor && !page.current.blocked);
         return;
       }
       const next = problemOf(result);

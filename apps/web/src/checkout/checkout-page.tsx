@@ -218,6 +218,13 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   /** What the card pays: the whole total without credit. */
   const due = split?.card ?? view?.total ?? null;
   const byCredit = split?.card.amount === 0;
+  // Signed out: the next account on this page starts with the switch off and no confirmation.
+  useEffect(() => {
+    if (customer !== null) return;
+    setUseCredit(false);
+    setAsking(false);
+    setCreditConfirmed(false);
+  }, [customer]);
   const switchCredit = (on: boolean) => {
     setUseCredit(on);
     setAsking(false);
@@ -621,13 +628,15 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
                             ? t('credit.confirm-pay-credit')
                             : t('credit.confirm-pay', { amount: formatMoney(due!, locale) })
                       }
+                      order={JSON.stringify([summaryOrder, cartKey(cart), view.total, split])}
                       blocked={block !== null || paying}
-                      onConfirmed={() => {
+                      onConfirmed={(same) => {
                         setAsking(false);
                         setCreditConfirmed(true);
                         document.querySelector<HTMLElement>('#checkout-payment h2')?.focus();
-                        // Apple Pay and Google Pay open only from a press of the buyer's own.
-                        if (stripeKey === null || !stripeCard.wallet) void pay(true);
+                        // Never another amount than the pressed button had: the buyer presses Pay
+                        // then. Apple Pay and Google Pay open only from the buyer's own press too.
+                        if (same && (stripeKey === null || !stripeCard.wallet)) void pay(true);
                       }}
                       onLocked={(until) => {
                         creditLocked(until);

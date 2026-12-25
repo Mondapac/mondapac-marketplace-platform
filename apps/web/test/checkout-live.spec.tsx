@@ -561,6 +561,8 @@ describe('live checkout', () => {
       await readyToPay();
       fireEvent.click(await creditSwitch());
       expect(screen.queryByLabelText('Name on card')).toBeNull();
+      // No line for a card that pays nothing.
+      expect(screen.queryByText('By card')).toBeNull();
       fireEvent.click(creditPay()[0]!);
       await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
       const body = posted('orders/pay')[0]!.body;
@@ -605,6 +607,55 @@ describe('live checkout', () => {
       await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
       expect(posted('orders/pay')).toHaveLength(1);
       expect(posted('orders/pay')[0]!.body).toMatchObject({ expectedCredit: aud('3490') });
+    });
+
+    it('never pays another amount than the pressed button had while the code is checked', async () => {
+      stubStripe({});
+      answers['POST orders/summary'] = withCredit({ ...whole, confirmation: 'needed' });
+      answers['POST orders/pay'] = authorised;
+      answers[CONFIRM] = {
+        status: 202,
+        body: { code: 'credit-confirmation.sent', expiresInSeconds: 600, resendAfterSeconds: 60 },
+      };
+      const [shop] = quotes.sellers;
+      const pickup = { method: 'pickup', available: true, reason: null, price: { state: 'free' } };
+      answers['POST orders/delivery-quotes'] = {
+        status: 200,
+        body: { sellers: [{ ...shop!, methods: [...shop!.methods, pickup] }] },
+      };
+      renderCard();
+      await readyToPay();
+      fireEvent.click(await creditSwitch());
+      fireEvent.click(creditPay()[0]!);
+      await screen.findByLabelText('Digit 1 of 6');
+      typeCode('222222');
+      // The check is held open while the buyer changes the delivery.
+      const answered = fetch;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        if (!url.endsWith('credit-confirmation/verify')) return answered(url, init);
+        await held;
+        return new Response(JSON.stringify({ code: 'credit-confirmed' }), { status: 200 });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm and pay with store credit' }));
+      const cheaper = withCredit({ ...whole, usable: aud('2500'), confirmation: 'needed' });
+      answers['POST orders/summary'] = {
+        ...cheaper,
+        body: { ...cheaper.body, delivery: aud('0'), total: aud('2500') },
+      };
+      fireEvent.click(screen.getByRole('radio', { name: /^Pickup/ }));
+      release();
+      await screen.findByText(/You are confirmed. Press Pay to place your order/);
+      expect(posted('orders/pay')).toHaveLength(0);
+      // Pressed by the buyer, it pays what is shown now, with no second code.
+      await waitFor(() =>
+        expect(creditPay().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
+      );
+      fireEvent.click(creditPay()[0]!);
+      await waitFor(() => expect(posted('orders/pay')).toHaveLength(1));
+      expect(posted('orders/pay')[0]!.body).toMatchObject({ expectedCredit: aud('2500') });
+      expect(posted('identity/customer/credit-confirmation')).toHaveLength(1);
     });
 
     it('opens the code step when Pay itself asks for it', async () => {
