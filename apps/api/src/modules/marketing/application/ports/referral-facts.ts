@@ -28,6 +28,12 @@ export interface ReferralShops {
     first: Id<'Seller'>,
     second: Id<'Seller'>,
   ): Promise<ReferralMatch | 'unavailable'>;
+  /** Whether the approved files of both shops name one phone, contact email or address. */
+  sameOwner(
+    context: CallContext,
+    first: Id<'Seller'>,
+    second: Id<'Seller'>,
+  ): Promise<ReferralMatch | 'unavailable'>;
 }
 export const REFERRAL_SHOPS = Symbol('MARKETING_REFERRAL_SHOPS');
 
@@ -52,5 +58,11 @@ export interface ReferralBankAccounts {
     first: Id<'Seller'>,
     second: Id<'Seller'>,
   ): Promise<ReferralMatch | 'unavailable'>;
+  /** Whether the shop took another bank account after `since`, or waits after a change. */
+  change(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+  ): Promise<{ readonly changed: boolean; readonly waiting: boolean } | 'unavailable'>;
 }
 export const REFERRAL_BANK_ACCOUNTS = Symbol('MARKETING_REFERRAL_BANK_ACCOUNTS');

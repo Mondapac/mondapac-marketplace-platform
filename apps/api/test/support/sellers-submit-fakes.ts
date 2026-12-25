@@ -354,6 +354,18 @@ export class InMemoryRevisions implements BusinessFileRevisionRepository, Snapsh
     );
   }
 
+  readApprovedContents(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const rows = [...this.rows.entries()]
+      .filter(([key]) => key.startsWith(`${market.marketId}|${sellerId}|`))
+      .map(([, row]) => row)
+      .filter(({ revision }) => ['approved', 'superseded'].includes(revision.status))
+      .sort((a, b) => b.revision.revisionNo - a.revision.revisionNo);
+    const inForce = rows.some(({ revision }) => revision.status === 'approved');
+    return Promise.resolve(
+      inForce ? rows.slice(0, limit).map(({ sealed }) => sealed.ciphertext) : [],
+    );
+  }
+
   saveDecision(market: MarketContext, revision: BusinessFileRevision): Promise<boolean> {
     const key = `${market.marketId}|${revision.sellerId}|${revision.id}`;
     const row = this.rows.get(key);

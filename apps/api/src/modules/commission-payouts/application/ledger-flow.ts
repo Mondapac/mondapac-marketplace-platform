@@ -22,7 +22,7 @@ import {
 } from '../domain/ledger';
 import type { LEDGER_POSTING_CAUSES } from '../domain/events';
 import { LedgerRecorded } from '../domain/events';
-import { reverseLine, reverseShipping } from '../domain/reversal';
+import { reversalDelta, reverseLine, reverseShipping } from '../domain/reversal';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import type { LedgerPage } from './ports/ledger.repository';
 import { sellerIdOf } from './rate-flow';
@@ -473,8 +473,52 @@ function checkRefund(refund: RefundedSellerOrder, currency: string): readonly st
 }
 
 /**
+ * A refund the platform pays for posts nothing, but the goods were not sold: what they were worth,
+ * by the same reversal rule, is kept for the released sales. A line without a sale row is left out.
+ */
+async function recordPlatformBorne(
+  deps: CommissionPayoutsDependencies,
+  context: CallContext,
+  refund: RefundedSellerOrder,
+): Promise<Result<'nothing-to-post', LedgerFailure>> {
+  if (refund.lines.length === 0) return ok('nothing-to-post');
+  const { market } = context;
+  return deps.unitOfWork.run<'nothing-to-post', LedgerFailure>(market, async () => {
+    const stored = await deps.ledger.listSellerOrder(market, refund.sellerOrderId);
+    if (stored.some((row) => row.sellerId !== refund.sellerId || row.orderId !== refund.orderId)) {
+      return err({ code: 'commission-payouts.ledger-inconsistent' });
+    }
+    let goods = 0n;
+    for (const line of refund.lines) {
+      const sale = stored.find(
+        (row) => row.kind === 'sale' && row.orderLineId === line.orderLineId,
+      );
+      if (sale === undefined) continue;
+      goods += reversalDelta(
+        sale.amount.amount,
+        BigInt(line.unitsBefore),
+        BigInt(line.unitsBefore + line.units),
+        BigInt(line.lineQuantity),
+      );
+    }
+    if (goods > 0n) {
+      await deps.ledger.recordPlatformBorne(market, {
+        refundId: refund.refundId,
+        sellerId: refund.sellerId,
+        orderId: refund.orderId,
+        sellerOrderId: refund.sellerOrderId,
+        goods: money(goods, refund.currency),
+        settledAt: refund.settledAt,
+        recordedAt: deps.clock.now(),
+      });
+    }
+    return ok('nothing-to-post');
+  });
+}
+
+/**
  * The system use case behind the facade: writes the reversal rows of one succeeded refund, in one
- * unit. Seller-borne refunds only: `platform` posts nothing. Per refunded line a `refund-sale` and
+ * unit. Seller-borne refunds only: `platform` posts nothing (see recordPlatformBorne). Per refunded line a `refund-sale` and
  * a `refund-commission` row, for a shipping part a `refund-shipping` row, each the cumulative
  * proportional reversal of the stored row (see domain/reversal.ts). The stored `shipping` row
  * decides the shipping part: with none, an order the platform's carrier delivers reverses nothing
@@ -496,7 +540,7 @@ export async function recordRefund(
     });
   }
   // The platform bears the loss: the seller keeps its full share and the ledger is untouched.
-  if (refund.lossBearer === 'platform') return ok('nothing-to-post' as const);
+  if (refund.lossBearer === 'platform') return recordPlatformBorne(deps, context, refund);
   const inconsistent = err({ code: 'commission-payouts.ledger-inconsistent' } as const);
   return deps.unitOfWork.run<'recorded' | 'already-recorded' | 'nothing-to-post', LedgerFailure>(
     context.market,

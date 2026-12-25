@@ -1,4 +1,4 @@
-import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Money, Temporal } from '@mondapac/shared-kernel';
 import type { LedgerEntry, LedgerKind } from '../../domain/ledger';
 
 /** Newest first; the cursor is the last row of the previous page. */
@@ -12,6 +12,17 @@ export interface LedgerSum {
   readonly currency: string;
   readonly kind: LedgerKind;
   readonly amount: bigint;
+}
+
+/** The goods of a refund the platform paid for; the ledger itself has no row of it. */
+export interface PlatformBorneRefund {
+  readonly refundId: Id<'Refund'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly orderId: Id<'Order'>;
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly goods: Money;
+  readonly settledAt: Temporal.Instant;
+  readonly recordedAt: Temporal.Instant;
 }
 
 /**
@@ -40,6 +51,9 @@ export interface LedgerRepository {
    * Answers how many rows were inserted.
    */
   append(market: MarketContext, entries: readonly LedgerEntry[]): Promise<number>;
+
+  /** Keeps the goods of a refund the platform paid for, once per refund. */
+  recordPlatformBorne(market: MarketContext, refund: PlatformBorneRefund): Promise<void>;
 
   list(
     market: MarketContext,

@@ -127,6 +127,36 @@ describe.each(TEST_MARKETS)('released sales in market %s (database)', (code) => 
     expect(await read({ sellerId: ids.next<'Seller'>() })).toMatchObject({ soldMinor: 0n });
   });
 
+  it('takes off the goods of a refund Mondapac paid for, once per refund', async () => {
+    const [kept, back] = [await order({ sale: 5000n }), await order({ sale: 3000n })];
+    const borne = async (sellerOrderId: Id<'SellerOrder'>, goods: bigint) => {
+      const refund = {
+        refundId: ids.next<'Refund'>(),
+        sellerId: shop,
+        orderId: ids.next<'Order'>(),
+        sellerOrderId,
+        goods: money(goods, currency),
+        settledAt: NOW,
+        recordedAt: NOW,
+      };
+      const ledger = new PrismaLedgerRepository(db.service);
+      await inUnit(() => ledger.recordPlatformBorne(market, refund));
+      await inUnit(() => ledger.recordPlatformBorne(market, refund));
+      return refund.refundId;
+    };
+    const refundId = await borne(kept, 1200n);
+    await borne(back, 1000n);
+    await borne(back, 2000n);
+    expect(await read()).toEqual({ soldMinor: 3800n, waiting: false });
+    for (const change of ['UPDATE', 'DELETE']) {
+      const text =
+        change === 'UPDATE'
+          ? 'UPDATE commission_payouts.platform_borne_refunds SET goods_amount = 1 WHERE refund_id = $1'
+          : 'DELETE FROM commission_payouts.platform_borne_refunds WHERE refund_id = $1';
+      await expect(sql.query(text, [refundId])).rejects.toMatchObject({ code: '42501' });
+    }
+  });
+
   it('counts by the time of delivery: from the first moment, before the last', async () => {
     await order({ sale: 1n }, FROM);
     await order({ sale: 10n }, FROM.subtract({ milliseconds: 1 }));

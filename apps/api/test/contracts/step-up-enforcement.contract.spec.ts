@@ -32,6 +32,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
   'marketing.seller-referral-terms.publish', // publishReferralTerms: every publication
+  'marketing.seller-referral.decide', // decideSellerReferral: every approval of a held one
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'marketing.campaign-email.send', // schedule and approve of a campaign email always spend a code, for that email only
   'notifications.automatic-mail.switch-on', // switchAutomaticMail: switching a message on, for that message at that version only

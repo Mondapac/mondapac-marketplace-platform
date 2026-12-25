@@ -201,6 +201,7 @@ describe('templates and system pages', () => {
       ['about', '/about'],
       ['terms', '/terms'],
       ['privacy', '/privacy'],
+      ['cookies', '/cookie-policy'],
       ['seller-guidelines', '/sell/guidelines'],
       ['seller-terms', '/sell/terms'],
       ['review-policy', '/review-policy'],
@@ -209,6 +210,7 @@ describe('templates and system pages', () => {
     expect(SYSTEM_PAGE_LIST.filter((p) => p.legal).map((p) => p.key)).toEqual([
       'terms',
       'privacy',
+      'cookies',
       'seller-terms',
     ]);
     // Body text only: no product shelf or banner on a help or legal page.
