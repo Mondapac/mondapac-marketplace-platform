@@ -5,6 +5,7 @@ import {
   KPI_DELIVERY_COSTS_PERMISSION,
   KPI_MONEY_PERMISSION,
   KPI_ORDERS_PERMISSION,
+  KPI_CAMPAIGNS_PERMISSION,
   KPI_PROMOTIONS_PERMISSION,
   KPI_REVIEWS_PERMISSION,
   KPI_SELLERS_PERMISSION,
@@ -119,6 +120,9 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'new-buyers': { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
       'running-discounts': { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
       coupons: { allOf: [money, KPI_PROMOTIONS_PERMISSION] },
+      'campaign-link-sales': {
+        allOf: [money, KPI_PROMOTIONS_PERMISSION, KPI_CAMPAIGNS_PERMISSION],
+      },
     },
     highlight: 'discount-cost',
     ready: true,

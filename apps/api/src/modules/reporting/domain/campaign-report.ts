@@ -168,7 +168,7 @@ const heldBack = (count: number): number | null =>
  * is itself 1 to 4 the total less the shown parts would tell it, so the smallest other part is held
  * back too.
  */
-function shownParts<Key>(parts: ReadonlyMap<Key, number>): ReadonlyMap<Key, number | null> {
+export function shownParts<Key>(parts: ReadonlyMap<Key, number>): ReadonlyMap<Key, number | null> {
   const hidden = new Set([...parts.keys()].filter((key) => heldBack(parts.get(key)!) === null));
   const sum = [...hidden].reduce((total, key) => total + parts.get(key)!, 0);
   if (heldBack(sum) === null) {
@@ -184,9 +184,9 @@ function shownParts<Key>(parts: ReadonlyMap<Key, number>): ReadonlyMap<Key, numb
 const allRefunded = (one: CampaignSellerOrder): boolean =>
   one.refundedGoods > 0n && one.refundedGoods >= one.goods;
 
-const isKept = (one: CampaignSellerOrder): boolean => !one.cancelled && !allRefunded(one);
+export const isKept = (one: CampaignSellerOrder): boolean => !one.cancelled && !allRefunded(one);
 
-function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
+export function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
     const key = keyOf(row);

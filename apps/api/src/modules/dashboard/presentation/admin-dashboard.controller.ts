@@ -121,7 +121,10 @@ export class AdminDashboardController {
       '`runningDiscounts` (how many discounts run now, and the five that sold the most in the ' +
       'period, with who pays, their budget and end; the same keys), `coupons` (how codes and ' +
       'coupons did in the period: uses, cost, ended unused, apologies, and what is ready now; the ' +
-      'same keys, the apologies also `promotions.promotion.view`), `deliveryCosts` (what the courier deliveries of the orders ' +
+      'same keys, the apologies also `promotions.promotion.view`), `campaignLinkSales` (the orders ' +
+      "paid in the period that a campaign link, a partner's code or a friend's invite brought, each " +
+      'once, with their sales as a share of GMV; `not-enough-data` below 5 orders; the same keys and ' +
+      '`marketing.campaign.view`), `deliveryCosts` (what the courier deliveries of the orders ' +
       'paid in the period brought in and cost, with GST, against the period before, the ' +
       'deliveries not in it yet, and the open ones over the courier cost cap; key ' +
       '`reporting.delivery-report.view`, which the Viewer role does not hold), `netRevenue` (read only by name: Mondapac net revenue of ' +

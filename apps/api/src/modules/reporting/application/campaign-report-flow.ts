@@ -29,7 +29,7 @@ export interface CampaignReportDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly reader: CampaignReportReader;
   readonly uses: Pick<MarketingReader, 'historyRead'>;
-  readonly sources: CampaignSources;
+  readonly sources: Pick<CampaignSources, 'campaign'>;
   readonly zone: MarketZone;
   readonly clock: Clock;
 }

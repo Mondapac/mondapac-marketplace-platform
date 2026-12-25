@@ -23,6 +23,7 @@ import { RenameCampaignPartner } from '../../src/modules/marketing/application/u
 import { ScheduleCampaign } from '../../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
 import { SetCampaignPromotions } from '../../src/modules/marketing/application/use-cases/set-campaign-promotions.use-case';
 import { ViewCampaignForReport } from '../../src/modules/marketing/application/use-cases/view-campaign-for-report.use-case';
+import { ViewOrderSourcesForReport } from '../../src/modules/marketing/application/use-cases/view-order-sources-for-report.use-case';
 import { ViewCampaignLinks } from '../../src/modules/marketing/application/use-cases/view-campaign-links.use-case';
 import { ViewLinkCounting } from '../../src/modules/marketing/application/use-cases/view-link-counting.use-case';
 import type { AccountSource } from '../../src/modules/marketing/domain/source';
@@ -485,6 +486,79 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
         friendIfFirst: true,
       },
     ]);
+  });
+
+  it('tells the report where every order of a period came from, over all campaigns', async () => {
+    // The tables keep the orders of earlier runs: these are read by their ids.
+    const orderIds = new Set<string>();
+    const recordAt = async (at: Temporal.Instant, ...args: Parameters<typeof record>) => {
+      clock.set(at);
+      const done = await record(...args);
+      orderIds.add(done.orderId);
+      return done.orderId;
+    };
+    const first = await running();
+    const link = await linkOf(first);
+    const second = await running();
+    const other = await linkOf(second);
+    const { partner, promotionId } = await partnerOf(second);
+    const drafted = await partnerOf(await draft());
+    const invited = contextOf(code, 'customer');
+    await db.unitOfWork.run(market, async () =>
+      ok(
+        await new PrismaSourceRepository(db.service).insertAccount(market, {
+          accountId: (invited.actor as { accountId: Id<'Account'> }).accountId,
+          source: { kind: 'FRIEND', accountId: ids.next<'Account'>() },
+          claimedAt: DURING,
+        }),
+      ),
+    );
+    const opened = (slug: string) => ({ campaignLink: remembered(slug, DURING) });
+    const at = Temporal.Instant.from('2027-02-16T00:00:00Z');
+    const near = { from: at, to: at.add({ hours: 1 }) };
+    const linked = await recordAt(at, opened(link.slug));
+    const elsewhere = await recordAt(at, opened(other.slug));
+    const coded = await recordAt(at, { promotionIds: [promotionId], ...opened(link.slug) });
+    const ownDraft = await recordAt(at, {
+      promotionIds: [drafted.promotionId],
+      ...opened(link.slug),
+    });
+    const byFriend = await recordAt(at, {}, invited);
+    // The code of a campaign that has not started brings nothing.
+    await recordAt(at, { promotionIds: [drafted.promotionId] });
+    await recordAt(near.to, opened(link.slug));
+
+    const read = make(ViewOrderSourcesForReport);
+    const found = unwrap(await read.execute(admin, near));
+    const byLink = { source: { kind: 'CAMPAIGN_LINK', id: link.id }, friendIfFirst: false };
+    expect(new Map(found.orders!.map(({ orderId, ...rest }) => [orderId as string, rest]))).toEqual(
+      new Map<string, unknown>(
+        [...found.orders!]
+          .filter(({ orderId }) => !orderIds.has(orderId))
+          .map(({ orderId, ...rest }): [string, unknown] => [orderId, rest])
+          .concat([
+            [linked, byLink],
+            [elsewhere, { ...byLink, source: { kind: 'CAMPAIGN_LINK', id: other.id } }],
+            [coded, { source: { kind: 'PARTNER_CODE', id: partner.id }, friendIfFirst: false }],
+            [ownDraft, byLink],
+            [byFriend, { source: null, friendIfFirst: true }],
+          ]),
+      ),
+    );
+    expect(found.countsLinks).toBe(true);
+    expect(found.links.filter(({ id }) => id === link.id || id === other.id)).toHaveLength(2);
+    expect(found.links).toContainEqual({
+      id: link.id,
+      label: link.label,
+      campaignId: first.id,
+      campaignName: first.name,
+    });
+    counting = false;
+    expect(unwrap(await read.execute(admin, near)).countsLinks).toBe(false);
+    expect(codeOf(await read.execute(customer, near))).toBe('access.denied');
+    // Another Market has none of these orders.
+    const foreign = unwrap(await read.execute(contextOf(otherMarketOf(code), 'admin'), near));
+    expect(foreign.orders!.filter(({ orderId }) => orderIds.has(orderId))).toEqual([]);
   });
 
   it('ignores a link that is too old, unknown, unreadable or not counted by the Market', async () => {

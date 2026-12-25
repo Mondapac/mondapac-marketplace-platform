@@ -8,6 +8,7 @@ import {
   allowedOf,
   type AdminKpis,
   type AdminKpiSource,
+  type CampaignLinkSalesKpis,
   type KpiResult,
 } from '../dashboard/kpi-types.ts';
 import { AnalyticsFrame } from './analytics-frame.tsx';
@@ -19,7 +20,10 @@ import {
   COST,
   COUPONS,
   FAILED,
+  HELD_BACK,
   LAMB,
+  LINKS_OFF,
+  LINK_SALES,
   NOTHING,
   NUTS,
   PHASE_0,
@@ -441,5 +445,94 @@ describe('the Coupons card', () => {
     expect(text('Coupons')).toContain('No coupon was used or ended in this period.');
     expect(text('Coupons')).not.toContain('$');
     expect(text('Coupons')).toContain('Ready to use24');
+  });
+});
+
+describe('the Sales by campaign link card', () => {
+  const NAME = 'Sales by campaign link';
+  const KEYS = [...EVERY, ...LINKS, 'marketing.campaign.view'];
+  const region = () => screen.queryByRole('region', { name: NAME });
+  const words = () => region()?.textContent ?? '';
+  const sales = (kpis: CampaignLinkSalesKpis) =>
+    page(answer({ campaignLinkSales: { status: 'ok', kpis } }), KEYS);
+
+  it('gives the sales, their share of GMV and one row for each source', () => {
+    page(answer(ALL_ON), KEYS);
+    expect(words()).toContain('$23,120.00331 orders · 11.4% of GMV');
+    const rows = within(screen.getByRole('list', { name: NAME })).getAllByRole('listitem');
+    expect(rows.map((one) => one.textContent)).toEqual([
+      'Instagram bio$8,420.00Summer barbecue · 121 orders',
+      'Mosque noticeboard QR$4,550.00Ramadan 2027 · 64 orders',
+      'Community newsletter$2,140.00Ramadan 2027 · 31 orders',
+      'Other links$960.0014 orders',
+      'Partner codes$4,180.0058 orders',
+      'Friend invites$2,870.0043 orders',
+    ]);
+    expect(
+      within(region()!)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/campaigns',
+      '/campaigns/campaign-1',
+      '/campaigns/campaign-2',
+      '/campaigns/campaign-3',
+    ]);
+    expect(words()).not.toContain('Link counting is off');
+    expect(LINK_SALES.rows.reduce((sum, row) => sum + Number(row.sales!.amountMinor), 0)).toBe(
+      Number(LINK_SALES.sales.amountMinor),
+    );
+  });
+
+  it('is absent without the campaigns key, with nothing in its place', () => {
+    page(answer(ALL_ON));
+    expect(region()).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says that links are not counted, whether or not something else sold', () => {
+    const off =
+      'Link counting is off in this market, so sales from campaign links are not included.';
+    sales(LINKS_OFF);
+    expect(words()).toContain(off);
+    expect(words()).toContain('Partner codes$4,180.00');
+    cleanup();
+    page(answer(PHASE_0), KEYS);
+    expect(words()).toContain('No order came from a partner code or a friend');
+    expect(words()).toContain(off);
+    expect(words()).not.toContain('$');
+  });
+
+  it('holds back a row in words and says why, never as zero', () => {
+    sales(HELD_BACK);
+    expect(words()).toContain('Other linksHeld back');
+    expect(words()).toContain('Friend invitesHeld back');
+    expect(words()).toContain('fewer than 5 orders');
+    expect(words()).toContain('Orders that links brought earlier are still included.');
+    expect(words()).not.toContain('$0');
+  });
+
+  it.each([
+    [
+      'Not enough data yet',
+      { status: 'not-enough-data', countsLinks: true, orders: 3, minimum: 5 },
+    ],
+    [
+      'No order came from a link',
+      { status: 'not-enough-data', countsLinks: true, orders: 0, minimum: 5 },
+    ],
+    ['Too many orders to add up', { status: 'too-many-orders', countsLinks: true }],
+    ['Campaigns are not available in this market.', { status: 'off' }],
+  ] as const)('says "%s" without a figure', (sentence, kpis) => {
+    sales(kpis);
+    expect(words()).toContain(sentence);
+    expect(words()).not.toContain('$');
+    expect(words()).not.toContain('3 orders');
+  });
+
+  it('fails in place', () => {
+    page(answer({ ...ALL_ON, campaignLinkSales: { status: 'error' } }), KEYS);
+    expect(within(region()!).getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 });
