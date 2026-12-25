@@ -472,7 +472,7 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     });
     const byLink = { kind: 'CAMPAIGN_LINK', id: link.id };
     const byCode = { kind: 'PARTNER_CODE', id: partner.id };
-    const sorted = (rows: readonly { orderId: string }[]) =>
+    const sorted = <Row extends { orderId: string }>(rows: readonly Row[]) =>
       [...rows].sort((a, b) => (a.orderId < b.orderId ? -1 : 1));
     expect(sorted(found.orders!)).toEqual(
       sorted([
