@@ -271,6 +271,12 @@
     "reviewRequests": {
       "mode": "test",
       "reviewsPage": "https://storefront.au.mondapac.test/account/reviews"
+    },
+    "automaticMails": {
+      "mode": "off",
+      "shopPage": "https://storefront.au.mondapac.test/",
+      "rewardsPage": "https://storefront.au.mondapac.test/account/rewards",
+      "holdOutBps": 500
     }
   },
   "search": {

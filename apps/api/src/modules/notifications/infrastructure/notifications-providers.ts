@@ -21,6 +21,10 @@ import {
   type ReviewRequestRepository,
 } from '../application/ports/review-request.repository';
 import {
+  AUTOMATIC_MAIL_REPOSITORY,
+  type AutomaticMailRepository,
+} from '../application/ports/automatic-mail.repository';
+import {
   MARKETING_MAIL_SLOT_REPOSITORY,
   type MarketingMailSlotRepository,
 } from '../application/ports/marketing-mail-slot.repository';
@@ -61,6 +65,7 @@ import { SubjectKeyPushSubscriptionSealer } from './subject-key-push-subscriptio
 import { WebPushTransport } from './web-push-transport';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
+import { PrismaAutomaticMailRepository } from './prisma-automatic-mail.repository';
 import { PrismaCartReminderRepository } from './prisma-cart-reminder.repository';
 import { PrismaInAppNoticeRepository } from './prisma-in-app-notice.repository';
 import { PrismaMarketingMailSlotRepository } from './prisma-marketing-mail-slot.repository';
@@ -93,6 +98,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketingMailSlotRepository =>
       new PrismaMarketingMailSlotRepository(prisma),
+  },
+  {
+    provide: AUTOMATIC_MAIL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AutomaticMailRepository =>
+      new PrismaAutomaticMailRepository(prisma),
   },
   {
     provide: REVIEW_REQUEST_REPOSITORY,

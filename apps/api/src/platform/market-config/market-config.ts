@@ -2666,6 +2666,24 @@ const marketSchema = z
             testAccountIds: z.array(z.uuid()).max(50).optional(),
           })
           .optional(),
+        /**
+         * The automatic emails (marketing plan PR 5.4): a welcome, a coupon that ends soon and a
+         * customer who has been away; marketing mails to customers who agreed to offers. `mode`:
+         * `off` sends nothing; `test` only to the accounts in `testAccountIds` (staff test
+         * accounts); `live` to every customer with consent. Each message is also off until an admin
+         * switches it on. `shopPage` and `rewardsPage`: the storefront pages the mails link to (no
+         * personal data in the URL). `holdOutBps`: the share of customers who get none, to compare
+         * with later. Without this section the Market sends none.
+         */
+        automaticMails: z
+          .strictObject({
+            mode: z.enum(['off', 'test', 'live']),
+            shopPage: pageUrl,
+            rewardsPage: pageUrl,
+            holdOutBps: z.number().int().min(0).max(5000),
+            testAccountIds: z.array(z.uuid()).max(50).optional(),
+          })
+          .optional(),
       })
       .optional(),
     /**

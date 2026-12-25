@@ -29,6 +29,11 @@ export type TemplateId =
   | 'cart-reminder-second'
   | 'review-request-first'
   | 'review-request-second'
+  | 'welcome'
+  | 'welcome-offer'
+  | 'coupon-ending'
+  | 'coupons-ending'
+  | 'win-back'
   | 'offer-queue-backlog-alert'
   | 'seo-indexing-changed';
 
@@ -61,6 +66,11 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'cart-reminder-second': 'marketing',
   'review-request-first': 'marketing',
   'review-request-second': 'marketing',
+  welcome: 'marketing',
+  'welcome-offer': 'marketing',
+  'coupon-ending': 'marketing',
+  'coupons-ending': 'marketing',
+  'win-back': 'marketing',
   'offer-queue-backlog-alert': 'account',
   'seo-indexing-changed': 'account',
 };
@@ -482,6 +492,100 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         '',
         'Review your order (you will be asked to sign in):',
         '{reviewsUrl}',
+        '',
+      ),
+    },
+  },
+  // The automatic emails (marketing plan PR 5.4), marketing mails: the marketing footer is appended.
+  // Welcome, once, soon after a customer first agrees to offers and before their first order. The
+  // second one goes to a customer who gets the Market's first-order discount; a row whose slot has
+  // no value is left out (automatic-mail.ts).
+  welcome: {
+    en: {
+      subject: 'Welcome to Mondapac',
+      body: lines(
+        'Welcome to Mondapac',
+        '',
+        'Thank you for choosing to hear from us. On Mondapac you can shop from different local sellers and pay for everything in one order.',
+        'We will email you now and then about offers. You can stop at any time.',
+        '',
+        'Start shopping:',
+        '{shopUrl}',
+        '',
+      ),
+    },
+  },
+  'welcome-offer': {
+    en: {
+      subject: 'Welcome to Mondapac: a discount on your first order',
+      body: lines(
+        'Welcome to Mondapac',
+        '',
+        'Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.',
+        '',
+        'First order discount: {discount}',
+        'Minimum spend: {minimum}',
+        'Maximum discount: {cap}',
+        '',
+        'This offer can change or end at any time. Checkout shows the discount you get.',
+        '',
+        'Start shopping:',
+        '{shopUrl}',
+        '',
+      ),
+    },
+  },
+  // Up to three days before a coupon in the customer's account ends; the second one when several
+  // do. No code, shop or amount: they are on the Rewards page, after sign-in.
+  'coupon-ending': {
+    en: {
+      subject: 'A coupon in your account ends soon',
+      body: lines(
+        'A coupon in your account ends soon',
+        '',
+        'You still have time to use it.',
+        '',
+        'Ends: {endsAt}',
+        '',
+        'A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.',
+        '',
+        'See your coupons (you will be asked to sign in):',
+        '{rewardsUrl}',
+        '',
+      ),
+    },
+  },
+  'coupons-ending': {
+    en: {
+      subject: 'Coupons in your account end soon',
+      body: lines(
+        'Coupons in your account end soon',
+        '',
+        'You still have time to use them.',
+        '',
+        'Coupons ending soon: {count}',
+        'First one ends: {endsAt}',
+        '',
+        'A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.',
+        '',
+        'See your coupons (you will be asked to sign in):',
+        '{rewardsUrl}',
+        '',
+      ),
+    },
+  },
+  // Once, 60 days after the last order. It names no order and no product.
+  'win-back': {
+    en: {
+      subject: 'It has been a while',
+      body: lines(
+        'It has been a while',
+        '',
+        'It has been some time since your last order on Mondapac. Have a look at what our sellers offer now.',
+        'If something was not right last time, please tell us. Our contact address is at the end of this email.',
+        '',
+        'Start shopping:',
+        '{shopUrl}',
         '',
       ),
     },

@@ -2306,6 +2306,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['latest_at', 'previous_at', 'version'],
     },
+    // Marketing PR 5.4: an automatic email, taken before its send; its state and instant change; it is
+    // deleted when it surely did not leave and by retention (30 days). A switch is never deleted.
+    'notifications.automatic_mails': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['state', 'taken_at'],
+    },
+    'notifications.automatic_mail_switches': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['changed_at', 'changed_by_account_id', 'is_on', 'version'],
+    },
     // Reviews v2 phase 5: a review request is inserted once per delivered seller order; only its
     // two taken instants are updated; deleted by retention (30 days after delivery).
     'notifications.review_requests': {
