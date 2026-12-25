@@ -165,6 +165,8 @@ An active type that needs a registry issuer and has no `active` one accepts no s
   That page keeps the type through the state filter and paging, and New issuer opens with it chosen.
   The dialogs that approve or activate a new or inactive type say it too when the count is 0; they
   warn and do not block.
+- The review page shows the form for an issuer's confirmation only when the issuer has a registered
+  contact. No route or screen adds one yet (FE-20261225-issuer-contacts-in-panel).
 - Seller: in "Add a certificate" a type without an issuer (`lacksIssuer`) is not a choice; it is
   listed under "No issuer yet" with "Suggest an issuer". The button keeps the rule that a request
   belongs to a draft: it creates the draft of the type, then opens its form with

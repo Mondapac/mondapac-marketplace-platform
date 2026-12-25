@@ -3099,6 +3099,11 @@
         "help": "Record that you confirmed this certificate with {issuer}. Choose one of the channels the issuer has registered. Plain text only.",
         "channel": "Channel used",
         "channel-placeholder": "Choose a channel",
+        "channel-kind": {
+          "email-domain": "Email domain",
+          "phone": "Phone",
+          "web-page": "Web page"
+        },
         "date": "Date of the confirmation",
         "reference": "Issuer reference",
         "reference-help": "The reference the issuer gave for this confirmation. It is stored encrypted.",

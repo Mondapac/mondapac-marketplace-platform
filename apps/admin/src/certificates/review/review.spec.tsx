@@ -187,6 +187,7 @@ describe('review page', () => {
     save();
     expect(call).not.toHaveBeenCalled();
     expect(screen.getByText(/Tick both/)).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Phone: +61 7 0000 0000' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Channel used/), { target: { value: CHANNEL } });
     fireEvent.change(screen.getByLabelText(/Date of the confirmation/), {
       target: { value: '2026-11-10' },
