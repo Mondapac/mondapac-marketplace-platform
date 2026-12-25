@@ -246,7 +246,8 @@ model PaymentsFeeRead {
   tenantId      String    @map("tenant_id")
   orderId       String    @map("order_id") @db.Uuid
   /// The PaymentIntent (pi_...) or the dispute (dp_..., du_...) to read at Stripe; null only for a
-  /// paid order that never kept its PaymentIntent, whose fee can never be read (CHECK: failed).
+  /// paid order without a PaymentIntent (CHECK): store credit paid all of it, so there is no fee
+  /// (read), or it never kept its PaymentIntent and its fee can never be read (failed).
   providerRef   String?   @map("provider_ref")
   /// pending, read or failed (CHECK).
   state         String

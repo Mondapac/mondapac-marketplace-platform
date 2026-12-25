@@ -284,6 +284,8 @@ export type DeliveredPaidGoodsFailure = AccessDenied | { readonly code: 'validat
 export interface OrderPaymentRef {
   readonly orderId: string;
   readonly paymentIntentId: string | null;
+  /** Store credit paid the whole order: no card was charged, so Stripe took no fee (marketing 3.1c). */
+  readonly withoutCard: boolean;
 }
 
 export type OrderPaymentRefFailure =

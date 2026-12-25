@@ -183,6 +183,8 @@ An active type that needs a registry issuer and has no `active` one accepts no s
 - **Activation.** When the pending creation or reactivation carries `selfApproval`, the type page offers
   "Activate type" and `self-approve-dialog.tsx` asks for the reason. The count of products and Offers
   that use the words shows for a new type only; the words of an inactive type are checked already.
+  The dialogs that approve or activate a type also warn, without blocking, when it needs an issuer
+  and none is active.
 - **The code** comes from the shared dialog. `useGuardedCall` and `useStepUpProof` take an optional
   `ProofSubject`; the subject goes with the code only when the refused request asks for that same
   `actionKey`. Every other caller sends what it sent before. Closing the code dialog keeps the reason.
@@ -465,6 +467,8 @@ Limits, on purpose:
 
 The server:
 
+- The review page shows the form for an issuer's confirmation only when the issuer has a registered
+  contact. No route or screen adds one yet (FE-20261225-issuer-contacts-in-panel).
 - The checks of a review are the Market's (`reviewChecks` in the Market config) and then the extra
   checks of the type. The extra checks come from the submission's own revision: one that an admin
   publishes later does not change a review that is waiting.

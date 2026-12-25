@@ -112,6 +112,8 @@ export interface Refund {
   readonly currency: string;
   /** Lines plus shipping, tax included: what goes back to the customer. */
   readonly gross: bigint;
+  /** The part of `gross` that goes back as store credit; the card gets the rest (marketing 3.1). */
+  readonly credit: bigint;
   readonly tax: bigint;
   /** The shipping part (gross and its tax), with the seller order's frozen rate and basis. */
   readonly shipping: {
@@ -130,6 +132,11 @@ export interface Refund {
   readonly state: RefundState;
   readonly stripeIdempotencyKey: string;
   readonly stripeRefundId: string | null;
+  /**
+   * When the card part of a refund with credit was done: Stripe confirmed it, or there was none.
+   * Always null for a refund without credit.
+   */
+  readonly cardSettledAt: Temporal.Instant | null;
   readonly attempts: number;
   readonly requestedAt: Temporal.Instant;
   readonly settledAt: Temporal.Instant | null;
@@ -169,6 +176,9 @@ export interface RefundTarget {
   readonly total: bigint;
   /** The gross of the refunds not failed (the stored running sum). */
   readonly refunded: bigint;
+  /** The part of `total` paid with store credit, and how much of it `refunded` gave back. */
+  readonly credit: bigint;
+  readonly refundedCredit: bigint;
   /** How many refunds of the seller order have not failed (the seller's page shows them). */
   readonly refundCount: number;
   /** Whether a refund of this seller order is still waiting for Stripe. */
@@ -314,6 +324,20 @@ export function shippingGross(target: RefundTarget): bigint | null {
 }
 
 /**
+ * Whether the order was paid and there is somewhere to give the money back to: its PaymentIntent, or
+ * store credit alone when credit paid the seller order in full.
+ */
+export const isRefundable = (
+  target: Pick<
+    RefundTarget,
+    'orderStatus' | 'paymentState' | 'paymentIntentId' | 'total' | 'credit'
+  >,
+): boolean =>
+  target.orderStatus === 'confirmed' &&
+  target.paymentState === 'captured' &&
+  (target.paymentIntentId !== null || target.credit === target.total);
+
+/**
  * Checks a request against what the seller order took and what earlier refunds gave back, and
  * says which units and which part of the shipping fee `tax` must reverse. Fails closed: a line or
  * a fee without frozen tax is never refunded on a guess.
@@ -324,11 +348,7 @@ export function planRefund(
 ):
   | { readonly ok: true; readonly plan: RefundPlan }
   | { readonly ok: false; readonly error: RefundRefusal } {
-  if (
-    target.orderStatus !== 'confirmed' ||
-    target.paymentState !== 'captured' ||
-    target.paymentIntentId === null
-  ) {
+  if (!isRefundable(target)) {
     return { ok: false, error: { code: 'ordering.refund-not-allowed' } };
   }
   if (target.pending) return { ok: false, error: { code: 'ordering.refund-in-progress' } };
@@ -368,6 +388,25 @@ export function planRefund(
   if (fields.length > 0) return { ok: false, error: { code: 'ordering.refund-exceeds', fields } };
   return { ok: true, plan: { lines, shipping } };
 }
+
+/**
+ * How much of a refund goes to the card (owner decision of 25 Oct 2026: a part refund goes to the
+ * card first): what the card paid for this seller order and has not got back yet, at most. The
+ * rest is store credit. An order without credit goes back to the card whole.
+ */
+export function cardPartOf(
+  target: Pick<RefundTarget, 'total' | 'refunded' | 'credit' | 'refundedCredit'>,
+  gross: bigint,
+): bigint {
+  const cardPaid = target.total - target.credit;
+  const cardBack = target.refunded - target.refundedCredit;
+  const cardLeft = cardPaid > cardBack ? cardPaid - cardBack : 0n;
+  return gross < cardLeft ? gross : cardLeft;
+}
+
+/** Whether Stripe has nothing (more) to do for a refund: only its credit part is still open. */
+export const cardPartDone = (refund: Pick<Refund, 'cardSettledAt'>): boolean =>
+  refund.cardSettledAt !== null;
 
 /**
  * The refund's money from the plan and the tax `tax` reversed (one per line, then the shipping):
@@ -418,6 +457,7 @@ export function priceRefund(
   const gross = lines.reduce((sum, l) => sum + l.gross, 0n) + (shipping?.gross ?? 0n);
   const tax = lines.reduce((sum, l) => sum + l.tax, 0n) + (shipping?.tax ?? 0n);
   if (gross <= 0n || target.refunded + gross > target.total) return null;
+  const card = cardPartOf(target, gross);
   return {
     ...details,
     orderId: target.orderId,
@@ -425,10 +465,12 @@ export function priceRefund(
     sellerId: target.sellerId,
     currency: target.currency,
     gross,
+    credit: gross - card,
     tax,
     shipping,
     state: 'pending',
     stripeRefundId: null,
+    cardSettledAt: card === 0n ? details.requestedAt : null,
     attempts: 0,
     settledAt: null,
     lines,

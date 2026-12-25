@@ -3931,6 +3931,7 @@
     "before": null,
     "after": {
       "amount": "money",
+      "credit": "optional(money)",
       "lineCount": "integer",
       "lossBearer": "enumOf(seller|platform)",
       "lossReasonCode": "optional(enumOf(platform-error|carrier-loss|seller-unrecoverable|fraud-loss|goodwill|other))",
@@ -4592,6 +4593,9 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "giftMinSpend": "optional(money)",
+      "giftProductId": "optional(id)",
+      "giftUnits": "optional(integer)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "hoursFromMinute": "optional(integer)",
@@ -4608,7 +4612,7 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     }
   },
   {
@@ -4621,6 +4625,9 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "giftMinSpend": "optional(money)",
+      "giftProductId": "optional(id)",
+      "giftUnits": "optional(integer)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "hoursFromMinute": "optional(integer)",
@@ -4635,13 +4642,16 @@
       "startsAt": "instant",
       "status": "enumOf(pending-approval|active|paused|rejected)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     },
     "after": {
       "budget": "optional(money)",
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "giftMinSpend": "optional(money)",
+      "giftProductId": "optional(id)",
+      "giftUnits": "optional(integer)",
       "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "hoursFromMinute": "optional(integer)",
@@ -4658,7 +4668,7 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "testMode": "boolean",
-      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback)"
+      "type": "enumOf(seller-sale|cart-discount|cart-code|free-shipping|co-funded-campaign|tiered-cart|buy-x-get-y|multi-buy|bundle|flash-sale|batch-code|customer-group|store-follower|referral|cashback|gift-with-purchase)"
     }
   },
   {
@@ -7454,10 +7464,10 @@
     "targetId": "enumOf(admin-alerts-urgent)",
     "actors": ["authenticated"],
     "before": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 20)"
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|order-credit-stuck|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 21)"
     },
     "after": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 20)",
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|wallet-books-mismatch|order-credit-stuck|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 21)",
       "version": "integer"
     }
   }

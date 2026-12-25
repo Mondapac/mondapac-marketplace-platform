@@ -5,6 +5,7 @@ import type {
   DeliveryMethod,
   CartCoupon,
   DiscountCodeAnswer,
+  CartGift,
   DiscountLine,
   FreeDelivery,
   MethodOption,
@@ -1005,6 +1006,8 @@ export interface CheckoutSummary {
   readonly discount: Money;
   /** Each discount that makes up `discount`; empty when the server did not name them all. */
   readonly discountLines: readonly DiscountLine[];
+  /** The gifts of the stores in the cart, at most one each. */
+  readonly gifts: readonly CartGift[];
   /** What became of the code that was sent; null without one. */
   readonly code: DiscountCodeAnswer | null;
   /** Discount codes can work in this Market now: the code box shows only then. */
@@ -1052,6 +1055,7 @@ function sellerFreeDeliveryOf(value: unknown, currency: string): SellerFreeDeliv
 const DISCOUNT_KINDS: ReadonlySet<unknown> = new Set<DiscountLine['kind']>([
   'code',
   'first-order',
+  'gift',
   'offer',
   'delivery',
 ]);
@@ -1075,6 +1079,31 @@ function discountLinesOf(value: unknown, discount: Money): readonly DiscountLine
     ];
   });
   return lines.reduce((sum, line) => sum + line.amount.amount, 0) === discount.amount ? lines : [];
+}
+
+const GIFT_STATES: ReadonlySet<unknown> = new Set<CartGift['state']>([
+  'given',
+  'earned',
+  'spend-more',
+]);
+
+/** The gifts; an entry that is not one is left out (a hint, never worth refusing the summary for). */
+function giftsOf(value: unknown, currency: string): readonly CartGift[] {
+  if (!Array.isArray(value)) return [];
+  return (value as unknown[]).flatMap((entry): CartGift[] => {
+    if (!isRecord(entry) || !GIFT_STATES.has(entry.state)) return [];
+    const { sellerId, productId, productName, units } = entry;
+    const remaining = moneyOf(entry.remaining) ?? null;
+    if (typeof sellerId !== 'string' || typeof productId !== 'string') return [];
+    if (typeof productName !== 'string' || productName === '') return [];
+    if (typeof units !== 'number' || !Number.isInteger(units) || units < 1) return [];
+    if (entry.state === 'spend-more' && remaining?.currency !== currency) return [];
+    const maxPrice = moneyOf(entry.maxPrice);
+    if (maxPrice?.currency !== currency) return [];
+    const state = entry.state as CartGift['state'];
+    const selectedGoods = entry.selectedGoods === true;
+    return [{ sellerId, productId, productName, state, units, remaining, maxPrice, selectedGoods }];
+  });
 }
 
 const CODE_REFUSALS: ReadonlySet<unknown> = new Set([
@@ -1177,6 +1206,7 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
     items,
     discount,
     discountLines: discountLinesOf(json.discounts, discount),
+    gifts: giftsOf(json.gifts, currency),
     code: codeAnswerOf(json.code),
     codesOn: json.discountCodes === true,
     coupons: couponsOf(json.coupons),

@@ -33,6 +33,9 @@ import { AdminBalanceOf } from './use-cases/admin-balance-of.use-case';
 import { AdminCustomerCreditsOf } from './use-cases/admin-customer-credits-of.use-case';
 import { AdminCustomersWithCreditOf } from './use-cases/admin-customers-with-credit-of.use-case';
 import { BalanceOf } from './use-cases/balance-of.use-case';
+import { HoldOwnCredit } from './use-cases/hold-own-credit.use-case';
+import { OwnSpendableCredit } from './use-cases/own-spendable-credit.use-case';
+import { ReleaseOwnCredit } from './use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './use-cases/own-balance-of.use-case';
 import { CaptureHold } from './use-cases/capture-hold.use-case';
 import { ExpireWalletCredit } from './use-cases/expire-wallet-credit.use-case';
@@ -1184,14 +1187,14 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
 
     it('finds nothing in good books, in every wallet state, and publishes nothing', async () => {
       expect(await dailyCheck()).toEqual(
-        ok({ mismatches: [], journalsRead: 0, complete: true, readFailed: false }),
+        ok({ mismatches: [], journalsRead: 0, complete: true, readError: null }),
       );
       await open();
       await grant(1000n);
       await hold(300n);
       await settle('capture');
       expect(await dailyCheck()).toEqual(
-        ok({ mismatches: [], journalsRead: 3, complete: true, readFailed: false }),
+        ok({ mismatches: [], journalsRead: 3, complete: true, readError: null }),
       );
       await turn('frozen', 'maintenance');
       expect(await dailyCheck()).toMatchObject({ ok: true, value: { mismatches: [] } });
@@ -1246,7 +1249,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       read.mockRestore();
       expect(result).toMatchObject({
         ok: true,
-        value: { complete: false, readFailed: true, journalsRead: 0 },
+        value: { complete: false, readError: 'Error', journalsRead: 0 },
       });
       expect(result.ok && result.value.mismatches.map((m) => m.subject)).toEqual([
         account,
@@ -1618,6 +1621,91 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     });
   });
 
+  describe('hold own credit (marketing 3.1)', () => {
+    const holdOwn = (context: CallContext, extra: object = {}, orderId = ORDER_1) =>
+      new HoldOwnCredit(gate, deps).execute(context, {
+        orderId,
+        amount: amount(300n),
+        expiresAt: clock.now().add({ hours: 4 }),
+        idempotencyKey: `ordering:${orderId}:credit-hold`,
+        ...extra,
+      });
+
+    const releaseOwn = (context: CallContext, orderId = ORDER_1) =>
+      new ReleaseOwnCredit(gate, deps).execute(context, {
+        orderId,
+        idempotencyKey: `ordering:${orderId}:credit-release`,
+      });
+    const spendable = (context = customerCtx()) =>
+      new OwnSpendableCredit(gate, deps).execute(context, {});
+
+    it('gives the held credit back, and the system may repeat it with the same key', async () => {
+      await open();
+      expect((await grant(500n)).ok).toBe(true);
+      expect((await holdOwn(customerCtx())).ok).toBe(true);
+      expect(await releaseOwn(customerCtx(OTHER_CUSTOMER))).toMatchObject({
+        error: { code: 'wallet.not-found' },
+      });
+      expect(await releaseOwn(customerCtx())).toMatchObject({ ok: true });
+      expect(await settle('release', ORDER_1, `ordering:${ORDER_1}:credit-release`)).toMatchObject({
+        ok: true,
+        value: { status: 'released' },
+      });
+      expect(await balance()).toMatchObject({ available: amount(500n), held: amount(0n) });
+    });
+
+    it('answers what a hold could take: never expired credit, and nothing in a stopped wallet', async () => {
+      await open();
+      expect(await spendable()).toEqual(ok({ spendable: amount(0n), held: amount(0n) }));
+      expect((await grant(500n)).ok).toBe(true);
+      expect((await grant(200n, 'refund')).ok).toBe(true);
+      expect((await holdOwn(customerCtx(), { amount: amount(100n) })).ok).toBe(true);
+      expect(await spendable()).toEqual(ok({ spendable: amount(600n), held: amount(100n) }));
+      clock.advance(Temporal.Duration.from({ hours: 24 * 800 }));
+      expect(await spendable()).toMatchObject({ ok: true, value: { spendable: amount(200n) } });
+      await open('paused');
+      expect(await spendable()).toEqual(ok(null));
+    });
+
+    it('holds the session account credit, once per order', async () => {
+      await open();
+      expect((await grant(500n)).ok).toBe(true);
+      expect(await holdOwn(customerCtx())).toMatchObject({ ok: true, value: { status: 'held' } });
+      expect(await holdOwn(customerCtx())).toMatchObject({ ok: true, value: { status: 'held' } });
+      expect(await balance()).toMatchObject({ available: amount(200n), held: amount(300n) });
+      expect(await holdOwn(customerCtx(), {}, ORDER_2)).toEqual(
+        err({ code: 'wallet.insufficient-funds' }),
+      );
+    });
+
+    it('ignores an account in the request: only the session decides whose credit is spent', async () => {
+      await open();
+      expect((await grant(500n, 'promo', key('grant'), OTHER_CUSTOMER)).ok).toBe(true);
+      expect(await holdOwn(customerCtx(), { customerAccountId: OTHER_CUSTOMER })).toEqual(
+        err({ code: 'wallet.insufficient-funds' }),
+      );
+    });
+
+    it('refuses the system and an admin', async () => {
+      await open();
+      expect((await grant(500n)).ok).toBe(true);
+      for (const context of [system, adminCtx()]) {
+        expect(await holdOwn(context)).toMatchObject({ error: { code: 'access.denied' } });
+        expect(await releaseOwn(context)).toMatchObject({ error: { code: 'access.denied' } });
+        expect(await spendable(context)).toMatchObject({ error: { code: 'access.denied' } });
+      }
+      expect(await balance()).toMatchObject({ available: amount(500n), held: amount(0n) });
+    });
+
+    it.each(['paused', 'frozen'] as const)('refuses while the wallet is %s', async (status) => {
+      await open();
+      expect((await grant(500n)).ok).toBe(true);
+      await open(status);
+      expect(await holdOwn(customerCtx())).toMatchObject({ ok: false });
+      expect(await balance()).toMatchObject({ held: amount(0n) });
+    });
+  });
+
   it('the facade passes the caller context unchanged to the use cases', async () => {
     await open();
     const facade = new WalletFacadeImplementation(
@@ -1632,6 +1720,9 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       new AdminCustomerCreditsOf(gate, deps),
       new AdminCustomersWithCreditOf(gate, deps),
       new ReturnCredit(gate, deps),
+      new HoldOwnCredit(gate, deps),
+      new ReleaseOwnCredit(gate, deps),
+      new OwnSpendableCredit(gate, deps),
     );
     const granted = await facade.grantCredit(system, {
       customerAccountId: CUSTOMER,

@@ -181,11 +181,13 @@ describe('review page', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     call.mockResolvedValueOnce({ ok: true, status: 201, body: {} });
-    view(withChannels());
+    // Through the copy the page makes: without the contacts there the form never shows.
+    view(pickReviewPage(withChannels()));
     const save = () => fireEvent.click(screen.getByRole('button', { name: 'Record confirmation' }));
     save();
     expect(call).not.toHaveBeenCalled();
     expect(screen.getByText(/Tick both/)).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Phone: +61 7 0000 0000' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Channel used/), { target: { value: CHANNEL } });
     fireEvent.change(screen.getByLabelText(/Date of the confirmation/), {
       target: { value: '2026-11-10' },
@@ -207,6 +209,32 @@ describe('review page', () => {
       confirmsHolder: true,
     });
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
+  it('copies the contacts of the issuer but not the other data of the answer', () => {
+    const full = withChannels({
+      confirmation: { confirmedOn: '2026-11-10', recordedAt: '2026-11-10T01:00:00.000Z' },
+    });
+    const answer = {
+      ...full,
+      submissions: [{ certificateNumber: 'SECRET-OTHER' }],
+      confirmation: { ...full.confirmation, reference: 'SECRET-REF' },
+      business: { ...full.business, operatingAddress: 'SECRET-ADDRESS' },
+      submission: {
+        ...full.submission,
+        issuer: {
+          ...full.submission.issuer,
+          channels: [
+            { channelId: CHANNEL, kind: 'phone', value: '+61 7 0000 0000', note: 'SECRET-NOTE' },
+          ],
+        },
+      },
+    } as unknown as ReviewPage;
+    const picked = pickReviewPage(answer);
+    expect(picked.submission.issuer?.channels).toEqual([
+      { channelId: CHANNEL, kind: 'phone', value: '+61 7 0000 0000' },
+    ]);
+    expect(JSON.stringify(picked)).not.toContain('SECRET');
   });
 
   it('words the refusals of a confirmation and does not reload', async () => {

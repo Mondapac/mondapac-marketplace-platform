@@ -20,7 +20,8 @@ import {
 import { matchingUnits, matchVariants, type MatchingUnit } from '../domain/variant-match';
 import type { HitSellUnits } from './ports/offer-variant.reader';
 import { withCardFacts, type CardFacts } from './card-facts';
-import { allowedWasPrices, lowestSaleOf, salesOf, type CardSale, type WasAsk } from './sale-facts';
+import type { WasAsk } from './ports/was-price-check';
+import { allowedWasPrices, lowestSaleOf, salesOf, type CardSale } from './sale-facts';
 import type { ShelfSpecial } from './ports/shelf-sources';
 import { withPrimaryImages } from './product-images';
 import type { ShowcaseDependencies } from './showcase-dependencies';

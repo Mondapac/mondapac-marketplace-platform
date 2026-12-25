@@ -1159,6 +1159,13 @@
     }
   },
   {
+    "type": "ordering.order-covered-by-credit.v1",
+    "aggregateType": "order",
+    "fields": {
+      "orderId": "id"
+    }
+  },
+  {
     "type": "ordering.seller-order-accepted.v1",
     "aggregateType": "seller-order",
     "fields": {
@@ -1229,6 +1236,21 @@
     "fields": {
       "sellerId": "id",
       "limit": "enumOf(count|amount|unset)"
+    }
+  },
+  {
+    "type": "ordering.order-credit-stuck.v1",
+    "aggregateType": "order-credit-alert",
+    "fields": {
+      "orderId": "id",
+      "step": "enumOf(refund)"
+    }
+  },
+  {
+    "type": "ordering.order-payment-stuck.v1",
+    "aggregateType": "order-credit-alert",
+    "fields": {
+      "orderId": "id"
     }
   },
   {

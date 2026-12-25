@@ -2201,6 +2201,11 @@ const marketSchema = z
      * within this many days is shown as expiring soon. Without this section the Market has no wallet
      * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
      * it at runtime (`wallet.market_settings`), off by default.
+     * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
+     * credit does not cover the whole order, the card pays at least this much, because the payment
+     * provider refuses a smaller charge (AU 50). Absent means off. `enabled: true` is refused at
+     * start-up until the buyer's fresh confirmation (3.1e) and the linked-shop rule
+     * (FE-20261225-wallet-promo-credit-linked-shop) are built.
      */
     wallet: z
       .strictObject({
@@ -2210,6 +2215,15 @@ const marketSchema = z
         adminDailyCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         adminRequestExpiryDays: z.number().int().min(1).max(90),
         expiringSoonDays: z.number().int().min(1).max(365),
+        spendAtCheckout: z
+          .strictObject({
+            enabled: z.boolean().refine((enabled) => !enabled, {
+              message:
+                'Store credit at checkout cannot be switched on before the buyer confirmation and the linked-shop rule are built',
+            }),
+            minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+          })
+          .optional(),
       })
       .optional(),
     /**
@@ -2336,7 +2350,8 @@ const marketSchema = z
      * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
      * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
-     * be created and applied in test mode only. `firstOrder`: the first-order discount an admin
+     * be created and applied in test mode only. `giftWithPurchase` (absent means off): gifts with
+     * purchase may be made and are given; off also stops the ones that exist. `firstOrder`: the first-order discount an admin
      * has not yet edited (the stored settings win): switch, `kind` (PERCENT uses `percentBps`,
      * FIXED uses `amountMinor`), optional `capMinor`, `minSpendMinor` and `monthlyBudgetMinor`.
      * `batchCodes` (phase 2, single-use code batches; absent means an admin cannot generate
@@ -2374,6 +2389,7 @@ const marketSchema = z
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         gstRulingConfirmed: z.boolean(),
+        giftWithPurchase: z.boolean().optional(),
         maxActivePromotionsPerSeller: z.number().int().min(1).max(10000),
         batchCodes: z
           .strictObject({
