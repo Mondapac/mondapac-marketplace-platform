@@ -17,6 +17,7 @@ import {
   RecordingAuditWriter,
   RecordingOutbox,
 } from '../../../../../test/support/pricing-fakes';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -48,13 +49,14 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-offer-prices in market %s', (
   afterEach(() => jest.restoreAllMocks());
   const market: MarketContext = testMarketContext(code, 'default');
 
-  function setup() {
+  function setup(standing: 'approved' | 'drafting' | 'closed' = 'approved') {
     const clock = new FixedClock(Temporal.Instant.from('2026-10-08T10:00:00Z'));
     const ids = new SequenceIdGenerator(clock);
     const unitOfWork = new FakeUnitOfWork();
     const series = new InMemoryPriceSeries();
     const offers = new FakeOfferSellUnits();
     const write = new SetRegularPrice(gate, {
+      drafting: draftingAnswers(standing),
       unitOfWork,
       series,
       throttles: new InMemoryRefusalThrottles(),
@@ -66,7 +68,14 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-offer-prices in market %s', (
       clock,
       ids,
     });
-    const view = new ViewOfferPrices(gate, { unitOfWork, series, offers, policies, clock });
+    const view = new ViewOfferPrices(gate, {
+      drafting: draftingAnswers(standing),
+      unitOfWork,
+      series,
+      offers,
+      policies,
+      clock,
+    });
     const sellerId = ids.next<'Seller'>();
     const contextOf = (seller: Id<'Seller'>): CallContext =>
       testCallContext(
@@ -144,6 +153,33 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-offer-prices in market %s', (
     expect(row?.held).toBeNull();
     // The version it shows is the one the write accepts.
     expect((await s.price(context, fixture.base + 1n, row?.seriesVersion ?? null)).ok).toBe(true);
+  });
+
+  // ADR-0071 decision 2.
+  it('shows a waiting seller the prices of its own drafts only', async () => {
+    const s = setup('drafting');
+    const view = (seller = s.sellerId) =>
+      s.view.execute(s.contextOf(seller), { offerId: s.offerId });
+    const notFound = { ok: false, error: { code: 'pricing.offer-not-found' } };
+    expect(await view()).toEqual(notFound);
+    s.offers.put(market, s.offerId, {
+      sellerId: s.sellerId,
+      productId: s.ids.next<'Product'>(),
+      deleted: false,
+      priceableVariantIds: [s.variantId],
+      neverPublished: true,
+    });
+    expect(await view()).toMatchObject({ ok: true, value: { variants: [{ inForce: null }] } });
+    expect(await view(s.ids.next<'Seller'>())).toEqual(notFound);
+  });
+
+  it('is closed to a seller that is neither approved nor preparing its store', async () => {
+    const s = setup('closed');
+    expect(await s.view.execute(s.contextOf(s.sellerId), { offerId: s.offerId })).toEqual({
+      ok: false,
+      error: { code: 'seller.not-eligible' },
+    });
+    expect(s.offers.calls).toEqual([]);
   });
 
   it('shows a held price next to the one in force', async () => {

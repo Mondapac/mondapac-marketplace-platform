@@ -114,6 +114,11 @@ export interface SetRegularPriceInput {
    * otherwise. Null or absent: the first price is not measured (no reference yet).
    */
   readonly reference?: FirstPriceReference | null;
+  /**
+   * The seller waits for its approval and prices an own product nobody has seen (ADR-0071 decision
+   * 2): the price is not measured against the earlier ones, and later prices are measured from it.
+   */
+  readonly beforeApproval?: boolean;
 }
 
 /** The reference price of the Variant and the band to measure a first price with (R4). */
@@ -338,6 +343,10 @@ function regularInForce(
  * The anchor of a regular price (pricing design 2.4, option A): the later, by effective start,
  * of (a) the record in effect at `now - W`, or the first priced record when the series is
  * younger, and (b) the latest `APPROVED` record. Null when the series has no priced record.
+ *
+ * A record accepted before the seller's approval has no anchor (`beforeApproval` below): it starts
+ * the history again, so the prices a seller tried on a draft nobody could buy never anchor a later
+ * one. In any other series only the first priced record has none.
  */
 export function jumpAnchor(
   records: readonly RegularPriceRecord[],
@@ -351,7 +360,9 @@ export function jumpAnchor(
       a.effectiveFrom as Temporal.Instant,
       b.effectiveFrom as Temporal.Instant,
     );
-  const sorted = [...priced].sort(byStart);
+  const inOrder = [...priced].sort(byStart);
+  const start = inOrder.findLastIndex((r) => r.anchor === null);
+  const sorted = inOrder.slice(Math.max(0, start));
   const back = regularInForce(sorted, windowStart(now, policy));
   const windowRecord = back ?? (sorted[0] as RegularPriceRecord);
   const approved = sorted.filter((r) => r.status === 'APPROVED');
@@ -477,7 +488,8 @@ export class PriceSeries {
    * the jump policy measures it against the anchor: within the threshold it becomes effective at
    * `max(now, previous start + 1 ms)` and closes the previous period; beyond it, it waits as
    * `PENDING_REVIEW` and the previous price stays in force. Any pending record is superseded.
-   * A price at or below a running or scheduled special is refused (Q2).
+   * A price at or below a running or scheduled special is refused (Q2). Before the seller's
+   * approval no jump is held.
    */
   setRegularPrice(
     input: SetRegularPriceInput,
@@ -518,7 +530,9 @@ export class PriceSeries {
       return err({ code: 'pricing.regular-not-above-special' });
     }
 
-    const anchorRecord = jumpAnchor(state.regular, input.now, input.policy);
+    // Before the seller's approval nobody can buy the Offer: a price has no anchor and is not held.
+    const anchorRecord =
+      input.beforeApproval === true ? null : jumpAnchor(state.regular, input.now, input.policy);
     const anchor: JumpAnchor | null =
       anchorRecord === null
         ? null

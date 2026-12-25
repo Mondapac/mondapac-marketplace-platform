@@ -6,12 +6,14 @@ import { ProductDetail } from '../../../../src/catalog/product-detail.tsx';
 import { ProductRevisions } from '../../../../src/catalog/product-revisions.tsx';
 import {
   EDIT_PERMISSION,
+  type OfferListPage,
   type PhotoList,
   type PhotoQuota,
   type ProductOptions,
   type ProductView,
   VIEW_PERMISSION,
 } from '../../../../src/catalog/types.ts';
+import { PRICE_VIEW_PERMISSION } from '../../../../src/price/types.ts';
 import { beforeApprovalOf, isUuid, loadCatalogPage } from '../../../../src/server/catalog-page.ts';
 import { panelConfig } from '../../../../src/server/config.ts';
 import { SellerShell } from '../../../../src/server/seller-shell.tsx';
@@ -67,6 +69,17 @@ export default async function ProductPage({
   const quota = beforeApproval
     ? null
     : await loadCatalogPage<PhotoQuota>('catalog/seller/photo-studio/quota', VIEW_PERMISSION);
+  // The draft's price is on its offer; without the offer the form simply has no link to it.
+  const mayPrice = page.session.permissionKeys.includes(PRICE_VIEW_PERMISSION);
+  const offers =
+    beforeApproval && mayPrice
+      ? await loadCatalogPage<OfferListPage>(
+          `catalog/seller/offers?productIds=${productId}`,
+          VIEW_PERMISSION,
+          waiting,
+        )
+      : null;
+  const offerId = offers?.kind === 'ok' ? offers.body.items[0]?.offerId : undefined;
   const storefront = panelConfig().storefrontOrigin;
   return (
     <SellerShell session={page.session} activeId="s_products" title={title}>
@@ -83,6 +96,7 @@ export default async function ProductPage({
           marketName={panelConfig().marketName}
           csrfToken={page.session.csrfToken}
           beforeApproval={beforeApproval}
+          priceHref={offerId === undefined ? null : `/offers/${offerId}/prices`}
         />
         {/* Every version sent for review, newest first (revision history phase 4). */}
         {beforeApproval ? null : <ProductRevisions productId={page.body.productId} />}

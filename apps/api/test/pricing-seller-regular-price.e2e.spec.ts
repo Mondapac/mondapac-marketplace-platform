@@ -59,6 +59,7 @@ const tokens = new RandomSessionTokens();
 it('maps every refusal code of the use case to its exact status', () => {
   expect(REGULAR_PRICE_STATUS).toEqual({
     'validation.failed': 400,
+    'seller.not-eligible': 403,
     'pricing.offer-not-found': 404,
     'pricing.currency-mismatch': 422,
     'pricing.amount-out-of-range': 422,

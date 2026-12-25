@@ -66,7 +66,8 @@ describe.each(['AU', 'ZZ'] as const)('pricing.set-regular-price in market %s', (
   const market: MarketContext = testMarketContext(code, 'default');
   const T0 = Temporal.Instant.from('2026-10-08T10:00:00Z');
 
-  function setup() {
+  function setup(standing: 'approved' | 'drafting' | 'closed' = 'approved') {
+    const drafting = { answer: standing, asked: 0 };
     const clock = new FixedClock(T0);
     const ids = new SequenceIdGenerator(clock);
     const unitOfWork = new FakeUnitOfWork();
@@ -77,6 +78,12 @@ describe.each(['AU', 'ZZ'] as const)('pricing.set-regular-price in market %s', (
     const audit = new RecordingAuditWriter();
     const outbox = new RecordingOutbox();
     const useCase = new SetRegularPrice(gate, {
+      drafting: {
+        draftingEligibility: () => {
+          drafting.asked += 1;
+          return Promise.resolve(drafting.answer);
+        },
+      },
       unitOfWork,
       series,
       throttles,
@@ -108,6 +115,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.set-regular-price in market %s', (
     });
     const advance = (ms: number) => clock.set(clock.now().add({ milliseconds: ms }));
     return {
+      drafting,
       clock,
       ids,
       unitOfWork,
@@ -150,11 +158,11 @@ describe.each(['AU', 'ZZ'] as const)('pricing.set-regular-price in market %s', (
     return result.value;
   };
 
-  it('declares pricing.price.edit, denied while the seller is not approved (design 5.2)', () => {
+  it('declares pricing.price.edit; the use case itself asks whether the seller may (ADR-0071)', () => {
     expect(SetRegularPrice.access).toEqual({
       name: 'pricing.set-regular-price',
       rule: { kind: 'permissions', allOf: ['pricing.price.edit'] },
-      whenSellerNotApproved: 'deny',
+      whenSellerNotApproved: 'allow',
     });
   });
 
@@ -239,6 +247,67 @@ describe.each(['AU', 'ZZ'] as const)('pricing.set-regular-price in market %s', (
       });
       expect(t.series.rows.size).toBe(0);
       expect(t.audit.rows).toEqual([]);
+    });
+  });
+
+  // ADR-0071 decision 2: a seller that waits for its approval prices its own drafts, privately.
+  describe('before the approval of the seller', () => {
+    const asDraft = (t: ReturnType<typeof setup>, neverPublished = true) =>
+      t.offers.put(market, t.offerId, {
+        sellerId: t.sellerId,
+        productId: t.productId,
+        deleted: false,
+        priceableVariantIds: [t.variantId],
+        neverPublished,
+      });
+
+    it('is closed unless the seller prepares its store, and asks nothing else', async () => {
+      const t = setup('closed');
+      asDraft(t);
+      expect(await t.useCase.execute(t.context, t.input(fixture.base, null))).toEqual({
+        ok: false,
+        error: { code: 'seller.not-eligible' },
+      });
+      expect(t.offers.calls).toEqual([]);
+      expect(t.unitOfWork.units).toEqual([]);
+      expect(t.audit.rows).toEqual([]);
+    });
+
+    it('answers an Offer somebody could have seen like an unknown one', async () => {
+      const t = setup('drafting');
+      asDraft(t, false);
+      expect(await t.useCase.execute(t.context, t.input(fixture.base, null))).toEqual({
+        ok: false,
+        error: { code: 'pricing.offer-not-found' },
+      });
+      expect(t.series.rows.size).toBe(0);
+    });
+
+    it('holds no change for a reviewer, and later prices are measured from the last one', async () => {
+      const t = setup('drafting');
+      asDraft(t);
+      let version: number | null = null;
+      // A typing mistake far below, far above, and the price the seller means.
+      for (const amount of [1n, fixture.max, fixture.base]) {
+        const written = valueOf(await t.useCase.execute(t.context, t.input(amount, version)));
+        expect(written.status).toBe('accepted');
+        version = written.seriesVersion;
+        t.advance(1000);
+      }
+      expect(new Set(t.outbox.events.map((event) => event.type))).toEqual(
+        new Set(['pricing.effective-price-changed.v1']),
+      );
+
+      // The approval: the hold is back, from the price in force and not from the tried ones.
+      t.drafting.answer = 'approved';
+      const small = valueOf(
+        await t.useCase.execute(t.context, t.input(fixture.base + 1n, version)),
+      );
+      expect(small.status).toBe('accepted');
+      const jump = valueOf(
+        await t.useCase.execute(t.context, t.input(fixture.max, small.seriesVersion)),
+      );
+      expect(jump.status).toBe('pending-review');
     });
   });
 

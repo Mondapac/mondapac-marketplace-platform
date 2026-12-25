@@ -32,6 +32,7 @@ import {
 import type { PricingPolicy } from '../../domain/pricing-policy';
 import type { OfferSellUnitsSource, PricedOfferView } from '../ports/offer-sell-units';
 import type { PriceSeriesRepository } from '../ports/price-series.repository';
+import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
 import type { PricingPolicyProvider } from '../ports/pricing-policy-provider';
 import type { WriteRefusalThrottleRepository } from '../ports/write-refusal-throttle.repository';
 import type { FirstPriceCheckOutcome } from '../ports/first-price-reference';
@@ -81,6 +82,8 @@ export type SetRegularPriceFailure =
       readonly fields: readonly { readonly path: string; readonly code: string }[];
     }
   | { readonly code: 'access.denied' }
+  /** Not approved and not preparing its store before approval either, or that could not be read. */
+  | { readonly code: 'seller.not-eligible' }
   | { readonly code: 'pricing.offer-not-found' }
   | { readonly code: 'pricing.currency-mismatch' }
   | { readonly code: 'pricing.amount-out-of-range' }
@@ -95,6 +98,8 @@ export interface SetRegularPriceDependencies extends WriteAllowanceDependencies 
   readonly series: PriceSeriesRepository;
   readonly throttles: WriteRefusalThrottleRepository;
   readonly offers: OfferSellUnitsSource;
+  /** Approved, or preparing its store before approval (ADR-0071 decision 2). */
+  readonly drafting: SellerDraftingReader;
   readonly policies: PricingPolicyProvider;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
@@ -138,6 +143,8 @@ interface Checked {
   readonly variantId: Id<'Variant'>;
   readonly amount: PriceAmount;
   readonly policy: PricingPolicy;
+  /** The seller waits for its approval: the price is of an own draft product, and private. */
+  readonly beforeApproval: boolean;
 }
 
 /**
@@ -146,7 +153,11 @@ interface Checked {
  * Variant of an own Offer, "from now" only.
  *
  * Order (design 5.2; P 3.1 row 5, T1 option A):
- * 1. The gate: `pricing.price.edit`, denied while the seller is not approved.
+ * 1. The gate: `pricing.price.edit`; then the seller is approved, or prepares its store before
+ *    approval (ADR-0071 decision 2), else `seller.not-eligible`. A seller that prepares sets the
+ *    regular price of an own product nobody has seen yet, and of nothing else
+ *    ({@link refusalCause}). Such a price reaches no queue: it is not held for a jump and its
+ *    first-price check raises no review flag.
  * 2. Input, then the Market's currency and limits (`PriceAmount`): no Offer data is read yet.
  * 3. Ownership, before any unit: one call of catalog's `offerSellUnits` (CF1) through the
  *    {@link OfferSellUnitsSource} port. Absent (unknown or another Market), not the actor's
@@ -175,7 +186,7 @@ export class SetRegularPrice extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'pricing.set-regular-price',
     rule: { kind: 'permissions', allOf: [PRICING_PRICE_EDIT.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   readonly #logger = new Logger('SetRegularPrice');
@@ -200,7 +211,9 @@ export class SetRegularPrice extends UseCase<
     ) {
       return err({ code: 'access.denied' });
     }
-    const checked = this.check(market, input);
+    const standing = await this.deps.drafting.draftingEligibility(context);
+    if (standing === 'closed') return err({ code: 'seller.not-eligible' });
+    const checked = this.check(market, input, standing === 'drafting');
     if (!checked.ok) return checked;
     const { offerId, variantId } = checked.value;
 
@@ -210,7 +223,7 @@ export class SetRegularPrice extends UseCase<
 
     const offers = await this.deps.offers.sellUnitsOf(context, [offerId]);
     const offer = offers.get(offerId) ?? null;
-    const cause = refusalCause(offer, actor.sellerId, variantId);
+    const cause = refusalCause(offer, actor.sellerId, variantId, checked.value.beforeApproval);
     if (cause !== null || offer === null) {
       return this.refuse(context, actor.accountId, offerId, variantId, cause ?? 'absent');
     }
@@ -284,6 +297,7 @@ export class SetRegularPrice extends UseCase<
   private check(
     market: MarketContext,
     input: SetRegularPriceInput,
+    beforeApproval: boolean,
   ): Result<Checked, SetRegularPriceFailure> {
     const fields: { path: string; code: string }[] = [];
     const offerId = parseId<'Offer'>(input?.offerId);
@@ -313,7 +327,13 @@ export class SetRegularPrice extends UseCase<
     if (currency !== policy.currency) return err({ code: 'pricing.currency-mismatch' });
     const amount = priceAmount(money(BigInt(amountText as string), policy.currency), policy);
     if (!amount.ok) return err(amount.error);
-    return ok({ offerId: offerId.value, variantId: variantId.value, amount: amount.value, policy });
+    return ok({
+      offerId: offerId.value,
+      variantId: variantId.value,
+      amount: amount.value,
+      policy,
+      beforeApproval,
+    });
   }
 
   /**
@@ -367,6 +387,7 @@ export class SetRegularPrice extends UseCase<
       now,
       ids,
       measured,
+      beforeApproval: checked.beforeApproval,
     });
     if (!decided.ok) {
       if (decided.error.code === 'pricing.policy-market-mismatch') {
@@ -390,7 +411,10 @@ export class SetRegularPrice extends UseCase<
     }
     await this.audit(context, series, outcome);
     if (measured !== null && outcome.kind !== 'unchanged') {
-      await this.recordCheck(context, series, outcome.record, measured, outcome.kind === 'held');
+      await this.recordCheck(context, series, outcome.record, measured, {
+        held: outcome.kind === 'held',
+        beforeApproval: checked.beforeApproval,
+      });
     }
     await this.deps.outbox.append(context, series.pendingEvents);
     return ok({ kind: 'written', output: outputOf(series, outcome) });
@@ -477,7 +501,7 @@ export class SetRegularPrice extends UseCase<
     series: PriceSeries,
     record: RegularPriceRecord,
     measured: VariantReference,
-    held: boolean,
+    { held, beforeApproval }: { readonly held: boolean; readonly beforeApproval: boolean },
   ): Promise<void> {
     const { id, offerId, variantId, productId, sellerId } = series.state;
     const outcome: FirstPriceCheckOutcome =
@@ -531,7 +555,8 @@ export class SetRegularPrice extends UseCase<
         },
       }),
     );
-    if (postReview) {
+    // A product prepared before the seller's approval is private: no admin list hears of it.
+    if (postReview && !beforeApproval) {
       // Catalog's post-publication review list hears of it through pricing's own subscriber.
       await this.deps.outbox.append(context, [
         OfferPostReviewFlagged.record({
@@ -580,15 +605,20 @@ export class SetRegularPrice extends UseCase<
   }
 }
 
-/** Why catalog's answer refuses this write, or null when it allows it (design 5.2). */
+/**
+ * Why catalog's answer refuses this write, or null when it allows it (design 5.2). Before the
+ * seller's approval only an Offer of a product nobody has seen may carry a price (ADR-0071).
+ */
 export function refusalCause(
   offer: PricedOfferView | null,
   sellerId: Id<'Seller'>,
   variantId: Id<'Variant'>,
+  beforeApproval = false,
 ): OfferWriteRefusalCause | null {
   if (offer === null) return 'absent';
   if (offer.sellerId !== sellerId) return 'not-yours';
   if (offer.deleted) return 'deleted';
+  if (beforeApproval && !offer.neverPublished) return 'variant-not-priceable';
   if (!offer.priceableVariantIds.has(variantId)) return 'variant-not-priceable';
   return null;
 }

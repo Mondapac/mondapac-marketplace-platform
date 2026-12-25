@@ -164,6 +164,7 @@ export function EditForm({
   photoQuota = null,
   upgradeUrl = null,
   beforeApproval = false,
+  priceHref = null,
 }: {
   readonly product: ProductView;
   /** The product's photo library, or `null` when it could not be read. */
@@ -186,6 +187,8 @@ export function EditForm({
    * draft. What needs an approved seller (review, proposals, the writer, Add sizes) is not shown.
    */
   readonly beforeApproval?: boolean;
+  /** The page of the draft's price, for a seller waiting for approval; null otherwise. */
+  readonly priceHref?: string | null;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -684,6 +687,7 @@ export function EditForm({
                   : { checked: replacePending, onChange: setReplacePending }
               }
               beforeApproval={beforeApproval}
+              priceHref={priceHref}
             />
           </div>
           <div

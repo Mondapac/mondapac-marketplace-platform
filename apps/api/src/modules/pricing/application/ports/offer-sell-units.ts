@@ -18,6 +18,11 @@ export interface PricedOfferView {
    * published and listed, and the sell unit is published and switched on. Empty otherwise.
    */
   readonly liveVariantIds: ReadonlySet<Id<'Variant'>>;
+  /**
+   * The Offer is a draft and no Variant of its product was ever published: nobody has seen it and
+   * nobody can buy it. The only Offers a seller may price before its approval (ADR-0071).
+   */
+  readonly neverPublished: boolean;
 }
 
 /** At most this many Offer ids per call; a larger call is refused whole (design 5.2, P-1). */
