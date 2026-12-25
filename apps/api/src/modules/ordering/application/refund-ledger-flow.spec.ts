@@ -54,14 +54,15 @@ describe.each([['AU'], ['ZZ']] as const)('the refund ledger step in market %s', 
     freeLines: new Set([FREE]),
   });
 
-  const run = async (found: RefundForLedger) => {
+  const run = async (found: RefundForLedger, fresh = true) => {
+    const published: unknown[] = [];
     const marked: string[] = [];
     const counted: string[] = [];
     const refunds = {
       findUnrecordedLedger: () => Promise.resolve([found]),
       markLedgerRecorded: (_m: unknown, refundId: string) => {
         marked.push(refundId);
-        return Promise.resolve();
+        return Promise.resolve(fresh);
       },
       countLedgerFailure: (_m: unknown, refundId: string) => {
         counted.push(refundId);
@@ -74,10 +75,35 @@ describe.each([['AU'], ['ZZ']] as const)('the refund ledger step in market %s', 
       refunds,
       commission,
       clock: new FixedClock(T0),
+      ids: { next: () => id<'LedgerMark'>(0x51) },
+      outbox: {
+        append: (_context: unknown, events: readonly { type: string; payload: unknown }[]) => {
+          published.push(...events.map(({ type, payload }) => [type, payload]));
+          return Promise.resolve();
+        },
+      },
     } as unknown as OrderingDependencies;
     const result = await recordRefundLedger(deps, context);
-    return { result, commission, marked, counted };
+    return { result, commission, marked, counted, published };
   };
+
+  it('says that a refund is marked, once, also when the ledger had nothing to write', async () => {
+    const event = [
+      'ordering.ledger-marked.v1',
+      {
+        markId: id(0x51),
+        orderId: id(1),
+        sellerOrderId: id(2),
+        refundId: id(0x41),
+      },
+    ];
+    expect((await run(item([PAID]))).published).toEqual([event]);
+    expect((await run(item([FREE]))).published).toEqual([event]);
+    const notInLedger = { ...item([PAID]), sellerOrderLedgerState: 'not-applicable' as const };
+    expect((await run(notInLedger)).published).toEqual([event]);
+    // Another run marked it meanwhile: its event is that run's.
+    expect((await run(item([PAID]), false)).published).toEqual([]);
+  });
 
   it('leaves the free line out of a mixed refund and records the paid one', async () => {
     const { result, commission, marked } = await run(item([PAID, FREE]));

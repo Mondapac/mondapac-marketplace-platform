@@ -64,7 +64,13 @@ const page = (type: FormType, saved: PromotionDetail | null = null) =>
       initial={saved === null ? emptyForm(type, OPTIONS, NOW) : formOf(saved, OPTIONS)}
       saved={saved}
       options={OPTIONS}
-      gates={{ products: false, sellers: false, customers: false }}
+      gates={{
+        products: false,
+        brands: false,
+        collections: false,
+        sellers: false,
+        customers: false,
+      }}
       csrfToken="csrf-1"
     />,
   );
@@ -107,6 +113,9 @@ const saved: PromotionDetail = {
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [],
+  categoryIds: [],
+  brandIds: [],
+  collectionIds: [],
   sellerIds: [],
   zones: [],
   tiers: [],
@@ -266,16 +275,104 @@ describe('the form', () => {
   });
 });
 
-describe('the test cart', () => {
-  const quote = {
-    currency: 'AUD',
-    applied: [
-      { promotionId: ID, amountMinor: '300', sellerShareMinor: '0', platformShareMinor: '300' },
-      { promotionId: 'x', amountMinor: '100', sellerShareMinor: '100', platformShareMinor: '0' },
-    ],
-    totals: { goodsGrossMinor: '5000', shippingGrossMinor: '0', payableMinor: '1600' },
-    draft: { promotionId: ID, limitedByCommission: true, commissionRateBps: 1500 },
+const quote = {
+  currency: 'AUD',
+  applied: [
+    { promotionId: ID, amountMinor: '300', sellerShareMinor: '0', platformShareMinor: '300' },
+    { promotionId: 'x', amountMinor: '100', sellerShareMinor: '100', platformShareMinor: '0' },
+  ],
+  totals: { goodsGrossMinor: '5000', shippingGrossMinor: '0', payableMinor: '1600' },
+  draft: { promotionId: ID, limitedByCommission: true, commissionRateBps: 1500 },
+};
+
+describe('the goods', () => {
+  const CATEGORIES = [
+    { id: 'c1', parentId: null, name: 'Pantry', slug: 'pantry', inMenu: true },
+    { id: 'c2', parentId: 'c1', name: 'Spices', slug: 'spices', inMenu: true },
+  ];
+  const appliesTo = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Applies to' });
+  const mountWith = (gate: boolean, patch: Partial<PromotionForm> = {}) => {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path === 'catalog/categories'
+          ? ok({ categories: CATEGORIES })
+          : ok(
+              method === 'GET'
+                ? { items: [], total: 0 }
+                : String(path).endsWith('preview-quote')
+                  ? quote
+                  : { id: ID },
+            ),
+      ),
+    );
+    wrap(
+      <PromotionFormPage
+        initial={{
+          ...emptyForm('CART_DISCOUNT', OPTIONS, NOW),
+          name: 'Spice week',
+          percent: '10',
+          budget: '100',
+          ...patch,
+        }}
+        saved={null}
+        options={OPTIONS}
+        gates={{
+          products: gate,
+          brands: gate,
+          collections: gate,
+          sellers: false,
+          customers: false,
+        }}
+        csrfToken="csrf-1"
+      />,
+    );
   };
+
+  it('aims a discount at a category, says so, and asks for one before it saves', async () => {
+    mountWith(true);
+    fireEvent.change(appliesTo(), { target: { value: 'CATEGORY' } });
+    press('Create promotion');
+    expect(await screen.findByText('Choose at least one category.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Add to Categories' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Spices/ }));
+    expect(screen.getByText('1 chosen category, with the categories under it')).toBeTruthy();
+    press('Create promotion');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({ categoryIds: ['c2'], productIds: [], brandIds: [] });
+  });
+
+  it('tries a cart with an item that stands for the chosen goods, and one outside them', async () => {
+    mountWith(true, { goods: 'BRAND', brandIds: ['b1'] });
+    fill('An item outside the promotion (AUD)', '9.00');
+    press('Try this cart');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    const body = sent()[0]?.[2] as {
+      insideProductIds: string[];
+      lines: { productId: string }[];
+    };
+    expect(body.insideProductIds).toEqual([body.lines[0]?.productId]);
+    expect(body.lines[1]?.productId).not.toBe(body.lines[0]?.productId);
+  });
+
+  it('offers no list the admin may not read, and keeps the picks of a saved promotion', () => {
+    mountWith(false, { goods: 'COLLECTION', collectionIds: ['s1', 's2'] });
+    expect([...appliesTo().options].map((option) => option.value)).toEqual([
+      'ALL',
+      'CATEGORY',
+      'COLLECTION',
+    ]);
+    expect(screen.getByText(/^2 chosen collections\. You need access/)).toBeTruthy();
+  });
+});
+
+describe('the test cart', () => {
   it('prices a cart with the unsaved promotion, says who pays, and drops an old answer', async () => {
     answer(ok(quote));
     page('CART_CODE');
@@ -309,7 +406,13 @@ describe('the test cart', () => {
         initial={{ ...emptyForm(type, OPTIONS, NOW), percent: '15', budget: '500', ...patch }}
         saved={null}
         options={OPTIONS}
-        gates={{ products: false, sellers: false, customers: false }}
+        gates={{
+          products: false,
+          brands: false,
+          collections: false,
+          sellers: false,
+          customers: false,
+        }}
         csrfToken="csrf-1"
       />,
     );

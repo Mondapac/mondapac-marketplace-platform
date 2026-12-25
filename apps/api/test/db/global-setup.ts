@@ -92,6 +92,7 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'ABANDONED_CARTS');
   await createCopy(name, 'FEATURE_SET_CREATE');
   await createCopy(name, 'PRODUCT_PAIRS');
+  await createCopy(name, 'NET_REVENUE_SYNC');
 }
 
 /**
@@ -193,6 +194,8 @@ export default async function globalSetup(): Promise<void> {
  * - `product_pairs`: ordering-product-pairs.db-spec.ts rebuilds the pairs from every paid order of a
  *   Market in the last 90 days and answers for catalog with a stand-in that takes 200 Offers at
  *   most, so no other file's orders live there.
+ * - `net_revenue_sync`: reporting-net-revenue-sync.db-spec.ts checks every unsettled order of a Market
+ *   and moves the Market's one backfill progress row per kind, so no other file's live there.
  * Copied before any test connects, since a template must have no other session.
  */
 async function createCopy(
@@ -240,7 +243,8 @@ async function createCopy(
     | 'BUYER_FIRST'
     | 'ABANDONED_CARTS'
     | 'FEATURE_SET_CREATE'
-    | 'PRODUCT_PAIRS',
+    | 'PRODUCT_PAIRS'
+    | 'NET_REVENUE_SYNC',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;
   const admin = new Client({ connectionString: migrationDatabaseUrl() });

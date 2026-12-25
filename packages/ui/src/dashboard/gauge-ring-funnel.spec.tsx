@@ -303,6 +303,10 @@ describe('dashboard grid', () => {
     expect(gridItemClass({ mobileOrder: 'tasks' })).toContain('order-2 md:order-none');
     expect(gridItemClass({})).toContain('order-3 md:order-none');
   });
+  it('keeps the page order on a phone with `page`, and adds the panel classes last', () => {
+    const item = gridItemClass({ span: 4, mobileOrder: 'page', className: 'lg:order-2' });
+    expect(item).toBe('min-w-0 col-span-12 md:col-span-4 lg:col-span-4 lg:order-2');
+  });
   it('renders items in a grid-cols-12 container', () => {
     const html = renderToStaticMarkup(
       <DashboardGrid>

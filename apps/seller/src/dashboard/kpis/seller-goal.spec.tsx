@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
 import type { Widget } from '../types.ts';
+import { layoutOf } from '../layout.ts';
 import { KpiItems } from './kpi-section.tsx';
 import type { SellerKpiSources } from './load.ts';
 import { goalProblemOf } from './seller-goal.tsx';
@@ -71,7 +72,6 @@ const sources = (
   refused: false,
   kpis: widget,
   categories: null,
-  health: { kind: 'error' },
   netEarnings: null,
   nextPayout: null,
   goal: { canManage, csrfToken: 'csrf-1' },
@@ -81,7 +81,11 @@ const page = (s: SellerKpiSources) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <DashboardGrid>
-        <KpiItems sources={s} period="30d" />
+        <KpiItems
+          sources={s}
+          period="30d"
+          layout={layoutOf({ figures: 2, chart: true, tasks: true, stock: true })}
+        />
       </DashboardGrid>
     </NextIntlClientProvider>,
   );
