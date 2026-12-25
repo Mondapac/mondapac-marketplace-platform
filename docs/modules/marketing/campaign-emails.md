@@ -42,8 +42,8 @@ page holds for it, but:
   [customer-push.md](../notifications/customer-push.md). `sender-unconfigured` means that this server
   has no Web Push key or the Market's `notifications.customerPush` is off.
 
-Before `pushMode` goes to `live`: every API and worker node on this version (an older worker takes a
-notification for an email), the switch on the buyer site, then `test` with real phones of staff
+`pushMode` stays `off` until **every** API and worker node runs this version: an older one takes a
+notification for an email. Then `test`, and before `live` the switch on the buyer site and a try with real phones of staff
 accounts: Android, iPhone from the Home Screen, a computer. Migration: `_marketing_campaign_email_channel`; its rollback deletes the notifications and who got them.
 
 ## States

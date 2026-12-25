@@ -769,6 +769,16 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     // `sql` is the application login.
     expect(await set('campaign_id = id')).toBe(NO_PRIVILEGE);
     expect(await set("channel = 'push'")).toBe(NO_PRIVILEGE);
+    expect(
+      await sql
+        .query(
+          `INSERT INTO marketing.campaign_emails
+           SELECT (jsonb_populate_record(e, jsonb_build_object('id', gen_random_uuid(), 'channel', 'sms'))).*
+           FROM marketing.campaign_emails AS e WHERE id = $1`,
+          [email.id],
+        )
+        .catch((error: { constraint?: string }) => error.constraint),
+    ).toBe('campaign_emails_channel_check');
     await expect(
       sql.query('UPDATE marketing.campaign_email_recipients SET account_id = email_id'),
     ).rejects.toMatchObject({ code: NO_PRIVILEGE });

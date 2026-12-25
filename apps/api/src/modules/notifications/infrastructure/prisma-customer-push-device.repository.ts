@@ -57,7 +57,7 @@ export class PrismaCustomerPushDeviceRepository implements CustomerPushDeviceRep
   }
 
   async renew(market: MarketContext, device: CustomerPushDevice) {
-    await this.prisma.tx(market).notificationsCustomerPushDevice.updateMany({
+    const renewed = await this.prisma.tx(market).notificationsCustomerPushDevice.updateMany({
       where: { marketId: market.marketId, id: device.id, accountId: device.accountId },
       data: {
         sessionId: device.sessionId,
@@ -66,6 +66,7 @@ export class PrismaCustomerPushDeviceRepository implements CustomerPushDeviceRep
         renewedAt: date(device.renewedAt),
       },
     });
+    return renewed.count > 0;
   }
 
   async remove(market: MarketContext, accountId: Id<'Account'>, id: Id<'CustomerPushDevice'>) {

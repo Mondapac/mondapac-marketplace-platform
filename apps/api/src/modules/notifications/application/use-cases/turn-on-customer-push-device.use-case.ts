@@ -96,10 +96,11 @@ export class TurnOnCustomerPushDevice extends UseCase<
         const ours = { accountId, sessionId, sealed, device: input.device, renewedAt: now };
         if (known !== null && known.accountId === accountId) {
           const device: CustomerPushDevice = { ...known, ...ours };
-          await customerDevices.renew(market, device);
-          return ok({ device, added: false });
+          if (await customerDevices.renew(market, device)) return ok({ device, added: false });
+          // Deleted since it was read: kept anew below.
+        } else if (known !== null) {
+          await customerDevices.remove(market, known.accountId, known.id);
         }
-        if (known !== null) await customerDevices.remove(market, known.accountId, known.id);
         const kept = await customerDevices.ofAccount(market, accountId, edge);
         if (kept.length >= CUSTOMER_PUSH_DEVICES_PER_ACCOUNT) {
           return err({ code: 'notifications.push-device-limit' });

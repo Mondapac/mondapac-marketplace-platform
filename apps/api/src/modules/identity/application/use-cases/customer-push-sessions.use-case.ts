@@ -72,7 +72,7 @@ export class CustomerPushSessions extends UseCase<
         count: input.sessions.length,
         marketId: market.marketId,
         correlationId: context.correlationId,
-        err: error,
+        cause: error instanceof Error ? error.name : 'unknown',
       });
       return err({ code: 'access.unavailable' });
     }

@@ -224,6 +224,14 @@ describe.each(TEST_MARKETS)('customer push devices in market %s (database)', (co
     await run(() => customerDevices.renew(market, { ...seen[0]!, renewedAt: later }));
     expect(await run(() => customerDevices.removeSeen(market, seen))).toBe(1);
     expect(await rowsOf(who.accountId)).toHaveLength(1);
+    expect(await run(() => customerDevices.renew(market, seen[1]!))).toBe(false);
+    // Another Market's row is not ours to delete, even by its id.
+    const theirs = await db.unitOfWork.run(other, async () =>
+      ok(await customerDevices.ofAccount(other, elsewhere.accountId, since)),
+    );
+    if (!theirs.ok) throw new Error('unit failed');
+    expect(theirs.value).toHaveLength(1);
+    expect(await run(() => customerDevices.removeSeen(market, theirs.value))).toBe(0);
   });
 
   it('purges the devices not confirmed for 90 days in this Market', async () => {

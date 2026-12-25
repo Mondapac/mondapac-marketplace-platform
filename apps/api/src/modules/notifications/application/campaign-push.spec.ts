@@ -196,6 +196,28 @@ describe.each(TEST_MARKETS)('the notification of a campaign in market %s', (code
     expect(sent).toEqual([]);
   });
 
+  it('sends nothing to a customer who says stop while it is being prepared', async () => {
+    const open = deps.sealer;
+    const sealer: CampaignPushDependencies['sealer'] = {
+      open: (...asked) => {
+        granted = false;
+        return open.open(...asked);
+      },
+    };
+    deps = { ...deps, sealer };
+    expect(await send()).toBe('no-consent');
+    expect([sent, slots.rows.size]).toEqual([[], 0]);
+  });
+
+  it('is never kept into the quiet hours when they begin during the send', async () => {
+    clock.advance(
+      Temporal.Duration.from({ hours: 2, minutes: 59, seconds: 58, milliseconds: 500 }),
+    );
+    slots.beforeWrite = () => clock.advance(Temporal.Duration.from({ seconds: 3 }));
+    expect(await send()).toBe('sent');
+    expect(sent[0]!.delivery.ttlSeconds).toBeLessThanOrEqual(1);
+  });
+
   it('goes to every device of the customer, as one message of the week', async () => {
     await device(2);
     await device(3, BOB);
@@ -250,15 +272,24 @@ describe.each(TEST_MARKETS)('the notification of a campaign in market %s', (code
     expect(slots.rows.size).toBe(0);
   });
 
-  it('sends and forgets nothing while the sessions cannot be read', async () => {
+  it('waits, and forgets nothing, while the sessions cannot be read', async () => {
     deps = {
       ...deps,
       identity: Object.assign(Object.create(deps.identity) as IdentityFacade, {
         customerPushSessions: () => Promise.resolve(err({ code: 'access.unavailable' })),
       }),
     };
-    await expect(send()).rejects.toThrow('sessions');
-    expect([sent, kept()]).toEqual([[], ['phone-1']]);
+    expect(await send()).toBe('held');
+    expect([sent, kept(), slots.rows.size]).toEqual([[], ['phone-1'], 0]);
+  });
+
+  it('waits while the consent cannot be read', async () => {
+    const legal = {
+      marketingPushConsentOf: () => Promise.resolve(err({ code: 'access.unavailable' as const })),
+    };
+    deps = { ...deps, legal };
+    expect(await send()).toBe('held');
+    expect([sent, slots.rows.size]).toEqual([[], 0]);
   });
 
   it('does not reach a device the site was not opened on for 90 days', async () => {

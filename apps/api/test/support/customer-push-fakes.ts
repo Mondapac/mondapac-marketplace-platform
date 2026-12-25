@@ -32,10 +32,11 @@ export class MemoryCustomerPushDevices implements CustomerPushDeviceRepository {
     return Promise.resolve();
   }
   renew(market: MarketContext, device: CustomerPushDevice) {
+    const found = this.of(market).some((row) => row.device.id === device.id);
     this.rows = this.rows.map((row) =>
       row.market === market.marketId && row.device.id === device.id ? { ...row, device } : row,
     );
-    return Promise.resolve();
+    return Promise.resolve(found);
   }
   remove(market: MarketContext, accountId: Id<'Account'>, deviceId: Id<'CustomerPushDevice'>) {
     const gone = this.drop(

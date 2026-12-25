@@ -21,8 +21,11 @@ export interface CustomerPushDeviceRepository {
 
   add(market: MarketContext, device: CustomerPushDevice, endpointHash: Uint8Array): Promise<void>;
 
-  /** Writes the session, sealed subscription, device and `renewedAt` of a kept row. */
-  renew(market: MarketContext, device: CustomerPushDevice): Promise<void>;
+  /**
+   * Writes the session, sealed subscription, device and `renewedAt` of a kept row; false when it
+   * was deleted since it was read.
+   */
+  renew(market: MarketContext, device: CustomerPushDevice): Promise<boolean>;
 
   /** Deletes the account's own device; false when it has none with this id. */
   remove(

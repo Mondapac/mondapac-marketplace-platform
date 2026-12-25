@@ -23,7 +23,6 @@ import { buyerLanguage, type BuyerTextDependencies } from './buyer-texts';
 import { customerPublicKey, customerPushEdge } from './customer-push-flow';
 import {
   giveMarketingMailSlotBack,
-  isMarketingQuiet,
   takeMarketingMailSlot,
   type MarketingSlotDependencies,
 } from './marketing-mail-limits-flow';
@@ -89,12 +88,37 @@ interface Target {
   readonly subscription: PushSubscriptionData;
 }
 
-/** The customer's devices that may be sent to now; the others are deleted. */
+/** Null: the consent could not be read. */
+async function consentOf(
+  deps: CampaignPushDependencies,
+  context: CallContext,
+  push: CampaignPush,
+  accountId: Id<'Account'>,
+): Promise<boolean | null> {
+  const consent = await deps.legal.marketingPushConsentOf(context, accountId, push.kind);
+  if (!consent.ok) unavailable(context, 'consent');
+  return consent.ok ? consent.value.granted : null;
+}
+
+/** Nothing left yet, so the campaign waits and the customer keeps their turn. */
+function unavailable({ market, correlationId }: CallContext, what: 'consent' | 'sessions'): void {
+  logger.warn({
+    msg: 'notifications.campaign-push.unavailable',
+    what,
+    marketId: market.marketId,
+    correlationId,
+  });
+}
+
+/**
+ * The customer's devices that may be sent to now; the others are deleted. Null: nobody could say
+ * which sessions were ended.
+ */
 async function targetsOf(
   deps: CampaignPushDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
-): Promise<readonly Target[]> {
+): Promise<readonly Target[] | null> {
   const { market } = context;
   const read = await deps.unitOfWork.run<readonly CustomerPushDevice[], never>(
     market,
@@ -109,7 +133,10 @@ async function targetsOf(
     context,
     read.value.map(({ sessionId }) => ({ accountId, sessionId })),
   );
-  if (!allowed.ok) throw new Error('campaign-push: the sessions could not be read');
+  if (!allowed.ok) {
+    unavailable(context, 'sessions');
+    return null;
+  }
   const targets: Target[] = [];
   const over: CustomerPushDevice[] = [];
   for (const device of read.value) {
@@ -145,13 +172,14 @@ export async function sendCampaignPush(
   accountId: Id<'Account'>,
 ): Promise<CampaignPushOutcome> {
   const { market } = context;
-  const consent = await deps.legal.marketingPushConsentOf(context, accountId, push.kind);
-  if (!consent.ok) throw new Error('campaign-push: the consent could not be read');
-  if (!consent.value.granted) return 'no-consent';
+  const granted = await consentOf(deps, context, push, accountId);
+  if (granted === null) return 'held';
+  if (!granted) return 'no-consent';
   const { senderReady, quiet } = campaignPushReadiness(deps, context, deps.clock.now());
   if (!senderReady || quiet) return 'held';
 
   const targets = await targetsOf(deps, context, accountId);
+  if (targets === null) return 'held';
   if (targets.length === 0) return 'no-address';
   const chosen = await buyerLanguage(deps, context, accountId);
   const language =
@@ -169,12 +197,18 @@ export async function sendCampaignPush(
     language,
   };
 
-  // Again: the reads above take time, and the quiet hours may have begun meanwhile.
-  if (isMarketingQuiet(deps, context)) return 'held';
+  // Again: the reads above take time, and the customer may have said stop meanwhile, or the quiet
+  // hours may have begun. One instant for the check and for how long it is kept: a second look at
+  // the clock could fall into the quiet hours and keep it until the next evening.
+  const still = await consentOf(deps, context, push, accountId);
+  if (still === null) return 'held';
+  if (!still) return 'no-consent';
+  const now = deps.clock.now();
+  if (campaignPushReadiness(deps, context, now).quiet) return 'held';
+  const delivery = deliveryOf(deps, context, push, now);
   // Last, so a notification skipped for another reason never uses up one of the two a week.
   const slot = await takeMarketingMailSlot(deps, context, accountId);
   if (slot === null) return 'weekly-limit';
-  const delivery = deliveryOf(deps, context, push);
   const outcomes = await Promise.all(
     targets.map(({ subscription }) => deps.push.send(subscription, message, delivery)),
   );
@@ -213,8 +247,8 @@ function deliveryOf(
   deps: CampaignPushDependencies,
   { market }: CallContext,
   push: CampaignPush,
+  now: Temporal.Instant,
 ): PushDelivery {
-  const now = deps.clock.now();
   const quiet = deps.policy.marketingQuietHours(market);
   const quietStart =
     quiet === null ? now : nextQuietStart(now, deps.policy.marketTimezone(market), quiet);

@@ -56,10 +56,13 @@ another tab meanwhile), `notifications.push-device-not-found` (404), `notificati
 `application/campaign-push-flow.ts` is the only place that sends one, for marketing's campaigns
 ([campaign-emails.md](../marketing/campaign-emails.md)). For each customer, right before the send:
 
-1. the consent of the channel `push` for the kind (`legal`);
+1. the consent of the channel `push` for the kind (`legal`), asked first and once more just before the
+   send;
 2. the server key, the Market's switch and the quiet hours of marketing mail;
 3. the devices of the last 90 days whose session nobody ended (`identity.customerPushSessions`). A
-   device that was signed out, here or from elsewhere, is deleted. A session that only ran out counts;
+   device that was signed out, here or from elsewhere, is deleted. A session that only ran out
+   counts while identity keeps its record (30 days more), so a customer who never signs in again gets
+   nothing after that;
 4. one of the customer's **two marketing messages a week**, shared with marketing mail
    ([marketing-mail-limits.md](marketing-mail-limits.md)). All devices together use one. It is given
    back when no device can have got it.
@@ -78,6 +81,8 @@ over (404, 410) is deleted.
 
 The sample goes to the admin as an email, because an admin has no device of the buyer site. The
 delivery alert of the sellers' notifications does not count these.
+
+While legal or identity cannot answer, nothing is sent and the campaign waits.
 
 ## Privacy
 
