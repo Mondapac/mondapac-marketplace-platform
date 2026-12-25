@@ -1,6 +1,8 @@
 // What `GET dashboard/admin/kpis` answers (apps/api AdminKpisBody). Money is minor units as a
 // string with its currency; rates are basis points; a section the session has no key for is null.
 
+import type { Funding, PromotionType } from '../promotions/types.ts';
+
 export const KPI_PERIODS = ['today', '7d', '30d', 'month'] as const;
 export type KpiPeriod = (typeof KPI_PERIODS)[number];
 /** A preset, or `custom` (a from/to range in the address). */
@@ -24,6 +26,8 @@ export type KpiSectionName =
   | 'shopping-funnel'
   | 'zero-result-searches'
   | 'discount-cost'
+  | 'new-buyers'
+  | 'running-discounts'
   | 'delivery-costs'
   | 'abandoned-carts'
   | 'reviews'
@@ -450,11 +454,103 @@ export interface DiscountCostKpis {
   readonly platformShare?: KpiMoney;
   readonly sellerShare?: KpiMoney;
   readonly platformShareBp?: number | null;
+  /** `amount` of the period's GMV; null without sales. */
+  readonly gmvShareBp?: number | null;
   readonly change?: KpiDelta;
   readonly previousAmount?: KpiMoney;
   readonly byKind?: readonly DiscountKindCost[];
-  /** Null when 1 to 4 orders gave a discount back (held back). */
+  /** By cancelled orders. Null when 1 to 4 orders gave a discount back (held back). */
   readonly released?: { readonly orders: number; readonly amount: KpiMoney } | null;
+  /** By refunds. Null when held back, and while `refundsCounted` is false. */
+  readonly returned?: { readonly orders: number; readonly amount: KpiMoney } | null;
+  /** False while the older orders are read: a refunded discount is then still in `amount`. */
+  readonly refundsCounted?: boolean;
+}
+
+/** Whether an earlier group of new buyers bought again; the group's days are always told. */
+export type BoughtAgainKpi = {
+  readonly withinDays: number;
+  readonly group: { readonly from: string; readonly to: string };
+} & (
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  /** Only this figure could not be read. */
+  | { readonly status: 'unavailable' }
+  | {
+      readonly status: 'available';
+      readonly buyers: number;
+      readonly boughtAgain: number;
+      readonly rateBp: number;
+    }
+);
+
+/** What the first-order discount did for the new buyers. */
+export type FirstOrderEffectKpi =
+  /** The older orders are still being read. */
+  | { readonly status: 'preparing' }
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  | {
+      readonly status: 'available';
+      readonly costPerNewBuyer: KpiMoney;
+      readonly orders: number;
+      readonly shareBp: number;
+    };
+
+export interface NewBuyersKpis {
+  /** Each checkout once, however many sellers it had. */
+  readonly newBuyers: number;
+  readonly previousNewBuyers: number;
+  readonly change: KpiDelta;
+  /** Paid seller orders; `unknown` were paid before it was recorded and belong in neither. */
+  readonly orders: { readonly first: number; readonly repeat: number; readonly unknown: number };
+  readonly boughtAgain: BoughtAgainKpi;
+  /** Null: the discount is off and was not used, so its figures are left out. */
+  readonly firstOrderDiscount: FirstOrderEffectKpi | null;
+}
+
+export interface RunningBudget {
+  /** `month`: the budget of this calendar month, whatever the period. */
+  readonly period: 'total' | 'month';
+  readonly amount: KpiMoney;
+  readonly spent: KpiMoney;
+  /** Whole percent, at most 100. */
+  readonly percent: number;
+  /** `warning` from 80%. */
+  readonly level: 'ok' | 'warning' | 'used-up';
+}
+
+export type RunningFigures =
+  | { readonly status: 'preparing' }
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  | {
+      readonly status: 'available';
+      readonly orders: number;
+      /** Null: not known for any of the orders. */
+      readonly sales: KpiMoney | null;
+      /** Some older orders are missing from `sales`. */
+      readonly salesIncomplete: boolean;
+      readonly cost: KpiMoney;
+    };
+
+export interface RunningDiscount {
+  readonly key: string;
+  /** A Market setting has no name and no promotion page: it is edited in Settings > Promotions. */
+  readonly source: 'promotion' | 'market-setting';
+  readonly type: PromotionType | 'FIRST_ORDER';
+  readonly name: string | null;
+  /** Null: the platform's own. */
+  readonly seller: { readonly id: string; readonly storeName: string | null } | null;
+  readonly payer: Funding;
+  readonly endsAt: string | null;
+  /** Null: no limit. */
+  readonly budget: RunningBudget | null;
+  readonly figures: RunningFigures;
+}
+
+export interface RunningDiscountsKpis {
+  /** Every discount running now, also those not in `rows`. */
+  readonly running: number;
+  /** At most five, the most sales first. */
+  readonly rows: readonly RunningDiscount[];
 }
 
 export interface AbandonedCartsKpis {
@@ -616,6 +712,8 @@ export interface AdminKpis {
   readonly shoppingFunnel?: KpiSection<ShoppingFunnelKpis> | null;
   readonly zeroResultSearches?: KpiSection<ZeroResultSearchesKpis> | null;
   readonly discountCost?: KpiSection<DiscountCostKpis> | null;
+  readonly newBuyers?: KpiSection<NewBuyersKpis> | null;
+  readonly runningDiscounts?: KpiSection<RunningDiscountsKpis> | null;
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;

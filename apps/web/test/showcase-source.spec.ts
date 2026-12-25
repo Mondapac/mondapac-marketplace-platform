@@ -181,6 +181,33 @@ describe('showcases of an answer', () => {
     expect(three?.onSpecial).toBeUndefined();
   });
 
+  it('shows a sale and counts down to the end of the shown price', () => {
+    const aud = (amount: string) => ({ amount, currency: 'AUD' });
+    const sale = { from: aud('1500'), varies: false, was: null, endsAt: '2026-12-27T13:00:00Z' };
+    const special = { variantId: UNIT, regularPrice: null, endsAt: '2026-12-28T13:00:00Z' };
+    const [view] = showcasesOf(
+      {
+        showcases: [
+          showcase({
+            items: [
+              item(1, { sale }),
+              item(2, { sale, special }),
+              item(3, { sale: { ...sale, endsAt: null }, special }),
+              item(4, { sale: { ...sale, from: aud('9900') } }),
+            ],
+          }),
+        ],
+      },
+      lookups,
+    );
+    expect(view?.items.map((card) => [card.price?.amount, card.specialEndsAt])).toEqual([
+      [1500, '2026-12-27T13:00:00Z'],
+      [1500, '2026-12-27T13:00:00Z'],
+      [1500, '2026-12-28T13:00:00Z'],
+      [1890, undefined],
+    ]);
+  });
+
   it('shows rank numbers only on a ranked list built from its own source', () => {
     const ranked = (over: Record<string, unknown> = {}) =>
       showcase({

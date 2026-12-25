@@ -127,7 +127,7 @@ export function CampaignPage({
             <li>{td('note-limit')}</li>
             <li>{td('note-own-sale')}</li>
             <li>{td('note-budget')}</li>
-            <li>{td('cart-only')}</li>
+            <li>{td('note-where')}</li>
           </ul>
         </Card>
         <PayoutSampleCard

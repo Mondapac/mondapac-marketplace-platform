@@ -3,6 +3,8 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { campaignStateOf, type CampaignRecord, type CampaignState } from '../domain/campaign';
 import type { Occasion } from '../domain/occasion';
 import { offerIssues, type OfferIssue } from '../domain/readiness';
+import type { ContentRef } from '../domain/content';
+import { contentPartOf, type CampaignContentPart } from './campaign-content-flow';
 import type { MarketingFailure } from './failures';
 import type { MarketingDependencies } from './marketing-dependencies';
 import type { OffersUnread, CampaignOfferView } from './ports/campaign-offers';
@@ -33,6 +35,8 @@ export interface CampaignDetails {
   readonly state: CampaignState;
   readonly occasion: Occasion | null;
   readonly parts: CampaignParts;
+  /** Its landing pages, popups, slides and showcases. */
+  readonly content: CampaignContentPart;
 }
 
 /** One campaign with its offers, each with what is not ready about it. */
@@ -46,25 +50,34 @@ export async function viewCampaign(
   const id = campaignIdOf(input.campaignId);
   if (!id.ok) return id;
   const read = await deps.unitOfWork.run<
-    { readonly campaign: CampaignRecord; readonly links: readonly CampaignLink[] },
+    {
+      readonly campaign: CampaignRecord;
+      readonly links: readonly CampaignLink[];
+      readonly content: readonly ContentRef[];
+    },
     MarketingFailure
   >(
     context.market,
     async () => {
       const campaign = await deps.campaigns.find(context.market, id.value);
       if (campaign === null) return err({ code: 'marketing.not-found' });
-      return ok({ campaign, links: await deps.campaigns.linksOf(context.market, id.value) });
+      return ok({
+        campaign,
+        links: await deps.campaigns.linksOf(context.market, id.value),
+        content: await deps.campaigns.contentOf(context.market, id.value),
+      });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { campaign, links } = read.value;
+  const { campaign, links, content } = read.value;
   const { occasions } = open.value.settings;
   return ok({
     campaign,
     state: campaignStateOf(campaign, deps.clock.now()),
     occasion: occasions.find((one) => one.key === campaign.occasion?.key) ?? null,
     parts: await partsOf(deps, context, campaign, links),
+    content: await contentPartOf(deps, context, campaign, content),
   });
 }
 

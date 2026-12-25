@@ -12,6 +12,9 @@ import { parseEmailAddress } from '../../domain/email-address';
 import { Invitation } from '../../domain/invitation';
 import { SellerAccess } from '../../domain/seller-access';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
+import type { RoleSeed } from '../ports/role-seed';
+import type { TeamAccessRepository } from '../ports/team-access.repository';
+import { foundTeamAccess } from '../sellers/team-access';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import {
@@ -79,6 +82,8 @@ export interface InviteSellerDependencies {
   readonly grants: RoleGrantReader;
   readonly effectiveKeys: EffectiveKeyResolver;
   readonly sellerAccess: SellerAccessRepository;
+  readonly teamAccess: Pick<TeamAccessRepository, 'add'>;
+  readonly seed: RoleSeed;
   readonly memberships: SellerMembershipRepository;
   readonly invitations: InvitationRepository;
   readonly throttles: ThrottleRepository;
@@ -248,6 +253,7 @@ export class InviteSeller extends UseCase<
               now,
             });
             await sellerAccess.add(market, access);
+            await foundTeamAccess(this.deps, market, access.state.sellerId, now);
             await outbox.append(context, access.pendingEvents);
             sellerId = access.state.sellerId;
           } else {

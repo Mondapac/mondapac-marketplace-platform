@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_OWN_CERTIFICATE_VIEW } from '../../contracts/permissions';
+import type { TypeRequirement } from '../../domain/type-requirement';
 import { MAX_DOCUMENTS_PER_CERTIFICATE } from '../../domain/seller-certificate';
 import {
   DOCUMENT_MEDIA_TYPES,
@@ -17,8 +18,14 @@ import {
 
 export interface OwnCertificateOptionsType {
   readonly code: string;
+  /** The published revision these settings are from. */
+  readonly revisionId: string;
   /** The public name per locale of the published revision. */
   readonly names: Readonly<Record<string, string>>;
+  /** What to know before applying, per locale that has one. */
+  readonly guides: Readonly<Record<string, string>>;
+  /** What the type asks besides the certificate, its number and dates, in the order shown. */
+  readonly requirements: readonly TypeRequirement[];
   readonly verificationMode: 'THIRD_PARTY_DOCUMENT' | 'SELF_DECLARATION';
   readonly requiresIssuerRegistry: boolean;
   readonly requiresDocument: boolean;
@@ -96,7 +103,10 @@ export class OwnCertificateOptions extends UseCase<
               : [];
             types.push({
               code: view.code,
+              revisionId: view.revisionId,
               names: view.names,
+              guides: view.guides,
+              requirements: view.requirements,
               verificationMode: view.verificationMode,
               requiresIssuerRegistry: view.requiresIssuerRegistry,
               requiresDocument: view.requiresDocument,

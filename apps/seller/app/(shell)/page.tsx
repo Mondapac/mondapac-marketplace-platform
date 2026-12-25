@@ -6,6 +6,7 @@ import { startSellerDashboard } from '../../src/dashboard/load.ts';
 import { startSellerKpis } from '../../src/dashboard/kpis/load.ts';
 import { rangeZoneOf, selectionOf } from '../../src/dashboard/kpis/range.ts';
 import { DEFAULT_PERIOD } from '../../src/dashboard/kpis/types.ts';
+import { TeamAccessUpdate } from '../../src/team/team-access-update.tsx';
 import { SETUP_ROOT } from '../../src/setup/steps.ts';
 import { readSellerZone } from '../../src/server/seller-zone.ts';
 import { requireSession } from '../../src/server/session.ts';
@@ -43,6 +44,7 @@ export default async function HomePage({
   return (
     <SellerShell session={gate.session} activeId="s_home" title={t('home.title')}>
       <div className="flex flex-col gap-6">
+        <TeamAccessUpdate session={gate.session} />
         <SellerDashboard
           title={t('home.title')}
           data={data}

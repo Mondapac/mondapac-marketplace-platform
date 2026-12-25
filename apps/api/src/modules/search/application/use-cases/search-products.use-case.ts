@@ -12,10 +12,16 @@ import { isZeroResultSearch, zeroResultBucketOf, zeroResultKeyOf } from '../../d
 import type { ImageRef } from '../../domain/image-ref';
 import { splitFacet } from '../../domain/search-filter';
 import type { OfferHit } from '../../domain/offer-document';
-import { gtinOfQuery, matchVariants } from '../../domain/variant-match';
+import {
+  gtinOfQuery,
+  matchingUnits,
+  matchVariants,
+  type MatchingUnit,
+} from '../../domain/variant-match';
 import type { HitSellUnits } from '../ports/offer-variant.reader';
 import { withProductImages } from '../product-images';
 import { withCardFacts, type CardFacts } from '../card-facts';
+import { cardSalesOf, type CardSale } from '../sale-facts';
 import {
   buildFilterViews,
   choiceGroups,
@@ -74,6 +80,12 @@ export interface SearchResultItem extends ProductSearchItem {
    */
   readonly price: { readonly from: Money; readonly varies: boolean } | null;
   /**
+   * What the card shows instead of `price` while a sale makes a matching unit the cheapest one
+   * (promotions decides, asked per request; marketing plan PR 2.5). Null without one. The price
+   * filter reads `price`.
+   */
+  readonly sale: CardSale | null;
+  /**
    * The unit the card's add button carts: the only matching in-stock priced variant, else null (the
    * card then opens the product page to pick one).
    */
@@ -89,8 +101,11 @@ export interface SearchResultItem extends ProductSearchItem {
 /** A search result before its photo and card facts are read. */
 type SearchResultFacts = Omit<
   SearchResultItem,
-  'primaryImage' | 'images' | 'sellerName' | 'badges' | 'onlyLeft'
->;
+  'primaryImage' | 'images' | 'sellerName' | 'badges' | 'onlyLeft' | 'sale'
+> & {
+  /** The units `price` is taken from: a sale is looked for on these. */
+  readonly pricedUnits: readonly MatchingUnit[];
+};
 
 export interface ProductSearchPage {
   readonly items: readonly SearchResultItem[];
@@ -148,11 +163,15 @@ function cutAtCap(rows: readonly FacetRow[]): readonly FacetRow[] | null {
 function factsOf(
   hit: OfferHit,
   units: HitSellUnits | undefined,
-  match: (units: HitSellUnits) => Pick<SearchResultItem, 'variantId' | 'price' | 'cartVariantId'>,
+  match: (
+    units: HitSellUnits,
+  ) => Pick<SearchResultFacts, 'variantId' | 'price' | 'cartVariantId' | 'pricedUnits'>,
 ): SearchResultFacts {
   const { offerId, productId, sellerId, name, shortText, categoryIds } = hit;
   const matched =
-    units === undefined ? { variantId: null, price: null, cartVariantId: null } : match(units);
+    units === undefined
+      ? { variantId: null, price: null, cartVariantId: null, pricedUnits: [] }
+      : match(units);
   return {
     offerId,
     productId,
@@ -163,8 +182,13 @@ function factsOf(
     variantId: matched.variantId,
     price: matched.price,
     cartVariantId: matched.cartVariantId,
+    pricedUnits: matched.pricedUnits,
   };
 }
+
+/** The units of a result as the sale prices are asked. */
+const saleUnitsOf = ({ offerId, sellerId, productId, pricedUnits }: SearchResultFacts) =>
+  pricedUnits.map((unit) => ({ ...unit, offerId, sellerId, productId }));
 
 const NO_FACETS = {
   filters: [],
@@ -427,9 +451,10 @@ export class SearchProducts extends UseCase<
     const facts = shown
       .filter((hit) => visible.has(hit.offerId))
       .map((hit) =>
-        factsOf(hit, hits.value.units.get(hit.offerId), (units) =>
-          matchVariants({ ...units, groups, price: priceRange }),
-        ),
+        factsOf(hit, hits.value.units.get(hit.offerId), (units) => {
+          const input = { ...units, groups, price: priceRange };
+          return { ...matchVariants(input), pricedUnits: matchingUnits(input) };
+        }),
       );
     const items = await this.#cards(context, facts);
     let counts: ProductSearchPage['counts'] = null;
@@ -477,29 +502,32 @@ export class SearchProducts extends UseCase<
   }
 
   /**
-   * Notes a zero-result text search (dashboards v2, phase 2) in its own unit after the read: the
-   * folded text and the UTC quarter hour only, nothing about who searched. A text that may name or
-   * reach a person is not noted. Best effort: a failed note is logged without the text and never
-   * changes the answer.
-   */
-  /**
-   * The result cards: the photos and the card facts (seller name, seals, low stock of the unit the
-   * card carts), read side by side. Neither ever fails the page.
+   * The result cards: the photos, the card facts (seller name, seals, low stock of the unit the
+   * card carts) and the sale prices, read side by side. None of them ever fails the page.
    */
   async #cards(
     context: CallContext,
     facts: readonly SearchResultFacts[],
   ): Promise<SearchResultItem[]> {
-    const [pictured, described] = await Promise.all([
+    const [pictured, described, sales] = await Promise.all([
       withProductImages(this.deps.images, context, facts),
       withCardFacts(this.deps.cards, context, facts, (item) => item.cartVariantId),
+      cardSalesOf(this.deps, context, facts.map(saleUnitsOf)),
     ]);
-    return pictured.map((item, index) => {
+    return pictured.map((card, index) => {
+      const item: Omit<typeof card, 'pricedUnits'> & { pricedUnits?: unknown } = { ...card };
+      delete item.pricedUnits;
       const { sellerName, badges, onlyLeft } = described[index]!;
-      return { ...item, sellerName, badges, onlyLeft };
+      return { ...item, sale: sales[index] ?? null, sellerName, badges, onlyLeft };
     });
   }
 
+  /**
+   * Notes a zero-result text search (dashboards v2, phase 2) in its own unit after the read: the
+   * folded text and the UTC quarter hour only, nothing about who searched. A text that may name or
+   * reach a person is not noted. Best effort: a failed note is logged without the text and never
+   * changes the answer.
+   */
   async #noteZeroResult(context: CallContext, query: SearchQuery): Promise<void> {
     const key = query.text === null ? null : zeroResultKeyOf(query.text);
     if (key === null) return;
@@ -568,6 +596,7 @@ export class SearchProducts extends UseCase<
           variantId,
           price: sellable ? { from: unit.price, varies: false } : null,
           cartVariantId: sellable ? variantId : null,
+          pricedUnits: sellable ? [{ variantId: unit.variantId, price: unit.price }] : [],
         };
       }),
     );

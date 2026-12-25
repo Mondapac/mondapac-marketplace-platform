@@ -50,6 +50,7 @@ const saved = (patch: Partial<CampaignDetail> = {}): CampaignDetail => ({
   kind: 'PLATFORM',
   occasion: { key: 'ramadan', year: 2027 },
   occasionName: 'Ramadan',
+  content: { notReady: 0, items: [] },
   state: 'SCHEDULED',
   startsAt: '2027-02-07T14:00:30Z',
   endsAt: '2027-03-09T14:00:00Z',
@@ -169,9 +170,10 @@ describe('the campaign form', () => {
         { path: 'startsAt', code: 'locked' },
         { path: 'endsAt', code: 'in-past' },
         { path: 'occasion.year', code: 'range' },
+        { path: 'zones.1', code: 'not-found' },
       ]),
     ).toEqual({
-      problems: { startsAt: 'locked', endsAt: 'in-past', year: 'value' },
+      problems: { startsAt: 'locked', endsAt: 'in-past', year: 'value', zones: 'zones-gone' },
       unplaced: false,
     });
     expect(campaignProblemsFromApi([{ path: 'goal', code: 'value' }]).unplaced).toBe(true);

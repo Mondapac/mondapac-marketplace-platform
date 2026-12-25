@@ -10,6 +10,7 @@ import {
 } from '../../domain/audit';
 import { CertificationTypeRevised, RelaxationProposed } from '../../domain/events';
 import { changeReasonIn, isClosedTypeStatus } from '../../domain/registry';
+import { collectingRequirementsAdded, requirementsOf } from '../../domain/type-requirement';
 import {
   assertSecondAdmin,
   classifyTypeRevision,
@@ -111,7 +112,7 @@ const logger = new Logger('CertificationTypeRevision');
  * never an edit. The content passes `validateTypeRevision` against the Market's supported locales
  * and the published revision (`verificationMode` never changes). A revision that relaxes nothing
  * is published in the same unit (`certification-type-revised.v1`, audit `.type.revised`). One
- * that relaxes a setting, removes a claim term or drops a locale is saved and a `type-revision`
+ * that relaxes a setting, removes a claim term, drops a locale or eases a requirement is saved and a `type-revision`
  * proposal is written `pending` (audit `.type.relaxation-requested`, `relaxation-proposed.v1`):
  * it is published only when a second admin approves it. While one is pending, every save is
  * refused (`review.proposal-pending`, design 7.6), as is every save while a `type-reactivation`
@@ -183,7 +184,7 @@ export class TypeSaveRevision extends UseCase<
     if (isClosedTypeStatus(type.status)) return err({ code: 'type.proposal-closed' });
     if (type.version !== version.value) return err({ code: 'conflict.stale' });
 
-    const parsed = typeRevisionContentIn(input.content, type.verificationMode);
+    const parsed = typeRevisionContentIn(input.content, type.verificationMode, published.content);
     if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
     const checked = validateTypeRevision(
       parsed.value,
@@ -207,6 +208,10 @@ export class TypeSaveRevision extends UseCase<
     }
     const classification = classifyTypeRevision(published.content, content);
     const publication = publicationOf(classification);
+    const collecting = collectingRequirementsAdded(
+      requirementsOf(published.content),
+      requirementsOf(content),
+    );
 
     // 2. One unit: the revision, its reason, then the pointer or the proposal.
     const now = deps.clock.now();
@@ -255,6 +260,7 @@ export class TypeSaveRevision extends UseCase<
               after: {
                 revisionId,
                 claimTermsChanged: classification.claimTermsChanged,
+                ...collecting,
                 reasonGiven: reasonCiphertext !== null,
               },
             }),
@@ -312,7 +318,12 @@ export class TypeSaveRevision extends UseCase<
         await deps.audit.record(
           context,
           TypeRelaxationRequestedAudit.entry(typeId, {
-            after: { proposalId, revisionId, reasonGiven: reasonCiphertext !== null },
+            after: {
+              proposalId,
+              revisionId,
+              ...collecting,
+              reasonGiven: reasonCiphertext !== null,
+            },
           }),
         );
         await deps.outbox.append(context, [
@@ -431,6 +442,10 @@ export class TypeSaveRevision extends UseCase<
               supersededProposalId: pending.id,
               revisionId,
               revisionNo,
+              ...collectingRequirementsAdded(
+                requirementsOf(save.published.content),
+                requirementsOf(save.content),
+              ),
               reasonGiven: reasonCiphertext !== null,
             },
           }),

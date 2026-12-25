@@ -1,0 +1,268 @@
+import type {
+  AdminKpis,
+  DiscountCostKpis,
+  KpiMoney,
+  NewBuyersKpis,
+  RunningDiscount,
+  RunningFigures,
+} from '../dashboard/kpi-types.ts';
+
+// Answers of the three sections of Analytics > Marketing, for its tests and its pictures.
+
+const aud = (minor: number): KpiMoney => ({ amountMinor: String(minor), currency: 'AUD' });
+const up = (value: number) => ({ value, direction: 'up' as const, state: 'ok' as const });
+const none = (kind: 'first-order' | 'free-shipping') => ({
+  kind,
+  uses: 0,
+  amount: aud(0),
+  platformShare: aud(0),
+  shareBp: 0,
+});
+
+/** Phase 0, before the tax answer: only sellers pay, and the kinds that are off come as zeros. */
+export const COST: DiscountCostKpis = {
+  status: 'available',
+  orders: 251,
+  amount: aud(920_000),
+  platformShare: aud(0),
+  sellerShare: aud(920_000),
+  platformShareBp: 0,
+  gmvShareBp: 460,
+  change: up(410),
+  previousAmount: aud(883_770),
+  byKind: [
+    { kind: 'promotion', uses: 268, amount: aud(920_000), platformShare: aud(0), shareBp: 10_000 },
+    none('first-order'),
+    none('free-shipping'),
+  ],
+  released: { orders: 6, amount: aud(14_200) },
+  returned: { orders: 9, amount: aud(8_150) },
+  refundsCounted: true,
+};
+/** Every kind on. */
+export const COST_ALL: DiscountCostKpis = {
+  ...COST,
+  orders: 598,
+  amount: aud(1_500_000),
+  platformShare: aud(580_000),
+  platformShareBp: 3867,
+  gmvShareBp: 740,
+  byKind: [
+    { kind: 'promotion', uses: 268, amount: aud(920_000), platformShare: aud(0), shareBp: 6133 },
+    {
+      kind: 'first-order',
+      uses: 108,
+      amount: aud(108_000),
+      platformShare: aud(108_000),
+      shareBp: 720,
+    },
+    {
+      kind: 'free-shipping',
+      uses: 304,
+      amount: aud(472_000),
+      platformShare: aud(472_000),
+      shareBp: 3147,
+    },
+  ],
+};
+
+export const BUYERS: NewBuyersKpis = {
+  newBuyers: 186,
+  previousNewBuyers: 163,
+  change: up(1411),
+  orders: { first: 243, repeat: 2169, unknown: 0 },
+  boughtAgain: {
+    status: 'available',
+    withinDays: 30,
+    group: { from: '2026-09-24', to: '2026-10-23' },
+    buyers: 172,
+    boughtAgain: 54,
+    rateBp: 3140,
+  },
+  firstOrderDiscount: null,
+};
+export const BUYERS_ALL: NewBuyersKpis = {
+  ...BUYERS,
+  orders: { ...BUYERS.orders, unknown: 41 },
+  firstOrderDiscount: {
+    status: 'available',
+    costPerNewBuyer: aud(581),
+    orders: 108,
+    shareBp: 5806,
+  },
+};
+
+const figures = (orders: number, sales: number, cost: number): RunningFigures => ({
+  status: 'available',
+  orders,
+  sales: aud(sales),
+  salesIncomplete: false,
+  cost: aud(cost),
+});
+const budget = (percent: number, amount: number, period: 'total' | 'month' = 'total') => ({
+  period,
+  amount: aud(amount),
+  spent: aud(Math.round((amount * percent) / 100)),
+  percent,
+  level:
+    percent >= 100 ? ('used-up' as const) : percent >= 80 ? ('warning' as const) : ('ok' as const),
+});
+const shop = (
+  key: string,
+  type: RunningDiscount['type'],
+  name: string,
+  storeName: string | null,
+  rest: Pick<RunningDiscount, 'endsAt' | 'budget' | 'figures'>,
+): RunningDiscount => ({
+  key,
+  source: 'promotion',
+  type,
+  name,
+  seller: { id: `5e11e4${key.slice(6)}`, storeName },
+  payer: 'SELLER',
+  ...rest,
+});
+export const LAMB = shop(
+  '0198aaaa-0000-7000-8000-000000000001',
+  'SELLER_SALE',
+  '10% off lamb',
+  'Al-Noor Butchery',
+  {
+    endsAt: '2027-01-02T02:00:00Z',
+    budget: null,
+    figures: figures(96, 624_000, 62_400),
+  },
+);
+export const NUTS = shop(
+  '0198aaaa-0000-7000-8000-000000000002',
+  'MULTI_BUY',
+  'Nuts, 3 for 2',
+  'Tehran Grocer',
+  {
+    endsAt: '2026-12-31T02:00:00Z',
+    budget: budget(75, 100_000),
+    figures: figures(71, 298_000, 74_500),
+  },
+);
+export const SWEETS = shop(
+  '0198aaaa-0000-7000-8000-000000000003',
+  'CART_CODE',
+  '$5 off sweets',
+  'Bosphorus Bakery',
+  {
+    endsAt: '2026-12-28T02:00:00Z',
+    budget: budget(88, 25_000),
+    figures: figures(44, 187_000, 22_000),
+  },
+);
+export const CAMPAIGN: RunningDiscount = {
+  key: '0198aaaa-0000-7000-8000-000000000004',
+  source: 'promotion',
+  type: 'CO_FUNDED_CAMPAIGN',
+  name: 'Summer barbecue',
+  seller: null,
+  payer: 'CO_FUNDED',
+  endsAt: '2027-01-10T02:00:00Z',
+  budget: budget(61, 400_000),
+  figures: { ...figures(318, 2_438_000, 244_000), salesIncomplete: true } as RunningFigures,
+};
+export const FREE_DELIVERY: RunningDiscount = {
+  key: 'free-shipping',
+  source: 'market-setting',
+  type: 'FREE_SHIPPING',
+  name: null,
+  seller: null,
+  payer: 'PLATFORM',
+  endsAt: null,
+  budget: null,
+  figures: figures(304, 4_190_000, 340_000),
+};
+export const FIRST_ORDER: RunningDiscount = {
+  ...FREE_DELIVERY,
+  key: 'first-order',
+  type: 'FIRST_ORDER',
+  budget: budget(86, 125_000, 'month'),
+  figures: figures(108, 812_000, 108_000),
+};
+
+type Answer = Pick<AdminKpis, 'discountCost' | 'newBuyers' | 'runningDiscounts'>;
+const answer = (
+  cost: DiscountCostKpis,
+  buyers: NewBuyersKpis,
+  running: number,
+  rows: readonly RunningDiscount[],
+): Answer => ({
+  discountCost: { status: 'ok', kpis: cost },
+  newBuyers: { status: 'ok', kpis: buyers },
+  runningDiscounts: { status: 'ok', kpis: { running, rows } },
+});
+const PREPARING = { status: 'preparing' as const };
+const FEW = { status: 'not-enough-data' as const, minimum: 5 };
+const again = { withinDays: 30, group: BUYERS.boughtAgain.group };
+
+/** Before the tax answer, as the page looks at the end of phase 0. */
+export const PHASE_0: Answer = answer(COST, BUYERS, 3, [LAMB, NUTS, SWEETS]);
+export const ALL_ON: Answer = answer(COST_ALL, BUYERS_ALL, 17, [
+  FREE_DELIVERY,
+  CAMPAIGN,
+  FIRST_ORDER,
+  LAMB,
+  NUTS,
+]);
+/** The first minutes after a deploy: the older orders are still being read. */
+export const STILL_READING: Answer = answer(
+  { ...COST_ALL, returned: null, refundsCounted: false },
+  {
+    ...BUYERS_ALL,
+    boughtAgain: { ...again, status: 'unavailable' },
+    firstOrderDiscount: PREPARING,
+  },
+  3,
+  [FIRST_ORDER, LAMB, NUTS].map((row) => ({ ...row, figures: PREPARING })),
+);
+/** 1 to 4 of everything. */
+export const TOO_FEW: Answer = answer(
+  { status: 'not-enough-data', orders: 3, minimum: 5 },
+  {
+    newBuyers: 3,
+    previousNewBuyers: 0,
+    change: { value: 0, direction: 'flat', state: 'na' },
+    orders: { first: 3, repeat: 12, unknown: 0 },
+    boughtAgain: { ...again, ...FEW },
+    firstOrderDiscount: FEW,
+  },
+  2,
+  [
+    { ...LAMB, figures: FEW },
+    { ...SWEETS, budget: budget(100, 25_000), figures: FEW },
+  ],
+);
+export const FAILED: Answer = {
+  discountCost: { status: 'error' },
+  newBuyers: { status: 'error' },
+  runningDiscounts: { status: 'error' },
+};
+/** Nothing sold, nothing running. */
+export const NOTHING: Answer = answer(
+  { status: 'not-enough-data', orders: 0, minimum: 5 },
+  {
+    newBuyers: 0,
+    previousNewBuyers: 0,
+    change: { value: 0, direction: 'flat', state: 'na' },
+    orders: { first: 0, repeat: 0, unknown: 0 },
+    boughtAgain: { ...again, ...FEW },
+    firstOrderDiscount: null,
+  },
+  0,
+  [],
+);
+
+const SCENARIOS: Readonly<Record<string, Answer>> = {
+  'mk-all': ALL_ON,
+  'mk-preparing': STILL_READING,
+  'mk-empty': NOTHING,
+  'p2-thin': TOO_FEW,
+  'p2-failed': FAILED,
+};
+/** The answer of a picture's scenario. */
+export const marketingAnswer = (scenario: string): Answer => SCENARIOS[scenario] ?? PHASE_0;

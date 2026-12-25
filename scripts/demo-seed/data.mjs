@@ -91,7 +91,8 @@ export const SELLERS = [
 
 // Products are PLATFORM products made by the admin; every seller lists them through Offers.
 // `variants` is for a Configurable product (pack-size option codes of the AU attribute seed);
-// a Simple product has one variant of its own. Prices are minor units (AUD cents).
+// a Simple product has one variant of its own. `origin` is a value of the country list, the lower
+// case ISO 3166-1 code (core group phase 3). Prices are minor units (AUD cents).
 export const PRODUCTS = [
   {
     key: 'basmati',
@@ -101,7 +102,7 @@ export const PRODUCTS = [
     category: 'basmati-rice',
     tax: 'gst_free',
     brand: 'Golden Harvest',
-    origin: 'India',
+    origin: 'in',
     variants: [
       { option: 'kg1', label: '1 kg' },
       { option: 'kg5', label: '5 kg' },
@@ -115,7 +116,7 @@ export const PRODUCTS = [
     category: 'lentils',
     tax: 'gst_free',
     brand: 'Golden Harvest',
-    origin: 'Australia',
+    origin: 'au',
     variants: [
       { option: 'g500', label: '500 g' },
       { option: 'kg1', label: '1 kg' },
@@ -129,7 +130,7 @@ export const PRODUCTS = [
     category: 'single-spices',
     tax: 'gst_free',
     brand: 'Spice Route',
-    origin: 'India',
+    origin: 'in',
     variants: [
       { option: 'g250', label: '250 g' },
       { option: 'g500', label: '500 g' },
@@ -143,7 +144,7 @@ export const PRODUCTS = [
     category: 'single-spices',
     tax: 'gst_free',
     brand: 'Spice Route',
-    origin: 'Turkey',
+    origin: 'tr',
   },
   {
     key: 'oil',
@@ -153,7 +154,7 @@ export const PRODUCTS = [
     category: 'olive-oil',
     tax: 'gst_free',
     brand: 'Olive Grove',
-    origin: 'Greece',
+    origin: 'gr',
   },
   {
     key: 'chicken',
@@ -163,7 +164,7 @@ export const PRODUCTS = [
     category: 'chicken-breast-and-fillets',
     tax: 'gst_free',
     brand: 'Sunnybank Butchery',
-    origin: 'Australia',
+    origin: 'au',
   },
   {
     key: 'lamb',
@@ -173,7 +174,7 @@ export const PRODUCTS = [
     category: 'diced-lamb',
     tax: 'gst_free',
     brand: 'Sunnybank Butchery',
-    origin: 'Australia',
+    origin: 'au',
   },
   {
     key: 'mince',
@@ -183,7 +184,7 @@ export const PRODUCTS = [
     category: 'beef-mince-and-burgers',
     tax: 'gst_free',
     brand: 'Sunnybank Butchery',
-    origin: 'Australia',
+    origin: 'au',
   },
   {
     key: 'eggs',
@@ -193,7 +194,7 @@ export const PRODUCTS = [
     category: 'chicken-eggs',
     tax: 'gst_free',
     brand: 'Farm Fresh',
-    origin: 'Australia',
+    origin: 'au',
   },
   {
     key: 'delight',
@@ -203,7 +204,7 @@ export const PRODUCTS = [
     category: 'nougat-and-turkish-delight',
     tax: 'taxable',
     brand: 'Valley Sweets',
-    origin: 'Turkey',
+    origin: 'tr',
     variants: [
       { option: 'g250', label: '250 g' },
       { option: 'g500', label: '500 g' },
@@ -217,7 +218,7 @@ export const PRODUCTS = [
     category: 'packaged-baklava-and-pastry-sweets',
     tax: 'taxable',
     brand: 'Valley Sweets',
-    origin: 'Australia',
+    origin: 'au',
   },
   {
     key: 'sourdough',
@@ -227,7 +228,7 @@ export const PRODUCTS = [
     category: 'loaves',
     tax: 'gst_free',
     brand: 'Valley Bakery',
-    origin: 'Australia',
+    origin: 'au',
   },
   {
     key: 'dates',
@@ -237,7 +238,7 @@ export const PRODUCTS = [
     category: 'dates',
     tax: 'gst_free',
     brand: 'Desert Gold',
-    origin: 'Jordan',
+    origin: 'jo',
   },
   {
     key: 'syrup',
@@ -247,7 +248,7 @@ export const PRODUCTS = [
     category: 'jams-and-syrups',
     tax: 'gst_free',
     brand: 'Desert Gold',
-    origin: 'Jordan',
+    origin: 'jo',
   },
 ];
 

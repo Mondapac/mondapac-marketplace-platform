@@ -1,6 +1,12 @@
 import type { PhotoUrl } from '../storefront/photos.ts';
-import type { CartItem, CartSource, Money, ServerIncludedTax } from '../storefront/types.ts';
-import { cartKey, lineLimit, type Cart } from './cart.ts';
+import type {
+  CartItem,
+  CartSource,
+  Money,
+  ServerCartDiscount,
+  ServerIncludedTax,
+} from '../storefront/types.ts';
+import { cartKey, lineLimit, summarise, type Cart } from './cart.ts';
 
 /** Department slug by category id ({@link departmentsOf}); plain so the server can pass it on. */
 export type Departments = Readonly<Record<string, string>>;
@@ -178,6 +184,27 @@ function includedTaxOf(body: Json, cart: Cart, buyable: number): ServerIncludedT
 }
 
 /**
+ * What the API takes off this cart's goods without a code (`discount`), under the same rules as the
+ * included tax: only when every buyable line of the answer is shown, and never more than the goods.
+ */
+function automaticDiscountOf(
+  body: Json,
+  cart: Cart,
+  buyable: number,
+): ServerCartDiscount | undefined {
+  const amount = moneyOf(body.discount);
+  const { total } = summarise(cart);
+  return amount !== null &&
+    total !== null &&
+    amount.amount > 0 &&
+    amount.amount <= total.amount &&
+    Object.values(cart).length === buyable &&
+    Object.values(cart).every((line) => line.unitPrice.currency === amount.currency)
+    ? { amount, cartKey: cartKey(cart) }
+    : undefined;
+}
+
+/**
  * The cart of a `GET /cart` body. A seller group is shown with its store name, its minimum order
  * (only when the API says the minimum applies); delivery is priced at checkout. Lines that are
  * not buyable or have no name are set aside as not available. The included tax is the API's own
@@ -233,8 +260,15 @@ export function liveCartOf(
       cart[key] = { quantity, unitPrice: item.price, limit: lineLimit(item.lowStock) };
     }
   }
+  const automaticDiscount = automaticDiscountOf(body, cart, buyable);
   return {
-    source: { items, sellers, tax: includedTaxOf(body, cart, buyable), sampleDiscounts: {} },
+    source: {
+      items,
+      sellers,
+      tax: includedTaxOf(body, cart, buyable),
+      ...(automaticDiscount === undefined ? {} : { automaticDiscount }),
+      sampleDiscounts: {},
+    },
     cart,
     lineIds,
     unavailable,

@@ -26,18 +26,58 @@ const inRange = (amount: bigint, range: PriceRange | null): boolean =>
   range === null ||
   ((range.min === null || amount >= range.min) && (range.max === null || amount <= range.max));
 
+interface MatchInput {
+  readonly facetCodes: readonly string[];
+  readonly variants: readonly OfferVariantDocument[];
+  readonly groups: readonly (readonly string[])[];
+  readonly price: PriceRange | null;
+}
+
+/** A unit a result is priced from. */
+export interface MatchingUnit {
+  readonly variantId: Id<'Variant'>;
+  readonly price: Money;
+}
+
+/** The units a result's price is taken from: matching, in stock, priced, in one currency (pure). */
+export function matchingUnits(input: MatchInput): readonly MatchingUnit[] {
+  const { matching } = matchOf(input);
+  const currency = matching[0]?.price?.currency;
+  return matching.flatMap(({ variantId, price }) =>
+    price === null || price.currency !== currency ? [] : [{ variantId, price }],
+  );
+}
+
 /**
  * The matching variant and the "From" price of one result (pure). A unit counts only when it is in
  * stock and priced. `groups` are the facet strings of each choice filter (one of each must be held,
  * by the document or the unit); when the document alone holds every group and no price is asked,
  * nothing narrowed to a unit. Same rule as the filtered query, so a shown result always has its unit.
  */
-export function matchVariants(input: {
-  readonly facetCodes: readonly string[];
-  readonly variants: readonly OfferVariantDocument[];
-  readonly groups: readonly (readonly string[])[];
-  readonly price: PriceRange | null;
-}): VariantMatch {
+export function matchVariants(input: MatchInput): VariantMatch {
+  const { narrowed, matching } = matchOf(input);
+  const first = matching[0];
+  if (first === undefined) return { variantId: null, price: null, cartVariantId: null };
+  const currency = first.price!.currency;
+  const amounts = matching
+    .filter((unit) => unit.price!.currency === currency)
+    .map((unit) => unit.price!.amount);
+  const lowest = amounts.reduce((low, amount) => (amount < low ? amount : low));
+  return {
+    variantId: narrowed ? first.variantId : null,
+    cartVariantId: matching.length === 1 ? first.variantId : null,
+    price: {
+      from: { amount: lowest, currency },
+      varies: amounts.some((amount) => amount !== lowest),
+    },
+  };
+}
+
+/** The units that match, by the owner's order, and whether a filter narrowed them. */
+function matchOf(input: MatchInput): {
+  readonly narrowed: boolean;
+  readonly matching: readonly OfferVariantDocument[];
+} {
   const own = new Set(input.facetCodes);
   const groups = input.groups.filter((group) => group.length > 0);
   const narrowed =
@@ -54,21 +94,7 @@ export function matchVariants(input: {
         );
       })
     : eligible;
-  const first = matching[0];
-  if (first === undefined) return { variantId: null, price: null, cartVariantId: null };
-  const currency = first.price!.currency;
-  const amounts = matching
-    .filter((unit) => unit.price!.currency === currency)
-    .map((unit) => unit.price!.amount);
-  const lowest = amounts.reduce((low, amount) => (amount < low ? amount : low));
-  return {
-    variantId: narrowed ? first.variantId : null,
-    cartVariantId: matching.length === 1 ? first.variantId : null,
-    price: {
-      from: { amount: lowest, currency },
-      varies: amounts.some((amount) => amount !== lowest),
-    },
-  };
+  return { narrowed, matching };
 }
 
 /**

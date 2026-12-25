@@ -99,9 +99,11 @@ import {
 } from '../../src/modules/promotions/application/ports/redemption.repository';
 import type {
   RedemptionRecord,
+  RedemptionSellerShare,
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
 import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
+import { UNIT_SALE_TYPES } from '../../src/modules/promotions/domain/was-price';
 
 // The promotions tables in memory, with the rules the tables enforce: a Market-unique code, one
 // open review per promotion, a zeroed usage row beside every promotion. One instance per Market
@@ -210,6 +212,14 @@ export class MemoryPromotions implements PromotionRepository {
     return (
       shown === criterion ||
       (search.hideBudget && criterion === 'ACTIVE' && shown === 'BUDGET_USED_UP')
+    );
+  }
+  listSaleRuns(_market: MarketContext, scope: { readonly sellerId: Id<'Seller'> }, limit: number) {
+    return Promise.resolve(
+      [...this.records.values()]
+        .filter((r) => (UNIT_SALE_TYPES as readonly string[]).includes(r.type))
+        .filter((r) => r.ownerSellerId === null || r.ownerSellerId === scope.sellerId)
+        .slice(0, limit),
     );
   }
   runningBudgets(_market: MarketContext, now: Temporal.Instant, ownerSellerId?: Id<'Seller'>) {
@@ -949,6 +959,22 @@ export class MemoryRedemptions implements RedemptionRepository {
       }
     }
     this.rows.push(...records);
+    return Promise.resolve();
+  }
+  /** What each discount took per seller, with its order (written after the redemptions). */
+  readonly sellerShares: (RedemptionSellerShare & { orderId: string; currency: string })[] = [];
+  insertSellerShares(
+    _market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+  ) {
+    for (const share of shares) {
+      const known = this.rows.some(
+        (row) => row.orderId === order.orderId && row.promotionKey === share.promotionKey,
+      );
+      if (!known) throw new Error('foreign key violation: redemption_seller_shares');
+      this.sellerShares.push({ ...share, ...order });
+    }
     return Promise.resolve();
   }
   markReleased(

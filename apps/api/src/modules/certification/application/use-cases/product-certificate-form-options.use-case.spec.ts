@@ -44,6 +44,8 @@ function settings(
     requiresDocument: true,
     requiresExpiry: n % 2 === 0,
     names,
+    guides: {},
+    requirements: [],
   };
 }
 

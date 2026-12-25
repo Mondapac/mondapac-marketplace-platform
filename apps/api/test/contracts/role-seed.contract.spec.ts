@@ -13,6 +13,7 @@ import {
   checkRoleSeed,
   CheckedInRoleSeed,
 } from '../../src/modules/identity/infrastructure/seed/checked-in-role-seed';
+import type { RoleAddition } from '../../src/modules/identity/domain/role';
 import { MAX_AUDIT_SIDE_BYTES } from '../../src/platform/audit/audit-writer';
 import { MAX_PERMISSION_KEY_LENGTH } from '../../src/platform/authz';
 import { PERMISSION_KEY_PATTERN } from '../../src/platform/authz/access-rule';
@@ -42,9 +43,11 @@ interface SnapshotEntry {
   readonly kind: string;
   /** Sorted. */
   readonly permissionKeys: readonly string[];
+  /** By key; only for a default seller role that has any (seller panel upgrade 0.3; R15). */
+  readonly additions?: readonly RoleAddition[];
 }
 
-/** sha256 of each entry as written when it was appended (key order: entry, kind, keys). */
+/** sha256 of each entry as written when it was appended (key order: entry, kind, keys, additions). */
 const PINNED: readonly (readonly [string, string])[] = [
   [
     'platform:platform-administrator@1',
@@ -267,6 +270,39 @@ const PINNED: readonly (readonly [string, string])[] = [
   ['platform:viewer@41', '61aca5e023d3b385dfa8a6d3f90ba2beeacf157259bb71b333f1e3e06e19dd61'], // Seller assistant phase 0: `assistant.seller-assistant.use` for Store Manager and Catalogue & Stock.
   ['seller:store-manager@7', 'b2715dca8b849567c73a6c6b017c132fe719d352c378ecc608fd16e97568ab98'],
   ['seller:catalogue-stock@5', 'be8ac975ce13364689c1b298d53a78c841d8daa8601c0e83ec10f76d86c7d56b'],
+  // Seller panel upgrade 0.3 (R15): the daily work of each role, as additions the owner confirms.
+  ['seller:store-manager@8', 'c459c108549e619d2f8eb16fa8e5775168e3222011dbafacb82cfcbace9f3061'],
+  ['seller:catalogue-stock@6', 'd49631b4be28219c1268b8c2e38486c39eaf99f468de5987b5fcb2e2d9b029e7'],
+  ['seller:customer-service@3', '2606d1dfdf4751861bab66fa99d223c14141fab857e8a630c4f9686dd2ff55b6'],
+  ['seller:bookkeeper@3', 'db9b8f39d6aef728ba692b0137eec85abdacd3e7f6181460a5be070a1ac57bef'],
+];
+
+/**
+ * R15: the keys members of existing stores already hold. A default seller role is one row for every
+ * store, so its `permissionKeys` never gain a key after this version: a new key is an addition.
+ */
+const FROZEN_SELLER_ROLES = [
+  'seller:store-manager@7',
+  'seller:order-fulfilment@2',
+  'seller:catalogue-stock@5',
+  'seller:customer-service@2',
+  'seller:bookkeeper@2',
+];
+
+/**
+ * The entries that released each team access revision. Owners confirm a revision once, so its keys
+ * are closed: a later addition takes the next number and lists its entries here.
+ */
+const TEAM_ACCESS_RELEASES: readonly (readonly [number, readonly string[]])[] = [
+  [
+    1,
+    [
+      'seller:store-manager@8',
+      'seller:catalogue-stock@6',
+      'seller:customer-service@3',
+      'seller:bookkeeper@3',
+    ],
+  ],
 ];
 
 const ENTRY = /^(platform|seller):([a-z][a-z0-9-]*)@([1-9][0-9]*)$/;
@@ -278,6 +314,8 @@ const digestOf = (entry: SnapshotEntry): string =>
         entry: entry.entry,
         kind: entry.kind,
         permissionKeys: entry.permissionKeys,
+        // Absent (and so left out) in every entry without additions.
+        additions: entry.additions,
       }),
     )
     .digest('hex');
@@ -293,6 +331,9 @@ function currentEntries(): SnapshotEntry[] {
     entry: `${role.scope}:${role.seedCode}@${role.seedVersion}`,
     kind: role.kind,
     permissionKeys: [...role.permissionKeys].sort(),
+    ...(role.additions === undefined
+      ? {}
+      : { additions: [...role.additions].sort((a, b) => (a.key < b.key ? -1 : 1)) }),
   }));
 }
 
@@ -349,6 +390,122 @@ describe('the append-only role seed snapshot (slice 8a-1; Mohammad 2, Hassan M-1
         latest.get(`${scope}:${code}`),
       ]);
     }
+  });
+});
+
+describe('a key added to a default seller role waits for the owner (seller panel upgrade 0.3; R15)', () => {
+  const entryOf = (name: string) => snapshot.find((entry) => entry.entry === name)!;
+  const sellerDefaults = CHECKED_IN.filter((r) => r.scope === 'seller' && r.kind === 'default');
+
+  it.each(FROZEN_SELLER_ROLES)('%s: no later version gives its members a key at once', (name) => {
+    const role = sellerDefaults.find((r) => name.startsWith(`seller:${r.seedCode}@`))!;
+    const held = entryOf(name).permissionKeys;
+    expect(role.permissionKeys.filter((key) => !held.includes(key))).toEqual([]);
+  });
+
+  it('every default seller role is frozen above', () => {
+    expect(FROZEN_SELLER_ROLES.map((name) => name.split('@')[0]).sort()).toEqual(
+      sellerDefaults.map((role) => `seller:${role.seedCode}`).sort(),
+    );
+  });
+
+  it('a released revision never gains a key: an owner who confirmed it read them all', () => {
+    const released = new Map(TEAM_ACCESS_RELEASES);
+    expect([...released.keys()]).toEqual(TEAM_ACCESS_RELEASES.map((_, n) => n + 1));
+    for (const role of sellerDefaults) {
+      for (const { key, revision } of role.additions ?? []) {
+        const introduced = (released.get(revision) ?? [])
+          .filter((name) => name.startsWith(`seller:${role.seedCode}@`))
+          .flatMap((name) => entryOf(name).additions ?? [])
+          .some((addition) => addition.key === key && addition.revision === revision);
+        expect([role.seedCode, key, revision, introduced]).toEqual([
+          role.seedCode,
+          key,
+          revision,
+          true,
+        ]);
+      }
+    }
+  });
+
+  it('offers exactly the keys of design section 8, and nothing that stays with the owner', () => {
+    const offered = Object.fromEntries(
+      sellerDefaults.map((r) => [r.seedCode, (r.additions ?? []).map((a) => a.key).sort()]),
+    );
+    expect(offered).toEqual({
+      'store-manager': [
+        'customers.seller-customers.view',
+        'inventory.stock.edit',
+        'inventory.stock.view',
+        'ordering.seller-order.confirm-pickup',
+        'ordering.seller-order.mark-delivered',
+        'ordering.seller-order.mark-ready',
+        'ordering.seller-order.note',
+        'ordering.seller-order.view',
+        'pricing.price.edit',
+        'pricing.price.view',
+        'promotions.own-promotion.manage',
+        'reviews.seller.reply',
+        'reviews.seller.report',
+        'reviews.seller.view',
+        'sellers.store-profile.edit',
+        'sellers.store-profile.view',
+      ],
+      'order-fulfilment': [],
+      'catalogue-stock': [
+        'inventory.stock.edit',
+        'inventory.stock.view',
+        'pricing.price.edit',
+        'pricing.price.view',
+      ],
+      'customer-service': [
+        'customers.seller-customers.view',
+        'ordering.seller-order.note',
+        'ordering.seller-order.view',
+        'reviews.seller.reply',
+        'reviews.seller.report',
+        'reviews.seller.view',
+      ],
+      bookkeeper: ['reporting.seller-report.export'],
+    });
+    const registry = realPermissionRegistry();
+    for (const role of sellerDefaults) {
+      const keys = [...role.permissionKeys, ...(offered[role.seedCode] ?? [])];
+      // R14: declining an order refunds the buyer; Cost and the customer export are given one by one.
+      for (const key of [
+        'ordering.seller-order.mark-unavailable',
+        'pricing.cost.view',
+        'customers.seller-customers.export',
+      ]) {
+        expect(registry.get(key)).toBeDefined();
+        expect(keys).not.toContain(key);
+      }
+      expect(keys.filter((key) => registry.get(key)?.protected !== false)).toEqual([]);
+    }
+  });
+
+  it('refuses a protected, unknown, platform or repeated addition, and one on another kind of role', () => {
+    const registry = realPermissionRegistry();
+    const withAdditions = (seedCode: string, additions: readonly RoleAddition[]) =>
+      CHECKED_IN.map((role) => (role.seedCode === seedCode ? { ...role, additions } : role));
+    const problem = (name: string) => expect.objectContaining({ problem: name }) as Error;
+    const check = (seedCode: string, key: string) => () =>
+      checkRoleSeedKeys(withAdditions(seedCode, [{ key, revision: 1 }]), registry);
+    expect(check('store-manager', 'ordering.seller-order.mark-unavailable')).toThrow(
+      problem('protected-key'),
+    );
+    expect(check('store-manager', 'ordering.seller-order.nope')).toThrow(problem('unknown-key'));
+    expect(check('store-manager', 'identity.seller-access.view')).toThrow(problem('wrong-scope'));
+    expect(check('viewer', 'identity.seller-access.view')).toThrow(problem('additions-scope'));
+    expect(check('seller-owner', 'inventory.stock.view')).toThrow(problem('additions-scope'));
+    expect(() =>
+      checkRoleSeed(
+        withAdditions('store-manager', [{ key: 'catalog.own-product.view', revision: 1 }]),
+      ),
+    ).toThrow(/store-manager/);
+    expect(() =>
+      checkRoleSeed(withAdditions('store-manager', [{ key: 'inventory.stock.view', revision: 0 }])),
+    ).toThrow(/revision/);
   });
 });
 

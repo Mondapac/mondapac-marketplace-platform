@@ -21,6 +21,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import type { WorkQueueCount } from '../../src/platform/work-queue/work-queue-count';
 import { TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, randomUUID, type Persistence } from './persistence-support';
+import { dashboardSellerTasksTestDatabaseUrl } from './test-database';
 
 // The seller tasks of the dashboard (dashboards upgrade, phase 1, PR 6) on PostgreSQL, as the
 // application role, for both Market fixtures, seeded through each module's own stores (reviews
@@ -52,7 +53,7 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
   let reviews: PrismaReviewsWorkQueueCountReader;
 
   beforeAll(() => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: dashboardSellerTasksTestDatabaseUrl() });
     orders = new PrismaOrderRepository(db.service);
     accounts = new PrismaConnectedAccountStore(db.service);
     holds = new PrismaPayoutHoldRepository(db.service);
