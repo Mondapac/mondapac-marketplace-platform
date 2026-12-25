@@ -17,9 +17,9 @@ export function testKey() {
   return key;
 }
 
-/** One Stripe call: `{ status, body }`, never thrown on an HTTP error. */
-export async function stripe(key, method, path, form = null) {
-  const headers = { Authorization: `Bearer ${key}` };
+/** One Stripe call: `{ status, body }`, never thrown on an HTTP error. `extra`: more headers. */
+export async function stripe(key, method, path, form = null, extra = {}) {
+  const headers = { Authorization: `Bearer ${key}`, ...extra };
   if (form !== null) headers['Content-Type'] = 'application/x-www-form-urlencoded';
   const response = await fetch(`${STRIPE_API}${path}`, {
     method,
@@ -27,7 +27,7 @@ export async function stripe(key, method, path, form = null) {
     ...(form === null ? {} : { body: new URLSearchParams(form).toString() }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: await response.json().catch(() => ({})) };
 }
 
 /** Stripe's error, without anything else of the answer. */

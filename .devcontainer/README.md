@@ -27,11 +27,12 @@ Card payments, and the paid orders and reviews of the test data, need a Stripe *
 Add two Codespaces secrets for this repository (GitHub: **Settings -> Codespaces -> Secrets**, or
 on "New with options"): `STRIPE_SECRET_KEY` (`sk_test_` or `rk_test_`) and
 `STRIPE_TEST_PUBLISHABLE_KEY` (`pk_test_`). A live key is refused. On the next start, `start.sh`
-makes or finds the cards-only payment method configuration and a webhook signing secret of this
+makes or finds the cards-only payment method configuration and the webhook signing secrets of this
 codespace (kept in `.local/codespace/stripe.env`, mode 600, never committed), switches refunds on
 in the local Market file and runs the loader again for the orders and reviews. Stripe cannot
-reach the codespace: the loader posts Stripe's test events to the local webhook itself, as CI
-does. Secrets reach the API, the worker and the loader only; the panels and the buyer site get the
+reach the codespace: `scripts/stripe-test/forward-events.mjs` (log: `stripe-events.log`) brings the
+test events of the orders people pay for to the local webhook, and the loader posts those of its own.
+How to try a payment by hand, with the test cards: `scripts/stripe-test/PAY-TEST.md`. Secrets reach the API, the worker and the loader only; the panels and the buyer site get the
 publishable key and the configuration id.
 
 A free personal account has 120 core-hours and 15 GB-months of storage per month, so a 4-core

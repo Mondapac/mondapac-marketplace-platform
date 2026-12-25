@@ -52,7 +52,8 @@ mkdir -p "$STATE"
 # card fields STRIPE_TEST_PUBLISHABLE_KEY); never written to the repository. The cards-only payment
 # method configuration (an id, not a secret) and a webhook signing secret of this codespace are
 # made once and kept in .local/codespace/stripe.env (mode 600): Stripe cannot reach the codespace,
-# so the loader posts Stripe's test events to the local webhook signed with it, as in CI.
+# so scripts/stripe-test/forward-events.mjs brings Stripe's test events of the orders people pay for to
+# the local webhook, signed with it; the loader posts those of its own orders the same way, as in CI.
 STRIPE_ON=0
 case "${STRIPE_SECRET_KEY:-}" in
   sk_test_* | rk_test_*)
@@ -74,6 +75,9 @@ case "${STRIPE_SECRET_KEY:-}" in
       esac
     fi
     if [ -f "$STATE/stripe.env" ]; then
+      # A codespace from before the payout accounts' events were forwarded has no Connect secret yet.
+      grep -q '^STRIPE_CONNECT_WEBHOOK_SECRET=' "$STATE/stripe.env" ||
+        printf 'STRIPE_CONNECT_WEBHOOK_SECRET=%s\n' "whsec_$(openssl rand -hex 24)" >>"$STATE/stripe.env"
       set -a
       # shellcheck disable=SC1091
       . "$STATE/stripe.env"
@@ -153,14 +157,18 @@ wait_worker='for i in $(seq 1 120); do for p in $(pgrep -f "apps/api/dist/main" 
 launch worker bash -c "$wait_api; exec pnpm dev:worker"
 # The photo studio worker runs the dist the worker built (as `pnpm dev:photo-worker` does after its
 # own build, which here would rebuild dist under the running worker).
-launch photo-worker bash -c "$wait_api; $wait_worker; APP_ROLE=photo-worker NODE_OPTIONS='$BASE_NODE_OPTIONS' exec env -u STRIPE_SECRET_KEY -u STRIPE_WEBHOOK_SECRET node apps/api/dist/main"
+launch photo-worker bash -c "$wait_api; $wait_worker; APP_ROLE=photo-worker NODE_OPTIONS='$BASE_NODE_OPTIONS' exec env -u STRIPE_SECRET_KEY -u STRIPE_WEBHOOK_SECRET -u STRIPE_CONNECT_WEBHOOK_SECRET node apps/api/dist/main"
 export NODE_OPTIONS="$BASE_NODE_OPTIONS"
+# It waits for the API itself. Without it an order somebody pays for in the browser waits for ever.
+if [ "$STRIPE_ON" = 1 ]; then
+  launch stripe-events node scripts/stripe-test/forward-events.mjs
+fi
 
 # The panels and the buyer site never get the Stripe secret key or the webhook secret; the loader,
 # started after them, gets both back (the orders pack pays and replays the webhook with them).
 LOADER_STRIPE_SECRET_KEY="${STRIPE_SECRET_KEY:-}"
 LOADER_STRIPE_WEBHOOK_SECRET="${STRIPE_WEBHOOK_SECRET:-}"
-unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET
+unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_CONNECT_WEBHOOK_SECRET
 # The operational test data lives in the database, so the buyer site reads the local API (a process
 # variable wins over apps/web/.env.local, where API_BASE_URL is empty: sample data). Its card
 # fields need the publishable test key and the same payment method configuration as the API.

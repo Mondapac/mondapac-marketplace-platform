@@ -118,6 +118,14 @@ if "%OPS%"=="1" (
   node scripts\ops-data\mark-database.mjs %PILOTFLAG% || goto :fail
 )
 node scripts\dev-panels-market.mjs "%MARKET%" || goto :fail
+rem Card payments (Stripe test mode only): says whether they can be tried and what is missing, and writes
+rem what the windows below need to .local\stripe.env (never the secret key). Without keys everything else runs.
+set "STRIPE_ON=0"
+if "%OPS%"=="1" (
+  node scripts\stripe-test\local-setup.mjs || goto :fail
+  if exist ".local\stripe.env" set "STRIPE_ON=1"
+)
+if "%STRIPE_ON%"=="1" for /f "usebackq tokens=1,* delims==" %%A in (".local\stripe.env") do set "%%A=%%B"
 rem The catalog refuses every text until the Market has a claim vocabulary; this writes the demo's.
 if "%SEED%"=="1" ( node scripts\demo-seed\claim-vocabulary.mjs || goto :fail )
 
@@ -145,6 +153,12 @@ if "%OPS%"=="1" (
   start "MondaPac worker" /d "%CD%" cmd /k "timeout /t 60 /nobreak && pnpm dev:worker"
 )
 set "NODE_OPTIONS=%BASE_NODE_OPTIONS%"
+rem Stripe cannot reach this computer, so this window brings its test events to the API: without it a paid
+rem order waits for ever.
+if "%STRIPE_ON%"=="1" start "MondaPac Stripe events" /d "%CD%" cmd /k "node scripts\stripe-test\forward-events.mjs"
+rem The sites below never get the webhook secrets; the loader's window, after them, reads them again.
+if "%STRIPE_ON%"=="1" set "STRIPE_WEBHOOK_SECRET="
+if "%STRIPE_ON%"=="1" set "STRIPE_CONNECT_WEBHOOK_SECRET="
 
 echo [5/5] Starting the seller and admin panels and the buyer site in their own windows
 start "MondaPac seller panel" /d "%CD%" cmd /k "pnpm dev:seller"
@@ -157,6 +171,7 @@ if "%OPS%"=="1" set "API_BASE_URL=http://localhost:3000"
 if "%OPS%"=="1" set "STOREFRONT_HOSTS=%STOREFRONT_ORIGIN%=%MARKET%"
 start "MondaPac buyer site" /d "%CD%" cmd /k "pnpm dev:web"
 
+if "%STRIPE_ON%"=="1" for /f "usebackq tokens=1,* delims==" %%A in (".local\stripe.env") do set "%%A=%%B"
 if "%OPS%"=="1" if not "%OPS_LOADER_ARGS%"=="skip" (
   echo Starting the operational test data in its own window; it waits for the API and the worker.
   start "MondaPac operational data" /d "%CD%" cmd /k "node scripts\ops-data\index.mjs %OPS_LOADER_ARGS%"
@@ -192,6 +207,8 @@ echo   Admin panel  : http://admin.localhost:3002
 echo   Buyer site   : %STOREFRONT_ORIGIN%  (or http://localhost:3003 if that name does not open)
 echo   Mail (Mailpit): http://localhost:8025
 if "%SEED%"=="1" echo   Sample logins : .local\demo-credentials.txt  (written when the demo data window says Done)
+if "%STRIPE_ON%"=="1" echo   Card payments: on, Stripe test mode. Test cards: scripts\stripe-test\PAY-TEST.md
+if "%OPS%"=="1" if "%STRIPE_ON%"=="0" echo   Card payments: off. What is missing is said above; steps: scripts\stripe-test\PAY-TEST.md
 if "%PILOT%"=="1" echo   Sign-in      : scripts\ops-data\PILOT.md  (the password link is in Mailpit when the loader window says Done)
 if "%OPS%"=="1" if "%PILOT%"=="0" echo   Sample logins : scripts\ops-data\README.md  (the loader window says Done when the data is ready)
 echo To stop: close the windows, then run "docker compose down" (add -v to wipe the demo data).
