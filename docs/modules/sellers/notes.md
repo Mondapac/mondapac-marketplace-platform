@@ -88,8 +88,15 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   is how many local days ahead a closed store may open and still take a pickup.
 - **Limits** are `sellers.storeHours` of the Market file until the admin settings of PR 1.7.
 - **Audit.** `sellers.store-hours.changed` holds the hours as numbers and only says that a label changed.
-- **Not built here.** The panel page (PR 1.4) and a change history for it
-  (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
+- **Panel page (PR 1.4).** Settings › Store › Opening hours, `apps/seller/src/store-hours`. Own hours
+  off sends `week: null`; special days in a row with the same hours and name are one row. The GET also
+  carries `enabled` (the Market's switch, `order-acceptance-store-hours` of settings) and `calendar`
+  (`sellers.specialDayCalendar` of the Market file: published holidays of the store's zone, and
+  occasions by name). While the switch is off the panel's server takes both keys out of the session
+  (`src/server/store-hours-switch.ts`, kept for a minute per Market), so menu, hub, search and page are
+  gone together; the API still answers. "Close for days" on the page is `store-hours/closing`: it saves at
+  once, apart from the page's save bar, and Close works only for the orders of the last preview.
+- **Not built here.** A change history for the page (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
   (FE-20261224-store-hours-default-roles).
 
 ## Status of the store: busy, paused, closed for days (ADR-0064; seller panel upgrade PR 1.1b, 2026-12-24)

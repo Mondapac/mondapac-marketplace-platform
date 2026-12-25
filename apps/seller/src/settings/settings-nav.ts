@@ -14,6 +14,11 @@ import {
   ORDER_ALERTS_EDIT_PERMISSION,
   ORDER_ALERTS_HREF,
 } from '../order-alerts/types.ts';
+import {
+  STORE_HOURS_HREF,
+  STORE_HOURS_MANAGE_PERMISSION,
+  STORE_HOURS_VIEW_PERMISSION,
+} from '../store-hours/types.ts';
 import { SOURCE_EDIT_PERMISSION, STOCK_VIEW_PERMISSION } from '../stock/types.ts';
 import {
   STORE_PROFILE_EDIT_PERMISSION,
@@ -27,7 +32,7 @@ import {
 
 // The one map of the seller Settings pages (settings UX design, hub section). The hub, the
 // settings sub-navigation and the sidebar's single Settings item all read it, so they can never
-// disagree. Pages of a phase that has not shipped are absent, not disabled (Delivery & hours,
+// disagree. Pages of a phase that has not shipped are absent, not disabled (Delivery,
 // Roles). Personal account pages (profile, two-step sign-in, sessions) are not
 // settings cards: they live only in the account menu. Payout account is under Accounting in the
 // main menu (menu design v2). Filtering is presentation only: the server
@@ -68,6 +73,14 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/store-profile',
         view: [STORE_PROFILE_VIEW_PERMISSION],
         manage: [STORE_PROFILE_EDIT_PERMISSION],
+      },
+      {
+        // Absent while the Market's switch is off: the session then lacks both keys (R18).
+        id: 'store-hours',
+        labelKey: 'settings.hub.link.store-hours',
+        href: STORE_HOURS_HREF,
+        view: [STORE_HOURS_VIEW_PERMISSION],
+        manage: [STORE_HOURS_MANAGE_PERMISSION],
       },
       {
         id: 'stock-locations',
@@ -183,6 +196,12 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
   { id: 'store-name', pageId: 'store-profile', labelKey: 'palette.setting.store-name' },
   { id: 'store-logo', pageId: 'store-profile', labelKey: 'palette.setting.store-logo' },
   { id: 'store-banner', pageId: 'store-profile', labelKey: 'palette.setting.store-banner' },
+  {
+    id: 'store-hours-own',
+    pageId: 'store-hours',
+    labelKey: 'palette.setting.store-hours-own',
+    keywordsKey: 'palette.setting.store-hours-own-words',
+  },
   {
     id: 'stock-locations',
     pageId: 'stock-locations',

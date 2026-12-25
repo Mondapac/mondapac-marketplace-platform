@@ -72,6 +72,8 @@
       "store-name": "Store name",
       "store-logo": "Store logo",
       "store-banner": "Store banner",
+      "store-hours-own": "Your own opening hours",
+      "store-hours-own-words": "open, close, closed, holiday, special day, weekend, hours, Ramadan",
       "stock-locations": "Stock locations",
       "stock-locations-words": "warehouse, pickup address, where stock is kept",
       "order-alerts-repeat": "Keep ringing until answered",
@@ -5696,6 +5698,201 @@
       "action": "Open counter screen"
     }
   },
+  "store-hours": {
+    "title": "Opening hours",
+    "on": "On",
+    "off": "Off",
+    "open": "Open",
+    "closed": "Closed",
+    "cancel": "Cancel",
+    "saved": "Opening hours saved.",
+    "view-only": "Your role can't change the opening hours.",
+    "no-access": {
+      "title": "You can't open opening hours",
+      "body": "This page isn't available for your store yet, or your role doesn't include it. Ask the account owner if you need it."
+    },
+    "own": {
+      "label": "Use your own opening hours",
+      "help-on": "Set the hours of each day below.",
+      "help-off": "Your store follows Mondapac's usual hours, shown below. Turn this on to set your own."
+    },
+    "week": {
+      "title": "Weekly hours",
+      "help": "Times are in your store's time zone ({zone})."
+    },
+    "period": {
+      "start": "{day}, opening time {number}",
+      "end": "{day}, closing time {number}",
+      "to": "to",
+      "add": "Add hours",
+      "add-name": "Add hours to {day}",
+      "remove": "Remove {name}",
+      "remove-name": "{day}, {hours}",
+      "unfinished": "unfinished hours",
+      "same-day": "{start} to {end}",
+      "next-day": "{start} to {end} (next day)",
+      "all-day": "Open 24 hours",
+      "day-long": "24 hours from {start}",
+      "span": {
+        "whole-day": "24 hours",
+        "midnight": "Midnight",
+        "next-day": "Next day"
+      }
+    },
+    "copy": {
+      "action": "Copy to other days",
+      "title": "Copy hours to other days",
+      "from": "Copy the hours of",
+      "to": "To these days",
+      "option": "{day}: {hours}",
+      "confirm": "{count, plural, =0 {Copy} one {Copy to # day} other {Copy to # days}}"
+    },
+    "special": {
+      "title": "Special days",
+      "help": "On these days, these hours replace your weekly hours.",
+      "add": "Add a day",
+      "calendar": "Add from calendar",
+      "empty": "No special days yet. Add the days when you close or keep different hours.",
+      "full": "You have reached the limit of {max} special days. Remove one to add another.",
+      "name": "{name}, {range}",
+      "edit": "Edit {name}",
+      "remove": "Remove {name}",
+      "none": "Not set",
+      "change": "Special day, {date}"
+    },
+    "dialog": {
+      "add-title": "Add a special day",
+      "edit-title": "Edit special day",
+      "add": "Add",
+      "apply": "Apply",
+      "first": "Date",
+      "last": "Last date",
+      "last-help": "Only for several days in a row.",
+      "optional": "optional",
+      "open": "Open on this day",
+      "open-help": "Leave it off to close for the whole day.",
+      "day": "Special day",
+      "name": "Name",
+      "name-help": "Buyers see this name next to the date.",
+      "error": {
+        "first": "Choose a date.",
+        "past": "Choose today or a later date.",
+        "too-far": "Choose a date up to {date}.",
+        "order": "The last date is before the first date.",
+        "taken": "{range} is already a special day. Edit that one instead.",
+        "too-many": "You can have up to {max} special days."
+      }
+    },
+    "calendar": {
+      "title": "Add from calendar",
+      "holidays": "Public holidays",
+      "holidays-help": "They are added as closed days. To open on one of them, edit it after you add it.",
+      "holiday": "{date} · {name}",
+      "added": "Already a special day",
+      "add": "{count, plural, =0 {Add days} one {Add # closed day} other {Add # closed days}}",
+      "too-many": "{count, plural, =0 {You have reached the limit of special days.} one {You can add only # more special day.} other {You can add only # more special days.}}",
+      "occasions": "Other occasions",
+      "occasions-help": "The dates of these change every year. Choose one, then enter its dates and hours.",
+      "occasion": "Add {name}"
+    },
+    "preview": {
+      "title": "Next 7 days",
+      "help": "With the changes on this page.",
+      "today": "Today"
+    },
+    "effects": {
+      "title": "What this changes",
+      "buyers": "Buyers see “Open now” or your next opening time.",
+      "instant": "Instant and Same day delivery are offered only while you are open.",
+      "windows": "Delivery windows are only within your opening hours. Buyers see when they can collect a pickup order.",
+      "accept": "Your time to accept an order counts only while you are open."
+    },
+    "error": {
+      "incomplete": "Enter an opening and a closing time.",
+      "overlap-same-day": "These hours overlap. Change one of the times.",
+      "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
+      "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
+      "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
+      "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
+      "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
+      "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
+      "claim-term": "This name can't mention a certification. Change the name.",
+      "check": "This can't be saved. Check the dates, times and name."
+    },
+    "failed": {
+      "denied": "You don't have permission to change the opening hours.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "invalid": "The hours were not saved. Fix what is marked below.",
+      "stale": "Someone changed the opening hours. Reload the page and try again.",
+      "unavailable": "The hours were not saved. Try again."
+    },
+    "closing": {
+      "title": "Closed for days",
+      "help": "Stop taking orders for a while. Your weekly hours stay as they are.",
+      "open": "Close for days",
+      "none": "Your store isn't closed for any days.",
+      "unreadable": "This couldn't be loaded. Reload the page.",
+      "now": "Closed now",
+      "planned": "Planned",
+      "message": "Message for buyers: {message}",
+      "change": "Change dates",
+      "end-now": "Open again",
+      "end-planned": "Cancel closing",
+      "end": {
+        "title-now": "Open the store again?",
+        "title-planned": "Cancel this closing?",
+        "body-now": "Buyers can order again in your opening hours.",
+        "body-planned": "Your store stays open on these days: {range}.",
+        "keep": "Go back"
+      },
+      "ended-now": "Your store is open again.",
+      "ended-planned": "Closing cancelled.",
+      "done": "Closing saved.",
+      "dialog": {
+        "title": "Close the store for some days",
+        "first": "First day",
+        "first-fixed": "Your store is already closed, so only the last day can change.",
+        "last": "Last day",
+        "last-help": "Up to {max} days.",
+        "message": "Message for buyers",
+        "optional": "optional",
+        "message-help": "One line, for example when you are back.",
+        "check": "Choose both dates to see the orders you still have.",
+        "checking": "Checking your orders…",
+        "unread": "Your orders couldn't be loaded.",
+        "retry": "Try again",
+        "no-orders": "You have no open orders on these days.",
+        "orders": "{count, plural, one {# order needs you before you close} other {# orders need you before you close}}",
+        "many": "You have many open orders. The first {count} are shown.",
+        "orders-list": "Open orders",
+        "orders-help": "Closing does not cancel them.",
+        "accept": "Waiting for your answer",
+        "prepare": "To prepare",
+        "ready": "Ready",
+        "rest": "and {count} more",
+        "agree": "I will finish or reject these orders",
+        "confirm": "{count, plural, =0 {Close the store} one {Close for # day} other {Close for # days}}"
+      },
+      "error": {
+        "before-first": "The last day is before the first day.",
+        "past": "Choose today or a later day.",
+        "too-far": "This is too far ahead. Choose an earlier day.",
+        "closed-now": "Your store is already closed. Only the last day can change.",
+        "closed-too-long": "You can close for up to {max} days in a row, including closed special days next to them.",
+        "too-little-open-time": "Too little open time is left around these days to accept orders in time. Choose fewer days.",
+        "claim-term": "The message can't mention a certification. Change the message.",
+        "message": "This message can't be used. Change the message.",
+        "check": "This can't be saved. Check the dates and the message.",
+        "orders-changed": "Your open orders have changed. Check the list again.",
+        "stale": "This closing has changed. Reload the page.",
+        "denied": "You don't have permission to close the store.",
+        "csrf": "Your session expired. Reload the page.",
+        "throttled": "Too many tries. Wait a moment and try again.",
+        "unavailable": "This didn't work. Try again."
+      }
+    }
+  },
   "disputes": {
     "badge": "Payment disputed",
     "held": "Held until the dispute is closed.",
@@ -6020,6 +6217,7 @@
       },
       "link": {
         "store-profile": "Store profile",
+        "store-hours": "Opening hours",
         "stock-locations": "Stock locations",
         "order-alerts": "Order alerts",
         "team": "Members",
@@ -7223,6 +7421,19 @@
         "title": "Store profile",
         "about": "What buyers see on your store page.",
         "good": ["Changes are public as soon as you save them."],
+        "related": []
+      },
+      "settings-store-hours": {
+        "title": "Opening hours",
+        "about": "When your store is open, in your store's own time zone.",
+        "good": [
+          "While your own hours are off, your store follows Mondapac's usual hours.",
+          "A closing time before the opening time is on the next day. For example, 4:00 pm to 1:00 am.",
+          "A special day replaces the weekly hours of that date. Use it for holidays, and for longer or shorter days.",
+          "Use Close for days when you are away. Orders you already have are not cancelled.",
+          "Buyers see the name of a special day, so keep it short and clear.",
+          "Next 7 days shows how your store opens with the changes you have not saved yet."
+        ],
         "related": []
       },
       "settings-stock-locations": {
