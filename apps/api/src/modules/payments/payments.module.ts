@@ -9,6 +9,7 @@ import { PaymentsWorkQueueFacadeImplementation } from './presentation/payments-w
 import { PAYMENTS_WORK_QUEUE_FACADE } from './contracts/payments-work-queue.facade';
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import type { Clock } from '@mondapac/shared-kernel';
 import { AdminCustomerPaymentsController } from './presentation/admin-customer-payments.controller';
 import { AdminCustomerDisputesExport } from './application/use-cases/admin-customer-disputes-export.use-case';
 import { AdminCustomerDisputes } from './application/use-cases/admin-customer-disputes.use-case';
@@ -77,6 +78,7 @@ import { OpenPayoutAccountLink } from './application/use-cases/open-payout-accou
 import { OrderDisputeFactsQuery } from './application/use-cases/order-dispute-facts.use-case';
 import { OrderFeeFactsQuery } from './application/use-cases/order-fee-facts.use-case';
 import { PayoutReadinessQuery } from './application/use-cases/payout-readiness.use-case';
+import { PayoutAccountChangeOf } from './application/use-cases/payout-account-change.use-case';
 import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
@@ -316,10 +318,25 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
       ) => new SamePayoutAccount(gate, { unitOfWork, accounts, fingerprints }),
     },
     {
+      provide: PayoutAccountChangeOf,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CONNECTED_ACCOUNT_STORE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        accounts: ConnectedAccountStore,
+        clock: Clock,
+      ) => new PayoutAccountChangeOf(gate, { unitOfWork, accounts, clock }),
+    },
+    {
       provide: PAYMENTS_ACCOUNT_MATCH_FACADE,
-      inject: [SamePayoutAccount],
-      useFactory: (same: SamePayoutAccount): PaymentsAccountMatchFacade => ({
+      inject: [SamePayoutAccount, PayoutAccountChangeOf],
+      useFactory: (
+        same: SamePayoutAccount,
+        change: PayoutAccountChangeOf,
+      ): PaymentsAccountMatchFacade => ({
         samePayoutAccount: (context, first, second) => same.execute(context, { first, second }),
+        payoutAccountChange: (context, sellerId, since) =>
+          change.execute(context, { sellerId, since }),
       }),
     },
     {

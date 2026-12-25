@@ -185,10 +185,23 @@ export const REFERRAL_STATUSES = [
 ] as const;
 export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
 
-/** Why a person must look at a referral (R16: what cannot be compared is never a silent yes). */
-export const REFERRAL_HOLD_REASONS = [
+/**
+ * Doubts about who is behind the two shops. Only an admin settles one: a later comparison that finds
+ * nothing (a shop that took another bank account, say) is no answer to it.
+ */
+export const IDENTITY_HOLD_REASONS = [
   'BUSINESS_UNKNOWN',
   'BANK_ACCOUNT_UNKNOWN',
+  /** One of them took another bank account after the new shop joined, or waits after a change. */
+  'BANK_ACCOUNT_CHANGED',
+  /** The same phone, contact email or address in both approved files. */
+  'OWNER_MAYBE_SAME',
+  'OWNER_UNKNOWN',
+] as const;
+export type IdentityHoldReason = (typeof IDENTITY_HOLD_REASONS)[number];
+/** Why a person must look at a referral (R16: what cannot be compared is never a silent yes). */
+export const REFERRAL_HOLD_REASONS = [
+  ...IDENTITY_HOLD_REASONS,
   'SHOP_NOT_SELLING',
   'REFERRER_NOT_SELLING',
 ] as const;
@@ -212,6 +225,14 @@ export interface ReferrerReward {
   readonly slot: number;
 }
 
+/** The lowest free place of a year, or null when `limit` rewards are counted already. */
+export function freeSlotOf(taken: readonly number[], limit: number): number | null {
+  if (taken.length >= limit) return null;
+  let slot = 1;
+  while (taken.includes(slot)) slot += 1;
+  return slot;
+}
+
 export interface SellerReferral {
   readonly id: Id<'SellerReferral'>;
   /** The new shop. */
@@ -229,6 +250,8 @@ export interface SellerReferral {
   readonly countedAt: Temporal.Instant | null;
   readonly goalReachedAt: Temporal.Instant | null;
   readonly holdReasons: readonly ReferralHoldReason[];
+  /** The doubts that wait for an admin, also while the goal is lost again. Never with REACHED. */
+  readonly identityHolds: readonly IdentityHoldReason[];
   readonly rejectReason: ReferralRejectReason | null;
   /** Null until the goal, and also after it when the referring shop had used its yearly limit. */
   readonly referrerReward: ReferrerReward | null;
@@ -249,9 +272,9 @@ export const REFERRAL_LATE_DAYS = 7;
 /** How old the last whole check of a held referral may be when an admin approves it. */
 export const REFERRAL_CHECK_FRESH_HOURS = 24;
 
-/** Whether an admin may still close it: it has not been given a reward. */
-export const isOpenReferral = (status: ReferralStatus): boolean =>
-  status === 'JOINED' || status === 'RUNNING' || status === 'HELD';
+/** Whether an admin may still close it: no reward was given yet. */
+export const canReject = (status: ReferralStatus): boolean =>
+  status === 'JOINED' || status === 'RUNNING' || status === 'HELD' || status === 'REACHED';
 
 /** `days` calendar days after an instant, in the Market's zone. */
 export const daysAfter = (
@@ -265,27 +288,46 @@ export type ReferralMatch = 'same' | 'different' | 'unknown';
 export interface ReferralFacts {
   readonly business: ReferralMatch;
   readonly bankAccount: ReferralMatch;
+  readonly bankAccountChanged: boolean;
+  readonly owner: ReferralMatch;
   readonly shopSells: boolean;
   readonly referrerSells: boolean;
 }
 
 export type ReferralVerdict =
   | { readonly status: 'REACHED' }
-  | { readonly status: 'HELD'; readonly holdReasons: readonly ReferralHoldReason[] }
+  | {
+      readonly status: 'HELD';
+      readonly holdReasons: readonly ReferralHoldReason[];
+      readonly identityHolds: readonly IdentityHoldReason[];
+    }
   | { readonly status: 'REJECTED'; readonly rejectReason: ReferralRejectReason };
 
-/** What becomes of a referral whose goal is reached. */
-export function verdictOf(facts: ReferralFacts): ReferralVerdict {
+/** What becomes of a referral whose goal is reached. `waiting`: the doubts an admin has not settled. */
+export function verdictOf(
+  facts: ReferralFacts,
+  waiting: readonly IdentityHoldReason[],
+): ReferralVerdict {
   if (facts.business === 'same') return { status: 'REJECTED', rejectReason: 'SAME_BUSINESS' };
   if (facts.bankAccount === 'same') {
     return { status: 'REJECTED', rejectReason: 'SAME_BANK_ACCOUNT' };
   }
-  const holdReasons: ReferralHoldReason[] = [];
-  if (facts.business === 'unknown') holdReasons.push('BUSINESS_UNKNOWN');
-  if (facts.bankAccount === 'unknown') holdReasons.push('BANK_ACCOUNT_UNKNOWN');
+  const doubts: Readonly<Record<IdentityHoldReason, boolean>> = {
+    BUSINESS_UNKNOWN: facts.business === 'unknown',
+    BANK_ACCOUNT_UNKNOWN: facts.bankAccount === 'unknown',
+    BANK_ACCOUNT_CHANGED: facts.bankAccountChanged,
+    OWNER_MAYBE_SAME: facts.owner === 'same',
+    OWNER_UNKNOWN: facts.owner === 'unknown',
+  };
+  const identityHolds = IDENTITY_HOLD_REASONS.filter(
+    (reason) => doubts[reason] || waiting.includes(reason),
+  );
+  const holdReasons: ReferralHoldReason[] = [...identityHolds];
   if (!facts.shopSells) holdReasons.push('SHOP_NOT_SELLING');
   if (!facts.referrerSells) holdReasons.push('REFERRER_NOT_SELLING');
-  return holdReasons.length > 0 ? { status: 'HELD', holdReasons } : { status: 'REACHED' };
+  return holdReasons.length > 0
+    ? { status: 'HELD', holdReasons, identityHolds }
+    : { status: 'REACHED' };
 }
 
 /** What the referring shop is told; never why, how much the other shop sold, or its name. */
@@ -295,12 +337,12 @@ export function progressOf(status: ReferralStatus): ReferralProgress {
   switch (status) {
     case 'JOINED':
       return 'waiting';
-    // One an admin looks at must not look different: only a held one would ever change back.
+    // One an admin looks at, or can still close, must not look different: `reached` is said only once
+    // the reward was given, which nothing does yet.
     case 'RUNNING':
     case 'HELD':
-      return 'on-the-way';
     case 'REACHED':
-      return 'reached';
+      return 'on-the-way';
     case 'EXPIRED':
     case 'REJECTED':
       return 'ended';

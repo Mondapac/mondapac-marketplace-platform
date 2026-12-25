@@ -96,6 +96,16 @@ export interface BusinessFileRevisionRepository {
     sellerId: Id<'Seller'>,
     id: Id<'BusinessFileRevision'>,
   ): Promise<SealedRevisionContent | null>;
+
+  /**
+   * The sealed contents an admin ever approved for this seller (approved and superseded), newest
+   * first and at most `limit`; empty while no revision is in force.
+   */
+  readApprovedContents(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly SealedRevisionContent[]>;
 }
 
 export const BUSINESS_FILE_REVISION_REPOSITORY = Symbol('BUSINESS_FILE_REVISION_REPOSITORY');

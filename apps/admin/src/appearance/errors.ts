@@ -19,6 +19,15 @@ const BY_CODE: Readonly<Record<string, string>> = {
 
 /** The message key (under `appearance-settings.error`) for a failed call. */
 export function appearanceProblemOf(failure: ApiFailure): string {
+  const fields = failure.details?.fields;
+  if (
+    Array.isArray(fields) &&
+    fields.some(
+      (field: unknown) => (field as { path?: unknown } | null)?.path === 'pickerLanguages',
+    )
+  ) {
+    return 'language-unpublished';
+  }
   const named = BY_CODE[failure.code];
   if (named !== undefined) return named;
   if (failure.status === 429) return 'throttled';

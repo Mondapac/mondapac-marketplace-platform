@@ -51,6 +51,7 @@ export function StoreShell({
   live = false,
   assistant = null,
   megaMenu,
+  languages,
   children,
 }: {
   readonly content: StorefrontContent;
@@ -77,6 +78,8 @@ export function StoreShell({
   readonly assistant?: AssistantBase | null;
   /** The mega menu of the first page; absent or with no menu draws no bar. */
   readonly megaMenu?: MegaMenuAnswer | undefined;
+  /** The languages of the header's picker; absent or empty draws none. */
+  readonly languages?: readonly string[];
   readonly children: ReactNode;
 }) {
   return (
@@ -103,7 +106,12 @@ export function StoreShell({
           <AccountDrawer />
           <SearchView popular={content.popularSearches} />
           <PageFrame>
-            <Header delivery={content.delivery} logo={content.logo} megaMenu={megaMenu} />
+            <Header
+              delivery={content.delivery}
+              logo={content.logo}
+              megaMenu={megaMenu}
+              {...(languages === undefined ? {} : { languages })}
+            />
             <FocusHeader />
             <div className="body">
               <Rail links={content.leftMenu} />

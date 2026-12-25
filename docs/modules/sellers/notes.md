@@ -192,13 +192,6 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   60-day walk costs about 17 ms a store and most stores open within 4 days.
 - The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".
 
-## Whether two shops are one business (marketing plan PR 3.5, 2026-12-25)
-
-`SELLERS_BUSINESS_MATCH_FACADE.sameBusiness` (use case `sellers.same-business`, rule `system`) compares
-the keyed index of the business identifier in both approved revisions, for marketing's shop referral.
-It answers `same`, `different` or `unknown` (a shop without an approved revision or an identifier).
-Nothing is decrypted and the index does not leave the module.
-
 ## The Australian Business Register adapter `abr` (seller sign-up PR 2.1, slice 4b, 2026-12-25)
 
 - `infrastructure/register-lookups/abr.ts` asks ABN Lookup's JSON service by ABN: one GET to a host
@@ -215,3 +208,14 @@ Nothing is decrypted and the index does not leave the module.
   and needs an operator. The request's address holds the key and is never logged.
 - The fixtures are written, not recorded. What to try with a real key before AU is switched on:
   `docs/reviews/abr-abn-lookup-vendor-review.md`.
+
+## Whether two shops are one business (marketing plan PR 3.5, 2026-12-25)
+
+`SELLERS_BUSINESS_MATCH_FACADE.sameBusiness` (use case `sellers.same-business`, rule `system`) compares
+the keyed index of the business identifier in both approved revisions, for marketing's shop referral.
+It answers `same`, `different` or `unknown` (a shop without an approved revision or an identifier).
+Nothing is decrypted and the index does not leave the module. Revisions that were in force before count too.
+
+`sameOwner` (use case `sellers.same-owner`, rule `system`; PR 3.6) opens the approved revisions of both shops
+and compares the phone, the contact email and the addresses, loosely: a match only makes an admin look. The
+answer leaves the module; what was opened is never returned, logged or audited.

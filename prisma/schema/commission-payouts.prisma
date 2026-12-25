@@ -258,6 +258,28 @@ model CommissionPayoutsEligibilityAnchor {
   @@schema("commission_payouts")
 }
 
+/// The goods a refund that Mondapac paid for took back (marketing plan PR 3.6): it has no ledger row, so
+/// a shop's released sales would still count them. Insert-only: a trigger refuses every UPDATE and
+/// DELETE; the CHECKs, triggers and grants are hand-written in the migration.
+model CommissionPayoutsPlatformBorneRefund {
+  marketId      String   @map("market_id") @db.VarChar(8)
+  refundId      String   @map("refund_id") @db.Uuid
+  tenantId      String   @map("tenant_id")
+  sellerId      String   @map("seller_id") @db.Uuid
+  orderId       String   @map("order_id") @db.Uuid
+  sellerOrderId String   @map("seller_order_id") @db.Uuid
+  /// Minor units, by the reversal rule of the ledger (CHECK > 0).
+  goodsAmount   BigInt   @map("goods_amount")
+  currency      String   @db.VarChar(3)
+  settledAt     DateTime @map("settled_at") @db.Timestamptz(6)
+  recordedAt    DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, refundId])
+  @@index([marketId, sellerOrderId])
+  @@map("platform_borne_refunds")
+  @@schema("commission_payouts")
+}
+
 /// A hold on a seller's payouts, for the whole seller or one of its seller orders (package 6b).
 /// Insert and release only: a trigger refuses every UPDATE except the one that sets the three
 /// release columns once, and every DELETE. The CHECKs, the active-hold indexes and the grants are

@@ -33,11 +33,16 @@ export function reportedReferrer(referrer: string, origin: string): string {
   }
 }
 
-/** The campaign link of a buyer who has not agreed to it yet is nobody else's to know. */
-function withoutPendingLink(query: string): string {
+/**
+ * Parameters no route reports: the campaign link of a buyer who has not agreed to it yet, and the
+ * words a buyer searched for, which lists outside /search (the stores list) keep in `q` too.
+ */
+const NEVER_REPORTED = [PENDING_LINK_PARAM, 'q'] as const;
+
+function withoutUnreported(query: string): string {
   const params = new URLSearchParams(query);
-  if (!params.has(PENDING_LINK_PARAM)) return query;
-  params.delete(PENDING_LINK_PARAM);
+  if (!NEVER_REPORTED.some((name) => params.has(name))) return query;
+  for (const name of NEVER_REPORTED) params.delete(name);
   return `?${params.toString()}`;
 }
 
@@ -45,6 +50,6 @@ export function reportedPath(pathname: string, search: string): string {
   // The token is part of the path itself, so the path is cut, not just its query.
   if (isInvitePath(pathname)) return '/invite';
   const bare = isPrivateRoute(pathname);
-  const query = withoutPendingLink(search.startsWith('?') ? search : `?${search}`);
+  const query = withoutUnreported(search.startsWith('?') ? search : `?${search}`);
   return bare || query === '?' ? pathname : `${pathname}${query}`;
 }

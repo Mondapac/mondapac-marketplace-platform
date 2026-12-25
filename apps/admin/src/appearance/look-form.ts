@@ -16,7 +16,7 @@ export interface CustomDraft {
   readonly archived: boolean;
 }
 
-/** What the admin edits: colours, fonts and shape. */
+/** What the admin edits: colours, fonts, shape and the store header. */
 export interface LookDraft {
   readonly defaultPalette: string;
   readonly buyerChoice: boolean;
@@ -26,6 +26,8 @@ export interface LookDraft {
   readonly corners: CornerStyle;
   readonly textSize: TextSize;
   readonly fonts: Readonly<Record<string, string>>;
+  readonly languagePicker: boolean;
+  readonly pickerLanguages: readonly string[];
 }
 
 export const lookToDraft = (answer: LookAnswer): LookDraft => ({
@@ -38,6 +40,8 @@ export const lookToDraft = (answer: LookAnswer): LookDraft => ({
   corners: answer.corners,
   textSize: answer.textSize,
   fonts: answer.fonts,
+  languagePicker: answer.languagePicker,
+  pickerLanguages: answer.pickerLanguages,
 });
 
 /** The body of the save call. */
@@ -55,10 +59,15 @@ export const lookBodyOf = (draft: LookDraft, expectedVersion: number) => ({
   corners: draft.corners,
   textSize: draft.textSize,
   fonts: draft.fonts,
+  languagePicker: draft.languagePicker,
+  pickerLanguages: draft.pickerLanguages,
 });
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   [...a].sort().join(',') === [...b].sort().join(',');
+
+/** Whether two picker lists hold the same languages; their order carries no meaning. */
+export const samePickerLanguages = sameList;
 
 /** Which parts of the look differ from the saved one (for the dirty count and the compare view). */
 export function lookDiff(saved: LookDraft, draft: LookDraft) {
@@ -71,6 +80,8 @@ export function lookDiff(saved: LookDraft, draft: LookDraft) {
     corners: saved.corners !== draft.corners,
     textSize: saved.textSize !== draft.textSize,
     fonts: JSON.stringify(saved.fonts) !== JSON.stringify(draft.fonts),
+    languagePicker: saved.languagePicker !== draft.languagePicker,
+    pickerLanguages: !sameList(saved.pickerLanguages, draft.pickerLanguages),
   };
 }
 
@@ -82,6 +93,8 @@ export type LookChangeNames = Readonly<{
   corners: string;
   textSize: string;
   fonts: string;
+  languagePicker: string;
+  pickerLanguages: string;
 }>;
 
 /** The changed fields as text rows; `show` words one field's value. */
