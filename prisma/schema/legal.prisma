@@ -2,7 +2,7 @@
 // Legal<Name> and mapped to its table with @@map. The CHECKs and the grants are hand-written in the
 // migration. A consent is about an account (identity), held by a plain id with no foreign key.
 
-/// The current marketing consent of one customer account on one channel (only `email` so far).
+/// The current marketing consent of one customer account on one channel (`email`, `push`).
 /// Express opt-in: no row, or `granted` false, means no marketing on that channel. Changed by the
 /// customer (sign-up checkbox, account page) or withdrawn by the one-click unsubscribe link.
 model LegalMarketingConsent {
@@ -10,7 +10,7 @@ model LegalMarketingConsent {
   marketId  String   @map("market_id") @db.VarChar(8)
   tenantId  String   @map("tenant_id")
   accountId String   @map("account_id") @db.Uuid
-  /// The channel the consent covers: `email`.
+  /// The channel the consent covers: `email`, or `push` (notifications on a device).
   channel   String   @db.VarChar(16)
   granted   Boolean
   /// Where the last change came from: `sign-up`, `account` or `unsubscribe-link`.

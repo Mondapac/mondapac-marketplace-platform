@@ -2,7 +2,11 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_ISSUER_VIEW } from '../../contracts/permissions';
-import type { StoredIssuer, StoredProposal } from '../ports/registry.repository';
+import type {
+  StoredIssuer,
+  StoredIssuerContact,
+  StoredProposal,
+} from '../ports/registry.repository';
 import {
   adminOf,
   invalid,
@@ -29,6 +33,13 @@ export interface IssuerReadOutput extends IssuerSummary {
    * the derecognition form asks the admin to confirm (brief s12).
    */
   readonly affectedCertificates: number;
+  /** The registered contacts in use, the only ones a reviewer confirms through (3.2 rule 7). */
+  readonly contacts: readonly {
+    readonly contactId: string;
+    readonly kind: StoredIssuerContact['kind'];
+    readonly value: string;
+    readonly addedAt: string;
+  }[];
   /** A reactivation waiting for a second admin (H1), without its reference. */
   readonly pendingReactivation: RelaxationProposalView | null;
   readonly createdAt: string;
@@ -71,25 +82,34 @@ export class IssuerRead extends UseCase<IssuerReadInput, IssuerReadOutput, Issue
     const { deps } = this;
     const { market } = context;
     const read = await deps.unitOfWork
-      .run<{ issuer: StoredIssuer; count: number; pending: StoredProposal | null } | null, never>(
+      .run<
+        {
+          issuer: StoredIssuer;
+          contacts: readonly StoredIssuerContact[];
+          count: number;
+          pending: StoredProposal | null;
+        } | null,
+        never
+      >(
         market,
         async () => {
           const issuer = await deps.registry.issuer(market, issuerId);
           if (issuer === null) return ok(null);
+          const contacts = await deps.registry.issuerContacts(market, issuerId);
           const count = await deps.registry.approvedCertificateCount(market, issuerId);
           const pending = await deps.registry.pendingProposal(
             market,
             'issuer-reactivation',
             issuerId,
           );
-          return ok({ issuer, count, pending });
+          return ok({ issuer, contacts, count, pending });
         },
         { readOnly: true },
       )
       .catch((error: unknown) => registryFailure(context, 'certification.issuer-read', error));
     if (!read.ok) return read;
     if (read.value === null) return err({ code: 'issuer.not-found' });
-    const { issuer, count, pending } = read.value;
+    const { issuer, contacts, count, pending } = read.value;
     try {
       return ok({
         issuerId: issuer.id,
@@ -104,6 +124,12 @@ export class IssuerRead extends UseCase<IssuerReadInput, IssuerReadOutput, Issue
         stateChangedByAccountId: issuer.stateChangedByAccountId,
         expertReferenceRecorded: issuer.expertReferenceCiphertext !== null,
         affectedCertificates: count,
+        contacts: contacts.map((contact) => ({
+          contactId: contact.id,
+          kind: contact.kind,
+          value: contact.value,
+          addedAt: contact.createdAt.toString(),
+        })),
         pendingReactivation:
           pending === null
             ? null

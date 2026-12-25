@@ -13,6 +13,7 @@ const PROPOSAL_SUBJECTS = [
 ];
 const TYPE_STATUSES = ['proposed', 'active', 'inactive', 'rejected', 'withdrawn'];
 const ISSUER_STATES = ['proposed', 'active', 'closed-to-new', 'derecognised'];
+const ISSUER_CONTACT_KINDS = ['email-domain', 'phone', 'web-page'];
 
 export class VersionRequest {
   @ApiProperty({ description: 'The version of the row as it was read.' }) version!: number;
@@ -349,12 +350,21 @@ export class IssuersListView {
   @ApiProperty({ nullable: true, type: String }) nextAfterId!: string | null;
 }
 
+class IssuerContactView {
+  @ApiProperty({ format: 'uuid' }) contactId!: string;
+  @ApiProperty({ enum: ISSUER_CONTACT_KINDS }) kind!: string;
+  @ApiProperty() value!: string;
+  @ApiProperty() addedAt!: string;
+}
+
 export class IssuerView extends IssuerSummaryView {
   @ApiProperty({ enum: ['admin', 'seed'] }) stateChangedByKind!: string;
   @ApiProperty({ nullable: true, type: String }) stateChangedByAccountId!: string | null;
   @ApiProperty() expertReferenceRecorded!: boolean;
   @ApiProperty({ description: 'Approved certificates naming this issuer now.' })
   affectedCertificates!: number;
+  @ApiProperty({ type: [IssuerContactView], description: 'The registered contacts in use.' })
+  contacts!: IssuerContactView[];
   @ApiProperty({ type: RelaxationProposalView, nullable: true })
   pendingReactivation!: RelaxationProposalView | null;
   @ApiProperty() createdAt!: string;
@@ -399,6 +409,22 @@ export class IssuerReactivationRequest extends ReasonedVersionRequest {
 export class IssuerDerecogniseRequest extends VersionRequest {
   @ApiProperty({ description: 'The affected certificate count the form showed, confirmed.' })
   affectedCertificates!: number;
+}
+
+export class IssuerContactRequest extends VersionRequest {
+  @ApiProperty({ enum: ISSUER_CONTACT_KINDS }) kind!: string;
+  @ApiProperty({
+    description:
+      'An email domain (not an address, not a shared mail service), a phone number, or an https ' +
+      'page. Stored normalised, at most 255 characters.',
+  })
+  value!: string;
+}
+
+export class IssuerContactChangedView {
+  @ApiProperty({ format: 'uuid' }) issuerId!: string;
+  @ApiProperty({ format: 'uuid' }) contactId!: string;
+  @ApiProperty({ description: 'The new version of the issuer.' }) version!: number;
 }
 
 export class IssuerStateView {

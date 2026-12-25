@@ -7,6 +7,7 @@ import {
   isEmailKind,
   KIND_WORDINGS,
   kindsOf,
+  PUSH_CHOICE,
   SINGLE_CHOICE,
   type ConsentSource,
   type ConsentWording,
@@ -47,7 +48,12 @@ export interface EmailPreferencesView {
  */
 export type EmailPreferencesInput = Readonly<Record<string, unknown>>;
 
+/** What a customer says about notifications on their devices. */
+export type PushConsentInput =
+  { readonly granted: true; readonly wording: unknown } | { readonly granted: false };
+
 const EMAIL: MarketingChannel = 'email';
+const PUSH: MarketingChannel = 'push';
 
 /** One row per account and channel: a first write and a concurrent one must not both insert. */
 const SERIAL = { isolation: 'serializable' } as const;
@@ -94,10 +100,11 @@ async function change(
   deps: LegalDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
+  channel: MarketingChannel,
   source: ConsentSource,
   choose: (held: readonly EmailKind[]) => Choice | null,
 ): Promise<{ readonly record: MarketingConsentRecord | null; readonly changed: boolean }> {
-  const before = await deps.consents.find(context.market, accountId, EMAIL);
+  const before = await deps.consents.find(context.market, accountId, channel);
   const held = kindsOf(before);
   const choice = choose(held);
   const granted = choice !== null && choice.kinds.length > 0;
@@ -111,7 +118,7 @@ async function change(
   const record: MarketingConsentRecord = {
     id: before?.id ?? deps.ids.next<'MarketingConsent'>(),
     accountId,
-    channel: EMAIL,
+    channel,
     granted,
     source,
     ...agreed,
@@ -122,7 +129,7 @@ async function change(
   await deps.consents.record(context.market, record, {
     id: changeId,
     accountId,
-    channel: EMAIL,
+    channel,
     granted,
     source,
     ...agreed,
@@ -134,7 +141,7 @@ async function change(
       aggregateId: changeId,
       aggregateVersion: 1,
       occurredAt: now,
-      payload: { accountId, channel: EMAIL },
+      payload: { accountId, channel },
     }),
   ]);
   return { record, changed: true };
@@ -245,7 +252,7 @@ export async function setEmailPreferences(
   return deps.unitOfWork.run<EmailPreferencesView, EmailPreferencesFailure>(
     context.market,
     async () => {
-      const { record } = await change(deps, context, accountId, source, choose);
+      const { record } = await change(deps, context, accountId, EMAIL, source, choose);
       return ok(viewOf(deps, context, record));
     },
     SERIAL,
@@ -372,10 +379,58 @@ export async function withdrawMarketingEmailByLink(
         deps,
         context,
         input.accountId,
+        EMAIL,
         'unsubscribe-link',
         () => null,
       );
       return ok({ withdrawn: changed });
+    },
+    SERIAL,
+  );
+}
+
+// Notifications on a phone or computer (marketing plan PR 5.5). One consent for the account, given
+// with the switch of any of its devices; notifications keeps the devices and calls these.
+
+/** Whether the signed-in customer agreed to marketing notifications on their devices. */
+export async function viewPushConsent(
+  deps: LegalDependencies,
+  context: CallContext,
+): Promise<Result<{ readonly granted: boolean }, { readonly code: 'access.denied' }>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  return deps.unitOfWork.run<{ readonly granted: boolean }, never>(
+    context.market,
+    async () => {
+      const record = await deps.consents.find(context.market, accountId, PUSH);
+      return ok({ granted: record?.granted === true });
+    },
+    { readOnly: true },
+  );
+}
+
+/**
+ * The signed-in customer agrees to marketing notifications, or takes that back. Agreeing names the
+ * version of the words that were shown; any other version is refused, so a page of an old release
+ * never records words the customer did not read.
+ */
+export async function setPushConsent(
+  deps: LegalDependencies,
+  context: CallContext,
+  input: PushConsentInput,
+): Promise<Result<{ readonly granted: boolean }, EmailPreferencesFailure>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  if (input.granted && input.wording !== PUSH_CHOICE.wording) {
+    return err({ code: 'validation.failed', fields: [{ path: 'wording', code: 'one-of' }] });
+  }
+  return deps.unitOfWork.run<{ readonly granted: boolean }, never>(
+    context.market,
+    async () => {
+      await change(deps, context, accountId, PUSH, 'account', () =>
+        input.granted ? PUSH_CHOICE : null,
+      );
+      return ok({ granted: input.granted });
     },
     SERIAL,
   );

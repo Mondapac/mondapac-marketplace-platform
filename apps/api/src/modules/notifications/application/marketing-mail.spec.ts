@@ -60,6 +60,12 @@ class FakeLegal implements LegalFacade {
   newMarketingEmailAgreements() {
     return Promise.resolve(err({ code: 'access.denied' } as const));
   }
+  ownPushConsent() {
+    return Promise.resolve(ok({ granted: false }));
+  }
+  setOwnPushConsent() {
+    return Promise.resolve(ok({ granted: false }));
+  }
   withdrawMarketingEmailByLink(context: CallContext, accountId: Id<'Account'>) {
     this.calls.push({ method: 'withdraw', actor: context.actor.kind });
     if (context.actor.kind !== 'anonymous')

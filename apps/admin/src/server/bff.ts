@@ -359,6 +359,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'marketing/admin/campaign-list/counts',
     'marketing/admin/campaign-list/export',
     'marketing/admin/campaigns/form-options',
+    // The campaigns that decide when popups, slides or showcases show, for their lists and editors
+    // (marketing plan PR 4.2; query: `kind`, `ids`; the read key of the kind).
+    'marketing/admin/content-campaigns',
     'marketing/admin/calendar',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
@@ -1189,6 +1192,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'certification/admin/issuers/:id/reactivations/:id/approve',
     'certification/admin/issuers/:id/proposals/:id/reject',
     'certification/admin/issuers/:id/proposals/:id/withdraw',
+    // The registered contacts of an issuer (certification): add one, take one out of use.
+    'certification/admin/issuers/:id/contacts',
+    'certification/admin/issuers/:id/contacts/:id/retire',
     // Answer one issuer request: issuer added or not accepted, under the version read (certification).
     'certification/admin/issuer-requests/:id/answer',
     // Add a photo to a platform product's library (catalog, P1): a base64 photo, so the body cap
@@ -2285,6 +2291,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'engagement/admin/slider-stats': ['ids', 'from', 'to'],
   'engagement/admin/popup-stats': ['ids', 'from', 'to'],
+  'marketing/admin/content-campaigns': ['kind', 'ids'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
   // The post editor's tag picker: the text typed and the tags already on the post.
@@ -3654,6 +3661,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
+  // One kind and at most 100 ids (strict: a malformed value refuses).
+  'marketing/admin/content-campaigns': {
+    kind: /^(POPUP|SLIDE|SHOWCASE)$/,
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
   },
   // One page and a span of UTC days (strict: a malformed value refuses).
   'engagement/admin/block-stats': {
@@ -5353,6 +5365,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'engagement/admin/slider-stats:ids': 3700,
   // 100 popup ids of 36 characters and 99 commas.
   'engagement/admin/popup-stats:ids': 3700,
+  // 100 ids of 36 characters and 99 commas.
+  'marketing/admin/content-campaigns:ids': 3700,
 };
 
 /**
@@ -5426,6 +5440,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'marketing/admin/campaign-list/counts',
   'marketing/admin/campaign-list/export',
   'marketing/admin/calendar',
+  // A bad id or kind refuses: a hidden popup never reads as shown because it was not asked about.
+  'marketing/admin/content-campaigns',
   'promotions/admin/reviews/list',
   'promotions/admin/reviews/list/counts',
   'promotions/admin/reviews/list/export',

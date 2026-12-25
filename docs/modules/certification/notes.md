@@ -468,7 +468,7 @@ Limits, on purpose:
 The server:
 
 - The review page shows the form for an issuer's confirmation only when the issuer has a registered
-  contact. No route or screen adds one yet (FE-20261225-issuer-contacts-in-panel).
+  contact in use, and otherwise says that it has none ("Registered contacts of an issuer" below).
 - The checks of a review are the Market's (`reviewChecks` in the Market config) and then the extra
   checks of the type. The extra checks come from the submission's own revision: one that an admin
   publishes later does not change a review that is waiting.
@@ -543,3 +543,33 @@ Seller panel only: no API change, route, permission or migration. It uses the AP
   tried there: a view-only member and a self-declared type. Screenshots use fixtures.
 - Screenshots: `apps/seller/test/certificate-start-shots`, the `apply*`, `review-*` and
   `status-answers` views.
+
+## Registered contacts of an issuer (2026-12-25)
+
+A reviewer confirms a certificate with its issuer only through one of the issuer's registered
+contacts (design 3.2 rule 7). The issuer page has a card for them (CA5), and the API two routes:
+
+- `POST certification/admin/issuers/:id/contacts` with `version`, `kind` (`email-domain`, `phone`,
+  `web-page`) and `value`; `POST .../contacts/:contactId/retire` with `version`. Both need
+  `certification.issuer.edit` (protected) and are refused in an acting-as session. `GET
+  issuers/:id` returns `contacts`, those in use.
+- Each change moves the issuer's version, so two admins cannot add the same contact or pass the
+  limit of 20 together. No event: no other module uses a contact.
+- Values are stored normalised (`domain/issuer-contact.ts`): a lower-case ASCII domain, digits with
+  an optional `+`, or an `https` address without a sign-in name, port or fragment. A look-alike
+  letter is refused in a domain and shows as `xn--` in an address. Shared mail services (gmail.com, yahoo.com.au,
+  bigpond.com and others) and bare country endings (com.au) are refused as an email domain, because
+  anyone can open a mailbox there. No list is complete, so the form states the rule beside the field.
+- A contact is never changed or deleted: recorded confirmations name its row. Removing it sets
+  `retired_at`; adding the same one again makes a new row.
+- A `derecognised` issuer takes no new contact; its contacts can still be removed.
+- Audit: `certification.issuer.contact-added` and `.contact-retired`, with the contact's id and
+  kind. The value is on the row, never in the audit trail or a log.
+
+Known limits: the panel does not show a removed contact or which confirmations used it
+(FE-20261225-issuer-contact-trace), a removal can pass a confirmation in the same moment
+(FE-20261225-issuer-contact-confirm-lock), and nobody records where a contact came from
+(FE-20261225-issuer-contact-source).
+
+No migration: the table and its rules exist since slice 2. Release the API before the panel; an
+older API leaves the card out.

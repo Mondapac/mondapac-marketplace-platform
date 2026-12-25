@@ -1,4 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
+import { SUPPORTED_LANGUAGE_CODES } from '../../languages';
 import type { Problems } from './fields';
 import { sliderLinkStatus, type SliderLinkFacts, type SliderTarget } from './slider-targets';
 import {
@@ -88,6 +89,24 @@ describe('the slider document', () => {
     );
     expect(parse(full)).toEqual(full);
     expect(readStoredSlider(JSON.parse(JSON.stringify(full)))).toEqual(full);
+  });
+
+  it('takes a picture for every language of the registry, and no more than the limit', () => {
+    const withLanguages = (codes: readonly string[]) =>
+      slider([
+        slide(1, {
+          picture: picture({
+            languages: codes.map((language) => ({ language, ref: IMAGE, alt: null })),
+          }),
+        }),
+      ]);
+    const all = withLanguages(SUPPORTED_LANGUAGE_CODES);
+    expect(parse(all)).toEqual(all);
+    const codes = Array.from(
+      { length: SLIDER_LIMITS.languages + 1 },
+      (_, n) => `x${String.fromCharCode(97 + n)}`,
+    );
+    expect(problemsOf(withLanguages(codes))).toHaveLength(1);
   });
 
   it('names every problem by its path', () => {

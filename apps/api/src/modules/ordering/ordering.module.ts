@@ -295,6 +295,11 @@ import {
   ORDER_DISCOUNTS_READER,
   type OrderDiscountsReader,
 } from './application/ports/order-discounts.reader';
+import { OWN_SAVINGS_READER } from './application/ports/own-savings.reader';
+import {
+  ViewOwnSavings,
+  type OwnSavingsDependencies,
+} from './application/use-cases/view-own-savings.use-case';
 import { CountRepeatBuyers } from './application/use-cases/count-repeat-buyers.use-case';
 import { OrderDiscountFactsQuery } from './application/use-cases/order-discount-facts.use-case';
 import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
@@ -1522,6 +1527,28 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         unitOfWork: ReportingChangesDependencies['unitOfWork'],
         netRevenue: NetRevenueReader,
       ) => new OrderNetRevenueFactsQuery(gate, { unitOfWork, netRevenue }),
+    },
+    // Marketing plan PR 3.9: what the buyer saved this year (the Rewards page).
+    {
+      provide: ViewOwnSavings,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        OWN_SAVINGS_READER,
+        WALLET_FACADE,
+        ORDERING_POLICY,
+        MARKET_ZONES,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: OwnSavingsDependencies['unitOfWork'],
+        savings: OwnSavingsDependencies['savings'],
+        wallet: OwnSavingsDependencies['wallet'],
+        policy: OwnSavingsDependencies['policy'],
+        zones: OwnSavingsDependencies['zones'],
+        clock: OwnSavingsDependencies['clock'],
+      ) => new ViewOwnSavings(gate, { unitOfWork, savings, wallet, policy, zones, clock }),
     },
     // Marketing plan PR 0.8: the goods discounts of an order, and the buyers who came back.
     ...[OrderDiscountFactsQuery, CountRepeatBuyers].map((type) => ({

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-language-english-beside-other-default",
+  "area": "admin",
+  "title": "Translator file for English in a Market whose default is not English",
+  "desc": "The file has an English source column and one column named after the language, so the file of English itself has two columns called English and its import is refused. Name the source column differently, or take English from the source texts.",
+  "src": "Translation plan 0.1, test of every language in the ZZ test Market",
+  "date": "2026-12-25",
+  "trig": "before a Market with another default language opens",
+  "prio": "پایین",
+  "status": "موکول"
+}
