@@ -70,6 +70,7 @@ const APPLIED = { status: 'applied', reason: null, remaining: null, retryAfterSe
 
 /** The server's codes: what each gives, with 1.00 off from the seller beside it. */
 let codes: Record<string, CodeAnswer>;
+let coupons: unknown;
 let codesOn: boolean;
 let signedIn: boolean;
 let asked: (string | undefined)[];
@@ -92,6 +93,7 @@ const summaryBody = (code: string | undefined) => {
     ],
     code: codesOn ? answer : null,
     discountCodes: codesOn,
+    coupons,
   };
 };
 const reply = (status: number, body: object) =>
@@ -104,6 +106,7 @@ const reply = (status: number, body: object) =>
 
 beforeEach(() => {
   codes = { SPRING10: APPLIED, EID20: APPLIED };
+  coupons = [];
   codesOn = true;
   signedIn = true;
   asked = [];
@@ -308,6 +311,220 @@ describe('the discount code box on the real cart', () => {
     expect((await main().findByRole('alert')).textContent).toBe(no);
     apply('SPRING10');
     expect(await main().findByText(row)).toBeTruthy();
+  });
+});
+
+describe("the buyer's coupons in the cart", () => {
+  const BIG = 'COUPON-01A17280-B500-7000-8000-000000000001';
+  const SMALL = 'COUPON-01A17280-B500-7000-8000-000000000002';
+  const coupon = (use: string, more: object = {}) => ({
+    use,
+    code: null as string | null,
+    reward: { kind: 'fixed', bps: null, amount: aud('250') },
+    cap: null,
+    endsAt: null,
+    timeZone: 'Australia/Brisbane',
+    limitedItems: false,
+    saving: aud('250'),
+    reason: null,
+    remaining: null,
+    ...more,
+  });
+  const refused = (n: number, reason: string, more: object = {}) =>
+    coupon(`COUPON-01A17280-B500-7000-8000-00000000001${String(n)}`, {
+      saving: null,
+      reason,
+      ...more,
+    });
+  const list = () => within(main().getByRole('heading', { name: 'Your coupons' }).parentElement!);
+  beforeEach(() => {
+    codes[BIG] = APPLIED;
+    codes[SMALL] = APPLIED;
+    coupons = [
+      coupon(BIG, {
+        reward: { kind: 'percent', bps: 1250, amount: null },
+        cap: aud('800'),
+        endsAt: '2027-01-31T14:30:00Z',
+        limitedItems: true,
+        saving: aud('312'),
+      }),
+      coupon(SMALL),
+      refused(1, 'minimum-spend', { remaining: aud('1250') }),
+    ];
+  });
+
+  it('lists what each saves in the order of the server, and why one cannot be used', async () => {
+    renderCart();
+    await main().findByRole('heading', { name: 'Your coupons' });
+    const rows = list().getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('b')!.textContent)).toEqual([
+      '12.5% off, up to A$8.00',
+      'A$2.50 off',
+      'A$2.50 off',
+    ]);
+    expect(rows[0]!.textContent).toContain('Saves A$3.12');
+    expect(rows[0]!.textContent).toContain('Selected items only');
+    // The day in the Market's zone, not in UTC (31 January there).
+    expect(rows[0]!.textContent).toContain('Ends Feb 1, 2027');
+    expect(rows[2]!.textContent).toContain('Add A$12.50 more to use it.');
+    expect(within(rows[2]!).queryByRole('button')).toBeNull();
+    // Nothing is chosen for the buyer, and the code box is still there.
+    expect(kept()).toBe('none');
+    expect(main().getByRole('button', { name: 'Have a discount code?' })).toBeTruthy();
+  });
+
+  it.each([
+    ['ended', 'This coupon has ended.'],
+    ['own-limit-reached', 'You have already used this coupon.'],
+    ['no-saving', 'It takes nothing off this order.'],
+    ['held', 'It is in an order you have not paid for yet.'],
+    ['a-reason-of-tomorrow', 'You cannot use this coupon now.'],
+  ])('says %s in one line', async (reason, text) => {
+    coupons = [refused(1, reason)];
+    renderCart();
+    expect(await main().findByText(text)).toBeTruthy();
+  });
+
+  it('uses a coupon by its name, never its reference, and keeps it for checkout', async () => {
+    renderCart();
+    fireEvent.click(await main().findByRole('button', { name: 'Use coupon: A$2.50 off' }));
+
+    expect(await main().findByText('Coupon')).toBeTruthy();
+    expect(asked.at(-1)).toBe(SMALL);
+    expect(kept()).toBe(SMALL);
+    expect(readDraft().discount).toEqual({ code: SMALL, percentOff: 0 });
+    expect(main().getByText('Coupon applied. One coupon or code per order.')).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain('A$2.50 off');
+    expect(screen.getByRole('main').innerHTML).not.toContain('COUPON-');
+
+    fireEvent.click(main().getByRole('button', { name: 'Remove coupon: A$2.50 off' }));
+    expect(kept()).toBe('none');
+    // Back at the coupons, not in the code box.
+    expect(document.activeElement).toBe(main().getByRole('heading', { name: 'Your coupons' }));
+  });
+
+  it('puts another coupon in the place of the one in use, and of a typed code', async () => {
+    renderCart();
+    await openBox();
+    type('SPRING10');
+    await main().findByText('Discount (SPRING10)');
+    fireEvent.click(main().getByRole('button', { name: 'Your other coupons (3)' }));
+    fireEvent.click(main().getByRole('button', { name: 'Use coupon: A$2.50 off' }));
+    await waitFor(() => expect(kept()).toBe(SMALL));
+    expect(main().queryByText('Discount (SPRING10)')).toBeNull();
+
+    fireEvent.click(main().getByRole('button', { name: 'Your other coupons (2)' }));
+    fireEvent.click(main().getByRole('button', { name: /^Use coupon: 12.5% off/ }));
+    expect(kept()).toBe(BIG);
+    expect(document.activeElement?.textContent).toContain('12.5% off');
+    await waitFor(() => expect(asked.at(-1)).toBe(BIG));
+  });
+
+  it('says it is checking, and not that the coupon works, until the server answered', async () => {
+    renderCart();
+    fireEvent.click(await main().findByRole('button', { name: 'Use coupon: A$2.50 off' }));
+    expect(main().getByText('Checking…')).toBeTruthy();
+    expect(main().queryByText('applied')).toBeNull();
+    expect(await main().findByText('applied')).toBeTruthy();
+  });
+
+  it('keeps the coupon chosen while a typed code was still being checked', async () => {
+    renderCart();
+    await openBox();
+    let answer = () => undefined as void;
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const response = await real(url, init);
+      if (typeof init?.body === 'string' && init.body.includes('SPRING10')) await waiting;
+      return response;
+    });
+    type('SPRING10');
+    fireEvent.click(main().getByRole('button', { name: 'Use coupon: A$2.50 off' }));
+    answer();
+    expect(await main().findByText('Coupon')).toBeTruthy();
+    expect(kept()).toBe(SMALL);
+  });
+
+  it('drops the savings of a cart the server cannot price any more, and says so of a chosen one', async () => {
+    renderCart();
+    await main().findByRole('heading', { name: 'Your coupons' });
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.endsWith('orders/summary')
+        ? reply(409, { statusCode: 409, code: 'ordering.cart-not-ready' })
+        : real(url, init),
+    );
+    fireEvent.click(main().getByRole('button', { name: 'Use coupon: A$2.50 off' }));
+    expect(
+      await main().findByText('We could not check your coupon. Try again in a moment.'),
+    ).toBeTruthy();
+    expect(main().getByRole('button', { name: 'Remove coupon: A$2.50 off' })).toBeTruthy();
+    expect(main().queryByRole('button', { name: /^Your other coupons/ })).toBeNull();
+    expect(main().queryByText('applied')).toBeNull();
+  });
+
+  it('lists a public code added to the account with its text, and uses it as a code', async () => {
+    coupons = [coupon('SPRING10', { code: 'SPRING10' })];
+    renderCart();
+    expect(await main().findByText('Code SPRING10')).toBeTruthy();
+    fireEvent.click(main().getByRole('button', { name: 'Use coupon: A$2.50 off' }));
+    expect(main().getByText('Checking…')).toBeTruthy();
+    expect(main().queryByText('applied')).toBeNull();
+    expect(await main().findByText('Discount (SPRING10)')).toBeTruthy();
+    expect(main().getByText('Coupon applied. One coupon or code per order.')).toBeTruthy();
+    expect(kept()).toBe('SPRING10');
+  });
+
+  it('says so when an added public code could not be checked', async () => {
+    coupons = [coupon('SPRING10', { code: 'SPRING10' })];
+    failNext = { status: 503, code: 'ordering.check-unavailable' };
+    renderCart();
+    fireEvent.click(await main().findByRole('button', { name: 'Use coupon: A$2.50 off' }));
+    expect(
+      await main().findByText('We could not check your coupon. Try again in a moment.'),
+    ).toBeTruthy();
+    expect(main().queryByText('applied')).toBeNull();
+  });
+
+  it('shows three, then all of them', async () => {
+    coupons = [1, 2, 3, 4].map((n) => refused(n, 'no-saving'));
+    renderCart();
+    const more = await main().findByRole('button', { name: 'Show all (4)' });
+    expect(list().getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(more);
+    expect(list().getAllByRole('listitem')).toHaveLength(4);
+    fireEvent.click(main().getByRole('button', { name: 'Show fewer' }));
+    expect(list().getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('keeps a coupon the server no longer lists under a plain name', async () => {
+    const gone = 'SAVED-01A17280-B500-7000-8000-000000000099';
+    codes[gone] = refusal('ended');
+    coupons = [];
+    writeDraft({ ...EMPTY_DRAFT, discount: { code: gone, percentOff: 0 } });
+    renderCart();
+    expect(await main().findByText('This coupon has ended.')).toBeTruthy();
+    expect(main().getByRole('button', { name: 'Remove coupon: Your coupon' })).toBeTruthy();
+    expect(screen.getByRole('main').innerHTML).not.toContain('COUPON-');
+  });
+
+  it.each([[null], ['nonsense'], [[{ use: 1 }, { use: 'X', timeZone: 'Mars/Base' }]]])(
+    'shows the cart without a list for %j',
+    async (value) => {
+      coupons = value;
+      renderCart();
+      expect(await main().findByText('Offer from Halal Corner')).toBeTruthy();
+      expect(main().queryByRole('heading', { name: 'Your coupons' })).toBeNull();
+    },
+  );
+
+  it.each(['fa', 'ar'])('has its own words in %s', async (locale) => {
+    const { cart: texts } = messagesOf(locale);
+    expect(texts['coupons-title']).not.toBe(english.cart['coupons-title']);
+    renderCart(locale);
+    expect(await main().findByRole('heading', { name: texts['coupons-title'] })).toBeTruthy();
+    expect(main().queryByText(/Saves|Use$/)).toBeNull();
   });
 });
 

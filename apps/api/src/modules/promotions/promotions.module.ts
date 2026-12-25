@@ -176,6 +176,7 @@ import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
 import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.use-case';
 import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from './application/use-cases/list-customer-coupons.use-case';
+import { ListCouponOffers } from './application/use-cases/list-coupon-offers.use-case';
 import { ListMyCoupons } from './application/use-cases/list-my-coupons.use-case';
 import { SaveCode } from './application/use-cases/save-code.use-case';
 import { SetPromotionBudget } from './application/use-cases/set-promotion-budget.use-case';
@@ -424,6 +425,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       CancelCoupon,
       ListCustomerCoupons,
       ListMyCoupons,
+      ListCouponOffers,
       ForgetCouponOwner,
       SaveCode,
       ListPromotionReviews,
@@ -506,6 +508,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListAdvertisableOffers,
         ListSalePrices,
         ViewAutomaticDiscount,
+        ListCouponOffers,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -523,6 +526,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         advertisable: ListAdvertisableOffers,
         salePrices: ListSalePrices,
         automaticDiscount: ViewAutomaticDiscount,
+        couponOffers: ListCouponOffers,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -540,6 +544,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           advertisable,
           salePrices,
           automaticDiscount,
+          couponOffers,
         ),
     },
     // What a buyer's account erasure asks of promotions (marketing plan R22).

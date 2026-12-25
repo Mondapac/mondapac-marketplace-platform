@@ -40,7 +40,7 @@ import { auditMoney, locked, spendPlatformFundingProof } from './shared';
 /** The coupons one answer shows at most: a page for an admin, the newest ones for the customer. */
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
-const MAX_OWN = 200;
+export const MAX_OWN = 200;
 const ISSUE_KEY = /^[A-Za-z0-9:_-]{8,100}$/;
 
 const invalid = (path: string, code: string): PromotionsFailure => ({
@@ -322,7 +322,8 @@ export interface CouponPage {
   readonly next: Id<'Coupon'> | null;
 }
 
-async function readCoupons(
+/** A customer's coupons with their promotions, newest first. Inside the caller's unit. */
+export async function readCoupons(
   deps: PromotionsDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
@@ -399,6 +400,21 @@ export interface MyCoupon {
   /** Good for some goods or some shops only. */
   readonly limitedItems: boolean;
 }
+
+/** Whether the promotion gives anything now: not paused, started, in its hours, its money allowed. */
+export const isInUse = (
+  promotion: PromotionRecord,
+  settings: PromotionsSettings,
+  now: Temporal.Instant,
+): boolean =>
+  promotion.status === 'ACTIVE' &&
+  promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
+  isOpenAt(promotion.hours, now) &&
+  (promotion.funding === 'SELLER' || settings.rules.gstRulingConfirmed);
+
+/** Good for some goods or some shops only. */
+export const isLimited = (promotion: PromotionRecord): boolean =>
+  goodsKindsOf(promotion).length > 0 || promotion.sellerIds.length > 0;
 
 /**
  * The signed-in customer's own coupons and added codes, newest first. An empty list while promotions
@@ -503,12 +519,7 @@ export async function myCouponsOf(
       (promotion.maxUsesPerCustomer !== null &&
         (own.get(promotion.id) ?? 0) >= promotion.maxUsesPerCustomer);
     const state = item.state === 'ready' && isSpent ? 'ended' : item.state;
-    const isUsable =
-      promotion.status === 'ACTIVE' &&
-      promotion.startsAt.epochMilliseconds <= now.epochMilliseconds &&
-      isOpenAt(promotion.hours, now) &&
-      (promotion.funding === 'SELLER' || settings.rules.gstRulingConfirmed);
-    if (state === 'ready' && !isUsable) return [];
+    if (state === 'ready' && !isInUse(promotion, settings, now)) return [];
     return [
       {
         id: item.id,
@@ -523,7 +534,7 @@ export async function myCouponsOf(
         endsAt: item.endsAt,
         maxUses: item.maxUses,
         uses: item.uses,
-        limitedItems: goodsKindsOf(promotion).length > 0 || promotion.sellerIds.length > 0,
+        limitedItems: isLimited(promotion),
       },
     ];
   });

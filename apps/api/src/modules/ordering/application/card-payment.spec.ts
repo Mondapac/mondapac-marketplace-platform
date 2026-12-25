@@ -4,6 +4,7 @@ import {
 } from '../../../../test/support/ordering-promotions-fakes';
 import { err, money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CouponOffer } from '../../promotions';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -591,6 +592,41 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       attempts.breaks = true;
 
       expect(await summarise()).toEqual(err({ code: 'access.unavailable' }));
+    });
+
+    describe("with the customer's coupons", () => {
+      const coupon: CouponOffer = {
+        use: 'COUPON-1',
+        code: null,
+        reward: { kind: 'percent', bps: 1000 },
+        cap: null,
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+        limitedItems: false,
+        outcome: { usable: true, saving: money(200n, currency) },
+      };
+
+      it('answers them, priced against the cart promotions quoted', async () => {
+        promotions.coupons = [coupon];
+
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: [coupon] } });
+        expect(promotions.couponAsks).toEqual([promotions.quotes.at(-1)!.request]);
+      });
+
+      it('answers null when they cannot be read: the summary stands', async () => {
+        promotions.coupons = null;
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: null } });
+        promotions.couponOffers = () => Promise.reject(new Error('down'));
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: null } });
+      });
+
+      it('does not ask while promotions are off, and Pay never asks', async () => {
+        promotions.coupons = [coupon];
+        await pay();
+        promotions.enabled = false;
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: [] } });
+        expect(promotions.couponAsks).toEqual([]);
+      });
     });
 
     describe('with a discount code', () => {

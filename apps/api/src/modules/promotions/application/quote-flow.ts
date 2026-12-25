@@ -846,7 +846,7 @@ export async function quote(
 }
 
 /** Why the entered code took nothing off this cart, as this buyer may be told. */
-async function refusalOf(
+export async function refusalOf(
   deps: PromotionsDependencies,
   context: CallContext,
   request: QuoteRequest,
@@ -857,6 +857,11 @@ async function refusalOf(
   code: string,
   now: Temporal.Instant,
   again: { price(records: readonly PromotionRecord[]): QuoteResult | null },
+  /** The promotion and its usage, when the caller has read them (many coupons at once). */
+  known: {
+    readonly record: PromotionRecord;
+    readonly usage: UsageRecord | undefined;
+  } | null = null,
 ): Promise<Result<CodeRefusal, PromotionsFailure>> {
   // A generated code never gets a reason: it may be somebody else's. This customer's own coupon, or
   // a code in their account, does (and the try is not counted: only `not-usable` is).
@@ -870,21 +875,21 @@ async function refusalOf(
       return ok(refuse(byOwner ? 'own-limit-reached' : 'ended'));
     }
   }
-  const read = await deps.unitOfWork.run(
-    context.market,
-    async () => {
-      const record =
-        found === null
-          ? await deps.promotions.findByCode(context.market, code)
-          : await deps.promotions.find(context.market, found.promotionId);
-      const usage =
-        record === null
-          ? undefined
-          : (await deps.promotions.usageOf(context.market, [record.id])).get(record.id);
-      return ok({ record, usage });
-    },
-    { readOnly: true },
-  );
+  const readRecord = async () => {
+    const record =
+      found === null
+        ? await deps.promotions.findByCode(context.market, code)
+        : await deps.promotions.find(context.market, found.promotionId);
+    const usage =
+      record === null
+        ? undefined
+        : (await deps.promotions.usageOf(context.market, [record.id])).get(record.id);
+    return ok({ record, usage });
+  };
+  const read =
+    known !== null
+      ? ok(known)
+      : await deps.unitOfWork.run(context.market, readRecord, { readOnly: true });
   if (!read.ok) return err({ code: 'promotions.unavailable' });
   const { record, usage } = read.value;
   const refusal = codeRefusalOf({

@@ -1795,6 +1795,53 @@
       ["cart.discount-failed", "6c274d442dda", "نتوانستیم کد را بررسی کنیم. دوباره امتحان کنید."],
       ["cart.discount-applied", "25e0b3c45e00", "{percent}% تخفیف روی کالاها"],
       ["cart.discount-remove", "d7d3805739d4", "حذف کد تخفیف {code}"],
+      ["cart.coupons-title", "ee493ecb3f3f", "کوپن‌های شما"],
+      ["cart.coupon-fixed", "55c53ec785c7", "{amount} تخفیف"],
+      ["cart.coupon-percent", "66825993b5d6", "{percent}% تخفیف"],
+      ["cart.coupon-percent-cap", "bb6a5a4719de", "{percent}% تخفیف، حداکثر {cap}"],
+      ["cart.coupon-saves", "8e9234e20e1b", "{amount} از مبلغ کم می‌کند"],
+      ["cart.coupon-ends", "24b334ebef4f", "تا {date}"],
+      ["cart.coupon-code", "09430bf04a25", "کد {code}"],
+      ["cart.coupon-limited", "5de621d71f3c", "فقط برای کالاهای منتخب"],
+      ["cart.coupon-use", "c36d819e7bc6", "استفاده"],
+      ["cart.coupon-use-named", "b71264199473", "استفاده از کوپن: {coupon}"],
+      ["cart.coupon-remove", "e35c8dd21791", "برداشتن کوپن: {coupon}"],
+      ["cart.coupons-count", "8e00539f7118", "کوپن‌های شما ({count})"],
+      ["cart.coupon-applied", "50665acb4ae7", "کوپن اعمال شد. هر سفارش یک کوپن یا یک کد می‌پذیرد."],
+      [
+        "cart.coupon-failed",
+        "ab40329a2322",
+        "نتوانستیم کوپن شما را بررسی کنیم. کمی بعد دوباره امتحان کنید."
+      ],
+      [
+        "cart.coupon-refused-minimum-spend-limited",
+        "a5b5906a5947",
+        "برای استفاده، {amount} دیگر از کالاهای منتخب اضافه کنید."
+      ],
+      ["cart.coupon-one", "3b662ff769dd", "هر سفارش یک کوپن یا یک کد می‌پذیرد."],
+      ["cart.coupon-others", "4930807d0765", "کوپن‌های دیگر شما ({count})"],
+      ["cart.coupon-show-all", "7bcbe5470e19", "نمایش همه ({count})"],
+      ["cart.coupon-show-fewer", "255beb6510e7", "نمایش کمتر"],
+      ["cart.coupon-unnamed", "20165ee18f1e", "کوپن شما"],
+      [
+        "cart.coupon-refused-not-usable",
+        "8a352ff79c1d",
+        "اکنون نمی‌توانید از این کوپن استفاده کنید."
+      ],
+      ["cart.coupon-refused-ended", "42899f3b11cf", "مهلت این کوپن تمام شده است."],
+      [
+        "cart.coupon-refused-own-limit-reached",
+        "82c373e4c4d7",
+        "قبلاً از این کوپن استفاده کرده‌اید."
+      ],
+      [
+        "cart.coupon-refused-minimum-spend",
+        "47b408367a4d",
+        "برای استفاده، {amount} دیگر به سبد اضافه کنید."
+      ],
+      ["cart.coupon-refused-no-saving", "f3fbe557e022", "از این سفارش چیزی کم نمی‌کند."],
+      ["cart.coupon-refused-held", "67c309b09276", "در سفارشی است که هنوز پرداخت نکرده‌اید."],
+      ["cart.summary-discount-coupon", "152428da2871", "کوپن"],
       ["cart.summary-discount", "f290a6635c46", "تخفیف ({code})"],
       ["cart.summary-discounts", "bbf45efe4f37", "تخفیف‌ها"],
       ["cart.summary-discount-code", "af3e779f9e86", "کد تخفیف"],
@@ -1959,6 +2006,11 @@
       ["checkout.your-note", "b678d669517c", "یادداشت شما:"],
       ["checkout.paid-summary", "3381448b3d48", "خلاصهٔ پرداخت"],
       [
+        "checkout.placed-coupon",
+        "11e925e63298",
+        "{has, select, yes {سفارش {reference}} other {سفارش شما}} · {total} پرداخت شد (شامل {discount} تخفیف با کوپن شما). تأییدیه به {email} ارسال شد."
+      ],
+      [
         "checkout.placed-discount",
         "14a9776a89b8",
         "{has, select, yes {سفارش {reference}} other {سفارش شما}} · {total} پرداخت شد (شامل {discount} تخفیف با کد {code}). تأییدیه به {email} ارسال شد."
@@ -2110,6 +2162,11 @@
         "checkout.notice-total-body",
         "7d5b75244f74",
         "از وقتی تسویه حساب را باز کردید، یک قیمت تغییر کرده است. سفارش خود را بررسی کنید و دوباره «پرداخت» را بزنید. مبلغی کسر نشده است."
+      ],
+      [
+        "checkout.notice-refused-coupon",
+        "b9aa98edb74c",
+        "<b>کوپن شما اکنون برای این سفارش قابل استفاده نیست.</b> مبلغ کل بدون آن را ببینید و دوباره «پرداخت» را بزنید. مبلغی کسر نشده است."
       ],
       [
         "checkout.notice-refused-discount",
@@ -5734,6 +5791,37 @@
       ["cart.discount-failed", "6c274d442dda", "تعذّر التحقق من الرمز. حاول مرة أخرى."],
       ["cart.discount-applied", "25e0b3c45e00", "خصم {percent}% على المنتجات"],
       ["cart.discount-remove", "d7d3805739d4", "إزالة رمز الخصم {code}"],
+      ["cart.coupons-title", "ee493ecb3f3f", "قسائمك"],
+      ["cart.coupon-fixed", "55c53ec785c7", "خصم {amount}"],
+      ["cart.coupon-percent", "66825993b5d6", "خصم {percent}%"],
+      ["cart.coupon-percent-cap", "bb6a5a4719de", "خصم {percent}%، حتى {cap}"],
+      ["cart.coupon-saves", "8e9234e20e1b", "يوفّر {amount}"],
+      ["cart.coupon-ends", "24b334ebef4f", "ينتهي في {date}"],
+      ["cart.coupon-code", "09430bf04a25", "الرمز {code}"],
+      ["cart.coupon-limited", "5de621d71f3c", "لمنتجات محددة فقط"],
+      ["cart.coupon-use", "c36d819e7bc6", "استخدام"],
+      ["cart.coupon-use-named", "b71264199473", "استخدام القسيمة: {coupon}"],
+      ["cart.coupon-remove", "e35c8dd21791", "إزالة القسيمة: {coupon}"],
+      ["cart.coupons-count", "8e00539f7118", "قسائمك ({count})"],
+      ["cart.coupon-applied", "50665acb4ae7", "تم تطبيق القسيمة. قسيمة واحدة أو رمز واحد لكل طلب."],
+      ["cart.coupon-failed", "ab40329a2322", "تعذّر التحقق من قسيمتك. حاول مرة أخرى بعد قليل."],
+      [
+        "cart.coupon-refused-minimum-spend-limited",
+        "a5b5906a5947",
+        "أضف {amount} أخرى من المنتجات المحددة لاستخدامها."
+      ],
+      ["cart.coupon-one", "3b662ff769dd", "قسيمة واحدة أو رمز واحد لكل طلب."],
+      ["cart.coupon-others", "4930807d0765", "قسائمك الأخرى ({count})"],
+      ["cart.coupon-show-all", "7bcbe5470e19", "عرض الكل ({count})"],
+      ["cart.coupon-show-fewer", "255beb6510e7", "عرض أقل"],
+      ["cart.coupon-unnamed", "20165ee18f1e", "قسيمتك"],
+      ["cart.coupon-refused-not-usable", "8a352ff79c1d", "لا يمكنك استخدام هذه القسيمة الآن."],
+      ["cart.coupon-refused-ended", "42899f3b11cf", "انتهت هذه القسيمة."],
+      ["cart.coupon-refused-own-limit-reached", "82c373e4c4d7", "لقد استخدمت هذه القسيمة من قبل."],
+      ["cart.coupon-refused-minimum-spend", "47b408367a4d", "أضف {amount} أخرى لاستخدامها."],
+      ["cart.coupon-refused-no-saving", "f3fbe557e022", "لا تخصم شيئًا من هذا الطلب."],
+      ["cart.coupon-refused-held", "67c309b09276", "هي في طلب لم تدفع ثمنه بعد."],
+      ["cart.summary-discount-coupon", "152428da2871", "القسيمة"],
       ["cart.summary-discount", "f290a6635c46", "الخصم ({code})"],
       ["cart.summary-discounts", "bbf45efe4f37", "الخصومات"],
       ["cart.summary-discount-code", "af3e779f9e86", "رمز الخصم"],
@@ -5898,6 +5986,11 @@
       ["checkout.your-note", "b678d669517c", "ملاحظتك:"],
       ["checkout.paid-summary", "3381448b3d48", "ملخص الدفع"],
       [
+        "checkout.placed-coupon",
+        "11e925e63298",
+        "{has, select, yes {الطلب {reference}} other {طلبك}} · تم دفع {total} (يشمل خصم {discount} بقسيمتك). أُرسل تأكيد إلى {email}."
+      ],
+      [
         "checkout.placed-discount",
         "14a9776a89b8",
         "{has, select, yes {الطلب {reference}} other {طلبك}} · تم دفع {total} (يشمل خصم {discount}، الرمز {code}). أُرسل تأكيد إلى {email}."
@@ -6024,6 +6117,11 @@
         "checkout.notice-total-body",
         "7d5b75244f74",
         "تغيّر سعر منذ فتحك صفحة الدفع. راجع طلبك واضغط «ادفع» مرة أخرى. لم يُخصم أي مبلغ."
+      ],
+      [
+        "checkout.notice-refused-coupon",
+        "b9aa98edb74c",
+        "<b>لا تنطبق قسيمتك على هذا الطلب الآن.</b> راجع الإجمالي بدونها ثم اضغط «ادفع» مرة أخرى. لم يُخصم أي مبلغ."
       ],
       [
         "checkout.notice-refused-discount",
