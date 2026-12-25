@@ -4,12 +4,14 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { OffersPage } from '../src/offers/offers-page.tsx';
+import { offersFilterOf, offersHref } from '../src/offers/offers-filter.ts';
 import { offersChunkOf, offersPath } from '../src/storefront/offers.ts';
+import { storeOfferLinesOf } from '../src/storefront/store-offers.ts';
 import { FALLBACK_LISTING_SETTINGS } from '../src/catalog/listing-settings.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import { loadOffers } from '../src/storefront/source.ts';
 
-// The Offers page: the checks on the specials answer, the read of source.ts with the API on (which
+// The Offers page: the checks on the offers answer, the read of source.ts with the API on (which
 // route, failure is never an empty page) and the page's states.
 
 const reads = vi.hoisted(() => ({
@@ -38,6 +40,31 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: () => undefined, replace: () => undefined }),
 }));
+
+const ZONE = 'America/New_York';
+const NO_FACETS = { categories: [], areas: [] };
+/** "Buy 2, get 1 free" of a store on two named products and three more. */
+const LINE = {
+  store: 'farm',
+  storeName: 'Farm & Co',
+  kind: 'buy-get',
+  reward: { kind: 'percent', bps: 10_000, amount: null },
+  cap: null,
+  minSpend: null,
+  buyQty: 2,
+  getQty: 1,
+  groupQty: null,
+  setQty: null,
+  usesPerCustomer: 1,
+  timesPerOrder: null,
+  combinable: false,
+  endsAt: '2026-12-31T05:00:00Z',
+  productCount: 5,
+  products: [
+    { productId: '0199aaaa-0000-7000-8000-000000000201', name: 'Beef mince' },
+    { productId: '0199aaaa-0000-7000-8000-000000000202', name: 'Lamb chops' },
+  ],
+};
 
 afterEach(() => {
   cleanup();
@@ -88,11 +115,14 @@ const shelf = (items: unknown[], hasMore = false) =>
   ({ kind: 'ok', body: { items, hasMore } }) as const;
 
 describe('loadOffers', () => {
-  it('reads the specials route in chunks of 24, page by page', async () => {
-    reads.answers.set('search/specials', shelf([special(1)]));
+  it('reads the offers route in chunks of 24, page by page', async () => {
+    reads.answers.set('search/offers', shelf([special(1)]));
     const page = await loadOffers();
     expect(reads.paths).toContain(offersPath(1));
-    expect(offersPath(2)).toBe('search/specials?limit=24&page=2');
+    expect(offersPath(2)).toBe('search/offers?limit=24&page=2');
+    expect(offersPath(1, { category: 'c1', store: 'farm' })).toBe(
+      'search/offers?limit=24&page=1&category=c1&store=farm',
+    );
     expect(page).toMatchObject({
       kind: 'ok',
       items: [{ name: 'Special 1' }],
@@ -104,7 +134,7 @@ describe('loadOffers', () => {
 
   it('cuts page 2 from the chunks and says when more follow', async () => {
     const all = Array.from({ length: 30 }, (_, i) => special(i + 1));
-    reads.answers.set('search/specials', shelf(all, true));
+    reads.answers.set('search/offers', shelf(all, true));
     const page = await loadOffers(1, { pageSize: 12, span: 1 });
     expect(page).toMatchObject({ kind: 'ok', hasMore: true });
     expect(page.kind === 'ok' && page.items).toHaveLength(12);
@@ -125,7 +155,7 @@ describe('loadOffers', () => {
         ],
       },
     });
-    reads.answers.set('search/specials', shelf([special(1, { categoryIds: [child] })]));
+    reads.answers.set('search/offers', shelf([special(1, { categoryIds: [child] })]));
     const page = await loadOffers();
     // The card's category is the department ("meat"), not the deeper category ("beef"), which has
     // no illustration of its own and would show the general shopping bag.
@@ -133,20 +163,131 @@ describe('loadOffers', () => {
   });
 
   it('is failed, not empty, when the read fails', async () => {
-    expect(await loadOffers()).toEqual({ kind: 'failed' });
+    expect(await loadOffers()).toEqual({ kind: 'failed', filter: {} });
   });
 
   it('is an empty page when nothing is on special', async () => {
-    reads.answers.set('search/specials', shelf([]));
+    reads.answers.set('search/offers', shelf([]));
     expect(await loadOffers()).toEqual({
       kind: 'ok',
       items: [],
       page: 1,
       pageSize: 24,
       hasMore: false,
+      filter: {},
+      facets: NO_FACETS,
+      lines: [],
+    });
+  });
+
+  const TREE = {
+    kind: 'ok',
+    body: {
+      categories: [
+        { id: 'd1', parentId: null, slug: 'meat', name: 'Meat' },
+        { id: 'd2', parentId: null, slug: 'bakery', name: 'Bakery' },
+      ],
+    },
+  } as const;
+  const facets = {
+    categories: [
+      { id: 'd1', count: 3 },
+      { id: 'gone', count: 1 },
+      { id: 'd2', count: 2 },
+    ],
+    areas: [
+      { code: 'north', name: 'North side', count: 4 },
+      { code: 'south', name: null, count: 1 },
+    ],
+  };
+
+  it('asks for the category by its id, and names the choices with their counts', async () => {
+    reads.answers.set('catalog/categories', TREE);
+    reads.answers.set('search/offers', {
+      kind: 'ok',
+      body: { items: [special(1)], hasMore: false, facets, storeOffers: [LINE], timeZone: ZONE },
+    });
+    const page = await loadOffers(1, undefined, { category: 'meat', area: 'north' });
+    expect(reads.paths).toContain('search/offers?limit=24&page=1&category=d1&area=north');
+    expect(page).toMatchObject({
+      kind: 'ok',
+      filter: { category: 'meat', area: 'north' },
+      facets: {
+        categories: [
+          { value: 'meat', name: 'Meat', count: 3 },
+          { value: 'bakery', name: 'Bakery', count: 2 },
+        ],
+        areas: [
+          { value: 'north', name: 'North side', count: 4 },
+          { value: 'south', name: 'south', count: 1 },
+        ],
+      },
+      lines: [{ storeName: 'Farm & Co', kind: 'buy-get' }],
+    });
+  });
+
+  it('takes an unknown category off, and fails when the categories cannot be read', async () => {
+    reads.answers.set('search/offers', shelf([special(1)]));
+    reads.answers.set('catalog/categories', TREE);
+    expect(await loadOffers(1, undefined, { category: 'gone' })).toMatchObject({ filter: {} });
+    reads.answers.delete('catalog/categories');
+    expect(await loadOffers(1, undefined, { category: 'meat' })).toEqual({
+      kind: 'failed',
+      filter: { category: 'meat' },
     });
   });
 });
+
+describe('storeOfferLinesOf', () => {
+  const read = (over: Record<string, unknown>) =>
+    storeOfferLinesOf({ timeZone: ZONE, storeOffers: [{ ...LINE, ...over }] });
+
+  it('reads a line, and leaves out one that would be told with fewer terms', () => {
+    expect(read({})).toHaveLength(1);
+    for (const broken of [
+      { kind: 'cashback' },
+      { reward: { kind: 'percent', bps: 0 } },
+      { reward: { kind: 'fixed', amount: { amount: '-5', currency: 'AUD' } } },
+      { cap: { amount: 'x', currency: 'AUD' } },
+      { minSpend: undefined },
+      { getQty: null },
+      { usesPerCustomer: 0 },
+      { combinable: undefined },
+      { endsAt: 'soon' },
+      { store: '../admin' },
+      { products: [] },
+      { kind: 'multi-buy', groupQty: 3 },
+    ])
+      expect(read(broken), JSON.stringify(broken)).toEqual([]);
+    expect(storeOfferLinesOf({ storeOffers: [LINE], timeZone: 'Nowhere/Else' })).toEqual([]);
+    expect(storeOfferLinesOf({ storeOffers: 'x', timeZone: ZONE })).toEqual([]);
+  });
+});
+
+describe('offersFilterOf and offersHref', () => {
+  it('reads the address and writes it back in one order, without page 1', () => {
+    const filter = offersFilterOf({ store: 'farm', category: ['meat', 'x'], area: 'a b', q: '1' });
+    expect(filter).toEqual({ category: 'meat', store: 'farm' });
+    expect(offersHref(filter)).toBe('/offers?category=meat&store=farm');
+    expect(offersHref(filter, 2)).toBe('/offers?category=meat&store=farm&page=2');
+    expect(offersHref({})).toBe('/offers');
+  });
+});
+
+type Ok = Extract<Parameters<typeof OffersPage>[0]['page'], { kind: 'ok' }>;
+const okPage = (over: Partial<Ok> = {}): Ok => ({
+  kind: 'ok',
+  items: [],
+  page: 1,
+  pageSize: 24,
+  hasMore: false,
+  filter: {},
+  facets: NO_FACETS,
+  lines: [],
+  ...over,
+});
+const lineOf = (over: Record<string, unknown> = {}) =>
+  storeOfferLinesOf({ timeZone: ZONE, storeOffers: [{ ...LINE, ...over }] })[0]!;
 
 function show(
   page: Parameters<typeof OffersPage>[0]['page'],
@@ -166,34 +307,102 @@ describe('OffersPage', () => {
       new Map(),
       null,
     );
-    show({ kind: 'ok', items: chunk!.cards, page: 1, pageSize: 24, hasMore: false });
+    show(okPage({ items: chunk!.cards, hasMore: false }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Offers');
-    expect(screen.getByText('2 products on special')).toBeTruthy();
+    expect(screen.getByText('2 products on offer')).toBeTruthy();
     expect(screen.getAllByRole('article')).toHaveLength(2);
     expect(within(screen.getAllByRole('article')[0]!).getByRole('link').textContent).toBe(
       'Special 1',
     );
   });
 
-  it('says plainly when nothing is on special', () => {
-    show({ kind: 'ok', items: [], page: 1, pageSize: 24, hasMore: false });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
-      'No special prices right now',
-    );
+  it('says plainly when there are no offers', () => {
+    show(okPage({}));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('No offers right now');
   });
 
   it('says it could not load, with Try again, never "no offers"', () => {
-    show({ kind: 'failed' });
+    show({ kind: 'failed', filter: { area: 'north' } });
     expect(screen.getByRole('alert').textContent).toContain('We could not load the offers');
-    expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/offers');
-    expect(screen.queryByText('No special prices right now')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe(
+      '/offers?area=north',
+    );
+    expect(screen.queryByText('No offers right now')).toBeNull();
   });
 
   it('offers the next page of a long shelf as numbered pages by default', () => {
     const chunk = offersChunkOf({ items: [special(1)], hasMore: true }, new Map(), null);
-    show({ kind: 'ok', items: chunk!.cards, page: 1, pageSize: 24, hasMore: true });
+    show(okPage({ items: chunk!.cards, hasMore: true }));
     expect(screen.getByRole('link', { name: /Next/ }).getAttribute('href')).toBe('/offers?page=2');
     // The count of a whole shelf is not said for a part of it.
-    expect(screen.queryByText(/products on special/)).toBeNull();
+    expect(screen.queryByText(/products on offer/)).toBeNull();
+  });
+
+  const facets = {
+    categories: [
+      { value: 'meat', name: 'Meat', count: 3 },
+      { value: 'bakery', name: 'Bakery', count: 2 },
+    ],
+    areas: [{ value: 'north', name: 'North side', count: 5 }],
+  };
+
+  it('filters by category in the address, keeps the rest, and hides a group of one choice', () => {
+    show(okPage({ filter: { category: 'meat', store: 'farm' }, storeName: 'Farm & Co', facets }));
+    const chips = within(screen.getByRole('navigation', { name: 'Category' }));
+    expect(chips.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['All', '/offers?store=farm'],
+      ['Meat3, 3 products', '/offers?category=meat&store=farm'],
+      ['Bakery2, 2 products', '/offers?category=bakery&store=farm'],
+    ]);
+    expect(chips.getAllByRole('link')[1]!.getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('navigation', { name: 'Store area' })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Remove filter: Farm & Co' }).getAttribute('href'),
+    ).toBe('/offers?category=meat');
+    // Filtered to nothing is not "no offers".
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('No offers match');
+    expect(screen.getByRole('link', { name: 'See all offers' }).getAttribute('href')).toBe(
+      '/offers',
+    );
+  });
+
+  it("tells a store's offer with its goods, its limits and its last day in the Market's zone", () => {
+    show(okPage({ lines: [lineOf()] }));
+    const line = within(
+      within(screen.getByRole('region', { name: 'Offers from stores' })).getByRole('listitem'),
+    );
+    expect(line.getByRole('heading', { level: 3 }).textContent).toBe('Buy 2, get 1 free');
+    expect(line.getByText(/and 3 more/)).toBeTruthy();
+    expect(line.getByText('Once per customer · Not with other discounts')).toBeTruthy();
+    // It ends at midnight of the Market: the 30th is the last day there, already the 31st in UTC.
+    expect(line.getByText(/^Ends 30 Dec 2026$|^Ends Dec 30, 2026$/)).toBeTruthy();
+    expect(line.getByRole('link', { name: /Farm & Co/ }).getAttribute('href')).toBe('/s/farm');
+    expect(screen.queryByText('No offers right now')).toBeNull();
+  });
+
+  it.each([
+    [{ kind: 'sale', reward: { kind: 'percent', bps: 1250 } }, '12.5% off'],
+    [
+      { kind: 'cart', minSpend: { amount: '5000', currency: 'AUD' } },
+      'A$10 off when you spend A$50 or more',
+    ],
+    [{ kind: 'cart' }, 'A$10 off your order from this store'],
+    [{ kind: 'buy-get', reward: { kind: 'percent', bps: 5000 } }, 'Buy 2, get 50% off the next 1'],
+    [{ kind: 'multi-buy', groupQty: 3 }, '3 for A$10'],
+    [{ kind: 'bundle', setQty: 4 }, 'A$10 off a set of 4'],
+  ])('says %o as "%s"', (over, words) => {
+    const reward = { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } };
+    show(okPage({ lines: [lineOf({ reward, ...over })] }));
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(words);
+  });
+
+  it('folds the lines past three, and leaves them out of the later pages', () => {
+    const lines = Array.from({ length: 5 }, () => lineOf());
+    show(okPage({ lines }));
+    expect(screen.getByText('Show 2 more offers')).toBeTruthy();
+    cleanup();
+    const cards = offersChunkOf({ items: [special(1)], hasMore: false }, new Map(), null)!.cards;
+    show(okPage({ lines, items: cards, page: 2 }));
+    expect(screen.queryByText('Offers from stores')).toBeNull();
   });
 });

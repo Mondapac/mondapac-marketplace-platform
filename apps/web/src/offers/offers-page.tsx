@@ -1,15 +1,19 @@
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { BrowseCrumb } from '../catalog/browse-crumb.tsx';
 import type { ListingSettings } from '../catalog/listing-settings.ts';
 import { NO_FILTERS } from '../catalog/listing-state.ts';
 import { Crumbs, ProductResults } from '../catalog/results.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { OffersPage as OffersData } from '../storefront/offers.ts';
+import { isFiltered, offersHref } from './offers-filter.ts';
+import { OffersFilters } from './offers-filters.tsx';
+import { StoreOfferLines } from './store-offer-lines.tsx';
 
-// The Offers page (`/offers`): every product on special right now, newest special first, as the
-// site's card grid. It lists like a category does (storefront lazy load, phase 4): numbered pages,
-// a Load more button or automatic loading, by the Market's Product listings setting. The route
-// gives no total, so the pager offers the previous and the next page only.
+// The Offers page (`/offers`, marketing plan PR 2.6): the stores' own offers as short lines, then
+// every product that costs less right now as the site's card grid, with chips by category and area.
+// The grid lists like a category does (storefront lazy load, phase 4): numbered pages, a Load more
+// button or automatic loading, by the Market's Product listings setting.
 
 export function OffersPage({
   page,
@@ -41,6 +45,7 @@ function Body({
   readonly through: number;
 }) {
   const t = useTranslations('offers');
+  const { filter } = page;
   if (page.kind === 'failed')
     return (
       <div className="shop-empty" role="alert">
@@ -48,16 +53,26 @@ function Body({
         <h2>{t('failed')}</h2>
         <p>{t('failed-body')}</p>
         {/* A plain link: a full request, so the read really runs again. */}
-        <a className="btn ghost" href="/offers">
+        <a className="btn ghost" href={offersHref(filter)}>
           {t('try-again')}
         </a>
       </div>
     );
-  const none = (
+  const { lines } = page;
+  const none = isFiltered(filter) ? (
     <div className="shop-empty">
       <Icon name="tag" />
-      <h2>{t('none')}</h2>
-      <p>{t('none-body')}</p>
+      <h2>{t('no-match')}</h2>
+      <p>{t('no-match-body')}</p>
+      <Link className="btn" href="/offers">
+        {t('all-offers')}
+      </Link>
+    </div>
+  ) : (
+    <div className="shop-empty">
+      <Icon name="tag" />
+      <h2>{t('no-offers')}</h2>
+      <p>{t('no-offers-body')}</p>
       <BrowseCrumb className="btn" label={t('browse-products')} />
     </div>
   );
@@ -67,7 +82,18 @@ function Body({
     settings.style === 'numbered' && page.page === 1 && !page.hasMore && page.items.length > 0;
   return (
     <>
-      {whole ? <p className="offers-count">{t('count', { count: page.items.length })}</p> : null}
+      <OffersFilters filter={filter} facets={page.facets} storeName={page.storeName} />
+      {/* The lines are the first page's only; later pages go on with the products. */}
+      {page.page === 1 && lines.length > 0 ? (
+        <>
+          <StoreOfferLines lines={lines} title={t('lines-title')} />
+          <Link className="offers-stores" href="/sellers?offers=1">
+            {t('stores-with-offers')}
+            <Icon name="chevr" />
+          </Link>
+        </>
+      ) : null}
+      {whole ? <p className="offers-count">{t('on-offer', { count: page.items.length })}</p> : null}
       <ProductResults
         result={{
           items: page.items,
@@ -75,13 +101,14 @@ function Body({
           pageSize: page.pageSize,
           hasMore: page.hasMore,
         }}
-        hrefFor={(n) => (n === 1 ? '/offers' : `/offers?page=${n}`)}
-        empty={none}
+        hrefFor={(n) => offersHref(filter, n)}
+        // Lines without a product that costs less: the lines are the page.
+        empty={lines.length > 0 ? null : none}
         gridClass="shop-grid"
         loadMore={{
           scope: { offers: true },
           state: { filters: NO_FILTERS, sort: 'recommended', page: page.page },
-          path: '/offers',
+          path: offersHref(filter),
           through,
           settings,
         }}

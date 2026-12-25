@@ -7,6 +7,7 @@ import {
   loadMoreOffers,
   loadMoreStoreProducts,
 } from '../storefront/source.ts';
+import { offersFilterOf } from '../offers/offers-filter.ts';
 import { liveFiltersOf } from './live-filters.ts';
 import { listingStateOf } from './listing-state.ts';
 import { isListingPageSize, maxThroughOf } from './listing-settings.ts';
@@ -56,7 +57,7 @@ export async function loadMoreProducts(raw: unknown): Promise<ProductPage | null
   )
     return null;
   const { q, category, subcategory, direct, brand, store, offers } = scope;
-  // The brand, store and offers lists have no search words, category or filters: one scope only.
+  // The brand, store and offers lists have no search words or category here: one scope only.
   const named = [brand !== undefined, store !== undefined, offers !== undefined];
   if (named.some(Boolean)) {
     const others = [q, category, subcategory, direct];
@@ -66,7 +67,10 @@ export async function loadMoreProducts(raw: unknown): Promise<ProductPage | null
       return typeof brand === 'string' ? loadMoreBrandProducts(brand, page, pageSize) : null;
     if (store !== undefined)
       return typeof store === 'string' ? loadMoreStoreProducts(store, page, pageSize) : null;
-    return offers === true ? loadMoreOffers(page, pageSize) : null;
+    if (offers !== true) return null;
+    // The page's own filters are read back through its address parser.
+    const filter = offersFilterOf(Object.fromEntries(new URLSearchParams(query)));
+    return loadMoreOffers(page, pageSize, filter);
   }
   if (direct !== undefined && (typeof direct !== 'boolean' || category === undefined)) return null;
   if (q !== undefined && (typeof q !== 'string' || !WORDS.test(q))) return null;

@@ -13652,6 +13652,145 @@ button.login {
   margin-block-end: 12px;
   color: var(--sf-slate);
 }
+.offers-filters {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.offers-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.offers-group > p {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  font-weight: 600;
+}
+.offers-stores {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  text-decoration: none;
+}
+.offers-stores:hover {
+  text-decoration: underline;
+}
+.offers-stores .ico {
+  width: 16px;
+  height: 16px;
+}
+.offers-items {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+/* The stores' own offers as lines (marketing plan PR 2.6) */
+.ofls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ofls-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.ofls-head h2,
+.offers-items h2 {
+  font-size: calc(20px * var(--fs));
+  line-height: 1.25;
+  font-weight: 800;
+}
+.ofls-head p {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.ofls ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ofl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+  background: var(--sf-white);
+  overflow-wrap: anywhere;
+}
+.ofl h3 {
+  font-size: calc(17px * var(--fs));
+  line-height: 1.3;
+  font-weight: 800;
+}
+.ofl-goods a {
+  color: inherit;
+}
+.ofl-limits {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.ofl-store {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  margin-block: auto -8px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  text-decoration: none;
+}
+.ofl-store:hover {
+  text-decoration: underline;
+}
+.ofl-store .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.ofls summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--sf-teal);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.ofls summary::-webkit-details-marker {
+  display: none;
+}
+.ofls summary .ico {
+  width: 18px;
+  height: 18px;
+}
+.ofls details[open] summary {
+  margin-block-end: 8px;
+}
+.ofls details[open] summary .ico {
+  transform: rotate(180deg);
+}
+.ofls-less,
+.ofls details[open] .ofls-more {
+  display: none;
+}
+.ofls details[open] .ofls-less {
+  display: inline;
+}
 .br-sech {
   display: flex;
   flex-wrap: wrap;

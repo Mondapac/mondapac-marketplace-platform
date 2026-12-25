@@ -1,5 +1,6 @@
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
+import type { StoreOffers } from './offers.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
 import type { PictureSet, PictureSource } from './picture-set.ts';
 import type { ModulePicture, WidePicture } from './module-pictures.ts';
@@ -1362,6 +1363,8 @@ export interface SellerShop {
    * read is real: the tab then pages through the cards and shows a failed read inside the tab.
    */
   readonly storeProducts?: StoreProducts;
+  /** The store's live offers; absent when it has none (or the read failed): no Offers tab. */
+  readonly offers?: StoreOffers;
 }
 
 /**
