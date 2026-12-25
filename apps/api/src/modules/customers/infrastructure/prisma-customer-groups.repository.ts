@@ -277,6 +277,40 @@ export class PrismaCustomerGroupRepository implements CustomerGroupRepository {
       kind: 'manual' as const,
     };
   }
+
+  async membersAmong(
+    market: MarketContext,
+    groupId: Id<'CustomerGroup'>,
+    accountIds: readonly Id<'Account'>[],
+    now: Temporal.Instant,
+  ) {
+    const tx = this.prisma.tx(market);
+    const { marketId } = market;
+    const group = await tx.customersCustomerGroup.findFirst({
+      where: { marketId, id: groupId },
+      select: { archivedAt: true, kind: true, rule: true, version: true },
+    });
+    if (group === null) return null;
+    const among = { in: [...accountIds] };
+    const rule = group.kind === 'rule' ? storedRule(group) : null;
+    let rows: readonly { readonly accountId: string }[] = [];
+    if (group.kind !== 'rule') {
+      rows = await tx.customersCustomerGroupMember.findMany({
+        where: { marketId, groupId, accountId: among },
+        select: { accountId: true },
+      });
+    } else if (rule !== null) {
+      rows = await tx.customersCustomerDirectory.findMany({
+        where: { marketId, accountId: among, AND: ruleWhere(rule, now) },
+        select: { accountId: true },
+      });
+    }
+    return {
+      accountIds: rows.map((row) => row.accountId as Id<'Account'>),
+      archived: group.archivedAt !== null,
+      version: group.version,
+    };
+  }
 }
 
 const ruleJson = (rule: CustomerGroupRule) => rule as unknown as Prisma.InputJsonObject;

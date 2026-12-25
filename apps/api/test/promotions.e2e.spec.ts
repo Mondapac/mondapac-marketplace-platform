@@ -61,6 +61,8 @@ import { GrantCoupon } from '../src/modules/promotions/application/use-cases/gra
 import { ListCustomerCoupons } from '../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
 import { SaveCode } from '../src/modules/promotions/application/use-cases/save-code.use-case';
 import { ListMyCoupons } from '../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
+import { ViewReceivedInvite } from '../src/modules/promotions/application/use-cases/view-received-invite.use-case';
+import { ViewReferralOffer } from '../src/modules/promotions/application/use-cases/view-referral-offer.use-case';
 import { ViewMyReferral } from '../src/modules/promotions/application/use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from '../src/modules/promotions/application/use-cases/view-my-upcoming-cashback.use-case';
 import { GenerateBatchCodes } from '../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
@@ -202,6 +204,8 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['credits', ListPromotionCredits],
     ['customer-usages', ListCustomerPromotionUsages],
     ['my-referral', ViewMyReferral],
+    ['received-invite', ViewReceivedInvite],
+    ['referral-offer', ViewReferralOffer],
     ['upcoming-cashback', ViewMyUpcomingCashback],
     ['apply-referral', ApplyReferralCode],
     ['grant-coupon', GrantCoupon],
@@ -1936,7 +1940,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         referrer: { creditMinor: 1000n, coupon: null },
         referee: {
           creditMinor: null,
-          coupon: { promotionId: id<'Promotion'>(0xc002), amountMinor: 1000n, days: 30 },
+          coupon: { amountMinor: 1000n, days: 30, minSpendMinor: 4000n },
         },
         minFirstOrderMinor: 5000n,
         qualifyWithinDays: 30,
@@ -1945,6 +1949,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         maxRewarded: 10,
         pending: 1,
         qualified: 2,
+        earnedMinor: 2000n,
       });
       const response = await http()
         .get('/promotions/referral/me')
@@ -1955,8 +1960,18 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         code: 'ABCDEFGH2345',
         referrerRewardMinor: '1000',
         refereeRewardMinor: '1000',
-        referrer: { creditMinor: '1000', couponMinor: null, couponDays: null },
-        referee: { creditMinor: null, couponMinor: '1000', couponDays: 30 },
+        referrer: {
+          creditMinor: '1000',
+          couponMinor: null,
+          couponDays: null,
+          couponMinSpendMinor: null,
+        },
+        referee: {
+          creditMinor: null,
+          couponMinor: '1000',
+          couponDays: 30,
+          couponMinSpendMinor: '4000',
+        },
         minFirstOrderMinor: '5000',
         qualifyWithinDays: 30,
         testMode: false,
@@ -1964,11 +1979,74 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         maxRewarded: 10,
         pending: 1,
         qualified: 2,
+        earnedMinor: '2000',
       });
       expect(actors).toEqual(['customer']);
       // Without a session the use case sees an anonymous actor and refuses it (access declaration).
       await http().get('/promotions/referral/me').set({ 'x-market-id': code });
       expect(actors).toEqual(['customer', 'anonymous']);
+    });
+
+    it('tells anybody what a friend’s invite gives, without a session', async () => {
+      await boot();
+      const offer = {
+        refereeRewardMinor: 1000n,
+        referee: { creditMinor: 1000n, coupon: null },
+        currency: 'AUD',
+        minFirstOrderMinor: 5000n,
+        qualifyWithinDays: 30,
+      };
+      next = ok(offer);
+      const URL = '/promotions/referral-offer';
+      const response = await http().get(URL).set({ 'x-market-id': code });
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toEqual({
+        refereeRewardMinor: '1000',
+        referee: {
+          creditMinor: '1000',
+          couponMinor: null,
+          couponDays: null,
+          couponMinSpendMinor: null,
+        },
+        currency: 'AUD',
+        minFirstOrderMinor: '5000',
+        qualifyWithinDays: 30,
+      });
+      expect(calls.at(-1)).toEqual({ name: 'referral-offer', input: {} });
+      next = err({ code: 'promotions.not-found' });
+      expect((await http().get(URL).set({ 'x-market-id': code })).status).toBe(404);
+    });
+
+    it('gives the invite the customer joined by, or null', async () => {
+      await boot();
+      const expiresAt = START.add({ hours: 24 });
+      next = ok({
+        canJoin: false,
+        invite: {
+          state: 'waiting',
+          refereeRewardMinor: 1000n,
+          referee: { creditMinor: 1000n, coupon: null },
+          currency: 'AUD',
+          minFirstOrderMinor: 0n,
+          expiresAt,
+        },
+      });
+      const read = () =>
+        http()
+          .get('/promotions/referral/invite')
+          .set({ 'x-market-id': code, ...customer() });
+      const response = await read();
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toMatchObject({
+        canJoin: false,
+        invite: { state: 'waiting', minFirstOrderMinor: '0', expiresAt: expiresAt.toString() },
+      });
+      next = ok({ canJoin: true, invite: null });
+      expect((await read()).body).toEqual({ canJoin: true, invite: null });
+      await http().get('/promotions/referral/invite').set({ 'x-market-id': code });
+      expect(actors).toEqual(['customer', 'customer', 'anonymous']);
     });
 
     it('applies a code with CSRF, a closed JSON body and the use case’s refusals', async () => {

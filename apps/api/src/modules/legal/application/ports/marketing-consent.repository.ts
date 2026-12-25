@@ -21,6 +21,12 @@ export interface MarketingConsentRecord {
   readonly createdAt: Temporal.Instant;
 }
 
+/** What of a given consent decides which kinds it covers. */
+export type GrantedConsent = Pick<
+  MarketingConsentRecord,
+  'accountId' | 'granted' | 'source' | 'kinds'
+>;
+
 /** One change, appended to the history and never changed. */
 export interface MarketingConsentChange {
   readonly id: Id<'MarketingConsentChange'>;
@@ -44,6 +50,14 @@ export interface MarketingConsentRepository {
     accountId: Id<'Account'>,
     channel: MarketingChannel,
   ): Promise<MarketingConsentRecord | null>;
+
+  /** The consents given now on a channel, by account id, after the account given. */
+  grantedPage(
+    market: MarketContext,
+    channel: MarketingChannel,
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly GrantedConsent[]>;
 
   /**
    * One account's changes of the Market, of the channels given (null: all), by time then id in

@@ -134,6 +134,9 @@ beforeEach(() => {
     [MINE]: mine([]),
     [WALLET]: { status: 404, body: { code: 'wallet.disabled' } },
     [CLUB]: { status: 404, body: { code: 'memberships.club-closed' } },
+    // The invites have their own spec (invite-friends.spec.tsx).
+    'GET promotions/referral/me': { status: 404, body: { code: 'promotions.not-found' } },
+    'GET promotions/referral/invite': { status: 200, body: { canJoin: false, invite: null } },
   };
   forgetCsrfToken();
   forgetReviewsOpen();
@@ -678,13 +681,14 @@ describe('the code box', () => {
 });
 
 describe('the menu', () => {
-  it('marks Rewards on the club and store credit pages too, and leads back to the account', () => {
+  it('marks Rewards on the club, store credit and invite pages too, and leads back to the account', () => {
     let current: string | undefined;
     const Current = () => {
       current = useAccountCurrent();
       return null;
     };
-    for (const path of ['/account/rewards', '/account/club', '/account/credit']) {
+    for (const page of ['rewards', 'club', 'credit', 'invite']) {
+      const path = `/account/${page}`;
       pathname = path;
       render(<Current />);
       expect(current).toBe('/account/rewards');

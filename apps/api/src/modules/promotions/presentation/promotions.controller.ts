@@ -41,6 +41,8 @@ import { ListCustomerPromotionCredits } from '../application/use-cases/list-cust
 import { ListCustomerPromotionUsages } from '../application/use-cases/list-customer-promotion-usages.use-case';
 import { ListPromotionCredits } from '../application/use-cases/list-promotion-credits.use-case';
 import { ViewMyReferral } from '../application/use-cases/view-my-referral.use-case';
+import { ViewReceivedInvite } from '../application/use-cases/view-received-invite.use-case';
+import { ViewReferralOffer } from '../application/use-cases/view-referral-offer.use-case';
 import { ViewMyUpcomingCashback } from '../application/use-cases/view-my-upcoming-cashback.use-case';
 import { ViewStoreFollowGift } from '../application/use-cases/view-store-follow-gift.use-case';
 import { GenerateBatchCodes } from '../application/use-cases/generate-batch-codes.use-case';
@@ -89,6 +91,10 @@ import {
   customerUsagesBody,
   MyReferralBody,
   myReferralBody,
+  ReceivedInviteBody,
+  receivedInviteBody,
+  ReferralOfferBody,
+  referralOfferBody,
   BatchCodeSummaryBody,
   BudgetRequest,
   GenerateBatchCodesRequest,
@@ -1520,6 +1526,7 @@ export class CustomerReferralController {
   constructor(
     private readonly viewMine: ViewMyReferral,
     private readonly apply: ApplyReferralCode,
+    private readonly received: ViewReceivedInvite,
   ) {}
 
   @Get('me')
@@ -1540,13 +1547,34 @@ export class CustomerReferralController {
     );
   }
 
+  @Get('invite')
+  @ApiOperation({
+    summary: "The friend's invite the customer joined by, and whether they may still join by one",
+    description:
+      'Also after the program was switched off: an invite keeps its own terms. `waiting` and ' +
+      '`ended` never say why. The invite is null when there is none.',
+  })
+  @ApiOkResponse({ type: ReceivedInviteBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'promotions.unavailable' })
+  async invite(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    const result = await this.received.execute(context, {});
+    return receivedInviteBody(
+      settle(this.#logger, 'promotions.view-received-invite-route', context, result, 'read'),
+    );
+  }
+
   @Post('apply')
   @HttpCode(200)
   @ApiOperation({
     summary: "Apply a friend's referral code (a new customer, before the first order)",
     description:
       'An unknown code, or a Market with no live program, is promotions.not-found. The own code, ' +
-      'an earlier order (or an unreadable order history) and an earlier referral are all ' +
+      'the code of a customer with all the rewarded friends allowed, an earlier order (or an ' +
+      'unreadable order history) and an earlier referral are all ' +
       'promotions.referral-not-eligible (409). The reward is paid after the first qualifying ' +
       'order is delivered.',
   })
@@ -1570,6 +1598,35 @@ export class CustomerReferralController {
     const result = await this.apply.execute(context, { code });
     return appliedReferralBody(
       settle(this.#logger, 'promotions.apply-referral-route', context, result, 'applied'),
+    );
+  }
+}
+
+/**
+ * What a friend's invite gives a new customer, for the page an invite link opens. Public (no session
+ * read); it takes no code and holds no customer data.
+ */
+@ApiTags('promotions')
+@RoutePopulation('customer')
+@Controller('promotions/referral-offer')
+export class ReferralOfferController {
+  readonly #logger = new Logger('ReferralOfferController');
+
+  constructor(private readonly offer: ViewReferralOffer) {}
+
+  @Get()
+  @ApiOperation({
+    summary: "What a friend's invite gives a new customer",
+    description: 'promotions.not-found while no program is live, also while one is in test mode.',
+  })
+  @ApiOkResponse({ type: ReferralOfferBody })
+  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled or promotions.not-found' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'promotions.unavailable' })
+  async read(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    noStore(response);
+    const result = await this.offer.execute(context, {});
+    return referralOfferBody(
+      settle(this.#logger, 'promotions.view-referral-offer-route', context, result, 'read'),
     );
   }
 }

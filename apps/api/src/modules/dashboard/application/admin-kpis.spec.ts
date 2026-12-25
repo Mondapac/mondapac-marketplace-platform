@@ -260,6 +260,7 @@ const newBuyers: NewBuyersAnswer = {
       rateBp: 3000,
     },
     firstOrderDiscount: { status: 'available', costPerNewBuyer: 450n, orders: 12, shareBp: 6000 },
+    friendInvites: { status: 'available', buyers: 6, shareBp: 3000 },
   },
 };
 

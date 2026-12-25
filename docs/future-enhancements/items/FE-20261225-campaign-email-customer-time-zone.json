@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-email-customer-time-zone",
+  "area": "admin",
+  "title": "Send a campaign email by the customer's own clock",
+  "desc": "Quiet hours and the send time follow the Market's clock. At launch (Greater Brisbane) that is the customer's own; in another state it can be up to three hours off.",
+  "src": "docs/modules/marketing/campaign-emails.md (marketing plan PR 5.3)",
+  "date": "2026-12-25",
+  "trig": "before campaign emails go live for customers outside the Market's launch zone",
+  "prio": "متوسط",
+  "status": "موکول"
+}
