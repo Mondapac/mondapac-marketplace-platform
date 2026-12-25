@@ -13,9 +13,9 @@ import { CustomersBulk } from './customers-bulk.tsx';
 import { GroupDialog } from './group-dialog.tsx';
 import { GroupMembersDialog } from './group-members-dialog.tsx';
 import { GroupPage } from './group-page.tsx';
+import type { STARTING_POINTS } from './group-rule.ts';
 import {
   EMPTY_RULE_FORM,
-  STARTING_POINTS,
   formOfStart,
   readRuleForm,
   ruleFormOf,
