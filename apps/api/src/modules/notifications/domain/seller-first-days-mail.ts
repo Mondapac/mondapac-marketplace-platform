@@ -18,13 +18,9 @@ export function firstProductLiveMail(input: {
 
 export function noProductYetMail(input: {
   readonly panelUrl: string;
-  /** Null leaves the line about help out. */
-  readonly supportEmail: string | null;
   readonly locale: string;
 }): RenderedMessage {
   return renderTemplate('seller-no-product-yet', input.locale, {
-    support:
-      input.supportEmail === null ? '' : `\n\nIf you need help, email us at ${input.supportEmail}.`,
     panelUrl: input.panelUrl,
   });
 }

@@ -8,7 +8,6 @@ import {
   ownerAddress,
   sellingNow,
   sendTo,
-  supportAddress,
   type SellerFirstDaysDependencies,
 } from '../seller-first-days-flow';
 
@@ -16,7 +15,10 @@ const DAY_HOURS = 24;
 /** The reminder goes out this many days after the approval; one that is a week late is not sent. */
 export const NO_PRODUCT_REMINDER_FROM_DAYS = 7;
 export const NO_PRODUCT_REMINDER_TO_DAYS = 14;
-/** Sellers read per page (the may-sell contract takes 100), and pages per run. */
+/**
+ * Sellers read per page (the may-sell contract takes 100), and pages per run. Each run starts at the
+ * oldest due row again, so over 1000 suspended sellers in one window would delay newer ones.
+ */
 export const NO_PRODUCT_PAGE_SIZE = 100;
 export const MAX_NO_PRODUCT_PAGES = 10;
 /** A seller's row leaves this many days after its approval. */
@@ -104,7 +106,6 @@ export class SendNoProductReminders extends UseCase<
     if (panelUrl === null) return;
     const now = deps.clock.now();
     const daysAgo = (days: number) => now.subtract({ hours: days * DAY_HOURS });
-    let support: string | null | undefined;
     let after: ApprovedSeller | null = null;
     for (let page = 0; page < MAX_NO_PRODUCT_PAGES; page += 1) {
       const due = await deps.unitOfWork.run(
@@ -133,9 +134,6 @@ export class SendNoProductReminders extends UseCase<
           continue;
         }
         const to = hasProduct ? null : await ownerAddress(deps, context, sellerId);
-        if (!hasProduct && to !== null && support === undefined) {
-          support = await supportAddress(deps, context);
-        }
         const taken = await deps.unitOfWork.run(market, async () =>
           ok(await deps.firstDays.takeReminder(market, sellerId, now)),
         );
@@ -152,7 +150,6 @@ export class SendNoProductReminders extends UseCase<
             to,
             noProductYetMail({
               panelUrl,
-              supportEmail: support ?? null,
               locale: deps.policy.formatLocale(market),
             }),
           );

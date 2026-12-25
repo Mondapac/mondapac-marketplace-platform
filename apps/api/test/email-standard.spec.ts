@@ -115,7 +115,6 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   body: 'From shops near you, until Thursday.',
   pageUrl: 'https://www.mondapac.com.au/go/fresh-dates',
   product: '\n\nProduct: Loose black tea, 500 g',
-  support: '\n\nIf you need help, email us at support@mondapac.com.au.',
   panelUrl: 'https://seller.au.mondapac.test/sign-in',
 };
 

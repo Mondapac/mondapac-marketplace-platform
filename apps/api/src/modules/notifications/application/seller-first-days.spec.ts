@@ -167,7 +167,6 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       firstDays,
-      contacts: { latest: () => Promise.resolve({ email: 'help@example.test' }) },
       catalog: {
         offerNames: () => Promise.resolve(ok(names)),
         sellersWithProducts: () => Promise.resolve(ok(withProducts)),
@@ -275,7 +274,7 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
     expect(await remindAfter(WEEK + 2)).toMatchObject({ value: { outcomes: { sent: 0 } } });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: 'owner@example.test', family: 'account' });
-    expect(sent[0]!.text).toContain('email us at help@example.test');
+    expect(sent[0]!.text).toContain(signIn);
   });
 
   it('never reminds a seller who has a product, even when it is deleted later', async () => {

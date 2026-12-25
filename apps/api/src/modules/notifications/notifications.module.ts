@@ -420,7 +420,6 @@ const recordReviewRequestProvider: FactoryProvider<RecordReviewRequest> = {
 const SELLER_FIRST_DAYS_PORTS: readonly [keyof SellerFirstDaysDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['firstDays', SELLER_FIRST_DAYS_REPOSITORY],
-  ['contacts', SUPPORT_CONTACT_REPOSITORY],
   ['catalog', CATALOG_FACADE],
   ['sellers', SELLERS_FACADE],
   ['identity', IDENTITY_FACADE],

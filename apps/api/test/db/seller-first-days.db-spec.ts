@@ -86,8 +86,10 @@ describe.each(TEST_MARKETS)('seller first days in market %s (database)', (code) 
   it('takes a reminder once', async () => {
     const { sellerId } = await approvedDaysAgo(8);
     expect(await unit(other, () => firstDays.takeReminder(other, sellerId, NOW))).toBe(false);
-    expect(await unit(market, () => firstDays.takeReminder(market, sellerId, NOW))).toBe(true);
-    expect(await unit(market, () => firstDays.takeReminder(market, sellerId, NOW))).toBe(false);
+    const reminder = () => unit(market, () => firstDays.takeReminder(market, sellerId, NOW));
+    const taken = await Promise.all([reminder(), reminder()]);
+    expect(taken.sort()).toEqual([false, true]);
+    expect(await reminder()).toBe(false);
     expect(await due()).toEqual([]);
   });
 

@@ -14,7 +14,8 @@ still waits for the seller to submit its offer.
   `catalog.offer-published.v1`. The mail is taken for one event before the send: a retry of that
   event sends again (at least once), any other product sends nothing, also one published at the same
   moment. A seller who may not sell now, or has no owner address, is skipped and the mail stays free
-  for the next product. The product's line is left out when its name cannot be read.
+  for the next product. The product's line is left out when its name cannot be read. Accepted: a publication handled before
+  the approval was recorded (a delayed delivery) sends nothing; the next product takes the mail.
 - **No product after a week:** the job `notifications.seller-first-days` runs every hour per hosted
   Market and reads sellers approved 7 to 14 days ago. A seller with a product or an Offer, a draft
   included (`CATALOG_FACADE.sellersWithProducts`), gets no reminder, ever. A suspended seller is
@@ -34,7 +35,8 @@ DELETE, and UPDATE only the three taken columns. Rows are deleted 365 days after
 
 ## Release
 
-Migration first, then API and worker together. Rolling back drops the record: a seller approved
+Migration first, then API and worker together. To go back: API and worker first, then `down.sql`.
+Rolling back drops the record: a seller approved
 before the rollback gets neither mail afterwards.
 
 ## Deferred (FE register)
