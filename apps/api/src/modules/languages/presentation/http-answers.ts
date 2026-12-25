@@ -27,6 +27,8 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'translations.rejected': 422,
   'translations.not-awaiting-approval': 409,
   'translations.own-text': 409,
+  'translations.ai-draft': 409,
+  'translations.human-only': 409,
   'translations.columns-invalid': 422,
   'batch.too-large': 413,
   // The refusals of the translation file (the shared XLSX reader; the same statuses as the catalog's).

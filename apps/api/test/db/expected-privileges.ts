@@ -1828,8 +1828,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'languages.translations': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'ai_doubts',
+        'ai_model',
+        'ai_note',
+        'ai_run',
         'approved_by_account_id',
         'author_account_id',
+        'author_kind',
         'english_fingerprint',
         'sensitive',
         'status',

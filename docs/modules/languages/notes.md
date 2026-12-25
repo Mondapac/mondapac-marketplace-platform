@@ -305,8 +305,10 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   the same `POST languages/admin/translations/import` as a translator file, so every row passes the
   fingerprint, ICU and claim checks and gets the module's review state. A language that already has texts,
   or is not a Draft, is left alone. Nothing publishes a language: buyers see no change.
+- Since translation plan 2.1 the pack imports every row as an **AI draft** (below), because an AI wrote them: nothing
+  is live until a person approves it. The counts in the next lines are of the first import.
 - Texts: `scripts/ops-data/translations/draft-fa-ar.json` (the 5 Dec workbook, rows `[key, fingerprint,
-text, draft?]`). A fourth cell imports the row as a Draft: `native-review` (26 per language),
+text, draft?]`). A fourth cell says why a row needs care and goes into Details (until plan 2.1 it imported the row as a Draft): `native-review` (26 per language),
   `second-approval` (the translator marked a claim the claim check does not find: 1 Arabic row) and
   `reworded` (2 per language, see below). The 14 identity-mail rows whose English changed only from
   "MondaPac" to "Mondapac" carry the new fingerprint (their text already said Mondapac).
@@ -594,6 +596,42 @@ there: the picker and the guest's cookie follow the published list. See
   could ever save them. A form that drops a placeholder of the English is now refused.
 - Texts already stored are not judged again by themselves. An Approve runs the checks, so an older row that
   breaks a new rule is refused there and has to be corrected first.
+
+## AI drafts (translation plan 2.1, second part; ADR-0068 decision 5)
+- **What it is:** a translation with `author_kind = 'ai'`, a model and a run, no author account, always status
+  `draft`. It is live only after a person approved it: `translations_ai_approved_check` ties `reviewed` to
+  `approved_by_account_id`, whatever the kind of the text. An ordinary draft (`asDraft`) has a person as author.
+- **How it comes in:** only by `POST languages/admin/translations/import` with `aiDrafts: true` and the file of the
+  draft tools ([drafts.md](drafts.md)). The server sets the author kind; the ordinary import refuses such a file by its
+  column names, and this one refuses a translator's file. Marks are read as untrusted: the server adds its own doubts
+  (`recheckDraft`, claim words) and a file can take none away. `human-only` texts and unknown marks are refused.
+- **A person's work wins:** a draft never replaces a text that a person wrote (also when its English changed), nor
+  AI's words that a person approved for the present English (`kept`). A newer draft replaces an older draft.
+- **Who approves:** one person with `languages.translation.approve`, also a sensitive text, because the author is no
+  person. **Two different people** for `consent.`, `cookies.` and `review-policy.` (`TWO_PEOPLE_KEY_PREFIXES`,
+  coordinator, 25 Dec 2026): the first approval takes the text over as that person's and leaves it in Needs approval.
+  A person's own translation of these texts is sensitive too, so it also waits for somebody else. The migration
+  sends the ones that a single person made live back to Needs approval.
+- **Who edits becomes the author:** a changed draft is an ordinary save. The same words saved again are refused
+  (`translations.ai-draft`: approve them instead). When the English changed after the draft came in, there is no
+  draft to approve: a person may save the words again as their own (Enter in the open cell), or a new draft run replaces them.
+- **A translator's file approves nothing:** AI's words in it stay what they are (`unchanged`), and the words of an
+  AI draft that another text replaced since the file was made are refused (`ai-draft`, `earlierAiTexts`).
+- **The history** keeps model and run in each revision of a draft (`changed_by_kind`); the import's audit row says
+  `author: ai` and who uploaded the file. The uploader is responsible for the file: the server cannot prove that
+  a model wrote it, so one person with both permissions could upload their own claim text as a draft and approve it
+  (judged acceptable by Hassan, 25 Dec 2026: the team is small). To look for it, compare the actors of the audit rows
+  `languages.translation.saved` with `author: ai` and `languages.translation.approved` of the same target.
+- **Admin panel:** the drafts stand in the view Needs approval with the badge "AI draft", their doubts and the note
+  of the second reading (plain text, a model wrote it). Filter "AI draft with a doubt". The dialog shows the words
+  before the approval; the bulk Approve leaves AI drafts out. Upload: "What is in the file?" › AI drafts.
+- **Deploy:** the migration when nobody edits languages, then every API and worker node, then the panel. Import no
+  AI file and let nobody translate before the last old node is gone: an old node shows a draft without its
+  marks and would still take a consent, cookie or review-policy text from one person.
+- **Rollback:** the older image can run on the new tables. It takes an AI draft for an ordinary draft: it never
+  shows it to a buyer and cannot approve it, and a save over it fails on `translations_author_check` (nothing is
+  lost or made live). After the first AI import there is no way back but forward: drafts and their history cannot
+  be deleted, and `down.sql` always refuses.
 
 ## The Languages page with three columns (translation plan 1.7)
 
