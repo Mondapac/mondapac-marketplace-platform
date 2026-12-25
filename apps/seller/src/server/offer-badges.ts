@@ -5,17 +5,24 @@ import {
   type CertificateList,
   type CertificateOptions,
 } from '../certificates/types.ts';
-import { badgeChoicesOf, type BadgeChoice } from '../catalog/offer-badges-logic.ts';
+import {
+  badgeChoicesOf,
+  badgesToEarnOf,
+  type BadgeChoice,
+  type BadgeToEarn,
+} from '../catalog/offer-badges-logic.ts';
 import { serverGet } from './server-fetch.ts';
 
 export interface OfferBadgeData {
   readonly choices: readonly BadgeChoice[];
+  /** The badges that need a certificate the seller does not hold yet. */
+  readonly toEarn: readonly BadgeToEarn[];
   readonly names: Readonly<Record<string, string>>;
   /** True when the certificates could not be read (timeout or error): the card must not claim there is none. */
   readonly unavailable: boolean;
 }
 
-const NONE: OfferBadgeData = { choices: [], names: {}, unavailable: false };
+const NONE: OfferBadgeData = { choices: [], toEarn: [], names: {}, unavailable: false };
 
 /**
  * What the "Badges" card of an offer page needs beyond the offer: the types the seller holds an
@@ -42,13 +49,14 @@ export async function loadOfferBadgeData(
         )
       : {};
   if (list.kind !== 'ok' || options.kind !== 'ok') {
-    return { choices: [], names: names0, unavailable: true };
+    return { choices: [], toEarn: [], names: names0, unavailable: true };
   }
   const names = new Map(
     options.body.types.map((type) => [type.code, typeName(type.names, type.code, locale)]),
   );
   return {
     choices: badgeChoicesOf(list.body.certificates, carried, names),
+    toEarn: badgesToEarnOf(options.body.types, list.body.certificates, carried, locale),
     names: Object.fromEntries(names),
     unavailable: false,
   };
