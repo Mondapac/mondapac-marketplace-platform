@@ -1,13 +1,14 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { CommissionPayoutsReportingFacade } from '../../commission-payouts';
 import {
   MAX_RANKED_DISCOUNTS,
   type DiscountCostKind,
   type PromotionsReportingFacade,
 } from '../../promotions';
 import type { DiscountSources } from '../application/ports/discount-sources';
-import type { CodeKind, DiscountKind, DiscountTotals } from '../domain/discount-cost';
+import type { CodeKind, DiscountKind, DiscountTotals, RewardTotals } from '../domain/discount-cost';
 import type { InstantWindow } from '../domain/period';
 
 export const DISCOUNT_KIND_OF: Readonly<Record<DiscountCostKind, DiscountKind>> = {
@@ -24,12 +25,14 @@ const failureOf = (error: { readonly code: string }): SourceFailure =>
     : { code: 'access.unavailable' };
 
 /**
- * {@link DiscountSources} on promotions' `discountCost` and `codePromotions`. A refusal of the key passes through (the
+ * {@link DiscountSources} on promotions' `discountCost` and `codePromotions` and the seller ledger's
+ * `commissionRewardCost`. A refusal of the key passes through (the
  * dashboard leaves the section out); anything else is `access.unavailable`.
  */
 export class FacadeDiscountSources implements DiscountSources {
   constructor(
     private readonly promotions: Pick<PromotionsReportingFacade, 'discountCost' | 'codePromotions'>,
+    private readonly ledger: Pick<CommissionPayoutsReportingFacade, 'commissionRewardCost'>,
   ) {}
 
   async totalsOf(
@@ -48,6 +51,15 @@ export class FacadeDiscountSources implements DiscountSources {
       // promotions does not know refunds: until reporting's own rows are complete they stay in.
       returned: null,
     });
+  }
+
+  async rewardsOf(
+    context: CallContext,
+    currency: string,
+    window: InstantWindow,
+  ): Promise<Result<RewardTotals, SourceFailure>> {
+    const answer = await this.ledger.commissionRewardCost(context, { window, currency });
+    return answer.ok ? answer : err(failureOf(answer.error));
   }
 
   async codeKinds(

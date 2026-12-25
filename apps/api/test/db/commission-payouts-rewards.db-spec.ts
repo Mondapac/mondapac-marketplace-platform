@@ -22,6 +22,7 @@ import type {
 } from '../../src/modules/commission-payouts/contracts';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
+import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -171,14 +172,14 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       orderId: order.orderId,
       sellerOrders: [order.held],
     });
-  const pay = (order: TestOrder) =>
+  const pay = (order: TestOrder, paidAt = T0) =>
     new RecordSellerOrderPaid(gate, deps).execute(system, {
       orderId: order.orderId,
       sellerOrderId: order.sellerOrderId,
       sellerId: order.sellerId,
       currency,
       shipping: 0n,
-      paidAt: T0,
+      paidAt,
       lines: [order.line],
     });
   const refund = (
@@ -565,6 +566,42 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     const line = { ...order.held.lines[0]!, quotedReward: -1n };
     expect(await hold({ ...order, held: { ...order.held, lines: [line] } })).toEqual(invalid);
     expect(await statusOf(order)).toEqual([]);
+  });
+
+  it('sums what rewards took off a period, less every later refund, in its Market', async () => {
+    const sellerId = ids.next<'Seller'>();
+    await grant(sourceOf(), amountFor(sellerId, 1_500n));
+    // Hours of its own, so that the other tests' orders are not in the window.
+    const from = T0.add({ hours: 200 });
+    const window = { from, to: from.add({ hours: 1 }) };
+    const reader = new PrismaLedgerReportReader(db.service);
+    const costOf = (at = window, inMarket = market, money = currency) =>
+      db.unitOfWork.run(inMarket, async () => ok(await reader.rewardCost(inMarket, at, money)), {
+        readOnly: true,
+      });
+    const paidAt = async (at: Temporal.Instant, withHold = true) => {
+      const order = orderOf(sellerId);
+      if (withHold) await hold(order);
+      await pay(order, at);
+      return order;
+    };
+    const none = ok({ orders: 0, uses: 0, amount: 0n });
+    expect(await costOf()).toEqual(none);
+    const half = await paidAt(from);
+    const whole = await paidAt(from.add({ minutes: 1 }));
+    await paidAt(from.add({ minutes: 2 }));
+    await paidAt(from.add({ minutes: 3 }), false);
+    await paidAt(window.to);
+    expect(await costOf()).toEqual(ok({ orders: 3, uses: 3, amount: 900n }));
+
+    await refund(half, 0, 1);
+    await refund(whole, 0, 2);
+    expect(await costOf()).toEqual(ok({ orders: 2, uses: 2, amount: 450n }));
+    expect(await costOf({ from: window.to, to: window.to.add({ hours: 1 }) })).toEqual(
+      ok({ orders: 1, uses: 1, amount: 300n }),
+    );
+    expect(await costOf(window, other)).toEqual(none);
+    expect(await costOf(window, market, 'XTS')).toEqual(none);
   });
 
   it('keeps what is over over, and its movements as written', async () => {

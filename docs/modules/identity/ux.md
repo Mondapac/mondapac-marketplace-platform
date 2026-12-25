@@ -379,8 +379,8 @@ dialog uses the `Dialog` sheet layout (Jafar 9).
 One layout: subject; heading; an account-type line; two or three sentences; one button; the link's
 lifetime as a duration, not a clock time; "If you didn't ask for this, you can ignore this email";
 footer (L); always a plain-text part. Subjects carry no personal data and no reason text. E5 and E6
-quote the reason in the body and go to the Seller Owner only. E2 has two bodies, by whether approval
-is required. E3 is fixed text: no seller name, store name, email, id or count; no link lifetime and no "ignore this" line, because it answers no request of the reader; its one button opens P1, the review queue. E13, E14 and E17 are notices
+quote the reason in the body and go to the Seller Owner only. E2 has two bodies and two buttons, by whether approval
+is required: with approval it leads to finishing the application, because nothing is submitted yet when it goes out; the receipt of a submitted application is `sellers`' (sellers design 10). E3 is fixed text: no seller name, store name, email, id or count; no link lifetime and no "ignore this" line, because it answers no request of the reader; its one button opens P1, the review queue. E13, E14 and E17 are notices
 without a button: what changed or happened, when, and "if this wasn't you, reset your password"
 (Hassan confirmed). E15's button opens A11; E16's opens A8. Names and role names are escaped
 (Hassan 13). Lifetimes: E1 24 hours; E8 and E16 60 minutes; E9 and E10 7 days; E11 72 hours; E15
@@ -592,7 +592,7 @@ your seller account. A customer account with the same email is separate." (also 
 | Template | Subject (en-AU) | Button |
 |---|---|---|
 | `confirm-email.seller` · `.customer` | Confirm your email for your MondaPac seller account · … customer account | Confirm email |
-| `welcome.seller` | Welcome to MondaPac: your seller account | View your account |
+| `welcome.seller` | Welcome to Mondapac: your seller account | Continue your application; without approval: View your account |
 | `admin-seller-waiting` | A new seller is waiting for approval | Open seller accounts |
 | `seller-approved` | Your MondaPac seller account is approved | Sign in |
 | `seller-rejected` (L) | Your MondaPac seller application needs changes | Read the reason |

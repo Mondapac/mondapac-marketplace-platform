@@ -225,6 +225,20 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
 - The fixtures are written, not recorded. What to try with a real key before AU is switched on:
   `docs/reviews/abr-abn-lookup-vendor-review.md`.
 
+## A reviewer asks the register again (seller sign-up PR 2.1b, 2026-12-25)
+
+- `POST /sellers/admin/:sellerId/register-check` (`review-register-relookup`, key
+  `sellers.seller-file.review`) asks the register for the number the file holds now, whatever the
+  last answer. Only this or another number clears a "not found" or "cancelled"; a manual check
+  does not.
+- For every seller that is not approved, submitted or not: a negative also stops the submission.
+- 30 calls per admin in 24 hours, then the Market's daily budget. A refused call records nothing.
+- A register that cannot be reached leaves an earlier answer as it was; the try is still audited
+  (`sellers.register.relookup-requested`: the answer and the state before and after, never a value).
+- In the panel the button is in the register card of a waiting application, and in a card of its own
+  (`register-now-card.tsx`) while nothing waits. It does not show in a Market without a lookup, so
+  not in AU until its register is switched on.
+
 ## Whether two shops are one business (marketing plan PR 3.5, 2026-12-25)
 
 `SELLERS_BUSINESS_MATCH_FACADE.sameBusiness` (use case `sellers.same-business`, rule `system`) compares

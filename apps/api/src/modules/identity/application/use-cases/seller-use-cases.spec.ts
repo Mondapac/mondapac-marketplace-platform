@@ -357,7 +357,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // `storefront.search-settings.view` is left out for the same reason (Site search settings).
     // `shipping.courier-invoice.view` is left out as finance data: what a fleet bills the platform
     // (delivery cost report, phase 3; the owner's decision of 2026-12-24).
+    // `legal.seller-acceptance.view` is left out until the admin screen that shows the record exists
+    // (seller sign-up journey PR 0.5a).
     const DECRYPTING_VIEW_KEYS = [
+      'legal.seller-acceptance.view',
       'shipping.courier-invoice.view',
       'storefront.appearance.view',
       'storefront.search-settings.view',
