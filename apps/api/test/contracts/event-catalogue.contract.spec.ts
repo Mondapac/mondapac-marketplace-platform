@@ -209,6 +209,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Slider PR 4.2: a slider on the site that needs attention rings the bell.
       'notifications.admin-slider-alert-notice',
       'notifications.admin-system-request-overdue-notice',
+      // Marketing 3.1a2: the nightly check found wallet books that disagree.
+      'notifications.admin-wallet-books-notice',
       // Panel sound phase 2 (Web Push): the sellers' phones, for a near deadline and a new order.
       'notifications.answer-soon-push',
       'notifications.customer-review-notice',

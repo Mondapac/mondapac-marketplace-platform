@@ -27,6 +27,8 @@ export interface WalletDependencies {
   readonly stepUp: StepUpProofConsumer;
   /** "Last changed by" and the history of the switch, from this module's audit rows. */
   readonly trail: ChangeTrail;
+  /** This module's outbox: an admin credit was given, the nightly check found a mismatch. */
+  readonly outbox: OutboxWriter;
   /** Opens the review of a switch in Admin Inbox › System requests (area money). */
   readonly review: SystemRequestRecorder;
 }
@@ -34,8 +36,6 @@ export interface WalletDependencies {
 /** The admin credit use cases (package 2a) also reach the request store. */
 export interface AdminCreditDependencies extends WalletDependencies {
   readonly credits: AdminCreditRepository;
-  /** This module's outbox: an admin credit was given (Net revenue PR 1.2). */
-  readonly outbox: OutboxWriter;
   /**
    * Whether the customer id names an active customer account of the Market (review S1), read
    * through identity's facade, never its tables.

@@ -15228,6 +15228,7 @@
       "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
+      "wallet-books-mismatch": "The nightly check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -15247,7 +15248,8 @@
       "languages": "Languages",
       "pages": "Pages",
       "phone-notifications": "Phone notifications",
-      "campaigns": "Campaigns"
+      "campaigns": "Campaigns",
+      "wallet": "Store credit"
     },
     "empty": {
       "unread": {
@@ -31335,6 +31337,7 @@
       "language-turned-off": "A buyer language was turned off",
       "page-schedule-alert": "A scheduled page needs attention",
       "push-delivery-failing": "Phone notifications aren't reaching sellers",
+      "wallet-books-mismatch": "Store credit records do not match",
       "system-request-overdue": "A system request is overdue",
       "offer-queue-backlog": "The Offer review queue is too long",
       "price-hold-opened": "A price change is held",

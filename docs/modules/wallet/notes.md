@@ -108,8 +108,8 @@ held holds at commit. The admin status change sets a 3 s lock timeout and answer
 (settings S4; 0 for no row, +1 per real change, under the row lock): `PUT` sends `expectedVersion`
 and a stale one answers `wallet.settings-conflict` (409). The check runs in the use case's unit before
 the two-step proof is consumed, so a stale save keeps the admin's proof; the route guard only reads
-the proof. Still open: schedule `reconcile()`
-nightly with alerting before the facade gets a caller, after its rewrite (see "Database design").
+the proof. The nightly check of the books
+runs since marketing 3.1a2 (see "Nightly reconcile").
 
 Idempotency keys starting with `sys:` are the worker's; a facade caller may not send them. A
 unique violation on `(market_id, idempotency_key)` between two parallel requests is answered
@@ -120,9 +120,7 @@ Idempotent replay: a retried request with a known key returns its first answer e
 status changed since. `grantCredit`, `placeHold`, `captureHold` and `releaseHold` look the journal
 up (under the balance lock) before the switch gate; only new work meets the gate.
 
-Reconciliation: `WalletRepository.reconcile(market)` is read-only and returns the mismatches
-(postings = available = lots per wallet, held holds = held, every journal sums to zero, the
-`holds` account = all held holds). No endpoint yet; it is the base of the nightly reconciliation.
+Reconciliation: see "Nightly reconcile".
 
 ## Database design (review of PR #490, 2026-10-25)
 
@@ -209,11 +207,8 @@ application role: COMMIT 8 to 11 ms warm (247 ms cold) on the AU wallet, and 210
 HV wallet. The books cost grows linearly with a wallet's history, about 45 ms per check per
 100,000 journals.
 
-Required before the nightly reconciliation job (S6): rewrite `reconcile()` as one set-based SQL
-statement per Market (one snapshot, CTEs), with a `LIMIT` on the mismatches returned and the
-unbalanced-journal check run in `created_at` chunks; run it on the worker with a
-`statement_timeout`. Today it runs six statements with separate snapshots (false drift under
-load) and loads every account and journal into Node.
+The nightly reconciliation job (S6) was rewritten to these conditions in marketing 3.1a2: see
+"Nightly reconcile".
 
 Growth: `journals` and `postings` are append-only. No partitioning at launch; the composite keys
 `(market_id, id)` make time-partitioning of `journals` awkward, so the likely path is archiving
@@ -421,7 +416,8 @@ ordering does from 3.1b. No admin or buyer call exists.
   The answer says how much (`expired`); the caller decides what the buyer is told.
 - `wallet.hold_returns` (insert-only) says what each `return` journal gave back, lot by lot. The
   journal's legs: order clearing out, customer wallet and breakage income in.
-- Owed whatever the state: allowed while the Market's wallet is active, paused, frozen or off, on a
+- Owed whatever the state: allowed while the Market's wallet is active, paused or frozen (it cannot be
+  off once it has journals), on a
   frozen customer wallet and over the balance cap. Only a closed customer wallet refuses
   (`wallet.account-not-active`); the caller must handle it.
 - The idempotency key replays the first answer. Every new return is audited as
@@ -434,3 +430,25 @@ ordering does from 3.1b. No admin or buyer call exists.
 - Known gap: cashback that was spent before its order is refunded cannot be clawed back
   (FE-20261225-wallet-spent-cashback-refund). Credit of a promotion spent in the shop that is
   linked to it: FE-20261225-wallet-promo-credit-linked-shop.
+
+## Nightly reconcile (marketing 3.1a2, 25 Dec 2026)
+
+Worker job `wallet.reconcile` (daily, use case `ReconcileWallet`, rule `system`) checks each hosted
+Market's books against themselves. It changes no money and repairs nothing; it runs in every state.
+
+- `wallet.balance-mismatches`: one statement, so one snapshot. Per wallet, postings = available =
+  remaining of its lots, and held holds = held; the `holds` account = all held holds.
+- `wallet.unbalanced-journals`: every journal, 10,000 at a time in id order, whose legs do not sum
+  to zero or that has none. By id, not by `created_at`: the unique index on Market and id serves it, no
+  index holds `created_at` alone, and a page never skips a journal. Journals are insert-only, so the
+  pages need no shared snapshot. At most 5 million journals a run, then `wallet.reconcile.incomplete`.
+- Both are named statements (`platform/persistence/named-statements.ts`): the raw read port allows no
+  `SUM`. They run in a read-write unit that writes nothing, under the login role's
+  `statement_timeout` (30 s, checked at start-up).
+- Measured on 100,000 wallets, 1 million journals and 2 million postings: 2.3 s and 48 ms a page.
+- A mismatch: one error line each (`wallet.reconcile.mismatch`: the check and the account or journal
+  id), at most 100, and one event `wallet.books-mismatched.v1` with the count only. Notifications makes
+  it one admin notice a night (`admin.wallet-books-mismatch`, urgent at launch), for admins with
+  `wallet.settings.view`. It comes again every night until the books agree.
+- What to do: read the error lines, find the journals of that account, and pause the wallet if new
+  mismatches appear. Never edit a balance by hand.

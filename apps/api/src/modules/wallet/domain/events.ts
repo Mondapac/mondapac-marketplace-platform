@@ -17,5 +17,17 @@ export const AdminCreditGiven = defineEvent({
   payload: { creditId: eventField.id() },
 });
 
+/**
+ * The nightly check found places where the Market's wallet books disagree (marketing 3.1a2). How many
+ * (at most 100, then "100 or more") and nothing else: never a customer, an account or an amount, which
+ * are in the error log. Each run that finds something is its own aggregate (a fresh id, version 1).
+ * Notifications turns it into one admin notice.
+ */
+export const WalletBooksMismatched = defineEvent({
+  type: 'wallet.books-mismatched.v1',
+  aggregateType: 'wallet-reconcile',
+  payload: { mismatches: eventField.integer() },
+});
+
 /** Every event type the wallet publishes, registered with the event catalogue at boot. */
-export const WALLET_EVENTS: readonly EventDefinition[] = [AdminCreditGiven];
+export const WALLET_EVENTS: readonly EventDefinition[] = [AdminCreditGiven, WalletBooksMismatched];

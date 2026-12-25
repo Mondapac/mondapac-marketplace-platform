@@ -1707,6 +1707,13 @@
     }
   },
   {
+    "type": "wallet.books-mismatched.v1",
+    "aggregateType": "wallet-reconcile",
+    "fields": {
+      "mismatches": "integer"
+    }
+  },
+  {
     "type": "settings.ai-in-house-rolled-back.v1",
     "aggregateType": "ai-in-house-rollback",
     "fields": {
