@@ -640,6 +640,13 @@
       "market": "This page isn't available.",
       "accept": {
         "busy": "We're busy right now. Try again in a moment."
+      },
+      "email-code": {
+        "format": "Enter all 6 digits.",
+        "invalid": "That code didn't work. Check it, or send a new one. {count, plural, one {# try left.} other {# tries left.}}",
+        "exhausted": "Too many wrong codes. Send a new code to try again.",
+        "expired": "This code has ended. Send a new one.",
+        "locked": "Too many wrong codes. Sign-up with this email is paused for {hours, plural, one {# hour} other {# hours}}."
       }
     },
     "sign-in": {
@@ -670,10 +677,45 @@
     "sign-up": {
       "page-title": "Create account – Seller account – Mondapac",
       "title": "Create a seller account",
-      "body": "First confirm your email. Then Mondapac reviews your application before you can sell.",
+      "body": "We email you a 6-digit code to confirm your address. Then Mondapac reviews your application before you can sell.",
       "action": {
-        "submit": "Create account",
+        "submit": "Create my seller account",
         "sign-in": "Already have a seller account? Sign in"
+      },
+      "code": {
+        "page-title": "Enter your code – Seller account – Mondapac",
+        "opening": "Opening your sign-up…",
+        "title": "Enter your code",
+        "body": "We sent a 6-digit code to <b>{email}</b>.",
+        "works": "It works for {minutes, plural, one {# more minute} other {# more minutes}}.",
+        "label": "6-digit code",
+        "help": "No email? Check your spam folder.",
+        "resent": "We asked for a new code. If one arrives, use only that one.",
+        "action": {
+          "continue": "Continue",
+          "send": "Send a new code",
+          "send-in": "Send a new code in {time}",
+          "other-email": "Wrong address? Use another email",
+          "try-again": "Try again"
+        }
+      },
+      "password": {
+        "page-title": "Choose a password – Seller account – Mondapac",
+        "title": "Choose a password",
+        "body": "Your email is confirmed. Next time, sign in with <b>{email}</b> and this password.",
+        "help": "At least {min} characters. A few words you can remember works well.",
+        "action": "Save and start"
+      },
+      "exists": {
+        "title": "You already have a seller account",
+        "body": "This email already belongs to a seller account. Sign in to go on.",
+        "action": "Sign in"
+      },
+      "start-again": {
+        "title": "Let's start again",
+        "body": "This sign-up can't go on here. Ask for a new code; it takes a minute.",
+        "help": "Just asked for a code? Wait a minute before you ask again. If you already entered the right code in another window, go back to that window, or try again in half an hour.",
+        "action": "Start again"
       },
       "closed": {
         "page-title": "Seller sign-up is closed – Mondapac",

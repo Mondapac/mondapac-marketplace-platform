@@ -1099,7 +1099,7 @@ export function storefrontIsLive(): boolean {
 }
 
 /**
- * The request Market's sign-up switch and form rules (`GET identity/seller/sign-up`), read each
+ * The request Market's sign-up switch and business number (`GET identity/seller/sign-up`), read each
  * time: a closed switch shows at once. Sample while API_BASE_URL is empty; null when the read
  * fails or its answer is not understood.
  */
@@ -1107,12 +1107,12 @@ export async function loadSellerSignUpRules(): Promise<SellerSignUpRules | null>
   const read = await apiGet<unknown>('identity/seller/sign-up');
   if (read.kind === 'ok') return signUpRulesOf(read.body);
   if (read.kind !== 'off') return null;
-  const { open, passwordMinLength, passwordMaxLength, businessIdentifier } = SAMPLE_SELLER_SIGN_UP;
-  return { open, password: { min: passwordMinLength, max: passwordMaxLength }, businessIdentifier };
+  const { open, businessIdentifier } = SAMPLE_SELLER_SIGN_UP;
+  return { open, businessIdentifier };
 }
 
 /**
- * The sell page's Market values: whether sign-up is open, the password rule, the area, the
+ * The sell page's Market values: whether sign-up is open, the area, the
  * business number's kind and the seller sign-in page. With API_BASE_URL set, the switch and the
  * rules come from identity (a failed read is a closed sign-up, never a form that cannot work), the
  * sign-in page is the request Market's from SELLER_SIGN_IN_URLS and the area is the open delivery
@@ -1127,8 +1127,6 @@ export async function loadSellerSignUp(): Promise<SellerSignUpSetup> {
   ]);
   return {
     open: rules?.open ?? false,
-    passwordMinLength: rules?.password.min ?? SAMPLE_SELLER_SIGN_UP.passwordMinLength,
-    passwordMaxLength: rules?.password.max ?? SAMPLE_SELLER_SIGN_UP.passwordMaxLength,
     businessIdentifier: rules?.businessIdentifier ?? null,
     sellerSignInUrl,
     serviceArea,
@@ -1177,9 +1175,9 @@ export async function loadSellerSignInUrl(): Promise<string> {
  * The call's inputs for this request, or null (logged) while API_BASE_URL is empty, without a
  * signing key (the API refuses the storefront without a proved address) or on an unlisted host.
  */
-async function sellerSignUpCall(route: string): Promise<SellerSignUpCall | null> {
+async function sellerSignUpCall(): Promise<SellerSignUpCall | null> {
   const off = (reason: string): null => {
-    console.log(JSON.stringify({ msg: 'storefront.seller-sign-up.off', route, reason }));
+    console.log(JSON.stringify({ msg: 'storefront.seller-sign-up.off', reason }));
     return null;
   };
   const config = storefrontApiConfig();
@@ -1193,33 +1191,22 @@ async function sellerSignUpCall(route: string): Promise<SellerSignUpCall | null>
 }
 
 /**
- * Creates a seller account (identity `POST identity/seller/sign-up`, PR #443). The answer never
- * says whether the address has an account. Not connected or an unknown host: failed, logged
- * without the address. In a Market whose storefront origin is not set yet (AU until D2) the API
- * refuses, so the page answers failed.
+ * Starts a seller sign-up with an emailed code (identity `POST identity/seller/sign-up/code`,
+ * ADR-0071 decision 6) and names the page of the seller panel that takes the code. The one-time
+ * reference is in the fragment, which no server or `Referer` sees. The answer never says whether
+ * the address has an account. Not connected or an unknown host: failed, logged without the address.
  */
-export async function submitSellerSignUp(
-  input: { readonly name: string; readonly email: string; readonly password: string },
-  passwordMax: number,
-): Promise<SellerSignUpAnswer> {
-  const call = await sellerSignUpCall('sign-up');
+export async function submitSellerSignUp(input: {
+  readonly name: string;
+  readonly email: string;
+}): Promise<SellerSignUpAnswer> {
+  const call = await sellerSignUpCall();
   if (call === null) return { kind: 'failed' };
-  return callSellerSignUp(
-    call,
-    'sign-up',
-    { displayName: input.name, email: input.email, password: input.password },
-    { typed: input.password, maxLength: passwordMax },
-  );
-}
-
-/**
- * "Send it again" (identity `POST identity/seller/verification-email`): the same answer for every
- * address, as {@link submitSellerSignUp}.
- */
-export async function resendSellerVerification(email: string): Promise<SellerSignUpAnswer> {
-  const call = await sellerSignUpCall('verification-email');
-  if (call === null) return { kind: 'failed' };
-  return callSellerSignUp(call, 'verification-email', { email });
+  const answer = await callSellerSignUp(call, { displayName: input.name, email: input.email });
+  if (answer.kind !== 'accepted') return answer;
+  const next = new URL('/sign-up/code', await loadSellerSignInUrl());
+  next.hash = answer.reference;
+  return { kind: 'accepted', next: next.href };
 }
 
 /**

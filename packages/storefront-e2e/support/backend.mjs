@@ -214,6 +214,13 @@ export async function sellerSession(key) {
   return signedIn.session;
 }
 
+/** The owner of a store of the ci profile, as the browser types it. */
+export function sellerAccount(key) {
+  const seller = SCENARIO.sellers.find((entry) => entry.key === key);
+  if (!seller) throw new Error(`No seller ${key} in the scenario`);
+  return { email: seller.email };
+}
+
 /** One product's Offer at a store: the seller's session, the Offer and its first variant. */
 async function offerOf(sellerKey, productName) {
   const seller = await sellerSession(sellerKey);

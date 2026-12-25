@@ -1775,14 +1775,12 @@ export interface ClosedStore {
 }
 
 /**
- * What the sell page needs from the Market: the password rule, the area and business identifier
+ * What the sell page needs from the Market: the area and business identifier
  * its copy names, and the seller panel's sign-in page. Never a default Market's values in code.
  */
 export interface SellerSignUpSetup {
   /** Whether the Market takes new sellers now; false also when the API could not be read. */
   readonly open: boolean;
-  readonly passwordMinLength: number;
-  readonly passwordMaxLength: number;
   /** Where the Market delivers now, for example "Greater Brisbane"; null when it is not known. */
   readonly serviceArea: string | null;
   /** The scheme of the Market's business number (`abn`); null when it has none or was not read. */
@@ -1802,25 +1800,19 @@ export type SellerAreaAnswer = {
 };
 
 /** The fields of the seller sign-up form. */
-export type SellerSignUpField = 'name' | 'email' | 'password';
+export type SellerSignUpField = 'name' | 'email';
 
 /** Why a field was refused; the form shows one message per code. */
 export type SellerSignUpFieldError =
-  | 'required'
-  | 'name-length'
-  | 'name-characters'
-  | 'email-format'
-  | 'password-short'
-  | 'password-long'
-  | 'password-common'
-  | 'password-identity';
+  'required' | 'name-length' | 'name-characters' | 'email-format';
 
 /**
- * The answer to a seller sign-up or a "send it again". `accepted` is the same for every address,
- * new or already registered (identity AC 21): the page never says whether an account exists.
+ * The answer to a seller sign-up. `accepted` is the same for every address, new or already
+ * registered (identity AC 21): the page never says whether an account exists. `next` is the seller
+ * panel's code page, with the one-time reference of this sign-up in the fragment.
  */
 export type SellerSignUpAnswer =
-  | { readonly kind: 'accepted' }
+  | { readonly kind: 'accepted'; readonly next: string }
   | {
       readonly kind: 'invalid';
       readonly fields: Readonly<Partial<Record<SellerSignUpField, SellerSignUpFieldError>>>;

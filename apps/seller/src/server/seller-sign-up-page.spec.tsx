@@ -42,11 +42,11 @@ const password = { minLength: 16, maxLength: 100 };
 afterEach(cleanup);
 
 describe('the seller panel sign-up page', () => {
-  it('shows the form with the rules of the Market while sign-up is open', async () => {
+  it('asks for the name and email only while sign-up is open', async () => {
     serverGet.mockResolvedValue({ kind: 'ok', body: { open: true, password } });
     await show();
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
-    expect(document.body.textContent).toContain('16');
+    expect(screen.getByRole('button', { name: 'Create my seller account' })).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
     expect(serverGet).toHaveBeenCalledWith('identity/seller/sign-up', { anonymous: true });
   });
 
@@ -57,7 +57,7 @@ describe('the seller panel sign-up page', () => {
       failure: { status: 403, code: 'seller-sign-up.closed' },
     });
     await show();
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create my seller account' }));
     await waitFor(() => expect(screen.queryByLabelText('Email')).toBeNull());
     expect(document.activeElement?.textContent).toContain('until we open again');
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in');

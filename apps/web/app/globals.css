@@ -12509,33 +12509,6 @@ button.login {
 .sg-mail b {
   overflow-wrap: anywhere;
 }
-.sg-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 16px;
-}
-.sg-lk {
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--sf-teal);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-.sg-lk:disabled {
-  color: var(--sf-slate);
-  cursor: default;
-}
-.sg-st {
-  min-height: 20px;
-  color: var(--sf-slate);
-  font-size: calc(13px * var(--fs));
-}
 .sg-sec h2 {
   margin-bottom: 16px;
   font-size: calc(24px * var(--fs));

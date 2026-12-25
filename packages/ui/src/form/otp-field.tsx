@@ -105,7 +105,11 @@ export function OtpField({
 
   function onInput(index: number, event: ChangeEvent<HTMLInputElement>) {
     if (readOnly) return;
-    const typed = event.target.value.replace(/\D/g, '');
+    let typed = event.target.value.replace(/\D/g, '');
+    // A soft keyboard (Android) sends no key event: typing in a filled box gives its old digit and
+    // the new one, in either order. Only the new one counts.
+    const old = digits[index];
+    if (old && typed.length === 2) typed = typed[0] === old ? typed.slice(1) : typed.slice(0, 1);
     if (typed === '') {
       const next = [...digits];
       next[index] = '';
