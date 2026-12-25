@@ -877,18 +877,18 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       await release(referralId);
       setting.row = { status: 'off' } as MemoryPromotionsSetting['row'];
       expect(
-        await refuseReferral(deps, admin, { referralId, reason: 'CAP_REACHED' }),
+        await refuseReferral(deps, admin, { referralId, reason: 'BUDGET_EXHAUSTED' }),
       ).toMatchObject({ error: { fields: [{ path: 'reason', code: 'value' }] } });
-      const refused = await refuseReferral(deps, admin, { referralId, reason: 'NOT_GENUINE' });
+      const refused = await refuseReferral(deps, admin, { referralId, reason: 'OTHER_SOURCE' });
       expect(refused.ok).toBe(true);
       expect(referralOf(FRIEND)).toMatchObject({
         status: 'REJECTED',
-        rejectReason: 'NOT_GENUINE',
+        rejectReason: 'OTHER_SOURCE',
         decidedBy: ADMIN,
       });
       expect(entries.at(-1)).toMatchObject({
         action: 'promotions.referral.refused',
-        after: { reason: 'not-genuine' },
+        after: { reason: 'other-source' },
       });
       setting.row = { status: 'active' } as MemoryPromotionsSetting['row'];
       expect(await work(referralId)).toBe('nothing');

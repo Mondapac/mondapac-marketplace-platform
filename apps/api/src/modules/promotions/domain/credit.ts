@@ -37,6 +37,9 @@ export const REFERRAL_REFUSAL_REASONS = [
   'SAME_PAYMENT',
   'NOT_GENUINE',
   'ORDER_RETURNED',
+  // What a look at a held referral can find as well (`ReferralFinding`).
+  'OTHER_SOURCE',
+  'CAP_REACHED',
 ] as const satisfies readonly ReferralRejectReason[];
 export type ReferralRefusalReason = (typeof REFERRAL_REFUSAL_REASONS)[number];
 
