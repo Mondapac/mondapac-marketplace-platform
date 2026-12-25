@@ -95,6 +95,7 @@ export const BUYERS_ALL: NewBuyersKpis = {
     orders: 108,
     shareBp: 5806,
   },
+  friendInvites: { status: 'available', buyers: 24, shareBp: 1290 },
 };
 
 export const COUPONS: Extract<CouponsKpis, { status: 'available' }> = {

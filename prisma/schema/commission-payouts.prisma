@@ -56,6 +56,10 @@ model CommissionPayoutsLedgerEntry {
   /// The hand-written partial index (market_id, seller_id, occurred_at) WHERE saved_amount IS NOT
   /// NULL (migration 20261118130200, CONCURRENTLY) serves the seller's savings by month.
   savedAmount   BigInt?  @map("saved_amount")
+  /// `commission` and `refund-commission` only (CHECK): the part of the commission a reward took off
+  /// (marketing plan PR 3.6), so `amount` is what is really taken; for a reversal, the part that went
+  /// back to the reward. Null without a reward.
+  rewardAmount  BigInt?  @map("reward_amount")
   /// The refund (or dispute) a reversal row comes from, or the promotions credit of a
   /// `cashback-seller` row, or the promotions clawback of a `refund-cashback-seller` row, a plain id; null for the three original kinds and not null for every
   /// other kind (CHECK).
@@ -71,6 +75,116 @@ model CommissionPayoutsLedgerEntry {
   @@index([marketId, orderId], map: "ledger_entries_market_id_order_id_idx")
   @@index([marketId, sellerOrderId])
   @@map("ledger_entries")
+  @@schema("commission_payouts")
+}
+
+/// What earned a commission reward (marketing plan PR 3.6): one row per source, inserted or locked
+/// first by every grant and cancel. A closed source never gives a reward again, also when nothing
+/// was granted before it was closed; `closed_at` is set once (trigger).
+model CommissionPayoutsRewardSource {
+  marketId    String    @map("market_id") @db.VarChar(8)
+  /// SELLER_REFERRAL (CHECK).
+  sourceKind  String    @map("source_kind")
+  /// A plain id, no foreign key across schemas.
+  sourceId    String    @map("source_id") @db.Uuid
+  tenantId    String    @map("tenant_id")
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(6)
+  closeReason String?   @map("close_reason")
+  /// Counts up with every lock of the row.
+  version     Int
+
+  rewards CommissionPayoutsReward[]
+
+  @@id([marketId, sourceKind, sourceId])
+  @@map("commission_reward_sources")
+  @@schema("commission_payouts")
+}
+
+/// Commission a seller does not have to pay (marketing plan PR 3.6): a lower rate for a time (RATE,
+/// `cap_minor` is the most it saves, null without a limit) or an amount (AMOUNT, `cap_minor` is the
+/// amount). `taken_minor` is held for orders being paid plus used by paid ones, always the sum of the
+/// entries. The RATE periods of a seller never overlap (hand-written exclusion constraint).
+model CommissionPayoutsReward {
+  id          String    @id @db.Uuid
+  marketId    String    @map("market_id") @db.VarChar(8)
+  tenantId    String    @map("tenant_id")
+  sellerId    String    @map("seller_id") @db.Uuid
+  sourceKind  String    @map("source_kind")
+  sourceId    String    @map("source_id") @db.Uuid
+  /// REFERRER_RATE, REFERRER_AMOUNT, SHOP_RATE or SHOP_AMOUNT (CHECK).
+  sourcePart  String    @map("source_part")
+  /// RATE or AMOUNT (CHECK).
+  kind        String
+  rateBps     Int?      @map("rate_bps")
+  capMinor    BigInt?   @map("cap_minor")
+  currency    String    @db.VarChar(3)
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime  @map("ends_at") @db.Timestamptz(6)
+  takenMinor  BigInt    @default(0) @map("taken_minor")
+  grantedAt   DateTime  @map("granted_at") @db.Timestamptz(6)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
+
+  source  CommissionPayoutsRewardSource  @relation(fields: [marketId, sourceKind, sourceId], references: [marketId, sourceKind, sourceId], onDelete: Restrict, onUpdate: Restrict)
+  entries CommissionPayoutsRewardEntry[]
+
+  /// A grant is safe to repeat.
+  @@unique([marketId, sourceKind, sourceId, sourcePart], map: "commission_rewards_source_part_key")
+  @@unique([marketId, id, sellerId])
+  @@map("commission_rewards")
+  @@schema("commission_payouts")
+}
+
+/// The rewards one seller order holds: HELD while the order is being paid, then USED (its commission
+/// is in the ledger) or RELEASED (it was cancelled), once and for good (trigger).
+model CommissionPayoutsRewardHold {
+  marketId      String    @map("market_id") @db.VarChar(8)
+  sellerOrderId String    @map("seller_order_id") @db.Uuid
+  tenantId      String    @map("tenant_id")
+  sellerId      String    @map("seller_id") @db.Uuid
+  orderId       String    @map("order_id") @db.Uuid
+  /// HELD, USED or RELEASED (CHECK).
+  status        String
+  heldAt        DateTime  @map("held_at") @db.Timestamptz(6)
+  settledAt     DateTime? @map("settled_at") @db.Timestamptz(6)
+  /// Counts up with every lock of the row.
+  version       Int
+
+  entries CommissionPayoutsRewardEntry[]
+
+  @@id([marketId, sellerOrderId])
+  @@index([marketId, orderId])
+  @@map("commission_reward_holds")
+  @@schema("commission_payouts")
+}
+
+/// Every movement of a reward for an order line, insert-only (triggers): HOLD takes from the reward,
+/// RELEASE and RETURN (a refund) give back to it.
+model CommissionPayoutsRewardEntry {
+  id            String   @id @db.Uuid
+  marketId      String   @map("market_id") @db.VarChar(8)
+  tenantId      String   @map("tenant_id")
+  rewardId      String   @map("reward_id") @db.Uuid
+  sellerId      String   @map("seller_id") @db.Uuid
+  sellerOrderId String   @map("seller_order_id") @db.Uuid
+  orderLineId   String   @map("order_line_id") @db.Uuid
+  /// HOLD, RELEASE or RETURN (CHECK).
+  kind          String
+  /// Minor units of the reward's currency, always above zero (CHECK).
+  amount        BigInt
+  /// The place of the hold in the order the rewards were used in.
+  position      Int
+  /// RETURN only (CHECK).
+  refundId      String?  @map("refund_id") @db.Uuid
+  recordedAt    DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  reward CommissionPayoutsReward     @relation(fields: [marketId, rewardId, sellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  hold   CommissionPayoutsRewardHold @relation(fields: [marketId, sellerOrderId], references: [marketId, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
+
+  /// One row per movement; the migration creates it NULLS NOT DISTINCT.
+  @@unique([marketId, sellerOrderId, orderLineId, rewardId, kind, refundId], map: "commission_reward_entries_fact_key")
+  @@index([marketId, rewardId])
+  @@map("commission_reward_entries")
   @@schema("commission_payouts")
 }
 

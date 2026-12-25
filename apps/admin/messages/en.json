@@ -298,6 +298,7 @@
         "action": "View customers",
         "definition": "Buyers whose first order was paid in the period. A checkout with several sellers counts once. The bar counts seller orders, so its numbers are higher. Bought again: of an earlier group of new buyers, those who paid for a second order within 30 days of the first. The group ends 30 days before the last full day of the period, so everyone in it had the full time.",
         "definition-cost": "Cost per new buyer: the cost of the first-order discount divided by the new buyers. Advertising outside Mondapac is not in it.",
+        "definition-friend": "Came by a friend’s invite: new buyers who used the invite of another customer. A first order with a partner code counts for the partner. Cancelled orders count here, but not in Sales by campaign link. A buyer can be in this line and in the first-order discount.",
         "unit": "{count, plural, one {new buyer} other {new buyers}}",
         "too-few": "Shown once {minimum} or more buyers placed a first order.",
         "orders": {
@@ -326,9 +327,12 @@
           "of": "First-order discount"
         },
         "first-order": {
-          "label": "Came with a first-order discount",
-          "of": "{orders, number} of {buyers, number} new buyers"
-        }
+          "label": "Came with a first-order discount"
+        },
+        "friend": {
+          "label": "Came by a friend’s invite"
+        },
+        "came-of": "{count, number} of {buyers, number} new buyers"
       },
       "coupons": {
         "title": "Coupons",
@@ -10287,6 +10291,7 @@
           "order-line": "Order line",
           "rate": "Commission rate",
           "base": "Amount before GST",
+          "reward": "Taken off by a reward",
           "source": "Refund or dispute",
           "entry": "Row ID",
           "actions": "Actions"
@@ -37395,6 +37400,206 @@
         "code": "This code can’t be used. Choose a discount code of this campaign.",
         "generic": "Something went wrong. Nothing was changed. Try again."
       }
+    },
+    "emails": {
+      "title": "Emails",
+      "help": "One email to the customers who agreed to it. Nobody gets more than two marketing emails in seven days, and none at night. {part} of the customers get nothing, so you can compare later.",
+      "mode-off": "Sending is switched off in this market. You can write drafts, but nothing is sent.",
+      "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get an email.",
+      "waiting": "An email needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
+      "unavailable": "The emails of this campaign can’t be read right now.",
+      "retry": "Try again",
+      "loading": "Loading the emails",
+      "empty": "No emails yet",
+      "empty-help": "Write a draft, wait for the count of its customers, send a test to yourself, then schedule it. A large email also needs a second admin.",
+      "no-link": "First add a campaign link that is switched on. The button of the email opens it.",
+      "add": "Write email…",
+      "new": "New email",
+      "edit-title": "Edit email",
+      "save": "Save draft",
+      "none": "Not yet",
+      "at": "{at}",
+      "ended-at": "Ended {at}",
+      "actions": "Actions",
+      "actions-for": "Actions for {name}",
+      "col": {
+        "email": "Email",
+        "status": "Status",
+        "audience": "Customers",
+        "when": "When",
+        "sent": "Sent",
+        "goes-to": "Goes to"
+      },
+      "status": {
+        "DRAFT": "Draft",
+        "AWAITING_APPROVAL": "Waiting for approval",
+        "SCHEDULED": "Scheduled",
+        "SENDING": "Being sent",
+        "SENT": "Sent",
+        "STOPPED": "Stopped"
+      },
+      "halt": {
+        "stopped-by-admin": "Stopped by an admin.",
+        "campaign-changed": "The campaign ended or went back to draft.",
+        "link-changed": "The page of its link changed.",
+        "group-changed": "The conditions of its customer group changed.",
+        "mode-changed": "Sending moved between test and live, so it needs a new count.",
+        "audience-grew": "More customers than were counted. It needs an approval for the new number.",
+        "time-over": "Its time was over before everyone was reached."
+      },
+      "blocked": "This email is not ready yet",
+      "blocker": {
+        "switched-off": "Sending is switched off in this market.",
+        "sender-unconfigured": "Fill in the business name, number and address in Settings, General, Business details.",
+        "campaign-not-planned": "Schedule the campaign first. Its emails can’t be scheduled while it is a draft.",
+        "link-off": "Its link is switched off or gone. Switch it on, or choose another one.",
+        "not-counted": "The customers are being counted. This takes a minute or two.",
+        "count-old": "The count is too old. Count the customers again.",
+        "no-recipients": "No customer agreed to this kind of email yet.",
+        "no-sample": "Send a test to yourself and read it."
+      },
+      "kind": {
+        "label": "Kind of email",
+        "help": "It only goes to customers who agreed to this kind.",
+        "offers": "Offers",
+        "news": "News"
+      },
+      "group": {
+        "label": "Customers",
+        "help": "Everyone who agreed, or only those of one customer group.",
+        "no-access": "You can’t see the customer groups right now, so only everyone can be chosen.",
+        "everyone": "Everyone who agreed",
+        "unknown": "A customer group"
+      },
+      "goes-to": {
+        "everyone": "{kind} · everyone who agreed",
+        "group": "{kind} · {group}"
+      },
+      "language": {
+        "label": "Language",
+        "help": "Customers of a language you leave empty get the email in {language}.",
+        "empty": "{language} (empty)",
+        "wrong": "{language} (needs a change)"
+      },
+      "subject": {
+        "label": "Subject",
+        "help": "What customers see in their inbox."
+      },
+      "heading": {
+        "label": "Heading",
+        "help": "The first line of the email, without a full stop at the end."
+      },
+      "text": {
+        "label": "Text",
+        "help": "Each line is a paragraph: at most {lines}, of at most {max} characters each. Plain text without web or email addresses."
+      },
+      "button": {
+        "label": "Words on the button",
+        "help": "For example: See the offers"
+      },
+      "link": {
+        "label": "The button opens",
+        "help": "One of the links of this campaign.",
+        "gone": "A link that was removed"
+      },
+      "error": {
+        "required": "Fill this in.",
+        "too-long": "Use at most {max} characters.",
+        "characters": "This has a character that can’t be used here. Delete it and type it by hand.",
+        "address": "Leave out web and email addresses. The button is the only link.",
+        "layout": "This would look different in the email, for example as a list or a code. Write it as a normal sentence.",
+        "end-mark": "Leave out the mark at the end.",
+        "count": "Write one to four paragraphs, each on its own line.",
+        "gone": "This can’t be used any more. Choose another one.",
+        "other": "Check this text.",
+        "paragraph": "Paragraph {number}: {problem}"
+      },
+      "edit": "Edit…",
+      "count": "Count customers again",
+      "sample": "Send a test to me",
+      "sample-help": "To your own email address, marked as a test.",
+      "schedule": {
+        "open": "Schedule…",
+        "title": "Schedule “{name}”?",
+        "body": "{count, plural, one {It goes to about # customer who agreed.} other {It goes to about # customers who agreed.}}",
+        "test": "{count, plural, one {Test mode: it goes to # test account of the staff.} other {Test mode: it goes to # test accounts of the staff.}}",
+        "at": "Send on",
+        "zone": "Time in {zone}. In the evening and at night no marketing email is sent.",
+        "code": "A fresh sign-in code is needed.",
+        "approval": "A fresh sign-in code is needed. If this email and others sent around the same days go to more than {above} customers, a second admin must approve it.",
+        "action": "Schedule email"
+      },
+      "approve": {
+        "open": "Read and approve…",
+        "title": "Approve “{name}”?",
+        "body": "Read the email and check who gets it. After your approval it goes out at its time. A fresh sign-in code is needed.",
+        "action": "Approve email",
+        "body-now": "Read the email and check who gets it. Its time has passed, so sending starts soon after you approve, but never at night. A fresh sign-in code is needed."
+      },
+      "view": {
+        "open": "Read",
+        "title": "{name}",
+        "count": "Customers counted",
+        "subject": "Subject: <subject></subject>",
+        "button": "Button: <text></text>",
+        "sent": "Already sent"
+      },
+      "unschedule": {
+        "open": "Back to draft…",
+        "title": "Take “{name}” back to draft?",
+        "body": "It is not sent until you schedule it again.",
+        "action": "Back to draft"
+      },
+      "stop": {
+        "open": "Stop…",
+        "title": "Stop “{name}”?",
+        "body": "This cannot be undone. It will not be sent. To send it later, write a new one.",
+        "started": "{count, plural, one {This cannot be undone. # customer already got it; nobody else will.} other {This cannot be undone. # customers already got it; nobody else will.}}",
+        "action": "Stop email"
+      },
+      "delete": {
+        "open": "Delete…",
+        "title": "Delete “{name}”?",
+        "body": "This cannot be undone. The draft and its texts are gone.",
+        "action": "Delete draft"
+      },
+      "result": {
+        "heldOut": "{count, number} left out to compare",
+        "weeklyLimit": "{count, number} already had two emails this week",
+        "noConsent": "{count, number} no longer agree",
+        "noAddress": "{count, number} without a confirmed address",
+        "failed": "{count, number} refused by the mail service",
+        "uncertain": "{count, number} may not have arrived"
+      },
+      "done": {
+        "saved": "Draft saved. Its customers are counted in a minute or two.",
+        "count": "The customers are being counted",
+        "sample": "A test is on its way to your email address",
+        "schedule": "The email was scheduled",
+        "approve": "The email was approved",
+        "unschedule": "The email is a draft again",
+        "stop": "The email was stopped",
+        "delete": "The draft was deleted",
+        "waits": "Not scheduled yet. A second admin must approve this email first."
+      },
+      "problem": {
+        "network": "The connection failed. Reload the page to see if anything changed.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller.",
+        "changed": "This email changed while you were looking. Close this to see the latest.",
+        "too-many": "A campaign can have at most 20 emails.",
+        "not-ready": "This email is not ready yet. Close this to see what is missing.",
+        "second-person": "Someone who did not write or schedule this email must approve it.",
+        "too-many-samples": "You sent 10 tests in an hour. Try again later.",
+        "sample-no-address": "Your own email address is not confirmed, so no test can be sent.",
+        "sample-not-sent": "The test could not be sent. Try again in a few minutes.",
+        "past": "Choose a time in the future.",
+        "after-campaign": "Choose a time before the campaign ends.",
+        "quiet-hours": "No marketing email is sent at this hour. Choose a time during the day.",
+        "time": "Choose a day and a time.",
+        "generic": "Something went wrong. Nothing was changed. Try again."
+      },
+      "ready": "Ready to schedule.",
+      "back": "Back to draft:"
     },
     "dialog": {
       "cancel": "Cancel",
