@@ -36,6 +36,9 @@ read only when the session holds `ordering.seller-order.view`:
 Tracked in the central register (FE-066 to FE-081), among them: overdue thresholds editable in admin
 Settings, and counts from a read model if the work queue's p95 grows. Also FE-095: a delivery-by
 promise for instant and same-day orders once shipped (today only their ready-by time is a promise).
+- A queue's count and its overdue part are two statements, so a row settled between them
+  can leave overdue above count for one read, which the composer refuses as malformed
+  (FE-20261225-work-queue-count-one-snapshot).
 
 ## Review notes (PR 1225)
 
@@ -146,7 +149,7 @@ Counts are cached per seller and access state, except the live queues.
 | ----------------------------------------- | -------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ordering.late-orders`                    | critical, live | `ordering.seller-order.view`       | The admin late-delivery rule for this seller only. Overdue: past the promise by more than 1 hour.                                                                                                                                                     |
 | `ordering.awaiting-acceptance` | critical, live | `ordering.seller-order.view` | Paid orders the seller has not accepted or rejected yet (confirmed, `to-ship`, not cancelled, not refunded in full). They have no ready-by time yet, so none is also late (no double count). Overdue: the acceptance deadline has passed; `oldestAt`: earliest payment. |
-| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: deadline passed; `oldestAt`: nearest deadline.                                                                                              |
+| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: the seller's own deadline passed; `oldestAt`: the nearest one (never the bank's date; commission-payouts notes, "What a seller sees of a dispute").                                                                           |
 | `payments.payouts-blocked`                | critical       | `payments.payout-account.view`     | 0 or 1: the seller's account is `restricted` or `payouts_enabled` is false (onboarding not finished counts too). No account: 0. Overdue 0; `oldestAt`: the account's last update.                                                                     |
 | `ordering.to-ship-today`                  | today          | `ordering.seller-order.view`       | Paid, `to-ship`, not marked ready, not refunded in full; accepted with a ready-by (acceptance plus the minutes) from now to the end of the seller's local day, or a scheduled window that starts that day and has not ended. Never late (no double count). Overdue 0; `oldestAt`: earliest payment. |
 | `ordering.pickups-uncollected`            | today          | `ordering.seller-order.view`       | Pickup orders marked ready, not collected. Overdue: ready since before 48 hours; `oldestAt`: earliest ready time.                                                                                                                                     |
@@ -230,7 +233,7 @@ number of days of the previous month, cut at its end).
   row links to the page where it is done (orders, earnings, payout account, reviews).
 - "Payouts paused or not set up" counts an account whose setup is not finished as well as a
   restricted one, so its words name both; its status is "Fix payout details".
-- A dispute's hold is counted in both "Disputes waiting for your reply" and "Payouts on hold,
+- A dispute's hold is counted in both "Disputed payments to contact us about" and "Payouts on hold,
   disputes included"; the hold row says so.
 - "Orders to ship today" shows its count with no age. Design section 3 shows "Next by 2 pm", but
   the API gives the earliest payment as `oldestAt`, and how long ago an order was paid is not what
@@ -274,8 +277,8 @@ state show only the figures the session's keys allow.
 themselves) and the same 1.5 s limit and `error` state per number:
 
 - `ordersByStatus` (key `ordering.order.view`): reporting's `marketplaceOrderStatus`.
-- `finance.kpis.net`: net revenue and take rate of the period and the period before it, inside the
-  finance section (key `commission-payouts.settlement.view`).
+- Net revenue and take rate were here as `finance.kpis.net`; now their own section, see "Net revenue
+  and commission".
 - `health` (the supply and health card), each number asked only under its owner's key and checked
   again by its owner: `listings` (search `liveListings`, `catalog.product.view`),
   `certificatesExpiring` (certification `expiringCertificates`,
@@ -408,14 +411,54 @@ and the sellers' shares (`platformShare`, `sellerShare`, `platformShareBp`), per
 a kind of 1 to 4 uses has every figure null, and the shares of the kinds shown add up to 100.00%),
 `change` and `previousAmount` against the period before (`na` below 100.00 of the currency before), and
 `released`: the orders of the period refunded or cancelled after payment and the discount they gave
-back (already left out of `amount`; null for 1 to 4 orders). `not-enough-data` below five
+back (already left out of `amount`; null for 1 to 4 orders). Since marketing plan PR 0.8 `released`
+is cancelled orders only, `returned` is what refunds gave back (same shape and rule),
+`refundsCounted: false` says that refunds are not known yet, and `gmvShareBp` is `amount` as a share of
+the period's GMV. `not-enough-data` below five
 discounted orders. The money base of the change is 10,000 minor units in every currency (100.00 AUD,
 10,000 JPY); scaling it per currency is deferred with the other KPIs
 (FE-20261125-dashboards-money-base-per-currency). The card's "?"
-must say the amounts include GST, while the finance section's net revenue subtracts the
-platform-funded part without GST. Top promotions by cost and the seller's own discount cost are
+must say the amounts include GST, while net revenue subtracts the
+platform-funded part without GST, on goods only. Top promotions by cost and the seller's own discount cost are
 deferred (FE-20261125-dashboards-top-promotions-by-cost, FE-20261125-dashboards-seller-discount-cost).
 The card is built in the phase 2 cards PR.
+
+### New buyers and running discounts (marketing plan PRs 0.8 and 0.9)
+
+Two more sections with the keys of `discountCost`, null without either: `newBuyers`
+(`?sections=new-buyers`) and `runningDiscounts` (`?sections=running-discounts`). What they count is in
+reporting's notes, "Analytics > Marketing". What the answer means:
+
+- Every figure that can be missing has a `status`: `available`, `not-enough-data` (with `minimum`),
+  `preparing` (the older orders are still being read) or, for `boughtAgain` only, `unavailable`. Show
+  the words of the state, never a zero.
+- `boughtAgain.group` is always there: the card names its dates.
+- `firstOrderDiscount: null`: leave its two figures out. `orders.unknown` stays out of the bar and is
+  said in words.
+- A row with `source: market-setting` has no name and no promotion page; it opens Settings >
+  Promotions. `type` gives its label. `budget: null` is "No limit".
+- `sales: null` is "Not known"; `salesIncomplete` is a note under the figure.
+
+Work queue: `promotions.budgets-near-limit` (level today) and `promotions.reviews` (level review,
+overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached.
+
+The panel (PR 0.9, `apps/admin/src/analytics`): Analytics > Marketing has three cards, Discount cost,
+New buyers, and Running discounts and campaigns.
+
+- What is off is absent, not zero: Mondapac's tile without a Mondapac share, a kind of discount with no
+  use, and the two first-order figures while `firstOrderDiscount` is null.
+- The API sends the counts of new buyers and of first and repeat orders as they are. The panel holds
+  1 to 4 of them back in words ("Not enough data yet"), and does the same with the share of buyers who
+  bought again and the uses of a kind of discount.
+- `released` is written as cancelled orders, `returned` as refunded orders. With `refundsCounted: false`
+  the card says that discounts given back by refunds are still in the total.
+- Running discounts is a table from 1280 px and a list below. A promotion's name
+  opens its page, which needs the card's own key `promotions.promotion.manage`; "View discounts" and
+  "View all" need `promotions.promotion.view`, a Market setting `promotions.settings.view`.
+- Work queue: "budgets near limit" opens `/promotions?budget=warning`, "to review" opens
+  `/review?type=promotion`. The first count includes the first-order discount's budget, which is a Market
+  setting and so not in that list (FE-20261224-budget-queue-first-order). The queue asks for the manage
+  key and the list for the view key, so a role with manage alone meets "no access" there (same item).
 
 ### Delivery costs (delivery cost report, PR 1.4)
 
@@ -525,14 +568,15 @@ under speed mode (FE-20261125-dashboards-phase2-cards-figma-backport). Screensho
 ## KPI sections by name (analytics section, PR 1a)
 
 `GET dashboard/admin/kpis?sections=finance,dispute-rate` reads only the named sections; the other
-fields of the answer are null. Without `sections` nothing changes: every section but the highlights
-(next heading). The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
+fields of the answer are null. Without `sections` nothing changes: every section but `net-revenue`,
+`commission` and the highlights (next headings). The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
 (`application/admin-kpi-sections.ts`); the panel's copy of the names is `KpiSectionName`
 (`apps/admin/src/dashboard/kpi-types.ts`), passed to `startAdminKpis`.
 
 - Names: `operations`, `finance`, `orders-by-status`, `orders-by-state`, `market-target`,
-  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `delivery-costs`, `abandoned-carts`,
-  `reviews`, `top-sellers`, `top-categories`, and the numbers of `health` one by one:
+  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `new-buyers`, `running-discounts`,
+  `delivery-costs`, `abandoned-carts`, `net-revenue`, `commission`, `reviews`, `top-sellers`,
+  `top-categories`, and the numbers of `health` one by one:
   `uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`,
   `payouts-on-hold`, `dispute-rate`.
 - An unknown (`enum`), repeated (`duplicate`) or empty (`required`) name, or the parameter given
@@ -544,6 +588,37 @@ fields of the answer are null. Without `sections` nothing changes: every section
 - A new section (the marketing plan's cards) adds its name and keys to the table, and to the panel's
   union: `admin-kpi-sections.spec.ts` compares the two.
 - A page passes `startAdminKpis` only the names of cards its viewer may see.
+
+## Net revenue and commission (net revenue, PR 3.1 and 3.2)
+
+Two sections read **only when named**; rules, keys and reasons are in `docs/modules/reporting/notes.md`,
+"Net revenue: the figure".
+
+- `sections=net-revenue` fills `netRevenue` for a viewer with all three keys. Without one it is null and
+  unread: ask for `commission` then, which needs only the money key. Never ask for both.
+- `netRevenue.kpis`: `readiness` (the reason code), `current` and `previous`, `deltas` (`total`,
+  `takeRateBp`) and `estimatedDeliveries`. A range is `complete` (`total`, `parts`,
+  `creditsWithoutOrder`, `takeRateBp`) or `withheld` (`reason`, `missing`); `coverage` (`orders`,
+  `counted`, `leftOut` by reason) is there in both.
+- `parts`: `commission`, `deliveryResult`, `platformDiscounts`, `cashbackAndCredits`,
+  `platformRefunds`, `fees`, `lostDisputes`. The last five are costs sent as positive amounts: the
+  panel puts the minus, and never adds up.
+- `commission.kpis`: `current` and `previous` (`amount` or `reason`, `orders`, `known`) and `change`.
+
+In the panel (PR 3.2): `src/dashboard/net-revenue.tsx`, on the dashboard and on Analytics > Finance.
+
+- `netRevenueSections(allowed)` names the one section to ask: `net-revenue` with the three keys,
+  `commission` with the money key alone. The second viewer sees the card "Mondapac commission", and no
+  Take rate card, no breakdown and no word about a missing part.
+- A withheld range shows no amount and says why. `too-few-orders` reads "Too early to tell" when most of
+  the orders left out still wait for a cost or a dispute, and "Not enough to tell" when most of them
+  have a cost that will never be known.
+- The breakdown shows the API's total, never a sum of its rows. `platformDiscounts` and
+  `cashbackAndCredits` have no row at zero (offers a Market may have switched off); the other parts
+  show $0.00. Under the table stands how many orders are left out and why.
+- **Deploy order**: the API of PR 3.1 (2324), then the panel, then the API of PR 3.2; or all at once. A
+  panel older than PR 3.2 fails on an answer without `finance.kpis.net`, and the new panel gets a 400
+  for its section names from an API older than PR 3.1. A rollback goes the other way round.
 
 ## Analytics highlights: the light reads (analytics section, PR 1b)
 
@@ -621,17 +696,13 @@ are described below the list.
 
 ### Finance and Marketing pages (analytics section, PR 5)
 
-- Finance (`finance.tsx`) asks for `finance`, `payouts-on-hold` and `dispute-rate`. Cards: the
-  dashboard's own `NetCard`, then Take rate, Payouts on hold, Dispute rate and the Net revenue
-  breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
+- Finance (`finance.tsx`) asks for `net-revenue` or `commission`, `payouts-on-hold` and
+  `dispute-rate`. Cards: the dashboard's own `NetCard` (net revenue or commission), then Take rate,
+  Payouts on hold, Dispute rate and the Net revenue breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
   the marketing plan adds its cards, each with its own section name in `MARKETING_SECTIONS`.
-- Net revenue is `partial` today (only the commission has a source, `netRevenueOf` in reporting). The
-  breakdown lists the five parts by name: one without an amount says "Not recorded yet", and the
-  last row says "Not complete". The panel never adds the parts up: the total is the API's
-  `total.amount`, shown only when `total.status` is `complete`. The API sends every part as a
-  positive amount; the table puts the minus on discounts, cashback and fleet fees (`PARTS`).
-- Take rate names the parts it comes from while it is `partial` ("From commission only"). Its change
-  is in points and has no good or bad colour.
+- Net revenue, its states and the breakdown: "Net revenue and commission" above.
+- Take rate is the share of GMV without GST of the counted orders. Its change is in points and has no
+  good or bad colour. While net revenue has no amount it has none either.
 - Payouts on hold is a count right now, so it says "Now". `KpiAllowed.disputes` (the dispute and the
   order key) opens the dispute rate. Finance draws no card, and no placeholder while loading, for a
   figure whose key is missing.
@@ -774,4 +845,3 @@ only; an acting-as session is refused), counts only (no text, buyer or seller):
   index and the open-report count reads the market's report rows; both stay small because a held
   review or an open report is a short-lived state. Revisit with a partial index
   (`WHERE status = 'held'`, `WHERE status = 'open'`) if a Market ever keeps thousands waiting.
-

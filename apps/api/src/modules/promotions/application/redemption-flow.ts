@@ -11,6 +11,7 @@ import {
   limitedUnits,
   ORDER_KEY,
   sameDiscounts,
+  sellerSharesOf,
   summaryOf,
   type DiscountSummary,
   type RedemptionRecord,
@@ -201,7 +202,6 @@ export async function redeem(
         loaded,
         sold,
         priced: priced.value,
-        code,
         recalc: (taken: LoadedCart) =>
           priceCart(priceAs, settings, taken, sold, customer, goods, code),
         budgetMonth: budgetMonthOf(now, settings.timeZone),
@@ -257,7 +257,6 @@ async function write(
     readonly loaded: LoadedCart;
     readonly sold: ReadonlyMap<Id<'Promotion'>, number>;
     readonly priced: QuoteResult;
-    readonly code: string | null;
     readonly recalc: (taken: LoadedCart) => Result<QuoteResult, PromotionsFailure>;
     readonly budgetMonth: string;
   },
@@ -270,11 +269,11 @@ async function write(
   let codeHash: string | null = null;
   const found = args.loaded.found;
   if (
-    args.code !== null &&
+    args.loaded.foundHash !== null &&
     found !== null &&
     args.priced.applied.some((applied) => applied.promotionId === found.promotionId)
   ) {
-    codeHash = deps.codeCrypto.hash(args.code);
+    codeHash = args.loaded.foundHash;
     const claimed = await deps.redemptions.claimCode(
       context.market,
       codeHash,
@@ -354,6 +353,28 @@ async function write(
     releasedAt: null,
   });
   await deps.redemptions.insertMany(context.market, rows);
+  // For the reports only, from the same calculation: which seller's part each discount lowered.
+  const split = sellerSharesOf(
+    args.priced,
+    new Map(args.request.lines.map((line) => [line.id, line.sellerId])),
+    new Map(args.request.shipping.map((charge) => [charge.id, charge.sellerId])),
+  );
+  if (split.unsplit.length > 0) {
+    // Never a reason to refuse a checkout: the report shows the discount as not known by seller.
+    logger.warn({
+      msg: 'promotions.redemption-not-split',
+      orderId: args.orderId,
+      promotionKeys: split.unsplit,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
+  await deps.redemptions.insertSellerShares(
+    context.market,
+    { orderId: args.orderId, currency: args.priced.currency },
+    split.shares,
+    now,
+  );
   await deps.redemptions.addUsage(context.market, deltas, now);
   return ok({ outcome: 'redeemed' });
 }

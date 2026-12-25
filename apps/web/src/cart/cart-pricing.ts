@@ -51,7 +51,7 @@ export function useCartTotal(): { readonly count: number; readonly total: Money 
 
 /** The server's summary of the cart now (null: none asked for, not answered yet, or failed). */
 function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | null {
-  const { cart, customer, live, deliverTo, discount, noteCodeAnswer } = useStore();
+  const { cart, customer, live, deliverTo, discount, noteCodeAnswer, notePriceFailed } = useStore();
   // The Deliver-to postcode only tells the server which delivery zone's free-delivery card to
   // answer; a new location asks again.
   const postcode = deliverTo?.postcode;
@@ -69,21 +69,27 @@ function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | 
     const timer = window.setTimeout(() => {
       api.readCartSummary(postcode, code).then(
         (result) => {
-          if (!current || result.kind !== 'ok') return;
+          if (!current) return;
+          if (result.kind !== 'ok') {
+            notePriceFailed();
+            return;
+          }
           const { value } = result;
           // A code refused for good is not sent again: this answer is then also the one without it.
           const without = value.code !== null && !mayStillWork(value.code);
           setAnswer({ key: without ? `${question}|` : key, summary: value });
           noteCodeAnswer(code, value);
         },
-        () => undefined,
+        () => {
+          if (current) notePriceFailed();
+        },
       );
     }, CART_PRICE_DELAY_MS);
     return () => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [ask, key, question, postcode, code, noteCodeAnswer]);
+  }, [ask, key, question, postcode, code, noteCodeAnswer, notePriceFailed]);
   // An answer to other quantities is not this cart's: the view is then the cart's own.
   return ask && answer !== null && answer.key === key ? answer.summary : null;
 }

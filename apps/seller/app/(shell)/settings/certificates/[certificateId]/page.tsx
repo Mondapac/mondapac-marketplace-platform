@@ -22,10 +22,14 @@ export async function generateMetadata() {
  */
 export default async function CertificatePage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ readonly certificateId: string }>;
+  readonly searchParams?: Promise<{ readonly 'suggest-issuer'?: string | string[] }>;
 }) {
   const { certificateId } = await params;
+  // "Suggest an issuer" from the requirements page opens the request on the new draft.
+  const suggest = (await searchParams)?.['suggest-issuer'] === '1';
   const t = await getTranslations();
   const locale = await getLocale();
   const page = await loadCertificatePage(certificateId);
@@ -54,6 +58,7 @@ export default async function CertificatePage({
           zone={page.zone}
           limits={page.options.documentLimits}
           csrfToken={page.session.csrfToken}
+          suggestIssuer={suggest}
         />
       ) : (
         <CertificateStatusPage

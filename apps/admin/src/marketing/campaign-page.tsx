@@ -23,11 +23,14 @@ import { promotionHref } from '../promotions/types.ts';
 import { formatInstantInZone, shortInstantInZone } from '../shared/format.ts';
 import { useServiceAreas } from '../shared/picker/service-area-picker-field.tsx';
 import { formatMinor } from '../wallet/money.ts';
+import { notReadyOf, type ReadableContent } from './campaign-content.ts';
+import { CampaignContentCard } from './campaign-content-card.tsx';
 import {
   CampaignConfirmDialog,
   CampaignPromotionsDialog,
   type CampaignStep,
 } from './campaign-dialogs.tsx';
+import { CampaignLinksSection } from './campaign-links.tsx';
 import { CampaignBudget, CampaignStateBadge, occasionText } from './campaign-labels.tsx';
 import {
   CAMPAIGNS_HREF,
@@ -46,22 +49,28 @@ export interface CampaignPageGates {
   readonly promotions: boolean;
   /** Reads the delivery zones by name. */
   readonly zones: boolean;
+  /** Which kinds of site content the admin may see and choose. */
+  readonly content: ReadableContent;
 }
 
 /**
  * One campaign (marketing plan section 6, PR 4.1): its parts with what is not ready yet and why,
- * its budget, goal and time. The page, slide, popup and messages of a campaign join the parts with
- * PRs 4.2, 4.3 and phase 5; its results with PR 4.4.
+ * its budget, goal and time. Its site content is a card of its own (PR 4.2) and its links and
+ * partner codes a section of their own (PR 4.3); the messages of a campaign join with phase 5;
+ * its results with PR 4.4.
  */
 export function CampaignPage({
   initial,
   gates,
   csrfToken,
+  siteOrigin = null,
   zone,
 }: {
   readonly initial: CampaignDetail;
   readonly gates: CampaignPageGates;
   readonly csrfToken: string;
+  /** The buyer site, for the whole address of a campaign link. */
+  readonly siteOrigin?: string | null;
   /** The IANA zone the page shows its times in (ADR-0005). */
   readonly zone: string;
 }) {
@@ -89,7 +98,7 @@ export function CampaignPage({
     if (result.ok) setCampaign(result.body);
   };
   const close = () => setDialog(null);
-  const done = (step: CampaignStep | 'promotions') => {
+  const done = (step: CampaignStep | 'promotions' | 'content') => {
     close();
     toast.success(t(`done.${step}`, { name: campaign.name }));
     if (step === 'delete') router.push(CAMPAIGNS_HREF);
@@ -251,6 +260,23 @@ export function CampaignPage({
         )}
       </Card>
 
+      <CampaignLinksSection
+        campaign={campaign}
+        manage={gates.manage}
+        csrfToken={csrfToken}
+        siteOrigin={siteOrigin}
+      />
+
+      <CampaignContentCard
+        campaign={campaign}
+        manage={gates.manage}
+        readable={gates.content}
+        csrfToken={csrfToken}
+        zone={zone}
+        onDone={() => done('content')}
+        onStale={() => void refresh()}
+      />
+
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title={td('budget')}>
           <CampaignBudget campaign={campaign} />
@@ -300,7 +326,7 @@ export function CampaignPage({
         <CampaignConfirmDialog
           step={dialog}
           campaign={campaign}
-          notReady={offers.notReady ?? 0}
+          notReady={notReadyOf(campaign)}
           csrfToken={csrfToken}
           onClose={close}
           onStale={() => void refresh()}

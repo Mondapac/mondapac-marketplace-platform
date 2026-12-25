@@ -10,7 +10,7 @@ import {
 } from '../orders/types.ts';
 import type { OwnDispute } from '../disputes/types.ts';
 import { SETUP_ROOT } from '../setup/steps.ts';
-import { loadOwnDisputes } from './own-disputes.ts';
+import { disputeSupportEmail, loadOwnDisputes } from './own-disputes.ts';
 import { serverGet } from './server-fetch.ts';
 import { requireSession, type SellerSession } from './session.ts';
 import { firstPagePath, type ListPaging } from '../orders/orders-query.ts';
@@ -53,6 +53,8 @@ export type OrderDetailPage =
       readonly order: SellerOrderView;
       /** The dispute that holds or held this order, if any. */
       readonly dispute: OwnDispute | null;
+      /** Where the dispute's "Contact us" writes to; empty when it is not open. */
+      readonly supportEmail: string;
       /** The shop's notes on the order; null when the list did not load. */
       readonly notes: readonly SellerNote[] | null;
       /** The order timeline, oldest first; null when it did not load. */
@@ -84,11 +86,13 @@ export async function loadOrderDetailPage(sellerOrderId: string): Promise<OrderD
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'not-found') return { kind: 'not-found', session };
   if (result.kind !== 'ok') return { kind: 'unavailable' };
+  const dispute = disputes.find((entry) => entry.sellerOrderId === sellerOrderId) ?? null;
   return {
     kind: 'ok',
     session,
     order: result.body,
-    dispute: disputes.find((entry) => entry.sellerOrderId === sellerOrderId) ?? null,
+    dispute,
+    supportEmail: await disputeSupportEmail(dispute === null ? [] : [dispute]),
     // The notes and the timeline are extras: when they cannot be read the order still shows.
     notes: notes.kind === 'ok' ? notes.body.notes : null,
     activity: activity.kind === 'ok' ? activity.body.events : null,

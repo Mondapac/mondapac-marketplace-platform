@@ -16,6 +16,7 @@ import {
 import type { EffectiveKeyResolver } from '../access/effective-keys';
 import type { AccountRepository } from '../ports/account.repository';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
+import type { TeamAccessRepository } from '../ports/team-access.repository';
 import type { RoleAssignmentRepository, RoleRepository } from '../ports/seller-team.repository';
 import { isActingAsSession } from '../sellers/access-decision-reads';
 import { readActingGrants, type GrantSubject } from '../roles/granting';
@@ -39,6 +40,7 @@ export interface ListSellerRolesDependencies {
   readonly accounts: AccountRepository;
   readonly roles: RoleRepository;
   readonly assignments: Pick<RoleAssignmentRepository, 'heldRoles'>;
+  readonly teamAccess: Pick<TeamAccessRepository, 'revisionOf'>;
   readonly grants: RoleGrantReader;
   readonly effectiveKeys: EffectiveKeyResolver;
   readonly permissions: Pick<SealedPermissionCatalogue, 'get' | 'list'>;
@@ -135,6 +137,7 @@ export class ListSellerRoles extends UseCase<
             held,
             editKey: SELLER_ROLE_EDIT.key,
             deleteKey: SELLER_ROLE_DELETE.key,
+            teamAccessRevision: await this.deps.teamAccess.revisionOf(market, sellerId),
             deps: this.deps,
           }),
         );

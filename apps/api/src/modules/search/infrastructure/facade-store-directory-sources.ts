@@ -1,13 +1,18 @@
-import type { CallContext, Id, Money } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Money } from '@mondapac/shared-kernel';
 import type { CatalogActivitiesFacade } from '../../catalog';
 import type { CertificationFacade } from '../../certification';
 import type { OrderingRankingFacade } from '../../ordering';
 import type { PricingSpecialsFacade } from '../../pricing';
 import type { PromotionsFacade } from '../../promotions';
 import type { ReviewsFacade } from '../../reviews';
-import type { SellersFacade } from '../../sellers';
+import { openSpans, type SellersFacade } from '../../sellers';
+import type { SettingsFacade } from '../../settings';
 import type { ShippingFacade } from '../../shipping';
-import type { DirectoryDeliveryMethod, DirectoryRating } from '../domain/store-directory';
+import type {
+  DirectoryDeliveryMethod,
+  DirectoryOpenTime,
+  DirectoryRating,
+} from '../domain/store-directory';
 import type { SearchPolicy } from '../application/ports/search-policy';
 import type {
   DirectorySourceStore,
@@ -53,6 +58,8 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
     private readonly ranking: OrderingRankingFacade,
     private readonly promotions: PromotionsFacade,
     private readonly specials: PricingSpecialsFacade,
+    private readonly settings: SettingsFacade,
+    private readonly clock: Clock,
   ) {}
 
   async stores(context: CallContext): Promise<readonly DirectorySourceStore[] | null> {
@@ -280,5 +287,38 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
     } catch {
       return null;
     }
+  }
+
+  async openTimes(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, readonly DirectoryOpenTime[]> | 'off' | null> {
+    const times = new Map<Id<'Seller'>, readonly DirectoryOpenTime[]>();
+    try {
+      const rules = await this.settings.orderAcceptance(context);
+      if (rules === null) return null;
+      if (!rules.storeHoursEnabled) return 'off';
+      for (const batch of batches(sellerIds, SELLER_BATCH)) {
+        const answer = await this.sellers.storeSchedulesOf(context, batch);
+        if (!answer.ok) return null;
+        const now = this.clock.now();
+        for (const [sellerId, found] of answer.value) {
+          if (found.kind !== 'schedule') continue;
+          const { schedule } = found;
+          // Yesterday's evening may still run; the composition is kept long after no midnight but one.
+          const first = now.toZonedDateTimeISO(schedule.zone).toPlainDate().subtract({ days: 1 });
+          times.set(
+            sellerId,
+            openSpans(schedule, first, 3).map(({ start, end }) => ({
+              from: start.epochMilliseconds,
+              to: end.epochMilliseconds,
+            })),
+          );
+        }
+      }
+    } catch {
+      return null;
+    }
+    return times;
   }
 }

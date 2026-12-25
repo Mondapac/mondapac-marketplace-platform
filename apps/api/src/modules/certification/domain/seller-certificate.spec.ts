@@ -15,6 +15,7 @@ import {
   type SellerStatusInput,
   type TypeSettings,
 } from './seller-certificate';
+import { NO_TYPE_LIMITS } from './type-limits';
 import { rateVerdict, windowRestartBefore, type RateLimit } from './rate-limits';
 
 // The pure rules of the seller side of a certificate (certification design 2.4, 3.1 to 3.3, 7.5).
@@ -31,6 +32,7 @@ const thirdParty: TypeSettings = {
   requiresIssuerRegistry: true,
   requiresDocument: true,
   requiresExpiry: true,
+  limits: NO_TYPE_LIMITS,
 };
 const selfDeclaration: TypeSettings = {
   ...thirdParty,

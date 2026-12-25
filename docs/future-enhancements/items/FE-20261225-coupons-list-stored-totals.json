@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-coupons-list-stored-totals",
+  "area": "admin",
+  "title": "Stored totals for the Coupons list",
+  "desc": "Each list, count and export request adds up all generated codes and joins coupons with their codes to know how many uses they allow. Measure with about 500,000 coupons, then store totals per promotion or max_uses on the coupon.",
+  "src": "Marketing PR 1.4 review, 25 Dec 2026 (database review)",
+  "date": "2026-12-25",
+  "trig": "Before coupon packs or coupons from points ship",
+  "prio": "پایین",
+  "status": "موکول"
+}

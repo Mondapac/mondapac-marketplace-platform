@@ -28,10 +28,10 @@ import {
   GmvCard,
   InvalidRangeNote,
   KPI_LAYOUT,
-  NetCard,
   OrdersCard,
   RevenueChart,
 } from './kpis.tsx';
+import { NetCard } from './net-revenue.tsx';
 import { PeriodSwitch } from './period-switch.tsx';
 import type { AdminDashboardSources } from './types.ts';
 

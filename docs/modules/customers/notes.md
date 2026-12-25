@@ -1077,3 +1077,9 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 - The points balance (Mondapoint, marketing PR 6.6) joins as a third peer, column, filter and tile.
 - Not built (register): `FE-20261224-customers-sort-by-club-and-credit`,
   `FE-20261224-wallet-positive-balance-index` (before the wallet is switched on).
+
+## Invite customers in the seller menu (seller panel upgrade PR 0.5, 2026-12-24)
+
+The page moved from Settings to the menu group Marketing: `/invite-customers`, for
+`customers.seller-invite-link.manage` as before. `/settings/invite-customers` redirects to it. The
+group is described in docs/modules/promotions/notes.md.

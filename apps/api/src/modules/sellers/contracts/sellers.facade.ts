@@ -1,11 +1,15 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
+import type { StoreScheduleAnswer } from '../domain/store-schedule-answer';
 import type {
   PublishedStore,
   PublishedStoreCard,
   PublishedStoreDirectoryEntry,
 } from '../domain/published-store';
+
+/** One answer per distinct requested seller (ADR-0064 decision 8). */
+export type StoreSchedulesMap = ReadonlyMap<Id<'Seller'>, StoreScheduleAnswer>;
 
 /** One answer per distinct requested seller (sellers design 7.2). */
 export type SellingEligibilityMap = ReadonlyMap<Id<'Seller'>, { readonly eligible: boolean }>;
@@ -563,6 +567,24 @@ export interface SellersFacade {
       ReadonlyMap<Id<'Seller'>, string>,
       AccessDenied | SellersValidationFailed | SellersUnavailable
     >
+  >;
+
+  /**
+   * `storeSchedulesOf` (ADR-0064 decision 8): when each store is open, as a schedule the exported
+   * functions read (`isStoreOpenAt`, `nextOpeningAt`, `addOpenMinutes`, `storeStateAt`). A store
+   * without hours of its own carries the Market's week (`weekOf: 'market'`). Every distinct asked
+   * id has an answer: a schedule, `unreadable` (a failure for that seller only, never "always
+   * open") or `no-approved-seller`, alike for an unknown id and another Market's. The Market's
+   * hours or the read itself failing is `sellers.unavailable` for the whole call. At most 100 ids;
+   * a larger or malformed call is refused whole. Two use cases behind this method, as for
+   * `sellerSummaries`. Not exposed over HTTP. A reader that keeps an answer keeps it until
+   * `storeStateAt(...).changesAt` or for 60 seconds, whichever is shorter.
+   */
+  storeSchedulesOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<StoreSchedulesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
 
   /**

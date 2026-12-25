@@ -86,7 +86,10 @@ export async function describeOffer(
 }
 
 /** The public facts of the Market's first-order discount (its settings, whether on or off). */
-function firstOrderOffer(first: FirstOrderSettings, settings: PromotionsSettings): PublicOffer {
+export function firstOrderOffer(
+  first: FirstOrderSettings,
+  settings: PromotionsSettings,
+): PublicOffer {
   return {
     ref: { kind: 'first-order' },
     reward:

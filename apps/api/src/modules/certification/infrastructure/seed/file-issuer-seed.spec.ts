@@ -53,10 +53,18 @@ describe('loadFileIssuerSeeds', () => {
     expect(() => loadFileIssuerSeeds(dirWith('QQ.json', body))).toThrow(IssuerSeedFileError);
   });
 
-  it('reads the checked-in lists: 18 halal issuers for AU', () => {
+  it('reads the checked-in lists: 18 halal and 4 organic issuers for AU', () => {
     const { AU } = loadFileIssuerSeeds();
     expect(() => assertIssuerSeed(AU!)).not.toThrow();
-    expect(AU!.find((l) => l.typeCode === 'halal')!.issuers).toHaveLength(18);
+    expect(AU!.map((l) => [l.typeCode, l.issuers.length])).toEqual([
+      ['halal', 18],
+      ['organic', 4],
+    ]);
+  });
+
+  it('leaves out NASAA, which stopped certifying for the organic standard on 26 June 2025', () => {
+    const names = loadFileIssuerSeeds().AU!.flatMap((l) => l.issuers.map((i) => i.displayName));
+    expect(names.filter((name) => /nasaa/i.test(name))).toEqual([]);
   });
 });
 

@@ -5,6 +5,7 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import request from 'supertest';
 import { ArchiveStorefrontSlider } from '../src/modules/storefront/application/use-cases/archive-slider.use-case';
 import { CreateStorefrontSlider } from '../src/modules/storefront/application/use-cases/create-slider.use-case';
+import { ListStorefrontSlideChoices } from '../src/modules/storefront/application/use-cases/list-slide-choices.use-case';
 import { ListStorefrontSliders } from '../src/modules/storefront/application/use-cases/list-sliders.use-case';
 import { PauseStorefrontSlider } from '../src/modules/storefront/application/use-cases/pause-slider.use-case';
 import { PublishStorefrontSlider } from '../src/modules/storefront/application/use-cases/publish-slider.use-case';
@@ -94,6 +95,8 @@ describe.each(TEST_MARKETS)('slider routes over HTTP in market %s', (code) => {
           .useValue(stub('turn-on'))
           .overrideProvider(ViewStorefrontSlider)
           .useValue(stub('view'))
+          .overrideProvider(ListStorefrontSlideChoices)
+          .useValue(stub('choices'))
           .overrideProvider(ListStorefrontSliderPage)
           .useValue(stub('page'))
           .overrideProvider(CountStorefrontSliders)
@@ -225,10 +228,13 @@ describe.each(TEST_MARKETS)('slider routes over HTTP in market %s', (code) => {
     expect(counted.body).toEqual({ counts: body });
     const schedule = await call('get', `${BASE}/schedule`, session);
     expect(schedule.status).toBe(200);
+    const choices = await call('get', `${BASE}/slide-choices`, session);
+    expect([choices.body, choices.headers['cache-control']]).toEqual([{ items: body }, 'no-store']);
     expect(calls).toEqual([
       { name: 'page', input: { query: { view: 'live', q: 'eid', page: '2' } } },
       { name: 'counts', input: { query: { kind: 'hero' } } },
       { name: 'schedule', input: undefined },
+      { name: 'choices', input: undefined },
     ]);
   });
 

@@ -16,11 +16,15 @@ export const MARKETING_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'marketing.changed': 409,
   'marketing.invalid-state': 409,
   'marketing.promotion-taken': 409,
+  'marketing.link-taken': 409,
+  'marketing.partner-taken': 409,
+  'marketing.in-use': 409,
   'marketing.promotions-off': 409,
   'batch.too-large': 413,
   'access.unavailable': 503,
   'marketing.unavailable': 503,
   'marketing.promotions-unavailable': 503,
+  'marketing.content-unavailable': 503,
 });
 
 const ERROR = { type: Object };
@@ -66,6 +70,13 @@ export function refuseUnknown(record: object, allowed: readonly string[]): void 
       code: 'unknown-field',
     }));
   if (fields.length > 0) throw fail(400, 'validation.failed', { fields });
+}
+
+/** The `expectedVersion` a DELETE carries in its query, its only parameter; null when unreadable. */
+export function versionIn(request: Request): number | null {
+  refuseUnknown(request.query, ['expectedVersion']);
+  const { expectedVersion: raw } = request.query;
+  return typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : null;
 }
 
 export function noStore(response: Response): void {

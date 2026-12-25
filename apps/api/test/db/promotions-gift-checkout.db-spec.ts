@@ -51,11 +51,13 @@ import {
   FakeGateway,
   FakeInventory,
   FakeLabels,
+  FakeOrderSources,
   FakePickupVault,
   FakeReferences,
   FakeSellerZones,
   FakeShipping,
   FakeShipToCipher,
+  FakeStoreSchedules,
   FakeTax,
   FakeTaxCategories,
   MemoryOrders,
@@ -254,6 +256,8 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       sellerZones,
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
+      orderSources: new FakeOrderSources(),
+      storeSchedules: new FakeStoreSchedules(),
     };
     return {
       orders,

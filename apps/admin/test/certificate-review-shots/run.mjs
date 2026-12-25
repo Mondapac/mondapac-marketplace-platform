@@ -33,14 +33,14 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const name of ['queue', 'review', 'request']) {
+    for (const name of ['queue', 'review', 'conditions', 'request']) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/?view=${name === 'queue' ? 'queue' : 'review'}`);
+      await page.goto(`http://localhost:${port}/?view=${name === 'request' ? 'review' : name}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,

@@ -488,6 +488,19 @@ added or removed, never updated, so the application gets no `UPDATE`.
 
 System roles have no rows (D 2.3); nothing in the database stops one being written (5).
 
+**`identity.role_access_additions`** (seller panel upgrade 0.3; D 5.6): a key a default seller role
+gained after stores used it. Primary key `(market_id, role_id, permission_key)`; FK to `roles`,
+cascade; `revision` 1 to 10000; the key pattern of `role_permissions`. Its own table, not a column
+of `role_permissions`: an API node of the previous version reads that table without a filter and
+would give the key to every member. Tens of rows per Market.
+
+**`identity.seller_team_access`** (same change): a revision a store reached, one row each, never
+edited. Primary key `(market_id, seller_id, revision)`; FK to `seller_access`, cascade (the
+unverified purge deletes that row; the cascade needs no `DELETE` grant on the child);
+`confirmed_by_account_id` (C4) is NULL for a store created at the revision; `reached_at`. No
+backfill: an existing store without a row is at revision 0. Both primary keys serve the reads by
+prefix (the grant read of every seller request: one role, one seller); no other index.
+
 **`identity.role_assignments`**: `id` PK; `account_id` FK to `accounts`, RESTRICT; `role_id` FK
 to `roles`, RESTRICT, which is "a role with assignments cannot be deleted" (D 2.3) as a
 constraint; `assigned_by_account_id` (C4, NULL for a founding assignment); `assigned_at`;
@@ -766,6 +779,8 @@ function and gets no grant.
 | `identity.access_decisions` | `SELECT, INSERT` | Append-only |
 | `identity.external_identities` | `SELECT, INSERT` | Written once; removed only by the cascade from its account |
 | `identity.role_permissions` | `SELECT, INSERT, DELETE` | A key row is never edited |
+| `identity.role_access_additions` | `SELECT, INSERT, DELETE` | Written by the seed; a row is never edited |
+| `identity.seller_team_access` | `SELECT, INSERT` | Append-only: who confirmed what stays; removed only by the cascade from its seller |
 | `identity.password_credentials`, `identity.recovery_codes` | `SELECT, INSERT, UPDATE`; `recovery_codes` also `DELETE` (regeneration) | A credential is removed only by the cascade from its account: measured, the cascade needs no `DELETE` grant on the child |
 | `identity.accounts`, `sessions`, `sign_in_throttles`, `one_time_links`, `seller_access`, `seller_memberships`, `roles`, `role_assignments`, `second_factors`, `sign_in_challenges`, `invitations` | `SELECT, INSERT, UPDATE, DELETE` | Ordinary tables; `DELETE` is used by the purge jobs, by erasure and by the use cases that remove a row (voided challenges, a reset factor, a cleared counter). On `accounts`, only the purge job in Phase 2 (A2, H5) |
 

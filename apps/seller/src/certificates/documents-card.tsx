@@ -36,6 +36,31 @@ interface Row {
   readonly progress: number;
   /** Why the file can't be used: a message key. */
   readonly reasonKey: string | null;
+  readonly requirementKey: string | null;
+}
+
+/** Files of one place: the certificate itself, one requirement, or those no longer asked for. */
+export interface FilesProps {
+  readonly certificateId: string;
+  readonly documents: readonly CertificateDocument[];
+  readonly limits: CertificateDocumentLimits | undefined;
+  readonly editable: boolean;
+  readonly csrfToken: string;
+  /** The files of the certificate in the other places: all share the certificate's own limit. */
+  readonly otherFiles?: number;
+  /** An upload or a removal is under way: the form waits before it reviews. */
+  readonly onBusyChange?: ((busy: boolean) => void) | undefined;
+  /** The stored files changed (one added or removed). */
+  readonly onDocumentsChange?: ((documents: readonly CertificateDocument[]) => void) | undefined;
+  /**
+   * Set while a submission is under review (design 7.2): adding or removing a file withdraws it,
+   * so the card asks first ("Save and withdraw your submission?"); false keeps everything as it is.
+   */
+  readonly confirmWithdraw?: (() => Promise<boolean>) | undefined;
+  /** A change withdrew the pending submission: the form reads the record again. */
+  readonly onWithdrawn?: (() => void) | undefined;
+  /** The type no longer asks for these files: the form reads what it asks now. */
+  readonly onStale?: (() => void) | undefined;
 }
 
 function rowOf(document: CertificateDocument, name: string | null = null): Row {
@@ -50,6 +75,7 @@ function rowOf(document: CertificateDocument, name: string | null = null): Row {
     phase: 'ready',
     progress: 1,
     reasonKey: null,
+    requirementKey: document.requirementKey ?? null,
   };
 }
 
@@ -65,39 +91,91 @@ let localIds = 0;
 /** The seller confirmed that this change withdraws the pending submission (API `withdrawPending`). */
 export const WITHDRAW_QUERY = '?withdrawPending=true';
 
+/** The files of the certificate itself, in their own section. */
 export function DocumentsCard({
+  required,
+  error,
+  ...files
+}: FilesProps & {
+  /** The type needs a file before it can be submitted. */
+  readonly required: boolean;
+  /** A field error from the form ("Add a file."), shown on the card. */
+  readonly error?: string | undefined;
+}) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const { limits } = files;
+  const help =
+    limits === undefined
+      ? t('certification.upload.help-plain')
+      : t('certification.upload.help', {
+          kinds: mediaList(limits.mediaTypes, locale),
+          maxSize: sizeText(limits.maxBytes, locale),
+          maxFiles: limits.maxFiles,
+          maxPages: limits.maxPdfPages,
+        });
+  return (
+    <SettingsSection title={t('certification.upload.title')}>
+      <div
+        id="certificate-documents"
+        tabIndex={-1}
+        className="flex flex-col gap-4 px-5 py-4 outline-none"
+      >
+        <p className="text-sm text-fg-secondary">{help}</p>
+        {error === undefined ? null : <FilesError id="certificate-documents-error" text={error} />}
+        <CertificateFiles
+          {...files}
+          fieldId="certificate-documents"
+          requirementKey={null}
+          emptyText={
+            required ? t('certification.upload.empty-required') : t('certification.upload.empty')
+          }
+        />
+      </div>
+    </SettingsSection>
+  );
+}
+
+export function FilesError({ id, text }: { readonly id: string; readonly text: string }) {
+  return (
+    <p id={id} className="flex items-center gap-1.5 text-sm text-critical-fg">
+      <Icon name="alert-circle" className="size-4 shrink-0" />
+      {text}
+    </p>
+  );
+}
+
+/**
+ * The files themselves: the way to add one, a row per file with its state, Download and Remove,
+ * and what is announced. The certificate has a drop area; a requirement has one button; files that
+ * are no longer asked for (`addable` false) can only be removed.
+ */
+export function CertificateFiles({
   certificateId,
   documents,
   limits,
   editable,
-  required,
   csrfToken,
-  error,
+  otherFiles = 0,
   onBusyChange,
   onDocumentsChange,
   confirmWithdraw,
   onWithdrawn,
-}: {
-  readonly certificateId: string;
-  readonly documents: readonly CertificateDocument[];
-  readonly limits: CertificateDocumentLimits | undefined;
-  readonly editable: boolean;
-  /** The type needs a file before it can be submitted. */
-  readonly required: boolean;
-  readonly csrfToken: string;
-  /** A field error from the form ("Add a file."), shown on the card. */
-  readonly error?: string | undefined;
-  /** An upload or a removal is under way: the form waits before it reviews. */
-  readonly onBusyChange?: (busy: boolean) => void;
-  /** The stored files changed (one added or removed). */
-  readonly onDocumentsChange?: (documents: readonly CertificateDocument[]) => void;
-  /**
-   * Set while a submission is under review (design 7.2): adding or removing a file withdraws it,
-   * so the card asks first ("Save and withdraw your submission?"); false keeps everything as it is.
-   */
-  readonly confirmWithdraw?: (() => Promise<boolean>) | undefined;
-  /** A change withdrew the pending submission: the form reads the record again. */
-  readonly onWithdrawn?: () => void;
+  onStale,
+  fieldId,
+  requirementKey,
+  addable = true,
+  describedBy,
+  emptyText,
+}: FilesProps & {
+  /** The id of the field these files belong to; ids inside start with it. */
+  readonly fieldId: string;
+  /** The `file` requirement a new file answers; null for the certificate itself. */
+  readonly requirementKey: string | null;
+  readonly addable?: boolean;
+  /** The ids that name and explain the field, for the button that adds a file. */
+  readonly describedBy?: string | undefined;
+  readonly emptyText: string;
 }) {
   const t = useTranslations();
   const confirm = useConfirm();
@@ -116,8 +194,21 @@ export function DocumentsCard({
   const stored = rows.filter((row) => row.documentId !== null && row.phase !== 'refused');
   const inFlight = rows.filter((row) => row.phase === 'uploading' || row.phase === 'checking');
   const busy = inFlight.length > 0 || rows.some((row) => row.phase === 'removing');
-  const atLimit = limits !== undefined && stored.length + inFlight.length >= limits.maxFiles;
-  const canAdd = editable && !atLimit;
+  // The most files here: the certificate's own limit less the files elsewhere on it, and for a
+  // requirement also the limit of one requirement.
+  const roomOnCertificate =
+    limits === undefined ? Infinity : Math.max(0, limits.maxFiles - otherFiles);
+  const maxHere =
+    requirementKey === null
+      ? roomOnCertificate
+      : Math.min(roomOnCertificate, limits?.maxFilesPerRequirement ?? Infinity);
+  const atLimit = stored.length + inFlight.length >= maxHere;
+  const limitKey =
+    maxHere < roomOnCertificate
+      ? 'certification.error.upload.requirement-limit'
+      : 'certification.error.upload.limit';
+  const canAdd = editable && addable && !atLimit;
+  const limitId = `${fieldId}-limit`;
 
   useEffect(() => {
     onBusyChange?.(busy);
@@ -136,7 +227,7 @@ export function DocumentsCard({
   useLayoutEffect(() => {
     if (!focusPicker.current) return;
     focusPicker.current = false;
-    input.current?.focus();
+    (input.current ?? document.getElementById(fieldId))?.focus();
   });
 
   const values = {
@@ -159,11 +250,20 @@ export function DocumentsCard({
         byteSize: row.byteSize,
         pageCount: row.pageCount,
         createdAt: '',
+        requirementKey: row.requirementKey,
       }));
   }
 
   function rowLabel(row: Row, index: number): string {
-    return row.name ?? t('certification.upload.page', { number: index + 1 });
+    return (
+      row.name ??
+      t(
+        requirementKey === null && addable
+          ? 'certification.upload.page'
+          : 'certification.upload.file',
+        { number: index + 1 },
+      )
+    );
   }
 
   function announce(name: string, statusKey: string) {
@@ -194,6 +294,7 @@ export function DocumentsCard({
       phase: 'uploading',
       progress: 0,
       reasonKey: null,
+      requirementKey,
     };
     setRows((current) => {
       const index = replacing === null ? -1 : current.findIndex((item) => item.key === replacing);
@@ -219,7 +320,7 @@ export function DocumentsCard({
     }
     const result = await postWithProgress<CertificateDocumentUploaded>(
       `certification/seller/certificates/${certificateId}/documents${withdraw ? WITHDRAW_QUERY : ''}`,
-      { data },
+      requirementKey === null ? { data } : { data, requirementKey },
       csrfToken,
       (share) => update(key, { progress: share }),
       () => {
@@ -241,6 +342,7 @@ export function DocumentsCard({
     const problem = certificateProblemOf(result.failure);
     update(key, { phase: 'refused', reasonKey: problem.key });
     announce(name, 'certification.upload.status.refused');
+    if (problem.key === 'certification.error.upload.not-asked') onStale?.();
   }
 
   async function choose(files: FileList | readonly File[] | null, replacing: string | null = null) {
@@ -259,9 +361,9 @@ export function DocumentsCard({
         row.phase === 'uploading' ||
         row.phase === 'checking',
     ).length;
-    const room = limits === undefined ? list.length : Math.max(0, limits.maxFiles - taken);
+    const room = Math.max(0, maxHere - taken);
     const accepted = list.slice(0, room);
-    if (accepted.length < list.length) setNotice('certification.error.upload.limit');
+    if (accepted.length < list.length) setNotice(limitKey);
     accepted.forEach((file, index) => {
       void uploadOne(file, index === 0 ? replacing : null, withdraw);
     });
@@ -329,93 +431,77 @@ export function DocumentsCard({
     void choose(event.dataTransfer.files);
   }
 
-  const help =
-    limits === undefined
-      ? t('certification.upload.help-plain')
-      : t('certification.upload.help', {
-          kinds: mediaList(limits.mediaTypes, locale),
-          maxSize: values.maxSize,
-          maxFiles: limits.maxFiles,
-          maxPages: limits.maxPdfPages,
-        });
   const accept = limits?.mediaTypes.join(',') ?? 'image/jpeg,image/png,application/pdf';
 
+  const pick = (
+    <FileButton
+      inputRef={input}
+      onFiles={(files) => void choose(files)}
+      multiple
+      accept={accept}
+      disabled={!canAdd}
+      aria-describedby={
+        [describedBy, atLimit ? limitId : undefined].filter(Boolean).join(' ') || undefined
+      }
+    >
+      {requirementKey === null
+        ? t('certification.upload.choose')
+        : t('certification.form.requirements.add-file')}
+    </FileButton>
+  );
+
   return (
-    <SettingsSection title={t('certification.upload.title')}>
+    <>
       {confirm.dialog}
-      <div
-        id="certificate-documents"
-        tabIndex={-1}
-        className="flex flex-col gap-4 px-5 py-4 outline-none"
-      >
-        <p className="text-sm text-fg-secondary">{help}</p>
-        {error === undefined ? null : (
-          <p className="flex items-center gap-1.5 text-sm text-critical-fg">
-            <Icon name="alert-circle" className="size-4 shrink-0" />
-            {error}
-          </p>
-        )}
-        {editable ? (
-          <div
-            onDragOver={(event) => {
-              if (!canAdd) return;
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-center text-sm sm:flex-row ${
-              dragging ? 'border-accent bg-info-bg' : 'border-line'
-            }`}
-          >
-            <span className="text-fg-secondary max-sm:hidden">
-              {t('certification.upload.drop')}
-            </span>
-            <FileButton
-              inputRef={input}
-              onFiles={(files) => void choose(files)}
-              multiple
-              accept={accept}
-              disabled={!canAdd}
-              aria-describedby={atLimit ? 'certificate-documents-limit' : undefined}
-            >
-              {t('certification.upload.choose')}
-            </FileButton>
-          </div>
-        ) : null}
-        {atLimit && editable ? (
-          <p id="certificate-documents-limit" className="text-sm text-fg-secondary">
-            {t('certification.error.upload.limit')}
-          </p>
-        ) : null}
-        {notice === null ? null : <Banner tone="attention">{t(notice, values)}</Banner>}
-        {rows.length === 0 ? (
-          <p className="text-sm text-fg-muted">
-            {required ? t('certification.upload.empty-required') : t('certification.upload.empty')}
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
-            {rows.map((row, index) => (
-              <DocumentRow
-                key={row.key}
-                row={row}
-                label={rowLabel(row, index)}
-                certificateId={certificateId}
-                editable={editable}
-                locale={locale}
-                reason={row.reasonKey === null ? null : t(row.reasonKey, values)}
-                onRemove={() => askRemove(row, index)}
-                onReplace={(files) => void choose(files, row.key)}
-                accept={accept}
-              />
-            ))}
-          </ul>
-        )}
-        <p aria-live="polite" role="status" className="sr-only">
-          {announcement}
+      {!editable || !addable ? null : requirementKey !== null ? (
+        <div>{pick}</div>
+      ) : (
+        <div
+          onDragOver={(event) => {
+            if (!canAdd) return;
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-center text-sm sm:flex-row ${
+            dragging ? 'border-accent bg-info-bg' : 'border-line'
+          }`}
+        >
+          <span className="text-fg-secondary max-sm:hidden">{t('certification.upload.drop')}</span>
+          {pick}
+        </div>
+      )}
+      {atLimit && editable && addable ? (
+        <p id={limitId} className="text-sm text-fg-secondary">
+          {t(limitKey)}
         </p>
-      </div>
-    </SettingsSection>
+      ) : null}
+      {notice === null ? null : <Banner tone="attention">{t(notice, values)}</Banner>}
+      {rows.length === 0 ? (
+        <p className="text-sm text-fg-muted">{emptyText}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
+          {rows.map((row, index) => (
+            <DocumentRow
+              key={row.key}
+              row={row}
+              label={rowLabel(row, index)}
+              certificateId={certificateId}
+              editable={editable}
+              locale={locale}
+              reason={row.reasonKey === null ? null : t(row.reasonKey, values)}
+              onRemove={() => askRemove(row, index)}
+              onReplace={(files) => void choose(files, row.key)}
+              accept={accept}
+            />
+          ))}
+        </ul>
+      )}
+      <p aria-live="polite" role="status" className="sr-only">
+        {announcement}
+      </p>
+    </>
   );
 }
 

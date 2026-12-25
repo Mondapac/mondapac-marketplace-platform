@@ -24,8 +24,10 @@ import {
 import {
   candidateHorizon,
   expiryActionAt,
+  policyWithReminders,
   type CurrentZones,
   type ExpiryAction,
+  type ExpiryPolicy,
 } from '../../domain/expiry';
 import type { SellerZoneAnswer, SellerZonesSource } from '../ports/claim-facts.ports';
 import type {
@@ -84,6 +86,9 @@ type Applied = 'expired' | 'warned' | 'changed' | 'contended' | 'failed';
  * threshold, with its event). The claim never waits for this: `evaluateClaims` reads the boundary
  * (2.4 rule 4).
  *
+ * The days are the reminder days of the approved submission's own type revision when it has any,
+ * else the Market's thresholds (build brief 1.1b).
+ *
  * Per page: the candidates in a read-only unit (A9), the sellers' approved zones outside any unit
  * (the `system` pair of `approvedSellerZones`), the decision in the domain, then one read-write
  * unit per record that acts: lock first (the version guard moves the root's version and takes the
@@ -118,8 +123,15 @@ export class ExpireSellerCertificates extends UseCase<
     const now = deps.clock.now();
 
     // Every hosted Market has a policy (start-up check); none is a fault that fails the run.
-    const thresholds = deps.policies.policyFor(market).warningThresholdsDays;
-    const horizon = candidateHorizon(now, thresholds);
+    const policy = deps.policies.policyFor(market);
+    const largestRead = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.expiries.largestReminderDay(market)),
+      { readOnly: true },
+    );
+    const largest = largestRead.ok ? largestRead.value : 0;
+    // A type may remind earlier than the Market does: the window reaches the earliest of both.
+    const horizon = candidateHorizon(now, [...policy.warningThresholdsDays, largest]);
 
     const counts = {
       examined: 0,
@@ -169,9 +181,9 @@ export class ExpireSellerCertificates extends UseCase<
 
         for (const candidate of batch) {
           const current = zonesFor(zones, candidate.sellerId);
-          const planned = expiryActionAt(candidate, current, thresholds, now);
+          const planned = expiryActionAt(candidate, current, thresholdsOf(policy, candidate), now);
           if (planned.kind === 'none') continue;
-          const outcome = await this.apply(context, candidate, current, thresholds, planned, now);
+          const outcome = await this.apply(context, candidate, current, policy, planned, now);
           counts[outcome] += 1;
         }
       }
@@ -196,7 +208,7 @@ export class ExpireSellerCertificates extends UseCase<
     context: CallContext,
     candidate: ExpiryCandidate,
     zones: CurrentZones | null,
-    thresholds: readonly number[],
+    policy: ExpiryPolicy,
     planned: Exclude<ExpiryAction, { kind: 'none' }>,
     now: Temporal.Instant,
   ): Promise<Applied> {
@@ -213,7 +225,7 @@ export class ExpireSellerCertificates extends UseCase<
             return err('changed' as const);
           }
           // The run's instant and the same zones: under the lock the plan must still hold.
-          const action = expiryActionAt(again, zones, thresholds, now);
+          const action = expiryActionAt(again, zones, thresholdsOf(policy, again), now);
           if (!sameAction(action, planned)) return err('changed' as const);
 
           const ids = {
@@ -284,6 +296,10 @@ export class ExpireSellerCertificates extends UseCase<
     }
   }
 }
+
+/** The reminder days of the approved submission's own type revision, else the Market's. */
+const thresholdsOf = (policy: ExpiryPolicy, candidate: ExpiryCandidate): readonly number[] =>
+  policyWithReminders(policy, candidate.reminderDays).warningThresholdsDays;
 
 function sameAction(a: ExpiryAction, b: Exclude<ExpiryAction, { kind: 'none' }>): boolean {
   if (a.kind !== b.kind) return false;

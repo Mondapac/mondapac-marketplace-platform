@@ -14,6 +14,7 @@ import { ORDER_KEY } from '../domain/redemption';
 import type {
   RedemptionKind,
   RedemptionRecord,
+  RedemptionSellerShare,
   RedemptionStatus,
   ReleaseReason,
 } from '../domain/redemption';
@@ -111,6 +112,30 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
       })),
     });
     if (written.count !== records.length) throw new RedemptionTakenError();
+  }
+
+  async insertSellerShares(
+    market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+    at: Temporal.Instant,
+  ): Promise<void> {
+    if (shares.length === 0) return;
+    await this.prisma.tx(market).promotionsRedemptionSellerShare.createMany({
+      data: shares.map((share) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        orderId: order.orderId,
+        promotionKey: share.promotionKey,
+        sellerId: share.sellerId,
+        onDelivery: share.onDelivery,
+        currency: order.currency,
+        amountMinor: share.amount,
+        sellerShareMinor: share.sellerShare,
+        platformShareMinor: share.platformShare,
+        recordedAt: toDate(at),
+      })),
+    });
   }
 
   async markReleased(
@@ -362,8 +387,20 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     if (locked.count !== 1) return false;
     const held = await tx.promotionsCodeUse.findFirst({ where: { marketId, orderId } });
     if (held !== null) return held.codeHash === codeHash && held.status !== 'RELEASED';
-    const code = await tx.promotionsBatchCode.findFirstOrThrow({ where: { marketId, codeHash } });
+    const code = await tx.promotionsBatchCode.findFirstOrThrow({
+      where: { marketId, codeHash },
+      include: { couponGrant: true, savedBy: { where: { exclusive: true } } },
+    });
     if (code.uses >= code.maxUses) return false;
+    const coupon = code.couponGrant;
+    if (
+      coupon !== null &&
+      (coupon.customerAccountId !== customerAccountId || coupon.cancelledAt !== null)
+    ) {
+      return false;
+    }
+    // Tied to the account that added it, whatever the price was asked with.
+    if (code.savedBy.some((saved) => saved.customerAccountId !== customerAccountId)) return false;
     const own = await tx.promotionsCodeUse.count({
       where: { marketId, codeHash, customerAccountId, status: { not: 'RELEASED' } },
     });

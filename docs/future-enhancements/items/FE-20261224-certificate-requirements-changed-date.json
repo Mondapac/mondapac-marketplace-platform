@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-certificate-requirements-changed-date",
+  "area": "seller",
+  "title": "Say when the requirements of a certificate changed",
+  "desc": "The form's banner says which requirements changed since the seller last saved, but not when. GET certificates/:id sends no publish date of the revision. Add it to `requirements` and show it in the banner.",
+  "src": "Certificates build PR 1.5 (docs/modules/certification/notes.md, The form with the type's requirements)",
+  "date": "2026-12-24",
+  "trig": "Sellers ask when a requirement changed, or the requirements read of the seller API is next changed",
+  "prio": "پایین",
+  "status": "موکول"
+}

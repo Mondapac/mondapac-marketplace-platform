@@ -42,7 +42,7 @@ model WalletJournal {
   id              String   @id @db.Uuid
   marketId        String   @map("market_id") @db.VarChar(8)
   tenantId        String   @map("tenant_id")
-  /// grant-promo, grant-refund, hold, capture, release, expire, clawback or reverse (CHECK).
+  /// grant-promo, grant-refund, hold, capture, release, expire, clawback, return or reverse (CHECK).
   kind            String
   idempotencyKey  String   @map("idempotency_key")
   fingerprint     String
@@ -54,7 +54,7 @@ model WalletJournal {
   /// The wallet this journal belongs to (the customer side), for history. Null only for
   /// `reverse` (CHECK); the foreign key is then skipped (MATCH SIMPLE), as intended.
   walletAccountId String?  @map("wallet_account_id") @db.Uuid
-  /// The hold of a hold, capture or release journal; null for every other kind (CHECK). No
+  /// The hold of a hold, capture, release or return journal; null for every other kind (CHECK). No
   /// foreign key by design: the journal is written before its hold row. Consistency is kept by
   /// the CHECK and the commit-time checks (check_hold_settled, books, lot ledger).
   holdId          String?  @map("hold_id") @db.Uuid
@@ -69,6 +69,7 @@ model WalletJournal {
   postings            WalletPosting[]
   lot                 WalletLot?
   adminCreditRequests WalletAdminCreditRequest[]
+  holdReturns         WalletHoldReturn[]
 
   @@unique([marketId, id])
   @@unique([marketId, idempotencyKey])
@@ -176,12 +177,34 @@ model WalletHoldLot {
   tenantId    String @map("tenant_id")
   amountMinor BigInt @map("amount_minor")
 
-  hold WalletHold @relation(fields: [marketId, holdId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
-  lot  WalletLot  @relation(fields: [marketId, lotId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  hold    WalletHold         @relation(fields: [marketId, holdId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  lot     WalletLot          @relation(fields: [marketId, lotId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  returns WalletHoldReturn[]
 
   @@id([marketId, holdId, lotId])
   @@index([marketId, lotId])
   @@map("hold_lots")
+  @@schema("wallet")
+}
+
+/// What each `return` journal gave back of a captured hold, lot by lot. `expired` rows went to
+/// breakage income: their lot was not raised. Insert-only.
+model WalletHoldReturn {
+  journalId   String  @map("journal_id") @db.Uuid
+  holdId      String  @map("hold_id") @db.Uuid
+  lotId       String  @map("lot_id") @db.Uuid
+  marketId    String  @map("market_id") @db.VarChar(8)
+  tenantId    String  @map("tenant_id")
+  amountMinor BigInt  @map("amount_minor")
+  expired     Boolean
+
+  journal WalletJournal @relation(fields: [marketId, journalId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  holdLot WalletHoldLot @relation(fields: [marketId, holdId, lotId], references: [marketId, holdId, lotId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, journalId, lotId])
+  @@index([marketId, holdId])
+  @@index([marketId, lotId])
+  @@map("hold_returns")
   @@schema("wallet")
 }
 

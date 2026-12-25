@@ -7,15 +7,28 @@ import { loadProduct, loadSeller, loadSellers } from '../src/storefront/source.t
 // The seller reads in source.ts with the API configured: which route they read, how a missing
 // store differs from a fault, and the sellers page's paging and filters.
 
-const reads = vi.hoisted(() => ({
-  answers: [] as ApiRead<unknown>[],
-  paths: [] as string[],
+interface Reads {
+  answers: ApiRead<unknown>[];
+  paths: string[];
   /** Whether the request carries the Market's session cookie, and what the buyer's reads answer. */
-  session: false,
+  session: boolean;
   /** The page's locale, with the extension the site adds (src/i18n/request.ts). */
+  locale: string;
+  mine: ApiRead<unknown>[];
+  minePaths: string[];
+  /** What the read of the opening hours answers, and for whom it was asked. */
+  hours: unknown;
+  hoursFor: string[];
+}
+const reads = vi.hoisted((): Reads => ({
+  answers: [],
+  paths: [],
+  session: false,
   locale: 'en-u-ca-gregory-nu-latn',
-  mine: [] as ApiRead<unknown>[],
-  minePaths: [] as string[],
+  mine: [],
+  minePaths: [],
+  hours: undefined,
+  hoursFor: [],
 }));
 
 vi.mock('../src/storefront/api.ts', () => ({
@@ -29,6 +42,12 @@ vi.mock('../src/storefront/session.ts', () => ({
   sessionGet: (path: string) => {
     reads.minePaths.push(path);
     return Promise.resolve(reads.mine.shift() ?? { kind: 'failed' });
+  },
+}));
+vi.mock('../src/store-hours/store-hours-source.ts', () => ({
+  loadPageStoreHours: (sellerId: string) => {
+    reads.hoursFor.push(sellerId);
+    return Promise.resolve(reads.hours);
   },
 }));
 vi.mock('next-intl/server', () => ({
@@ -52,6 +71,8 @@ beforeEach(() => {
   reads.locale = 'en-u-ca-gregory-nu-latn';
   reads.mine = [];
   reads.minePaths = [];
+  reads.hours = { enabled: false };
+  reads.hoursFor = [];
 });
 
 describe('seller page read', () => {
@@ -66,6 +87,20 @@ describe('seller page read', () => {
     expect(shop?.name).toBe('Store kedron');
     expect(shop?.location).toBe('name of greater-brisbane');
     expect(shop !== undefined && 'deliveryFee' in shop).toBe(false);
+  });
+
+  it('brings the opening hours of a store, none while they are off, and says when they failed', async () => {
+    const sellerId = '0198a2c4-7d1e-7b3a-9c55-2f6e8a1b4d90';
+    const hoursOf = async (answer: unknown) => {
+      reads.answers = [{ kind: 'ok', body: { ...store('kedron'), sellerId } }];
+      reads.hours = answer;
+      return loadSeller('kedron');
+    };
+    expect(await hoursOf({ enabled: false })).not.toHaveProperty('hours');
+    const on = { enabled: true, asOf: '2027-01-05T02:00:00Z', stores: {} };
+    expect((await hoursOf(on))?.hours).toEqual(on);
+    expect((await hoursOf(undefined))?.hours).toBe('failed');
+    expect(reads.hoursFor).toEqual([sellerId, sellerId, sellerId]);
   });
 
   it("asks in the page's language, and with no query for the default one", async () => {
@@ -296,6 +331,40 @@ describe('sellers page read from the directory', () => {
       productCount: 120,
       freeDeliveryOver: { amount: 6000, currency: 'AUD' },
     });
+  });
+
+  it('asks for the stores open now, and opens without the filter on an API that has none', async () => {
+    const query = {
+      filters: { ...NO_SELLER_FILTERS, openNow: true },
+      sort: 'recommended',
+      limit: 12,
+    } as const;
+    const known = directory(1);
+    reads.answers = [
+      { kind: 'ok', body: { ...known.body, facets: { ...known.body.facets, openNow: 1 } } },
+    ];
+    expect((await loadSellers(query)).facets.openNow).toBe(1);
+    expect(reads.paths).toEqual([
+      'search/stores/directory?open=1&sort=recommended&page=1&pageSize=48',
+    ]);
+
+    const refused = { kind: 'failed', status: 400, code: 'validation.failed' } as const;
+    reads.answers = [refused, refused, directory(2)];
+    const old = await loadSellers(query);
+    expect(old.total).toBe(2);
+    expect(old.facets).not.toHaveProperty('openNow');
+    expect(reads.paths.at(-1)).not.toContain('open=1');
+
+    // Only the refused one is left out: the rating filter stays when the API does not know "open".
+    const both = { ...query, filters: { ...query.filters, topRated: true } };
+    reads.answers = [refused, refused, directory(1)];
+    await loadSellers(both);
+    expect(reads.paths.at(-1)).toContain('rating=4');
+    expect(reads.paths.at(-1)).not.toContain('open=1');
+    reads.answers = [refused, directory(1)];
+    await loadSellers(both);
+    expect(reads.paths.at(-1)).toContain('open=1');
+    expect(reads.paths.at(-1)).not.toContain('rating=4');
   });
 
   it('always names the sort, and leaves free delivery out while the Market gives none (null)', async () => {

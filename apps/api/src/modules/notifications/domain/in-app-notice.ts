@@ -308,6 +308,12 @@ export const ADMIN_CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 /** marketing's alert codes; in-app-notice-use-cases.spec checks they match marketing's event. */
 export const CAMPAIGN_BUDGET_ALERT_CODES = ['near-limit', 'used-up'] as const;
 
+/**
+ * The daily check of the store credit wallet found places where the books disagree (marketing
+ * 3.1a2). How many only (at most 100); the error log has the wallet accounts and journals.
+ */
+export const ADMIN_WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
+
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
 /** A seller reported a review; it waits in the reported tab. */
@@ -477,6 +483,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_PAGE_SCHEDULE_ALERT
   | typeof ADMIN_SLIDER_ALERT
   | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
+  | typeof ADMIN_WALLET_BOOKS_MISMATCH
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | AdminSystemRequestOverdueKind;
@@ -498,6 +505,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
@@ -651,6 +659,7 @@ const PARAM_SHAPES: Readonly<
     ids: ['campaignId'],
     enums: { alert: CAMPAIGN_BUDGET_ALERT_CODES },
   },
+  [ADMIN_WALLET_BOOKS_MISMATCH]: { ids: [], enums: {}, counts: ['mismatches'] },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {
     ids: [],
     enums: { reason: OFFER_QUEUE_BACKLOG_REASONS },

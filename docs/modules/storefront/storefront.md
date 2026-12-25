@@ -1721,6 +1721,25 @@ still accepts them).
 Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
 Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the navigation page's routes went in PR 3.3.
 
+## Content of a marketing campaign (marketing plan PR 4.2, 24 Dec 2026)
+
+`STOREFRONT_CAMPAIGN_FACADE.contentOf(context, kind, refs)` tells `marketing` the state of landing
+pages, popups, slides and showcases linked to a campaign: name, status, own dates, whether a
+published page shows it (sliders and showcases) and the delivery areas of a popup. It runs as the
+caller with the read key of the kind and at most 50 pieces per call. An approved popup answers for
+its approved version, a published slide for its published one. `GET storefront/admin/sliders/slide-choices`
+(`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
+that follows an offer is judged by its slider and switch alone
+(FE-20261224-marketing-slide-offer-state).
+
+### Shown by the campaign's dates (part 2)
+
+`CAMPAIGN_DISPLAY` is a registry like `SITE_OFFERS`: marketing registers a `CampaignDisplaySource`,
+storefront imports nothing of marketing. `application/campaign-display.ts` holds the rule and is asked
+outside any unit by the public popup read, the slides of a page, `liveShowcases`, `liveSlides` and
+`livePopup`. A slide outside its campaign counts as switched off, so the fallback slide takes its
+place. The rule itself and its switch: `docs/modules/marketing/notes.md`.
+
 ## Brand references follow a merge (Brands upgrade PR 2.2, 24 Dec 2026)
 
 Content names a brand by its id in four kinds of place: a slide's link and a slider's "See all"; a showcase's source,
@@ -1754,6 +1773,25 @@ page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of
 Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges made before the events),
 FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
 FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
+
+## Store hours for the buyer (ADR-0064; seller panel upgrade PR 1.6, 24 Dec 2026)
+
+Behind the Market's store hours switch (settings `order-acceptance-store-hours`). Off: the site shows nothing new.
+
+- **Where.** Store page: a status line in the header and "Opening hours" in the About tab. All stores: the "Open now"
+  chip and drawer option (`open=1`, `docs/modules/search/search.md`). Cart and checkout: a status line under each
+  seller; checkout also says from about when a pickup can be collected (`collectFrom`) and what to do when a store
+  offers no method. Order page: a status line in the pickup address card.
+- **Never old on the page.** The state comes from `GET sellers/store-openings` through the site's own
+  `/api/store-hours?ids=`, both `no-store`. `useStoreHours` reads again at the next change of state, at least every
+  60 seconds while the tab is visible, and when it is shown again. An answer that is out of date is hidden, not kept.
+- **Never slows a page.** The store page reads the hours beside its other reads, for at most 800 ms; after that the
+  browser asks. "Off", and an API without the route, are remembered for 60 seconds per Market on the site's server.
+- **Words.** `messages/en.json`, `store-hours`; the same state words as the seller panel (PR 1.5). Times are on the
+  store's own clock. "You can still order for later." shows only for a paused store or one closed for days that opens
+  again within a week; before the switch goes on, FE-20261225-order-for-later-needs-method. A store without hours of its own shows the Market's week, as checkout judges it.
+- **Payment** is never refused because a store closed. An order nobody could accept is cancelled with a reason the
+  buyer page words neutrally (FE-20261224-no-deadline-cancel-reason keeps an own reason for later).
 
 ## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
 

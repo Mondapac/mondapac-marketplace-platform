@@ -2,6 +2,7 @@
 // Campaigns super list, one campaign with its promotions, and the occasion calendar. Amounts are
 // digit strings of minor units; instants are ISO strings; the days of an occasion are plain days.
 
+import type { CampaignContent } from './campaign-content.ts';
 import type { BudgetUse, Funding, PromotionStatus, PromotionType } from '../promotions/types.ts';
 
 export const CAMPAIGNS_VIEW = 'marketing.campaign.view';
@@ -127,6 +128,8 @@ export interface CampaignDetail extends Campaign {
     readonly notReady: number | null;
     readonly items: readonly CampaignPart[];
   };
+  /** Its landing pages, popups, slides and showcases (PR 4.2). */
+  readonly content: CampaignContent;
 }
 
 /** A ready template of the Market's settings. */

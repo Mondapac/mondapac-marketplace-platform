@@ -36,6 +36,7 @@ import { AssistantSpendCapReached } from '../../../assistant/contracts/admin-not
 import { LanguageTurnedOff } from '../../../languages';
 import { StorefrontPageScheduleAlertEvent, StorefrontSliderAlertEvent } from '../../../storefront';
 import { CampaignBudgetAlerted } from '../../../marketing';
+import { WalletBooksMismatched } from '../../../wallet';
 import { AiInHouseRolledBack } from '../../../settings';
 import { PriceHoldDecided, PriceHoldOpened } from '../../../pricing';
 import { DeliveryFallbackOverCap } from '../../../shipping';
@@ -48,6 +49,7 @@ import {
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_SLIDER_ALERT,
   ADMIN_PLATFORM_IMPORT_FINISHED,
   ADMIN_PRICE_HOLD_OPENED,
@@ -111,6 +113,7 @@ export const ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER =
 export const ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER = 'notifications.admin-page-schedule-notice';
 export const ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER = 'notifications.admin-slider-alert-notice';
 export const ADMIN_CAMPAIGN_BUDGET_NOTICE_SUBSCRIBER = 'notifications.admin-campaign-budget-notice';
+export const ADMIN_WALLET_BOOKS_NOTICE_SUBSCRIBER = 'notifications.admin-wallet-books-notice';
 
 /** The seller notice subscribers (package 4), one per event; each is an inbox handler. */
 export const SELLER_NOTICE_SUBSCRIBERS = {
@@ -172,6 +175,7 @@ export function inAppNoticeSubscriptions(
   const pageSchedule = review(ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER);
   const sliderAlert = review(ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER);
   const campaignBudget = review(ADMIN_CAMPAIGN_BUDGET_NOTICE_SUBSCRIBER);
+  const walletBooks = review(ADMIN_WALLET_BOOKS_NOTICE_SUBSCRIBER);
   const seller =
     (name: string) =>
     async (item: SellerNoticeItem, delivery: EventDelivery, context: CallContext) => {
@@ -700,6 +704,16 @@ export function inAppNoticeSubscriptions(
             campaignId: event.payload.campaignId,
             alert: event.payload.alert,
           },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: ADMIN_WALLET_BOOKS_NOTICE_SUBSCRIBER,
+      event: WalletBooksMismatched,
+      handle: (event, delivery, context) =>
+        walletBooks(
+          { kind: ADMIN_WALLET_BOOKS_MISMATCH, mismatches: event.payload.mismatches },
           delivery,
           context,
         ),

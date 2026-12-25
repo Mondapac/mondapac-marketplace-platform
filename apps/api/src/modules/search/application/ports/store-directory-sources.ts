@@ -1,5 +1,9 @@
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
-import type { DirectoryDeliveryMethod, DirectoryRating } from '../../domain/store-directory';
+import type {
+  DirectoryDeliveryMethod,
+  DirectoryOpenTime,
+  DirectoryRating,
+} from '../../domain/store-directory';
 
 /** A public store as sellers' directory answers it: public fields only (sellers' AC 25). */
 export interface DirectorySourceStore {
@@ -92,6 +96,16 @@ export interface StoreDirectorySources {
    * for (promotions; none while promotions are off). `null`: promotions could not answer.
    */
   storeOffers(context: CallContext): Promise<readonly DirectoryStoreOffer[] | null>;
+
+  /**
+   * When each seller is open from now until late tomorrow on its own clock (sellers); a seller whose
+   * hours are not known is absent. `'off'`: the Market does not use store hours. `null`: they could
+   * not be read.
+   */
+  openTimes(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, readonly DirectoryOpenTime[]> | 'off' | null>;
 }
 
 export const STORE_DIRECTORY_SOURCES = Symbol('STORE_DIRECTORY_SOURCES');

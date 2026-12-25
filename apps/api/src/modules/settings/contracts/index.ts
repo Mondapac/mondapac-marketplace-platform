@@ -94,6 +94,7 @@ export {
   type OrderAcceptanceSettings,
   type ReviewsStoredSettings,
   type SettingsFacade,
+  type StoreHoursLimitsSettings,
 } from './settings.facade';
 export {
   AI_IN_HOUSE_ROLLBACK_REASONS,

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-api-build-memory",
+  "area": "infra",
+  "title": "Find why the API build and type check need more than 4 GB of memory",
+  "desc": "The API build uses about 4.5 GB of heap (tsc --extendedDiagnostics, 25 Dec 2026, main ce28ed1f), above the 4 GB Node gives by default on the CI runner. The compiler reads 1.95 million lines of TypeScript, about half of them the generated Prisma client, and makes 1.3 million types. Trace it (tsc --generateTrace), then make the client's types smaller or split the project with references, so that the limit does not have to be raised again.",
+  "src": "The PR of 25 Dec 2026 that gave the API build an 8 GB heap",
+  "date": "2026-12-25",
+  "trig": "The API build or type check comes near 8 GB, or takes more than about 3 minutes in CI",
+  "prio": "پایین",
+  "status": "موکول"
+}

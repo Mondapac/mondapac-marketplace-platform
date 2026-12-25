@@ -237,6 +237,37 @@ export interface CartQuote extends QuoteResult {
   readonly giftOffers: readonly GiftOffer[];
 }
 
+/**
+ * One of the customer's own coupons against one cart: what it saves there, or why it saves nothing.
+ * Never the promotion, its name, its budget or who pays.
+ */
+export interface CouponOffer {
+  /** What the cart sends as its `code` to use the coupon. */
+  readonly use: string;
+  /** The text of a public code the customer added to their account; null for the others. */
+  readonly code: string | null;
+  readonly reward:
+    | { readonly kind: 'percent'; readonly bps: number }
+    | { readonly kind: 'fixed'; readonly amount: Money };
+  /** The most it takes off; null for no cap. */
+  readonly cap: Money | null;
+  readonly endsAt: Temporal.Instant | null;
+  /** The Market's IANA zone, for writing the end date. */
+  readonly timeZone: string;
+  /** Good for some products or shops only. */
+  readonly limitedItems: boolean;
+  readonly outcome:
+    /** `saving`: how much more comes off this cart with the coupon than with no code; above zero. */
+    | { readonly usable: true; readonly saving: Money }
+    | {
+        readonly usable: false;
+        /** `held`: an unpaid order has it now. One that is `not-usable` is left out. */
+        readonly reason: CodeRefusalReason | 'held';
+        /** `minimum-spend` only: what is still to add. */
+        readonly remaining: Money | null;
+      };
+}
+
 export type PromotionsFacadeFailure =
   | AccessDenied
   | {
@@ -305,6 +336,17 @@ export interface PromotionsFacade {
     context: CallContext,
     request: QuoteRequest,
   ): Promise<Result<CartQuote, PromotionsFacadeFailure>>;
+
+  /**
+   * The signed-in customer's own coupons against the cart of `request` (its `code` is ignored), for
+   * the summary's "Your coupons": the biggest saving first, then those that cannot be used with the
+   * reason (rule `own-resources`, customers only, the account of the session). Used, cancelled and
+   * ended coupons are left out; at most 50. Empty while promotions are off. In-process.
+   */
+  couponOffers(
+    context: CallContext,
+    request: QuoteRequest,
+  ): Promise<Result<readonly CouponOffer[], PromotionsFacadeFailure>>;
 
   /**
    * The checkout saga's redemption (package T2, rule `system`): after ordering stored the order

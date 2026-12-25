@@ -2,12 +2,21 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 import {
   CERTIFICATE_VIEW_PERMISSION,
+  type CertificateActivities,
   type CertificateDetail,
   type CertificateList,
   type CertificateOptions,
   type SellerAccountState,
 } from '../certificates/types.ts';
-import type { MyFile } from '../setup/types.ts';
+import type { ActivityChoices, MyActivities, MyFile } from '../setup/types.ts';
+import { activityName } from '../setup/activity-name.ts';
+import {
+  ACTIVITY_CHOICES_PATH,
+  ACTIVITY_CHOICES_PERMISSION,
+  ACTIVITY_REQUEST_PERMISSION,
+  ACTIVITY_REQUESTS_PATH,
+  type ActivityRequests,
+} from '../store-profile/business-activities.ts';
 import { readSellerZone } from './seller-zone.ts';
 import { serverGet, type ServerGet } from './server-fetch.ts';
 import { requireSession, type SellerSession } from './session.ts';
@@ -61,6 +70,50 @@ async function readAllCertificates(): Promise<ServerGet<CertificateList>> {
     if (after === null) break;
   }
   return { kind: 'ok', body: { certificates: rows, nextAfterId: after } };
+}
+
+/** Only words depend on these reads, so a slow API never holds the page for long. */
+const ACTIVITY_READS = { timeoutMs: 2000 } as const;
+
+/**
+ * The business activities in words, read only when a type is limited to some of them. Whether the
+ * seller can apply is the API's answer (`eligibility`); a read that fails, or a member without the
+ * keys, only leaves the names out.
+ */
+export async function readCertificateActivities(
+  session: SellerSession,
+  options: CertificateOptions,
+  locale: string,
+): Promise<CertificateActivities> {
+  const approved = session.sellerAccessState === 'approved';
+  const keys = session.permissionKeys;
+  const mayNames = keys.includes(ACTIVITY_CHOICES_PERMISSION);
+  const mayAsk = keys.includes(ACTIVITY_REQUEST_PERMISSION);
+  const canAskForChange = approved && mayNames && mayAsk;
+  const limited = options.types.some((type) => (type.eligibleActivityIds ?? []).length > 0);
+  if (!limited || !mayNames) return { held: [], names: {}, canAskForChange };
+  const [choices, assigned] = await Promise.all([
+    serverGet<ActivityChoices>(ACTIVITY_CHOICES_PATH, ACTIVITY_READS),
+    !approved
+      ? serverGet<MyActivities>('sellers/my-file/activities', ACTIVITY_READS)
+      : mayAsk
+        ? serverGet<ActivityRequests>(ACTIVITY_REQUESTS_PATH, ACTIVITY_READS)
+        : null,
+  ]);
+  if (choices.kind !== 'ok') return { held: [], names: {}, canAskForChange };
+  const names = Object.fromEntries(
+    choices.body.items.map((item) => [
+      item.id,
+      activityName(item, locale, choices.body.defaultLocale),
+    ]),
+  );
+  const set = assigned?.kind === 'ok' ? assigned.body.assigned : null;
+  const held = set === null ? [] : [set.mainActivityId, ...set.extraActivityIds];
+  return {
+    held: held.flatMap((id) => (id === null ? [] : (names[id] ?? []))),
+    names,
+    canAskForChange,
+  };
 }
 
 export type CertificatesListPage =

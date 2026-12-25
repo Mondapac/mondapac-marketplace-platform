@@ -35,6 +35,20 @@ import { PauseOwnPromotion } from '../src/modules/promotions/application/use-cas
 import { ApplyReferralCode } from '../src/modules/promotions/application/use-cases/apply-referral-code.use-case';
 import { ListPromotionCredits } from '../src/modules/promotions/application/use-cases/list-promotion-credits.use-case';
 import { ListCustomerPromotionUsages } from '../src/modules/promotions/application/use-cases/list-customer-promotion-usages.use-case';
+import { ListAdminCoupons } from '../src/modules/promotions/application/use-cases/list-admin-coupons.use-case';
+import { CountAdminCoupons } from '../src/modules/promotions/application/use-cases/count-admin-coupons.use-case';
+import { ExportAdminCoupons } from '../src/modules/promotions/application/use-cases/export-admin-coupons.use-case';
+import { ViewCouponOptions } from '../src/modules/promotions/application/use-cases/view-coupon-options.use-case';
+import { ViewApologyCouponOptions } from '../src/modules/promotions/application/use-cases/view-apology-coupon-options.use-case';
+import { GiveApologyCoupon } from '../src/modules/promotions/application/use-cases/give-apology-coupon.use-case';
+import { ListPendingApologyCoupons } from '../src/modules/promotions/application/use-cases/list-pending-apology-coupons.use-case';
+import { ApproveApologyCoupon } from '../src/modules/promotions/application/use-cases/approve-apology-coupon.use-case';
+import { DeclineApologyCoupon } from '../src/modules/promotions/application/use-cases/decline-apology-coupon.use-case';
+import { CancelCoupon } from '../src/modules/promotions/application/use-cases/cancel-coupon.use-case';
+import { GrantCoupon } from '../src/modules/promotions/application/use-cases/grant-coupon.use-case';
+import { ListCustomerCoupons } from '../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
+import { SaveCode } from '../src/modules/promotions/application/use-cases/save-code.use-case';
+import { ListMyCoupons } from '../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
 import { ViewMyReferral } from '../src/modules/promotions/application/use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from '../src/modules/promotions/application/use-cases/view-my-upcoming-cashback.use-case';
 import { GenerateBatchCodes } from '../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
@@ -91,11 +105,16 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.disabled': 404,
     'promotions.not-found': 404,
     'promotions.code-taken': 409,
+    'promotions.own-account': 409,
+    'promotions.apology-decided': 409,
+    'promotions.approver-is-requester': 409,
     'promotions.invalid-state': 409,
     'promotions.not-editable': 409,
+    'promotions.tax-ruling-pending': 409,
     'promotions.too-many-active': 409,
     'promotions.referral-not-eligible': 409,
     'batch.too-large': 413,
+    'request.throttled': 429,
     'access.unavailable': 503,
     'promotions.unavailable': 503,
   });
@@ -170,6 +189,20 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['my-referral', ViewMyReferral],
     ['upcoming-cashback', ViewMyUpcomingCashback],
     ['apply-referral', ApplyReferralCode],
+    ['grant-coupon', GrantCoupon],
+    ['cancel-coupon', CancelCoupon],
+    ['customer-coupons', ListCustomerCoupons],
+    ['my-coupons', ListMyCoupons],
+    ['save-code', SaveCode],
+    ['coupon-list', ListAdminCoupons],
+    ['coupon-counts', CountAdminCoupons],
+    ['coupon-export', ExportAdminCoupons],
+    ['coupon-options', ViewCouponOptions],
+    ['apology-options', ViewApologyCouponOptions],
+    ['give-apology', GiveApologyCoupon],
+    ['pending-apologies', ListPendingApologyCoupons],
+    ['approve-apology', ApproveApologyCoupon],
+    ['decline-apology', DeclineApologyCoupon],
   ] as const;
 
   async function boot() {
@@ -1149,6 +1182,433 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     expect(answer.status).toBe(200);
     expect(answer.headers['cache-control']).toContain('no-store');
     expect(answer.body).toMatchObject({ stepUpAboveMinor: '200000', testModeOnly: true });
+  });
+
+  describe('personal coupons', () => {
+    const COUPON = id<'Coupon'>(0xc001);
+    const VIEW = {
+      coupon: {
+        id: COUPON,
+        codeHash: 'f'.repeat(64),
+        promotionId: PROMOTION,
+        customerAccountId: CUSTOMER,
+        source: 'GIFT',
+        sourceRef: null,
+        issueKey: 'gift-0001',
+        amountMinor: 700n,
+        testMode: false,
+        endsAt: START.add({ hours: 24 }),
+        grantedAt: START,
+        grantedByAccountId: ADMIN,
+        cancelledAt: null,
+        cancelledByAccountId: null,
+        cancelReason: null,
+        maxUses: 2,
+        uses: 1,
+        confirmedUses: 0,
+      },
+      promotion: PROMOTION_VIEW,
+      state: 'ready',
+    };
+
+    it('gives and cancels one for an admin, with CSRF and a closed body, and never shows its hash', async () => {
+      await boot();
+      const session = admin();
+      const URL = `/promotions/admin/promotions/${PROMOTION}/coupons`;
+      const body = { customerAccountId: CUSTOMER, amountMinor: '700', issueKey: 'gift-0001' };
+      next = ok(VIEW);
+      const granted = await call('admin', 'post', URL, session, body);
+      expect(granted.status).toBe(201);
+      expect(granted.headers['cache-control']).toBe('no-store');
+      expect(granted.body).toEqual({
+        id: COUPON,
+        customerAccountId: CUSTOMER,
+        promotionId: PROMOTION,
+        promotionName: 'Platform cart',
+        source: 'GIFT',
+        sourceRef: null,
+        state: 'ready',
+        reward: { kind: 'FIXED', bps: null, amountMinor: '700' },
+        currency: 'AUD',
+        maxUses: 2,
+        uses: 1,
+        endsAt: START.add({ hours: 24 }).toString(),
+        testMode: false,
+        grantedAt: START.toString(),
+        grantedByAccountId: ADMIN,
+        cancelledAt: null,
+        cancelReason: null,
+      });
+      expect(calls.at(-1)).toEqual({
+        name: 'grant-coupon',
+        input: { ...body, promotionId: PROMOTION },
+      });
+      expect((await call('admin', 'post', URL, { cookie: session.cookie }, body)).status).toBe(403);
+      // Nobody names the source or the promotion in the body.
+      for (const stray of [{ source: 'PACK' }, { promotionId: PROMOTION }]) {
+        expect((await call('admin', 'post', URL, session, { ...body, ...stray })).status).toBe(400);
+      }
+      next = err({ code: 'promotions.tax-ruling-pending' });
+      expect((await call('admin', 'post', URL, session, body)).status).toBe(409);
+
+      next = ok(VIEW);
+      const CANCEL = `/promotions/admin/coupons/${COUPON}/cancel`;
+      expect((await call('admin', 'post', CANCEL, session, {})).status).toBe(200);
+      expect(calls.at(-1)).toEqual({ name: 'cancel-coupon', input: { couponId: COUPON } });
+      expect((await call('admin', 'post', CANCEL, session, { reason: 'x' })).status).toBe(400);
+      expect((await call('admin', 'post', CANCEL, { cookie: session.cookie }, {})).status).toBe(
+        403,
+      );
+    });
+
+    it('lists a customer’s coupons for an admin and a customer’s own from their session', async () => {
+      await boot();
+      next = ok({ items: [VIEW], next: COUPON });
+      const LIST = `/promotions/admin/customers/${CUSTOMER}/coupons`;
+      const listed = await call('admin', 'get', `${LIST}?limit=1&after=${COUPON}`, admin());
+      expect(listed.status).toBe(200);
+      expect(listed.body).toMatchObject({ items: [{ id: COUPON }], next: COUPON });
+      expect(calls.at(-1)?.input).toEqual({ customerAccountId: CUSTOMER, limit: 1, after: COUPON });
+      expect((await call('admin', 'get', `${LIST}?cursor=x`, admin())).status).toBe(400);
+
+      const own = {
+        id: COUPON,
+        kind: 'coupon',
+        use: 'COUPON-X',
+        code: null,
+        state: 'ready',
+        currency: 'AUD',
+        maxUses: 2,
+        uses: 1,
+        limitedItems: false,
+      };
+      next = ok({
+        coupons: [
+          {
+            ...own,
+            reward: { kind: 'PERCENT', bps: 1000 },
+            capMinor: 1500n,
+            minSpendMinor: null,
+            endsAt: START,
+            sellerId: SELLER,
+            store: { name: 'Sample Bakery', slug: 'sample-bakery', logo: null },
+          },
+        ],
+        canAddCode: true,
+        firstOrder: {
+          reward: { kind: 'fixed', amount: { amount: 800n, currency: 'AUD' } },
+          cap: null,
+          minSpend: { amount: 3000n, currency: 'AUD' },
+          currency: 'AUD',
+        },
+      });
+      const mine = await http()
+        .get('/promotions/coupons/mine')
+        .set({ 'x-market-id': code, ...customer() });
+      expect(mine.status).toBe(200);
+      expect(mine.headers['cache-control']).toBe('no-store');
+      expect(mine.body).toEqual({
+        coupons: [
+          {
+            ...own,
+            reward: { kind: 'PERCENT', bps: 1000, amountMinor: null },
+            capMinor: '1500',
+            minSpendMinor: null,
+            endsAt: START.toString(),
+            // Public fields only: no seller id, no logo reference.
+            store: { name: 'Sample Bakery', slug: 'sample-bakery' },
+          },
+        ],
+        canAddCode: true,
+        firstOrder: {
+          reward: { kind: 'FIXED', bps: null, amountMinor: '800' },
+          currency: 'AUD',
+          capMinor: null,
+          minSpendMinor: '3000',
+        },
+      });
+      expect(actors.at(-1)).toBe('customer');
+    });
+
+    it('adds a code to the customer’s account, with CSRF, a closed body and Retry-After', async () => {
+      await boot();
+      const session = customer();
+      const post = (headers: Record<string, string>, body: object) =>
+        http()
+          .post('/promotions/coupons')
+          .set({ 'x-market-id': code, ...headers })
+          .send(body);
+      const item = {
+        id: COUPON,
+        kind: 'code',
+        use: 'SPRING10',
+        code: 'SPRING10',
+        state: 'ready',
+        currency: 'AUD',
+        maxUses: null,
+        uses: 0,
+        limitedItems: true,
+        capMinor: null,
+        endsAt: null,
+      };
+      next = ok({
+        coupon: { ...item, reward: { kind: 'FIXED', amount: 500n }, minSpendMinor: 3000n },
+        refusal: null,
+      });
+      const added = await post(session, { code: 'spring10' });
+      expect(added.status).toBe(200);
+      expect(added.headers['cache-control']).toBe('no-store');
+      expect(added.body).toEqual({
+        coupon: {
+          ...item,
+          reward: { kind: 'FIXED', bps: null, amountMinor: '500' },
+          minSpendMinor: '3000',
+        },
+        refusal: null,
+      });
+      expect(calls.at(-1)).toEqual({
+        name: 'save-code',
+        input: { code: 'spring10', clientOrigin: expect.any(String) as string },
+      });
+      expect(actors.at(-1)).toBe('customer');
+
+      next = ok({ coupon: null, refusal: 'not-usable' });
+      const refused = await post(session, { code: 'NOSUCHCODE' });
+      expect([refused.status, refused.body]).toEqual([
+        200,
+        { coupon: null, refusal: 'not-usable' },
+      ]);
+      expect((await post({ cookie: session.cookie }, { code: 'X' })).status).toBe(403);
+      expect((await post(session, { code: 'X', customerAccountId: ADMIN })).status).toBe(400);
+      next = err({ code: 'request.throttled', retryAfterSeconds: 42 });
+      const throttled = await post(session, { code: 'X' });
+      expect(throttled.status).toBe(429);
+      expect(throttled.headers['retry-after']).toBe('42');
+      expect(throttled.body).toEqual({ statusCode: 429, code: 'request.throttled' });
+    });
+  });
+
+  describe('the coupons super list and apology coupons', () => {
+    const APOLOGY = id<'CouponApology'>(0xc101);
+    const ORDER = id<'Order'>(0x0a01);
+    const OPTIONS = {
+      currency: 'AUD',
+      timeZone: 'Australia/Brisbane',
+      testModeOnly: true,
+      promotions: [
+        {
+          id: PROMOTION,
+          name: 'Sorry',
+          reward: { kind: 'FIXED', amount: 2000n },
+          currency: 'AUD',
+          endsAt: null,
+          testMode: true,
+        },
+      ],
+    };
+    const apology = {
+      id: APOLOGY,
+      promotionId: PROMOTION,
+      customerAccountId: CUSTOMER,
+      orderId: ORDER,
+      amountMinor: 2500n,
+      currency: 'AUD',
+      reason: 'LATE_DELIVERY',
+      note: 'Two days late',
+      endsAt: null,
+      issueKey: 'sorry-0001',
+      localMonth: '2026-10',
+      status: 'PENDING',
+      overLimit: 'ORDER',
+      requestedBy: ADMIN,
+      requestedAt: START,
+      decidedBy: null,
+      decidedAt: null,
+      declineReason: null,
+      couponId: null,
+    };
+    const APOLOGY_BODY = {
+      id: APOLOGY,
+      status: 'PENDING',
+      overLimit: 'ORDER',
+      customerAccountId: CUSTOMER,
+      orderId: ORDER,
+      promotionId: PROMOTION,
+      amountMinor: '2500',
+      currency: 'AUD',
+      reason: 'LATE_DELIVERY',
+      note: 'Two days late',
+      endsAt: null,
+      requestedAt: START.toString(),
+      decidedAt: null,
+      declineReason: null,
+    };
+
+    it('answers the list, its counts and its file', async () => {
+      await boot();
+      const session = admin();
+      const row = {
+        id: id<'Coupon'>(0xc001),
+        kind: 'PERSONAL',
+        promotionId: PROMOTION,
+        name: 'Gift',
+        code: null,
+        status: 'ACTIVE',
+        testMode: true,
+        reward: { kind: 'FIXED', amount: 700n },
+        currency: 'AUD',
+        uses: 0,
+        maxUses: 1,
+        codes: null,
+        groupId: null,
+        personal: {
+          customerAccountId: CUSTOMER,
+          source: 'APOLOGY',
+          state: 'ready',
+          apologyReason: 'WRONG_ITEM',
+        },
+        endsAt: null,
+        createdAt: START,
+        costMinor: 0n,
+      };
+      const page = {
+        view: 'all',
+        total: 1,
+        page: 1,
+        pageSize: 25,
+        paging: 'pages',
+        hasNext: false,
+      };
+      next = ok({ ...page, items: [row] });
+      const LIST = '/promotions/admin/coupons/list';
+      const list = await call('admin', 'get', `${LIST}?kind=PERSONAL`, session);
+      expect(list.status).toBe(200);
+      expect(list.headers['cache-control']).toBe('no-store');
+      expect(calls.at(-1)).toEqual({ name: 'coupon-list', input: { query: { kind: 'PERSONAL' } } });
+      expect(list.body).toEqual({
+        ...page,
+        items: [
+          {
+            ...row,
+            reward: { kind: 'FIXED', bps: null, amountMinor: '700' },
+            createdAt: START.toString(),
+            costMinor: '0',
+          },
+        ],
+      });
+      next = ok({ counts: { all: 1 }, testModeOnly: true });
+      const counts = await call('admin', 'get', `${LIST}/counts`, session);
+      expect(counts.body).toEqual({ counts: { all: 1 }, testModeOnly: true });
+      next = err({ code: 'batch.too-large', max: 10_000, total: 12_000 });
+      const large = await call('admin', 'get', `${LIST}/export`, session);
+      expect(large.status).toBe(413);
+      expect(calls.at(-1)?.name).toBe('coupon-export');
+    });
+
+    it('offers what the two forms need', async () => {
+      await boot();
+      const promotions = [
+        {
+          ...OPTIONS.promotions[0],
+          reward: { kind: 'FIXED', bps: null, amountMinor: '2000' },
+        },
+      ];
+      next = ok(OPTIONS);
+      const plain = await call('admin', 'get', '/promotions/admin/coupon-options', admin());
+      expect(plain.body).toEqual({ ...OPTIONS, promotions });
+      next = ok({
+        ...OPTIONS,
+        limits: { perOrderMinor: 2000n, monthlyPerStaffMinor: 20_000n },
+        usedInMonthMinor: 500n,
+      });
+      const own = await call('admin', 'get', '/promotions/admin/apology-coupons/options', admin());
+      expect(calls.at(-1)?.name).toBe('apology-options');
+      expect(own.body).toEqual({
+        ...OPTIONS,
+        promotions,
+        perOrderMinor: '2000',
+        monthlyMinor: '20000',
+        usedInMonthMinor: '500',
+      });
+    });
+
+    it('gives, lists, approves and declines, with CSRF and closed bodies', async () => {
+      await boot();
+      const session = admin();
+      const URL = '/promotions/admin/apology-coupons';
+      const body = {
+        customerAccountId: CUSTOMER,
+        orderId: ORDER,
+        promotionId: PROMOTION,
+        amountMinor: '2500',
+        reason: 'LATE_DELIVERY',
+        issueKey: 'sorry-0001',
+      };
+      next = ok({ apology, coupon: null });
+      const asked = await call('admin', 'post', URL, session, body);
+      expect(asked.status).toBe(201);
+      expect(asked.headers['cache-control']).toBe('no-store');
+      expect(asked.body).toEqual({ ...APOLOGY_BODY, coupon: null });
+      expect(calls.at(-1)).toEqual({ name: 'give-apology', input: body });
+      expect((await call('admin', 'post', URL, { cookie: session.cookie }, body)).status).toBe(403);
+      expect((await call('admin', 'post', URL, session, { ...body, status: 'x' })).status).toBe(
+        400,
+      );
+      next = err({ code: 'promotions.own-account' });
+      expect((await call('admin', 'post', URL, session, body)).status).toBe(409);
+
+      next = ok({
+        items: [
+          { apology, promotionName: 'Sorry', requestedByLabel: 'Sam Staff', isOwnRequest: true },
+        ],
+        total: 1,
+        seesCustomers: true,
+      });
+      const waiting = await call('admin', 'get', `${URL}/pending`, session);
+      expect(waiting.body).toEqual({
+        items: [
+          {
+            ...APOLOGY_BODY,
+            promotionName: 'Sorry',
+            requestedByName: 'Sam Staff',
+            isOwnRequest: true,
+          },
+        ],
+        total: 1,
+      });
+
+      const APPROVE = `${URL}/${APOLOGY}/approve`;
+      next = err({
+        code: 'second-factor.required',
+        actionKey: 'promotions.platform-funding.approve',
+      });
+      const locked = await call('admin', 'post', APPROVE, session, {});
+      expect(locked.status).toBe(403);
+      expect(locked.body).toMatchObject({
+        details: { actionKey: 'promotions.platform-funding.approve' },
+      });
+      expect(calls.at(-1)).toEqual({ name: 'approve-apology', input: { apologyId: APOLOGY } });
+      expect((await call('admin', 'post', APPROVE, { cookie: session.cookie }, {})).status).toBe(
+        403,
+      );
+      expect((await call('admin', 'post', APPROVE, session, { force: true })).status).toBe(400);
+      next = err({ code: 'promotions.approver-is-requester' });
+      expect((await call('admin', 'post', APPROVE, session, {})).status).toBe(409);
+
+      const DECLINE = `${URL}/${APOLOGY}/decline`;
+      next = ok({ apology: { ...apology, status: 'DECLINED' }, coupon: null });
+      const declined = await call('admin', 'post', DECLINE, session, { reason: 'DUPLICATE' });
+      expect(declined.status).toBe(200);
+      expect(declined.body).toEqual({
+        ...APOLOGY_BODY,
+        status: 'DECLINED',
+        customerAccountId: null,
+      });
+      expect(calls.at(-1)?.input).toEqual({ apologyId: APOLOGY, reason: 'DUPLICATE' });
+      // The path says which one, never the body.
+      const stray = { reason: 'DUPLICATE', apologyId: ORDER };
+      expect((await call('admin', 'post', DECLINE, session, stray)).status).toBe(400);
+    });
   });
 
   describe('phase 3: referral and credits', () => {

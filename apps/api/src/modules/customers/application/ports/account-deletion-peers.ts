@@ -94,10 +94,16 @@ export interface MembershipsPeer {
   forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
 }
 
+/** promotions: the open personal coupons of the buyer end (marketing plan R22). */
+export interface PromotionsPeer {
+  forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
+}
+
 export interface AccountDeletionPeers {
   readonly reviews: ReviewsPeer;
   readonly catalog: CatalogPeer;
   readonly memberships: MembershipsPeer;
+  readonly promotions: PromotionsPeer;
   readonly ordering: OrderingPeer;
   readonly wallet: WalletPeer;
   readonly identity: IdentityPeer;

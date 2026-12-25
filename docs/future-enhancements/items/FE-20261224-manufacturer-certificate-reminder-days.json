@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-manufacturer-certificate-reminder-days",
+  "area": "admin",
+  "title": "Manufacturer certificates: reminder days of the certification type",
+  "desc": "The reminder days of a certification type apply to sellers' certificates. The warnings of a manufacturer's certificate still use the days of the Market. Read the type revision's reminder days in that job too.",
+  "src": "docs/modules/certification/notes.md",
+  "date": "2026-12-24",
+  "trig": "A type with its own reminder days that also accepts manufacturer certificates",
+  "prio": "پایین",
+  "status": "موکول"
+}

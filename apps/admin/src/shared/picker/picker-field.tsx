@@ -22,7 +22,10 @@ export type PickerKind =
   | 'store'
   | 'offer'
   | 'area'
-  | 'promotion';
+  | 'promotion'
+  | 'popup'
+  | 'slide'
+  | 'showcase';
 
 /** Where a picker's rows come from: a list held whole, or a search of the server. */
 export interface PickerSource {
@@ -66,6 +69,8 @@ export interface PickerFieldProps {
   readonly error?: string | undefined;
   readonly ids: readonly string[];
   readonly max: number;
+  /** Said instead of "3 of 10", where `max` depends on other fields. */
+  readonly countText?: string | undefined;
   /** The order matters (chosen and pinned): the rows can be dragged and moved. */
   readonly ordered: boolean;
   readonly disabled: boolean;
@@ -84,8 +89,8 @@ export interface PickerFieldProps {
 }
 
 /**
- * Things an admin picks by name (products, brands, categories, collections, pages, stores, offers or
- * areas). A dropdown over the page offers them and ticks several at once; the picks show under it, where they can be reordered (when
+ * Things an admin picks by name (products, collections, pages, stores, popups and the other kinds).
+ * A dropdown over the page offers them and ticks several at once; the picks show under it, where they can be reordered (when
  * `ordered`) and removed. With `max` 1 the dropdown holds the one pick itself.
  */
 export function PickerField({
@@ -97,6 +102,7 @@ export function PickerField({
   error,
   ids,
   max,
+  countText,
   ordered,
   disabled,
   excludeIds,
@@ -227,7 +233,7 @@ export function PickerField({
     );
   }
 
-  const count = t('count', { count: picks.length, max });
+  const count = countText ?? t('count', { count: picks.length, max });
   const more =
     server === undefined || source.failed !== undefined
       ? null

@@ -4,6 +4,7 @@ import {
 } from '../../../../test/support/ordering-promotions-fakes';
 import { err, money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CouponOffer } from '../../promotions';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -22,6 +23,7 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -32,6 +34,7 @@ import {
   NO_REFUNDS,
   TEST_DELIVERY_ADDRESS,
   FakeReferences,
+  FakeOrderSources,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -95,6 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   let inventory: FakeInventory;
   let attempts: FakeAttemptLimits;
   let promotions: FakePromotions;
+  let orderSources: FakeOrderSources;
   let cart: FakeCart;
   let deps: OrderingDependencies;
   // 2 x 10.00 + 3 x 2.50 + 0.99 + A's 5.00 delivery (B delivers free).
@@ -107,6 +111,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     inventory = new FakeInventory();
     attempts = new FakeAttemptLimits();
     promotions = new FakePromotions();
+    orderSources = new FakeOrderSources();
     cart = new FakeCart();
     const shipping = new FakeShipping();
     const customers = new FakeCustomers();
@@ -150,6 +155,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
+      orderSources,
       promotions,
       outbox: { append: () => Promise.resolve() },
       ids: new SequenceIdGenerator(clock),
@@ -159,6 +165,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts,
     };
@@ -314,6 +321,23 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
     const paid = await pay({ expectedTotal: { amount: TOTAL.toString(), currency } });
 
     expect(paid.ok).toBe(true);
+  });
+
+  it('tells marketing where a placed order came from, and nothing of a Pay that failed', async () => {
+    promotions.lineDiscount = () => ({ sellerShare: 50n, platformShare: 0n });
+    expect((await pay({ expectedTotal: { amount: '1', currency } })).ok).toBe(false);
+    expect(orderSources.told).toEqual([]);
+
+    const paid = await pay({ campaignLink: 'eid-bread.1766570400' });
+
+    if (!paid.ok) throw new Error(paid.error.code);
+    expect(orderSources.told).toEqual([
+      {
+        orderId: paid.value.orderId,
+        promotionIds: [expect.any(String) as string],
+        campaignLink: 'eid-bread.1766570400',
+      },
+    ]);
   });
 
   it('refuses a total that moved before reserving or calling Stripe, and says the new total', async () => {
@@ -591,6 +615,41 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       attempts.breaks = true;
 
       expect(await summarise()).toEqual(err({ code: 'access.unavailable' }));
+    });
+
+    describe("with the customer's coupons", () => {
+      const coupon: CouponOffer = {
+        use: 'COUPON-1',
+        code: null,
+        reward: { kind: 'percent', bps: 1000 },
+        cap: null,
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+        limitedItems: false,
+        outcome: { usable: true, saving: money(200n, currency) },
+      };
+
+      it('answers them, priced against the cart promotions quoted', async () => {
+        promotions.coupons = [coupon];
+
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: [coupon] } });
+        expect(promotions.couponAsks).toEqual([promotions.quotes.at(-1)!.request]);
+      });
+
+      it('answers null when they cannot be read: the summary stands', async () => {
+        promotions.coupons = null;
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: null } });
+        promotions.couponOffers = () => Promise.reject(new Error('down'));
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: null } });
+      });
+
+      it('does not ask while promotions are off, and Pay never asks', async () => {
+        promotions.coupons = [coupon];
+        await pay();
+        promotions.enabled = false;
+        expect(await summarise()).toMatchObject({ ok: true, value: { coupons: [] } });
+        expect(promotions.couponAsks).toEqual([]);
+      });
     });
 
     describe('with a discount code', () => {
@@ -1042,6 +1101,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   describe('settling the payment (the webhook path)', () => {
     const confirm = (orderId: string, over: Record<string, unknown> = {}) =>
       new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId,
         paymentIntentId: 'pi_card_1',
         amount: money(TOTAL, currency),
@@ -1168,6 +1229,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   describe('Pay again on a cart a paid order was placed from (FE-20261128-checkout-idempotency-key)', () => {
     const confirm = (orderId: string) =>
       new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId,
         paymentIntentId: 'pi_card_1',
         amount: money(TOTAL, currency),
@@ -1295,6 +1358,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
       // The second payment's signed event: the same cart is paid already, so it is voided.
       const settled = await new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId: second.value.orderId,
         paymentIntentId: 'pi_card_2',
         amount: money(TOTAL, currency),
@@ -1316,6 +1381,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       if (!second.ok) throw new Error('pay failed');
 
       const settled = await new ConfirmPayment(gate, deps).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId: second.value.orderId,
         paymentIntentId: 'pi_card_2',
         amount: money(TOTAL, currency),

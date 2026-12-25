@@ -1,8 +1,11 @@
 import { LoadError, SettingsPage } from '@mondapac/ui';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { CertificatesList } from '../../../../src/certificates/certificates-list.tsx';
 import { CERTIFICATE_MANAGE_PERMISSION } from '../../../../src/certificates/types.ts';
-import { loadCertificatesListPage } from '../../../../src/server/certificates-page.ts';
+import {
+  loadCertificatesListPage,
+  readCertificateActivities,
+} from '../../../../src/server/certificates-page.ts';
 import { readSellerZone } from '../../../../src/server/seller-zone.ts';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
 import { SettingsNoAccess } from '../../../../src/settings/settings-no-access.tsx';
@@ -18,7 +21,7 @@ export default async function CertificatesPage({
 }: {
   readonly searchParams: Promise<{ readonly add?: string | string[] }>;
 }) {
-  // "Add a certificate" from a declined or revoked certificate opens the start dialog here.
+  // "Add a certificate" from a declined or revoked certificate goes to "Available to you".
   const { add } = await searchParams;
   const t = await getTranslations();
   const page = await loadCertificatesListPage();
@@ -52,16 +55,19 @@ export default async function CertificatesPage({
       </SettingsShell>
     );
   }
-  const zone = await readSellerZone();
+  const [zone, activities] = await Promise.all([
+    readSellerZone(),
+    readCertificateActivities(page.session, page.options, await getLocale()),
+  ]);
   return (
     <SettingsShell session={page.session} linkId="certificates" title={title}>
       <CertificatesList
         list={page.list}
         options={page.options}
+        activities={activities}
         account={page.account}
         canManage={page.session.permissionKeys.includes(CERTIFICATE_MANAGE_PERMISSION)}
         zone={zone}
-        csrfToken={page.session.csrfToken}
         startOpen={add === '1'}
       />
     </SettingsShell>

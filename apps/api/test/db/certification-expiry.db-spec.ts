@@ -139,7 +139,7 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
     }
   }
 
-  async function type(m = market, requiresExpiry = true) {
+  async function type(m = market, requiresExpiry = true, reminderDays: readonly number[] = []) {
     const typeId = uuid7();
     const revisionId = uuid7();
     const T = '2019-01-01T00:00:00Z';
@@ -163,6 +163,7 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
       requires_issuer_registry: true,
       requires_document: true,
       requires_expiry: requiresExpiry,
+      reminder_days: reminderDays,
       default_basis: 'SELLER_REQUIRED',
       auto_approve_self_declaration: false,
       badge_icon_key: 'halal',
@@ -203,7 +204,11 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
   /** An approved certificate with the given expiry date, approved in the Market's zone. */
   async function approved(
     expiryDate: string,
-    options: { m?: typeof market; requiresExpiry?: boolean } = {},
+    options: {
+      m?: typeof market;
+      requiresExpiry?: boolean;
+      reminderDays?: readonly number[];
+    } = {},
   ) {
     const m = options.m ?? market;
     const unit = <T>(work: () => Promise<T>) =>
@@ -213,7 +218,11 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
           if (!r.ok) throw new Error('refused');
           return r.value;
         });
-    const { typeId, revisionId, issuerId } = await type(m, options.requiresExpiry ?? true);
+    const { typeId, revisionId, issuerId } = await type(
+      m,
+      options.requiresExpiry ?? true,
+      options.reminderDays,
+    );
     const seller = uuid7() as Id<'Seller'>;
     answers[seller] = { zone, addressZone: zone };
     const id = uuid7() as Id<'SellerCertification'>;
@@ -223,6 +232,7 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
         id,
         sellerId: seller,
         typeId: typeId as Id<'CertificationType'>,
+        typeRevisionId: null,
         now: T,
       }),
     );
@@ -242,6 +252,7 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
         dataKeyEnvelope: ENVELOPE,
         cleanSha256: sha(documentId),
         indexHmac: crypto.getRandomValues(new Uint8Array(32)),
+        requirement: null,
         now: T,
       }),
     );
@@ -266,7 +277,8 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
       submittedZone: zone,
       submittedAt: T,
       submittedByAccountId: uuid7() as Id<'Account'>,
-      documentIds: [documentId],
+      documents: [{ id: documentId, requirementKey: null }],
+      answers: [],
       fromStatus: 'draft',
       toStatus: 'in-review',
       numberIndexHmac: crypto.getRandomValues(new Uint8Array(32)),
@@ -403,6 +415,29 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
     expect(await outbox(none.id)).toEqual([]);
   });
 
+  it("warns on the type revision's own reminder days, also before the first day of the Market (build brief 1.1b)", async () => {
+    const start = (day: string) => Temporal.PlainDate.from(day).toZonedDateTime(zone).toInstant();
+    const c = await approved('2026-03-31', { reminderDays: [90, 5] });
+    const plain = await approved('2026-03-31');
+    for (const [day, own, market30] of [
+      ['2026-01-01', [90], []],
+      ['2026-03-02', [90], [30]],
+      ['2026-03-27', [90, 5], [30, 14]],
+    ] as const) {
+      await run(start(day));
+      await run(start(day).add({ minutes: 15 }));
+      expect(await markers(c.submissionId)).toEqual(own);
+      expect(await markers(plain.submissionId)).toEqual(market30);
+    }
+    // The seller's own list reads the same days with the record.
+    const stored = await persistence.unitOfWork.run(
+      market,
+      async () => ok(await sellerSide.findOwn(market, c.seller, c.id)),
+      { readOnly: true },
+    );
+    expect(stored.ok && stored.value?.approvedReminderDays).toEqual([90, 5]);
+  });
+
   it('two concurrent runs expire and warn each record exactly once', async () => {
     const due = await Promise.all([1, 2, 3, 4].map(() => approved('2023-03-31')));
     const warn = await Promise.all([1, 2, 3, 4].map(() => approved('2023-04-10')));
@@ -446,7 +481,8 @@ describe.each(TEST_MARKETS)('certification expiry job in market %s (database)', 
             submissionNo: 2,
             kind: 'renewal',
             expiryDate: later,
-            documentIds: [],
+            documents: [],
+            answers: [],
             numberIndexHmac: null,
             fromStatus: 'approved',
             toStatus: 'approved',

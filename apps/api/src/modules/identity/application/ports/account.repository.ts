@@ -128,6 +128,16 @@ export interface AccountRepository {
   ): Promise<boolean>;
 
   /**
+   * Whether this customer account and this admin account have the same normalised sign-in address.
+   * Null when either is not an account of its population in this Market. Reads no personal data out.
+   */
+  customerSharesAddressWithAdmin(
+    market: MarketContext,
+    customerId: Id<'Account'>,
+    adminId: Id<'Account'>,
+  ): Promise<boolean | null>;
+
+  /**
    * The Market's customer accounts whose normalised sign-in address is also the address of a
    * seller-side account with a membership of any state (one row per seller), or of an admin account
    * of any status (one row with `sellerId` null). For the sales ranking job: a buyer who is also on

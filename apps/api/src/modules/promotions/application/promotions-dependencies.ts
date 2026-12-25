@@ -8,6 +8,10 @@ import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { BatchCodeCrypto } from './ports/batch-code-crypto';
+import type { ApologyOrders } from './ports/apology-orders';
+import type { ApologyRepository } from './ports/apology.repository';
+import type { CouponListReader } from './ports/coupon-list.reader';
+import type { CouponRepository } from './ports/coupon.repository';
 import type { CreditRepository, ReferralRepository } from './ports/credit.repository';
 import type {
   CustomerGroupMembership,
@@ -15,6 +19,9 @@ import type {
   CustomerOrderHistory,
   StoreFollows,
 } from './ports/customer-facts';
+import type { CodeTryCounters } from '../contracts/code-tries';
+import type { SavedCodeRepository } from './ports/saved-code.repository';
+import type { CustomerAccounts } from './ports/customer-accounts';
 import type { GoodsGroups } from './ports/goods-groups';
 import type { DeliveredOrderFacts } from './ports/order-facts';
 import type { ReferralSignals } from './ports/referral-signals';
@@ -55,6 +62,15 @@ export interface PromotionsDependencies {
   readonly policy: PromotionsPolicy;
   readonly batchCodes: BatchCodeRepository;
   readonly codeCrypto: BatchCodeCrypto;
+  /** Personal coupons (marketing plan PR 1.2) and whose they may be. */
+  readonly coupons: CouponRepository;
+  readonly customerAccounts: CustomerAccounts;
+  /** The codes customers added to their accounts, and the limit on trying codes. */
+  readonly savedCodes: SavedCodeRepository;
+  readonly codeTries: CodeTryCounters;
+  /** Apology coupons (marketing plan PR 1.4) and the orders they are for. */
+  readonly apologies: ApologyRepository;
+  readonly apologyOrders: ApologyOrders;
   readonly flashSales: FlashSales;
   /** What orders took from the promotions, with the usage counters and the codes (package T2). */
   readonly redemptions: RedemptionRepository;
@@ -103,5 +119,15 @@ export interface PromotionListDependencies extends PromotionsDependencies {
   readonly sellerNames: SellerNames;
   /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
   readonly manageProbe: PermissionProbe;
+  readonly sheetWriter: SheetWriter;
+}
+
+/** What the admin list of coupons needs beside the shared ports. */
+export interface CouponListDependencies extends PromotionsDependencies {
+  readonly couponList: CouponListReader;
+  /** Whether the caller holds `promotions.promotion.manage`: without it no cost. */
+  readonly manageProbe: PermissionProbe;
+  /** Whether the caller may see customers: without it a coupon does not say whose it is. */
+  readonly customerDataProbe: PermissionProbe;
   readonly sheetWriter: SheetWriter;
 }

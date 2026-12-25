@@ -11,6 +11,7 @@ import {
 import {
   fakeCounterKeys,
   FakeCipher,
+  MemoryActivities,
   MemoryCertificates,
   MemoryCounters,
   MemoryOutbox,
@@ -113,6 +114,8 @@ describe.each(['AU', 'ZZ'] as const)('issuer requests in market %s', (code) => {
       requiresDocument: true,
       requiresExpiry: true,
       names: { en: 'Halal' },
+      guides: {},
+      requirements: [],
     };
     const vegan = {
       ...halal,
@@ -124,6 +127,8 @@ describe.each(['AU', 'ZZ'] as const)('issuer requests in market %s', (code) => {
       requiresDocument: false,
       requiresExpiry: false,
       names: { en: 'Vegan' },
+      guides: {},
+      requirements: [],
     };
     const kosher = {
       ...halal,
@@ -191,6 +196,7 @@ describe.each(['AU', 'ZZ'] as const)('issuer requests in market %s', (code) => {
       draftQuotaBytes: 200 * 1024 * 1024,
       expiryPolicies: new MarketConfigExpiryPolicy(markets),
       reviewPolicies: policies,
+      activities: new MemoryActivities(),
     } satisfies OwnCertificateDependencies;
 
     const contextOf = (

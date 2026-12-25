@@ -21,11 +21,12 @@ import type {
   JournalRecord,
   NewJournal,
   NewLot,
+  JournalCheckPage,
   ReconcileMismatch,
   WalletAccountRecord,
   WalletRepository,
 } from '../../src/modules/wallet/application/ports/wallet.repository';
-import type { Lot, Take } from '../../src/modules/wallet/domain/lots';
+import type { CapturedTake, GiveBack, Lot, Take } from '../../src/modules/wallet/domain/lots';
 
 /**
  * The wallet ledger in memory, with the same rules the tables enforce: a journal must balance, a
@@ -46,6 +47,7 @@ export class MemoryWallet implements WalletRepository {
     string,
     HoldRecord & { lots: Take[]; resolvedAt: Temporal.Instant | null }
   >();
+  readonly returns: (GiveBack & { journalId: string; holdId: string })[] = [];
   readonly locks: string[] = [];
 
   findWallet(_m: MarketContext, customer: Id<'Account'>) {
@@ -194,7 +196,9 @@ export class MemoryWallet implements WalletRepository {
       const settled = [...this.holds.values()].some(
         (h) => h.status !== 'held' && h.status !== 'captured' && h.lots.some((t) => t.lotId === id),
       );
-      if (!settled || remaining > lot.original) throw new Error('lot guard: only decreases');
+      const returned = this.returns.some((r) => r.lotId === id && !r.expired);
+      if (!(settled || returned) || remaining > lot.original)
+        throw new Error('lot guard: only decreases');
     }
     this.lots.set(id, { ...lot, remaining });
     return Promise.resolve();
@@ -214,6 +218,26 @@ export class MemoryWallet implements WalletRepository {
   }
   holdLots(_m: MarketContext, id: Id<'WalletHold'>) {
     return Promise.resolve([...this.holds.get(id)!.lots]);
+  }
+  capturedTakes(_m: MarketContext, id: Id<'WalletHold'>) {
+    return Promise.resolve(
+      this.holds.get(id)!.lots.map((take): CapturedTake => ({
+        lot: this.lots.get(take.lotId)!,
+        taken: take.amount,
+        returned: this.returns
+          .filter((r) => r.holdId === id && r.lotId === take.lotId)
+          .reduce((sum, r) => sum + r.amount, 0n),
+      })),
+    );
+  }
+  addReturns(
+    _m: MarketContext,
+    journalId: Id<'WalletJournal'>,
+    holdId: Id<'WalletHold'>,
+    parts: readonly GiveBack[],
+  ) {
+    this.returns.push(...parts.map((part) => ({ ...part, journalId, holdId })));
+    return Promise.resolve();
   }
   settleHold(
     _m: MarketContext,
@@ -275,14 +299,10 @@ export class MemoryWallet implements WalletRepository {
         .map((l) => ({ lotId: l.id, walletAccountId: l.wallet })),
     );
   }
-  reconcile(): Promise<readonly ReconcileMismatch[]> {
+  balanceMismatches(_m: MarketContext, limit: number): Promise<readonly ReconcileMismatch[]> {
     const out: ReconcileMismatch[] = [];
     const posted = new Map<string, bigint>();
     for (const journal of this.journals) {
-      const total = journal.postings.reduce((sum, leg) => sum + leg.amountMinor, 0n);
-      if (total !== 0n) {
-        out.push({ check: 'journal-unbalanced', subject: journal.id, expected: 0n, actual: total });
-      }
       for (const leg of journal.postings) {
         posted.set(leg.accountId, (posted.get(leg.accountId) ?? 0n) + leg.amountMinor);
       }
@@ -307,7 +327,29 @@ export class MemoryWallet implements WalletRepository {
         if (expected !== actual) out.push({ check, subject: account.id, expected, actual });
       }
     }
-    return Promise.resolve(out);
+    return Promise.resolve(out.slice(0, limit));
+  }
+  unbalancedJournals(
+    _m: MarketContext,
+    after: Id<'WalletJournal'> | null,
+    page: number,
+    limit: number,
+  ): Promise<JournalCheckPage> {
+    const read = [...this.journals]
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .filter((journal) => after === null || journal.id > after)
+      .slice(0, page);
+    const mismatches = read.flatMap((journal): ReconcileMismatch[] => {
+      const actual = journal.postings.reduce((sum, leg) => sum + leg.amountMinor, 0n);
+      return actual === 0n && journal.postings.length > 0
+        ? []
+        : [{ check: 'journal-unbalanced', subject: journal.id, expected: 0n, actual }];
+    });
+    return Promise.resolve({
+      last: read.at(-1)?.id ?? null,
+      read: read.length,
+      mismatches: mismatches.slice(0, limit),
+    });
   }
   dueHolds(_m: MarketContext, now: Temporal.Instant, limit: number): Promise<readonly DueHold[]> {
     return Promise.resolve(

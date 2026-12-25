@@ -19,6 +19,7 @@
   "commissionPayouts": {
     "defaultRateBps": 1200,
     "provisionalTaxRateBps": 1500,
+    "sellerDisputeLeadDays": 2,
     "exclusiveCustomer": { "reductionBps": 2500, "floorBps": 500, "months": 6 },
     "payoutTerms": {
       "weekdays": ["THU", "FRI"],
@@ -88,10 +89,12 @@
       "codeLength": 12,
       "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     },
-    "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 }
+    "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 },
+    "apologyCoupons": { "perOrderMinor": 1500, "monthlyPerStaffMinor": 5000 }
   },
   "marketing": {
     "budgetStepUpMinor": 300000,
+    "campaignLinks": { "enabled": true },
     "occasions": [
       {
         "key": "harvest-week",
@@ -304,6 +307,27 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
+    "storeHours": {
+      "periodsPerDayMax": 4,
+      "specialDaysMax": 60,
+      "daysAheadMax": 400,
+      "pauseMaxMinutes": 1440,
+      "busyStepsMinutes": [10, 20],
+      "closedDaysMax": 14,
+      "pickupDaysAheadMax": 10
+    },
+    "specialDayCalendar": {
+      "holidays": [
+        {
+          "date": "2027-01-11",
+          "name": "Harbour Day",
+          "note": "Half of the region",
+          "zones": ["Asia/Tokyo", "Pacific/Auckland"]
+        },
+        { "date": "2027-02-01", "name": "Zed Day", "zones": ["Asia/Tokyo"] }
+      ],
+      "occasions": ["Lantern week"]
+    },
     "approvalRequired": false,
     "businessIdentifier": {
       "scheme": "zz-corp-no",
