@@ -1165,7 +1165,7 @@ store credit, coupons and added codes with the code box, and one next step. No m
 
 - **What it reads.** `GET promotions/coupons/mine`, `GET wallet/me` and `GET memberships/me/club`, each on its
   own: one that fails says so and is tried again alone, and an unknown number is never a zero. A part that is
-  off, or not built yet (points, invites, savings, history), is not on the page.
+  off, or not built yet (points), is not on the page. Savings and activity: "Savings and activity" below.
 - **Added to `coupons/mine`.** `store` (public name and address of the one shop a coupon is good at),
   `canAddCode` (false while promotions are off) and `firstOrder`. No new route.
 - **The first-order discount** comes only while an order of this customer would get it: switched on, the tax
@@ -1185,6 +1185,35 @@ store credit, coupons and added codes with the code box, and one next step. No m
   discount.
 - **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
   cannot show the coupons.
+
+## Savings and activity (marketing plan PR 3.9, 2026-12-25)
+
+What a buyer saved this year and what they earned and used: a line and the three newest rows on
+`/account/rewards`, and both in full on `/account/rewards/history` (also linked from Store credit). No
+migration, no permission, no switch: both read what already happened, so they work while promotions are off.
+
+- **`GET orders/savings`** (ordering, `ordering.view-own-savings`). Since 1 January in the Market's time zone,
+  on paid orders of the signed-in customer: discounts on goods, discounts on delivery and promo store credit
+  spent, with their sum. Cancelled and wholly refunded seller orders are left out, and of the others the
+  refunded units; their part of a discount is rounded up, so the sum never says more than was saved. A refund
+  still on its way counts as refunded. Orders are the source, not redemptions: a redemption stays CONFIRMED
+  after a refund.
+- **Store credit in the sum** is promo credit only (gifts, cashback, invite rewards), less what refunds gave
+  back (`WalletFacade.ownPromoCreditSpent`). Credit from a refund is the buyer's own money.
+- **`GET promotions/rewards/history`** (`promotions.view-reward-history`, `limit` 1 to 50, `cursor`). Coupons
+  and codes that paid orders used, and the movements of store credit (`WalletFacade.ownCreditMovements`), in one
+  order: newest first, then the higher id. Each source is read after the same cursor, so no row is lost or
+  repeated between pages. Credit set aside for an order is no row until it is really taken. A coupon of a
+  promotion in test mode is no row.
+- **`orderId`** is given only where the order is surely the buyer's own. The credit for an invite carries the
+  friend's order in the wallet, so that row has none. `GET wallet/me/history`, which the site does not use, still
+  answers it: FE-20261225-wallet-history-friend-order.
+- **A part that cannot be read fails its whole answer** (503): a sum or a list with a hole would look complete.
+  Only a wallet that is off counts as nothing. The two reads fail apart from each other on the page.
+- **A new kind of row** (points in phase 6) goes to `REWARD_EVENT_KINDS`, then to the site; a site that does not
+  know a kind leaves the row out.
+- **Deploy.** The API before the site; the site first on a rollback. With an older API the page says that it
+  cannot show the two parts.
 
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 

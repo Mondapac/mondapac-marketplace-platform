@@ -200,6 +200,7 @@
     "back": {
       "account": "Account",
       "settings": "Settings",
+      "rewards": "Rewards",
       "aria": "Back to {to}"
     },
     "titles": {
@@ -217,6 +218,7 @@
       "food": "Food preferences",
       "club": "Mondapac Club",
       "rewards": "Rewards",
+      "rewards-history": "Savings and activity",
       "invite": "Invite friends"
     },
     "auth": {
@@ -945,6 +947,42 @@
       "loading-credit": "Loading your store credit…",
       "added-unread": "The code is in your coupons. We can’t show it right now. Open this page again in a moment.",
       "loading-coupons": "Loading your coupons…"
+    },
+    "history": {
+      "loading": "Loading…",
+      "retry": "Try again",
+      "saved": "You saved {amount} this year",
+      "savings-title": "Your savings",
+      "savings-failed": "We can’t show your savings right now.",
+      "savings": "Your savings in {year}",
+      "savings-none": "Nothing yet this year. Discounts on your orders show here.",
+      "savings-note": "Refunded items are not counted. Store credit from a refund is your own money, so it is not a saving.",
+      "discounts": "Discounts on items",
+      "delivery": "Discounts on delivery",
+      "credit": "Free store credit you used",
+      "latest": "Latest activity",
+      "see-all": "See all",
+      "see-all-named": "See all activity",
+      "activity": "Activity",
+      "failed": "We can’t show your activity right now.",
+      "more": "Show more",
+      "more-failed": "We could not load more. Try again.",
+      "none": "No activity yet",
+      "none-body": "Coupons you use and store credit you get or spend show here.",
+      "order": "View order",
+      "order-named": "View order, {what}, {day}",
+      "from-credit": "See your activity",
+      "kinds": {
+        "coupon-used": "Coupon used",
+        "credit-added": "Store credit added",
+        "credit-from-cashback": "Cashback",
+        "credit-from-invite": "Reward for an invite",
+        "credit-from-refund": "Refund to store credit",
+        "credit-used": "Store credit used",
+        "credit-returned": "Store credit returned from an order",
+        "credit-expired": "Store credit expired",
+        "credit-taken-back": "Cashback taken back after a refund"
+      }
     },
     "invite": {
       "loading": "Loading your invites…",
@@ -2844,6 +2882,7 @@
       "account-stores": "The stores you follow on {store}.",
       "account-club": "Your level in the club of {store}: what it gives you and how to reach the next one.",
       "account-rewards": "Your rewards on {store}: coupons, store credit and club benefits.",
+      "account-rewards-history": "What you saved on {store} this year, and the coupons and store credit you got and used.",
       "account-invite": "Your invite link for friends on {store}, and how your invites stand."
     }
   },

@@ -46,6 +46,8 @@ import { ExpireWalletCredit } from './application/use-cases/expire-wallet-credit
 import { ClawBackCredit } from './application/use-cases/claw-back-credit.use-case';
 import { GrantCredit } from './application/use-cases/grant-credit.use-case';
 import { HoldOwnCredit } from './application/use-cases/hold-own-credit.use-case';
+import { OwnCreditMovements } from './application/use-cases/own-credit-movements.use-case';
+import { OwnPromoCreditSpent } from './application/use-cases/own-promo-credit-spent.use-case';
 import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
@@ -63,6 +65,8 @@ import { ViewMyHistory } from './application/use-cases/view-my-history.use-case'
 import { ViewMyWallet } from './application/use-cases/view-my-wallet.use-case';
 import { ViewWalletSettingsHistory } from './application/use-cases/view-wallet-settings-history.use-case';
 import { ViewWalletSettings } from './application/use-cases/view-wallet-settings.use-case';
+import type { OwnCreditDependencies } from './application/own-credit-flow';
+import { OWN_CREDIT_READER } from './application/ports/own-credit.reader';
 import type { AdminCreditDependencies } from './application/wallet-dependencies';
 import {
   WALLET_AUDIT_ACTIONS,
@@ -245,6 +249,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         HoldOwnCredit,
         ReleaseOwnCredit,
         OwnSpendableCredit,
+        OwnCreditMovements,
+        OwnPromoCreditSpent,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -261,6 +267,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         holdOwn: HoldOwnCredit,
         releaseOwn: ReleaseOwnCredit,
         ownSpendable: OwnSpendableCredit,
+        movements: OwnCreditMovements,
+        promoSpent: OwnPromoCreditSpent,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -277,8 +285,28 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           holdOwn,
           releaseOwn,
           ownSpendable,
+          movements,
+          promoSpent,
         ),
     },
+    // Marketing plan PR 3.9: what the Rewards page says of the buyer's own credit.
+    ...[OwnCreditMovements, OwnPromoCreditSpent].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKET_SETTING_REPOSITORY,
+        WALLET_POLICY,
+        OWN_CREDIT_READER,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: OwnCreditDependencies['unitOfWork'],
+        settings: OwnCreditDependencies['settings'],
+        policy: OwnCreditDependencies['policy'],
+        credit: OwnCreditDependencies['credit'],
+      ) => new type(gate, { unitOfWork, settings, policy, credit }),
+    })),
     // Net revenue PR 1.2: reporting's system reads of the credits admins gave.
     ...[AdminCreditsByIdQuery, AdminCreditsGivenQuery].map((type) => ({
       provide: type,

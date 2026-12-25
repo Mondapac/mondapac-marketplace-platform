@@ -325,7 +325,18 @@ export class FakeOrderWallet implements Pick<
   | 'ownSpendableCredit'
   | 'holdOwnCredit'
   | 'releaseOwnCredit'
+  | 'ownPromoCreditSpent'
 > {
+  /** What the buyer's orders took of promo credit; null: the wallet is off. */
+  promoSpent: Money | null = null;
+
+  ownPromoCreditSpent(): Promise<Result<Money, WalletFailure>> {
+    if (this.refuses !== null) return Promise.resolve(err(this.refuses));
+    return Promise.resolve(
+      this.promoSpent === null ? err({ code: 'wallet.disabled' }) : ok(this.promoSpent),
+    );
+  }
+
   /** What the buyer may spend (null: no hold is possible); holds and releases move it. */
   spendable: Money | null = null;
   /** The part of `spendable` that is promo credit. */

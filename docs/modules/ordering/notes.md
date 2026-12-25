@@ -94,3 +94,11 @@ of before. `application/store-deadlines-flow.ts` holds the reads, `domain/store-
   `admin.cancels-held`, once a UTC day per store, or once per Market when the rules are the cause. The
   log says `ordering.acceptance-expiry.unreadable` and `ordering.ready-deadline.unreadable` at each run.
 - **Later.** FE-20261224-no-deadline-cancel-reason.
+
+## What a buyer saved this year (marketing plan PR 3.9, 25 Dec 2026)
+
+`GET orders/savings` (`ordering.view-own-savings`, rule `own-resources`) sums the discounts frozen on the
+customer's paid orders since 1 January in the Market's time zone, plus the promo store credit from the wallet's
+facade. The rule per line is `domain/own-savings.ts`; the reads are `PrismaOwnSavingsReader`, all through the
+existing indexes by account, order and seller order. The page and the reasons: docs/modules/promotions/notes.md,
+"Savings and activity".
