@@ -19,6 +19,8 @@ import {
 
 /** A product and a store that are in no promotion: what "not in the promotion" is sent as. */
 const OTHER_PRODUCT = '01900000-0000-7000-8000-000000000001';
+/** Stands for a product of the chosen categories, brands or collections (`insideProductIds`). */
+const INSIDE_PRODUCT = '01900000-0000-7000-8000-000000000003';
 const OTHER_STORE = '01900000-0000-7000-8000-000000000002';
 const OTHER_ZONE = 'other-zone';
 
@@ -84,6 +86,12 @@ export function TryCart({
   );
 
   const limited = isLimited(form);
+  const byGoodsGroup = form.goods !== 'ALL' && form.goods !== 'PRODUCT';
+  const insideProduct = byGoodsGroup
+    ? INSIDE_PRODUCT
+    : form.goods === 'PRODUCT'
+      ? form.productIds[0]
+      : undefined;
   const zones = hasZones(form) ? form.zones : [];
   const byGroup = form.type === 'CUSTOMER_GROUP' && form.segment !== 'DELIVERY_ZONE';
   // What the answer belongs to: a later edit of the promotion or of the cart makes it old.
@@ -120,7 +128,7 @@ export function TryCart({
       const parsed = minor(unit);
       return {
         id,
-        productId: (inside ? form.productIds[0] : undefined) ?? OTHER_PRODUCT,
+        productId: (inside ? insideProduct : undefined) ?? OTHER_PRODUCT,
         sellerId: (inside ? form.sellerIds[0] : undefined) ?? OTHER_STORE,
         unitPriceMinor: parsed.ok ? parsed.minor : '0',
         quantity: count,
@@ -158,6 +166,7 @@ export function TryCart({
                   : { daysSinceLastOrder: Number(form.days) },
             }
           : {}),
+        ...(byGoodsGroup ? { insideProductIds: [INSIDE_PRODUCT] } : {}),
         testMode: form.testMode,
         ...body,
       },

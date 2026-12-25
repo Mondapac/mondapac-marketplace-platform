@@ -31,6 +31,31 @@ export class SearchItemPriceBody {
   varies!: boolean;
 }
 
+export const SALE_DESCRIPTION =
+  'Set while a sale of the seller makes this the cheapest price now (decided by promotions for ' +
+  'this request): show it instead of the price. Null without one, and when it cannot be told.';
+
+export class CardSaleBody {
+  @ApiProperty({ type: SearchMoneyBody, description: 'What the unit costs now.' })
+  from!: SearchMoneyBody;
+  @ApiProperty({ description: 'True when the units differ in what they cost now: show "From".' })
+  varies!: boolean;
+  @ApiProperty({
+    type: SearchMoneyBody,
+    nullable: true,
+    description:
+      "The earlier price to show struck through; null unless the Market's was-price rule allows it.",
+  })
+  was!: SearchMoneyBody | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the sale ends (UTC); null when it has no end.',
+  })
+  endsAt!: string | null;
+}
+
 export class SearchExactMatchBody {
   @ApiProperty({ format: 'uuid' }) productId!: string;
   @ApiProperty({ format: 'uuid' }) variantId!: string;
@@ -120,6 +145,8 @@ export class SearchResultItemBody extends CardItemBody {
       'nothing narrowed to a variant); null when none is in stock and priced.',
   })
   price!: SearchItemPriceBody | null;
+  @ApiProperty({ type: CardSaleBody, nullable: true, description: SALE_DESCRIPTION })
+  sale!: CardSaleBody | null;
   @ApiProperty({
     type: [ProductImageRefBody],
     description:
@@ -312,6 +339,8 @@ export class BestsellerItemBody extends CardItemBody {
   price!: MoneyBody | null;
   @ApiProperty({ description: 'True when the variants differ in price: show "From".' })
   priceFrom!: boolean;
+  @ApiProperty({ type: CardSaleBody, nullable: true, description: SALE_DESCRIPTION })
+  sale!: CardSaleBody | null;
   @ApiProperty({
     format: 'uuid',
     nullable: true,
@@ -346,6 +375,8 @@ export class SpecialItemBody extends CardItemBody {
       "the Market's window); a rule that cannot be checked is null too.",
   })
   regularPrice!: MoneyBody | null;
+  @ApiProperty({ type: CardSaleBody, nullable: true, description: SALE_DESCRIPTION })
+  sale!: CardSaleBody | null;
   @ApiProperty({ description: 'Whether both prices include tax.' }) taxInclusive!: boolean;
   @ApiProperty({ format: 'date-time', description: 'When the special ends (UTC).' })
   specialEndsAt!: string;
@@ -411,6 +442,18 @@ export class ProductDetailVariantTypeBody {
   options!: ProductDetailVariantOptionBody[];
 }
 
+export class ProductDetailSaleBody {
+  @ApiProperty({ type: MoneyBody, description: 'What one unit costs any buyer now.' })
+  price!: MoneyBody;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the sale ends (UTC); null when it has no end.',
+  })
+  endsAt!: string | null;
+}
+
 export class ProductDetailUnitBody {
   @ApiProperty({ format: 'uuid' }) variantId!: string;
   @ApiProperty({ nullable: true, type: String, description: 'The published Variant label.' })
@@ -429,6 +472,22 @@ export class ProductDetailUnitBody {
     description: 'Set only while the price is a special.',
   })
   special!: ProductDetailSpecialBody | null;
+  @ApiProperty({
+    type: ProductDetailSaleBody,
+    nullable: true,
+    description:
+      'Set while a sale of the seller lowers this unit (decided by promotions for this request): ' +
+      'show it instead of the price. Null without one, and when it cannot be told.',
+  })
+  sale!: ProductDetailSaleBody | null;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description:
+      'The earlier price to show struck through beside the special or the sale; null unless the ' +
+      "Market's was-price rule allows it.",
+  })
+  regularPrice!: MoneyBody | null;
   @ApiProperty({ type: ProductDetailStockBody }) stock!: ProductDetailStockBody;
 }
 

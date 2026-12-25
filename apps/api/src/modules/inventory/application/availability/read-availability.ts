@@ -11,7 +11,6 @@ import {
   type SellUnitKey,
 } from '../../contracts/inventory.facade';
 import { sellableOfSellUnit } from '../../domain/stock';
-import type { AvailabilitySignalRepository } from '../ports/availability-signal.repository';
 import type { AvailabilityReader } from '../ports/availability-reader';
 
 export interface AvailabilityInput {
@@ -23,13 +22,13 @@ export type AvailabilityFailure = InventoryValidationFailed | InventoryBatchTooL
 export interface AvailabilityDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly items: AvailabilityReader;
-  readonly signals: AvailabilitySignalRepository;
   readonly clock: Clock;
 }
 
 /**
  * The read shared by the pair: the sellable count (the largest sellable of the non-retired
- * sources, design 4.1 and Q10) and the stored public status. Checked whole before any read, one
+ * sources, design 4.1 and Q10) and the stored public status, each read once for the whole batch
+ * (never one query per sell unit: a store page asks for 48). Checked whole before any read, one
  * read-only unit. A sell unit with no stock is present as `out`, which is the fail-closed answer.
  */
 export async function readAvailability(
@@ -59,18 +58,25 @@ export async function readAvailability(
     market,
     async () => {
       const items = await deps.items.itemsOfSellUnits(market, [...keys.values()], deps.clock.now());
-      const answer = new Map<string, SellUnitAvailability>();
+      const sellableOf = new Map<string, number>();
       for (const [mapKey, key] of keys) {
         const mine = items
           .filter((item) => item.offerId === key.offerId && item.variantId === key.variantId)
           .map((item) => ({ onHand: item.onHand, held: item.held, retired: false }));
-        const sellable = sellableOfSellUnit(mine);
+        sellableOf.set(mapKey, sellableOfSellUnit(mine));
+      }
+      const inStock = [...keys].filter(([mapKey]) => sellableOf.get(mapKey) !== 0);
+      const low = await deps.items.lowSellUnits(
+        market,
+        inStock.map(([, key]) => key),
+      );
+      const answer = new Map<string, SellUnitAvailability>();
+      for (const [mapKey, sellable] of sellableOf) {
         if (sellable === 0) {
           answer.set(mapKey, { sellable: 0, status: 'out', onlyLeft: null });
           continue;
         }
-        const signal = await deps.signals.find(market, key.offerId, key.variantId);
-        const status = signal?.status === 'low' ? 'low' : 'in-stock';
+        const status = low.has(mapKey) ? 'low' : 'in-stock';
         answer.set(mapKey, {
           sellable,
           status,

@@ -4,6 +4,8 @@ import type { DescribeOffer } from '../application/use-cases/describe-offer.use-
 import type { DescribeSiteOffers } from '../application/use-cases/describe-site-offers.use-case';
 import type { ListAdvertisableOffers } from '../application/use-cases/list-advertisable-offers.use-case';
 import type { ListStoreOffers } from '../application/use-cases/list-store-offers.use-case';
+import type { ListSalePrices } from '../application/use-cases/list-sale-prices.use-case';
+import type { ViewAutomaticDiscount } from '../application/use-cases/view-automatic-discount.use-case';
 import type { ListPublicOffers } from '../application/use-cases/list-public-offers.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
 import type { QuoteDiscounts } from '../application/use-cases/quote-discounts.use-case';
@@ -19,15 +21,19 @@ import type { Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { PromotionsFailure } from '../application/use-cases/quote-discounts.use-case';
 import type {
+  AutomaticDiscountLine,
   OfferRef,
   PublicOffer,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteRequest,
   RedeemFacadeFailure,
+  WasPriceUnit,
   RedeemRequest,
   RedeemResult,
   RedemptionSettlement,
+  SalePrice,
+  SaleUnit,
   StoreOffer,
 } from '../contracts';
 
@@ -82,6 +88,10 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly describeSiteOffers?: DescribeSiteOffers,
     /** Absent in older test wiring, as above. */
     private readonly listAdvertisable?: ListAdvertisableOffers,
+    /** Absent in older test wiring, as above. */
+    private readonly listSalePrices?: ListSalePrices,
+    /** Absent in older test wiring, as above. */
+    private readonly viewAutomaticDiscount?: ViewAutomaticDiscount,
   ) {}
 
   staleRedemptions(
@@ -116,15 +126,13 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     return useCase.execute(context, request).then(outward);
   }
 
-  wasPriceEligible(
-    context: CallContext,
-    unit: { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> },
-    price: Money,
-  ) {
+  wasPriceEligible(context: CallContext, unit: WasPriceUnit, price: Money) {
     return this.wasPrice
       .execute(context, {
         offerId: unit?.offerId,
         variantId: unit?.variantId,
+        sellerId: unit?.sellerId,
+        productId: unit?.productId,
         price: { amountMinor: price.amount, currency: price.currency },
       })
       .then(outward);
@@ -167,6 +175,24 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     if (this.listStoreOffers === undefined)
       return { ok: false, error: { code: 'promotions.unavailable' } };
     return outward(await this.listStoreOffers.execute(context, {}));
+  }
+
+  async salePrices(
+    context: CallContext,
+    units: readonly SaleUnit[],
+  ): Promise<Result<ReadonlyMap<string, SalePrice>, PromotionsFacadeFailure>> {
+    if (this.listSalePrices === undefined)
+      return { ok: false, error: { code: 'promotions.unavailable' } };
+    return outward(await this.listSalePrices.execute(context, { units }));
+  }
+
+  async automaticDiscount(
+    context: CallContext,
+    lines: readonly AutomaticDiscountLine[],
+  ): Promise<Result<Money | null, PromotionsFacadeFailure>> {
+    if (this.viewAutomaticDiscount === undefined)
+      return { ok: false, error: { code: 'promotions.unavailable' } };
+    return outward(await this.viewAutomaticDiscount.execute(context, { lines }));
   }
 
   freeShippingTerms(

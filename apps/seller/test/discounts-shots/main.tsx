@@ -104,6 +104,8 @@ const base: DiscountDetail = {
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [],
+  categoryIds: [],
+  brandIds: [],
   buyQty: null,
   getQty: null,
   groupQty: null,

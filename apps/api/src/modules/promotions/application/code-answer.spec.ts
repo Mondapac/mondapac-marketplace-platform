@@ -142,6 +142,9 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
       budgetMinor: null,
       minSpendMinor: null,
       productIds: [],
+      categoryIds: [],
+      brandIds: [],
+      collectionIds: [],
       sellerIds: [],
       zones: [],
       tiers: [],
@@ -255,7 +258,7 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
 
     const own = { code: 'UNIQUE234567', testMode: true };
     expect(await refusal(own)).toEqual(NOT_USABLE);
-    batchCodes.markUsed(hash, T0);
+    batchCodes.markUsed(hash);
     expect(await refusal({ ...own, lines: [line(1, 10_000n)] })).toEqual(NOT_USABLE);
   });
 
