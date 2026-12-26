@@ -47,7 +47,7 @@ export type ApiResult<T> =
   | {
       readonly kind: 'throttled';
       readonly retryAfterSeconds: number | undefined;
-      /** The error `code` when the API sent one that is not the plain throttle (`code.locked`). */
+      /** The error `code` when the API sent one that is not the plain throttle (`code.locked`, the day's limit of redemptions). */
       readonly code?: string;
     }
   /** 401: no session (for sign-in, `code` is `credentials.invalid`). */
@@ -222,7 +222,7 @@ async function callOnce<T>(
             : Number.isSafeInteger(header) && header > 0
               ? header
               : undefined,
-        ...(code === 'code.locked' ? { code } : {}),
+        ...(code === 'code.locked' || code === 'loyalty.too-many-redemptions' ? { code } : {}),
       };
     }
     // A 409 is a refusal to show only for the deletion request (its blockers and states); every
@@ -238,6 +238,8 @@ async function callOnce<T>(
       path === 'customers/me/store-invitation' ||
       // A friend's code this account cannot use.
       path === 'promotions/referral/apply' ||
+      // Points that were not turned into a reward: not enough, a limit, or other prices by now.
+      path === 'loyalty/redemptions' ||
       // Store credit is locked after a change of the sign-in details: until when is shown.
       path === CREDIT_CONFIRMATION ||
       path === `${CREDIT_CONFIRMATION}/verify` ||

@@ -10513,6 +10513,135 @@ button.login {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Points (marketing plan PR 6.4): the balance, what it buys, where it went, and the window before. */
+.pt {
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-top: calc(var(--sf-header-height) + 16px);
+}
+.pt h2:focus,
+.pt-dlg h2:focus {
+  outline: none;
+}
+.pt h3 {
+  margin-top: 4px;
+  font-size: calc(16px * var(--fs));
+  line-height: calc(24px * var(--fs));
+  font-weight: 800;
+}
+.pt-sum {
+  display: grid;
+  gap: 2px;
+}
+.ac-card .pt-sum p {
+  color: var(--sf-slate);
+  text-align: start;
+}
+.ac-card .pt-sum p.pt-total {
+  color: var(--sf-ink);
+  font-size: calc(28px * var(--fs));
+  line-height: calc(36px * var(--fs));
+  font-weight: 800;
+}
+.pt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-top: 1px solid var(--sf-line);
+}
+.pt-list li:first-child {
+  border-top: 0;
+}
+.pt-list li > div {
+  grid-row: 1 / span 2;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.pt-list small,
+.pt-list li > span,
+.rw-log.pt-log small {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.pt-list li > :not(div) {
+  grid-column: 2;
+  justify-self: end;
+  text-align: end;
+}
+.pt-list .btn {
+  min-width: 72px;
+  min-height: 44px;
+}
+.pt-body {
+  display: grid;
+  gap: 12px;
+}
+.pt-body p:empty {
+  position: absolute;
+}
+.pt-body dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist-soft);
+}
+.pt-body dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pt-body dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+.pt-body ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--sf-slate);
+}
+.pt-earn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.pt-earn span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pt-earn .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--sf-teal);
+}
+@media (min-width: 700px) {
+  .pt-list li {
+    grid-template-columns: minmax(0, 1fr) auto minmax(140px, auto);
+  }
+  .pt-list li > div {
+    grid-row: 1;
+  }
+  .pt-list li > :not(div):not(.pt-cost) {
+    grid-column: 3;
+  }
+}
 /* Savings and activity (marketing plan PR 3.9): beside the title, the newest rows and their page. */
 .rw-title {
   display: flex;

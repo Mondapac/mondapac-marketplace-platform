@@ -26,6 +26,14 @@ export interface PlanMonthsRefusal {
   readonly code: string;
 }
 
+/** A plan as the buyer's site shows it. */
+export interface NamedPlan {
+  readonly id: Id<'MembershipPlan'>;
+  /** By language code; the site picks the buyer's. */
+  readonly names: Readonly<Record<string, string>>;
+  readonly tone: 'neutral' | 'bronze' | 'silver' | 'gold' | 'brand';
+}
+
 /**
  * What memberships does for the points program (marketing PR 6.3): months of a level taken with
  * points. Not exposed over HTTP.
@@ -40,6 +48,14 @@ export interface MembershipsRewardsFacade {
     context: CallContext,
     planIds: readonly Id<'MembershipPlan'>[],
   ): Promise<readonly boolean[]>;
+  /**
+   * How to name these plans to the signed-in buyer. One that the buyer may not hear of (by invitation,
+   * never published) or that cannot be read is absent. Rule `own-resources`.
+   */
+  ownPlanNames(
+    context: CallContext,
+    planIds: readonly Id<'MembershipPlan'>[],
+  ): Promise<readonly NamedPlan[]>;
   /** Gives the months; the level a buyer earned goes on beside them. Rule `system`. */
   givePlanMonths(
     context: CallContext,

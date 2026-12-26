@@ -3,6 +3,7 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type {
   GivenPlanMonths,
+  NamedPlan,
   PlanMonthsOrder,
   PlanMonthsRefusal,
 } from '../contracts/memberships-rewards.facade';
@@ -22,7 +23,7 @@ import {
   type EvaluatedMember,
   type MemberSnapshot,
 } from './member-evaluation';
-import { readMember } from './member-reads';
+import { planInForce, readMember } from './member-reads';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import type { SourceRecord } from './ports/members.repository';
 
@@ -112,6 +113,41 @@ export async function planMonthsOffered(
       correlationId: context.correlationId,
     });
     return planIds.map(() => false);
+  }
+}
+
+/**
+ * How to name plans to the buyer: a public one of a club that is on, one whose months are offered to them, and the one they
+ * are on. Any other is not spoken of. A failure names nothing.
+ */
+export async function planNamesFor(
+  deps: MembershipsDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  planIds: readonly Id<'MembershipPlan'>[],
+): Promise<readonly NamedPlan[]> {
+  if (planIds.length === 0) return [];
+  try {
+    const { programs } = await readMember(deps, context, { kind: 'buyer', accountId });
+    return programs.flatMap((member) => {
+      const inForce = planInForce(member);
+      return member.plans.flatMap(({ id, live }) => {
+        const presentation = live?.content.presentation;
+        if (!planIds.includes(id) || !presentation) return [];
+        const open =
+          (member.program.status === 'on' && presentation.visibility === 'public') ||
+          inForce?.plan.id === id ||
+          standingOf(member, id) === 'open';
+        return open ? [{ id, names: presentation.names, tone: presentation.tone }] : [];
+      });
+    });
+  } catch {
+    logger.warn({
+      msg: 'memberships.plan-names-read-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return [];
   }
 }
 

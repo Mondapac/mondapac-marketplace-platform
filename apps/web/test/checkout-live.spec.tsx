@@ -7,6 +7,7 @@ import messages from '../messages/en.json';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { LoginModal } from '../src/account/login-modal.tsx';
 import { keepPendingCode } from '../src/account/pending-code.ts';
+import { useCartTotal } from '../src/cart/cart-pricing.ts';
 import { liveCartOf } from '../src/cart/live-cart.ts';
 import { CheckoutPage } from '../src/checkout/checkout-page.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
@@ -541,7 +542,7 @@ describe('live checkout', () => {
     return handled;
   }
 
-  function renderCard(country?: string) {
+  function renderCard(country?: string, beside: ReactNode = null) {
     return render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <StoreProvider live initialLiveCart={cart}>
@@ -559,6 +560,7 @@ describe('live checkout', () => {
             />
           </main>
           <LoginModal customer={SAMPLE_CHECKOUT.customer} />
+          {beside}
         </StoreProvider>
       </NextIntlClientProvider>,
     );
@@ -1218,6 +1220,69 @@ describe('live checkout', () => {
       expect(await screen.findByText('Your coupon does not apply to this order now.')).toBeTruthy();
       expect(posted('orders/pay')[0]!.body).toMatchObject({ code: use });
       expect(container.innerHTML).not.toContain('COUPON-');
+    });
+
+    it('names a free delivery coupon a coupon, though the goods alone refuse it last', async () => {
+      const use = 'COUPON-01A17280-B500-7000-8000-000000000002';
+      const coupon = {
+        use,
+        reward: { kind: 'free-delivery', bps: null, amount: null },
+        cap: null,
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+        limitedItems: false,
+        saving: aud('990'),
+        reason: null,
+        remaining: null,
+      };
+      stubStripe({});
+      const asked = () => posted('orders/summary').at(-1)!.body as Record<string, unknown>;
+      Object.defineProperty(answers, 'POST orders/summary', {
+        get: () => {
+          const { code, addressId } = asked();
+          if (code === undefined) return priced('3490', '0', { discounts: [], coupons: [coupon] });
+          return addressId === undefined
+            ? priced('2500', '0', {
+                code: {
+                  status: 'refused',
+                  reason: 'delivery-not-chosen',
+                  remaining: null,
+                  retryAfterSeconds: null,
+                },
+                discounts: [],
+                coupons: [coupon],
+              })
+            : priced('2500', '990', {
+                code: { status: 'applied', amount: aud('990') },
+                discounts: [{ kind: 'code', sellerId: null, amount: aud('990') }],
+                coupons: [coupon],
+              });
+        },
+      });
+      // The header asks for the goods alone, without a delivery, so it is told no, and told last.
+      const HeaderTotal = () => <i>{useCartTotal().count}</i>;
+      const answered = fetch;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const answer = await answered(url, init);
+        const sent = typeof init?.body === 'string' ? init.body : '';
+        if (url.endsWith('orders/summary') && !sent.includes('addressId') && sent.includes(use))
+          await held;
+        return answer;
+      });
+      renderCard(undefined, <HeaderTotal />);
+      await readyToPay();
+      fireEvent.click(await screen.findByRole('button', { name: /^Use coupon: Free delivery/ }));
+
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$25.00'));
+      await waitFor(() => expect(posted('orders/summary').at(-1)!.body).toEqual({ code: use }));
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect((await screen.findAllByText('Coupon')).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Discount code', { selector: 'dt' })).toBeNull();
     });
 
     it('keeps the code after a declined card', async () => {
