@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
+import type { SellersTaxRegistrationPeriod as PeriodRow } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { TaxProfileRepository } from '../application/ports/tax-profile.repository';
 import {
@@ -22,11 +23,31 @@ export class StoredTaxPeriodError extends Error {
   }
 }
 
+/** One stored period. */
+export function taxPeriodOf(row: PeriodRow): TaxRegistrationPeriod {
+  if (!(TAX_RECORDERS as readonly string[]).includes(row.recordedByKind)) {
+    throw new StoredTaxPeriodError('recorded_by_kind');
+  }
+  return {
+    id: row.id as Id<'TaxRegistrationPeriod'>,
+    registeredForIndirectTax: row.registeredForIndirectTax,
+    effectiveFromLocal: toLocalDate(row.effectiveFromLocal),
+    effectiveZone: row.effectiveZone,
+    validFrom: toInstant(row.validFrom),
+    validTo: row.validTo === null ? null : toInstant(row.validTo),
+    recordedBy: {
+      kind: row.recordedByKind as TaxRecorderKind,
+      accountId: row.recordedByAccountId as Id<'Account'>,
+    },
+    recordedAt: toInstant(row.recordedAt),
+  };
+}
+
 /**
  * {@link TaxProfileRepository} on `sellers.seller_tax_profiles` and
  * `sellers.tax_registration_periods` (data design 3.7). Every statement goes through
  * `PrismaService.tx(market)` with `marketId` at the top level of `where`; writes are single
- * statements, never nested. The root is written first: it takes the row lock that serialises two
+ * statements, never nested. A replaced period (ADR-0073 decision 2.7) is no part of the profile. The root is written first: it takes the row lock that serialises two
  * recordings for one seller, and its version guard is the optimistic check.
  */
 export class PrismaTaxProfileRepository implements TaxProfileRepository {
@@ -43,27 +64,10 @@ export class PrismaTaxProfileRepository implements TaxProfileRepository {
     });
     if (root === null) return null;
     const rows = await tx.sellersTaxRegistrationPeriod.findMany({
-      where: { marketId: market.marketId, sellerId },
+      where: { marketId: market.marketId, sellerId, replacedAt: null },
       orderBy: { validFrom: 'asc' },
     });
-    const periods = rows.map((row): TaxRegistrationPeriod => {
-      if (!(TAX_RECORDERS as readonly string[]).includes(row.recordedByKind)) {
-        throw new StoredTaxPeriodError('recorded_by_kind');
-      }
-      return {
-        id: row.id as Id<'TaxRegistrationPeriod'>,
-        registeredForIndirectTax: row.registeredForIndirectTax,
-        effectiveFromLocal: toLocalDate(row.effectiveFromLocal),
-        effectiveZone: row.effectiveZone,
-        validFrom: toInstant(row.validFrom),
-        validTo: row.validTo === null ? null : toInstant(row.validTo),
-        recordedBy: {
-          kind: row.recordedByKind as TaxRecorderKind,
-          accountId: row.recordedByAccountId as Id<'Account'>,
-        },
-        recordedAt: toInstant(row.recordedAt),
-      };
-    });
+    const periods = rows.map(taxPeriodOf);
     return SellerTaxProfile.restore({
       sellerId: root.sellerId as Id<'Seller'>,
       marketId: root.marketId as MarketId,
@@ -89,11 +93,18 @@ export class PrismaTaxProfileRepository implements TaxProfileRepository {
     });
     if (count !== 1) return false;
 
-    const { deleted, validToChanged, inserted } = profile.changes;
+    const { deleted, replaced, validToChanged, inserted } = profile.changes;
     if (deleted.length > 0) {
       await tx.sellersTaxRegistrationPeriod.deleteMany({
         where: { marketId: market.marketId, sellerId: profile.sellerId, id: { in: [...deleted] } },
       });
+    }
+    for (const { id, at, by } of replaced) {
+      const marked = await tx.sellersTaxRegistrationPeriod.updateMany({
+        where: { marketId: market.marketId, sellerId: profile.sellerId, id, replacedAt: null },
+        data: { replacedAt: toDate(at), replacedByPeriodId: by },
+      });
+      if (marked.count !== 1) throw new Error('save: a corrected period is gone');
     }
     for (const { id, validTo } of validToChanged) {
       await tx.sellersTaxRegistrationPeriod.updateMany({

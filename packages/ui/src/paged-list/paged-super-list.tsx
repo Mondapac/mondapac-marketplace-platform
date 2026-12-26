@@ -25,7 +25,7 @@ import {
   type ExportFormat,
   type SuperColumn,
 } from '../index.ts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cleanColumnIds, keepHiddenColumns } from './columns.ts';
 import {
   PagedSavedDialogs,
@@ -287,7 +287,7 @@ export function PagedSuperList<Row>({
   const selection = useRowSelection(pageIds, SELECTION_MAX, listKey);
   // A change the page made (a decision) leaves nothing ticked.
   const clearSelection = selection.clear;
-  useEffect(() => {
+  useLayoutEffect(() => {
     clearSelection();
   }, [refreshKey, clearSelection]);
   const status = useListLoading(loading, answer !== null);

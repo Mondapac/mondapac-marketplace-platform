@@ -94,6 +94,23 @@ export const TranslationTakenBack = defineAuditAction({
 });
 
 /**
+ * A release cut one text into several, so the system copied a piece of the translation `from` to this new row,
+ * with its status, author and approver. The history rows of the new row are copies too, with the old times.
+ */
+export const TranslationCarriedOver = defineAuditAction({
+  action: 'languages.translation.carried-over',
+  targetType: TRANSLATION_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: {
+    from: auditField.id(),
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    status: auditField.enumOf(TRANSLATION_STATUSES),
+    author: auditField.enumOf(AUTHOR_KINDS),
+  },
+});
+
+/**
  * A person approved AI drafts of one panel area together, after reading `sample` of them. One row per unit
  * of work; every text has its own `approve` row in the history. The area's name is free text and not here.
  */
@@ -151,8 +168,8 @@ export const TranslationsImported = defineAuditAction({
 export const LANGUAGE_PREVIEW_TARGET = 'languages.preview';
 
 /**
- * An admin started a staff preview of a language on the buyer site (ADR-0057 decision 10). The
- * link token is never in the row: the language and the lifetime only.
+ * An admin started a staff preview of a language on the buyer site (ADR-0057 decision 10) or in a
+ * panel (`surface`; rows without it are the site's). The link token is never in the row.
  */
 export const LanguagePreviewStarted = defineAuditAction({
   action: 'languages.preview.started',
@@ -162,6 +179,7 @@ export const LanguagePreviewStarted = defineAuditAction({
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     lifetimeSeconds: auditField.integer(),
+    surface: auditField.optional(auditField.enumOf(LANGUAGE_SURFACES)),
   },
 });
 
@@ -274,6 +292,7 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   TranslationSaved,
   TranslationApproved,
   TranslationTakenBack,
+  TranslationCarriedOver,
   TranslationsApprovedInBulk,
   TranslationsExported,
   TranslationsImported,

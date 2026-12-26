@@ -1,4 +1,9 @@
 import type { FactoryProvider } from '@nestjs/common';
+import {
+  WALLET_WORK_QUEUE_COUNT_READER,
+  type WalletWorkQueueCountReader,
+} from '../application/ports/work-queue-count.reader';
+import { PrismaWalletWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import type { IdGenerator } from '@mondapac/shared-kernel';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -14,7 +19,9 @@ import {
 } from '../application/ports/admin-credit-list.reader';
 import {
   ADMIN_CREDIT_REPORT_READER,
+  POINTS_CREDIT_READER,
   type AdminCreditReportReader,
+  type PointsCreditReader,
 } from '../application/ports/admin-credit-report.reader';
 import {
   MARKET_SETTING_REPOSITORY,
@@ -26,6 +33,7 @@ import { WALLET_REPOSITORY, type WalletRepository } from '../application/ports/w
 import { ConfigWalletPolicy } from './config-wallet-policy';
 import { PrismaAdminCreditListReader } from './prisma-admin-credit-list.reader';
 import { PrismaAdminCreditReportReader } from './prisma-admin-credit-report.reader';
+import { PrismaPointsCreditReader } from './prisma-points-credit.reader';
 import { PrismaAdminCreditRepository } from './prisma-admin-credit.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaOwnCreditReader } from './prisma-own-credit.reader';
@@ -33,6 +41,12 @@ import { PrismaWalletRepository } from './prisma-wallet.repository';
 
 /** Binds the ports of wallet. Only this layer may reach `PrismaService`. */
 export const walletProviders: readonly FactoryProvider[] = [
+  {
+    provide: WALLET_WORK_QUEUE_COUNT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): WalletWorkQueueCountReader =>
+      new PrismaWalletWorkQueueCountReader(prisma),
+  },
   {
     provide: WALLET_REPOSITORY,
     inject: [PrismaService, ID_GENERATOR],
@@ -67,6 +81,11 @@ export const walletProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminCreditReportReader =>
       new PrismaAdminCreditReportReader(prisma),
+  },
+  {
+    provide: POINTS_CREDIT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PointsCreditReader => new PrismaPointsCreditReader(prisma),
   },
   {
     // The super list export (CSV and XLSX): every cell a string value, never a formula.

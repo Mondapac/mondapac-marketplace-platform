@@ -177,6 +177,7 @@ export class SendVariantRequestNotices extends UseCase<
         reason: request.state.declineReason,
       });
       await deps.mailTransport.send({
+        mail: `catalog.variant-request.${status}`,
         to,
         from: deps.mailSettings.sender(market),
         subject: mail.subject,

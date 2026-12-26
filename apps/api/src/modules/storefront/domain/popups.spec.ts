@@ -727,7 +727,7 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
     }
   });
 
-  it('never turns into another popup, and is not served yet', () => {
+  it('never turns into another popup, and the site can show it', () => {
     expect(isStoredSignUp(form().content)).toBe(true);
     expect(isStoredSignUp({ layout: 'sign-up', look: 'newer' })).toBe(true);
     for (const other of [draft().content, { layout: 'picture' }, null, 'sign-up']) {
@@ -735,9 +735,7 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
     }
     const parsed = parseNewPopup(form());
     if (!parsed.ok) throw new Error('not a form');
-    expect(unservedParts(parsed.value.content, parsed.value.targeting)).toEqual([
-      { path: 'content.layout', code: 'not-served' },
-    ]);
+    expect(unservedParts(parsed.value.content, parsed.value.targeting)).toEqual([]);
   });
 
   it('has no next change at "no end", and a copy has no end either', () => {

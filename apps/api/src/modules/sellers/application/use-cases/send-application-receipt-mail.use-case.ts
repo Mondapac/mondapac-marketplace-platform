@@ -133,6 +133,7 @@ export class SendApplicationReceiptMail extends UseCase<
       signInPage: deps.mailPolicy.signInPage(market),
     });
     await deps.transport.send({
+      mail: 'sellers.application-receipt',
       to,
       from: deps.mailPolicy.sender(market),
       subject: composed.subject,

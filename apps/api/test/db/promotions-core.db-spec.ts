@@ -152,7 +152,9 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
     }),
     'promo-db-seller-1',
   );
-  const run = Date.now().toString(36).toUpperCase();
+  // With the Market code: both Markets can get here in the same millisecond, and each looks for its
+  // own code in the other.
+  const run = `${Date.now().toString(36).toUpperCase()}${code}`;
 
   let db: Persistence;
   let sql: Client;

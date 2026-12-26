@@ -2,6 +2,7 @@
 
 import { Badge, weeklyHoursText } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useWeeklyHoursWords } from '../i18n/kit-words.tsx';
 import { formatInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { numberFormat } from '../shared/intl.ts';
@@ -33,6 +34,7 @@ function productsOf(
 export function useCampaignWords(campaign: SellerCampaign, timeZone: string | null) {
   const t = useTranslations('campaigns');
   const locale = useLocale();
+  const hoursWords = useWeeklyHoursWords();
   const { reward, currency } = campaign;
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
@@ -59,7 +61,7 @@ export function useCampaignWords(campaign: SellerCampaign, timeZone: string | nu
       campaign.endsAt === null
         ? t('terms.no-end')
         : formatInstant(campaign.endsAt, locale, timeZone),
-    hours: campaign.hours === null ? null : weeklyHoursText(campaign.hours, locale),
+    hours: campaign.hours === null ? null : weeklyHoursText(campaign.hours, locale, hoursWords),
     instant: (iso: string) => formatInstant(iso, locale, timeZone),
   };
 }

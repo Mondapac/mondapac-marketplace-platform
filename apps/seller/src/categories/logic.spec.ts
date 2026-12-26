@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isRtl,
   nameOf,
   orderedLocales,
   parentOptions,
@@ -10,12 +9,6 @@ import {
 } from './logic.ts';
 
 describe('category proposal logic', () => {
-  it('reads Persian and Arabic right to left, and English left to right', () => {
-    expect(isRtl('fa')).toBe(true);
-    expect(isRtl('ar-AE')).toBe(true);
-    expect(isRtl('en-AU')).toBe(false);
-  });
-
   it('puts the default locale first and keeps the rest once', () => {
     expect(orderedLocales({ default: 'en-AU', supported: ['fa', 'en-AU', 'ar'] })).toEqual([
       'en-AU',
@@ -46,6 +39,13 @@ describe('category proposal logic', () => {
       { value: 'a', label: 'Pantry' },
       { value: 'b', label: 'Pantry / Oils' },
     ]);
+  });
+
+  it("labels parents in the reader's language where the Market has it", () => {
+    const names = { 'en-AU': 'Oils', fa: 'روغن' };
+    const label = (locale: string) =>
+      parentOptions([{ categoryId: 'a', parentId: null, names }], locale)[0]!.label;
+    expect([label('fa-AU'), label('de-AU')]).toEqual(['روغن', 'Oils']);
   });
 
   it('names a proposal in the default locale, else the first', () => {

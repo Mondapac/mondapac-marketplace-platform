@@ -204,6 +204,43 @@ describe.each(TEST_MARKETS)('dashboard payments queue counts in market %s (datab
     expect(counted.count).toBeGreaterThanOrEqual(3);
   });
 
+  it('counts the payouts waiting for approval, overdue since they were planned', async () => {
+    const stale = Temporal.Instant.from('2000-01-09T00:00:00Z');
+    const oldest = Temporal.Instant.from('1999-12-01T00:00:00Z');
+    /** One payout planned at `at`; a manual seller's waits for an admin, another's does not. */
+    const planned = (at: Temporal.Instant, approvalMode: 'AUTO' | 'MANUAL') => {
+      const items = [{ sellerOrderId: ids.next<'SellerOrder'>(), amount: 10000n }];
+      const payout = openPayout({
+        id: ids.next<'Payout'>(),
+        sellerId: ids.next<'Seller'>(),
+        currency: CURRENCY[code],
+        items,
+        netted: 0n,
+        approvalMode,
+        firstPayout: false,
+        minimum: MINIMUM[code],
+        slotAt: at,
+        now: at,
+      });
+      return { payout, items };
+    };
+    await write(market, async () => {
+      for (const { payout, items } of [
+        planned(oldest, 'MANUAL'),
+        planned(stale.subtract(MS), 'MANUAL'),
+        planned(stale, 'MANUAL'), // counted, not overdue
+        planned(oldest.subtract(MS), 'AUTO'), // sent without an admin: never counted
+      ]) {
+        await payouts.insert(market, payout, items);
+      }
+    });
+
+    const counted = await read(() => commission.payoutsToApprove(market, NOW, stale));
+    expect(counted.overdue).toBe(2);
+    expect(counted.oldestAt).toEqual(oldest);
+    expect(counted.count).toBeGreaterThanOrEqual(3);
+  });
+
   it('counts the active payout holds, overdue since they were placed', async () => {
     const stale = Temporal.Instant.from('2000-01-09T00:00:00Z');
     /** One admin-review hold of its own seller, placed at `at`. */

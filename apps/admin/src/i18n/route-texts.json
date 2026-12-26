@@ -156,6 +156,7 @@
     "campaigns.list",
     "campaigns.new",
     "campaigns.no-limit",
+    "campaigns.occasions",
     "campaigns.runs",
     "campaigns.state",
     "confirm-remove",
@@ -456,7 +457,9 @@
   "(shell)/sellers/[sellerId]": [
     "business-activities.ticks",
     "catalog.products.saved",
+    "categories.close-guard",
     "commission",
+    "confirm-remove",
     "customers.cancel",
     "customers.changed",
     "customers.disable",

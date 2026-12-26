@@ -405,6 +405,50 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
     });
   });
 
+  /** A reviewer asked for changes on the seller's newest application (ADR-0071 decision 1). */
+  async function askChanges(sellerId: Id<'Seller'>, seconds: number): Promise<void> {
+    const revisionId = await pending(sellerId, seconds);
+    await owner.query(
+      "UPDATE sellers.business_file_revisions SET status = 'changes-requested', revision_no = 90 WHERE id = $1",
+      [revisionId],
+    );
+    await owner.query(
+      'UPDATE sellers.seller_files SET changes_revision_id = $3 WHERE market_id = $1 AND seller_id = $2',
+      [code, sellerId, revisionId],
+    );
+  }
+
+  describe('changes needed', () => {
+    it('lists asked sellers with nothing waiting, newest first, by keyset, and takes them out of incomplete', async () => {
+      const before = await read(() => list.counts(market));
+      const first = await newFile(1);
+      const second = await newFile(2, { complete: true });
+      const third = await newFile(3);
+      const sentAgain = await newFile(4);
+      const draft = await newFile(5);
+      for (const seller of [first, second, third, sentAgain]) await askChanges(seller, 10);
+      await pending(sentAgain, 20);
+
+      const page1 = await read(() => list.changesNeeded(market, q({ take: 2 })));
+      const page2 = await read(() =>
+        list.changesNeeded(
+          market,
+          q({ after: { tab: 'changes-needed', sellerId: page1[1]!.sellerId } }),
+        ),
+      );
+      const incomplete = await read(() => list.incomplete(market, q()));
+      const after = await read(() => list.counts(market));
+
+      expect(idsOf(page1)).toEqual([third, second]);
+      expect(idsOf(page2)).toEqual([first]);
+      expect(page1[0]).toMatchObject({ changesRequested: true, pending: null });
+      expect(idsOf(incomplete)).toEqual([draft]);
+      expect(after.changesNeeded - before.changesNeeded).toBe(3);
+      expect(after.incomplete - before.incomplete).toBe(1);
+      expect(idsOf(await read(() => list.changesNeeded(marketOf(other), q()), other))).toEqual([]);
+    });
+  });
+
   describe('all', () => {
     it('lists every file newest first, pages by id, and adds the held slug', async () => {
       const first = await newFile(1, { slug: `first-${tag.toLowerCase()}` });
@@ -437,7 +481,7 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
   // Paging to exhaustion with the same rule as the use case: ask for limit + 1, keep limit, and
   // the cursor is the last row kept (AC 17: no row twice, none lost; UX 8.2: stable order).
   const cursorOf = (tab: ListTab, last: ListedSeller): ListCursor =>
-    tab === 'all'
+    tab === 'all' || tab === 'changes-needed'
       ? { tab, sellerId: last.sellerId }
       : tab === 'incomplete'
         ? { tab, changedAt: last.lastChangedAt, sellerId: last.sellerId }
@@ -664,9 +708,12 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
       // Two submissions at the same instant, one earlier, one later; both kinds.
       await pending(alpha, 20);
       await pending(beta, 20, 'identity-change');
+      await askChanges(done, 5);
       await pending(done, 10);
       await pending(namelessToo, 30);
-      void [twinA, twinB, nameless, zed];
+      await askChanges(nameless, 15);
+      await askChanges(zed, 15);
+      void [twinA, twinB];
     }
 
     const FILTERS: readonly (readonly [ListTab, Partial<ListPageQuery>])[] = [
@@ -675,6 +722,8 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
       ['incomplete', {}],
       ['incomplete', { outsideArea: true }],
       ['incomplete', { areaCode: 'closed' }],
+      ['changes-needed', {}],
+      ['changes-needed', { areaCode: 'closed' }],
       ['awaiting-review', {}],
       ['awaiting-review', { kind: 'onboarding' }],
       ['awaiting-review', { areaCode: 'open' }],
@@ -686,7 +735,9 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
           ? list.all(market, query)
           : tab === 'incomplete'
             ? list.incomplete(market, query)
-            : list.awaitingReview(market, query),
+            : tab === 'changes-needed'
+              ? list.changesNeeded(market, query)
+              : list.awaitingReview(market, query),
       );
 
     it.each(FILTERS)(

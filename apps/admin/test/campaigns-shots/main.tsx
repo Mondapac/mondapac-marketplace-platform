@@ -8,6 +8,7 @@ import { CampaignFormPage } from '../../src/marketing/campaign-form-page.tsx';
 import { campaignFormOf, fromOccasion } from '../../src/marketing/campaign-form.ts';
 import type { CampaignContentItem } from '../../src/marketing/campaign-content.ts';
 import { CampaignPage } from '../../src/marketing/campaign-page.tsx';
+import { OccasionsPage } from '../../src/marketing/occasions-page.tsx';
 import { CampaignsView } from '../../src/marketing/campaigns-view.tsx';
 import type { CampaignEmail, CampaignEmails } from '../../src/marketing/email-types.ts';
 import type { CampaignLinks } from '../../src/marketing/link-types.ts';
@@ -19,6 +20,7 @@ import type {
   CampaignPart,
   CampaignRow,
   MarketingCalendar,
+  MarketOccasions,
 } from '../../src/marketing/types.ts';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'list';
@@ -233,6 +235,7 @@ const OPTIONS: CampaignOptions = {
   currency: 'AUD',
   timeZone: zone,
   budgetStepUpMinor: '200000',
+  earlierOccasions: [],
   occasions: [RAMADAN],
 };
 const RAMADAN_2027 = {
@@ -261,6 +264,39 @@ const CALENDAR: MarketingCalendar = {
       occasion('eid-al-fitr', 'Eid al-Fitr', 'The day after Ramadan ends', 4),
       occasion('eid-al-adha', 'Eid al-Adha', 'About 70 days after Eid al-Fitr', 6),
     ].map((one) => ({ ...one, year: 2027, startsOn: null, endsOn: null, prepareFrom: null })),
+  ],
+};
+
+const listed = (
+  key: string,
+  name: string,
+  when: string,
+  patch: Partial<MarketOccasions['occasions'][number]> = {},
+) => ({
+  ...occasion(key, name, when, 4),
+  shown: true,
+  version: 0,
+  campaigns: 0,
+  startsOn: null,
+  endsOn: null,
+  ...patch,
+});
+const OCCASIONS: MarketOccasions = {
+  year: 2027,
+  occasions: [
+    listed('lunar-new-year', 'Lunar New Year', 'Late January or February'),
+    listed('ramadan', 'Ramadan and Eid al-Fitr', 'About 11 days earlier each year', {
+      campaigns: 1,
+      startsOn: '2027-02-08',
+      endsOn: '2027-03-09',
+    }),
+    listed('nowruz', 'Nowruz', 'About 20 March', { campaigns: 1 }),
+    listed('diwali', 'Diwali', 'October or November', { shown: false, version: 2 }),
+    listed('mothers-day', 'Mother’s Day', 'Second Sunday of May', {
+      version: 1,
+      startsOn: '2027-05-09',
+      endsOn: '2027-05-09',
+    }),
   ],
 };
 
@@ -571,6 +607,9 @@ function content() {
         zone={zone}
       />
     );
+  }
+  if (scenario === 'occasions') {
+    return <OccasionsPage year={2027} initial={OCCASIONS} manager csrfToken="tok" />;
   }
   if (scenario === 'calendar') {
     return <CampaignCalendar year={2027} initial={CALENDAR} manager csrfToken="tok" />;

@@ -1,4 +1,4 @@
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { TaxFailure } from './tax.facade';
 
 /** One line whose price already contains its tax (a tax-inclusive price of the Market). */
@@ -7,6 +7,8 @@ export interface IncludedTaxLineInput {
   readonly amount: bigint;
   /** A tax category code of the Market, as `catalog.offerTaxCategories` answers it. */
   readonly categoryCode: string;
+  /** The seller of the line, from the stored Offer; never from a request. */
+  readonly sellerId: Id<'Seller'>;
 }
 
 /** The one figure the preview gives: no rate, no strategy and no answer per line. */
@@ -25,7 +27,9 @@ export interface TaxPreviewFacade {
   /**
    * The tax included in up to 200 lines under the Market's strategy in force now. More lines, or a
    * category the Market does not know, refuse the whole call (`validation.failed`); an unreadable
-   * strategy is `tax.unavailable`. The caller then shows no figure: it never guesses one.
+   * strategy is `tax.unavailable` and an unreadable seller registration
+   * `tax.seller-registration-unavailable`. A line of a seller who is not registered includes no
+   * tax. The caller then shows no figure: it never guesses one.
    */
   includedTax(
     context: CallContext,

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-net-sales-in-analytics",
+  "area": "admin",
+  "title": "Analytics > Sales: show net sales again",
+  "desc": "Net sales (GMV less refunds) left the dashboard with the Analytics section and stands on no page. The API still sends netSalesWithTax. Add it to Analytics > Sales.",
+  "src": "docs/modules/dashboard/notes.md",
+  "date": "2026-12-26",
+  "trig": "john asks for net sales, or the Sales page is next changed",
+  "prio": "پایین",
+  "status": "موکول"
+}

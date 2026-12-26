@@ -385,6 +385,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'marketing/admin/seller-referral-list/counts',
     'marketing/admin/seller-referral-list/export',
     'marketing/admin/calendar',
+    // The occasions of the Market with their days in one year.
+    'marketing/admin/occasions',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -750,6 +752,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/cancel',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
+    // A new occasion of the Market.
+    'marketing/admin/occasions',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
     // `catalog.photo-cutout.manage`, and a press that queues photos asks a fresh two-step code.
     'catalog/admin/photo-studio/reprocess',
@@ -1187,6 +1191,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/:id/health/recalculate',
     // Ask the business register again for the seller's number (sellers, seller sign-up PR 2.1b).
     'sellers/admin/:id/register-check',
+    // The GST card of a seller (sellers, tax section PR 0.5): ask the register, send an evidence
+    // file (a larger body), store a draft, then save it behind a two-step code for that draft.
+    'sellers/admin/:id/tax-registration/check',
+    'sellers/admin/:id/tax-registration/evidence',
+    'sellers/admin/:id/tax-registration/drafts',
+    'sellers/admin/:id/tax-registration/changes',
     'sellers/admin/:id/review/approve',
     'sellers/admin/:id/review/reject',
     // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).
@@ -1571,6 +1581,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/promotions/:id',
   ],
   DELETE: [
+    // An evidence file no GST change uses (sellers, tax section PR 0.5); the admin's own upload.
+    'sellers/admin/:id/tax-registration/evidence/:id',
     // A draft campaign; the version seen is in the query (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaign-links/:id',
@@ -1610,6 +1622,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // The GST card's answer and one evidence file, an attachment the API audits (sellers).
+    'sellers/admin/:id/tax-registration',
+    'sellers/admin/:id/tax-registration/evidence/:id',
     // One courier invoice, its lines and their export (shipping).
     'shipping/admin/courier-invoices/:id',
     'shipping/admin/courier-invoices/:id/lines',
@@ -2488,6 +2503,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'ids',
   ],
   'marketing/admin/calendar': ['from', 'to'],
+  'marketing/admin/occasions': ['year'],
   'promotions/admin/list/counts': ['q', 'type', 'owner', 'funding', 'status', 'budget'],
   // The same for the Coupons super list.
   'promotions/admin/coupons/list': [
@@ -3740,6 +3756,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
   },
+  'marketing/admin/occasions': { year: /^[0-9]{4}$/ },
   'promotions/admin/list/export': {
     ...PROMOTION_LIST_SHAPES,
     format: /^(csv|xlsx)$/,
@@ -5478,6 +5495,7 @@ const DELETE_QUERY_KEYS_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<s
     'storefront/admin/pages/:page/slots/:slot/modules/:placement': {
       layoutRevision: /^[0-9]{1,9}$/,
     },
+    'marketing/admin/occasions/:occasion': { expectedVersion: /^[0-9]{1,9}$/ },
   };
 const QUERY_VALUE_MAX = 512;
 /** A longer value for a key that carries a list: 200 ids of 36 characters and 199 commas. */
@@ -5617,6 +5635,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'marketing/admin/campaign-list/counts',
   'marketing/admin/campaign-list/export',
   'marketing/admin/calendar',
+  'marketing/admin/occasions',
   // A bad id or kind refuses: a hidden popup never reads as shown because it was not asked about.
   'marketing/admin/content-campaigns',
   'promotions/admin/reviews/list',
@@ -5818,7 +5837,7 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':translator': (value) => UUID.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
   ':signOff': (value) => UUID.test(value),
-  // An occasion template of the Market and one of its years (marketing plan PR 4.1).
+  // An occasion of the Market and one of its years (marketing plan PR 4.1).
   ':occasion': (value) => /^[a-z][a-z0-9-]{0,39}$/.test(value),
   ':year': (value) => /^2[01][0-9]{2}$/.test(value),
   // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
@@ -5860,6 +5879,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The days of an occasion in one year, as an admin confirmed them (marketing plan PR 4.1).
     'marketing/admin/occasions/:occasion/:year',
   ],
+  // The terms of an occasion, with the version seen.
+  PATCH: ['marketing/admin/occasions/:occasion'],
   POST: [
     // A module added to a slot.
     'storefront/admin/pages/:page/slots/:slot/modules',
@@ -5909,6 +5930,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/schedules/:schedule',
     // A saved page layout deleted (storefront.page-layout.manage, PR 3.1).
     'storefront/admin/page-layouts/:layout',
+    // An occasion no campaign has, taken off the list with the version seen.
+    'marketing/admin/occasions/:occasion',
   ],
 };
 
@@ -6116,6 +6139,9 @@ const COURIER_INVOICE_FILE_PATHS: ReadonlySet<string> = new Set([
 ]);
 const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
 
+/** An evidence file of a GST change (sellers): at most 5 MiB as base64, the API's own cap. */
+const TAX_EVIDENCE_PATH = /^sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence$/i;
+
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === UPLOAD_PATH) return MAX_UPLOAD_BODY_BYTES;
@@ -6150,6 +6176,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === LEGAL_SIGN_OFF_PATH) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && TAX_EVIDENCE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && COURIER_INVOICE_FILE_PATHS.has(target)) {
     return MAX_COURIER_INVOICE_BODY_BYTES;
   }

@@ -17,7 +17,7 @@ import {
   SettingsViewOnlyBanner,
   toast,
 } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -65,6 +65,7 @@ import {
   type CertificateSummary,
   type CertificateTypeOption,
 } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /** The draft as the form holds it: text fields as text, so an empty field is ''. */
 interface Values {
@@ -148,7 +149,7 @@ export function CertificateForm({
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const router = useRouter();
   const [certificate, setCertificate] = useState<CertificateSummary>(detail.certificate);
   const [saved, setSaved] = useState<Values>(() => valuesOf(detail.draft));

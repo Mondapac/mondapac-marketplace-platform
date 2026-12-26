@@ -376,7 +376,15 @@ of the instant given (`[from, to)`, by id after a cursor, at most 500 a page).
   the new `wallet.outbox` in the unit that writes the journal: once, at the grant or at the approval.
   A pending, rejected or expired request publishes nothing. An admin credit cannot fail or be taken
   back after it was given, so there is no other event. If a reversal is ever built, it needs one.
-- Reporting subscribes (`reporting.net-revenue-admin-credit`, net revenue PR 2.2).
+- Since marketing PR 6.3 D also `pointsCreditCost`: how many credits were given for points in a window (at most
+  400 days) of one currency, and their sum, for the row Points rewards of Marketing cost. Not `system`: both
+  keys of that card, for a platform admin acting as themselves. The grants are told by their reason
+  (`POINTS_CREDIT_REASON`, which loyalty uses to give them) and counted on the day of the grant, whatever became
+  of the credit. No customer, account or journal leaves the module.
+- The credits taken with points, one by one, for Net revenue: `pointsCredits` and `pointsCreditsGiven`, rule
+  `system`, as the two reads of admin credits. The id is the grant's journal. `wallet.points-credit-given.v1`
+  (payload `{ creditId }`, aggregate = the journal, version 1) goes out in the unit of the grant, once per key.
+- Reporting subscribes (`reporting.net-revenue-admin-credit`, `reporting.net-revenue-points-credit`).
 - The window read has no index on `decided_at`: it walks the given requests of the Market. Fine while
   admin credits are few (FE-20261224-referral-credits-window-index).
 - Migration `20261225105000_promotions_wallet_outbox` (with promotions' outbox).
@@ -676,3 +684,9 @@ every state but off.
 - `ownPromoCreditSpent`: the promo lots of the holds captured in a window, less what was returned to them since.
   It goes through the journals of the wallet (`market_id, wallet_account_id, created_at`), because captured holds
   have no index by wallet.
+
+## Credit requests in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
+
+`wallet.count-credit-requests` (`wallet.credit.view`, platform admins only) counts the credit
+requests a second admin can still decide, through the new `WalletWorkQueueFacade`. A request past
+its expiry that the sweep has not closed yet is left out. The count carries no amount and no person.

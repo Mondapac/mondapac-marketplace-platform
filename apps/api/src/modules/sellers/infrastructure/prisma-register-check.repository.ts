@@ -2,11 +2,14 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  RegisterCheckLogEntry,
   RegisterCheckRepository,
   RegisterCheckWrite,
 } from '../application/ports/register-check.repository';
-import type { IdentifierIndexKey } from '../domain/business-identifier';
+import { fromLocalDate, toLocalDate } from './local-date';
+import { identifierIndexKeyOf, type IdentifierIndexKey } from '../domain/business-identifier';
 import {
+  NO_REGISTER_TAX_ANSWER,
   REGISTER_CHECKERS,
   REGISTER_MISMATCHES,
   REGISTER_OUTCOMES,
@@ -14,6 +17,7 @@ import {
   type RegisterCheckerKind,
   type RegisterMismatch,
   type RegisterOutcome,
+  type RegisterTaxAnswer,
 } from '../domain/register-check';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -36,7 +40,23 @@ interface Row {
   readonly checkedByKind: string;
   readonly checkedByAccountId: string | null;
   readonly comparedFileVersion: number;
+  readonly registerRegistered: boolean | null;
+  readonly registerRegisteredFrom: Date | null;
+  readonly registerAnswerAt: Date | null;
 }
+
+const taxOf = (
+  row: Pick<Row, 'registerRegistered' | 'registerRegisteredFrom'>,
+): RegisterTaxAnswer => ({
+  registered: row.registerRegistered,
+  registeredFrom:
+    row.registerRegisteredFrom === null ? null : toLocalDate(row.registerRegisteredFrom),
+});
+
+const taxColumns = ({ registered, registeredFrom }: RegisterTaxAnswer) => ({
+  registerRegistered: registered,
+  registerRegisteredFrom: registeredFrom === null ? null : fromLocalDate(registeredFrom),
+});
 
 function checkOf(row: Row): RegisterCheck {
   // The CHECK keeps it >= 1; a value outside it is a fault of the data, never a version to trust.
@@ -62,6 +82,11 @@ function checkOf(row: Row): RegisterCheck {
       accountId: row.checkedByAccountId as Id<'Account'> | null,
     },
     comparedFileVersion: row.comparedFileVersion,
+    // A node older than these columns replaces the answer of a check and leaves them as they were.
+    tax:
+      row.registerAnswerAt?.getTime() === row.checkedAt.getTime()
+        ? taxOf(row)
+        : NO_REGISTER_TAX_ANSWER,
   };
 }
 
@@ -73,6 +98,9 @@ const COLUMNS = {
   checkedByKind: true,
   checkedByAccountId: true,
   comparedFileVersion: true,
+  registerRegistered: true,
+  registerRegisteredFrom: true,
+  registerAnswerAt: true,
 } as const;
 
 /**
@@ -134,6 +162,8 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
       checkedByKind: write.checkedBy.kind,
       checkedByAccountId: write.checkedBy.accountId,
       comparedFileVersion: write.comparedFileVersion,
+      ...taxColumns(write.tax ?? NO_REGISTER_TAX_ANSWER),
+      registerAnswerAt: at,
     };
     // Only a row at this version or an older one is replaced (L1): the latest answer of the
     // newest version wins, whatever the order in which the writers commit.
@@ -178,5 +208,55 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
       select: COLUMNS,
     });
     return checkOf(stored);
+  }
+
+  async log(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    entry: RegisterCheckLogEntry,
+  ): Promise<void> {
+    await this.prisma.tx(market).sellersRegisterCheckLog.create({
+      data: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId,
+        identifierIndex: Uint8Array.from(entry.index),
+        outcome: entry.outcome,
+        ...taxColumns(entry.tax),
+        checkedAt: toDate(entry.checkedAt),
+        checkedByKind: entry.checkedBy.kind,
+        checkedByAccountId: entry.checkedBy.accountId,
+      },
+      select: { id: true },
+    });
+  }
+
+  async latestLog(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    index: IdentifierIndexKey,
+    limit: number,
+  ): Promise<readonly RegisterCheckLogEntry[]> {
+    const rows = await this.prisma.tx(market).sellersRegisterCheckLog.findMany({
+      where: { marketId: market.marketId, sellerId, identifierIndex: Uint8Array.from(index) },
+      orderBy: [{ checkedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map((row) => {
+      const { outcome, checkedBy } = checkOf({
+        ...row,
+        mismatches: [],
+        definiteNegativeAt: null,
+        comparedFileVersion: 1,
+        registerAnswerAt: null,
+      });
+      return {
+        index: identifierIndexKeyOf(row.identifierIndex),
+        outcome,
+        tax: taxOf(row),
+        checkedAt: toInstant(row.checkedAt),
+        checkedBy,
+      };
+    });
   }
 }

@@ -1,5 +1,6 @@
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import type { PopupFormState } from './popup-form.ts';
+import { MAX_WINDOW_DAYS } from './popup-types.ts';
 
 // The ready choices of "When & how often" (popup upgrade PR 3.1). They only fill the fields of the
 // form: the API keeps and checks the numbers and the two dates, never the name of a choice.
@@ -61,4 +62,17 @@ export function windowOf(
   const chosen = localToInstant(startsAt, zone);
   const start = chosen !== null && Date.parse(chosen) > now.getTime() ? startsAt : today;
   return { startsAt: start, endsAt: moved(start, PRESET_DAYS[preset]) };
+}
+
+/** Whether the two dates of the form are a window that can be saved and has not ended at `now`. */
+export function isWindowAhead(
+  form: Pick<PopupFormState, 'startsAt' | 'endsAt'>,
+  now: Date,
+  zone: string,
+): boolean {
+  const start = localToInstant(form.startsAt, zone);
+  const end = localToInstant(form.endsAt, zone);
+  if (start === null || end === null) return false;
+  const length = Date.parse(end) - Date.parse(start);
+  return length > 0 && length <= MAX_WINDOW_DAYS * 86_400_000 && Date.parse(end) > now.getTime();
 }

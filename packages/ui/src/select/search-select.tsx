@@ -27,6 +27,7 @@ import {
   togglePick,
   type SearchSelectOption,
 } from './search-select-logic.ts';
+import { useKitWords } from '../words/kit-words.tsx';
 
 export type { SearchSelectOption } from './search-select-logic.ts';
 
@@ -44,16 +45,6 @@ export interface SearchSelectLabels {
   readonly limitReached: (max: number) => string;
   readonly none: string;
 }
-
-const DEFAULT_LABELS: SearchSelectLabels = {
-  search: 'Search',
-  noResults: 'No results',
-  loading: 'Loading…',
-  retry: 'Try again',
-  remove: (name) => `Remove ${name}`,
-  limitReached: (max) => `You can pick up to ${max}`,
-  none: 'None',
-};
 
 /** From this many options a plain list gets a search box (john, 31 Oct). */
 export const SEARCH_THRESHOLD = 8;
@@ -166,7 +157,7 @@ export function SearchSelect(props: SearchSelectProps) {
     searchThreshold = SEARCH_THRESHOLD,
     name,
   } = props;
-  const labels = { ...DEFAULT_LABELS, ...props.labels };
+  const labels = { ...useKitWords().select, ...props.labels };
   const multiple = props.multiple === true;
   const picked: readonly SearchSelectOption[] = props.multiple
     ? props.value

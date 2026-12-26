@@ -108,7 +108,11 @@ export async function generateBatchCodes(
     if (!lock.ok) return lock;
     const promotion = lock.value;
     if (promotion === null) return err({ code: 'promotions.not-found' });
-    if (promotion.type !== 'BATCH_CODE' || promotion.status === 'REJECTED') {
+    if (
+      promotion.type !== 'BATCH_CODE' ||
+      promotion.status === 'REJECTED' ||
+      promotion.systemPurpose != null
+    ) {
       return err({ code: 'promotions.invalid-state' });
     }
     const held = await deps.batchCodes.count(context.market, id);
@@ -181,7 +185,8 @@ export async function batchCodeSummary(
     context.market,
     async () => {
       const promotion = await deps.promotions.find(context.market, id);
-      if (promotion === null || promotion.type !== 'BATCH_CODE') {
+      // One the platform keeps for itself has personal coupons only, and may have very many.
+      if (promotion?.type !== 'BATCH_CODE' || promotion.systemPurpose != null) {
         return err({ code: 'promotions.not-found' });
       }
       const held = await deps.batchCodes.count(context.market, id);

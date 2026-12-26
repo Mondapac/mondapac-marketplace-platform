@@ -37,6 +37,12 @@ export interface ReportingChangesReader {
     window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
     limit: number,
   ): Promise<ReportCheckout[]>;
+  /** The accounts among the ids whose first order was paid before `before`. */
+  firstOrdersPaidBefore(
+    market: MarketContext,
+    accountIds: readonly Id<'Account'>[],
+    before: Temporal.Instant,
+  ): Promise<Id<'Account'>[]>;
 }
 
 export const REPORTING_CHANGES_READER = Symbol('REPORTING_CHANGES_READER');

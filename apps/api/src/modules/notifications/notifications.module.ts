@@ -12,6 +12,7 @@ import {
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { MAIL_SENDER_IDENTITY } from '../../platform/mail/layout/company-details';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
@@ -238,6 +239,7 @@ const ORDER_MAIL_PORTS: readonly [keyof OrderMailDependencies, InjectionToken][]
   ['identity', IDENTITY_FACADE],
   ['languages', LANGUAGES_FACADE],
   ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
   ['policy', NOTIFICATIONS_POLICY],
 ];
 
@@ -265,6 +267,7 @@ const MARKETING_PORTS: readonly [keyof MarketingDependencies, InjectionToken][] 
   ['identity', IDENTITY_FACADE],
   ['languages', LANGUAGES_FACADE],
   ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
   ['policy', NOTIFICATIONS_POLICY],
   ['tokens', UNSUBSCRIBE_TOKENS],
   ['clock', CLOCK],
@@ -339,6 +342,7 @@ const POINTS_CHANGE_PORTS: readonly [keyof PointsChangeNoticeDependencies, Injec
   ['identity', IDENTITY_FACADE],
   ['languages', LANGUAGES_FACADE],
   ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
   ['policy', NOTIFICATIONS_POLICY],
   ['clock', CLOCK],
 ];

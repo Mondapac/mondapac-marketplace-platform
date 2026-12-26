@@ -535,6 +535,7 @@ export class CategoryMoveProductsRun extends UseCase<
               });
               // At-least-once: sent before the mark below is committed.
               await deps.mailTransport.send({
+                mail: 'catalog.category-move',
                 to,
                 from: deps.mailSettings.sender(market),
                 subject: mail.subject,

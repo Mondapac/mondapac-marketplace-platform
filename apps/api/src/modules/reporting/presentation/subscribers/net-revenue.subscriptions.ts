@@ -8,7 +8,7 @@ import { SellerOrderDisputeDecided } from '../../../commission-payouts';
 import { LedgerMarked, OrderPaid, RefundSucceeded } from '../../../ordering';
 import { DisputeChanged, FeeCharged } from '../../../payments';
 import { CreditChanged } from '../../../promotions';
-import { AdminCreditGiven } from '../../../wallet';
+import { AdminCreditGiven, PointsCreditGiven } from '../../../wallet';
 import type {
   RecordNetRevenue,
   RecordNetRevenueInput,
@@ -26,6 +26,7 @@ export const NET_REVENUE_SUBSCRIBERS = {
   disputeDecided: 'reporting.net-revenue-dispute-decided',
   credit: 'reporting.net-revenue-credit',
   adminCredit: 'reporting.net-revenue-admin-credit',
+  pointsCredit: 'reporting.net-revenue-points-credit',
 } as const;
 
 /**
@@ -105,6 +106,17 @@ export function netRevenueSubscriptions(record: RecordNetRevenue): RegisteredSub
       event: AdminCreditGiven,
       handle: ({ payload }, delivery, context) =>
         run(names.adminCredit, { source: 'wallet', creditId: payload.creditId }, delivery, context),
+    }),
+    subscription({
+      name: names.pointsCredit,
+      event: PointsCreditGiven,
+      handle: ({ payload }, delivery, context) =>
+        run(
+          names.pointsCredit,
+          { source: 'wallet-points', creditId: payload.creditId },
+          delivery,
+          context,
+        ),
     }),
   ];
 }

@@ -9,14 +9,17 @@ import type {
   Temporal,
 } from '@mondapac/shared-kernel';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
-import { derivedId } from '../../../../platform/hashing/derived-id';
 import { decidedByIdentity, type BusinessFileRevision } from '../../domain/business-file-revision';
 import type { AdminFlagRepository } from '../ports/admin-flag.repository';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { IdentifierClaimRepository } from '../ports/identifier-claim.repository';
+import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { ShopSlugRepository } from '../ports/shop-slug.repository';
 import type { TaxProfileRepository } from '../ports/tax-profile.repository';
+import type { TaxRegistrationStore } from '../ports/tax-registration.store';
+import { taxProfileAggregateId } from '../tax-registration/tax-profile-events';
+import { seedStanding } from '../tax-registration/tax-standing';
 
 // The second step of a decision (sellers design 3.2, 7.3, 7.5; slice 7a-decide). Three callers
 // settle a decision: the reviewer's own request after `identity` answered, the handler of
@@ -36,6 +39,8 @@ export interface SettlementDependencies {
   readonly flags: AdminFlagRepository;
   readonly slugs: ShopSlugRepository;
   readonly taxProfiles: TaxProfileRepository;
+  readonly registerChecks: RegisterCheckRepository;
+  readonly taxRecords: TaxRegistrationStore;
   readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
@@ -158,13 +163,10 @@ export async function settleDecision(
     }
     return ok(flagged ? 'claim-conflict-flagged' : 'approved');
   }
-  file.closeDecision(revisionId, now);
+  file.recordRejection(revisionId, now);
   if (!(await files.recordDecision(market, file, null))) return err({ code: 'conflict.stale' });
   return ok('rejected');
 }
-
-/** The namespace of a tax profile's aggregate id; never changed once events exist. */
-const TAX_PROFILE_AGGREGATE_NAMESPACE = 'sellers.seller-tax-profile.aggregate.v1';
 
 /**
  * Writes the seller's first tax period from the answer the approved revision carries (ADR-0071
@@ -200,11 +202,11 @@ async function recordFirstTaxPeriod(
     });
     if (recorded.ok) {
       if (!(await deps.taxProfiles.save(market, profile))) return false;
-      await deps.outbox.append(
-        context,
-        profile.pendingEventsOf(derivedId(TAX_PROFILE_AGGREGATE_NAMESPACE, sellerId)),
-      );
-      return true;
+      await deps.outbox.append(context, profile.pendingEventsOf(taxProfileAggregateId(sellerId)));
+      // What the register said of the answer at sign-up counts for the period it became.
+      const { identifierIndex: index } = revision;
+      const check = index === null ? null : await deps.registerChecks.find(market, sellerId, index);
+      return seedStanding(deps.taxRecords, market, revision, check);
     }
     // Unreachable for an answer the submission accepted; the approval still stands.
     refused = recorded.error.code;

@@ -7,7 +7,8 @@ import type {
 } from '../contracts/promotions.facade';
 import { LAYERS } from '../domain/calculation/types';
 import type { DiscountType, PromotionRecord } from '../domain/promotion';
-import { layerOf } from '../domain/promotion';
+import { layerOfRecord } from '../domain/promotion';
+import { FIRST_ORDER_KEY } from '../domain/redemption';
 import { isOpenAt } from '../domain/promotion-hours';
 import type { UsageRecord } from './ports/promotion.repository';
 
@@ -41,6 +42,7 @@ export interface RefusedCode {
       readonly sellerId: string;
       readonly productId: string;
     }[];
+    readonly shipping: readonly unknown[];
   };
   /** Whether the promotion is for this product (its products, categories, brands, collections). */
   covers(record: PromotionRecord, productId: string): boolean;
@@ -77,13 +79,16 @@ export function codeRefusalOf(input: RefusedCode): CodeRefusal {
   ) {
     return refuse('own-limit-reached');
   }
+  // Before a delivery is chosen a coupon for one takes nothing off, whatever the goods.
+  const isWaiting = record.oneDelivery === true && input.request.shipping.length === 0;
   if (record.minSpendMinor !== null) {
     const free = input.withoutMinimum(record);
-    if (free !== null && free.code === 'APPLIED') {
+    if (free !== null && (free.code === 'APPLIED' || isWaiting)) {
       const left = record.minSpendMinor - eligibleGoods(input, record, free);
       if (left > 0n) return { reason: 'minimum-spend', remaining: left };
     }
   }
+  if (isWaiting) return refuse('delivery-not-chosen');
   return refuse('no-saving');
 }
 
@@ -98,9 +103,7 @@ function eligibleGoods(
   record: PromotionRecord,
   priced: QuoteResult,
 ): bigint {
-  const layer = LAYERS.indexOf(
-    layerOf(record.type as DiscountType, record.ownerSellerId === null ? 'platform' : 'seller'),
-  );
+  const layer = LAYERS.indexOf(layerOfRecord({ ...record, type: record.type as DiscountType }));
   const covered = new Set(
     request.lines
       .filter(
@@ -131,6 +134,8 @@ function eligibleGoods(
           .filter(
             (a) =>
               a.promotionId !== record.id &&
+              // It gives way to a coupon for a delivery, also while no delivery is chosen yet.
+              !(record.oneDelivery === true && a.promotionId === FIRST_ORDER_KEY) &&
               !gifts.has(a.promotionId) &&
               LAYERS.indexOf(a.layer) <= layer,
           )

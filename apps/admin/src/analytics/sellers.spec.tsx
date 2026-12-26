@@ -198,6 +198,20 @@ describe('Analytics > Sellers', () => {
     expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
   });
 
+  it('counts no seller asked for changes as decided once the API leaves it out', () => {
+    render(
+      view(answer(), EVERY, {
+        kind: 'ok',
+        value: {
+          counts: { ...counts.counts, changesNeeded: 14 },
+          stateCounts: { approved: 291, notApproved: 6, suspended: 9 },
+        },
+      }),
+    );
+    expect(within(region(STATES)!).getByText('Now · 306 sellers with a decision')).toBeTruthy();
+    expect(within(region(STATES)!).queryByText(/Changes needed/)).toBeNull();
+  });
+
   it.each(ONE_ROLE)(
     'with the %s key(s) alone leaves the other cards out',
     (_, keys, shown, regions) => {

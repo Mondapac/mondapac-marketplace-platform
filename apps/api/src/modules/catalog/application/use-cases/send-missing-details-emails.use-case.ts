@@ -165,6 +165,7 @@ export class SendMissingDetailsEmails extends UseCase<
         productsPage: page,
       });
       await deps.mailTransport.send({
+        mail: 'catalog.missing-details',
         to,
         from: deps.missingDetailsMailSettings.sender(market),
         subject: mail.subject,

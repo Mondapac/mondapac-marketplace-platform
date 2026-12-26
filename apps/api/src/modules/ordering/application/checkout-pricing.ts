@@ -18,7 +18,7 @@ import type {
   QuoteResult,
 } from '../../promotions';
 import { discountSummaryOf } from '../../promotions';
-import type { TaxAnswer, TaxFacade } from '../../tax';
+import type { SellerRegistration, TaxAnswer, TaxFacade } from '../../tax';
 import { NO_DISCOUNT, type LineDiscount } from '../domain/discounts';
 import type { DeliveryMethod } from '../domain/delivery-method';
 import type { Plan, PlannedLine } from '../domain/order';
@@ -128,7 +128,12 @@ export interface PricedOrder {
   readonly sellerTotals: ReadonlyMap<Id<'Seller'>, bigint>;
   readonly total: bigint;
   readonly taxStrategyId: TaxAnswer['strategyId'];
+  /** Each seller's registration as its tax was worked out, to freeze on its seller order. */
+  readonly registrations: ReadonlyMap<Id<'Seller'>, SellerRegistration>;
 }
+
+/** Every delivery is charged at a fleet's price, which includes its tax. */
+const DELIVERY_TAX_INCLUSIVE = true;
 
 const unavailable = (): Result<never, PricingFailure> =>
   err({ code: 'ordering.check-unavailable' });
@@ -329,33 +334,63 @@ function readQuote(
 }
 
 /**
- * The tax rate of each product line of the plan, in plan order, from the strategy in force: a
- * rate depends only on the line's tax category, so the commission the discount quote is capped by
- * is the ledger's (a GST-free line keeps its whole amount as base). Asked once, before the quote.
+ * The tax of every product line of the plan, in plan order, and then of each seller's delivery, on
+ * the amounts given. Checkout asks twice with the same lines and suppliers: before the discounts,
+ * for the rates the commission cap needs, and after them, for what the buyer pays. Goods are the
+ * seller's supply. The delivery is the platform's (it books the fleet and charges its price, ADR-0073
+ * decision 5), at the strategy's rate for no category, whatever the seller is.
  */
-async function lineTaxRates(
+async function taxOf(
   deps: PricingDependencies,
   context: CallContext,
   input: PricingInput,
-): Promise<Result<readonly number[], PricingFailure>> {
-  const planLines = input.plan.sellers.flatMap((seller) => seller.lines);
-  const answer = await deps.tax.calculateTax(
-    context,
-    planLines.map((line) => ({
-      amount: line.unitPrice.amount * BigInt(line.quantity),
-      taxInclusive: line.taxInclusive,
-      categoryCode: input.categories.get(line.offerId)!,
+  amounts: {
+    readonly line: (line: PlannedLine) => bigint;
+    readonly shipping: (seller: Plan['sellers'][number]) => bigint;
+  },
+): Promise<Result<TaxAnswer, PricingFailure>> {
+  const { sellers } = input.plan;
+  const answer = await deps.tax.calculateTax(context, [
+    ...sellers.flatMap((seller) =>
+      seller.lines.map((line) => ({
+        amount: amounts.line(line),
+        taxInclusive: line.taxInclusive,
+        categoryCode: input.categories.get(line.offerId)!,
+        supplier: { kind: 'seller' as const, sellerId: seller.sellerId },
+      })),
+    ),
+    ...sellers.map((seller) => ({
+      amount: amounts.shipping(seller),
+      taxInclusive: DELIVERY_TAX_INCLUSIVE,
+      categoryCode: null,
+      supplier: { kind: 'platform' as const },
     })),
-  );
-  if (!answer.ok || answer.value.lines.length !== planLines.length) {
+  ]);
+  if (!answer.ok) {
     return err(
-      !answer.ok && answer.error.code === 'access.denied'
+      answer.error.code === 'access.denied'
         ? { code: 'access.denied' }
         : { code: 'ordering.check-unavailable' },
     );
   }
-  return ok(answer.value.lines.map((line) => line.rateBps));
+  const asked = sellers.reduce((sum, seller) => sum + seller.lines.length, 0) + sellers.length;
+  const complete =
+    answer.value.lines.length === asked &&
+    sellers.every(({ sellerId }) => answer.value.registrations.has(sellerId));
+  return complete ? ok(answer.value) : unavailable();
 }
+
+/**
+ * Whether two tax answers for the same lines were worked out from the same facts: the strategy, each
+ * seller's registration and period, and every rate, the deliveries' too (ADR-0073 decision 2.4).
+ */
+const sameTaxFacts = (before: TaxAnswer, after: TaxAnswer): boolean =>
+  before.strategyId === after.strategyId &&
+  before.lines.every((line, index) => line.rateBps === after.lines[index]!.rateBps) &&
+  [...before.registrations].every(([sellerId, { registered, periodId }]) => {
+    const now = after.registrations.get(sellerId);
+    return now?.registered === registered && now.periodId === periodId;
+  });
 
 /**
  * The checkout's prices: the discounts, then the tax of every line and delivery on what the
@@ -367,45 +402,41 @@ export async function priceOrder(
   input: PricingInput,
 ): Promise<Result<PricedOrder, PricingFailure>> {
   const { plan } = input;
-  const rates = await lineTaxRates(deps, context, input);
-  if (!rates.ok) return rates;
-  const discounts = await quoteDiscounts(deps, context, input, rates.value);
+  const planLines = plan.sellers.flatMap((seller) => seller.lines);
+  const undiscounted = await taxOf(deps, context, input, {
+    line: (line) => line.unitPrice.amount * BigInt(line.quantity),
+    shipping: (seller) => seller.shipping,
+  });
+  if (!undiscounted.ok) return undiscounted;
+  // The rate of a line depends on its category and its seller only, so the commission the quote is
+  // capped by is the ledger's (a line without tax keeps its whole amount as base).
+  const lineRates = undiscounted.value.lines.slice(0, planLines.length);
+  const discounts = await quoteDiscounts(
+    deps,
+    context,
+    input,
+    lineRates.map((line) => line.rateBps),
+  );
   if (!discounts.ok) return discounts;
   const lineDiscount = (line: PlannedLine): LineDiscount =>
     discounts.value.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT;
   const shippingDiscount = (sellerId: Id<'Seller'>): bigint =>
     discounts.value.shipping.get(sellerId) ?? 0n;
 
-  const planLines = plan.sellers.flatMap((seller) => seller.lines);
-  // The shipping price of each seller is taxed in the same answer, after the product lines, at
-  // the strategy's default rate (no category). A fleet quote is a price with tax included (and
-  // so is the margin on it), so the delivery is always inclusive: its tax is shown, not added.
-  const shippingInclusive = new Map(plan.sellers.map((seller) => [seller.sellerId, true]));
-  const taxed = await deps.tax.calculateTax(context, [
-    ...planLines.map((line) => ({
-      amount: line.unitPrice.amount * BigInt(line.quantity) - lineDiscount(line).amount,
-      taxInclusive: line.taxInclusive,
-      categoryCode: input.categories.get(line.offerId)!,
-    })),
-    ...plan.sellers.map((seller) => ({
-      amount: seller.shipping - shippingDiscount(seller.sellerId),
-      taxInclusive: shippingInclusive.get(seller.sellerId)!,
-      categoryCode: null,
-    })),
-  ]);
-  if (!taxed.ok || taxed.value.lines.length !== planLines.length + plan.sellers.length) {
-    return err(
-      !taxed.ok && taxed.error.code === 'access.denied'
-        ? { code: 'access.denied' }
-        : { code: 'ordering.check-unavailable' },
-    );
-  }
-  // The discount quote was capped with the rates of the first answer; a strategy changed in
-  // between would freeze other rates on the lines (and the ledger would post another commission),
-  // so the check fails rather than place an order whose cap no longer holds.
-  if (planLines.some((_, index) => taxed.value.lines[index]!.rateBps !== rates.value[index])) {
-    return err({ code: 'ordering.check-unavailable' });
-  }
+  // A fleet quote is a price with tax included (and so is the margin on it), so the delivery is
+  // always inclusive: its tax is shown, not added.
+  const shippingInclusive = new Map(
+    plan.sellers.map((seller) => [seller.sellerId, DELIVERY_TAX_INCLUSIVE]),
+  );
+  const taxed = await taxOf(deps, context, input, {
+    line: (line) => line.unitPrice.amount * BigInt(line.quantity) - lineDiscount(line).amount,
+    shipping: (seller) => seller.shipping - shippingDiscount(seller.sellerId),
+  });
+  if (!taxed.ok) return taxed;
+  // The discount quote was capped with the rates of the first answer; a strategy or a registration
+  // changed in between would freeze other facts on the order (and the ledger would post another
+  // commission), so the check fails rather than place an order whose cap no longer holds.
+  if (!sameTaxFacts(undiscounted.value, taxed.value)) return unavailable();
   const lineTax = new Map(
     planLines.map((line, index) => [lineKeyOf(line), taxed.value.lines[index]!]),
   );
@@ -445,5 +476,6 @@ export async function priceOrder(
     sellerTotals,
     total,
     taxStrategyId: taxed.value.strategyId,
+    registrations: taxed.value.registrations,
   });
 }

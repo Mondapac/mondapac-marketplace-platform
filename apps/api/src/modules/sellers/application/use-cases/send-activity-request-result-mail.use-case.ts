@@ -112,6 +112,7 @@ export class SendActivityRequestResultMail extends UseCase<
           reason: request.status === 'turned-down' ? request.decisionReason : null,
         });
         await deps.transport.send({
+          mail: `sellers.activity-request.${request.status}`,
           to,
           from: deps.mailPolicy.sender(market),
           subject: composed.subject,

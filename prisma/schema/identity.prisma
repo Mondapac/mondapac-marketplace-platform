@@ -93,6 +93,7 @@ model IdentityAccount {
   secondFactor            IdentitySecondFactor?
   signInChallenges        IdentitySignInChallenge[]
   externalIdentities      IdentityExternalIdentity[]
+  signUpSource            IdentitySignUpSource?
   emailChangeNotices      IdentityEmailChangeNotice[]
   emailMarks              IdentityEmailMark[]
   agentAccess             IdentityAgentAccess?
@@ -832,6 +833,30 @@ model IdentityExternalIdentity {
   /// At most one identity per account and provider.
   @@unique([marketId, accountId, provider])
   @@map("external_identities")
+  @@schema("identity")
+}
+
+/// Where on the buyer site a customer account was created, and the group of the sign-up popup's
+/// comparison test (guest sign-up PR 1.2). Personal and short-lived: written with the account only
+/// when the site sent it (never with Global Privacy Control), read once by the daily roll-up at 30
+/// days, deleted with it and at the latest on day 34. Goes with its account. Never an input to a
+/// reward, a price or targeting. The CHECKs and the grants are hand-written in the migration.
+model IdentitySignUpSource {
+  marketId   String          @map("market_id") @db.VarChar(8)
+  tenantId   String          @map("tenant_id")
+  accountId  String          @map("account_id") @db.Uuid
+  /// popup, cart, checkout, follow or other.
+  source     String          @db.VarChar(16)
+  /// A (shown the popup) or B (the comparison group); null when the browser is in no test.
+  arm        String?         @db.VarChar(1)
+  /// The UTC calendar day the account was created or claimed. No time of day is kept.
+  createdDay DateTime        @map("created_day") @db.Date
+  account    IdentityAccount @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, accountId])
+  /// The roll-up's pages of one day, and the purge.
+  @@index([marketId, createdDay, accountId])
+  @@map("sign_up_sources")
   @@schema("identity")
 }
 

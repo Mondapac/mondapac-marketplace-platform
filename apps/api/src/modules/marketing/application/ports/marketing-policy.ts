@@ -9,7 +9,8 @@ export interface MarketingSettings {
   readonly timeZone: string;
   /** A campaign budget above this, in minor units, needs a fresh two-step code. */
   readonly budgetStepUpMinor: bigint;
-  readonly occasions: readonly Occasion[];
+  /** The occasions the Market starts with; admins change and add to them (`occasionsOf`). */
+  readonly startingOccasions: readonly Occasion[];
   /** Linked popups, slides and showcases show only while a planned campaign that holds them runs. */
   readonly campaignDisplay: boolean;
   /** Whether campaign links are counted and tied to orders; off, a link only opens its page. */

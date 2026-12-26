@@ -23,6 +23,7 @@ import type {
 import { linePackDatesOf } from '../storefront/pack-date.ts';
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
+import { signUpOrigin } from './sign-up-origin.ts';
 
 // The buyer's own API calls, made from the browser through the same-origin relay (`/api/...`,
 // src/storefront/session-relay.ts). Only used in live mode. Bodies, passwords and tokens are never logged.
@@ -415,11 +416,14 @@ export function verifyEmailCode(code: string): Promise<ApiResult<CodeVerified>> 
 }
 
 /** `POST identity/customer/email-code/sign-up`: "Create account" on the Welcome step. */
-export function signUpWithCode(firstName: string): Promise<ApiResult<true>> {
+export function signUpWithCode(
+  firstName: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<true>> {
   return call(
     'POST',
     'identity/customer/email-code/sign-up',
-    firstName === '' ? {} : { firstName },
+    { ...(firstName === '' ? {} : { firstName }), ...signUpOrigin(source) },
     (json) => {
       if (json.code !== 'signed-in') return undefined;
       takeToken(json);
@@ -550,9 +554,16 @@ export async function readSignInProviders(): Promise<readonly string[]> {
  * Creates a customer account (`POST identity/customer/sign-up`, email and password only, `ux.md`
  * A2). The answer is the same whether or not the address has an account: the mail differs.
  */
-export function signUp(email: string, password: string): Promise<ApiResult<true>> {
-  return call('POST', 'identity/customer/sign-up', { email, password }, (json) =>
-    json.code === 'sign-up.accepted' ? (true as const) : undefined,
+export function signUp(
+  email: string,
+  password: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<true>> {
+  return call(
+    'POST',
+    'identity/customer/sign-up',
+    { email, password, ...signUpOrigin(source) },
+    (json) => (json.code === 'sign-up.accepted' ? (true as const) : undefined),
   );
 }
 
@@ -1273,6 +1284,7 @@ const CODE_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'too-many-attempts',
 ]);
 
@@ -1287,7 +1299,8 @@ function codeAnswerOf(value: unknown): DiscountCodeAnswer | null {
   return {
     status: 'refused',
     reason: CODE_REFUSALS.has(value.reason)
-      ? (value.reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts')
+      ? (value.reason as
+          'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'too-many-attempts')
       : 'not-usable',
   };
 }
@@ -1296,6 +1309,7 @@ const COUPON_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'held',
 ]);
 
@@ -1305,6 +1319,7 @@ function couponRewardOf(value: unknown): CartCoupon['reward'] | null {
     const amount = moneyOf(value.amount);
     return amount ? { kind: 'fixed', amount } : null;
   }
+  if (value.kind === 'free-delivery') return { kind: 'free-delivery' };
   const { bps } = value;
   return value.kind === 'percent' && typeof bps === 'number' && bps > 0 && bps <= 10_000
     ? { kind: 'percent', percent: bps / 100 }
@@ -1337,7 +1352,8 @@ function couponsOf(value: unknown): readonly CartCoupon[] {
             : {
                 status: 'refused',
                 reason: COUPON_REFUSALS.has(reason)
-                  ? (reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'held')
+                  ? (reason as
+                      'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'held')
                   : 'not-usable',
               },
       },

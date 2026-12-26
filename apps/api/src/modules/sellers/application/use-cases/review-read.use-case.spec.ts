@@ -14,11 +14,13 @@ import {
 } from '../../../../../test/support/sellers-register-fakes';
 import {
   FakeAccess,
+  FakeChangeNoteCipher,
   FakeSealer,
+  InMemoryChangesRequests,
   InMemoryFiles,
+  InMemoryReviewChecks,
   InMemoryRevisions,
   TransactionalUnitOfWork,
-  InMemoryReviewChecks,
 } from '../../../../../test/support/sellers-submit-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
@@ -36,8 +38,10 @@ import { reservedWordsOf } from '../../domain/reserved-words';
 import { registerCheckAfter } from '../../domain/register-check';
 import { SellerFile } from '../../domain/seller-file';
 import type { RegisterLookupSettings } from '../ports/register-lookup-policy';
+import { newStanding, standingAfterConfirmation } from '../../domain/tax-registration-standing';
 import { ReviewRead } from './review-read.use-case';
 import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
+import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
 
 // The review page of slice 7a-read (sellers design 6.2, 8.3, 9; AC 1), on both Market fixtures, in
 // memory: the content in clear, the audit row, the hash check, the register state, and the refusals
@@ -103,12 +107,15 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
   let files: InMemoryFiles;
   let revisions: InMemoryRevisions;
+  let changesRequests: InMemoryChangesRequests;
+  let noteCipher: FakeChangeNoteCipher;
   let sealer: FakeSealer;
   let checks: InMemoryRegisterChecks;
   let reviewChecks: InMemoryReviewChecks;
   let access: FakeAccess;
   let audit: RecordingAudit;
   let policy: FixedRegisterLookupPolicy;
+  let taxRecords: InMemoryTaxRegistrations;
   let warn: jest.SpyInstance;
   let sellerId: Id<'Seller'>;
   const index = identifierIndexKeyOf(new Uint8Array(32).fill(7));
@@ -121,9 +128,12 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
       unitOfWork: new TransactionalUnitOfWork([files, revisions, checks]),
       files,
       revisions,
+      changesRequests,
+      noteCipher,
       sealer,
       registerChecks: checks,
       registerPolicy: policy,
+      taxRecords,
       reviewChecks,
       accessReader: access,
       identifierSchemes: { schemeOf: () => null },
@@ -202,6 +212,9 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     files = new InMemoryFiles();
     revisions = new InMemoryRevisions();
+    taxRecords = new InMemoryTaxRegistrations();
+    changesRequests = new InMemoryChangesRequests();
+    noteCipher = new FakeChangeNoteCipher();
     sealer = new FakeSealer();
     checks = new InMemoryRegisterChecks();
     reviewChecks = new InMemoryReviewChecks();
@@ -254,6 +267,65 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     for (const secret of ['Al Noor', '3000 0000', 'example.com', '51824753556', 'George']) {
       expect(logged).not.toContain(secret);
     }
+  });
+
+  it('shows what an earlier submission was asked to change; the texts only in a clear answer', async () => {
+    const asked = await addRevision('onboarding', 1, CONTENT, { status: 'changes-requested' });
+    await addRevision('onboarding', 2);
+    files.add(
+      SellerFile.restore({
+        ...(await files.findById(market, sellerId))!.state,
+        changesRevisionId: asked.id,
+      }),
+    );
+    const note = await noteCipher.seal(market, sellerId, 'The street number is missing');
+    if (!note.ok) throw new Error('seal failed');
+    changesRequests.put(market, sellerId, {
+      revisionId: asked.id,
+      requestedByAccountId: ids.next<'Account'>(),
+      requestedAt: START,
+      marks: [{ part: 'address', reason: 'incomplete', note: note.value }],
+    });
+
+    const clear = await useCase().execute(admin(), { sellerId, reveal: true });
+    expect(clear.ok && clear.value.changesRequested).toEqual({
+      requestedAt: START,
+      changes: [{ part: 'address', reason: 'incomplete', note: 'The street number is missing' }],
+    });
+    expect(JSON.stringify(audit.rows)).not.toContain('street number');
+
+    access.set(sellerId, 'suspended');
+    const masked = await useCase().execute(admin(), { sellerId });
+    expect(masked.ok && masked.value.changesRequested?.changes).toEqual([
+      { part: 'address', reason: 'incomplete', note: null },
+    ]);
+  });
+
+  it('says that a difference about the tax registration holds the approval, until it is confirmed', async () => {
+    const revision = await addRevision('onboarding', 1, CONTENT, {
+      taxRegistration: { registered: false, effectiveFrom: null, zone: 'Australia/Brisbane' },
+    });
+    const holdOf = async () => {
+      const read = await useCase().execute(admin(), { sellerId });
+      return read.ok && read.value.register.taxHold;
+    };
+    expect(await holdOf()).toBe(false);
+    await checks.record(market, sellerId, index, {
+      outcome: 'active',
+      mismatches: ['indirect-tax-registration'],
+      checkedAt: START,
+      checkedBy: { kind: 'reviewer', accountId: ids.next<'Account'>() },
+      comparedFileVersion: 1,
+      tax: { registered: true, registeredFrom: null },
+    });
+    expect(await holdOf()).toBe(true);
+    const periodId = revision.id as string as Id<'TaxRegistrationPeriod'>;
+    await taxRecords.saveStanding(
+      market,
+      sellerId,
+      standingAfterConfirmation(newStanding(periodId, index), true, START),
+    );
+    expect(await holdOf()).toBe(false);
   });
 
   it('lists the claim words of the store name as a reviewer hint, and none for a plain name', async () => {

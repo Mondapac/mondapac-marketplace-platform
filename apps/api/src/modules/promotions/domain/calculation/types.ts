@@ -147,6 +147,12 @@ export interface CalculationPromotion {
    * whole order (no seller) never gets this promotion. Absent or null: the whole order's goods.
    */
   readonly perSellerMinSpend?: ReadonlyMap<string, bigint> | null;
+  /**
+   * Shipping only, a coupon for one free delivery: it pays one charge of the order at most, the one
+   * where it saves the buyer most, and none that costs the buyer nothing without it. At most one
+   * promotion of an order may have it. Absent: every charge that qualifies.
+   */
+  readonly oneCharge?: boolean;
   /** Target products; null is any product, an empty list is none. */
   readonly productIds: readonly string[] | null;
   /** Target sellers; null is any seller, an empty list is none. */

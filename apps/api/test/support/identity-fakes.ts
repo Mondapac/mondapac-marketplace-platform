@@ -18,6 +18,11 @@ import {
   type ExternalIdentity,
   type ExternalIdentityRepository,
 } from '../../src/modules/identity/application/ports/external-identity.repository';
+import {
+  SIGN_UP_SOURCE_REPOSITORY,
+  type SignUpSourceRepository,
+} from '../../src/modules/identity/application/ports/sign-up-source.repository';
+import type { SignUpSource } from '../../src/modules/identity/domain/sign-up-source';
 import type { SignInSwitchesBinding } from '../../src/modules/identity/contracts/sign-in-switches.binding';
 import {
   SIGN_IN_METHOD_SWITCHES_PORT,
@@ -321,6 +326,8 @@ export class IdentityFakes {
   throttlesDown = false;
   /** Provider identities (social sign-in) by "market|provider|subject". */
   readonly externalIdentities = new Map<string, ExternalIdentity & { marketId: string }>();
+  /** Where accounts were created, by `market|account`. */
+  readonly signUpSources = new Map<string, SignUpSource & { day: string }>();
   /**
    * The fake sign-in provider: off unless a test configures it; `identity` is who the next code
    * exchange returns, `failure` makes it fail; every exchange is recorded.
@@ -353,6 +360,7 @@ export class IdentityFakes {
   reset(): void {
     this.sellerSignUpOpen = true;
     this.externalIdentities.clear();
+    this.signUpSources.clear();
     this.provider.name = 'google';
     this.provider.configured = false;
     this.provider.switchedOn = true;
@@ -1830,6 +1838,51 @@ export class IdentityFakes {
     purge: () => Promise.resolve(0),
   };
 
+  readonly signUpSourceRepository: SignUpSourceRepository = {
+    put: (market, accountId, source, day) => {
+      const key = `${market.marketId}|${accountId}`;
+      if (source === null) this.signUpSources.delete(key);
+      else this.signUpSources.set(key, { ...source, day: day.toString() });
+      return Promise.resolve();
+    },
+    days: (market, after, until, limit) =>
+      Promise.resolve(
+        [...new Set(this.#sourcesOf(market).map(([, row]) => row.day))]
+          .filter((day) => day > after.toString() && day <= until.toString())
+          .sort()
+          .slice(0, limit)
+          .map((day) => Temporal.PlainDate.from(day)),
+      ),
+    confirmedOf: (market, day, after, limit) =>
+      Promise.resolve(
+        this.#sourcesOf(market)
+          .map(([key, row]) => ({ accountId: key.split('|')[1] as Id<'Account'>, row }))
+          .filter(
+            ({ accountId, row }) =>
+              row.day === day.toString() &&
+              (after === null || accountId > after) &&
+              this.accounts.get(accountId)?.emailVerifiedAt != null,
+          )
+          .sort((a, b) => (a.accountId < b.accountId ? -1 : 1))
+          .slice(0, limit)
+          .map(({ accountId, row: { source, arm } }) => ({ accountId, source, arm })),
+      ),
+    deleteDay: (market, day) =>
+      Promise.resolve(this.#dropSources(market, (kept) => kept === day.toString())),
+    purgeUntil: (market, until) =>
+      Promise.resolve(this.#dropSources(market, (kept) => kept <= until.toString())),
+  };
+
+  #sourcesOf(market: MarketContext) {
+    return [...this.signUpSources].filter(([key]) => key.startsWith(`${market.marketId}|`));
+  }
+
+  #dropSources(market: MarketContext, drop: (day: string) => boolean): number {
+    const gone = this.#sourcesOf(market).filter(([, row]) => drop(row.day));
+    for (const [key] of gone) this.signUpSources.delete(key);
+    return gone.length;
+  }
+
   readonly externalIdentityRepository: ExternalIdentityRepository = {
     findBySubject: (market, provider, subject) =>
       Promise.resolve(
@@ -2736,6 +2789,8 @@ export class IdentityFakes {
       .useValue(this.hasher)
       .overrideProvider(EXTERNAL_IDENTITY_REPOSITORY)
       .useValue(this.externalIdentityRepository)
+      .overrideProvider(SIGN_UP_SOURCE_REPOSITORY)
+      .useValue(this.signUpSourceRepository)
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
       .useValue(this.signInProviders)
       .overrideProvider(SIGN_IN_METHOD_SWITCHES_PORT)

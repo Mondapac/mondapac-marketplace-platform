@@ -44,6 +44,7 @@ export async function sendSupportMessage(
   if (!to.ok || to.value === null) return err({ code: 'notifications.support-unavailable' });
   const mail = supportMessageMail(parsed.value);
   await deps.transport.send({
+    mail: 'notifications.support-message',
     to: to.value,
     from: deps.policy.mailSender(context.market),
     subject: mail.subject,

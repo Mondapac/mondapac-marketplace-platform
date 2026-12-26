@@ -28,6 +28,13 @@ export interface CommissionPayoutsWorkQueueCountReader {
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
 
+  /** The payouts waiting for an admin's approval (today queue). Overdue: planned before the age limit. */
+  payoutsToApprove(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
+
   /** The active payout holds (today queue). Overdue: placed before the age limit. */
   payoutHolds(
     market: MarketContext,

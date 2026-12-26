@@ -249,10 +249,35 @@ describe('social sign-in relay: callback', () => {
   it('drops badly shaped query values', () => {
     const long = 'a'.repeat(2049);
     expect(
-      socialQuery(`${ORIGIN}/x?code=${long}&state=has%20space&error=Bad-Error`, 'callback'),
+      socialQuery(`${ORIGIN}/x?code=${long}&state=has%20space&error=Bad-Error`, 'callback', true),
     ).toBe('');
-    expect(socialQuery(`${ORIGIN}/x?intent=admin`, 'start')).toBe('');
-    expect(socialQuery(`${ORIGIN}/x?intent=sign-in`, 'start')).toBe('?intent=sign-in');
+    expect(socialQuery(`${ORIGIN}/x?intent=admin`, 'start', true)).toBe('');
+    expect(socialQuery(`${ORIGIN}/x?intent=sign-in`, 'start', true)).toBe('?intent=sign-in');
+  });
+
+  it('passes where an account comes from and its group on, only as listed and never under GPC', async () => {
+    const query = (text: string) => socialQuery(`${ORIGIN}/x?${text}`, 'start', true);
+    expect(query('source=popup&arm=B')).toBe('?source=popup&arm=B');
+    expect(query('source=checkout')).toBe('?source=checkout');
+    expect(query('source=mail&arm=A')).toBe('');
+    expect(query('source=popup&arm=C')).toBe('?source=popup');
+    expect(query('arm=A')).toBe('');
+    expect(socialQuery(`${ORIGIN}/x?source=popup&arm=A`, 'callback', true)).toBe('');
+    const upstream = vi.fn<typeof fetch>(() => Promise.resolve(redirectFrom(GOOGLE_PAGE, [])));
+    for (const gpc of ['1', '0']) {
+      await relay(
+        config,
+        nav('identity/customer/social/google/start?intent=sign-in&source=popup&arm=A', {
+          'sec-fetch-site': 'same-origin',
+          'sec-gpc': gpc,
+        }),
+        START,
+        upstream,
+        quiet,
+      );
+    }
+    const start = 'http://api.test/identity/customer/social/google/start?intent=sign-in';
+    expect(upstream.mock.calls.map(([url]) => url)).toEqual([start, `${start}&source=popup&arm=A`]);
   });
 
   it('merges the guest cart into the account a Google sign-in opened', async () => {

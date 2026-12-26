@@ -140,6 +140,11 @@ export interface RequestRepository {
   ): Promise<readonly SystemRequest[]>;
   /** How many rows match, counting at most `cap` (a larger answer is `cap`). */
   count(market: MarketContext, filter: RequestFilter, cap: number): Promise<number>;
+  /** How many rows match and the nearest review date among them (null for none), in one read. */
+  dueSummary(
+    market: MarketContext,
+    filter: RequestFilter,
+  ): Promise<{ readonly count: number; readonly nearestDue: Temporal.Instant | null }>;
   /**
    * Open requests of these areas that are due at or before `now` and were not reminded since
    * `remindedBefore` (never, or earlier), the longest overdue first. At most `limit`.

@@ -166,6 +166,7 @@ export class SendOfferOwnerNotices extends UseCase<
         zone,
       });
       await deps.mailTransport.send({
+        mail: 'catalog.certificate-expiry',
         to,
         from: deps.mailSettings.sender(market),
         subject: mail.subject,

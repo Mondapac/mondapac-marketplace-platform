@@ -51,7 +51,32 @@ export type TaxRefused =
   | { readonly code: 'tax.effective-from-range' }
   | { readonly code: 'tax.period-overlaps' }
   | { readonly code: 'tax.period-not-found' }
-  | { readonly code: 'tax.period-started' };
+  | { readonly code: 'tax.period-started' }
+  /** A correction's start is not before its end, or not after the period before it. */
+  | { readonly code: 'tax.period-order' }
+  /** A first period for a seller that has one. */
+  | { readonly code: 'tax.period-exists' }
+  /** Nothing would change. */
+  | { readonly code: 'tax.registration-unchanged' }
+  | { readonly code: 'tax.effective-from-future' };
+
+/** How an admin writes a period (ADR-0073 decisions 2.6 and 2.7). */
+export const TAX_AMENDMENTS = ['first', 'change', 'correct'] as const;
+export type TaxAmendmentKind = (typeof TAX_AMENDMENTS)[number];
+
+/** What an admin records with evidence; see {@link SellerTaxProfile.amend}. */
+export interface TaxAmendment {
+  readonly kind: TaxAmendmentKind;
+  readonly periodId: Id<'TaxRegistrationPeriod'>;
+  /** The period a correction replaces; null for the other kinds. */
+  readonly targetPeriodId: Id<'TaxRegistrationPeriod'> | null;
+  readonly registeredForIndirectTax: boolean;
+  /** Null: from this moment, or for a correction the start stays. Never a future date. */
+  readonly effectiveFromLocal: Temporal.PlainDate | null;
+  readonly zone: string;
+  readonly accountId: Id<'Account'>;
+  readonly now: Temporal.Instant;
+}
 
 /** The earliest local date a person may enter: a typo guard, not a tax rule (the Market decides those). */
 export const EARLIEST_EFFECTIVE_FROM = Temporal.PlainDate.from('1970-01-01');
@@ -62,6 +87,12 @@ const LATEST_AHEAD = { years: 1 } as const;
 export interface TaxProfileChanges {
   /** Rows deleted first (a cancelled future period). */
   readonly deleted: readonly Id<'TaxRegistrationPeriod'>[];
+  /** Corrected rows: marked as replaced, never deleted, and no longer part of the profile. */
+  readonly replaced: readonly {
+    readonly id: Id<'TaxRegistrationPeriod'>;
+    readonly at: Temporal.Instant;
+    readonly by: Id<'TaxRegistrationPeriod'>;
+  }[];
   /** `valid_to` set on existing rows (the only column an update may touch). */
   readonly validToChanged: readonly {
     readonly id: Id<'TaxRegistrationPeriod'>;
@@ -79,6 +110,8 @@ export interface TaxProfileChanges {
  *   gist`); a new period closes the open one at its own start, so the history is a chain;
  * - a period that has started is never rewritten, only closed by the next one (Q-M13); one that
  *   has not started may be cancelled, which re-opens the period it had closed;
+ * - an admin with evidence may correct a period: a new one takes its place and the old row stays,
+ *   marked as replaced, outside this aggregate ({@link amend}; ADR-0073 decision 2.7);
  * - a "registered" answer carries the local date the person entered, turned into an instant at
  *   00:00 in the owning party's zone; a "not registered" answer starts at the recording instant;
  * - every change raises the version by one (the repository writes over the version it read) and
@@ -92,6 +125,11 @@ export class SellerTaxProfile {
   #periods: TaxRegistrationPeriod[];
   readonly #recorded: { readonly version: number; readonly occurredAt: Temporal.Instant }[] = [];
   readonly #deleted: Id<'TaxRegistrationPeriod'>[] = [];
+  readonly #replaced: {
+    id: Id<'TaxRegistrationPeriod'>;
+    at: Temporal.Instant;
+    by: Id<'TaxRegistrationPeriod'>;
+  }[] = [];
   readonly #validToChanged = new Map<Id<'TaxRegistrationPeriod'>, Temporal.Instant | null>();
   readonly #inserted: TaxRegistrationPeriod[] = [];
 
@@ -170,6 +208,7 @@ export class SellerTaxProfile {
   get changes(): TaxProfileChanges {
     return {
       deleted: [...this.#deleted],
+      replaced: [...this.#replaced],
       validToChanged: [...this.#validToChanged].map(([id, validTo]) => ({ id, validTo })),
       inserted: [...this.#inserted],
     };
@@ -234,6 +273,120 @@ export class SellerTaxProfile {
   }
 
   /**
+   * An admin's evidenced change (ADR-0073 decisions 2.6 and 2.7), recorded by that admin:
+   * - `first`: the first period of a seller that has none;
+   * - `change`: the other answer from now or from a past day after the latest period began, which it
+   *   closes;
+   * - `correct`: another answer or start in place of one period. It ends where that one ended, the
+   *   period before it ends where it starts, and the old row is marked as replaced.
+   * Unlike {@link record}, a "not registered" may carry a past date too, and no kind takes a future one.
+   */
+  amend(input: TaxAmendment): Result<TaxRegistrationPeriod, TaxRefused> {
+    const {
+      kind,
+      registeredForIndirectTax: registered,
+      effectiveFromLocal: from,
+      zone,
+      now,
+    } = input;
+    if (from !== null) {
+      if (Temporal.PlainDate.compare(from, EARLIEST_EFFECTIVE_FROM) < 0) {
+        return err({ code: 'tax.effective-from-range' });
+      }
+      if (Temporal.PlainDate.compare(from, localDateOf(now, zone)) > 0) {
+        return err({ code: 'tax.effective-from-future' });
+      }
+    }
+    const start = (local: Temporal.PlainDate | null) =>
+      local === null
+        ? { validFrom: now, local: localDateOf(now, zone), zone }
+        : { validFrom: startOfLocalDate(local, zone), local, zone };
+    const isBefore = (a: Temporal.Instant, b: Temporal.Instant) =>
+      Temporal.Instant.compare(a, b) < 0;
+
+    if (kind === 'correct') {
+      const index = this.#periods.findIndex((period) => period.id === input.targetPeriodId);
+      if (index === -1) return err({ code: 'tax.period-not-found' });
+      const target = this.#periods[index]!;
+      const sameStart =
+        from === null || Temporal.PlainDate.compare(from, target.effectiveFromLocal) === 0;
+      if (sameStart && registered === target.registeredForIndirectTax) {
+        return err({ code: 'tax.registration-unchanged' });
+      }
+      // The same day keeps the very instant: a "no" starts at the moment it was given.
+      const at = sameStart
+        ? {
+            validFrom: target.validFrom,
+            local: target.effectiveFromLocal,
+            zone: target.effectiveZone,
+          }
+        : start(from);
+      const previous = this.#periods[index - 1];
+      if (
+        (target.validTo !== null && !isBefore(at.validFrom, target.validTo)) ||
+        (previous !== undefined && !isBefore(previous.validFrom, at.validFrom))
+      ) {
+        return err({ code: 'tax.period-order' });
+      }
+      const touches =
+        previous !== undefined &&
+        previous.validTo !== null &&
+        (Temporal.Instant.compare(previous.validTo, target.validFrom) === 0 ||
+          isBefore(at.validFrom, previous.validTo));
+      if (touches) this.#close(previous, at.validFrom);
+      const period = this.#periodOf(input, at, target.validTo);
+      this.#periods[index] = period;
+      this.#replaced.push({ id: target.id, at: now, by: period.id });
+      this.#inserted.push(period);
+      this.#changed(now);
+      return ok(period);
+    }
+
+    const latest = this.#periods.at(-1) ?? null;
+    if (kind === 'first' && latest !== null) return err({ code: 'tax.period-exists' });
+    if (kind === 'change' && latest === null) return err({ code: 'tax.period-not-found' });
+    const at = start(from);
+    if (latest !== null) {
+      if (latest.validTo === null && latest.registeredForIndirectTax === registered) {
+        return err({ code: 'tax.registration-unchanged' });
+      }
+      if (
+        !isBefore(latest.validFrom, at.validFrom) ||
+        (latest.validTo !== null && isBefore(at.validFrom, latest.validTo))
+      ) {
+        return err({ code: 'tax.period-order' });
+      }
+      if (latest.validTo === null) this.#close(latest, at.validFrom);
+    }
+    const period = this.#periodOf(input, at, null);
+    this.#periods.push(period);
+    this.#inserted.push(period);
+    this.#changed(now);
+    return ok(period);
+  }
+
+  #periodOf(
+    input: TaxAmendment,
+    at: {
+      readonly validFrom: Temporal.Instant;
+      readonly local: Temporal.PlainDate;
+      readonly zone: string;
+    },
+    validTo: Temporal.Instant | null,
+  ): TaxRegistrationPeriod {
+    return Object.freeze({
+      id: input.periodId,
+      registeredForIndirectTax: input.registeredForIndirectTax,
+      effectiveFromLocal: at.local,
+      effectiveZone: at.zone,
+      validFrom: at.validFrom,
+      validTo,
+      recordedBy: Object.freeze({ kind: 'admin' as const, accountId: input.accountId }),
+      recordedAt: input.now,
+    });
+  }
+
+  /**
    * Cancels a period that has not started (Q-M13) and re-opens the period it had closed. A period
    * that has started is refused (`tax.period-started`): a correction is a new period from its date.
    */
@@ -277,4 +430,35 @@ export class SellerTaxProfile {
     this.#version += 1;
     this.#recorded.push({ version: this.#version, occurredAt: now });
   }
+}
+
+type PeriodSpan = Pick<TaxRegistrationPeriod, 'validFrom' | 'validTo' | 'registeredForIndirectTax'>;
+
+/**
+ * The time up to `until` in which the answer (registered, not registered, none) is not the same in
+ * the two histories: half-open, oldest first, neighbours joined. The orders placed in it are what a
+ * change tells the admin about (ADR-0073 decision 2.7); it never touches them.
+ */
+export function changedTime(
+  before: readonly PeriodSpan[],
+  after: readonly PeriodSpan[],
+  until: Temporal.Instant,
+): readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[] {
+  const answerAt = (periods: readonly PeriodSpan[], at: Temporal.Instant): boolean | null =>
+    periods.find((period) => contains(period, at))?.registeredForIndirectTax ?? null;
+  const marks = [...before, ...after]
+    .flatMap(({ validFrom, validTo }) => [validFrom, ...(validTo === null ? [] : [validTo])])
+    .filter((mark) => Temporal.Instant.compare(mark, until) < 0);
+  const sorted = [...marks, until].sort((a, b) => Temporal.Instant.compare(a, b));
+  const spans: { from: Temporal.Instant; to: Temporal.Instant }[] = [];
+  for (let index = 1; index < sorted.length; index += 1) {
+    const from = sorted[index - 1]!;
+    const to = sorted[index]!;
+    if (Temporal.Instant.compare(from, to) === 0) continue;
+    if (answerAt(before, from) === answerAt(after, from)) continue;
+    const last = spans.at(-1);
+    if (last !== undefined && Temporal.Instant.compare(last.to, from) === 0) last.to = to;
+    else spans.push({ from, to });
+  }
+  return spans;
 }

@@ -497,6 +497,7 @@
   },
   "sellers": {
     "minimumOrderMax": 100000,
+    "taxEvidenceRetentionDays": 1827,
     "storeHours": {
       "periodsPerDayMax": 4,
       "specialDaysMax": 60,

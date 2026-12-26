@@ -145,6 +145,8 @@ describe.each(TEST_MARKETS)('offer sales ranks in market %s (database)', (code) 
           shippingTaxRateBps: null,
           shippingTax: null,
           shippingTaxInclusive: null,
+          sellerRegistered: null,
+          registrationPeriodId: null,
           total: 1000n * BigInt(offers.length),
           fulfilment: 'to-ship',
           carrier: null,

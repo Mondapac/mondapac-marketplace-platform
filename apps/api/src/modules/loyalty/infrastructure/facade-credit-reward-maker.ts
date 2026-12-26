@@ -1,6 +1,6 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { WalletFacade } from '../../wallet';
+import { POINTS_CREDIT_REASON, type WalletFacade } from '../../wallet';
 import type { BenefitOf, RewardMaker, RewardOrder } from '../application/ports/reward-makers';
 
 /**
@@ -25,7 +25,7 @@ export class FacadeCreditRewardMaker implements RewardMaker<'STORE_CREDIT'> {
       customerAccountId: order.accountId,
       source: 'promo',
       amount: money(order.benefit.amountMinor, order.currency),
-      reasonCode: 'points-reward',
+      reasonCode: POINTS_CREDIT_REASON,
       idempotencyKey: `points-reward:${order.redemptionId}`,
     });
     if (granted.ok) return ok({ madeId: granted.value.journalId });

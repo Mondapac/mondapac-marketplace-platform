@@ -1,5 +1,5 @@
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
-import type { MailMessage, OutgoingMail } from '../mail-transport';
+import { MailSendError, type MailMessage, type OutgoingMail } from '../mail-transport';
 import { LaidOutMailTransport } from './laid-out-mail-transport';
 import { readMailText } from './mail-document';
 import {
@@ -38,6 +38,7 @@ const PART_REJECTED = [
 
 function message(text: string, extra: Partial<MailMessage> = {}): MailMessage {
   return {
+    mail: 'notifications.part-rejected',
     to: 'someone@example.test',
     from: { address: 'no-reply@mondapac.com.au', name: 'Mondapac' },
     subject: 'A seller could not take part of your order',
@@ -286,6 +287,11 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
     expect(mail.listUnsubscribe).toBe('https://x.test/u?t=1');
   });
 
+  it('refuses a document of another family, which could hide a marketing mail', async () => {
+    const document = readMailText(PART_REJECTED, 'marketing', 'Subject');
+    await expect(layOut(message(PART_REJECTED, { document }))).rejects.toThrow(MailSendError);
+  });
+
   it('sends no HTML part when the Market has it off or has no logo host', async () => {
     expect(
       (await layOut(message(PART_REJECTED), { ...SETTINGS, html: false })).html,
@@ -320,6 +326,17 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
       }),
     );
     expect(ok.html).toContain('href="https://x.test/c?a=1&amp;b=&quot;2&quot;"');
+  });
+
+  it('makes the footer lines links also after a full-width colon', () => {
+    const doc = readMailText('Hello\n\nText.', 'marketing');
+    const marketingFooter = [
+      '随时退订：点击：https://x.test/u?token=1',
+      '联系我们：support@mondapac.com.au',
+    ];
+    const html = renderHtml({ ...doc, marketingFooter }, 'S', SETTINGS);
+    expect(html).toMatch(/<a href="https:\/\/x\.test\/u\?token=1"[^>]*>随时退订：点击<\/a>/u);
+    expect(html).toContain('<a href="mailto:support@mondapac.com.au"');
   });
 
   it("makes a button only of a URL on the Market's own origins (Hassan, PR 1685)", async () => {

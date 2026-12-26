@@ -63,6 +63,7 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
       asked.push(request);
       return answer(name, page);
     };
+    const reward = { creditId: 'p1', amount: 500n, currency, givenAt: at(4) };
     const gift = { creditId: 'w1', amount: 900n, currency, givenAt: at(3) };
     type PerSellerOrder = { readonly sellerOrderIds: readonly string[] };
     const perOrder =
@@ -150,6 +151,9 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
         adminCredits: () => answer('admin-credits', [gift]),
         adminCreditsGiven: (_: unknown, request: ListRequest) =>
           list('gifts-given', request, { credits: [gift], next: null }),
+        pointsCredits: () => answer('points-credits', [reward]),
+        pointsCreditsGiven: (_: unknown, request: ListRequest) =>
+          list('rewards-given', request, { credits: [reward], next: 'p2' }),
       } as never,
     );
     const now = () => at((second += 1));
@@ -279,12 +283,27 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
         },
       ]),
     );
-    for (const [name, source] of [
-      ['referrals', 'promotions'],
-      ['admin-credits', 'wallet'],
+    const points = {
+      source: 'wallet-points',
+      creditId: 'p1',
+      kind: 'points-reward',
+      currency,
+      givenAt: at(4),
+      amount: 500n,
+      takenBack: 0n,
+    };
+    expect(await sources.credits(context, 'wallet-points', ['p1'])).toEqual(ok([points]));
+    const all = { from: null, to: at(9) };
+    expect(await sources.creditsGiven(context, 'wallet-points', all, null)).toEqual(
+      ok({ items: [points], next: 'p2' }),
+    );
+    for (const [name, source, owner] of [
+      ['referrals', 'promotions', 'promotions'],
+      ['admin-credits', 'wallet', 'wallet'],
+      ['points-credits', 'wallet-points', 'wallet'],
     ] as const) {
       expect(await setup([], name).sources.credits(context, source, ['x'])).toEqual(
-        err({ code: 'reporting.source-unavailable', cause: `${source} validation.failed` }),
+        err({ code: 'reporting.source-unavailable', cause: `${owner} validation.failed` }),
       );
     }
   });

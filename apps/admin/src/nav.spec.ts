@@ -194,9 +194,22 @@ describe('admin nav: Buyer reviews', () => {
   });
 });
 
+describe('admin nav: Work queue', () => {
+  it('shows for the key of any one queue', () => {
+    expect(ids(['customers.account-deletion-requests.view'])).toContain('work-queue');
+    expect(ids(['system-requests.request.view'])).toContain('work-queue');
+    expect(ids(['commission-payouts.payout.view'])).toContain('work-queue');
+  });
+});
+
 describe('admin nav: Wallet', () => {
   it('lists the credit pages for wallet.credit.view; the switch is a settings page', () => {
-    expect(ids(['wallet.credit.view'])).toEqual(['home', 'wallet-credits', 'wallet-requests']);
+    expect(ids(['wallet.credit.view'])).toEqual([
+      'home',
+      'work-queue',
+      'wallet-credits',
+      'wallet-requests',
+    ]);
     expect(ids(['wallet.settings.view'])).toEqual(['home', 'settings']);
   });
 

@@ -26,6 +26,17 @@ export interface AdminFlagRepository {
       readonly now: Temporal.Instant;
     },
   ): Promise<'raised' | 'already-open'>;
+
+  /** Clears the seller's open flag of this code, if there is one: an admin did what it asked for. */
+  clear(
+    market: MarketContext,
+    flag: {
+      readonly sellerId: Id<'Seller'>;
+      readonly code: AdminFlagCode;
+      readonly accountId: Id<'Account'>;
+      readonly now: Temporal.Instant;
+    },
+  ): Promise<void>;
 }
 
 export const ADMIN_FLAG_REPOSITORY = Symbol('ADMIN_FLAG_REPOSITORY');

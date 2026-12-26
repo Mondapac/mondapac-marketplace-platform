@@ -11,6 +11,7 @@ import {
   FREQUENCY_PRESETS,
   WINDOW_PRESETS,
   frequencyOf,
+  isWindowAhead,
   windowOf,
 } from './popup-schedule.ts';
 import {
@@ -233,13 +234,19 @@ export function PopupTimingSection({
             help={t('no-end-help')}
             checked={form.noEnd}
             changed={form.noEnd !== baseline.noEnd}
-            // An end is at most 90 days after the start, so a form that has run longer starts
-            // again now: 30 days from today, or from a start still ahead.
+            // The end kept in the form (30 days after the start at first) is taken while it is still
+            // ahead. A form that has run past it starts again now: an end is at most 90 days after
+            // the start.
             onCheckedChange={(noEnd) =>
               change(
                 noEnd
                   ? { noEnd }
-                  : { noEnd, ...windowOf('month', form.startsAt, new Date(), zone) },
+                  : {
+                      noEnd,
+                      ...(isWindowAhead(form, new Date(), zone)
+                        ? {}
+                        : windowOf('month', form.startsAt, new Date(), zone)),
+                    },
                 'startsAt',
                 'endsAt',
               )

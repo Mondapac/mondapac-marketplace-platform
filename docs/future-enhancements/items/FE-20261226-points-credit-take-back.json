@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-credit-take-back",
+  "area": "admin",
+  "title": "Take back a store credit given for points",
+  "desc": "When loyalty.reward-made-after-return is logged, the buyer has both the points and the store credit. No admin use case takes such a credit back: the wallet's claw back is called by promotions only, for its own grants. Build one (permission, reason, audit). It must also lower the row Points rewards of Marketing cost (wallet pointsCreditCost) and Net revenue: takenBack of the source wallet-points is fixed at 0 today, so the read has to answer it and an event has to tell reporting.",
+  "src": "PR 2512 (Ali), 26 Dec 2026",
+  "date": "2026-12-26",
+  "trig": "Before loyalty.enabled",
+  "prio": "متوسط",
+  "status": "موکول"
+}

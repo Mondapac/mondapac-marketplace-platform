@@ -7,8 +7,11 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { partKey } from '../../../platform/mail/texts/compose-mail';
+import { TYPED_MAILS } from '../../../platform/mail/texts/mail-registry';
 import type { CatalogFacade } from '../../catalog';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
 import type { LanguagesFacade, TranslationCatalogue } from '../../languages';
@@ -165,6 +168,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       catalog,
       identity,
       languages,
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message) => {
           if (sendError !== null) return Promise.reject(sendError);
@@ -259,13 +263,16 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
   });
 
   describe('buyer language (language module phase 9)', () => {
-    const FA = {
-      'notifications.order-confirmation-awaiting.subject': 'تأیید سفارش',
-      'notifications.order-confirmation-awaiting.body': 'سفارش {reference}\n{items}\n{orderUrl}',
-      'notifications.order-confirmation-accepted.subject': 'تأیید سفارش',
-      'notifications.order-confirmation-accepted.body': 'سفارش {reference}\n{items}\n{orderUrl}',
-      'notifications.order-accepted.body': 'only a body',
-    };
+    /** Every part of the two confirmations: the mail that is sent depends on the Market's rules. */
+    const FA = Object.fromEntries(
+      (['awaiting', 'accepted'] as const).flatMap((state) => {
+        const id = `notifications.order-confirmation-${state}` as const;
+        return TYPED_MAILS[id].parts.map((part) => [
+          partKey(id, part),
+          part.type === 'subject' ? 'تأیید سفارش' : `متن ${part.id}`,
+        ]);
+      }),
+    );
     const published = (messages: Record<string, string>): TranslationCatalogue => ({
       language: 'fa',
       version: 3,
@@ -278,8 +285,9 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       await confirmation();
       expect(sent).toHaveLength(1);
       expect(sent[0]?.subject).toBe('تأیید سفارش');
-      expect(sent[0]?.text).toContain('سفارش MP-');
-      expect(sent[0]?.text).not.toContain('{reference}');
+      expect(sent[0]?.text).toContain('متن reference: MP-');
+      expect(sent[0]?.text).not.toContain('Order reference');
+      expect(sent[0]).toMatchObject({ language: 'fa' });
     });
 
     it.each([
@@ -294,14 +302,47 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent[0]?.text).toContain('Order reference:');
     });
 
-    it('never mixes two languages: a subject with no translated subject stays English', async () => {
+    it('never mixes two languages: without one part, or its subject, the whole mail is English', async () => {
       chosenLanguage = 'fa';
-      catalogue = published({
-        'notifications.order-confirmation-awaiting.body': 'سفارش {reference}',
-        'notifications.order-confirmation-accepted.body': 'سفارش {reference}',
-      });
+      for (const left of ['.subject', '.opening']) {
+        catalogue = published(
+          Object.fromEntries(Object.entries(FA).filter(([key]) => !key.endsWith(left))),
+        );
+        sent.length = 0;
+        await confirmation();
+        expect(sent[0]?.subject).toBe('Order confirmation');
+        expect(sent[0]?.text).toContain('Order reference:');
+        expect(sent[0]?.text).not.toMatch(/[\u0600-\u06FF]/u);
+        expect(sent[0]).not.toHaveProperty('language');
+      }
+    });
+
+    it('sends the words an admin put in force, in English until the translations follow them', async () => {
+      chosenLanguage = 'fa';
+      catalogue = published(FA);
+      const asked: string[] = [];
+      const own = TYPED_MAILS['notifications.order-confirmation-accepted'];
+      const parts = own.parts.map((part) =>
+        part.id === 'opening' ? { ...part, text: 'Our own words.' } : part,
+      );
+      deps = {
+        ...deps,
+        mailTexts: {
+          inForce: (asking) => {
+            asked.push(asking.marketId);
+            return Promise.resolve({
+              of: (mail) =>
+                mail === 'notifications.order-confirmation-accepted' ? { ...own, parts } : null,
+            });
+          },
+        },
+      };
       await confirmation();
+      expect(asked).toEqual([market.marketId]);
+      expect(sent[0]?.text).toContain('Our own words.');
       expect(sent[0]?.text).toContain('Order reference:');
+      expect(sent[0]?.text).not.toMatch(/[\u0600-\u06FF]/u);
+      expect(sent[0]).not.toHaveProperty('language');
     });
 
     it('still sends in English when the language cannot be read', async () => {

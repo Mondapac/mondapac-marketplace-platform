@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-panel-english-leftovers",
+  "area": "seller",
+  "title": "Fixed English that is left in the seller panel",
+  "desc": "In a panel in another language these stay in English: the names of countries in the brand proposal (packages/ui/src/data/countries.ts; Intl.DisplayNames has them), the name of the installed app (manifest.ts) and the bare 404 (FE-20261225-seller-panel-not-found-page). A sentence without a translation shows in English inside a right-to-left page, so its full stop lands on the left.",
+  "src": "Translation plan 1.3",
+  "date": "2026-12-25",
+  "trig": "before the first seller panel language is published",
+  "prio": "پایین",
+  "status": "موکول"
+}
