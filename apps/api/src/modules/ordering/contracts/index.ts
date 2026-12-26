@@ -122,6 +122,13 @@ export {
   type OrderingCourierInvoiceFacade,
 } from './ordering-courier-invoice.facade';
 export {
+  MAX_ORDER_LABELS,
+  ORDERING_ORDER_LABELS_FACADE,
+  type OrderingOrderLabelsFacade,
+  type OrderLabelsAnswer,
+  type OrderLabelsFailure,
+} from './ordering-order-labels.facade';
+export {
   type BuyerOrdersRequest,
   MAX_PURCHASE_IDS,
   type MoneyOnItsWayBack,

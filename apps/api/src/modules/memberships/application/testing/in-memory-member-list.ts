@@ -87,6 +87,15 @@ export class InMemoryMemberList implements MemberListReader {
     }
     return Promise.resolve([...counts.values()]);
   }
+
+  onPlans(market: MarketContext, memberIds: readonly string[]) {
+    const counts = new Map<string, number>();
+    for (const { marketId, memberId, plan, pause } of this.store().members) {
+      if (marketId !== market.marketId || plan === null || pause !== null) continue;
+      if (memberIds.includes(memberId)) counts.set(plan.id, (counts.get(plan.id) ?? 0) + 1);
+    }
+    return Promise.resolve(counts);
+  }
 }
 
 /** {@link MemberMovesRepository} in memory, keyed by Market. */

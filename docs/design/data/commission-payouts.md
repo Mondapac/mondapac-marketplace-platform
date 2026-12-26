@@ -468,7 +468,7 @@ What is left of the first two is the ledger half of the 50 chunks.
 
 **For the Market-wide Ledger page (accounting 2.3): the index ships with that page.** No code reads the ledger across sellers by record time yet, and every ledger insert would pay for the index (20,000 rows: 440 to 505 ms; 126 MB). With `ledger_entries (market_id, recorded_at DESC, id DESC)` page 1 goes from 362 to 0.7 ms, page 400 from 663 to 2 ms and one month from 128 to 0.8 ms. Counting every row (113 ms) and sorting the whole ledger by amount (about 300 ms) stay slow: that page should not offer them without a date range.
 
-**Fault found:** `PrismaPayoutRepository.position` reads a seller's payout items with their payout through a relation on four columns; PostgreSQL's limit of query parameters refuses it (`P2029`) at 10,922 items of one seller (10,900 still work). See FE-20261226-payout-position-parameter-limit. The nets of the biggest seller take 658 / 828 ms per plan, a typical seller 2.5 ms.
+**Fault found and fixed (PR 2591):** `PrismaPayoutRepository.position` read a seller's payout items with their payout through a relation on four columns; the limit of query parameters refused it (`P2029`) at 10,922 items of one seller (10,900 still worked). The items and the payouts are now read apart. The nets of the biggest seller take 658 / 828 ms per plan, a typical seller 2.5 ms.
 
 ## 7. Grants
 

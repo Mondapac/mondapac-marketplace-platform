@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import { listText } from '../../shared/intl.ts';
+import { OrderName } from '../../sales/order-name.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { formatMinor } from '../../wallet/money.ts';
 import { BucketBadge } from '../bucket-badge.tsx';
@@ -86,13 +87,12 @@ export function DisputesTable({
       header: tl('col.case'),
       primary: true,
       cell: (row) => (
-        <a
-          className="font-medium text-link underline lg:whitespace-nowrap"
+        <OrderName
+          id={row.orderId}
+          reference={row.orderReference}
+          fallback={t('case-ref', { id: shortId(row.orderId) })}
           href={`/disputes/${encodeURIComponent(row.disputeId)}`}
-          title={row.orderId}
-        >
-          {t('case-ref', { id: shortId(row.orderId) })}
-        </a>
+        />
       ),
     },
     {
@@ -135,7 +135,12 @@ export function DisputesTable({
       caption={t('title')}
       rows={rows}
       rowId={(row) => row.disputeId}
-      rowName={(row) => tl('row-name', { id: shortId(row.orderId), sellers: sellers(row) })}
+      rowName={(row) =>
+        tl('row-name', {
+          id: row.orderReference ?? shortId(row.orderId),
+          sellers: sellers(row),
+        })
+      }
       columns={defs}
       rowLink={{
         href: (row) => `/disputes/${encodeURIComponent(row.disputeId)}`,

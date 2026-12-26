@@ -29,9 +29,15 @@ import { ListPointsMembers } from '../application/use-cases/list-points-members.
 import { PointsCorrectProbe } from '../application/use-cases/points-correct-probe.use-case';
 import { ReadCustomerPoints } from '../application/use-cases/read-customer-points.use-case';
 import { SetLiabilityAlert } from '../application/use-cases/set-liability-alert.use-case';
+import { ViewPointsFigures } from '../application/use-cases/view-points-figures.use-case';
 import { ViewPointsLiability } from '../application/use-cases/view-points-liability.use-case';
 import { ViewPointsMember } from '../application/use-cases/view-points-member.use-case';
-import { LOYALTY_MEMBERS_FACADE, type LoyaltyMembersFacade } from '../contracts';
+import {
+  LOYALTY_MEMBERS_FACADE,
+  LOYALTY_REPORT_FACADE,
+  type LoyaltyMembersFacade,
+  type LoyaltyReportFacade,
+} from '../contracts';
 import { LOYALTY_MEMBER_VIEW, LOYALTY_POINTS_CORRECT } from '../contracts/permissions';
 
 const PORTS: readonly [keyof MembersDependencies, InjectionToken][] = [
@@ -73,6 +79,7 @@ export const loyaltyMembersProviders: readonly Provider[] = [
     ViewPointsMember,
     CorrectPoints,
     ViewPointsLiability,
+    ViewPointsFigures,
     SetLiabilityAlert,
     ReadCustomerPoints,
     ListCustomersWithPoints,
@@ -103,6 +110,13 @@ export const loyaltyMembersProviders: readonly Provider[] = [
     ): LoyaltyMembersFacade => ({
       adminCustomerPoints: (context, accountIds) => points.execute(context, { accountIds }),
       adminCustomersWithPoints: (context, limit) => holders.execute(context, { limit }),
+    }),
+  },
+  {
+    provide: LOYALTY_REPORT_FACADE,
+    inject: [ViewPointsFigures],
+    useFactory: (figures: ViewPointsFigures): LoyaltyReportFacade => ({
+      pointsFigures: (context, window) => figures.execute(context, window),
     }),
   },
 ];

@@ -38,6 +38,7 @@ const disputes = Array.from({ length: 25 }, (_, n) => n).map((n) => {
   return {
     disputeId: id(700 + n),
     orderId: id(500 + n),
+    orderReference: i === 3 ? null : `MP-7K3D-9Q${String(n).padStart(2, '0')}`,
     sellers:
       i === 1
         ? [

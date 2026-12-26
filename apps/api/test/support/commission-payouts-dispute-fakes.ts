@@ -28,6 +28,12 @@ import {
   netBySellerOrder,
   type LedgerEntry,
 } from '../../src/modules/commission-payouts/domain/ledger';
+import type { AdminNames } from '../../src/modules/commission-payouts/application/ports/admin-names';
+import type {
+  OrderLabels,
+  OrderOfReference,
+  SellerOrderLabel,
+} from '../../src/modules/commission-payouts/application/ports/order-labels';
 import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import type { SecurityEventInput } from '../../src/platform/security-events/security-event-catalogue';
 import type { SecurityEvents } from '../../src/platform/security-events/security-events';
@@ -252,6 +258,59 @@ export class FakeSellerNames implements SellerNames {
     if (this.unavailable) return Promise.resolve('unavailable' as const);
     return Promise.resolve(
       new Map(sellerIds.map((id) => [id, this.names.get(id) ?? null] as const)),
+    );
+  }
+}
+
+/** Ordering's references as this module reads them; `allowed` is ordering.order.view. */
+export class FakeOrderLabels implements OrderLabels {
+  readonly orders = new Map<string, string>();
+  readonly sellerOrders = new Map<string, SellerOrderLabel>();
+  allowed = true;
+  down = false;
+  /** Called on every read, to check where it runs. */
+  onRead: () => void = () => undefined;
+
+  labelsOf(_context: CallContext, ids: Parameters<OrderLabels['labelsOf']>[1]) {
+    this.onRead();
+    const pick = <T>(from: ReadonlyMap<string, T>, wanted: readonly string[] = []) =>
+      new Map(
+        wanted.flatMap((id) => {
+          const label = this.allowed && !this.down ? from.get(id) : undefined;
+          return label === undefined ? [] : [[id, label] as const];
+        }),
+      );
+    return Promise.resolve({
+      orders: pick(this.orders, ids.orderIds),
+      sellerOrders: pick(this.sellerOrders, ids.sellerOrderIds),
+    });
+  }
+
+  orderOf(_context: CallContext, reference: string): Promise<OrderOfReference> {
+    this.onRead();
+    if (this.down) return Promise.reject(new Error('ordering is down'));
+    if (!this.allowed) return Promise.resolve({ kind: 'not-allowed' });
+    const found = [...this.orders].find(([, label]) => label === reference);
+    return Promise.resolve(
+      found === undefined
+        ? { kind: 'unknown' }
+        : { kind: 'found', orderId: found[0] as Id<'Order'> },
+    );
+  }
+}
+
+export class FakeAdminNames implements AdminNames {
+  readonly names = new Map<string, string>();
+  onRead: () => void = () => undefined;
+  namesOf(_context: CallContext, accountIds: readonly Id<'Account'>[]) {
+    this.onRead();
+    return Promise.resolve(
+      new Map(
+        accountIds.flatMap((id) => {
+          const name = this.names.get(id);
+          return name === undefined ? [] : [[id, name] as const];
+        }),
+      ),
     );
   }
 }

@@ -78,6 +78,24 @@ export interface MemberPointsReader {
   ): Promise<readonly MemberEntry[]>;
   totals(market: MarketContext): Promise<PointsTotals>;
   moved(market: MarketContext, from: Temporal.Instant, to: Temporal.Instant): Promise<PointsMoved>;
+  /**
+   * How many buyers have an entry of the kind in the time, for SPEND only those with points used after
+   * what went back; it stops counting at `limit`.
+   */
+  movers(
+    market: MarketContext,
+    kind: 'PENDING' | 'SPEND',
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+    limit: number,
+  ): Promise<number>;
+  /** The usable points whose written end is after `now`, and how many buyers have them. */
+  ending(
+    market: MarketContext,
+    now: Temporal.Instant,
+  ): Promise<{ readonly points: bigint; readonly buyers: number }>;
+  /** The members, at most `limit`, by id. */
+  memberIds(market: MarketContext, limit: number): Promise<readonly Id<'Account'>[]>;
 }
 
 export const MEMBER_POINTS_READER = Symbol('MEMBER_POINTS_READER');
