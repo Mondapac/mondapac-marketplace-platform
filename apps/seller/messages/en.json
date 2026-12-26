@@ -5147,7 +5147,9 @@
       "disputes": "Disputes",
       "seller-cashback": "Cashback to exclusive customers",
       "commission-tax": "Tax on commission",
-      "refunded-commission-tax": "Tax on commission returned"
+      "refunded-commission-tax": "Tax on commission returned",
+      "seller-points": "Extra points for buyers",
+      "seller-points-tax": "Tax on extra points"
     },
     "col": {
       "when": "Date",
@@ -5167,7 +5169,11 @@
       "cashback-seller": "Cashback to exclusive customers",
       "refund-cashback-seller": "Cashback returned",
       "commission-tax": "Tax on commission",
-      "refund-commission-tax": "Tax on commission returned"
+      "refund-commission-tax": "Tax on commission returned",
+      "seller-points": "Extra points for buyers",
+      "seller-points-tax": "Tax on extra points",
+      "refund-seller-points": "Extra points returned",
+      "refund-seller-points-tax": "Tax on extra points returned"
     },
     "more": "Load more",
     "more-failed": "More rows could not be loaded. Try again.",

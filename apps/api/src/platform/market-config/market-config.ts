@@ -2642,6 +2642,10 @@ const marketSchema = z
      * `corrections` (PR 6.6), in points, given and taken both counted up: what one admin may give or
      * take by hand alone, per buyer and month (AU 2,000) and in all of a month (AU 20,000). More waits
      * for a second admin, up to `maxPoints` in one correction (AU 50,000). Without it nobody corrects.
+     * `shopPoints` (PR 6.8): a shop gives extra points on its own goods and pays for them, at most
+     * `maxPerMajor` for each major unit (AU 5). `startPricePer100Minor`: what it pays for 100 points
+     * until an admin sets a price (AU A$1.00, tax not included). Off or absent, no shop gives any; on,
+     * it still needs the answers of the tax adviser (ADR-0076).
      * Without this section the admin side is unavailable.
      */
     loyalty: z
@@ -2663,6 +2667,13 @@ const marketSchema = z
               buyerMonthPoints <= staffMonthPoints && buyerMonthPoints <= maxPoints,
             'buyerMonthPoints must be at most staffMonthPoints and maxPoints',
           )
+          .optional(),
+        shopPoints: z
+          .strictObject({
+            enabled: z.boolean(),
+            maxPerMajor: z.number().int().min(1).max(100),
+            startPricePer100Minor: z.number().int().min(1).max(10_000),
+          })
           .optional(),
       })
       .optional(),

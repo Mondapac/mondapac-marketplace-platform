@@ -2247,6 +2247,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.correction_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['points'] },
     'loyalty.liability_alerts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 6.8: prices, terms and charges are append-only; a charge is only marked as posted.
+    'loyalty.shop_prices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_points': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reversed', 'settled_at', 'state'],
+    },
+    'loyalty.shop_charges': { table: ['INSERT', 'SELECT'], columnUpdate: ['posted_at'] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {

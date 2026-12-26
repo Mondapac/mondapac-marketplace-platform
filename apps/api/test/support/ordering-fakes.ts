@@ -2180,6 +2180,10 @@ export class FakeCommission implements CommissionPayoutsFacade {
   recordSellerCashbackReturn(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
+  /** Ordering never charges a seller for its points (loyalty does). */
+  recordSellerPoints(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
   /** Ordering never asks for a payout anchor (promotions does). */
   sellerOrderPayoutAnchor(): Promise<never> {
     return Promise.reject(new Error('not used'));

@@ -39,6 +39,7 @@ import { PrismaMemberPointsReader } from '../../src/modules/loyalty/infrastructu
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaProgramRepository } from '../../src/modules/loyalty/infrastructure/prisma-program.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
+import { PrismaShopPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-shop-points.repository';
 import type { RevertRequest } from '../../src/platform/change-review/change-review';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -165,6 +166,7 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
       unitOfWork: db.unitOfWork,
       points,
       activities: new PrismaActivityRepository(db.service),
+      shopPoints: new PrismaShopPointsRepository(db.service),
       ids,
       clock,
     };

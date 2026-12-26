@@ -31,6 +31,8 @@ import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastru
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaProgramRepository } from '../../src/modules/loyalty/infrastructure/prisma-program.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
+import { ClosedShopPointsGate } from '../../src/modules/loyalty/infrastructure/closed-shop-points-gate';
+import { PrismaShopPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-shop-points.repository';
 import { EventCatalogue } from '../../src/platform/events/event-catalogue';
 import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
@@ -98,12 +100,18 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       programs: new PrismaProgramRepository(db.service),
       redemptions: new PrismaRedemptionRepository(db.service),
       activities: new PrismaActivityRepository(db.service),
+      shopPoints: new PrismaShopPointsRepository(db.service),
+      shopGate: new ClosedShopPointsGate(),
       corrections: new PrismaCorrectionsRepository(db.service),
       past: {
         hasOrdered: () => Promise.resolve(false),
         hasReturned: () => Promise.resolve(false),
       },
-      policy: { program: () => ({ ...own, enabled: true, taxConfirmed: true }) },
+      policy: {
+        program: () => ({ ...own, enabled: true, taxConfirmed: true }),
+        settings: () => own,
+        shopPoints: () => null,
+      },
       makers,
       plans: { planNow: () => Promise.resolve(null), named: () => Promise.resolve([]) },
       checks: { objection: () => Promise.resolve(null) },

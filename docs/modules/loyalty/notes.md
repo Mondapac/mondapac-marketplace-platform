@@ -419,6 +419,35 @@ prices them and gives them.
 - An event that is dead leaves a row in `promotions.referral_points` without entries here
   (FE-20261226-referral-points-not-given-check).
 
+## Extra points a shop pays for (PR 6.8, ADR-0076)
+
+A shop gives extra points on its own goods and pays Mondapac for them. **Closed:** `ClosedShopPointsGate` always says
+no, and `loyalty.shopPoints.enabled` is off in Australia.
+
+- **What a shop sets** (`loyalty.shop_terms`, `loyalty.own-shop-points.manage`): whole extra points per major unit, up
+  to `maxPerMajor` of the Market (AU 5), on all it sells or on up to 50 products. One arrangement a shop. 0 turns it off,
+  also while the gate is closed. Each save is a new version; an order takes the one in force when it was placed.
+- **The price** (`loyalty.shop_prices`): what 100 points cost a shop, without tax. An admin sets it with
+  `loyalty.program.publish` and a two-step code; until then it is `startPricePer100Minor` (AU A$1.00). A shop keeps the
+  price it saved with. The admin route also answers what 100 points are worth to a buyer at most (`worthPer100Minor`):
+  above the price Mondapac pays the difference, and a shop could buy points for its friends at a profit.
+- **When they are given.** With the points of the order, in the same unit, only on a part that has points of its own.
+  Rounded down per part. No points for what store credit paid, nor in the buyer's own shop.
+- **They follow their part** (`loyalty.shop_points`): final with it, gone with it. A refund takes back the share of the
+  goods they were for: with chosen products, only a refund of those. Entries have the source `SHOP`.
+- **The charge** (`loyalty.shop_charges`): written when the points become final, returned in part when a later refund
+  takes some back. Posted to the seller ledger after the unit, and again by the job every 15 minutes while `posted_at`
+  is empty. Rows that stay empty for hours mean the seller ledger refuses them: see the log of
+  `loyalty.settle-due-points`.
+- **Points that end unused** give nothing back to the shop (owner decision).
+- **An erased buyer**: waiting extra points end without a charge. A refund after the erasure gives the shop nothing
+  back: the closed account takes no entry any more.
+- **What a buyer sees**: `mine/earning?shops=...` answers the shops that give extra points now, for up to 50 shops.
+
+**Before the gate opens:** the document a shop gets for the charge, the adviser's other two answers, the topic
+`seller-points` of the tax module in place of `ClosedShopPointsGate`, FE-20261226-shop-points-in-reports and
+FE-20261226-shop-points-worth-above-price.
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -426,6 +455,11 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.8: migrations `loyalty_shop_points`, `ledger_seller_points_kinds` and `ledger_seller_points_kinds_validate`, then
+API and worker together, then the panels. `down.sql` refuses once a price or a shop's terms are saved, or a charge is in
+the seller ledger. From the first charge on never roll the code back past it: older code leaves the charge out of the
+balance and pays the shop too much.
 
 PR 6.7, part 2: migration `referral_points` (promotions and loyalty), then API and worker together, then the admin
 panel and the site, before a program with points is published: an older worker does not know the event, and an

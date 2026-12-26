@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-shop-points-worth-above-price",
+  "area": "users",
+  "title": "Refuse a price for extra points below what they are worth",
+  "desc": "The admin page only shows what 100 points are worth to a buyer beside what a shop pays for them. When the worth is higher, Mondapac pays the difference, and a shop can buy points for friends at a profit. Decide whether to refuse such a price or reward, or to warn only.",
+  "src": "marketing PR 6.8",
+  "date": "2026-12-26",
+  "trig": "before the gate of the extra points opens",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -34,6 +34,11 @@ import {
 } from './application/ports/activity.repository';
 import { BUYER_PAST } from './application/ports/buyer-past';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
+import { SHOP_POINTS_GATE, type ShopPointsGate } from './application/ports/shop-points-gate';
+import {
+  SHOP_POINTS_REPOSITORY,
+  type ShopPointsRepository,
+} from './application/ports/shop-points.repository';
 import { EarnOrderPoints } from './application/use-cases/earn-order-points.use-case';
 import { SettleDuePoints } from './application/use-cases/settle-due-points.use-case';
 import { SettleOrderPoints } from './application/use-cases/settle-order-points.use-case';
@@ -72,6 +77,8 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         UNIT_OF_WORK,
         POINTS_REPOSITORY,
         ACTIVITY_REPOSITORY,
+        SHOP_POINTS_REPOSITORY,
+        SHOP_POINTS_GATE,
         ID_GENERATOR,
         CLOCK,
         MarketRegistry,
@@ -87,6 +94,8 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         unitOfWork: UnitOfWork,
         points: PointsRepository,
         activities: ActivityRepository,
+        shopPoints: ShopPointsRepository,
+        shopGate: ShopPointsGate,
         ids: IdGenerator,
         clock: Clock,
         markets: MarketRegistry,
@@ -101,6 +110,8 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
         unitOfWork,
         points,
         activities,
+        shopPoints,
+        shopGate,
         ids,
         clock,
         policy: new ConfigLoyaltyPolicy(markets),
@@ -111,6 +122,7 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
           memberships,
           {
             offerPrimaryCategories: (context, ids) => catalog.offerPrimaryCategories(context, ids),
+            offerSellUnits: (context, ids) => catalog.offerSellUnits(context, ids),
             categoryTree: (context) => index.categoryTree(context),
           },
           customers,

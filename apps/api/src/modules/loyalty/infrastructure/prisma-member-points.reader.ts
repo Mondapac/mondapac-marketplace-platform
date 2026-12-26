@@ -156,6 +156,7 @@ export class PrismaMemberPointsReader implements MemberPointsReader {
       orderId: (row.orderId ?? row.award?.orderId ?? null) as Id<'Order'> | null,
       activity: row.award?.kind ?? null,
       invite: row.sourceKind === 'INVITE' ? (INVITE_SIDES[Number(row.sourceStep)] ?? null) : null,
+      shop: row.sourceKind === 'SHOP',
       reward: row.redemption?.kind ?? null,
       correction: row.correction && correctionOf(row.correction),
     }));

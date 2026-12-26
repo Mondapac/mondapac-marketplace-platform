@@ -11960,7 +11960,9 @@
         "disputes": "Disputes",
         "seller-cashback": "Cashback to exclusive customers",
         "commission-tax": "Tax on commission",
-        "refunded-commission-tax": "Tax on commission returned"
+        "refunded-commission-tax": "Tax on commission returned",
+        "seller-points": "Extra points for buyers",
+        "seller-points-tax": "Tax on extra points"
       },
       "kind": {
         "sale": "Sale",
@@ -11974,7 +11976,11 @@
         "cashback-seller": "Cashback to exclusive customers",
         "refund-cashback-seller": "Cashback returned",
         "commission-tax": "Tax on commission",
-        "refund-commission-tax": "Tax on commission returned"
+        "refund-commission-tax": "Tax on commission returned",
+        "seller-points": "Extra points for buyers",
+        "seller-points-tax": "Tax on extra points",
+        "refund-seller-points": "Extra points returned",
+        "refund-seller-points-tax": "Tax on extra points returned"
       },
       "empty": "No ledger rows yet. They appear when this seller's orders are paid.",
       "unavailable": "The commission details could not be loaded.",
@@ -41135,6 +41141,11 @@
           "NEW_SHOP": "New store",
           "NEW_CATEGORY": "New category"
         },
+        "invite": {
+          "referrer": "Invited a friend",
+          "friend": "Joined by an invite"
+        },
+        "shop": "Extra points from the store",
         "a-way": "Another way to earn",
         "reward": {
           "COUPON": "Used for a coupon",

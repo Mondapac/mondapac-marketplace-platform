@@ -436,6 +436,7 @@
   { "name": "commission-payouts.record-seller-cashback-return", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-delivered", "rule": "system" },
   { "name": "commission-payouts.record-seller-order-paid", "rule": "system" },
+  { "name": "commission-payouts.record-seller-points", "rule": "system" },
   { "name": "commission-payouts.release-cancelled-rewards", "rule": "system" },
   { "name": "commission-payouts.released-sales", "rule": "system" },
   { "name": "commission-payouts.run-payouts", "rule": "system" },

@@ -13,21 +13,29 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { UuidV7IdGenerator } from '../../../platform/ids/uuid-v7-id-generator';
 import type { ActivityTerms, ActivityWay } from '../domain/activities';
+import type { ShopPointsTerms } from '../domain/shop-points';
 import { ConfigLoyaltyPolicy } from '../infrastructure/config-loyalty-policy';
 import type { PurchasePointsDependencies } from './loyalty-dependencies';
-import type { LoyaltyPolicy, LoyaltySettings } from './ports/loyalty-policy';
+import type {
+  LoyaltyPolicy,
+  LoyaltySettings,
+  ShopPointsPolicy,
+  ShopPointsSettings,
+} from './ports/loyalty-policy';
 import type {
   Purchase,
   PurchaseHistory,
   PurchasePart,
   PurchasePeers,
   Release,
+  ShopChargeRequest,
 } from './ports/purchase-peers';
 import { InMemoryCorrections } from './testing/in-memory-corrections';
 import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPoints } from './testing/in-memory-points';
 import { forgetBuyer } from './points-ledger';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
+import { InMemoryShopPoints } from './testing/in-memory-shop-points';
 import { EarnOrderPoints } from './use-cases/earn-order-points.use-case';
 import { SettleDuePoints } from './use-cases/settle-due-points.use-case';
 import { SettleOrderPoints } from './use-cases/settle-order-points.use-case';
@@ -91,10 +99,23 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
   let returned: boolean;
   let refunded: Id<'SellerOrder'>[];
   let lost: Id<'SellerOrder'>[];
+  /** The extra points of shops: what they set, the tax answers, and what reached their ledger. */
+  let shopPoints: InMemoryShopPoints;
+  let shopSettings: ShopPointsSettings | null;
+  let taxAnswers: { taxRateBps: number } | null;
+  let products: Map<Id<'Offer'>, Id<'Product'>>;
+  let charged: ShopChargeRequest[];
+  let payoutsDown: boolean;
   let deps: PurchasePointsDependencies;
 
   beforeEach(() => {
     clock = new FixedClock(T0);
+    shopPoints = new InMemoryShopPoints();
+    shopSettings = { enabled: true, maxPerMajor: 5, startPricePer100: 100n, currency };
+    taxAnswers = { taxRateBps: 1000 };
+    products = new Map();
+    charged = [];
+    payoutsDown = false;
     points = new InMemoryPoints();
     activities = new InMemoryActivities();
     before = [];
@@ -156,8 +177,18 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       orders: (_c, _w, after) => page([...orders.keys()] as Id<'Order'>[], after),
       refunded: (_c, _w, after) => page(refunded, after),
       lostSince: () => Promise.resolve(lost),
+      productsOf: () => Promise.resolve(products),
+      chargeShop: (_c, charge) => {
+        if (payoutsDown) return Promise.reject(new Error('commission-payouts is down'));
+        // As the ledger of the shop: once per charge.
+        if (!charged.some(({ chargeId }) => chargeId === charge.chargeId)) charged.push(charge);
+        return Promise.resolve();
+      },
     };
-    const policy: LoyaltyPolicy = { settings: () => settings };
+    const policy: LoyaltyPolicy & ShopPointsPolicy = {
+      settings: () => settings,
+      shopPoints: () => shopSettings,
+    };
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       points,
@@ -166,6 +197,8 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       clock,
       policy,
       peers,
+      shopPoints,
+      shopGate: { open: () => Promise.resolve(taxAnswers) },
     };
   });
 
@@ -177,6 +210,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     credit: 0n,
     refundedGoods: 0n,
     refundPending: false,
+    lines: [],
     ...over,
   });
   const order = (...parts: PurchasePart[]): Purchase => {
@@ -638,6 +672,170 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       expect(awards()).toEqual(['FIRST_ORDER 100 ENDED']);
       expect(monthGiven()).toEqual([0]);
       expect(balance()).toEqual([0, 0]);
+    });
+  });
+
+  describe('extra points a shop pays for', () => {
+    const gives = (over: Partial<ShopPointsTerms> = {}) =>
+      shopPoints.allTerms.push({
+        sellerId: SHOP,
+        version: shopPoints.allTerms.length + 1,
+        perMajor: 2,
+        productIds: null,
+        pricePer100: 100n,
+        currency,
+        setAt: days(-1),
+        setBy: id<'Account'>(),
+        ...over,
+      });
+    /** One line a number: what it cost, in whole units. */
+    const lined = (goods: number[], over: Partial<PurchasePart> = {}) =>
+      part(
+        goods.reduce((sum, one) => sum + one, 0),
+        {
+          lines: goods.map((one) => ({
+            offerId: id<'Offer'>(),
+            goods: money(one),
+            refundedGoods: 0n,
+          })),
+          ...over,
+        },
+      );
+    const extra = (placed: Purchase) => shopPoints.rows.get(placed.parts[0]!.sellerOrderId);
+
+    it('come beside the points of the order, become final with them, and are charged then', async () => {
+      gives();
+      const placed = order(lined([80]));
+      expect(await earn(placed)).toEqual(outcome('given'));
+      expect(await earn(placed)).toEqual(outcome('decided-before'));
+      expect(balance()).toEqual([80 + 160, 0]);
+      expect(charged).toEqual([]);
+      release(placed, {});
+      clock.set(days(7));
+      expect(await settle(placed)).toEqual(outcome('final'));
+      await settle(placed);
+      await settleDue();
+      expect(balance()).toEqual([0, 240]);
+      expect(points.entries.filter(({ shopPart }) => shopPart !== null)).toHaveLength(2);
+      const { orderId, parts } = placed;
+      expect(charged).toEqual([
+        {
+          chargeId: shopPoints.charges[0]!.id,
+          kind: 'CHARGE',
+          orderId,
+          sellerOrderId: parts[0]!.sellerOrderId,
+          sellerId: SHOP,
+          amount: 160n, // 160 points at 100 for 100
+          currency,
+          taxRateBps: 1000,
+          at: days(7),
+        },
+      ]);
+    });
+
+    it('are for the chosen products only, and a refund of others takes none back', async () => {
+      const wanted = id<'Product'>();
+      gives({ productIds: [wanted] });
+      const placed = order(lined([30, 50]));
+      const [first, second] = placed.parts[0]!.lines;
+      products = new Map([
+        [first!.offerId, wanted],
+        [second!.offerId, id<'Product'>()],
+      ]);
+      await earn(placed);
+      expect(extra(placed)).toMatchObject({ given: 60n, goods: money(30) });
+      release(placed, {});
+      clock.set(days(7));
+      change(placed, {
+        refundedGoods: money(50),
+        lines: [first!, { ...second!, refundedGoods: money(50) }],
+      });
+      await settle(placed);
+      expect(balance()).toEqual([0, 30 + 60]);
+      // A refund of half of the chosen one, after the charge: half of it goes back to the shop.
+      change(placed, {
+        refundedGoods: money(65),
+        lines: [
+          { ...first!, refundedGoods: money(15) },
+          { ...second!, refundedGoods: money(50) },
+        ],
+      });
+      await settle(placed);
+      expect(balance()).toEqual([0, 15 + 30]);
+      expect(charged.map(({ kind, amount }) => [kind, amount])).toEqual([
+        ['CHARGE', 60n],
+        ['RETURN', 30n],
+      ]);
+    });
+
+    it('all go back with a full refund, whichever comes first', async () => {
+      gives();
+      const [early, late] = [order(lined([80])), order(lined([80]))];
+      for (const one of [early, late]) {
+        await earn(one);
+        release(one, {});
+      }
+      change(early, { refundedGoods: money(80) });
+      expect(await settle(early)).toEqual(outcome('ended'));
+      expect(charged).toEqual([]);
+      clock.set(days(7));
+      await settle(late);
+      release(late, { disputeLost: true });
+      await settle(late);
+      expect(balance()).toEqual([0, 0]);
+      expect(charged.map(({ kind, amount }) => [kind, amount])).toEqual([
+        ['CHARGE', 160n],
+        ['RETURN', 160n],
+      ]);
+    });
+
+    it('follow the version in force when the order was placed, within the limit of the Market', async () => {
+      gives({ perMajor: 9 });
+      gives({ perMajor: 1, pricePer100: 300n, setAt: T0.add({ seconds: 1 }) });
+      const placed = order(lined([10]));
+      await earn(placed);
+      expect(extra(placed)).toMatchObject({ given: 50n, termsVersion: 1, pricePer100: 100n });
+    });
+
+    it('are none for what store credit paid, in the own shop of the buyer, or without own points', async () => {
+      gives();
+      gives({ sellerId: OWN_SHOP });
+      const placed = order(lined([80], { credit: money(20) }), lined([10], { sellerId: OWN_SHOP }));
+      await earn(placed);
+      expect(extra(placed)).toMatchObject({ given: 120n });
+      expect(shopPoints.rows.size).toBe(1);
+      await earn(order(lined([0])));
+      expect(shopPoints.rows.size).toBe(1);
+    });
+
+    it.each([
+      ['the tax answers are not in', () => (taxAnswers = null)],
+      ['the Market has them off', () => (shopSettings = { ...shopSettings!, enabled: false })],
+      ['the Market does not know them', () => (shopSettings = null)],
+      ['the shop turned them off', () => gives({ perMajor: 0 })],
+    ])('are none while %s; the points of the order come all the same', async (_name, arrange) => {
+      gives();
+      arrange();
+      expect(await earn(order(lined([80])))).toEqual(outcome('given'));
+      expect(balance()).toEqual([80, 0]);
+      expect(shopPoints.rows.size).toBe(0);
+    });
+
+    it('become final also when the ledger of the shop is down; the charge follows', async () => {
+      gives();
+      const placed = order(lined([80]));
+      await earn(placed);
+      release(placed, {});
+      clock.set(days(7));
+      payoutsDown = true;
+      await settleDue();
+      expect(balance()).toEqual([0, 240]);
+      expect(shopPoints.charges.map(({ posted }) => posted)).toEqual([false]);
+      payoutsDown = false;
+      await settleDue();
+      await settleDue();
+      expect(charged).toHaveLength(1);
+      expect(shopPoints.charges.map(({ posted }) => posted)).toEqual([true]);
     });
   });
 });

@@ -191,6 +191,11 @@
       "buyerMonthPoints": 2000,
       "staffMonthPoints": 20000,
       "maxPoints": 50000
+    },
+    "shopPoints": {
+      "enabled": false,
+      "maxPerMajor": 5,
+      "startPricePer100Minor": 100
     }
   },
   "marketing": {

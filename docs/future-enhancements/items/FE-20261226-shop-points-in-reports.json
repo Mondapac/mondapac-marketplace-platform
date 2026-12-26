@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-shop-points-in-reports",
+  "area": "users",
+  "title": "Extra points shops pay for in the reports",
+  "desc": "Net revenue, a seller's net earnings and the seller's reports leave out the four ledger kinds of the extra points a shop pays for, and their tax. Mondapac's income from them and the cost for the shop have to show.",
+  "src": "marketing PR 6.8, ADR-0076",
+  "date": "2026-12-26",
+  "trig": "before the gate of the extra points opens",
+  "prio": "بالا",
+  "status": "موکول"
+}

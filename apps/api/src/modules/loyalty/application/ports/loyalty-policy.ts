@@ -10,6 +10,21 @@ export interface LoyaltySettings {
   readonly timeZone: string;
 }
 
+/** Within what shops give extra points and an admin sets their price (marketing PR 6.8). */
+export interface ShopPointsSettings {
+  readonly enabled: boolean;
+  /** The most extra points a shop gives per major unit of the currency. */
+  readonly maxPerMajor: number;
+  /** What shops pay for 100 points until an admin sets a price, in minor units without tax. */
+  readonly startPricePer100: bigint;
+  readonly currency: string;
+}
+
+export interface ShopPointsPolicy {
+  /** Null when the Market does not configure them. */
+  shopPoints(market: MarketContext): ShopPointsSettings | null;
+}
+
 /** The Market's settings of the points program. */
 export interface LoyaltyPolicy {
   settings(market: MarketContext): LoyaltySettings;

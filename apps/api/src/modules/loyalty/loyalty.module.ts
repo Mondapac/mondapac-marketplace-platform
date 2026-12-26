@@ -37,6 +37,11 @@ import {
   type RedemptionRepository,
 } from './application/ports/redemption.repository';
 import { REWARD_MAKERS } from './application/ports/reward-makers';
+import { SHOP_POINTS_GATE } from './application/ports/shop-points-gate';
+import {
+  SHOP_POINTS_REPOSITORY,
+  type ShopPointsRepository,
+} from './application/ports/shop-points.repository';
 import type { ProgramDependencies } from './application/program-dependencies';
 import type { RedeemDependencies } from './application/redemption-dependencies';
 import { CancelProgramChange } from './application/use-cases/cancel-program-change.use-case';
@@ -73,10 +78,13 @@ import { loyaltyInfrastructure } from './infrastructure/loyalty-providers';
 import { loyaltyMembersProviders } from './infrastructure/loyalty-members-providers';
 import { invitePointsProviders } from './infrastructure/invite-points-providers';
 import { pointsEndProviders } from './infrastructure/points-end-providers';
+import { shopPointsProviders } from './infrastructure/shop-points-providers';
 import { AdminPointsMembersController } from './presentation/admin-members.controller';
 import { AdminProgramController } from './presentation/admin-program.controller';
 import { endUnusedPointsJob } from './presentation/jobs/end-unused-points.job';
 import { MyPointsController } from './presentation/my-points.controller';
+import { AdminShopPointsController } from './presentation/admin-shop-points.controller';
+import { SellerShopPointsController } from './presentation/seller-shop-points.controller';
 
 const PROGRAM_PORTS: readonly [keyof ProgramDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
@@ -110,6 +118,8 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
   ['policy', PROGRAM_POLICY],
   ['makers', REWARD_MAKERS],
   ['plans', BUYER_PLANS],
+  ['shopPoints', SHOP_POINTS_REPOSITORY],
+  ['shopGate', SHOP_POINTS_GATE],
   ['outbox', OUTBOX_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -124,7 +134,13 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
  */
 @Module({
   imports: [PersistenceModule, ListsModule],
-  controllers: [AdminProgramController, AdminPointsMembersController, MyPointsController],
+  controllers: [
+    AdminProgramController,
+    AdminPointsMembersController,
+    MyPointsController,
+    AdminShopPointsController,
+    SellerShopPointsController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('loyalty'),
     PersistenceModule.outboxWriterFor('loyalty'),
@@ -136,6 +152,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     ...loyaltyMembersProviders,
     ...pointsEndProviders,
     ...invitePointsProviders,
+    ...shopPointsProviders,
     registerJobsFrom('loyalty', [EndUnusedPoints], (end: EndUnusedPoints) => [
       endUnusedPointsJob(end),
     ]),
@@ -206,6 +223,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
         ACTIVITY_REPOSITORY,
         REDEMPTION_REPOSITORY,
         CORRECTIONS_REPOSITORY,
+        SHOP_POINTS_REPOSITORY,
         CLOCK,
       ],
       useFactory: (
@@ -215,6 +233,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
         activities: ActivityRepository,
         redemptions: RedemptionRepository,
         corrections: CorrectionsRepository,
+        shopPoints: ShopPointsRepository,
         clock: Clock,
       ) =>
         new ForgetPointsBuyer(gate, {
@@ -223,6 +242,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
           activities,
           redemptions,
           corrections,
+          shopPoints,
           clock,
         }),
     },
@@ -249,6 +269,8 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     PROGRAM_POLICY,
     REDEMPTION_REPOSITORY,
     REWARD_MAKERS,
+    SHOP_POINTS_GATE,
+    SHOP_POINTS_REPOSITORY,
   ],
 })
 export class LoyaltyModule {}

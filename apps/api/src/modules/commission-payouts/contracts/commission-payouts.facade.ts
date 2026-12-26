@@ -144,6 +144,25 @@ export interface SellerCashbackReturn {
 }
 
 /**
+ * What a seller pays for the extra points it gave a buyer, when they are final (`charge`), or gets
+ * back when a later refund took some back (`return`): marketing PR 6.8, ADR-0076.
+ */
+export interface SellerPointsEntry {
+  /** The charge of the points program (the ledger rows' source: once per entry). */
+  readonly entryId: Id<'LoyaltyShopCharge'>;
+  readonly kind: 'charge' | 'return';
+  readonly orderId: Id<'Order'>;
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  /** Without tax. */
+  readonly amount: bigint;
+  readonly currency: string;
+  /** The tax goes on top of a `charge` at this rate; a `return` gives back its share of that tax. */
+  readonly taxRateBps: number;
+  readonly at: Temporal.Instant;
+}
+
+/**
  * When a delivered seller order's money is released to the seller (its eligibility anchor), for
  * promotions' cashback (customers phase 4c): the credit waits for it, so a refund or a dispute
  * inside the hold can still lower or cancel it. Answered only for a seller order the ledger holds.
@@ -315,6 +334,18 @@ export interface CommissionPayoutsFacade {
   recordSellerCashbackReturn(
     context: CallContext,
     returned: SellerCashbackReturn,
+  ): Promise<Result<'recorded' | 'already-recorded', CommissionPayoutsFailure>>;
+
+  /**
+   * Debits a seller for its extra points from the payout of the seller order they came with, tax on
+   * top, or credits a part of it back (system actor only; loyalty). A debit after that payout is
+   * taken from the next one. Idempotent per entry: `already-recorded`. One charge a seller order, at
+   * most its goods, and no more back than was charged (otherwise
+   * `commission-payouts.ledger-inconsistent`, nothing written).
+   */
+  recordSellerPoints(
+    context: CallContext,
+    entry: SellerPointsEntry,
   ): Promise<Result<'recorded' | 'already-recorded', CommissionPayoutsFailure>>;
 
   /**

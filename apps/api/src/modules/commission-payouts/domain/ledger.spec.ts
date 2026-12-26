@@ -26,6 +26,13 @@ const OLD = {
   'cashback-seller': 70n,
   'refund-cashback-seller': 30n,
 } as const;
+/** What a seller pays for its extra points, and half of it given back (ADR-0076). */
+const POINTS = {
+  'seller-points': 80n,
+  'seller-points-tax': 8n,
+  'refund-seller-points': 40n,
+  'refund-seller-points-tax': 4n,
+} as const;
 const OLD_BALANCE = 10_000n + 800n - 1_500n - 2_000n - 300n + 300n - 400n + 100n - 70n + 30n;
 
 describe('ledger totals', () => {
@@ -42,6 +49,8 @@ describe('ledger totals', () => {
       sellerCashback: 40n,
       commissionTax: 0n,
       refundedCommissionTax: 0n,
+      sellerPoints: 0n,
+      sellerPointsTax: 0n,
       balance: OLD_BALANCE,
     });
   });
@@ -54,6 +63,14 @@ describe('ledger totals', () => {
       commissionTax: 150n,
       refundedCommissionTax: 30n,
       balance: OLD_BALANCE - 150n + 30n,
+    });
+  });
+
+  it('take what the seller pays for its points off, less what a refund gave back', () => {
+    expect(totalsOf({ ...OLD, ...POINTS })).toMatchObject({
+      sellerPoints: 40n,
+      sellerPointsTax: 4n,
+      balance: OLD_BALANCE - 44n,
     });
   });
 
@@ -93,7 +110,7 @@ describe('ledger totals', () => {
       occurredAt: at,
       recordedAt: at,
     });
-    const sums = { ...OLD, 'commission-tax': 150n, 'refund-commission-tax': 30n };
+    const sums = { ...OLD, ...POINTS, 'commission-tax': 150n, 'refund-commission-tax': 30n };
     const rows = LEDGER_KINDS.map((kind) => row(kind, sums[kind]));
     expect(netBySellerOrder(rows, seller, currency)).toEqual([
       { sellerOrderId: 'so', net: totalsOf(sums).balance },

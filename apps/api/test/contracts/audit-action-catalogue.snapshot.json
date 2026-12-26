@@ -3650,6 +3650,36 @@
     }
   },
   {
+    "action": "loyalty.shop-points.priced",
+    "targetType": "loyalty.program",
+    "targetId": "enumOf(points-program)",
+    "actors": ["authenticated"],
+    "before": {
+      "pricePer100Minor": "integer"
+    },
+    "after": {
+      "pricePer100Minor": "integer",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "loyalty.shop-points.set",
+    "targetType": "loyalty.shop-points",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "perMajor": "integer"
+    },
+    "after": {
+      "perMajor": "integer",
+      "pricePer100Minor": "integer",
+      "products": "optional(integer)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "marketing.campaign-email.approved",
     "targetType": "marketing.campaign-email",
     "targetId": "id",

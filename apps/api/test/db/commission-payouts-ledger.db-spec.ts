@@ -615,6 +615,66 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
     expect(listed.find((row) => row.kind === 'refund-commission-tax')).toEqual(back);
   });
 
+  it('takes a charge for extra points and its tax once, and only in their shape (ADR-0076)', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const paid = factOf(sellerId);
+    const row = (
+      kind: LedgerEntry['kind'],
+      amount: bigint,
+      sourceId: LedgerEntry['sourceId'],
+      over: Partial<LedgerEntry> = {},
+    ): LedgerEntry => ({
+      ...paid[0]!,
+      id: ids.next<'LedgerEntry'>(),
+      kind,
+      orderLineId: null,
+      amount: money(amount, currency),
+      rateBps: null,
+      baseAmount: null,
+      sourceId,
+      ...over,
+    });
+    const append = (...rows: LedgerEntry[]) => value(market, () => ledger.append(market, rows));
+    await append(...paid);
+    const sumsOf = async () =>
+      totalsOf(
+        Object.fromEntries(
+          (await value(market, () => ledger.sums(market, sellerId))).map((s) => [s.kind, s.amount]),
+        ),
+      );
+    const before = await sumsOf();
+    const [charge, back] = [ids.next<'LoyaltyShopCharge'>(), ids.next<'LoyaltyShopCharge'>()];
+    const taxed = (base: bigint) => ({ rateBps: 1000, baseAmount: base });
+    const charged = () => [
+      row('seller-points', 80n, charge),
+      row('seller-points-tax', 8n, charge, taxed(80n)),
+    ];
+    expect(await append(...charged())).toBe(2);
+    expect(await append(...charged())).toBe(0);
+    await append(
+      row('refund-seller-points', 40n, back),
+      row('refund-seller-points-tax', 4n, back, taxed(40n)),
+    );
+    expect(await sumsOf()).toEqual({
+      ...before,
+      sellerPoints: 40n,
+      sellerPointsTax: 4n,
+      balance: before.balance - 44n,
+    });
+    const source = () => ids.next<'LoyaltyShopCharge'>();
+    for (const wrong of [
+      row('seller-points', 80n, null),
+      row('seller-points', 0n, source()),
+      row('seller-points', 80n, source(), taxed(80n)),
+      row('seller-points', 80n, source(), { orderLineId: paid[0]!.orderLineId }),
+      row('seller-points-tax', 8n, source()),
+      row('seller-points-tax', 8n, source(), { rateBps: 5001, baseAmount: 80n }),
+      row('refund-seller-points-tax', 81n, source(), taxed(80n)),
+    ]) {
+      await expect(append(wrong)).rejects.toThrow(/ledger_entries_\w+_check/);
+    }
+  });
+
   it("appends a seller's cashback once per credit and sums it as a debit", async () => {
     const sellerId = ids.next<'Seller'>();
     const paid = factOf(sellerId);
