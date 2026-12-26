@@ -15,7 +15,7 @@ Mondapac is a marketplace: many sellers sell on one site, and Mondapac runs it. 
 ## The whole platform
 
 <Layers
-  caption="A request goes from top to bottom. Nobody reaches the API or the database directly."
+  caption="A request goes from top to bottom. People reach the API only through an app. Stripe and the couriers send it signed messages directly."
   layers={[
     {
       title: 'People',
@@ -99,7 +99,7 @@ The API talks to other companies through an adapter: one small piece of code tha
         {
           icon: 'package',
           title: 'Couriers',
-          text: 'Uber Direct, DoorDash Drive, Zoom2u and Australia Post',
+          text: 'Mondapac Drive, Uber Direct, DoorDash Drive, Zoom2u and Australia Post',
         },
         { icon: 'key', title: 'Google and Facebook', text: 'Sign-in of buyers' },
         {
@@ -117,7 +117,7 @@ The API talks to other companies through an adapter: one small piece of code tha
 ## Five rules that shape everything
 
 1. **One application, many modules.** The API is one program, so it is simple to run. Inside, more than 30 modules keep their own data and rules, so one can change without breaking the others. See [Backend](/developers/architecture/backend/).
-2. **The browser never talks to the API.** It talks to the server of the app it is on. See [Frontend](/developers/architecture/frontend/).
+2. **The browser sends its requests to the app it is on, not to the API.** Only public pictures of the buyer site may come straight from the API or a CDN. See [Frontend](/developers/architecture/frontend/).
 3. **Modules talk in two ways only:** a direct question through a public door, or an event that says what has happened. See [Modules and events](/developers/architecture/domains/).
 4. **Every request belongs to one Market.** A Market is a country with its own currency, tax and languages. Australia is the first one. See [How the platform grows](/developers/architecture/growth/).
 5. **Money is a whole number with a currency.** $12.50 is stored as `1250` and `AUD`, never as a decimal.

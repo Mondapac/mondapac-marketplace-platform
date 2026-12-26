@@ -14,12 +14,10 @@ const placed = steps.map((step) => {
   if (from < 0 || to < 0) throw new Error(`Unknown party in the step "${step.text}"`);
   const first = Math.min(from, to);
   const span = Math.abs(from - to) + 1;
-  // A step inside one party needs the room of two columns for its words.
-  const start = span === 1 && first === parties.length - 1 ? first : first + 1;
   return {
     ...step,
     way: span === 1 ? 'self' : to > from ? 'right' : 'left',
-    style: `--start:${start};--span:${Math.max(span, 2)}`,
+    style: `--start:${first + 1};--span:${span}`,
   };
 });
 ---
@@ -30,7 +28,7 @@ const placed = steps.map((step) => {
       {parties.map((party) => <li>{party}</li>)}
     </ul>
     <div class="mp-lines" aria-hidden="true">{parties.map(() => <span />)}</div>
-    <ol>
+    <ol role="list">
       {placed.map((step) => (
         <li class={`mp-step mp-step-${step.way}`} style={step.style}>
           <span class="mp-who">

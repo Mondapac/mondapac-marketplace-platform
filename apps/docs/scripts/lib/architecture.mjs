@@ -58,7 +58,7 @@ export const AREAS = [
       promotions: 'Discounts, coupons and the referral of friends',
       marketing: 'Campaigns, occasions and the referral of sellers',
       loyalty: 'Points and rewards',
-      engagement: 'Followed stores, favourites and visits',
+      engagement: 'Followed stores, viewed products, and counts of what buyers see and click',
       reviews: 'Reviews and ratings, and their checking',
     },
   },
@@ -130,30 +130,44 @@ export const eventWords = (name) =>
     .replace(/(?<!^)([A-Z])/g, ' $1')
     .toLowerCase();
 
+/** The names of the events in a file: `export const OrderPaid = defineEvent({`. */
+export const eventsIn = (text) =>
+  [...text.matchAll(/export const (\w+) = defineEvent\(/g)].map(([, name]) => name);
+
 /**
- * The events a subscriptions file listens to, each with the module that publishes it.
- * @returns {{ from: string, event: string }[]}
+ * The events a subscriptions file listens to. An event can be the `event` of a subscription, an
+ * argument of a helper or a value in a list, so every event that the code below the imports names
+ * counts.
+ * @param {string[]} events the names of all events
  */
-export function subscriptionsIn(text, own) {
-  const publisher = new Map();
-  for (const [, names, path] of text.matchAll(/import \{([^}]*)\} from '([^']+)'/g)) {
-    const from = /domain\/events/.test(path) ? own : /^(?:\.\.\/)+([a-z-]+)$/.exec(path)?.[1];
-    if (from) for (const name of names.split(',')) publisher.set(name.trim(), from);
+export function subscriptionsIn(text, events) {
+  const heard = new Set();
+  const code = text.replaceAll(/import [^;]*;/g, '').replaceAll(/\/\*[^]*?\*\/|\/\/.*/g, '');
+  for (const [, names] of text.matchAll(/import \{([^}]*)\} from/g)) {
+    for (const one of names.split(',')) {
+      const [name, local = name] = one.trim().split(' as ');
+      if (events.includes(name) && new RegExp(`\\b${local}\\b`).test(code)) heard.add(name);
+    }
   }
-  return [...text.matchAll(/\bevent: ([A-Z]\w+)/g)]
-    .filter(([, event]) => publisher.has(event))
-    .map(([, event]) => ({ from: publisher.get(event), event }));
+  return [...heard].sort();
 }
 
 /** Publisher -> its events that somebody hears -> the modules that listen. */
 export function eventMap() {
   const map = new Map();
+  const publisher = new Map(
+    moduleNames().flatMap((name) =>
+      codeOf(name).flatMap((text) => eventsIn(text).map((event) => [event, name])),
+    ),
+  );
+  const all = [...publisher.keys()];
   for (const name of moduleNames()) {
     const folder = join(MODULES, name, 'presentation/subscribers');
     if (!existsSync(folder)) continue;
     for (const file of walk(folder)) {
       if (!file.endsWith('.subscriptions.ts')) continue;
-      for (const { from, event } of subscriptionsIn(readFileSync(file, 'utf8'), name)) {
+      for (const event of subscriptionsIn(readFileSync(file, 'utf8'), all)) {
+        const from = publisher.get(event);
         const events = map.get(from) ?? map.set(from, new Map()).get(from);
         (events.get(event) ?? events.set(event, new Set()).get(event)).add(name);
       }

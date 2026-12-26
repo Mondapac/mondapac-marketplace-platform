@@ -17,7 +17,7 @@ const rows = facts.events
         <details>
           <summary>
             <span class="mp-chip mp-chip-main">{row.from}</span>
-            <span class="mp-event-arrow"><span class="sr-only">is heard by</span></span>
+            <span class="mp-event-arrow"><span>heard by</span></span>
             <span class="mp-chips">{row.to.map((name) => <span class="mp-chip">{name}</span>)}</span>
           </summary>
           <dl>
@@ -29,5 +29,5 @@ const rows = facts.events
       </li>
     ))}
   </ul>
-  <figcaption>On the left the module that says something, on the right the modules that react. Open a row to see its events.</figcaption>
+  <figcaption>First the module that says something, then the modules that react. Open a row to see its events.</figcaption>
 </figure>

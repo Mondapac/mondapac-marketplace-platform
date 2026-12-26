@@ -14,9 +14,9 @@ const data = Object.fromEntries(
 <figure class="mp-diagram not-content">
   <mp-module-map data-first={FIRST} data-modules={JSON.stringify(data)}>
     <p class="mp-legend">
-      <span class="mp-key mp-is-uses">it uses</span>
-      <span class="mp-key mp-is-used-by">uses it</span>
-      <span class="mp-key mp-is-both">both ways</span>
+      <span class="mp-key mp-is-uses">It uses</span>
+      <span class="mp-key mp-is-used-by">Used by</span>
+      <span class="mp-key mp-is-both">Both</span>
     </p>
     <ul class="mp-areas">
       {facts.areas.map((area) => (
@@ -30,7 +30,8 @@ const data = Object.fromEntries(
         </li>
       ))}
     </ul>
-    <div class="mp-module" aria-live="polite">
+    <p class="sr-only" role="status" />
+    <div class="mp-module" role="region" aria-label="The selected module" tabindex="0">
       <strong>{FIRST}</strong>
       <p data-text>{data[FIRST].text}</p>
       <dl>
@@ -69,7 +70,13 @@ const data = Object.fromEntries(
         write('[data-used-by]', usedBy.join(', ') || 'no other module');
       };
       for (const button of buttons)
-        button.addEventListener('click', () => show(button.dataset.module!));
+        button.addEventListener('click', () => {
+          const name = button.dataset.module!;
+          show(name);
+          const { uses, usedBy } = modules[name]!;
+          this.querySelector('[role=status]')!.textContent =
+            `${name}: uses ${uses.length}, used by ${usedBy.length}`;
+        });
       show(this.dataset.first!);
     }
   }

@@ -28,7 +28,7 @@ The same build starts in one of three roles. The variable `APP_ROLE` chooses it,
           icon: 'globe',
           title: 'api',
           tone: 'main',
-          text: 'Answers HTTP requests. It never waits for an email or a slow job.',
+          text: 'Answers HTTP requests. Slow work and almost all emails go to the worker.',
         },
         {
           icon: 'clock',
@@ -84,9 +84,10 @@ Every module is a folder in `apps/api/src/modules` with the same shape. A reques
         },
         { title: 'Events', tone: 'main', text: 'What has happened, in the past tense' },
       ],
+      arrow: 'then the use case saves and calls out, through its ports',
     },
     {
-      title: 'infrastructure: the ways out (fits the ports of application)',
+      title: 'infrastructure: the ways out',
       boxes: [
         { title: 'Repositories', text: 'Read and write the module’s own tables with Prisma' },
         { title: 'Adapters', text: 'Stripe, couriers and other services' },
@@ -134,7 +135,7 @@ An event says that something has happened, such as "seller order ready". The mod
   ]}
 />
 
-An event can arrive twice, or in another order. Each listener keeps a list of what it has seen (its **inbox**) and does nothing the second time.
+An event can arrive twice, or in another order. Most listeners keep a list of what they have seen (the **inbox**) and do nothing the second time. The others read the current state again, so a repeat changes nothing.
 
 ## The database
 

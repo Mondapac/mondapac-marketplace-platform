@@ -7,7 +7,12 @@ import { contentPatterns, readAudience } from '../audience.mjs';
 import { withSwitchesOn } from '../pictures/switches.mjs';
 import { problemsOf, sourceProblem, unknownPending } from '../scripts/check-docs.mjs';
 import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
-import { areaProblems, eventWords, subscriptionsIn } from '../scripts/lib/architecture.mjs';
+import {
+  areaProblems,
+  eventsIn,
+  eventWords,
+  subscriptionsIn,
+} from '../scripts/lib/architecture.mjs';
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
 import { cellName, plain } from '../scripts/lib/markdown.mjs';
@@ -273,15 +278,18 @@ test('every module of the API has its place on the map of the modules', () => {
   ]);
 });
 
-test('the map of the events reads who publishes what a module listens to', () => {
+test('the map of the events reads what a module listens to, also through a helper or a list', () => {
   const file = `
-    import { OrderPaid, type OrderView } from '../../../ordering';
-    import { PointsCounted } from '../../domain/events';
-    subscription({ name: 'a', event: OrderPaid }), subscription({ name: 'b', event: PointsCounted })
+    import { OrderPaid, type OrderView, CardRefunded } from '../../../ordering';
+    import { SpendCapReached as CapReached } from '../../../assistant/contracts/notice';
+    subscription({ name: 'a', event: OrderPaid }), mail(CapReached)
+    // CardRefunded is for later
     handle(event: DomainEvent)`;
-  assert.deepEqual(subscriptionsIn(file, 'loyalty'), [
-    { from: 'ordering', event: 'OrderPaid' },
-    { from: 'loyalty', event: 'PointsCounted' },
-  ]);
+  const events = eventsIn(
+    ['OrderPaid', 'CardRefunded', 'SpendCapReached']
+      .map((name) => `export const ${name} = defineEvent({ version: 1 });`)
+      .join('\n'),
+  );
+  assert.deepEqual(subscriptionsIn(file, events), ['OrderPaid', 'SpendCapReached']);
   assert.equal(eventWords('SeoIndexingChangedV2Event'), 'seo indexing changed');
 });

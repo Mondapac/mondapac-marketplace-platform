@@ -60,7 +60,7 @@ There are four websites. Each is a Next.js app with its own address, its own ser
 
 ## How a click reaches the API
 
-The browser only knows the website it is on. The app's own server passes the request on. This server is called the **BFF**, the backend for the frontend.
+The browser sends its requests to the website it is on, and the app's own server passes them on. Only public pictures of the buyer site may come straight from the API or a CDN. This server is called the **BFF**, the backend for the frontend.
 
 <Sequence
   caption="A seller opens an order and accepts it."

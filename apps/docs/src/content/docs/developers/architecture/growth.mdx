@@ -18,7 +18,7 @@ Mondapac starts with certified products in Australia, and is made to grow in thr
 
 ## Direction 1: a new country
 
-A country is a **Market**. What is different in a country is a setting, not code.
+A country is a **Market**. What is different in a country is a setting, or an adapter at a fixed place. It is never an `if` in the core.
 
 <Layers
   caption="One code for all countries. Each region runs its own copy with its own data."
@@ -38,7 +38,11 @@ A country is a **Market**. What is different in a country is a setting, not code
     {
       title: 'Regions: apps, API, database and files of their own',
       boxes: [
-        { icon: 'globe', title: 'Sydney', text: 'Australia first; New Zealand can join it' },
+        {
+          icon: 'globe',
+          title: 'Sydney',
+          text: 'The first region, for Australia. New Zealand can join it',
+        },
         { icon: 'globe', title: 'Asia', tone: 'planned', text: 'Malaysia' },
         {
           icon: 'globe',
@@ -194,18 +198,18 @@ The platform is one application because that is the simplest way to run it. Its 
 
 ## I want to add something. Where does it go?
 
-| You want to add                      | Where                                                                                     |
-| ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| A country                            | A file in `config/markets`, and its texts in `config/locales`                             |
-| A language                           | The Languages page of the admin panel. No release is needed for one the platform supports |
-| A type of certificate                | The certificate types of the admin panel. No code                                         |
-| A field of a product                 | The attributes of the admin panel. No code                                                |
-| A courier                            | An adapter in `modules/shipping/infrastructure`                                           |
-| A tax rule                           | The `tax` module, never a calculation in another module                                   |
-| A reaction to something that happens | A subscriber in the module that reacts. The publisher does not change                     |
-| An AI feature                        | The module it belongs to. The model is called only through `platform/ai`                  |
-| A new part of the business           | [A new module](/developers/architecture/domains/#when-you-add-a-module)                   |
-| A new line of business               | A folder in `apps/api/src/verticals`, never an `if` in the core                           |
+| You want to add                      | Where                                                                                                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A country                            | A file in `config/markets`, its texts in `config/locales`, its delivery areas and starting data in the other `config` folders, and adapters where needed |
+| A language                           | The Languages page of the admin panel. No release is needed for one the platform supports                                                                |
+| A type of certificate                | The certificate types of the admin panel. Only a new badge drawing needs a release                                                                       |
+| A field of a product                 | The attributes of the admin panel. No code                                                                                                               |
+| A courier                            | An adapter in `modules/shipping/infrastructure`                                                                                                          |
+| A tax rule                           | The `tax` module, never a calculation in another module                                                                                                  |
+| A reaction to something that happens | A subscriber in the module that reacts. The publisher does not change                                                                                    |
+| An AI feature                        | The module it belongs to. The model is called only through `platform/ai`                                                                                 |
+| A new part of the business           | [A new module](/developers/architecture/domains/#when-you-add-a-module)                                                                                  |
+| A new line of business               | A folder in `apps/api/src/verticals`, never an `if` in the core                                                                                          |
 
 ## Before a big change
 

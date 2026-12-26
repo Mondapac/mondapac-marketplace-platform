@@ -81,9 +81,8 @@
 }
 .mp-arrow {
   position: relative;
-  width: fit-content;
   min-height: 2.75rem;
-  margin-inline: auto;
+  margin-inline-start: 50%;
   padding-block: 0.65rem;
   padding-inline-start: 1.25rem;
   font-size: 0.8125rem;
@@ -284,6 +283,8 @@ mp-module-map {
 }
 .mp-area button {
   min-height: 2rem;
+  /* The sticky panel below must not cover the button that has the focus. */
+  scroll-margin-bottom: 16rem;
   cursor: pointer;
 }
 .mp-area button:hover {
@@ -296,12 +297,15 @@ mp-module-map {
 }
 /* The kind of line says the same as the colour. */
 .mp-is-uses:is(button, .mp-key) {
+  padding: calc(0.25rem - 1px) calc(0.6rem - 1px);
   border: 2px solid var(--sl-color-text-accent);
 }
 .mp-is-used-by:is(button, .mp-key) {
+  padding: calc(0.25rem - 1px) calc(0.6rem - 1px);
   border: 2px dashed var(--mp-back);
 }
 .mp-is-both:is(button, .mp-key) {
+  padding: calc(0.25rem - 3px) calc(0.6rem - 3px);
   border: 4px double var(--mp-both);
 }
 :root {
@@ -345,17 +349,47 @@ mp-module-map {
   font-weight: 600;
 }
 
+@media (max-height: 30rem) {
+  .mp-module {
+    position: static;
+  }
+}
+
 /* Events */
 .mp-events > li + li {
   border-top: 1px solid var(--sl-color-gray-5);
 }
 .mp-events summary {
   display: grid;
+  position: relative;
   grid-template-columns: 11rem 2.5rem 1fr;
   gap: 0.75rem;
   align-items: center;
   padding-block: 0.6rem;
+  padding-inline-end: 1.75rem;
+  border-radius: 6px;
   cursor: pointer;
+}
+.mp-events summary::after {
+  position: absolute;
+  inset-inline-end: 0.6rem;
+  top: calc(50% - 0.35rem);
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--sl-color-gray-2);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  content: '';
+}
+.mp-events details[open] > summary::after {
+  rotate: -135deg;
+}
+.mp-events summary:hover {
+  background: var(--sl-color-gray-6);
+}
+.mp-events summary:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
 }
 .mp-events summary::-webkit-details-marker {
   display: none;
@@ -374,6 +408,13 @@ mp-module-map {
 .mp-event-arrow {
   position: relative;
   border-top: 2px solid var(--sl-color-text-accent);
+}
+.mp-event-arrow > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .mp-event-arrow::after {
   position: absolute;
@@ -412,16 +453,22 @@ mp-module-map {
     gap: 0.4rem;
   }
   .mp-event-arrow {
-    width: 0;
-    height: 1.1rem;
-    margin-inline-start: 1.5rem;
     border-top: 0;
-    border-inline-start: 2px solid var(--sl-color-text-accent);
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+  }
+  .mp-event-arrow > span {
+    position: static;
+    clip-path: none;
   }
   .mp-event-arrow::after {
-    top: auto;
-    bottom: 0;
-    inset-inline: -5px auto;
-    rotate: 135deg;
+    content: none;
+  }
+  .mp-module {
+    max-height: 35vh;
+    overflow: auto;
+  }
+  .mp-area button {
+    scroll-margin-bottom: 40vh;
   }
 }

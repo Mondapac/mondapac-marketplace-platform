@@ -22,7 +22,7 @@ An order uses more modules than anything else, so it shows best how the parts wo
     {
       from: 'ordering',
       to: 'Other modules',
-      text: 'cart, pricing, promotions, shipping and tax: what is the total today?',
+      text: 'cart (with today’s prices), promotions, shipping and tax: what is the total today?',
     },
     { from: 'ordering', text: 'Stops here if the total is not the one Sara saw' },
     { from: 'ordering', to: 'Other modules', text: 'inventory: hold the rice and the tea' },
@@ -36,7 +36,7 @@ An order uses more modules than anything else, so it shows best how the parts wo
 
 The browser is never believed. A price from the browser is only compared, and the order is paid when Stripe says so with a signed message, not when Sara's page says so.
 
-**If a step fails, the steps before it are undone.** If the tea is sold out, the hold on the rice ends and nothing is held on the card. If the card is refused, the goods go back on sale.
+**If a step fails, the steps before it are undone.** If the tea is sold out, the rice is not held either, and nothing is held on the card. If the card is refused, the goods go back on sale.
 
 ## 2. The event starts the rest
 
@@ -96,6 +96,8 @@ If the store does not answer in time, a timed job cancels its part and gives Sar
     { from: 'payments', to: 'Stripe', text: 'Transfer to the store’s account' },
   ]}
 />
+
+In Australia a person approves the first payout of a new store. The next ones go by themselves.
 
 ## Where to look in the code
 
