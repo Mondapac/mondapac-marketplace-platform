@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Gallery } from '../src/product/gallery.tsx';
 import { photoUrlBuilder, zoomPhotoOf } from '../src/storefront/photos.ts';
 import { productDetailOf, type ProductDetailBody } from '../src/storefront/product-detail.ts';
 import messages from '../messages/en.json';
 
-// Photo studio 3f: the enlarged view of the product photos (the zoom size, up to 2048 px).
+// The lightbox of the product photos (the zoom size, up to 2048 px).
 
 const PRODUCT = '01990000-0000-7000-8000-000000000900';
 const P1 = '01990000-0000-7000-8000-0000000000a1';
@@ -76,7 +76,7 @@ describe('zoom photo urls', () => {
   });
 });
 
-describe('the enlarged view', () => {
+describe('the lightbox', () => {
   const detail = productDetailOf(body([ref(P1), ref(P2)]), 'en', labels, photo)!;
   const gallery = (withZoom = true) =>
     render(
@@ -90,9 +90,31 @@ describe('the enlarged view', () => {
           zooms={withZoom ? detail.photoZooms : undefined}
           certifications={[]}
           special={false}
+          seller={<a href="/s/kedron">Kedron Butchers</a>}
+          buy={
+            <>
+              <a href="#food">See details</a>
+              <button type="button">Add to cart</button>
+            </>
+          }
         />
       </NextIntlClientProvider>,
     );
+  /** The gallery with the lightbox open on the first photo. */
+  const opened = () => {
+    const view = gallery();
+    const opener = view.getByRole('button', { name: 'Enlarge photo' });
+    fireEvent.click(opener);
+    const dialog = view.container.querySelector<HTMLDialogElement>('dialog.gzoom')!;
+    return { ...view, opener, dialog, isOpen: () => dialog.hasAttribute('open') };
+  };
+  /** The zoom file on show: the last image of the photo, over the page's own file. */
+  const zoomSrc = (dialog: Element) =>
+    [...dialog.querySelectorAll('.gzoom-photo img')].at(-1)?.getAttribute('src');
+  const popped = () =>
+    new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+  beforeEach(() => window.history.replaceState(null, '', '/p/lamb'));
 
   it('has no Enlarge photo button and no dialog without zoom photos', () => {
     const { container, queryByRole } = gallery(false);
@@ -100,7 +122,7 @@ describe('the enlarged view', () => {
     expect(container.querySelector('dialog')).toBeNull();
   });
 
-  it('opens on Enlarge photo at the current photo, with the zoom picture', () => {
+  it("opens at the current photo: the page's file at once, the zoom picture over it", () => {
     const { container, getByRole } = gallery();
     const dialog = container.querySelector('dialog.gzoom')!;
     expect(dialog.hasAttribute('open')).toBe(false);
@@ -108,55 +130,163 @@ describe('the enlarged view', () => {
     expect(dialog.querySelector('img, source')).toBeNull();
     fireEvent.click(getByRole('button', { name: 'Enlarge photo' }));
     expect(dialog.hasAttribute('open')).toBe(true);
-    const picture = dialog.querySelector('picture')!;
-    expect([...picture.children].map((el) => el.tagName)).toEqual(['SOURCE', 'SOURCE', 'IMG']);
-    expect(picture.querySelector('img')!.getAttribute('src')).toBe(url(P1, 'zoom'));
-    expect(picture.querySelector('source')!.getAttribute('srcset')).toBe(url(P1, 'zoom.avif'));
-    expect(dialog.querySelector('.gzoom-title')!.textContent).toBe('Lamb shoulder, photo 1 of 2');
+    const [page, zoom] = dialog.querySelectorAll('.gzoom-photo picture');
+    const slide = container.querySelector('.gslide img')!;
+    expect(page!.querySelector('img')!.getAttribute('srcset')).toBe(slide.getAttribute('srcset'));
+    expect(page!.querySelector('img')!.getAttribute('sizes')).toBe(slide.getAttribute('sizes'));
+    expect([...zoom!.children].map((el) => el.tagName)).toEqual(['SOURCE', 'SOURCE', 'IMG']);
+    expect(zoom!.querySelector('img')!.getAttribute('src')).toBe(url(P1, 'zoom'));
+    expect(zoom!.querySelector('source')!.getAttribute('srcset')).toBe(url(P1, 'zoom.avif'));
+  });
+
+  it('is named by the product, starts on the name and tells which photo is on show', () => {
+    const { dialog, getByRole } = opened();
+    expect(getByRole('dialog', { name: 'Lamb shoulder' })).toBe(dialog);
+    expect(document.activeElement).toBe(getByRole('heading', { name: 'Lamb shoulder' }));
+    const status = dialog.querySelector('[role="status"]')!;
+    expect(status.textContent).toBe('Photo 1 of 2');
+    fireEvent.click(getByRole('button', { name: 'Next photo' }));
+    expect(status.textContent).toBe('Photo 2 of 2');
+    expect(dialog.querySelector('.gzoom-count')!.textContent).toBe('2/2');
   });
 
   it('opens on the photo that was clicked, moves with Next, Previous and the arrow keys', () => {
     const { container, getByRole } = gallery();
-    const slides = container.querySelectorAll('.gslide');
-    fireEvent.click(slides[1]!);
+    fireEvent.click(container.querySelectorAll('.gslide')[1]!);
     const dialog = container.querySelector('dialog.gzoom')!;
-    const src = () => dialog.querySelector('img')!.getAttribute('src');
-    expect(src()).toBe(url(P2, 'zoom'));
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
     fireEvent.click(getByRole('button', { name: 'Next photo' }));
-    expect(src()).toBe(url(P1, 'zoom'));
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
     fireEvent.click(getByRole('button', { name: 'Previous photo' }));
-    expect(src()).toBe(url(P2, 'zoom'));
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
-    expect(src()).toBe(url(P1, 'zoom'));
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
     fireEvent.keyDown(dialog, { key: 'ArrowLeft' });
-    expect(src()).toBe(url(P2, 'zoom'));
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
   });
 
-  it('zooms in and out, and closes with Close', () => {
-    const { container, getByRole } = gallery();
-    fireEvent.click(getByRole('button', { name: 'Enlarge photo' }));
-    const dialog = container.querySelector('dialog.gzoom')!;
+  it("leaves the browser's own arrow keys and those of the buy area alone", () => {
+    const { dialog, getByRole } = opened();
+    fireEvent.keyDown(dialog, { key: 'ArrowRight', altKey: true });
+    fireEvent.keyDown(getByRole('button', { name: 'Add to cart' }), { key: 'ArrowRight' });
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
+  });
+
+  it('shows a photo from its thumbnail and marks the current one', () => {
+    const { dialog } = opened();
+    const thumbs = within(dialog).getByRole('group', { name: 'Photos' });
+    const second = within(thumbs).getByRole('button', { name: 'Photo 2' });
+    expect(second.getAttribute('aria-current')).toBeNull();
+    fireEvent.click(second);
+    expect(second.getAttribute('aria-current')).toBe('true');
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+  });
+
+  it('zooms in and out, and closes with Close back on the button that opened it', async () => {
+    const { dialog, getByRole, opener } = opened();
     const stage = dialog.querySelector('.gzoom-stage')!;
     fireEvent.click(getByRole('button', { name: 'Zoom in' }));
     expect(stage.classList.contains('zoomed')).toBe(true);
-    expect(getByRole('button', { name: 'Zoom in' }).getAttribute('aria-pressed')).toBe('true');
+    expect(getByRole('button', { name: 'Zoom out' })).toBeTruthy();
     // Zoomed in, the arrow keys pan the photo instead of changing it.
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
-    expect(dialog.querySelector('img')!.getAttribute('src')).toBe(url(P1, 'zoom'));
-    fireEvent.click(dialog.querySelector('img')!);
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
+    fireEvent.click(dialog.querySelector('.gzoom-photo img')!);
     expect(stage.classList.contains('zoomed')).toBe(false);
+    const gone = popped();
     fireEvent.click(getByRole('button', { name: 'Close' }));
+    await gone;
     expect(dialog.hasAttribute('open')).toBe(false);
     expect(dialog.querySelector('img')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('closes on a press beside the panel, never on a drag that ends or starts there', async () => {
+    const { dialog, isOpen } = opened();
+    const panel = dialog.querySelector('.gzoom-panel')!;
+    const press = (down: Element, up: Element) => {
+      fireEvent.pointerDown(down);
+      fireEvent.pointerUp(up);
+      // The browser sends the click to what both ends share: the dialog.
+      fireEvent.click(down === up ? down : dialog);
+    };
+    press(panel, dialog);
+    press(dialog, panel);
+    press(panel, panel);
+    expect(isOpen()).toBe(true);
+    const gone = popped();
+    press(dialog, dialog);
+    expect(isOpen()).toBe(false);
+    await gone;
+  });
+
+  it("closes on the browser's Back, which stays on the page", async () => {
+    const { isOpen } = opened();
+    const back = vi.spyOn(window.history, 'back');
+    const gone = popped();
+    window.history.go(-1);
+    await gone;
+    expect(isOpen()).toBe(false);
+    expect(window.location.pathname).toBe('/p/lamb');
+    // Its entry is gone already: going back once more would leave the page.
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
+  it('takes its history entry away when it closes in another way', async () => {
+    const before: unknown = window.history.state;
+    const { getByRole } = opened();
+    expect(window.history.state).not.toEqual(before);
+    const gone = popped();
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    await gone;
+    expect(window.history.state).toEqual(before);
+  });
+
+  it('follows a link to a part of the page, in the place of its history entry', () => {
+    const back = vi.spyOn(window.history, 'back');
+    const { getByRole, isOpen } = opened();
+    const entries = window.history.length;
+    fireEvent.click(getByRole('link', { name: 'See details' }));
+    expect(isOpen()).toBe(false);
+    expect(window.location.hash).toBe('#food');
+    expect(window.history.length).toBe(entries);
+    expect(back).not.toHaveBeenCalled();
+    back.mockRestore();
+  });
+
+  it('holds the page still while open', async () => {
+    const root = document.documentElement;
+    const { getByRole } = opened();
+    expect(root.style.overflow).toBe('hidden');
+    const gone = popped();
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    await gone;
+    expect(root.style.overflow).toBe('');
+  });
+
+  it('keeps a photo whose zoom file fails, and drops it only when both files fail', () => {
+    const { dialog, container } = opened();
+    const [page, zoom] = dialog.querySelectorAll('.gzoom-photo img');
+    fireEvent.error(zoom!);
+    expect(zoomSrc(dialog)).toBe(page!.getAttribute('src'));
+    expect(dialog.querySelector('.gzoom-photo img')!.getAttribute('alt')).toBe(
+      'Lamb shoulder, photo 1',
+    );
+    fireEvent.error(page!);
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+    expect(container.querySelectorAll('.gslide')).toHaveLength(1);
   });
 
   it('leaves out the zoom of a photo that failed to load, so the counts stay in step', () => {
-    const { container, getByRole } = gallery();
+    const { container, getByRole, queryByRole } = gallery();
     fireEvent.error(container.querySelectorAll('.gslide img')[0]!);
     fireEvent.click(getByRole('button', { name: 'Enlarge photo' }));
     const dialog = container.querySelector('dialog.gzoom')!;
-    expect(dialog.querySelector('img')!.getAttribute('src')).toBe(url(P2, 'zoom'));
-    expect(dialog.querySelector('.gzoom-nav')).toBeNull();
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+    // One photo left: nothing to move between.
+    expect(queryByRole('button', { name: 'Next photo' })).toBeNull();
+    expect(dialog.querySelector('.gzoom-ths, .gzoom-count')).toBeNull();
   });
 });
 

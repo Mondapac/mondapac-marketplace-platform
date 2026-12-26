@@ -14378,7 +14378,7 @@ button.login {
   font: 700 calc(13px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
   pointer-events: none;
 }
-/* Photo studio 3f: the enlarged view of the product photos. */
+/* The lightbox of the product photos (src/product/photo-zoom.tsx). */
 .gslide.zoomable {
   cursor: zoom-in;
 }
@@ -14407,50 +14407,52 @@ button.login {
   border-color: var(--sf-teal);
   color: var(--sf-teal);
 }
-.gzoom-open:focus-visible,
-.gzoom-btn:focus-visible,
-.gzoom-stage:focus-visible {
+.gzoom-open:focus-visible {
   outline: 3px solid var(--sf-teal);
   outline-offset: 2px;
 }
+/* The lightbox: the dialog is the whole screen and stays clear; the panel in it is what shows, so
+   a press on the dialog itself is a press beside the panel. Sizes are of the dialog, never vw: a
+   scrollbar of the page would cover the end of the panel. */
 .gzoom {
-  inline-size: 100vw;
-  block-size: 100dvh;
+  inline-size: 100%;
+  block-size: 100%;
   max-inline-size: none;
   max-block-size: none;
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--sf-white);
+  overflow: hidden;
+  background: none;
   color: var(--sf-ink);
-}
-.gzoom[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  container: gzoom / size;
 }
 .gzoom::backdrop {
   background: var(--sf-scrim);
 }
-.gzoom-bar,
-.gzoom-nav {
+/* Phone and tablet: the whole screen. */
+.gzoom-panel {
+  position: relative;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  block-size: 100%;
+  padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+  background: var(--sf-white);
+}
+.gzoom-head {
+  grid-area: 1 / 1;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  justify-content: flex-end;
+  padding: 6px 8px;
 }
-.gzoom-nav {
-  justify-content: center;
-}
-.gzoom-title {
-  flex: 1;
-  min-inline-size: 0;
+.gzoom-head h2 {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 700 calc(15px * var(--fs)) / calc(22px * var(--fs)) var(--sf-font-body);
+  overflow-wrap: anywhere;
+  font: 800 calc(20px * var(--fs)) / calc(27px * var(--fs)) var(--sf-font-head);
+  outline: none;
 }
 .gzoom-btn {
+  z-index: 1;
   display: grid;
   place-items: center;
   flex: none;
@@ -14463,40 +14465,380 @@ button.login {
   color: var(--sf-ink);
   cursor: pointer;
 }
+/* Two rings, so one of them is clear over any photo. */
+.gzoom-btn:focus-visible {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--sf-white);
+}
 .gzoom-count {
-  min-inline-size: 56px;
-  text-align: center;
-  font: 700 calc(14px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
+  grid-area: 1 / 1;
+  place-self: center;
+  margin: 0;
+  font: 700 calc(15px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
 }
 .gzoom-stage {
-  position: relative;
+  grid-area: 2 / 1;
+  display: grid;
+  place-items: center;
   min-block-size: 0;
   overflow: hidden;
   background: var(--sf-white);
+  container-type: size;
 }
-.gzoom-stage picture {
-  display: contents;
+.gzoom-stage:focus-visible {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: -3px;
 }
-/* Fitted: the photo fills the view, letterboxed. */
-.gzoom-stage img {
+/* Fitted: as large as the stage allows in the photo's own shape (--ar, set by the script). */
+.gzoom-photo {
+  position: relative;
+  inline-size: min(100cqi, 100cqb * var(--ar));
+  aspect-ratio: var(--ar);
+  background: var(--sf-white);
+  cursor: zoom-in;
+}
+.gzoom-photo img {
   position: absolute;
   inset: 0;
   display: block;
   inline-size: 100%;
   block-size: 100%;
   object-fit: contain;
-  cursor: zoom-in;
 }
 /* Zoomed in: the photo at its width (set by the script), and the view scrolls over it. */
-.gzoom-stage.zoomed {
+.gzoom .gzoom-stage.zoomed {
+  display: block;
+  padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-.gzoom-stage.zoomed img {
-  position: static;
+.zoomed .gzoom-photo {
   max-inline-size: none;
-  block-size: auto;
   cursor: zoom-out;
+}
+.gzoom-prev,
+.gzoom-next {
+  grid-area: 2 / 1;
+  display: none;
+  align-self: center;
+  margin-inline: 12px;
+}
+.gzoom-prev {
+  justify-self: start;
+}
+.gzoom-next {
+  justify-self: end;
+}
+.gzoom-scale {
+  grid-area: 2 / 1;
+  place-self: end;
+  margin: 12px;
+}
+.gzoom-prev,
+.gzoom-next,
+.gzoom-scale {
+  box-shadow: 0 2px 8px var(--sf-shadow-bar);
+}
+.gzoom-ths {
+  grid-area: 3 / 1;
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  scroll-padding-inline: 16px;
+  scrollbar-width: thin;
+}
+.gzoom-ths button {
+  flex: none;
+  inline-size: 56px;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--sf-line);
+  border-radius: 10px;
+  background: var(--sf-white);
+  cursor: pointer;
+}
+/* A real outline, so the mark stays in forced colours. */
+.gzoom-ths button[aria-current='true'] {
+  border-color: var(--sf-teal);
+  outline: 1.5px solid var(--sf-teal);
+}
+.gzoom-ths button:focus-visible {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+.gzoom-ths img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.gzoom-buy {
+  position: relative;
+  grid-area: 4 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 10px 16px 12px;
+  border-block-start: 1px solid var(--sf-line);
+}
+.gzoom-buy small {
+  display: block;
+  color: var(--sf-slate);
+  font: 400 calc(13px * var(--fs)) / calc(18px * var(--fs)) var(--sf-font-body);
+}
+.gzoom-buy .low {
+  font-weight: 700;
+  color: var(--sf-low-stock);
+}
+.gzoom-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.gzoom-offer.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gzoom-offer.bar > div:first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.gzoom-offer.bar .bprice b {
+  font: 800 calc(20px * var(--fs)) / calc(26px * var(--fs)) var(--sf-font-head);
+}
+.gzoom-offer .gzoom-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 899.98px) {
+  /* The buy bar names the product; the heading stays for a screen reader. */
+  .gzoom-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .gzoom-seller {
+    display: none;
+  }
+}
+/* A phone on its side: the photo keeps the full height, the rest stands beside it. */
+@media (max-width: 899.98px) {
+  @container gzoom (max-height: 479.98px) and (min-width: 560px) {
+    .gzoom-panel {
+      grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) 240px;
+      padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    }
+    .gzoom-stage,
+    .gzoom-scale {
+      grid-area: 1 / 1 / -1 / 2;
+    }
+    .gzoom-head,
+    .gzoom-count {
+      grid-area: 1 / 2;
+    }
+    .gzoom-ths {
+      grid-area: 3 / 2;
+      justify-content: start;
+      padding: 8px 12px;
+      scroll-padding-inline: 12px;
+    }
+    .gzoom-ths button {
+      inline-size: 44px;
+    }
+    .gzoom-buy {
+      grid-area: 4 / 2;
+      padding: 8px 12px;
+    }
+    .gzoom-offer.bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+  }
+  /* A very small window (a page zoomed to 400%): it scrolls, and the arrows replace the thumbnails. */
+  @container gzoom (max-height: 479.98px) and (max-width: 559.98px) {
+    .gzoom-panel {
+      grid-template-rows: auto minmax(200px, 1fr) auto auto;
+      block-size: auto;
+      min-block-size: 100%;
+      max-block-size: 100%;
+      overflow-y: auto;
+    }
+    .gzoom-ths {
+      display: none;
+    }
+    .gzoom-prev,
+    .gzoom-next {
+      display: grid;
+    }
+  }
+}
+/* Desktop: a panel over the dimmed page, with the photo in a tinted frame and a side column. */
+@media (min-width: 900px) {
+  .gzoom-panel {
+    position: absolute;
+    inset: 24px;
+    grid-template: auto minmax(0, auto) auto minmax(0, 1fr) / minmax(0, 1fr) 320px;
+    row-gap: 20px;
+    block-size: auto;
+    max-inline-size: 1400px;
+    max-block-size: 880px;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--sf-radius-hero);
+    box-shadow: 0 24px 64px var(--sf-shadow-modal);
+  }
+  .gzoom-stage,
+  .gzoom-count,
+  .gzoom-prev,
+  .gzoom-next,
+  .gzoom-scale {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+  .gzoom-stage {
+    padding: 24px 88px;
+    background: color-mix(in srgb, var(--sf-mist) 60%, var(--sf-white));
+  }
+  .gzoom-stage:not(.zoomed) .gzoom-photo {
+    overflow: hidden;
+    border-radius: 12px;
+    outline: 1px solid var(--sf-line);
+  }
+  .gzoom-count {
+    place-self: start;
+    z-index: 1;
+    margin: 20px;
+    padding: 4px 12px;
+    border-radius: var(--sf-radius-pill);
+    background: var(--sf-ink);
+    color: var(--sf-white);
+    font-size: calc(14px * var(--fs));
+    pointer-events: none;
+  }
+  .gzoom-prev,
+  .gzoom-next {
+    display: grid;
+    margin-inline: 20px;
+  }
+  .gzoom-prev,
+  .gzoom-next,
+  .gzoom-scale {
+    inline-size: 48px;
+    block-size: 48px;
+  }
+  .gzoom-scale {
+    margin: 20px;
+  }
+  .gzoom-head {
+    grid-area: 1 / 2;
+    gap: 12px;
+    justify-content: space-between;
+    padding: 24px 24px 0;
+  }
+  .gzoom-name {
+    min-inline-size: 0;
+    padding-block-start: 8px;
+  }
+  .gzoom-head h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .gzoom-seller p {
+    margin: 6px 0 0;
+    color: var(--sf-slate);
+    font: 400 calc(14px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
+  }
+  .gzoom-seller a {
+    color: var(--sf-teal);
+  }
+  .gzoom-ths {
+    grid-area: 2 / 2;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: start;
+    padding: 4px 24px;
+    overflow-y: auto;
+  }
+  .gzoom-ths button {
+    inline-size: auto;
+  }
+  .gzoom-buy {
+    grid-area: 3 / 2;
+    gap: 12px;
+    margin-inline: 24px;
+    padding: 20px 0 24px;
+  }
+  /* The heading above names the product, and the side column is too narrow for one line. */
+  .gzoom-offer .gzoom-what {
+    display: none;
+  }
+  .gzoom-offer.bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  @container gzoom (max-width: 1199.98px) {
+    .gzoom-panel {
+      grid-template-columns: minmax(0, 1fr) 280px;
+    }
+    .gzoom-stage {
+      padding: 16px;
+    }
+    .gzoom-head {
+      padding: 16px 16px 0;
+    }
+    .gzoom-ths {
+      padding-inline: 16px;
+    }
+    .gzoom-buy {
+      margin-inline: 16px;
+      padding-block: 16px;
+    }
+  }
+  @container gzoom (max-height: 599.98px) {
+    .gzoom-panel {
+      inset: 12px;
+      row-gap: 12px;
+    }
+    .gzoom-stage {
+      padding-block: 12px;
+    }
+    .gzoom-head {
+      padding-block-start: 12px;
+    }
+    .gzoom-head h2 {
+      -webkit-line-clamp: 2;
+    }
+    .gzoom-ths {
+      display: flex;
+      justify-content: start;
+      overflow: auto hidden;
+    }
+    .gzoom-ths button {
+      flex: 0 0 48px;
+      inline-size: 48px;
+    }
+    .gzoom-buy {
+      padding-block: 12px;
+    }
+  }
+  @container gzoom (max-height: 479.98px) {
+    .gzoom-head h2 {
+      -webkit-line-clamp: 1;
+    }
+  }
 }
 .acc-sum {
   display: flex;
