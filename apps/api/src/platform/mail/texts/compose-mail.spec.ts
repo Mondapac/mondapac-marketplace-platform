@@ -6,7 +6,7 @@ import {
   type MailPart,
   type MailTexts,
 } from './mail-parts';
-import { TYPED_MAILS } from './mail-registry';
+import { MAILS_WITH_PARTS, mailTextsOf, stateIdsOf, TYPED_MAILS } from './mail-registry';
 
 const ID = 'test.every-part';
 const part = (id: string, type: string, text: string, extra: object = {}): MailPart =>
@@ -296,6 +296,47 @@ describe('a mail made of typed parts', () => {
   });
 });
 
+describe('an optional text and a value of several lines', () => {
+  const texts: MailTexts = {
+    family: 'account',
+    parts: [
+      part('subject', 'subject', 'S'),
+      part('why', 'paragraph', 'Reason: {why}', {
+        slots: { allowed: ['why'], required: ['why'] },
+        optional: true,
+      }),
+      part('list', 'paragraph', '{list}', { slots: { allowed: ['list'], required: ['list'] } }),
+    ],
+    samples: {},
+  };
+  const compose = (values: Record<string, string>) => composeMail(ID, texts, values);
+
+  it('leaves the text out without its value, missing or empty', () => {
+    expect(compose({ list: 'a' }).text).toBe('a\n');
+    expect(compose({ why: '', list: 'a' }).text).toBe('a\n');
+    expect(compose({ why: 'b', list: 'a' }).text).toBe('Reason: b\n\na\n');
+  });
+
+  it('keeps the forgotten value of any other text visible', () => {
+    expect(compose({}).text).toBe('{list}\n');
+  });
+
+  it('shows every line as a paragraph of its own', () => {
+    const mail = compose({ list: 'a\nb' });
+    expect(mail.text).toBe('a\nb\n');
+    expect(mail.document.blocks).toEqual([
+      { kind: 'paragraph', text: 'a' },
+      { kind: 'paragraph', text: 'b' },
+    ]);
+  });
+
+  it('does not end the preview line at a number or a symbol of a name', () => {
+    expect(compose({ list: 'The brand "No. 5" is listed. Open it.' }).document.preheader).toBe(
+      'The brand "No. 5" is listed.',
+    );
+  });
+});
+
 const slotsOf = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/gu)].map(([, name]) => name!);
 
@@ -325,7 +366,11 @@ it.each([
   expect(Object.fromEntries(locked.map((entry) => [entry.id, entry.lock]))).toEqual(locks);
 });
 
-describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
+const ALL_TEXTS = MAILS_WITH_PARTS.flatMap((id) =>
+  stateIdsOf(id).map((stateId) => [id, stateId, mailTextsOf(id, stateId)!] as const),
+);
+
+describe.each(ALL_TEXTS)('the parts of %s (state %s)', (_id, _state, texts) => {
   it('have one subject, at most one heading, and ids of their own', () => {
     const { phrases = [] }: MailTexts = texts;
     const ids = [...texts.parts, ...phrases].map(({ id }) => id);

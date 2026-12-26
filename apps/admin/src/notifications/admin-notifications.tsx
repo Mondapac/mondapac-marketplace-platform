@@ -26,6 +26,7 @@ import {
   CERTIFICATE_SUBMITTED,
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
+  MAIL_TEXT_CHANGED,
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
   SLIDER_ALERT,
@@ -83,6 +84,7 @@ const LOOK: Readonly<
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
+  [MAIL_TEXT_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'emails' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
@@ -331,6 +333,12 @@ export function AdminNotifications({
         return t.rich('kind.wallet-books-mismatch', {
           strong,
           mismatches: notice.params.mismatches ?? 0,
+        });
+      case MAIL_TEXT_CHANGED:
+        return t.rich('kind.mail-text-changed', {
+          strong,
+          // ICU select keys take no dash.
+          action: (notice.params.action ?? 'other').replaceAll('-', '_'),
         });
       case EMAIL_CODE_CAP:
         return t.rich('kind.email-code-cap', {

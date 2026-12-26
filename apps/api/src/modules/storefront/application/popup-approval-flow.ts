@@ -22,6 +22,7 @@ import {
 } from '../domain/popups';
 import { offerStateAt } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
+import { signUpFormsOn } from './guest-sign-up-forms';
 import { adminOf } from './page-flow';
 import { popupOfferAnswers } from './popup-offer-flow';
 import {
@@ -325,7 +326,7 @@ export async function approvePopup(
     }
     if (isEnded(window, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
     // A target or a layout the buyer site cannot show: it would be live, and not seen there (Y5).
-    const unserved = unservedParts(content, targeting);
+    const unserved = unservedParts(content, targeting, signUpFormsOn(deps, context));
     if (unserved.length > 0) {
       return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
     }
@@ -400,7 +401,8 @@ export async function pausePopup(
 
 /**
  * A platform admin resumes a paused popup: its live version is served again. Refused while that
- * version is aimed at a target the buyer site cannot show.
+ * version is aimed at a target the buyer site cannot show, or is a sign-up form and the Market has
+ * them turned off.
  */
 export async function resumePopup(
   deps: StorefrontDependencies,
@@ -431,7 +433,7 @@ export async function resumePopup(
     if (!partsFit(content, targeting, timing)) {
       return err({ code: 'storefront.popup-version-unreadable' } as const);
     }
-    const unserved = unservedParts(content, targeting);
+    const unserved = unservedParts(content, targeting, signUpFormsOn(deps, context));
     if (unserved.length > 0) {
       return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
     }

@@ -106,3 +106,20 @@ export interface MailTransport {
 
 /** Nest token of the {@link MailTransport}. */
 export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
+
+/** A mail before it is laid out: who gets it and who sends it change nothing of what it looks like. */
+export type LaidOutMessage = Omit<MailMessage, 'to' | 'from'>;
+
+export interface LaidOutMail {
+  readonly text: string;
+  /** Null when the Market sends no HTML part. */
+  readonly html: string | null;
+}
+
+/** Shows a mail as it would be sent, and sends nothing (email texts plan PR 1.5). */
+export interface MailPreviewer {
+  layOut(message: LaidOutMessage): Promise<LaidOutMail>;
+}
+
+/** Nest token of the {@link MailPreviewer}, exported by the global `MailModule`. */
+export const MAIL_PREVIEWER = Symbol('MAIL_PREVIEWER');

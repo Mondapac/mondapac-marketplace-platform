@@ -30,6 +30,7 @@ import {
   ADMIN_NOTICES_PER_MARKET,
   ADMIN_DELIVERY_FALLBACK_OVER_CAP,
   ADMIN_CANCELS_HELD,
+  ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
@@ -302,6 +303,11 @@ describe('parseNoticeParams', () => {
       'a mailed codes notice with an unknown level',
       ADMIN_EMAIL_CODE_CAP,
       { share: 'market', level: 'full' },
+    ],
+    [
+      'an email text notice with an unknown action',
+      ADMIN_MAIL_TEXT_CHANGED,
+      { textId: id(1), action: 'gone' },
     ],
     [
       'a spend cap notice with an unknown cap',
@@ -830,6 +836,11 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       spendCap: { kind: ADMIN_ASSISTANT_SPEND_CAP_REACHED, cap: 'daily' },
       cancelsHeld: { kind: ADMIN_CANCELS_HELD, sellerId: SELLER_A, cause: 'store-hours' },
       emailCodeCap: { kind: ADMIN_EMAIL_CODE_CAP, share: 'market', level: 'most' },
+      mailText: {
+        kind: ADMIN_MAIL_TEXT_CHANGED,
+        textId: id(0x76),
+        action: 'published',
+      },
     };
     const review = (item: AdminReviewItem, eventNo = nextEvent++) =>
       new RecordAdminReviewNotice(gate, deps).execute(system, {
@@ -848,6 +859,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         'assistant.settings.view',
         'settings.order-acceptance.view',
         'settings.sign-in-methods.view',
+        'notifications.mail-text.publish',
       ]);
       adminKeys.set(ADMIN_PRICES, ['pricing.price-hold.decide']);
     });
@@ -926,6 +938,13 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
           sellerId: null,
           kind: ADMIN_EMAIL_CODE_CAP,
           params: { share: 'market', level: 'most' },
+          m: code,
+        },
+        {
+          audience: 'admin',
+          sellerId: null,
+          kind: ADMIN_MAIL_TEXT_CHANGED,
+          params: { textId: id(0x76), action: 'published' },
           m: code,
         },
       ]);
@@ -1105,6 +1124,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('shows an admin each kind only while they hold its permission', async () => {
         const all = await list(admin(ADMIN_ALL));
         expect(all.ok && all.value.items.map((item) => item.kind)).toEqual([
+          ADMIN_MAIL_TEXT_CHANGED,
           ADMIN_EMAIL_CODE_CAP,
           ADMIN_CANCELS_HELD,
           ADMIN_ASSISTANT_SPEND_CAP_REACHED,
@@ -1141,8 +1161,8 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
       it('reads per admin: one admin marking all leaves the others unread', async () => {
         expect(await mark(admin(ADMIN_PRICES), { all: true })).toEqual(ok({ marked: 1 }));
         const all = await count(admin(ADMIN_ALL));
-        expect(all.ok && all.value.unread).toBe(9);
-        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_EMAIL_CODE_CAP);
+        expect(all.ok && all.value.unread).toBe(10);
+        expect(all.ok && all.value.newest?.kind).toBe(ADMIN_MAIL_TEXT_CHANGED);
 
         const certificate = notices.rows.find(
           (row) => row.kind === ADMIN_SELLER_CERTIFICATE_SUBMITTED,

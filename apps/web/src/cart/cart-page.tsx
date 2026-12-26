@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { EarnPoints } from '../account/rewards/earn-points.tsx';
 import { Crumbs } from '../catalog/results.tsx';
 import { CheckoutProgress } from '../checkout/progress.tsx';
 import { formatMoney } from '../format/money.ts';
@@ -13,7 +14,13 @@ import { SellerLogo } from '../product/seller-logo.tsx';
 import { sellerHref } from '../storefront/links.ts';
 import type { FreeDelivery } from '../storefront/types.ts';
 import { useStore, type StockChange } from '../shell/store-context.tsx';
-import { sellerFreeOf, type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
+import {
+  goodsOf,
+  sellerFreeOf,
+  type CartGroup,
+  type CartGroupLine,
+  type CartView,
+} from './cart.ts';
 import { useServerPricedView } from './cart-pricing.ts';
 import {
   CartFoodNotice,
@@ -147,6 +154,7 @@ export function CartPage({ guest = false }: { readonly guest?: boolean }) {
           <SummaryTotals view={view} />
           <SaveCartStrip guest={guest} />
           <CheckoutAction view={view} onCheckout={checkout} />
+          <EarnPoints goods={goodsOf(view)} place="cart" />
           <TrustLines sellerCount={view.groups.length} />
         </div>
       </div>

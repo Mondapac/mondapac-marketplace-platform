@@ -9,10 +9,13 @@ import {
   USE_CASE_GATE,
   type UseCaseGate,
 } from '../../platform/authz';
+import { registerEvents } from '../../platform/events/event-catalogue';
+import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { MAIL_SENDER_IDENTITY } from '../../platform/mail/layout/company-details';
-import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_PREVIEWER, MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
@@ -29,10 +32,17 @@ import { PROMOTIONS_MESSAGES_FACADE, PromotionsModule } from '../promotions';
 import { SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
 import type { Clock } from '@mondapac/shared-kernel';
-import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
+import {
+  changeActorSourceOf,
+  changeTrailProvider,
+  IDENTITY_FACADE,
+  type IdentityFacade,
+  IdentityModule,
+} from '../identity';
+import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
 import { LOYALTY_NOTICE_FACADE, LoyaltyModule } from '../loyalty';
 import { LANGUAGES_FACADE } from '../languages';
-import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
+import { CHANGE_ACTOR_SOURCE, CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
 import {
   CAMPAIGN_MAIL_REGISTRY,
@@ -42,6 +52,31 @@ import {
   MarketingModule,
 } from '../marketing';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
+import { DiscardMailTextDraft } from './application/use-cases/discard-mail-text-draft.use-case';
+import { ListMailTexts } from './application/use-cases/list-mail-texts.use-case';
+import { PublishMailText } from './application/use-cases/publish-mail-text.use-case';
+import { ReturnMailTexts } from './application/use-cases/return-mail-texts.use-case';
+import { SaveMailTextDraft } from './application/use-cases/save-mail-text-draft.use-case';
+import { ViewMailTextHistory } from './application/use-cases/view-mail-text-history.use-case';
+import { PreviewMailText } from './application/use-cases/preview-mail-text.use-case';
+import { TestMailTexts } from './application/use-cases/test-mail-texts.use-case';
+import type { MailTextPreviewDependencies } from './application/mail-text-preview-flow';
+import { MAIL_TEST_LIMIT } from './application/ports/mail-test-limit';
+import { ViewMailText } from './application/use-cases/view-mail-text.use-case';
+import {
+  SendMailTextNotice,
+  type MailTextNoticeDependencies,
+} from './application/use-cases/send-mail-text-notice.use-case';
+import type { MailTextDependencies } from './application/mail-text-editing';
+import {
+  MAIL_TEXT_REVIEW_AREA,
+  MAIL_TEXT_SUBJECT_KIND,
+} from './application/mail-text-publish-flow';
+import { MailTextReverter } from './application/mail-text-reverter';
+import { MAIL_TEXT_ADMIN_REPOSITORY } from './application/ports/mail-text-admin.repository';
+import { NOTIFICATIONS_EVENTS } from './domain/events';
+import { AdminMailTextsController } from './presentation/admin-mail-texts.controller';
+import { mailTextSubscriptions } from './presentation/subscribers/mail-text.subscriptions';
 import { SendCampaignMail } from './application/use-cases/send-campaign-mail.use-case';
 import { SendCampaignMailSample } from './application/use-cases/send-campaign-mail-sample.use-case';
 import { ViewCampaignMailReadiness } from './application/use-cases/view-campaign-mail-readiness.use-case';
@@ -387,6 +422,85 @@ function automaticMailAdminProvider<U>(
   };
 }
 
+const MAIL_TEXT_PORTS: readonly [keyof MailTextDependencies, InjectionToken][] = [
+  ...PORTS,
+  ['texts', MAIL_TEXT_ADMIN_REPOSITORY],
+  ['ids', ID_GENERATOR],
+  ['outbox', OUTBOX_WRITER],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['actors', CHANGE_ACTOR_SOURCE],
+  ['review', SYSTEM_REQUEST_RECORDER],
+  ['authorisation', AUTHORISATION_CHECK],
+];
+const mailTextPortsOf = (values: readonly unknown[]) =>
+  Object.fromEntries(
+    MAIL_TEXT_PORTS.map(([name], index) => [name, values[index]]),
+  ) as unknown as MailTextDependencies;
+
+/** The texts of the emails (email texts plan PR 1.1): the use cases share one dependency object. */
+function mailTextProvider<U>(
+  type: new (gate: UseCaseGate, deps: MailTextDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...MAIL_TEXT_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(gate, mailTextPortsOf(values)),
+  };
+}
+
+const MAIL_TEXT_PREVIEW_PORTS: readonly [keyof MailTextPreviewDependencies, InjectionToken][] = [
+  ...MAIL_TEXT_PORTS,
+  ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
+  ['previewer', MAIL_PREVIEWER],
+  ['transport', MAIL_TRANSPORT],
+  ['sender', MAIL_SENDER_IDENTITY],
+  ['testLimit', MAIL_TEST_LIMIT],
+];
+
+/** The preview and the test of an email's text (email texts plan PR 1.5). */
+function mailTextPreviewProvider<U>(
+  type: new (gate: UseCaseGate, deps: MailTextPreviewDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...MAIL_TEXT_PREVIEW_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          MAIL_TEXT_PREVIEW_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as MailTextPreviewDependencies,
+      ),
+  };
+}
+
+const MAIL_TEXT_REVERTER = Symbol('NOTIFICATIONS_REVERTER:mail-text');
+/** The module's own registrar for System requests (never exported). */
+const NOTIFICATIONS_SYSTEM_CHANGES = createSystemChangeRegistrar('notifications');
+
+const MAIL_TEXT_NOTICE_PORTS: readonly [keyof MailTextNoticeDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['texts', MAIL_TEXT_ADMIN_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['policy', NOTIFICATIONS_POLICY],
+];
+
+/** The mail to the publishers when the text of an email changed. */
+const mailTextNoticeProvider: FactoryProvider<SendMailTextNotice> = {
+  provide: SendMailTextNotice,
+  inject: [USE_CASE_GATE, ...MAIL_TEXT_NOTICE_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendMailTextNotice(
+      gate,
+      Object.fromEntries(
+        MAIL_TEXT_NOTICE_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as MailTextNoticeDependencies,
+    ),
+};
+
 const REVIEW_REQUEST_PORTS: readonly [keyof ReviewRequestDependencies, InjectionToken][] = [
   ...MARKETING_PORTS,
   ['reviews', REVIEWS_FACADE],
@@ -669,6 +783,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * away (`notifications.points-change-notices`).
  * Marketing plan PR 5.5: the devices a customer turned marketing notifications on for.
  * Seller sign-up PR 3.4: the two mails of a seller's first days after the approval.
+ * Email texts plan PR 1.1: the texts of the emails, edited and published by an admin (ADR-0075).
  */
 @Module({
   imports: [
@@ -687,6 +802,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
   ],
   controllers: [
     AdminAutomaticMailsController,
+    AdminMailTextsController,
     AdminNoticesController,
     AdminSupportContactController,
     CustomerNoticesController,
@@ -701,6 +817,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
   providers: [
     PersistenceModule.auditWriterFor('notifications'),
     PersistenceModule.auditTrailReaderFor('notifications'),
+    PersistenceModule.outboxWriterFor('notifications'),
+    registerEvents('notifications', NOTIFICATIONS_EVENTS),
     changeTrailProvider(),
     registerAuditActions('notifications', NOTIFICATIONS_AUDIT_ACTIONS),
     registerPermissions('notifications', NOTIFICATIONS_PERMISSIONS),
@@ -788,6 +906,32 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     pointsChangeProvider,
     automaticMailAdminProvider(ViewAutomaticMails),
     automaticMailAdminProvider(SwitchAutomaticMail),
+    {
+      provide: CHANGE_ACTOR_SOURCE,
+      inject: [IDENTITY_FACADE],
+      useFactory: (identity: IdentityFacade) => changeActorSourceOf(identity),
+    },
+    mailTextProvider(ListMailTexts),
+    mailTextProvider(ViewMailText),
+    mailTextProvider(ViewMailTextHistory),
+    mailTextProvider(SaveMailTextDraft),
+    mailTextProvider(DiscardMailTextDraft),
+    mailTextProvider(PublishMailText),
+    mailTextProvider(ReturnMailTexts),
+    SubjectRateLimits,
+    mailTextPreviewProvider(PreviewMailText),
+    mailTextPreviewProvider(TestMailTexts),
+    {
+      provide: MAIL_TEXT_REVERTER,
+      inject: MAIL_TEXT_PORTS.map(([, token]) => token),
+      useFactory: (...values: unknown[]) => new MailTextReverter(mailTextPortsOf(values)),
+    },
+    NOTIFICATIONS_SYSTEM_CHANGES.reverter(
+      MAIL_TEXT_SUBJECT_KIND,
+      MAIL_TEXT_REVIEW_AREA,
+      MAIL_TEXT_REVERTER,
+    ),
+    mailTextNoticeProvider,
     {
       provide: PurgeMarketingMailSlots,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, MARKETING_MAIL_SLOT_REPOSITORY, CLOCK],
@@ -923,6 +1067,13 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       'notifications',
       [SendSeoIndexingChangedMail],
       (mail: SendSeoIndexingChangedMail) => seoIndexingMailSubscriptions(mail),
+    ),
+    // Email texts plan PR 1.1: the publishers are told when the text of an email changes.
+    registerSubscriptionsFrom(
+      'notifications',
+      [SendMailTextNotice, RecordAdminReviewNotice],
+      (mail: SendMailTextNotice, notice: RecordAdminReviewNotice) =>
+        mailTextSubscriptions(mail, notice),
     ),
     // Reviews v2 phase 5: a delivered seller order is kept for the "How was your order?" mail.
     registerSubscriptionsFrom(

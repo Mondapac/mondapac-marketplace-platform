@@ -4,7 +4,7 @@ import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
-import { listText, partsText } from '../../shared/intl.ts';
+import { languageName, listText, partsText } from '../../shared/intl.ts';
 import { LANDING_PAGES } from '../../shared/picker/page-picker-field.tsx';
 import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
@@ -94,9 +94,24 @@ export function PopupReviewChanges({
     });
     return page.includeSubcategories ? t('with-subcategories', { page: named }) : named;
   };
+  const artLanguage = (code: string | null) =>
+    code === null ? t('main-language') : languageName(code, locale);
   const words: ChangeWords = {
     image: (ref) => (isReadyPicture(ref) ? tready(ref) : t('image', { id: shortId(ref) })),
     decorative: te('decorative'),
+    look: (look) => te(`look-option.${look}`),
+    artPictures: (language, { desktop, phone }) =>
+      t('art-pictures', {
+        language: artLanguage(language),
+        picture: shortId(desktop.ref),
+        phone: phone === null ? 'none' : 'some',
+        phonePicture: phone === null ? '' : shortId(phone.ref),
+      }),
+    artDescription: (language, description) =>
+      t('art-description', {
+        language: artLanguage(language),
+        text: description ?? te('art-decorative'),
+      }),
     alignment: (alignment) => te(`alignment-option.${alignment}`),
     offer: (ref) => {
       const kind = toffer(`kinds.${ref.kind}`);

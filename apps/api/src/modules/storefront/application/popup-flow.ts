@@ -19,6 +19,8 @@ import {
   storedContent,
   storedTargeting,
   storedTiming,
+  SIGN_UP_OFF,
+  artDescriptions,
   type PopupContent,
   type PopupDraftInput,
   type PopupStatus,
@@ -26,9 +28,11 @@ import {
   type PopupTiming,
   unservedParts,
 } from '../domain/popups';
+import { signUpFormsOn } from './guest-sign-up-forms';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
 import { libraryIdsOf } from './public-popup-flow';
+import { hasShape } from './ports/slide-image.store';
 import type {
   PopupRecord,
   PopupStamp,
@@ -74,7 +78,8 @@ export type PopupFailure =
   /**
    * Approve or resume of a version with a layout the buyer site does not have yet, aimed at a page
    * kind it does not show yet, or at an area saved before areas were named by code (popup upgrade
-   * Y5): it would be live and not seen there (partly or at all). One field per refused part.
+   * Y5): it would be live and not seen there (partly or at all). One field per refused part. A
+   * sign-up form in a Market that has them turned off: `content.layout`, `switched-off`.
    */
   | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
 
@@ -85,6 +90,7 @@ export type PopupFailure =
  * - `target-not-served`: approved before the lock of popup upgrade PR 1.4, it is aimed (in part or
  *   in whole) at a target the buyer site cannot show (`unservedTargets`): since popup upgrade PR
  *   4.2 only a delivery area saved as a UUID, before areas were named by their code.
+ * - `sign-up-off`: it is a sign-up form and the Market has them turned off, so nobody sees it.
  * - `offer-missing`: the offer it advertises cannot be advertised any more, so it is hidden.
  * - `offer-ended`: its offer is over, so it is hidden.
  * - `offer-not-running`: it is live, but its offer is on hold, has not started or (a product) has no
@@ -104,6 +110,7 @@ export type PopupFailure =
  */
 export const POPUP_ATTENTION = [
   'target-not-served',
+  'sign-up-off',
   'target-gone',
   'offer-missing',
   'offer-ended',
@@ -157,6 +164,8 @@ export interface PopupDetailView extends PopupSummaryView {
    * draft is saved all the same (owner decision Q2). Field paths only, never a text or a word.
    */
   readonly blockedFields: readonly string[];
+  /** Whether this Market may show sign-up forms; false: one is not approved, resumed or shown. */
+  readonly signUpForms: boolean;
   /** The draft was sent for approval. */
   readonly pending: boolean;
   /** The offers of the draft and of the live version as they stand now, by offer key. */
@@ -233,17 +242,26 @@ export function attentionOf(
   popup: PopupRecord,
   live: PopupVersionRecord | null,
   now: Temporal.Instant,
+  signUpForms: boolean,
 ): PopupAttention[] {
   const over = Temporal.Instant.compare(now, popup.endsAt) >= 0;
   if (live === null || popup.state === 'archived' || over) return [];
-  const unserved = unservedParts(readContent(live.content), readTargeting(live.targeting));
-  return unserved.length > 0 ? ['target-not-served'] : [];
+  const unserved = unservedParts(
+    readContent(live.content),
+    readTargeting(live.targeting),
+    signUpForms,
+  );
+  return [
+    ...(unserved.some(({ code }) => code !== SIGN_UP_OFF) ? (['target-not-served'] as const) : []),
+    ...(unserved.some(({ code }) => code === SIGN_UP_OFF) ? (['sign-up-off'] as const) : []),
+  ];
 }
 
 export function summaryOf(
   popup: PopupRecord,
   now: Temporal.Instant,
-  live: PopupVersionRecord | null = null,
+  live: PopupVersionRecord | null,
+  signUpForms: boolean,
 ): PopupSummaryView {
   return {
     id: popup.id,
@@ -255,7 +273,7 @@ export function summaryOf(
     priority: popup.priority,
     hasDraft: popup.draftVersionId !== null,
     updatedAt: popup.updatedAt,
-    attention: attentionOf(popup, live, now),
+    attention: attentionOf(popup, live, now, signUpForms),
   };
 }
 
@@ -284,7 +302,7 @@ export async function detailOf(
   const admin = adminOf(context);
   const named = (accountId: Id<'Account'>): PopupActorView => ({ accountId, displayName: null });
   return {
-    ...summaryOf(popup, deps.clock.now(), liveRow),
+    ...summaryOf(popup, deps.clock.now(), liveRow, signUpFormsOn(deps, context)),
     draft,
     // The live version's end is the popup's: approval may have taken it from the offer.
     live: liveRow === null ? null : { ...versionView(liveRow), endsAt: popup.endsAt },
@@ -302,10 +320,12 @@ export async function detailOf(
                 draft.content.benefits.map((text, index) => [`content.benefits[${index}]`, text]),
               ),
               'content.image.alt': draft.content.image?.alt,
+              ...(draft.content.art === null ? {} : artDescriptions(draft.content.art)),
               'content.picture.description': draft.content.picture?.description,
             },
             deps.blockedWords.termsFor(market),
           ),
+    signUpForms: signUpFormsOn(deps, context),
     pending,
     offers: {},
     submittedBy: pending && popup.submittedBy !== null ? named(popup.submittedBy) : null,
@@ -403,8 +423,7 @@ export async function libraryImageProblems(
     if (facts === undefined) {
       return [{ path, code: libraryImageOf(ref) === null ? 'shape' : 'not-found' }];
     }
-    const fits =
-      shape === null || (shape === 'mobile' ? facts.hasMobile : (facts.popup ?? null) !== null);
+    const fits = shape === null || hasShape(facts, shape);
     return fits ? [] : [{ path, code: 'shape' }];
   });
 }

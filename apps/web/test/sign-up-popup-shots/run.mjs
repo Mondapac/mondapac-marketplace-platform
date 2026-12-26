@@ -26,9 +26,37 @@ execFileSync(
   ],
   { stdio: 'inherit', env: { ...process.env, SHOTS_DIST: dist } },
 );
+/** The pictures as a designer who read the panel's guide makes them: 1200 x 1500 and 1920 x 720. */
+const WORDS = {
+  en: ['Fresh', 'every week', 'From local sellers'],
+  fa: ['هر هفته', 'تازهٔ تازه', 'از فروشنده‌های محلی'],
+};
+function drawing(name) {
+  const [, words, place] = /^\/art\/(en|fa|plain)-(side|top)\.svg$/.exec(name) ?? [];
+  if (words === undefined) return null;
+  const [w, h] = place === 'side' ? [1200, 1500] : [1920, 720];
+  const [x, y] = place === 'side' ? [600, 520] : [960, 480];
+  const leaves = Array.from({ length: 9 }, (_, n) => {
+    const at = place === 'side' ? [130 * n + 80, 1240 + (n % 3) * 60] : [210 * n + 100, 690];
+    return `<circle cx="${at[0]}" cy="${at[1]}" r="120" fill="${['#f2b632', '#d9572b', '#5fa845'][n % 3]}"/>`;
+  }).join('');
+  const lines = words === 'plain' ? [] : WORDS[words];
+  const sizes = place === 'side' ? [170, 130, 72] : [150, 0, 96];
+  const text = (
+    place === 'side' ? lines : lines.length ? [`${lines[0]} ${lines[1]}`, '', lines[2]] : []
+  )
+    .map(
+      (line, n) =>
+        `<text x="${x}" y="${y + (place === 'side' ? n * 190 : n * 65) - (place === 'top' ? 130 : 0)}" font-size="${sizes[n]}">${line}</text>`,
+    )
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#fff"><rect width="${w}" height="${h}" fill="#0b5f57"/>${leaves}${text}</svg>`;
+}
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
+  const art = drawing(path);
+  if (art !== null) return void res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(art);
   const file = join(dist, extname(path) ? path : 'index.html');
   if (!existsSync(file)) return void res.writeHead(404).end();
   res
@@ -66,6 +94,11 @@ const steps = {
     await page.getByRole('button', { name: 'Email me a code' }).click();
   },
   code: askCode,
+  edited: async (page) => {
+    await askCode(page);
+    await page.getByRole('button', { name: 'Change email' }).click();
+    await email(page).waitFor();
+  },
   resend: async (page) => {
     await askCode(page);
     await page.waitForTimeout(2300);
@@ -102,7 +135,24 @@ const shots = [
   ['email', [640, 400], 'providers&zoom'],
   ['code', [640, 400], 'zoom'],
   ['email', [195, 422], 'zoom'],
-];
+  // The pictures (PR 1.4): both places, both looks, and every reason for the text look.
+  ...[desk, phone, [1024, 768], [744, 1133]].map((at) => ['email', at, 'art=designed&providers']),
+  ...[desk, phone].map((at) => ['email', at, 'art=picture-text']),
+  ...[desk, phone].map((at) => ['email', at, 'rtl&art=designed']),
+  ...['wrong', 'sending', 'edited'].map((step) => [step, phone, 'art=designed']),
+  ['typing', [1024, 768], 'art=designed&keyboard=330'],
+  // What the toolbars of a phone's browser leave.
+  ['email', [390, 664], 'art=designed'],
+  ['typing', phone, 'art=designed&keyboard=460'],
+  ['code', desk, 'art=designed'],
+  ['welcome', phone, 'art=designed'],
+  ['email', small, 'art=designed'],
+  ['email', [844, 390], 'art=designed'],
+  ['email', [640, 400], 'art=designed&zoom'],
+  ['email', phone, 'art=designed&large'],
+  ['email', desk, 'art=broken'],
+  ['email', phone, 'art=desktop-only'],
+].filter(([, , query]) => query.includes(process.argv[3] ?? ''));
 async function shoot([step, [width, height], query]) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -120,7 +170,12 @@ async function shoot([step, [width, height], query]) {
     const scroll = document.querySelector('.pu-scroll');
     const rect = box?.getBoundingClientRect();
     const focus = document.activeElement;
+    const img = box?.querySelector('.pu-art img');
+    const drawn = img?.getBoundingClientRect();
     return {
+      art: drawn
+        ? `${Math.round(drawn.width)}x${Math.round(drawn.height)} ${img.complete}`
+        : 'text look',
       overflowX:
         document.documentElement.scrollWidth > innerWidth ||
         (scroll !== null && scroll.scrollWidth > scroll.clientWidth),
@@ -132,7 +187,7 @@ async function shoot([step, [width, height], query]) {
       focus: focus?.tagName + ' ' + (focus?.textContent ?? '').slice(0, 30),
     };
   });
-  const name = `${step}-${query.replaceAll(/[&=]/g, '-')}-${width}`;
+  const name = `${step}-${query.replaceAll(/[&=]/g, '-')}-${width}${height === 664 ? '-toolbars' : ''}`;
   console.log(name, JSON.stringify(facts));
   const room = await page.evaluate(() => globalThis.visualViewport.height);
   const picture = await page.screenshot();

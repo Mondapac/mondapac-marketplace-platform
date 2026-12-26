@@ -389,6 +389,42 @@ describe('encodeAuditFields (W4)', () => {
   });
 });
 
+describe('a postcode field (ADR-0074 decision 7.3)', () => {
+  const declare = (over: object) =>
+    defineAuditAction({
+      action: 'sellers.seller-map.postcode-opened',
+      targetType: 'sellers.seller-map',
+      targetId: auditField.enumOf(['seller-map']),
+      actors: ['authenticated'],
+      after: { postcode: auditField.postcode(), sellerCount: auditField.integer() },
+      ...over,
+    });
+
+  it('takes a postcode as stored, with its leading zero, and nothing else', () => {
+    const fields = { postcode: auditField.postcode() };
+    const encode = (postcode: unknown) => encodeAuditFields(fields, { postcode }, KNOWN_KEYS);
+    expect(encode('0800')).toEqual({ ok: true, value: { postcode: '0800' } });
+    for (const value of ['', '4113 ', '4113, Mr', 'sw1a', '12345678901', 4113, null]) {
+      expect(encode(value).ok).toBe(false);
+    }
+  });
+
+  it('never stands beside an id: not as the target, not in a field', () => {
+    expect(describeAuditAction(declare({})).after).toEqual({
+      postcode: 'postcode',
+      sellerCount: 'integer',
+    });
+    const field = { postcode: auditField.optional(auditField.postcode()) };
+    expect(() => declare({ targetId: undefined, after: field })).toThrow(/holds no id/);
+    expect(() =>
+      declare({ after: { ...field, sellerIds: auditField.listOf(auditField.id(), 5) } }),
+    ).toThrow(/holds no id/);
+    expect(() => declare({ before: { sellerId: auditField.id() }, after: field })).toThrow(
+      /holds no id/,
+    );
+  });
+});
+
 describe('a money field (platform-audit 3.2; pricing condition (h))', () => {
   const only = { price: auditField.money() };
   const encode = (value: unknown) => encodeAuditFields(only, { price: value }, KNOWN_KEYS);

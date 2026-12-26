@@ -6,4 +6,4 @@ long or right to left, with a phone keyboard (a smaller `visualViewport`) and at
 `apps/web`:
 
     VITE_PATH=<vite folder> PLAYWRIGHT_PATH=<playwright folder> SHARP_PATH=<sharp folder> \
-      CHROME=/usr/bin/google-chrome node test/sign-up-popup-shots/run.mjs <out-dir>
+      CHROME=/usr/bin/google-chrome node test/sign-up-popup-shots/run.mjs <out-dir> [only shots whose query holds this, e.g. art=]

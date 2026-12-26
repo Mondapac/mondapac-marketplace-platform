@@ -126,6 +126,7 @@ export type {
   AuditFieldValue,
   AuditListKind,
   AuditMoneyKind,
+  AuditPostcodeKind,
   AuditOptionalKind,
   AuditPlainKind,
   AuditTargetValue,

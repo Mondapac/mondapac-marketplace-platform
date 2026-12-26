@@ -24,6 +24,12 @@ export interface RedemptionRepository {
     accountId: Id<'Account'>,
     requestKey: string,
   ): Promise<Redemption | null>;
+  /** The newest of a buyer, newest first. */
+  newest(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    limit: number,
+  ): Promise<readonly Redemption[]>;
   /** Every one of a buyer since an instant. */
   takenSince(
     market: MarketContext,

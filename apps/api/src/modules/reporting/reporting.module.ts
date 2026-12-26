@@ -43,6 +43,8 @@ import { ViewMarketplaceReviews } from './application/use-cases/view-marketplace
 import { FacadeReviewSources } from './infrastructure/facade-review-sources';
 import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
 import { ViewMarketplaceOnTimeRate } from './application/use-cases/view-marketplace-on-time-rate.use-case';
+import { ViewMarketplaceSellerOrders } from './application/use-cases/view-marketplace-seller-orders.use-case';
+import { ViewMarketplaceSellerSales } from './application/use-cases/view-marketplace-seller-sales.use-case';
 import { ViewMarketplaceActiveSellers } from './application/use-cases/view-marketplace-active-sellers.use-case';
 import { ViewMarketplaceViewersWhoPaid } from './application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ViewMarketplaceTopCategory } from './application/use-cases/view-marketplace-top-category.use-case';
@@ -508,6 +510,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       ViewMarketplaceTopCategories,
       ViewMarketplaceOnTimeRate,
       ViewMarketplaceActiveSellers,
+      ViewMarketplaceSellerOrders,
+      ViewMarketplaceSellerSales,
       ViewMarketplaceTopCategory,
       ViewMarketplacePaidOrders,
     ].map((type) => ({
@@ -1249,6 +1253,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceCampaignLinkSales,
         ViewMarketplaceFriendReferrals,
         ViewMarketplaceShopReferrals,
+        ViewMarketplaceSellerOrders,
+        ViewMarketplaceSellerSales,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -1283,6 +1289,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         campaignLinkSales: ViewMarketplaceCampaignLinkSales,
         friendReferrals: ViewMarketplaceFriendReferrals,
         shopReferrals: ViewMarketplaceShopReferrals,
+        sellerOrders: ViewMarketplaceSellerOrders,
+        sellerSales: ViewMarketplaceSellerSales,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -1312,6 +1320,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
             friendReferrals,
             shopReferrals,
           },
+          { orders: sellerOrders, sales: sellerSales },
           { zone, clock },
         ),
     },

@@ -10,6 +10,7 @@ import { isQuietTime } from '../domain/marketing-mail-limits';
 import { buyerLanguage } from './buyer-texts';
 import {
   marketingContactEmail,
+  SAMPLE_UNSUBSCRIBE_TOKEN,
   sendMarketingMail,
   withMarketingFooter,
   type MarketingDependencies,
@@ -29,7 +30,7 @@ export async function campaignMailReadiness(
   const { market } = context;
   const quiet = deps.policy.marketingQuietHours(market);
   const senderReady =
-    deps.policy.unsubscribeUrls(market, SAMPLE_TOKEN) !== null &&
+    deps.policy.unsubscribeUrls(market, SAMPLE_UNSUBSCRIBE_TOKEN) !== null &&
     (await marketingContactEmail(deps, context)) !== null &&
     (await deps.sender.isIdentified(market));
   return {
@@ -85,9 +86,6 @@ export async function sendCampaignMail(
   }
 }
 
-/** Not a token of any customer: the unsubscribe link of a sample changes nothing. */
-const SAMPLE_TOKEN = 'sample';
-
 /**
  * Sends every language of an email to the calling admin's own confirmed address, marked as a
  * test. No consent, weekly limit or quiet hours: it is not a marketing mail to a customer.
@@ -98,7 +96,7 @@ export async function sendCampaignMailSample(
   mail: CampaignMail,
 ): Promise<CampaignMailSampleOutcome> {
   const { market } = context;
-  const urls = deps.policy.unsubscribeUrls(market, SAMPLE_TOKEN);
+  const urls = deps.policy.unsubscribeUrls(market, SAMPLE_UNSUBSCRIBE_TOKEN);
   const contactEmail = await marketingContactEmail(deps, context);
   if (urls === null || contactEmail === null) return 'not-sent';
   const to = await deps.identity.ownAdminEmail(context);

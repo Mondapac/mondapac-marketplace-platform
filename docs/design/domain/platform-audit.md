@@ -70,7 +70,7 @@ Rejected alternative: writing audit through the outbox, with a consumer writing 
   - `targetType` (`<module>.<type>`);
   - `actors` (a non-empty subset of `authenticated`, `system`, `anonymous`);
   - optional `before` and `after` field maps.
-- Field kinds come only from the closed payload vocabulary of P 5.3: `id`, `enumOf`, `boolean`, `integer`, `instant`, `permissionKey`, `listOf`, `optional`, plus `money` (audit rows only, below). No kind accepts free text.
+- Field kinds come only from the closed payload vocabulary of P 5.3: `id`, `enumOf`, `boolean`, `integer`, `instant`, `permissionKey`, `listOf`, `optional`, plus `money` and `postcode` (audit rows only, below). No kind accepts free text.
 - `listOf` takes a required maximum length in the definition (Hassan L3). A definition without one fails at boot.
 - `targetId` is an `Id`, or a value of a declared `enumOf` (a natural key).
 - `AuditActionCatalogue` works like `EventCatalogue`:
@@ -89,6 +89,7 @@ Rejected alternative: writing audit through the outbox, with a consumer writing 
     2. no `money` or `integer` field on a `pricing.` action with a name segment (split on `.` and `-`) that starts with `cost`;
     3. no `money` or `integer` field whose name contains `cost` (case-insensitive), in any module.
     A negative test proves each rule catches a violation. The test reads declared kinds, so it cannot see a value smuggled into another kind; no kind accepts free text (above).
+- `postcode` (`auditField.postcode()`, seller map PR 2) is for the one named exception of ADR-0074 decision 7.3: which postcode an admin opened. 1 to 10 capital letters and digits. The kernel refuses a definition that holds one unless its target id is an `enumOf` and no field is an `id`, so a row can never put a postcode beside a seller, an account or a name.
 - `anonymous` in `actors` is allowed only where the use case's credential binds exactly one account or invitation (data identity 6), and only with `boundSubjectId` (W4a). Hassan reviews each such action in the snapshot diff.
 - **No free-text exception.** certification.md 11 no longer stores a change reason in an audit row: the reason stays on the revision and the row carries the revision id and `reasonGiven` (Q3, decided by Ali).
 
