@@ -235,6 +235,7 @@ describe.each(MARKETS)('sellers store settings in $code (design 18)', (fixture) 
       id: t.ids.next<'LimitVersion'>(),
       setting: 'minimum-order-max',
       amount: 2000n,
+      amountBefore: 1000n,
       supersedesId: null,
       reason: 'Agreed with the seller team.',
       requestedAt: START,

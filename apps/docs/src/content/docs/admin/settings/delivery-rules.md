@@ -61,7 +61,7 @@ Good to know before you change one:
 
 While a change waits, its row shows it under **Next change**. Select **View**, then **Cancel this change**, write a reason and enter a code. This works until one minute before the start.
 
-A limit has one waiting change at a time. To choose another amount, cancel the waiting one first. **View history of these numbers** shows the latest 100 changes: who, the amount before and after, and the reason.
+A limit has one waiting change at a time. To choose another amount, cancel the waiting one first. **View history** shows the latest 100 changes: who, the amount before and after, and the reason.
 
 ## Who can do what
 
@@ -82,7 +82,7 @@ The new contract with Uber Direct covers orders up to $800. Sara selects **Chang
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "The lowest price must stay below the highest price" | The two would cross, now or when a waiting change starts | Choose another amount, or cancel the waiting change |
+| "The lowest value must stay below the highest value" | The two would cross, now or when a waiting change starts | Choose another amount, or cancel the waiting change |
 | "Another admin changed this meanwhile." | Someone was faster | Select **Load again** and look at the row |
 | "This change has started, or starts within a minute" | It is too late to cancel | Make a new change back to the old amount |
-| "The numbers could not be loaded." | The amounts could not be read. The page never shows a guess | Select **Try again** |
+| "The limits and times could not be loaded." | The amounts could not be read. The page never shows a guess | Select **Load again** |

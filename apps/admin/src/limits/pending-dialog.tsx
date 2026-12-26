@@ -34,6 +34,7 @@ export function PendingLimitDialog({
   csrfToken,
   onClose,
   onReload,
+  onDone,
 }: {
   readonly limit: Limit;
   readonly pending: LimitPending;
@@ -44,14 +45,17 @@ export function PendingLimitDialog({
   readonly canManage: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
+  /** Reads the list again and leaves this dialog open; false when that failed. */
   readonly onReload: () => Promise<boolean>;
+  /** The change was made: closes this dialog and reads the list again. */
+  readonly onDone: () => void;
 }) {
   const t = useTranslations('limits.pending');
   const all = useTranslations('limits');
   const former = useTranslations('settings.history')('who-unnamed');
   const instant = useInstant();
   const text = useLimitText(currency);
-  const { send, pending, problem, clear } = useLimitCall(csrfToken);
+  const { send, pending, problem, clear, refresh } = useLimitCall(csrfToken);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
   const [tries, setTries] = useState(0);
@@ -61,7 +65,9 @@ export function PendingLimitDialog({
   const canApprove = waitsForApproval && change.blockedBy === null && actions.approve !== undefined;
   const blocked =
     canManage && waitsForApproval && change.blockedBy !== null
-      ? limitProblemOf({ code: change.blockedBy, status: 409 })
+      ? change.blockedBy === 'access.unavailable'
+        ? 'approver-unknown'
+        : limitProblemOf({ code: change.blockedBy, status: 409 })
       : null;
 
   useEffect(() => {
@@ -81,15 +87,14 @@ export function PendingLimitDialog({
       { actionKey, subject: change.id },
     );
     if (!done) return;
-    onClose();
+    onDone();
     toast.success(t(`${kind}-done`, { name: words.name }));
-    await onReload();
   }
 
   const buttons = () => {
     if (isOutdated(problem)) {
       return (
-        <Button onClick={() => void onReload().then((read) => read && clear())}>
+        <Button loading={pending} onClick={() => void refresh(onReload)}>
           {all('reload')}
         </Button>
       );

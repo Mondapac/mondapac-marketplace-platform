@@ -43075,8 +43075,7 @@
   },
   "limits": {
     "loading": "Loading the limits",
-    "load-failed": "The numbers could not be loaded.",
-    "retry": "Try again",
+    "load-failed": "The limits and times could not be loaded.",
     "col": {
       "setting": "Setting",
       "now": "In force",
@@ -43084,9 +43083,12 @@
       "next": "Next change",
       "actions": "Actions"
     },
+    "view-only": "Your role can see these limits and times but not change them.",
+    "moved-title": "This changed meanwhile",
+    "moved-body": "Another admin changed it, or the change has started. Nothing you typed here was saved. The table shows how it is now.",
     "starting-value": "Starting value",
     "none": "None",
-    "next": "{amount} from {when}",
+    "next": "{amount} from <when></when>",
     "needs-approval": "Needs a second admin",
     "change-button": "Change",
     "change-of": "Change: {name}",
@@ -43125,9 +43127,10 @@
       },
       "effect": {
         "at-once": "This change is in force at once.",
-        "waits": "This change starts {hours} hours after you confirm it. Until then any Platform Administrator can cancel it.",
+        "waits": "This change starts {hours} hours after you confirm it. Until then an admin who can change these can cancel it.",
         "second-admin": "A second Platform Administrator has to approve this change. It starts {hours} hours after the approval."
       },
+      "continue": "Continue",
       "confirm": {
         "at-once": "Change now",
         "waits": "Schedule change",
@@ -43157,9 +43160,9 @@
       "back": "Back"
     },
     "history": {
-      "open": "View history of these numbers",
-      "title": "History of these numbers",
-      "empty-body": "When an admin changes one of these numbers, the change shows up here.",
+      "open": "View history",
+      "title": "History of limits and times",
+      "empty-body": "When an admin changes a limit or a time, the change shows up here.",
       "approved": "Approved by {who}, {when}",
       "starts": "Starts {when}",
       "started": "In force from {when}",
@@ -43172,9 +43175,11 @@
     },
     "error": {
       "invalid": "The change was refused. Check the value and the reason, then try again.",
-      "order": "The lowest price must stay below the highest price, also after a change that waits. Nothing was saved.",
-      "changed": "Another admin changed this meanwhile. Nothing was saved. Load the page again to see it.",
+      "order": "The lowest value must stay below the highest value, also after a change that waits. Nothing was saved.",
+      "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
       "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
+      "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",
+      "approver-unknown": "Who may approve this could not be checked just now, so it cannot be approved yet. Try again shortly.",
       "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
       "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
       "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",

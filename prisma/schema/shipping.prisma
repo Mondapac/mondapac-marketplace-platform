@@ -472,6 +472,8 @@ model ShippingLimitVersion {
   setting       String
   /// Minor units of the Market currency.
   amount        BigInt
+  /// The amount in force when this one was asked for. The direction of a change is checked against it.
+  amountBefore  BigInt    @map("amount_before")
   supersedesId  String?   @map("supersedes_id") @db.Uuid
   reason        String
   requestedAt   DateTime  @map("requested_at") @db.Timestamptz(6)

@@ -87,7 +87,7 @@ export function useLimitHistory({
       changes: [
         {
           label: wordsOf(change.setting).name,
-          before: change.before === null ? t('empty-value') : text(change.before, unit),
+          before: text(change.before, unit),
           after: text(change.amount, unit),
         },
       ],

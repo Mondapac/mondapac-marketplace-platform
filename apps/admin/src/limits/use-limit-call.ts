@@ -33,5 +33,15 @@ export function useLimitCall(csrfToken: string) {
     return false;
   }
 
-  return { pending, problem, clear: () => setProblem(null), send };
+  /** Reads the list again behind the open dialog, and says here when that failed. */
+  async function refresh(read: () => Promise<boolean>): Promise<void> {
+    setPending(true);
+    try {
+      setProblem((await read()) ? null : 'reload-failed');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return { pending, problem, clear: () => setProblem(null), refresh, send };
 }

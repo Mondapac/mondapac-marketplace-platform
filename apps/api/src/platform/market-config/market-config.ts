@@ -1431,8 +1431,10 @@ const sellersSchema = z
      * The largest minimum order a seller may set, in minor units of the Market currency
      * (sellers design 18 decision 3; cart design 6.4). Required: a Market never defaults it, and
      * it is checked in the use case, never a database CHECK (the bound depends on the currency).
+     * This is the starting value: an admin changes it in the panel (Settings, Delivery rules). The maximum
+     * here is the hard limit of `modules/sellers/domain/minimum-order.ts`, so a file cannot pass it either.
      */
-    minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    minimumOrderMax: z.number().int().min(1).max(1_000_000),
     /**
      * How many days the evidence files of a tax registration change are kept after the period they
      * prove has ended (ADR-0073 decision 10.4). Left out: the Market has no retention period and
@@ -1980,7 +1982,7 @@ const shippingSchema = z.strictObject({
    * (delivery models, package 5). The buyer is never charged more after payment; a difference above
    * this cap is recorded for an admin. Absent: 0, so every difference alerts. AU: 1000 (A$10.00).
    */
-  fleetFallbackAbsorbCapMinor: z.number().int().min(0).max(1_000_000_000).optional(),
+  fleetFallbackAbsorbCapMinor: z.number().int().min(0).max(5_000).optional(),
   /**
    * Minutes without any news from a fleet about an active booking before the admin Fleet board
    * counts it as "No update" (Fulfilment phase 5). Absent: 30.
@@ -2029,8 +2031,8 @@ const shippingSchema = z.strictObject({
        * charged at checkout (Hassan, SHP-02/03): a fleet quote outside it is never charged, and that fleet is not offered.
        */
       quoteBounds: z.strictObject({
-        minMinor: z.number().int().min(1).max(1_000_000_000),
-        maxMinor: z.number().int().min(1).max(1_000_000_000),
+        minMinor: z.number().int().min(1).max(5_000),
+        maxMinor: z.number().int().min(1).max(50_000),
       }),
     })
     .refine(
@@ -2075,7 +2077,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(100_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -2130,7 +2132,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(100_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -2178,7 +2180,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(100_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -2230,7 +2232,7 @@ const shippingSchema = z.strictObject({
       limits: z.strictObject({
         maxItemWeightGrams: z.number().int().min(1).max(100_000),
         maxItems: z.number().int().min(1).max(100),
-        maxOrderValueMinor: z.number().int().min(1).max(1_000_000_000),
+        maxOrderValueMinor: z.number().int().min(1).max(500_000),
       }),
       prohibitedClasses: z
         .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))

@@ -29,6 +29,8 @@ export interface LimitVersion<S extends string = string> {
   readonly id: Id<'LimitVersion'>;
   readonly setting: S;
   readonly amount: bigint;
+  /** The amount in force when it was asked for: a later Market file cannot change what it replaced. */
+  readonly amountBefore: bigint;
   /** The change it follows; null: the value of the Market file. */
   readonly supersedesId: Id<'LimitVersion'> | null;
   readonly reason: string;
@@ -142,5 +144,6 @@ export function parseLimitReason(raw: unknown): string | null {
   // Characters, as the database counts them.
   const { length } = Array.from(reason);
   const fits = length >= MIN_LIMIT_REASON && length <= MAX_LIMIT_REASON;
-  return fits && !/[^\P{C}\n\r\t]/u.test(reason) ? reason : null;
+  // Persian and other scripts write with the zero-width joiner and non-joiner.
+  return fits && !/[^\P{C}\n\r\t\u200c\u200d]/u.test(reason) ? reason : null;
 }
