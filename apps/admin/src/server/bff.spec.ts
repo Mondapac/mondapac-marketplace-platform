@@ -8669,7 +8669,7 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
   });
 });
 
-describe('relay of the Emails pages (email texts plan PR 1.6 and 1.7)', () => {
+describe('relay of the Emails pages (email texts plan PR 1.6 to 1.8)', () => {
   const list = 'notifications/admin/mail-texts';
   const mail = `${list}/ordering.order.confirmation`;
   const editor = '0190a000-0000-7000-8000-000000000001';
@@ -8708,6 +8708,11 @@ describe('relay of the Emails pages (email texts plan PR 1.6 and 1.7)', () => {
     ['GET', `${list}/by-text/${editor}`],
     ['PUT', `${mail}/draft`],
     ['POST', `${mail}/preview`],
+    ['POST', `${mail}/publish`],
+    ['POST', `${mail}/draft/restore`],
+    ['POST', `${list}/return-all`],
+    ['GET', `${mail}/history`],
+    ['GET', `${mail}/history?state=late&before=21`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8734,13 +8739,14 @@ describe('relay of the Emails pages (email texts plan PR 1.6 and 1.7)', () => {
     ['DELETE', list],
     ['GET', `${list}/test`],
     ['GET', `${mail}/draft/reset`],
-    ['POST', `${mail}/publish`],
-    ['GET', `${mail}/history`],
+    ['GET', `${mail}/publish`],
+    ['POST', `${mail}/history`],
+    ['POST', `${mail}/restore`],
     ['GET', `${mail}/preview`],
     ['PUT', mail],
     ['GET', `${list}/by-text/me`],
     ['PUT', `${list}/order/draft`],
-    ['POST', `${list}/return-all`],
+    ['GET', `${list}/return-all`],
     ['POST', `${list}/Ordering.order/draft/reset`],
     ['POST', `${list}/order/draft/reset`],
     ['POST', `${list}/..%2Forders/draft/reset`],
@@ -8752,6 +8758,8 @@ describe('relay of the Emails pages (email texts plan PR 1.6 and 1.7)', () => {
   it('leaves out a state that is no name of one', async () => {
     const { address } = await send('GET', `${mail}?state=Late%2F&other=1`);
     expect(address).toBe(`http://api.test/${mail}`);
+    const older = await send('GET', `${mail}/history?before=x&other=1`);
+    expect(older.address).toBe(`http://api.test/${mail}/history`);
   });
 
   it('takes every part of an email at its full length, and no more', async () => {

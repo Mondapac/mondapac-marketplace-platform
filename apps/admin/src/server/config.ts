@@ -2,6 +2,7 @@
 // default Market: a host that is not listed is unknown and answers 404 (ADR-0020 decision 3).
 import 'server-only';
 import { parseClientAddressKey, type ClientAddressKey } from '@mondapac/panel-server/signer';
+import { isPlainHost } from './security-headers.ts';
 import { parseSellerMapConfig, type SellerMapConfig } from './seller-map-config.ts';
 
 export interface PanelHost {
@@ -125,6 +126,9 @@ export function parseStorefrontOrigin(raw: string | undefined): string | null {
     throw new Error(
       `PANEL_STOREFRONT_ORIGIN: '${value}' must be scheme://host[:port] with no path`,
     );
+  }
+  if (!isPlainHost(url.host)) {
+    throw new Error(`PANEL_STOREFRONT_ORIGIN: '${value}' must name one host, without a wildcard`);
   }
   return url.origin;
 }
