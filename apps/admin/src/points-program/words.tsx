@@ -5,7 +5,16 @@ import { useLocale, useTranslations } from 'next-intl';
 import { numberFormat } from '../shared/intl.ts';
 import { decimalsOf, formatMinor } from '../wallet/money.ts';
 import { rateText } from './program-form.ts';
-import type { PlanColumn, ProgramDraft, ProgramLoss, Reward } from './types.ts';
+import type {
+  Activities,
+  ActivityKind,
+  ActivityLoss,
+  ActivityWay,
+  PlanColumn,
+  ProgramDraft,
+  ProgramLoss,
+  Reward,
+} from './types.ts';
 
 /** The program in words: the same sentences on the page, in the dialog and in the history. */
 export function useProgramWords(plans: readonly PlanColumn[], currency: string) {
@@ -76,7 +85,52 @@ export function useProgramWords(plans: readonly PlanColumn[], currency: string) 
         })
       : t('loss.worse', { before: whole(was), after: whole(is) });
   }
-  return { money, major, count, planName, range, reward, terms, loss };
+  /** "100 points · Once": what a way gives and how often. */
+  const wayTerms = ({ points, perMonth, shops, kind }: ActivityWay): string =>
+    [
+      t('points', { points }),
+      ...(shops === null ? [] : [t('way-shops', { shops })]),
+      perMonth !== null
+        ? t('per-month', { count: perMonth })
+        : t(kind === 'SHOPS_IN_MONTH' ? 'way-monthly' : 'way-once'),
+    ].join(' · ');
+  function activityLoss(
+    { kind, change }: ActivityLoss,
+    before: Activities | null,
+    after: Activities | null,
+  ): string {
+    if (kind === null) {
+      return t('loss.month-cap', {
+        before: count(before?.monthCap ?? 0),
+        after: count(after?.monthCap ?? 0),
+      });
+    }
+    const way = t(`way.${kind}`);
+    const of = (terms: Activities | null) => terms?.ways.find((one) => one.kind === kind);
+    const [was, is] = [of(before), of(after)];
+    if (change === 'REMOVED' || was === undefined || is === undefined) {
+      return t('loss.removed', { reward: way });
+    }
+    if (change === 'LESS') {
+      return t('loss.less', { way, before: count(was.points), after: is.points });
+    }
+    return was.shops === null
+      ? t('loss.way-times', { way, before: was.perMonth ?? 1, after: is.perMonth ?? 1 })
+      : t('loss.way-shops', { way, before: was.shops, after: is.shops ?? 1 });
+  }
+  return {
+    money,
+    major,
+    count,
+    planName,
+    range,
+    reward,
+    terms,
+    loss,
+    wayName: (kind: ActivityKind) => t(`way.${kind}`),
+    wayTerms,
+    activityLoss,
+  };
 }
 export type ProgramWords = ReturnType<typeof useProgramWords>;
 
@@ -91,6 +145,8 @@ export function ProgramSummary({
   const t = useTranslations('points-program.words');
   const rates = terms.rates.filter(({ on }) => on);
   const rewards = terms.rewards.filter(({ on }) => on);
+  const { activities } = terms;
+  const ways = activities?.ways.filter(({ on }) => on) ?? [];
   return (
     <DataList
       missing={t('none')}
@@ -105,6 +161,25 @@ export function ProgramSummary({
             ),
           ].join(' · '),
         })),
+        {
+          label: t('ways'),
+          value:
+            activities === null || ways.length === 0 ? null : (
+              <ul className="flex flex-col gap-1">
+                {ways.map((way) => (
+                  <li key={way.kind}>
+                    {t('way-line', { way: words.wayName(way.kind), terms: words.wayTerms(way) })}
+                  </li>
+                ))}
+                <li>
+                  {t('ways-most', {
+                    cap: words.count(activities.monthCap),
+                    budget: words.count(activities.monthBudget),
+                  })}
+                </li>
+              </ul>
+            ),
+        },
         {
           label: t('rewards'),
           value:
@@ -142,6 +217,27 @@ export function LossList({
     <ul className="flex list-disc flex-col gap-1 ps-5">
       {losses.map((one, index) => (
         <li key={index}>{words.loss(one, before, after)}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** What a change takes away from the ways to earn beside a purchase. */
+export function ActivityLossList({
+  losses,
+  before,
+  after,
+  words,
+}: {
+  readonly losses: readonly ActivityLoss[];
+  readonly before: Activities | null;
+  readonly after: Activities | null;
+  readonly words: ProgramWords;
+}) {
+  return (
+    <ul className="flex list-disc flex-col gap-1 ps-5">
+      {losses.map((one) => (
+        <li key={`${one.kind} ${one.change}`}>{words.activityLoss(one, before, after)}</li>
       ))}
     </ul>
   );
