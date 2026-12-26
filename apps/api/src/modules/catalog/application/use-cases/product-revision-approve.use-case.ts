@@ -367,11 +367,12 @@ export class ProductRevisionApprove extends UseCase<
         // The rule as it is in this unit: a product that differs from its category is published
         // only with the reviewer's reason, so a bulk approval, which gives none, leaves it out;
         // unless an admin accepted this very difference and the version does not touch it.
+        // The accepted difference before the rules, as the Products list reads them.
+        const [taxFacts] = await deps.taxAcceptances.facts(market, [productId]);
         const taxDefaultOf = await readTaxDefaults(deps, market);
         if (taxDefaultOf === null) return err({ code: 'access.unavailable' } as const);
         const categoryDefault = taxDefaultOf(revision.content.categoryIds[0] ?? '');
         const differs = taxDiffers(revision.content.taxCategoryCode, categoryDefault);
-        const [taxFacts] = differs ? await deps.taxAcceptances.facts(market, [productId]) : [];
         if (differs && tax.reason === null) {
           const stands = differenceAccepted(
             deps.policy,

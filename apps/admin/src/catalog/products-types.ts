@@ -253,6 +253,9 @@ export const RETIRE_PERMISSION = 'catalog.platform-product.retire';
 /** Accepting that a product's tax differs from its category, as on the review page. */
 export const ACCEPT_TAX_PERMISSION = 'catalog.product.approve';
 
+/** Correcting the tax category of sellers' products; also the action its two-step code is for. */
+export const CORRECT_TAX_PERMISSION = 'catalog.tax-category.override';
+
 /** The most products one request names by id; more is chosen with "Select all in this filter". */
 export const BULK_MAX_IDS = 200;
 

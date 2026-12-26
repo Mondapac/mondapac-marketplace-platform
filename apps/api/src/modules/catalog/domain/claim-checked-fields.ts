@@ -954,6 +954,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   LabelDifference: {
     noCustomerText: 'admin report row: a stored label and the built one, never sent to a buyer',
   },
+  TaxCorrectionLine: { noCustomerText: 'ids and tax category codes' },
   VariantAxisValue: {
     noCustomerText: 'option label of the attribute definition, checked there (option-label)',
   },

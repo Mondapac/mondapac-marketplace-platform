@@ -366,6 +366,21 @@ DELETE grant, and triggers refuse a delete, a truncate and an update of an ended
 too. Partial unique index: one open row per product; a write ends only the row it read, so a decision made since is a conflict. Whether a product differs is stored nowhere; the
 list resolves the category values in memory and compares. Tests in `catalog-admin-products.db-spec.ts`.
 
+`product_tax_corrections` and `product_tax_correction_items` (tax section PR 1.6, migration
+`20261225188100_catalog_product_tax_corrections`): a batch in which an admin corrects the tax
+category of up to 200 SELLER products. The batch holds the reason, the SHA-256 `digest` of its
+content, who prepared it, `state` (`draft`, `queued`, `running`, `done`), the lease of the worker and
+`version`; an item holds the product, its seller, the revision and tax category the admin saw, the
+new one, what the category gave (`category_tax_code`, null for none), `state` (`waiting`,
+`corrected`, `skipped` with `skip_code`, `failed`), the failed `attempts`, the revision it published and the state of the
+seller's mail. What a batch says is written once: UPDATE is granted on the progress columns only.
+Triggers, for the owner too: only a `draft` can be deleted and gets or loses items, no batch becomes
+one again, what became of an item is written once (its mail columns still move), a `done` batch never
+changes, and neither table is truncated. The next prepared batch removes the admin's earlier draft and the
+drafts nobody can confirm any more (partial index on the drafts); the worker's queue is a partial
+index that leaves drafts and done batches out. The source of an acceptance gains
+`correction`. Test `catalog-product-tax-corrections.db-spec.ts`.
+
 `product_links` (related products phase 5, migration `20261222165000_catalog_product_links`): the
 related products an admin picked for a PLATFORM product's page. `(market_id, product_id,
 linked_product_id)` is the key; `(market_id, product_id, position)` is unique and `position` is 0

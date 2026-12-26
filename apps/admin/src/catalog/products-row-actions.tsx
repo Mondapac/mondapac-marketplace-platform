@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
-import type { ProductRow } from './products-types.ts';
+import { ProductsCorrectTaxDialog } from './products-correct-tax-dialog.tsx';
+import { CORRECT_TAX_PERMISSION, type ProductRow } from './products-types.ts';
 
 type Asking =
   | { readonly kind: 'pause'; readonly row: ProductRow }
@@ -37,13 +38,15 @@ const BULK = 'catalog/admin/products/bulk';
  * row offers (`row.actions`: open, edit, pause, resume, delete); the menu shows exactly those.
  * Open and Edit go to the page; Activate runs at once (level 1); Deactivate asks first (level 2);
  * Delete shows how many Offers end, from a dry run, and asks for the product code (level 3, with a
- * step-up code when the server wants one). Every action runs through the same endpoint as the
+ * step-up code when the server wants one). "Correct tax" is the one item with its own key and flow. Every action runs through the same endpoint as the
  * Bulk action menu, over this one product.
  */
 export function useProductRowActions({
+  permissionKeys,
   csrfToken,
   onChanged,
 }: {
+  readonly permissionKeys: readonly string[];
   readonly csrfToken: string;
   /** An action changed the product: the list loads again. */
   readonly onChanged: () => void;
@@ -55,6 +58,7 @@ export function useProductRowActions({
   const router = useRouter();
   const call = useGuardedCall();
   const [asking, setAsking] = useState<Asking | null>(null);
+  const [correcting, setCorrecting] = useState<ProductRow | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // A ref, not only state: a second click must not start a second request before a render.
@@ -141,6 +145,17 @@ export function useProductRowActions({
         label: t('row.menu.edit'),
         onSelect: () => router.push(`/catalog/products/${row.productId}/edit`),
       });
+    // A published product of a seller: a Mondapac product is changed on its own page.
+    if (
+      permissionKeys.includes(CORRECT_TAX_PERMISSION) &&
+      row.scope === 'SELLER' &&
+      row.tax != null
+    )
+      out.push({
+        id: 'tax-correct',
+        label: t('row.menu.tax-correct'),
+        onSelect: () => setCorrecting(row),
+      });
     if (allowed.has('resume'))
       out.push({
         id: 'resume',
@@ -170,50 +185,61 @@ export function useProductRowActions({
   const name = asking === null ? '' : (asking.row.name ?? asking.row.productCode);
   const preview = asking?.kind === 'delete' ? asking.preview : null;
   const dialogs = (
-    <ConfirmAction
-      open={asking !== null}
-      level={asking?.kind === 'delete' ? 3 : 2}
-      title={asking === null ? '' : t(`row.${asking.kind}.title`, { name })}
-      body={
-        asking === null ? null : asking.kind === 'pause' ? (
-          <p>{t('bulk.pause.body')}</p>
-        ) : preview?.state === 'ready' ? (
-          <p>
-            {preview.eligible === 0
-              ? t('bulk.delete.none')
-              : t('bulk.delete.body', { offers: preview.offers })}
-          </p>
-        ) : preview?.state === 'failed' ? (
-          <p role="alert">{t('bulk.error.unavailable')}</p>
-        ) : (
-          <p>{t('bulk.delete.checking')}</p>
-        )
-      }
-      rowName={asking?.row.productCode ?? ''}
-      typeLabel={t('row.type-code')}
-      stepUpNote={asking?.kind === 'delete' ? t('row.step-up-note') : undefined}
-      confirmLabel={
-        asking === null
-          ? ''
-          : t(asking.kind === 'pause' ? 'bulk.pause.confirm' : 'row.delete.confirm')
-      }
-      cancelLabel={t('bulk.cancel')}
-      pending={pending}
-      confirmDisabled={
-        asking?.kind === 'delete' && !(preview?.state === 'ready' && preview.eligible > 0)
-      }
-      error={problem}
-      onConfirm={() => {
-        if (asking === null) return;
-        if (asking.kind === 'pause') void run('pause', asking.row);
-        else if (asking.preview.state === 'ready')
-          void run('delete', asking.row, { confirmOfferCount: asking.preview.confirm });
-      }}
-      onCancel={() => {
-        dryRun.current += 1;
-        setAsking(null);
-      }}
-    />
+    <>
+      {correcting === null ? null : (
+        <ProductsCorrectTaxDialog
+          productIds={[correcting.productId]}
+          name={correcting.name ?? correcting.productCode}
+          csrfToken={csrfToken}
+          onClose={() => setCorrecting(null)}
+          onChanged={onChanged}
+        />
+      )}
+      <ConfirmAction
+        open={asking !== null}
+        level={asking?.kind === 'delete' ? 3 : 2}
+        title={asking === null ? '' : t(`row.${asking.kind}.title`, { name })}
+        body={
+          asking === null ? null : asking.kind === 'pause' ? (
+            <p>{t('bulk.pause.body')}</p>
+          ) : preview?.state === 'ready' ? (
+            <p>
+              {preview.eligible === 0
+                ? t('bulk.delete.none')
+                : t('bulk.delete.body', { offers: preview.offers })}
+            </p>
+          ) : preview?.state === 'failed' ? (
+            <p role="alert">{t('bulk.error.unavailable')}</p>
+          ) : (
+            <p>{t('bulk.delete.checking')}</p>
+          )
+        }
+        rowName={asking?.row.productCode ?? ''}
+        typeLabel={t('row.type-code')}
+        stepUpNote={asking?.kind === 'delete' ? t('row.step-up-note') : undefined}
+        confirmLabel={
+          asking === null
+            ? ''
+            : t(asking.kind === 'pause' ? 'bulk.pause.confirm' : 'row.delete.confirm')
+        }
+        cancelLabel={t('bulk.cancel')}
+        pending={pending}
+        confirmDisabled={
+          asking?.kind === 'delete' && !(preview?.state === 'ready' && preview.eligible > 0)
+        }
+        error={problem}
+        onConfirm={() => {
+          if (asking === null) return;
+          if (asking.kind === 'pause') void run('pause', asking.row);
+          else if (asking.preview.state === 'ready')
+            void run('delete', asking.row, { confirmOfferCount: asking.preview.confirm });
+        }}
+        onCancel={() => {
+          dryRun.current += 1;
+          setAsking(null);
+        }}
+      />
+    </>
   );
   return { items, dialogs };
 }
