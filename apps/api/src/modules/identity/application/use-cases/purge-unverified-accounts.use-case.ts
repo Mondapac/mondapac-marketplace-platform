@@ -88,15 +88,20 @@ export class PurgeUnverifiedAccounts extends UseCase<
     for (let batch = 0; batch < MAX_PURGE_BATCHES_PER_RUN; batch += 1) {
       const kept = await retention.toDeleteBy(context, 'unverified-accounts');
       if (kept === null) break;
-      const cutoff = clock.now().subtract({ hours: kept.days * 24 });
+      const listedBefore = clock.now().subtract({ hours: kept.days * 24 });
       const listed = await unitOfWork.run(
         market,
-        async () => ok(await accounts.unverifiedSignedUpBefore(market, cutoff, PURGE_BATCH_SIZE)),
+        async () =>
+          ok(await accounts.unverifiedSignedUpBefore(market, listedBefore, PURGE_BATCH_SIZE)),
         { readOnly: true },
       );
       const ids = listed.ok ? listed.value.filter((id) => !seen.has(id)) : [];
       if (ids.length === 0) break;
       for (const id of ids) {
+        // Each account goes for good in a unit of its own: a new hold or a longer period stops the next.
+        const still = await retention.toDeleteBy(context, 'unverified-accounts');
+        if (still === null) return ok({ deleted, skipped });
+        const cutoff = clock.now().subtract({ hours: still.days * 24 });
         seen.add(id);
         try {
           const removed = await unitOfWork.run(

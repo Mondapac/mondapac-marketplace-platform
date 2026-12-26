@@ -65,7 +65,7 @@ export const LawRuleRiskDecided = defineEvent({
   aggregateType: 'law-rule-version',
   payload: {
     rule: eventField.enumOf(LAW_RULE_NAMES),
-    decision: eventField.enumOf(['scheduled', 'cancelled', 'hold-ended'] as const),
+    decision: eventField.enumOf(['scheduled', 'cancelled', 'hold-placed', 'hold-ended'] as const),
   },
 });
 

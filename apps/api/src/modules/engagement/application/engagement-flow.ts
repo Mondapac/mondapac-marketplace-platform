@@ -1,5 +1,5 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   readBehaviour,
   RECENT_VIEWS_LIMIT,
@@ -279,19 +279,56 @@ export async function setPersonalization(
 
 /**
  * Deletes, for one Market, the events past their retention, an account's and a guest's each by its own
- * period (the law rule `behaviour`, ADR-0076); nothing without one or while it is on hold. Safe to run
- * twice and concurrently.
+ * period (the law rule `behaviour`, ADR-0076); nothing without one or while it is on hold. One unit deletes
+ * one day of them, the oldest first, and the period is asked again before each: a shorter period or the
+ * end of a hold can leave months to delete, and a new hold stops the next day. Safe to run twice and
+ * concurrently.
  */
 export async function purgeExpiredEvents(
   deps: EngagementDependencies,
   context: CallContext,
 ): Promise<Result<{ readonly accountEvents: number; readonly guestEvents: number }, never>> {
-  const kept = await deps.retention.toDeleteBy(context, 'behaviour');
-  if (kept === null) return ok({ accountEvents: 0, guestEvents: 0 });
-  const edges = retentionEdges(kept, deps.clock.now());
-  return deps.unitOfWork.run(context.market, async () =>
-    ok(await deps.events.purgeBefore(context.market, edges.account, edges.guest)),
-  );
+  const accountEvents = await purgeExpiredOf(deps, context, 'account');
+  if (!accountEvents.ok) return accountEvents;
+  const guestEvents = await purgeExpiredOf(deps, context, 'guest');
+  if (!guestEvents.ok) return guestEvents;
+  return ok({ accountEvents: accountEvents.value, guestEvents: guestEvents.value });
+}
+
+async function purgeExpiredOf(
+  deps: EngagementDependencies,
+  context: CallContext,
+  of: 'account' | 'guest',
+): Promise<Result<number, never>> {
+  const { market } = context;
+  const now = deps.clock.now();
+  let deleted = 0;
+  let from: Temporal.Instant | null = null;
+  for (;;) {
+    const kept = await deps.retention.toDeleteBy(context, 'behaviour');
+    if (kept === null) return ok(deleted);
+    const edge = retentionEdges(kept, now)[of];
+    if (from === null) {
+      const oldest = await deps.unitOfWork.run<Temporal.Instant | null, never>(
+        market,
+        async () => ok(await deps.events.oldestBefore(market, of, edge)),
+        { readOnly: true },
+      );
+      if (!oldest.ok) return oldest;
+      if (oldest.value === null) return ok(deleted);
+      from = oldest.value;
+    }
+    const start: Temporal.Instant = from;
+    if (Temporal.Instant.compare(start, edge) >= 0) return ok(deleted);
+    const nextDay: Temporal.Instant = start.add({ hours: 24 });
+    const end = Temporal.Instant.compare(nextDay, edge) < 0 ? nextDay : edge;
+    const gone = await deps.unitOfWork.run<number, never>(market, async () =>
+      ok(await deps.events.purgeBetween(market, of, start, end)),
+    );
+    if (!gone.ok) return gone;
+    deleted += gone.value;
+    from = end;
+  }
 }
 
 /**

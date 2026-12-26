@@ -347,14 +347,14 @@ describe('the Rules page', () => {
       press('Check change');
       expect(await screen.findByText(words)).toBeTruthy();
       // One part is kept longer: the Privacy page has to say so first.
-      expect(screen.getByText(/Change that page first/)).toBeTruthy();
+      expect(screen.getByText(/Check the Privacy page/)).toBeTruthy();
       press('Back');
     }
     call.mockResolvedValueOnce(
       ok(preview({ ...both, after: { accountMonths: 24, guestDays: 30 }, deletes: null })),
     );
     press('Check change');
-    expect(await screen.findByText(/Change that page first/)).toBeTruthy();
+    expect(await screen.findByText(/Check the Privacy page/)).toBeTruthy();
     expect(screen.queryByText(/cannot be undone/)).toBeNull();
   });
 
@@ -433,10 +433,54 @@ describe('the Rules page', () => {
       ).toBeTruthy();
       const history = within(screen.getByRole('table', { name: 'Legal hold decisions' }));
       expect(history.getByText('Placed')).toBeTruthy();
-      expect(history.getByText('Ended')).toBeTruthy();
+      expect(history.getByText('Ending')).toBeTruthy();
       expect(history.getByText('Unknown admin')).toBeTruthy();
       fireEvent.click(toggle());
-      expect(screen.getByRole('button', { name: 'Put on hold' })).toBeTruthy();
+      // The hold never stopped: turning it on again only takes the planned end back.
+      expect(screen.getByText(/^The planned end on 26 Jan 2027.* is cancelled/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Keep the hold' })).toBeTruthy();
+    });
+
+    it('names an end that was taken back, and one that has come', () => {
+      const one = { rule: 'behaviour', reason: REASON, decidedBy: 'Sara' } as const;
+      const at = (day: string) => `2026-${day}T00:00:00Z`;
+      mount({
+        ...pageOf(),
+        holds: [
+          { ...one, id: 'h4', held: false, decidedAt: at('11-20'), effectiveAt: at('12-20') },
+          { ...one, id: 'h3', held: true, decidedAt: at('11-10'), effectiveAt: at('11-10') },
+          { ...one, id: 'h2', held: false, decidedAt: at('11-02'), effectiveAt: at('12-02') },
+          { ...one, id: 'h1', held: true, decidedAt: at('11-01'), effectiveAt: at('11-01') },
+        ],
+      });
+      const rows = within(screen.getByRole('table', { name: 'Legal hold decisions' }));
+      expect(rows.getAllByText('Placed')).toHaveLength(2);
+      expect(rows.getAllByText('Ended')).toHaveLength(1);
+      expect(rows.getAllByText('End cancelled')).toHaveLength(1);
+    });
+
+    it('says that a shorter period deletes only after the hold, unless the hold ends before', async () => {
+      const looks = [
+        [null, /nothing is deleted while the hold is on. After it, 12 of the records/],
+        [LATER, /^On its first day it deletes 12/],
+      ] as const;
+      for (const [until, words] of looks) {
+        mount(held({ held: true, until, seq: 2 }));
+        press('Change How long browsing history is kept');
+        type('Keep for guests (days)', '10');
+        type('Start day', '2027-03-01');
+        call.mockResolvedValueOnce(
+          ok(
+            preview({
+              ...{ rule: 'behaviour', before: { accountMonths: 12, guestDays: 30 } },
+              after: { accountMonths: 12, guestDays: 10 },
+            }),
+          ),
+        );
+        press('Check change');
+        expect(await screen.findByText(words)).toBeTruthy();
+        cleanup();
+      }
     });
 
     it('reads the page again when another admin decided first', async () => {

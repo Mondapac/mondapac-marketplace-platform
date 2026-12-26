@@ -413,7 +413,7 @@ Panel only: no API change, no migration.
 - **Before a Market is switched on:** every API and worker node runs this version (an old node has no
   subscriber, and its backfill meets the trigger); FE-20261226-purge-certificates-of-abandoned-applicants (work on a
   certificate does not count as work yet), FE-20261226-purge-lists-and-marketing-rows and
-  FE-20261226-purge-offer-shell-text; and the words of the rule (`law-rules.rule.seller-applications` in the admin panel,
+  FE-20261226-purge-offer-shell-text; FE-20261226-purge-applications-keeps-held-evidence; and the words of the rule (`law-rules.rule.seller-applications` in the admin panel,
   and its page in `apps/docs`), which say that the clean-up is off.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.

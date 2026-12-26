@@ -414,6 +414,24 @@ describe.each([['AU'], ['ZZ']] as const)('behaviour capture in market %s', (code
       expect((await purged()).value).toEqual({ accountEvents: 1, guestEvents: 0 });
     });
 
+    it('deletes a backlog day by day, and a new hold stops the next day', async () => {
+      for (const days of [0, 0, 1, 2]) {
+        if (days > 0) clock.advance(Temporal.Duration.from({ hours: 24 }));
+        await uc.record.execute(alice, { event: viewed, ...quiet });
+      }
+      clock.advance(Temporal.Duration.from({ hours: 24 * 400 }));
+      const purge = events.purgeBetween.bind(events);
+      const spy = jest.spyOn(events, 'purgeBetween').mockImplementationOnce((...slice) => {
+        retention.held.add('behaviour');
+        return purge(...slice);
+      });
+      expect(await uc.purge.execute(system, {})).toMatchObject({ value: { accountEvents: 2 } });
+      retention.held.clear();
+      expect(await uc.purge.execute(system, {})).toMatchObject({ value: { accountEvents: 2 } });
+      expect(events.rows).toEqual([]);
+      spy.mockRestore();
+    });
+
     it('counts months on the UTC calendar', () => {
       expect(
         retentionEdges(TEST_RETENTION.behaviour, Temporal.Instant.from('2027-03-31T00:00:00Z')),

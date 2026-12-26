@@ -19,14 +19,16 @@ export interface EraseCustomerAccountOutput {
   readonly code: 'erased' | 'already-erased';
 }
 
-export type EraseCustomerAccountFailure = { readonly code: 'access.denied' };
+export type EraseCustomerAccountFailure = {
+  readonly code: 'access.denied' | 'access.unavailable';
+};
 
 export interface EraseCustomerAccountDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly audit: AuditWriter;
   readonly emailMarks: EmailMarks;
-  /** How long the marks stay; a period that cannot be read leaves none. */
+  /** How long the marks stay. While that cannot be read nothing is erased: the caller tries again. */
   readonly retention: Pick<RetentionPeriods, 'inForce'>;
   readonly clock: Clock;
 }
@@ -66,7 +68,10 @@ export class EraseCustomerAccount extends UseCase<
     const { market } = context;
     const { unitOfWork, accounts, audit, emailMarks, retention, clock } = this.deps;
     const kept = await retention.inForce(context, 'email-mark');
-    const markDays = kept.ok ? (kept.value?.days ?? null) : null;
+    // Without its days the marks would end now, and nothing could bring them back.
+    if (!kept.ok) return kept;
+    // Null: the Market has no such rule, so no mark stays.
+    const markDays = kept.value?.days ?? null;
     return unitOfWork.run(
       market,
       async (): Promise<Result<EraseCustomerAccountOutput, EraseCustomerAccountFailure>> => {

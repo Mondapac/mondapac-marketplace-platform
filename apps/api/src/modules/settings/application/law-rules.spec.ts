@@ -547,8 +547,15 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       // On hold nothing was deleted meanwhile: everything older counts.
       expect((await coded('hold', 0)).ok).toBe(true);
       answer = () => Promise.resolve(3);
+      // The slow count of before is still under way: a second one is not started beside it.
+      expect(await deletes(shorter)).toEqual({ count: null, more: false });
+      counters.running.clear();
       await deletes(shorter);
       expect(asked.at(-1)).toEqual({ ...change, before: null });
+      // A hold that ends before the start: the clean-up has caught up by then.
+      expect((await coded('release', 1)).ok).toBe(true);
+      await deletes(shorter);
+      expect(asked.at(-1)).toEqual(change);
     });
 
     it('stops deleting at once, and starts again 30 days after the end is decided', async () => {
@@ -563,12 +570,14 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       // Reads and stored ends go on with the period.
       expect(await periods().inForce(system, 'sign-in-records')).toEqual(ok({ days: kept }));
       expect((await ruleOf('sign-in-records')).hold).toEqual({ held: true, until: null, seq: 1 });
-      expect(outbox.appended).toEqual([]);
+      const told = [{ payload: { rule: 'sign-in-records', decision: 'hold-placed' } }];
+      expect(outbox.appended).toMatchObject(told);
 
       const until = T0.add({ hours: LONG_NOTICE_HOURS });
       expect(await coded('release', 1)).toMatchObject({ value: { effectiveAt: until } });
       expect((await ruleOf('sign-in-records')).hold).toEqual({ held: true, until, seq: 2 });
       expect(outbox.appended).toMatchObject([
+        ...told,
         { payload: { rule: 'sign-in-records', decision: 'hold-ended' } },
       ]);
       clock.set(until.subtract({ seconds: 1 }));

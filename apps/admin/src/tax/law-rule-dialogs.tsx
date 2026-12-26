@@ -13,6 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { isOutdated } from './errors.ts';
 import { inputText, kindOf, monthName, typedValue, useRuleWords } from './law-rules.ts';
 import {
@@ -293,13 +294,18 @@ export function LawRuleChangeDialog({
   const shorter = differs(-1);
   const deletes = shorter && rule.rule !== 'email-mark';
   const effect = t(`rule.${rule.rule}.${shorter ? 'effect-shorter' : 'effect'}`);
-  const deletesText = ({ count, more }: NonNullable<LawRulePreview['deletes']>) =>
-    count === null
-      ? t('review.deletes-unknown')
-      : t(more ? 'review.deletes-more' : 'review.deletes', {
+  const heldAtStart =
+    rule.hold?.held === true &&
+    (rule.hold.until === null || Date.parse(rule.hold.until) > Date.parse(startsAt ?? page.now));
+  const deletesText = ({ count, more }: NonNullable<LawRulePreview['deletes']>) => {
+    const words = heldAtStart ? 'held' : 'deletes';
+    return count === null
+      ? t(`review.${words}-unknown`)
+      : t(more ? `review.${words}-more` : `review.${words}`, {
           count,
           number: numberFormat(locale).format(count),
         });
+  };
   const changes = rule.fields
     .filter((field) => before?.[field.name] !== after[field.name])
     .map((field) =>
@@ -360,7 +366,6 @@ export function LawRuleChangeDialog({
             {preview.deletes === null ? null : (
               <p className="m-0 mt-1">{deletesText(preview.deletes)}</p>
             )}
-            {rule.hold?.held === true ? <p className="m-0 mt-1">{t('review.held')}</p> : null}
           </Banner>
         ) : null}
         {differs(1) ? <Banner tone="attention">{t('review.privacy-first')}</Banner> : null}
@@ -505,7 +510,7 @@ export function LawRuleCancelDialog({
 /**
  * Places a legal hold on the records of a rule, or decides its end, with a reason and a two-step code
  * given for exactly that. A hold stops the clean-up at once; it starts again 30 days after the end is
- * decided.
+ * decided, unless the hold is kept before that.
  */
 export function LawRuleHoldDialog({
   rule: { rule, hold },
@@ -528,7 +533,12 @@ export function LawRuleHoldDialog({
   const [tries, setTries] = useState(0);
   const form = useFirstProblem(tries);
   const name = t(`rule.${rule}.records`);
-  const way = held ? 'place' : 'end';
+  const instant = useInstant();
+  const until = hold?.until ?? null;
+  const way = !held ? 'end' : until === null ? 'place' : 'keep';
+  const body =
+    way === 'end' && rule === 'seller-applications' ? 'hold.end-body-clean-up' : `hold.${way}-body`;
+  const text = t(body, { at: until === null ? '' : instant(until) });
   const seq = hold?.seq ?? 0;
 
   async function confirm() {
@@ -573,7 +583,7 @@ export function LawRuleHoldDialog({
     >
       <div ref={form} className="flex flex-col gap-4">
         {problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>}
-        <p className="m-0">{t(`hold.${way}-body`)}</p>
+        {held ? <p className="m-0">{text}</p> : <Banner tone="attention">{text}</Banner>}
         <ReasonField
           value={reason}
           tried={tries > 0}

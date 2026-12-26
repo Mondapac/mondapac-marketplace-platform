@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-purge-applications-keeps-held-evidence",
+  "area": "users",
+  "title": "Keep an abandoned application whose GST evidence is on legal hold",
+  "desc": "The clean-up of abandoned applications also deletes the seller's GST evidence files. A legal hold on tax-status-evidence alone does not stop it. Keep an application that has evidence files while that rule is on hold or cannot be read; the port has to tell a hold from no period.",
+  "src": "PR 2607, database review (Mojtaba, finding 3), 2026-12-26",
+  "date": "2026-12-26",
+  "trig": "Before a Market switches that clean-up on (sellers.applicationRetention.purge)",
+  "prio": "پایین",
+  "status": "موکول"
+}

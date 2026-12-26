@@ -594,13 +594,15 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `toDeleteBy` answers null when there is no rule, it is on legal hold, or either cannot be read: then nothing is deleted
   and `settings.retention-rule-unreadable` is logged. `inForce` is for reads and for an end that is stored.
 - **Legal hold.** Table `settings.law_rule_holds`, append-only, numbered per rule: the last decision counts. It starts at once
-  and ends 720 hours after the end is decided. It stops the clean-ups only: an erasure a person asks for goes on. Its
+  and ends 720 hours after the end is decided. What is already being deleted at that moment (one statement, one
+  file or one account) finishes. It stops the clean-ups only: an erasure a person asks for goes on. Every admin who may
+  change rules hears of a hold and of its end. Its
   code is for the rule, the last number the admin saw and what is decided.
 - **What a shorter period deletes** is counted by the module that owns the records (`RetentionCounters`, registered when the
   module is built): records there now, up to 10,000, at most 3 seconds, else "not known". A new retention rule brings its
   counter; `email-mark` has none, because a mark keeps its own end.
 - Release: migration, every API and worker node, then the admin panel. A node of the release before still reads the
-  Market file: change a rule only after every node runs this one. **Before going back to that release**,
+  Market file: change a rule or place a hold only after every node, the workers above all, runs this one: a worker of the release before knows no hold. **Before going back to that release**,
   copy the rules in force into the Market file, and end no hold by it: the old clean-ups know no hold and would delete by the old number. The `down.sql` of the retention rules refuses while a hold or a version of those rules exists. Give `settings.law-rules.*` to a role, if others
   than the Platform Administrator need the page.
 - Later: FE-20261226-law-rules-second-admin.

@@ -354,7 +354,7 @@ export interface LawRuleChangePreview {
 interface PreparedChange {
   readonly shown: Omit<LawRuleChangePreview, 'deletes'>;
   readonly followsId: Id<'LawRuleVersion'> | null;
-  /** The rule is on hold now, so nothing old was deleted meanwhile. */
+  /** The rule is on hold when the change starts, so nothing old was deleted meanwhile. */
   readonly held: boolean;
 }
 
@@ -430,7 +430,7 @@ async function prepareChange(
     earliestDay: dayAfter(ready, timeZone).toString(),
   };
   const lastHold = isRetentionRule(rule) ? await deps.rules.lastHold(market, rule) : null;
-  const held = isHeld(lastHold, now);
+  const held = isHeld(lastHold, startsAt ?? now);
   return ok({ shown: { ...change, subject: changeSubject(change, followsId) }, followsId, held });
 }
 
@@ -456,7 +456,7 @@ const logger = new Logger('LawRules');
 
 /** A count beyond this is "more than": the admin needs the size, not the number. */
 export const DELETES_COUNT_LIMIT = 10_000;
-/** The page does not wait longer for a count; the count itself ends with its statement. */
+/** The page does not wait longer for a count, which itself goes on until its statements end. */
 const DELETES_WAIT_MS = 3_000;
 
 /** Counts outside the unit and the locks of the page: it may be slow, and nothing depends on it. */
@@ -474,13 +474,19 @@ async function deletesOf(
     ...{ before: held ? null : before, after },
     at: startsAt ?? now,
   } as unknown as RetentionChange;
+  // One count of a rule at a time: asking again and again does not pile them up.
+  const key = `${context.market.marketId} ${rule}`;
+  if (deps.counters.running.has(key)) return { count: null, more: false };
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), DELETES_WAIT_MS);
     timer.unref();
   });
   try {
-    const counted = counter?.(context, change, DELETES_COUNT_LIMIT + 1) ?? null;
+    deps.counters.running.add(key);
+    const counted = Promise.resolve(
+      counter?.(context, change, DELETES_COUNT_LIMIT + 1) ?? null,
+    ).finally(() => deps.counters.running.delete(key));
     const count = await Promise.race([counted, late]);
     if (count === null) return { count: null, more: false };
     return { count: Math.min(count, DELETES_COUNT_LIMIT), more: count > DELETES_COUNT_LIMIT };
@@ -548,7 +554,7 @@ export interface LawRuleRef {
   readonly id: Id<'LawRuleVersion'>;
 }
 
-/** Every admin who may change rules hears that one takes something away, or that a hold ends. */
+/** Every admin who may change rules hears that one takes something away, and of every hold. */
 const tellAdmins = (
   deps: LawRuleDependencies,
   context: CallContext,
@@ -559,7 +565,7 @@ const tellAdmins = (
   }: {
     readonly id: Id<'LawRuleVersion'> | Id<'LawRuleHold'>;
     readonly rule: LawRule;
-    readonly decision: 'scheduled' | 'cancelled' | 'hold-ended';
+    readonly decision: 'scheduled' | 'cancelled' | 'hold-placed' | 'hold-ended';
   },
   now: Temporal.Instant,
 ) =>
@@ -724,9 +730,12 @@ export function decideLawRuleHold(
         after: { held, effectiveAt, ...approved(rule, spent.value) },
       }),
     );
-    if (!held) {
-      await tellAdmins(deps, context, { id, rule, decision: 'hold-ended' }, now);
-    }
+    await tellAdmins(
+      deps,
+      context,
+      { id, rule, decision: held ? 'hold-placed' : 'hold-ended' },
+      now,
+    );
     return ok({ id, effectiveAt });
   });
 }

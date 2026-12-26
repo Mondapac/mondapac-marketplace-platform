@@ -57,17 +57,17 @@ If the day you chose is too early, the window offers the first possible day. The
 
 A shorter time deletes records for good. The window tells you how many of the records there now it deletes on its first day. It counts up to 10,000. If it cannot count them in time, it says so: ask a developer before you go on.
 
-A longer time keeps details of people for longer than the **Privacy** page tells them. Change that page first, and start the longer time after it.
+Before a longer time, check the **Privacy** page. If it says how long this is kept, change it first, and start the longer time after it.
 
 ## Legal hold
 
-A court, an authority or a dispute can need records that the platform would soon delete. Put them on legal hold: their clean-up stops at once, whatever the rule says.
+A court, an authority or a dispute can need records that the platform would soon delete. Put them on legal hold: their clean-up stops, whatever the rule says. A hold covers all records of that kind, not one person or one case.
 
-1. Under **Legal hold**, turn on the switch of the records.
+1. Under **Legal hold**, turn on the switch of the records. A window opens. The switch changes only after you confirm.
 2. Write a reason, for example the number of the case. Do not write personal details.
 3. Select **Put on hold** and enter your two-step code.
 
-To end it, turn the switch off, write a reason and enter your code. The clean-up starts again 30 days later. Until then you can turn the switch on again. Every decision stays in the list below the switches.
+To end it, turn the switch off, write a reason and enter your code. The clean-up starts again 30 days later. Until then the switch says **Ending** and nothing is deleted. To keep the hold, turn the switch on and confirm. The other admins who can change rules get a notice of each decision. Every decision stays in the list below the switches.
 
 A hold does not stop what a person asks for. If a buyer deletes their account, their details are still deleted.
 

@@ -89,6 +89,8 @@ export type RetentionCounter<R extends RetentionRule = RetentionRule> = (
 /** The counters of this server; one instance. Modules register theirs when they are built. */
 export class RetentionCounters {
   private readonly counters = new Map<RetentionRule, RetentionCounter<never>>();
+  /** The counts under way on this server, by Market and rule. */
+  readonly running = new Set<string>();
 
   register<R extends RetentionRule>(rule: R, counter: RetentionCounter<R>): void {
     if (this.counters.has(rule)) throw new Error(`retention: "${rule}" is counted twice`);

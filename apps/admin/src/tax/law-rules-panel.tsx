@@ -25,6 +25,7 @@ import {
   LAW_RULES_PATH,
   type LawRule,
   type LawRuleCode,
+  type LawRuleHold,
   type LawRules,
   type LawRuleState,
   type LawRuleValues,
@@ -38,6 +39,17 @@ const TONES: Readonly<Record<LawRuleState, BadgeProps['tone']>> = {
   ended: 'neutral',
   cancelled: 'neutral',
 };
+
+type HoldState = 'placed' | 'ending-word' | 'end-cancelled' | 'ended';
+const HOLD_TONES: Readonly<Record<HoldState, BadgeProps['tone']>> = {
+  placed: 'attention',
+  'ending-word': 'attention',
+  'end-cancelled': 'neutral',
+  ended: 'neutral',
+};
+/** The clean-up of seller applications is switched off on every platform until its conditions are met. */
+const offHelp = (rule: LawRuleCode, held: boolean) =>
+  held ? 'hold.on' : rule === 'seller-applications' ? 'hold.off-clean-up' : 'hold.off';
 
 type Open =
   | { readonly kind: 'change'; readonly rule: LawRuleCode }
@@ -94,6 +106,20 @@ export function LawRulesPanel({
     page.versions
       .filter((version) => version.rule === rule && version.state === 'scheduled')
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+
+  /** What a decision about a hold comes to: an end is only planned, and can be taken back before its day. */
+  const stateOf = (hold: LawRuleHold): HoldState => {
+    if (hold.held) return 'placed';
+    const keptOn = page.holds.some(
+      (later) =>
+        later.rule === hold.rule &&
+        later.held &&
+        Date.parse(later.decidedAt) > Date.parse(hold.decidedAt) &&
+        Date.parse(later.decidedAt) < Date.parse(hold.effectiveAt),
+    );
+    if (keptOn) return 'end-cancelled';
+    return Date.parse(hold.effectiveAt) > Date.parse(page.now) ? 'ending-word' : 'ended';
+  };
 
   const asked =
     open !== null && 'rule' in open ? page.rules.find(({ rule }) => rule === open.rule) : undefined;
@@ -159,12 +185,24 @@ export function LawRulesPanel({
                   <td className={CARD_TABLE.labelled} data-label={t('col.in-force')}>
                     {valuesOf(row.rule, row.inForce.values, row.inForce.unreadable)}
                   </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
+                  <td
+                    className={
+                      row.inForce.since === null
+                        ? `${CARD_TABLE.cell} max-lg:hidden`
+                        : CARD_TABLE.labelled
+                    }
+                    data-label={t('col.since')}
+                  >
                     <span>
                       {row.inForce.since === null ? t('starting') : at(row.inForce.since)}
                     </span>
                   </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
+                  <td
+                    className={
+                      next === undefined ? `${CARD_TABLE.cell} max-lg:hidden` : CARD_TABLE.labelled
+                    }
+                    data-label={t('col.next')}
+                  >
                     {next === undefined ? (
                       <span>{t('no-next')}</span>
                     ) : (
@@ -199,7 +237,10 @@ export function LawRulesPanel({
           {t('hold.title')}
         </h2>
         <p className="m-0 max-w-prose text-fg-muted">{t('hold.about')}</p>
-        <ul className={`${box} m-0 flex list-none flex-col divide-y divide-line p-0`}>
+        <ul
+          aria-labelledby="law-rule-holds"
+          className={`${box} m-0 flex list-none flex-col divide-y divide-line p-0`}
+        >
           {page.rules.map(({ rule, hold }) =>
             hold === null ? null : (
               <li key={rule} className="px-4 py-3">
@@ -207,11 +248,12 @@ export function LawRulesPanel({
                   label={t(`rule.${rule}.records`)}
                   help={
                     hold.until === null
-                      ? t(hold.held ? 'hold.on' : 'hold.off')
+                      ? t(offHelp(rule, hold.held))
                       : t('hold.ending', { at: instant(hold.until) })
                   }
                   // The last decision: while a hold is ending, it can be put back.
                   checked={hold.held && hold.until === null}
+                  {...(hold.until === null ? {} : { offText: t('hold.ending-word') })}
                   disabled={!canManage}
                   onCheckedChange={(held) => setOpen({ kind: 'hold', rule, held })}
                 />
@@ -239,9 +281,7 @@ export function LawRulesPanel({
                       {t(`rule.${hold.rule}.records`)}
                     </td>
                     <td className={CARD_TABLE.corner}>
-                      <Badge tone={hold.held ? 'attention' : 'neutral'}>
-                        {t(hold.held ? 'hold.placed' : 'hold.ended')}
-                      </Badge>
+                      <Badge tone={HOLD_TONES[stateOf(hold)]}>{t(`hold.${stateOf(hold)}`)}</Badge>
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('col.from')}>
                       <span>{instant(hold.effectiveAt)}</span>
