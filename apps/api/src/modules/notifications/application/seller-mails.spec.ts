@@ -51,6 +51,18 @@ it('locks the values, what happens to money and products, what we send, and why 
       'business-hours',
     ],
     'seo-indexing-changed': ['summary', 'market', 'version', 'why-you', 'not-expected'],
+    'mail-text-changed': [
+      'subject',
+      'heading',
+      'summary',
+      'email',
+      'changed-by',
+      'at',
+      'market',
+      'next-step',
+      'not-expected',
+      'why-you',
+    ],
     'support-message': [
       'reply',
       'name',

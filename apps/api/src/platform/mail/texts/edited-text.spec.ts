@@ -125,6 +125,7 @@ describe('an edited mail text', () => {
       'certification.expiry.expired',
       'certification.issuer-derecognised',
       'certification.issuer-request.issuer-added',
+      'notifications.mail-text-changed',
     ]);
   });
 

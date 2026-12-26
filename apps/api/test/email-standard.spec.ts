@@ -26,6 +26,7 @@ import {
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import {
+  mailTextChangedMail,
   offerQueueBacklogMail,
   seoIndexingChangedMail,
   supportMessageMail,
@@ -133,10 +134,6 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   unsubscribeUrl: 'https://www.mondapac.com.au/email/unsubscribe?token=u1.abc',
   contactEmail: 'support@mondapac.com.au',
   marketId: 'AU',
-  summary: 'An admin published a new text for an email. It is sent from now on.',
-  emails: 'Order confirmation',
-  changedBy: 'Ada Admin',
-  at: '2026-12-26 10:30 (Australia/Brisbane)',
   count: '12',
   language: 'en',
   title: 'Fresh dates are here',
@@ -174,6 +171,14 @@ function noticeSamples(): Sample[] {
       NO_EDITED_TEXTS,
     ),
     seoIndexingChangedMail({ indexing: 'on', version: 7, marketId: 'AU' }, NO_EDITED_TEXTS),
+    mailTextChangedMail({
+      action: 'published',
+      emails: 'Order confirmation',
+      changedByName: 'Ada Admin',
+      at: Temporal.Instant.from('2026-12-26T00:30:00Z'),
+      timezone: 'Australia/Brisbane',
+      marketId: 'AU',
+    }),
     supportMessageMail(
       {
         name: 'Sara Ahmadi',

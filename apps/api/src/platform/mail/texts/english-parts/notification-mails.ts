@@ -39,6 +39,7 @@ const summary: TextPart = {
 const adminStep = (text: string): TextPart =>
   paragraph('next-step', 'Where the admin can look', text);
 const whyYou = (text: string): TextPart => condition(paragraph('why-you', 'Why you get it', text));
+const safety = (part: TextPart): TextPart => ({ ...part, lock: 'safety' });
 const nextLine = (part: TextPart): TextPart => ({ ...part, gap: 'line' });
 
 export const MAIL_PARTS = {
@@ -212,6 +213,37 @@ export const MAIL_PARTS = {
       version: '12',
     },
   ),
+  // View-only, and every part is locked: whoever takes over an admin's account cannot disarm it.
+  'notifications.mail-text-changed': {
+    family: 'security',
+    parts: [
+      safety(subject('The text of an email changed ({marketId})', kept('marketId'))),
+      safety(heading('The text of an email changed')),
+      summary,
+      fact('email', 'Email', 'emails'),
+      fact('changed-by', 'Changed by', 'changedBy', 'line'),
+      fact('at', 'When', 'at', 'line'),
+      fact('market', 'Market', 'marketId', 'line'),
+      safety(
+        adminStep('In the admin panel, the history of the email shows the words before and after.'),
+      ),
+      {
+        id: 'not-expected',
+        type: 'info',
+        name: 'When nobody meant the change',
+        text: 'If nobody in your team meant this change, put the email back on its default text now, and check who can publish email texts. If it was made with your account and not by you, change your password and sign out your other devices at once.',
+        lock: 'safety',
+      },
+      whyYou('You get this email because you can publish email texts in this Market.'),
+    ],
+    samples: {
+      summary: 'An admin published a new text for an email. It is sent from now on.',
+      emails: 'Shipped',
+      changedBy: 'Alex',
+      at: '2027-01-10 12:00 (UTC)',
+      marketId: 'MARKET',
+    },
+  },
   'notifications.support-message': account(
     [
       subject('Contact form: {about}', kept('about')),
