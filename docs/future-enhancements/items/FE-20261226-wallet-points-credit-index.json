@@ -2,10 +2,10 @@
   "id": "FE-20261226-wallet-points-credit-index",
   "area": "admin",
   "title": "Index on the time of wallet credits, for Marketing cost",
-  "desc": "The row Points rewards of Marketing cost reads the store credits given for points in a window (wallet pointsCreditCost). No index has their time, so it reads all lots and journals of the wallet, twice per card (this period and the one before). Measured on 26 Dec 2026 with 600,000 credits and as many journals (holds, uses and expiries add more), a third of them for points: 0.16 s for 30 days, 0.21 s for a year. The section has 1.5 s. The index would be on wallet.lots (market_id, created_at) where source is promo; measure again with it, and look at what it costs the grants.",
+  "desc": "The row Points rewards of Marketing cost reads the store credits given for points in a window (wallet pointsCreditCost). No index has their time, so it reads all lots and journals of the wallet, twice per card (this period and the one before). Measured on 26 Dec 2026 with 600,000 credits and as many journals (holds, uses and expiries add more), a third of them for points: 0.16 s for 30 days, 0.21 s for a year. The section has 1.5 s. The index would be on wallet.lots (market_id, created_at) where source is promo; measure again with it, and look at what it costs the grants. The read of these credits for Net revenue (creditsGiven in prisma-points-credit.reader.ts: the nightly check of 90 days, and the backfill) filters by the same time but pages by journal_id, so measure it too: this index may not suit it.",
   "src": "Marketing PR 6.3 D, 26 Dec 2026",
   "date": "2026-12-26",
-  "trig": "When the wallet has more than 2 million credits or journals, or this read takes over 0.5 s",
+  "trig": "When the wallet has more than 2 million credits or journals, or this read takes over 0.5 s, or reporting.reconcile-net-revenue gets slow on the credits",
   "prio": "پایین",
   "status": "موکول"
 }

@@ -370,7 +370,7 @@ export interface ReportingKpiFacade {
    * PR 3.1), before GST on Mondapac's own fees and costs: the seven parts, their total, the take rate
    * over the GMV of the counted orders, how many orders count and why the others do not, the credits
    * given without an order, and how many delivery costs are estimates. `withheld`, with its reason
-   * and no amount, until the Market's three histories are loaded and its ledger is ready, and while
+   * and no amount, until all histories of the Market are loaded and its ledger is ready, and while
    * under 80% of the orders or of their GMV counts. Keys `commission-payouts.settlement.view`,
    * `reporting.delivery-report.view` and `promotions.promotion.manage`, all three: without one
    * nothing is answered. Platform admin only.

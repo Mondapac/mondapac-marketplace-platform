@@ -21,7 +21,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `daily_abandoned_carts` | `(market_id, market_day)` | one per Market day (dashboards v2, phase 2: abandoned carts) | 365 per Market |
 | `delivery_costs` | `(market_id, seller_order_id)` | one per paid courier seller order (delivery cost report, PR 1.3) | about 100k less the pickups |
 | `order_net_revenue` | `(market_id, order_id)` | one per paid order (net revenue, PR 2.1) | about 80k (1.2 seller orders per order) |
-| `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave or a buyer took with points (net revenue, PR 2.1) | a few thousand |
+| `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave or a buyer took with points (net revenue, PR 2.1) | a few thousand, plus one per store credit taken with points once loyalty is on |
 | `discount_uses` | `(market_id, discount_key, part_id)` | one per discount and seller order it fell on (marketing plan PR 0.8) | about 50k (half of the seller orders with one discount) |
 | `seller_monthly_goals` | `(market_id, seller_id, month)` | one per seller and month a goal was set for (dashboards v2 phase 2) | at most 12 × sellers who set goals (100 sellers: 1.2k) |
 

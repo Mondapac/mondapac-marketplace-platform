@@ -508,10 +508,13 @@ all that wait.
 
 **Points credits, deploy** (migration `reporting_points_credits`). The migration first, then API and worker
 together, before `loyalty.enabled`. An older node reads both tables as before; only the new worker writes the
-new values. From the moment the new API answers until the first run of the backfill (5 minutes) no amount of
-net revenue shows (`history-not-loaded`), because the history of the points credits is not read yet. Rolling
-back: the code first; `down.sql` removes the rows, which are derived data. While older workers run beside the
-new API, a credit event one of them takes may be lost; the nightly check brings it.
+new values. From the moment the new API answers, net revenue, the take rate and the commission alone show no
+amount (`history-not-loaded`) until the `points-credits` row of `backfill_progress` has `finished_at` and no
+`failed_facts`. The job runs every 5 minutes, so that is normally its first run; a failed read or a refused
+credit makes it longer. Turn `loyalty.enabled` on only after that, with this release on every node. An older
+worker beside the new API can lose a credit event it takes; the nightly check brings it.
+**Rolling back:** `loyalty.enabled` off first, then the code. If credits were already given for points, do not
+run `down.sql`: without its rows, and for credits given after the rollback, net revenue is too high.
 
 ### Net revenue: the figure (net revenue, PR 3.1)
 
