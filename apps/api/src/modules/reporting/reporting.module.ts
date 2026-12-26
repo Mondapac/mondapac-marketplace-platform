@@ -905,11 +905,16 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     // The discount cost (dashboards v2, phase 2): read from promotions at request time.
     {
       provide: DISCOUNT_SOURCES,
-      inject: [PROMOTIONS_REPORTING_FACADE, COMMISSION_PAYOUTS_REPORTING_FACADE],
+      inject: [
+        PROMOTIONS_REPORTING_FACADE,
+        COMMISSION_PAYOUTS_REPORTING_FACADE,
+        WALLET_REPORTING_FACADE,
+      ],
       useFactory: (
         promotions: PromotionsReportingFacade,
         ledger: CommissionPayoutsReportingFacade,
-      ): DiscountSources => new FacadeDiscountSources(promotions, ledger),
+        wallet: WalletReportingFacade,
+      ): DiscountSources => new FacadeDiscountSources(promotions, ledger, wallet),
     },
     {
       provide: ViewMarketplaceDiscountCost,

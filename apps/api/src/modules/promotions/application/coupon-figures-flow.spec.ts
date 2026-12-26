@@ -84,6 +84,8 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
       promotion(8, { type: 'CART_CODE', endsAt: days(-2) }),
       // Ends later today: inside the period, but not ended yet.
       promotion(9, { endsAt: NOW.add({ hours: 5 }) }),
+      // Taken with points: they belong to the points (marketing plan PR 6.3), in no count here.
+      promotion(10, { systemPurpose: 'POINTS_REWARD' }),
     ];
     asked = { ended: [], ready: [], kinds: [], apologies: 0 };
     const config = new ConfigPromotionsPolicy(markets);

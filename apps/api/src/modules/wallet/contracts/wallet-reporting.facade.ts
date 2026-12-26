@@ -1,6 +1,19 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
+/** The reason of a grant that a buyer took with points: `loyalty` gives it, {@link WalletReportingFacade.pointsCreditCost} sums it. */
+export const POINTS_CREDIT_REASON = 'points-reward';
+
+/** The longest window one {@link WalletReportingFacade.pointsCreditCost} covers. */
+export const MAX_POINTS_CREDIT_WINDOW_DAYS = 400;
+
+/** The store credits given for points in a window (marketing plan PR 6.3). */
+export interface PointsCreditCost {
+  readonly count: number;
+  /** Minor units as given: what is spent, or ends unused, later stays in it. */
+  readonly amount: bigint;
+}
+
 /** The most ids one read of admin credits answers; more is refused. */
 export const MAX_ADMIN_CREDIT_REPORT_IDS = 100;
 /** The most rows one page of admin credits holds. */
@@ -36,9 +49,9 @@ export interface AdminCreditReportPage {
 
 /**
  * What `reporting` may read of the wallet (Net revenue PR 1.2): the credits admins gave, and nothing
- * else. A promotion's cashback or referral reward also reaches the wallet as a grant, and is read
- * from promotions only, so it is never counted twice. Every method is rule `system`: only
- * reporting's worker calls it, as the Market's system actor. The Market's wallet switch does not
+ * else but {@link pointsCreditCost}. A promotion's cashback or referral reward also reaches the wallet as
+ * a grant, and is read from promotions only, so it is never counted twice. Every other method is rule
+ * `system`: only reporting's worker calls it, as the Market's system actor. The Market's wallet switch does not
  * matter: money already given stays given.
  */
 export interface WalletReportingFacade {
@@ -63,6 +76,20 @@ export interface WalletReportingFacade {
       readonly limit: number;
     },
   ): Promise<Result<AdminCreditReportPage, AdminCreditReportFailure>>;
+
+  /**
+   * The store credits of the row Mondapoint rewards of the Marketing cost card. Asked by the admin who
+   * opens the page, with the keys of that card (`commission-payouts.settlement.view` and
+   * `promotions.promotion.manage`); totals only, no customer.
+   */
+  pointsCreditCost(
+    context: CallContext,
+    request: {
+      /** Given in `[from, to)`, at most {@link MAX_POINTS_CREDIT_WINDOW_DAYS} days. */
+      readonly window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant };
+      readonly currency: string;
+    },
+  ): Promise<Result<PointsCreditCost, AdminCreditReportFailure>>;
 }
 
 /** Nest token of the {@link WalletReportingFacade}, provided and exported by `WalletModule`. */

@@ -42,11 +42,14 @@ export {
 export {
   MAX_ADMIN_CREDIT_REPORT_IDS,
   MAX_ADMIN_CREDIT_REPORT_PAGE,
+  MAX_POINTS_CREDIT_WINDOW_DAYS,
+  POINTS_CREDIT_REASON,
   WALLET_REPORTING_FACADE,
   type AdminCreditReportFailure,
   type AdminCreditReportPage,
   type AdminCreditReportRow,
   type AdminCreditReportWindow,
+  type PointsCreditCost,
   type WalletReportingFacade,
 } from './wallet-reporting.facade';
 export { WALLET_WORK_QUEUE_FACADE, type WalletWorkQueueFacade } from './wallet-work-queue.facade';

@@ -121,6 +121,8 @@ const views = [
   ['analytics-finance-disputes-only', 'disputes-only', [1440], 'page:finance'],
   ['analytics-marketing', 'full', [1440, 1280, 1024, 768, 375], 'page:marketing'],
   ['analytics-marketing-all', 'mk-all', [1280, 768, 375], 'page:marketing'],
+  ['analytics-marketing-points', 'mk-points', [1280, 375], 'page:marketing'],
+  ['analytics-marketing-points-few', 'mk-points-few', [1280, 375], 'page:marketing'],
   ['analytics-marketing-preparing', 'mk-preparing', [1280, 375], 'page:marketing'],
   ['analytics-marketing-empty', 'mk-empty', [1280], 'page:marketing'],
   ['analytics-marketing-held-back', 'mk-held-back', [1280, 375], 'page:marketing'],

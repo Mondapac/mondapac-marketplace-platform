@@ -22,6 +22,7 @@ import { summaryOf } from '../../src/modules/promotions/domain/redemption';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { PrismaCouponFiguresReader } from '../../src/modules/promotions/infrastructure/prisma-coupon-figures.reader';
 import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
@@ -244,7 +245,41 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
     // Its one use is taken: a second order gets nothing for it.
     expect((await place(ids.next<'Order'>())).refusal).not.toBeNull();
     await settleRedemptions(deps, system, { orderId: order, outcome: 'cancelled' });
-    expect((await place(ids.next<'Order'>())).refusal).toBeNull();
+    const paidOrder = ids.next<'Order'>();
+    expect((await place(paidOrder)).refusal).toBeNull();
+
+    // Marketing cost: nothing while the order waits for its payment, then once, as a reward taken with
+    // points and never as a coupon. A time of its own, because other files share the Market.
+    const paidAt = Temporal.Instant.from('2033-03-05T00:00:00Z');
+    const cost = async () => {
+      const read = await db.unitOfWork.run(market, async () =>
+        ok(
+          await deps.redemptions.discountCost(market, currency, {
+            from: paidAt,
+            to: paidAt.add({ hours: 1 }),
+          }),
+        ),
+      );
+      if (!read.ok) throw new Error('the unit failed');
+      return read.value;
+    };
+    const none = { uses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n };
+    expect((await cost()).points).toEqual(none);
+    const later = { ...deps, clock: new FixedClock(paidAt) };
+    for (const outcome of ['confirmed', 'nothing']) {
+      expect(
+        await settleRedemptions(later, system, { orderId: paidOrder, outcome: 'paid' }),
+      ).toEqual(ok({ outcome }));
+    }
+    expect(await cost()).toMatchObject({
+      points: { uses: 1, amount: 900n, platformShare: 900n, sellerShare: 0n },
+      codes: { ...none, publicUses: 0 },
+    });
+    const [carrier] = await carriers();
+    const kinds = await db.unitOfWork.run(market, async () =>
+      ok(await new PrismaCouponFiguresReader(db.service).codeKinds(market, [carrier as never])),
+    );
+    expect(kinds.ok && [...kinds.value]).toEqual([[carrier, 'points']]);
   });
 
   it('can be paused by an admin, which refuses new ones, and resumed', async () => {

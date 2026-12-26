@@ -18,10 +18,12 @@ import { WalletReportingFacadeImplementation } from '../presentation/wallet-repo
 import type { AdminCreditReportDependencies } from './admin-credit-report-flow';
 import { AdminCreditsByIdQuery } from './use-cases/admin-credits-by-id.use-case';
 import { AdminCreditsGivenQuery } from './use-cases/admin-credits-given.use-case';
+import { PointsCreditCostQuery } from './use-cases/points-credit-cost.use-case';
 
 // Net revenue PR 1.2: reporting's reads of the credits admins gave are rule `system`. A signed-in
 // person is refused before any read even with every permission granted, and a malformed request is
-// refused before any read, on both Market fixtures.
+// refused before any read, on both Market fixtures. The credits given for points (marketing plan PR 6.3)
+// are the other way round: an admin acting as themselves asks, and nobody else.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const gate = createUseCaseGate(markets, {
@@ -64,6 +66,15 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
     new WalletReportingFacadeImplementation(
       new AdminCreditsByIdQuery(gate, deps),
       new AdminCreditsGivenQuery(gate, deps),
+      new PointsCreditCostQuery(gate, {
+        unitOfWork: deps.unitOfWork,
+        credits: {
+          given: (_market, given, currency) => {
+            asked.push({ given, currency });
+            return Promise.resolve({ count: 2, amount: 700n });
+          },
+        },
+      }),
     );
 
   const person = (population: 'admin' | 'seller' | 'customer') =>
@@ -120,5 +131,31 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
       expect(await facade().adminCreditsGiven(system, input as never)).toEqual(invalid);
     }
     expect(asked).toEqual([]);
+  });
+
+  it('answers what was given for points to an admin acting as themselves only', async () => {
+    const days = { from: at('2026-11-01T00:00:00Z'), to: at('2026-12-01T00:00:00Z') };
+    const cost = (context: typeof system, input: unknown = { window: days, currency: 'AUD' }) =>
+      facade().pointsCreditCost(context, input as never);
+    const admin = person('admin');
+    const actingAs = Object.assign(
+      Object.create(Object.getPrototypeOf(admin) as object) as object,
+      admin,
+      { actor: { ...admin.actor, actingAs: { sellerId: id(0x5e12) } } },
+    ) as typeof admin;
+    for (const context of [system, person('seller'), person('customer'), actingAs]) {
+      expect(await cost(context)).toMatchObject({ ok: false, error: { code: 'access.denied' } });
+    }
+    for (const input of [
+      { window: { from: days.to, to: days.from }, currency: 'AUD' },
+      { window: { from: days.to, to: days.to }, currency: 'AUD' },
+      { window: { from: days.from, to: days.from.add({ hours: 24 * 401 }) }, currency: 'AUD' },
+      { window: days, currency: 'aud' },
+    ]) {
+      expect(await cost(admin, input)).toEqual({ ok: false, error: { code: 'validation.failed' } });
+    }
+    expect(asked).toEqual([]);
+    expect(await cost(admin)).toEqual({ ok: true, value: { count: 2, amount: 700n } });
+    expect(asked).toEqual([{ given: days, currency: 'AUD' }]);
   });
 });

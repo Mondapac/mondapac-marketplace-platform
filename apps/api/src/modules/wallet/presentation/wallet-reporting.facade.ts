@@ -1,6 +1,7 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { AdminCreditsByIdQuery } from '../application/use-cases/admin-credits-by-id.use-case';
 import type { AdminCreditsGivenQuery } from '../application/use-cases/admin-credits-given.use-case';
+import type { PointsCreditCostQuery } from '../application/use-cases/points-credit-cost.use-case';
 import type { AdminCreditReportWindow, WalletReportingFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
@@ -8,6 +9,7 @@ export class WalletReportingFacadeImplementation implements WalletReportingFacad
   constructor(
     private readonly byId: AdminCreditsByIdQuery,
     private readonly given: AdminCreditsGivenQuery,
+    private readonly points: PointsCreditCostQuery,
   ) {}
 
   adminCredits(
@@ -26,5 +28,12 @@ export class WalletReportingFacadeImplementation implements WalletReportingFacad
     },
   ) {
     return this.given.execute(context, request);
+  }
+
+  pointsCreditCost(
+    context: CallContext,
+    request: Parameters<WalletReportingFacade['pointsCreditCost']>[1],
+  ) {
+    return this.points.execute(context, request);
   }
 }

@@ -371,7 +371,7 @@ describe('the phase 2 admin cards', () => {
     // The hint gives the rule, not the count: a figure from fewer than 5 orders is not shown.
     expect(
       within(region('Marketing cost')).getByText(
-        'Shown once 5 or more orders had a marketing cost.',
+        'Shown once 5 or more orders or rewards had a marketing cost.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Not enough data yet: fewer than 5 carts.')).toBeTruthy();

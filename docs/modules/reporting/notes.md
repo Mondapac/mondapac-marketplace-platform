@@ -1187,8 +1187,32 @@ with a code (`CART_CODE`, `BATCH_CODE`, personal coupons included), whatever it 
 `promotion` is the rest. Promotions says which of the asked keys need a code
 (`codePromotions`); the type of a promotion never changes, so a use never moves between rows. The total
 is not touched by the split (tested). If that answer fails, the whole section fails: a cost with the
-wrong rows would look right. Coupons bought with points or given for an invite will get rows of their
-own (FE-20261225-marketing-cost-coupon-sources).
+wrong rows would look right. Coupons taken with points have a row of their own (next heading); those given
+for an invite are still in this one (FE-20261225-marketing-cost-coupon-sources).
+
+### Rewards taken with points (marketing plan PR 6.3 D, 2026-12-26)
+
+The kind `points-reward`, "Mondapoint rewards" in the panel: what buyers got for their points. Each cent is in
+one row and counts at one moment:
+
+- **Coupons and free deliveries** count when an order that used them is paid, like every discount, and leave
+  `coupon`. All of them hang on the one promotion a Market keeps for them, so promotions answers its code kind
+  as `points` and no use has to be looked at. The section Coupons leaves them out everywhere, also in what ended
+  unused and in Now, so its `amount` stays the row Coupons.
+- **Store credit** counts on the day it is given, read live from wallet (`pointsCreditCost`: the grants with the
+  reason `points-reward`), for the same days and the days before. Paying with it is never a new cost, and credit
+  that ends unused stays counted: Mondapac gave it for points that are gone. Nothing takes such a credit back
+  today; whoever builds that has to lower this row.
+- Both are inside the total and Mondapac's share. A credit is in no count of discounted orders: `uses` of the
+  row are coupons used plus credits given. The row is absent while it is empty, so a Market without the points
+  program sees no change.
+- **Hold-back.** 1 to 4 of them are held back as for every kind. The whole card opens at five discounted orders;
+  without any at five orders with a commission reward; without those at five credits.
+- If wallet fails, the whole section fails, as with the seller ledger: a total without it would be too low.
+- **Months of a level** taken with points have no amount: no money is given or left out, only deliveries and
+  points of those months, which are in their own rows.
+- The wallet read has no index on the time: 0.16 s for 30 days among 600,000 credits
+  (FE-20261226-wallet-points-credit-index).
 
 ### Shop referrals (marketing plan PR 3.6, 2026-12-25)
 

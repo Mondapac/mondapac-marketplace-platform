@@ -1465,7 +1465,7 @@ export class MemoryRedemptions implements RedemptionRepository {
       const group = groups.get(key) ?? {
         kind: row.kind,
         status: row.status,
-        code: codeKindOf(type),
+        code: codeKindOf(type, null),
         rows: 0,
         amount: 0n,
         platformShare: 0n,

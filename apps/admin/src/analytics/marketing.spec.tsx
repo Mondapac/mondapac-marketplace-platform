@@ -19,6 +19,7 @@ import {
   CAMPAIGN,
   COST,
   COST_ALL,
+  COST_POINTS,
   COST_REFERRALS,
   COUPONS,
   FAILED,
@@ -163,6 +164,35 @@ describe('Analytics > Marketing', () => {
     ]) {
       expect(last).toContain(words);
     }
+  });
+
+  it('has a row for what buyers took with points, and only then', () => {
+    page(answer({ ...PHASE_0, discountCost: { status: 'ok', kpis: COST_ALL } }));
+    expect(text('Marketing cost')).not.toContain('Mondapoint rewards');
+    cleanup();
+    const last = (kpis: typeof COST_POINTS) => {
+      cleanup();
+      page(answer({ ...PHASE_0, discountCost: { status: 'ok', kpis } }));
+      const rows = within(card('Marketing cost')!).getByRole('list', {
+        name: 'Marketing cost by kind',
+      });
+      return within(rows).getAllByRole('listitem').at(-1)!.textContent;
+    };
+    expect(last(COST_POINTS)).toBe(
+      'Mondapoint rewards38 rewards' +
+        'Taken with points: store credit when given, coupons when used.$300.002%',
+    );
+    const few = {
+      kind: 'points-reward',
+      uses: null,
+      amount: null,
+      platformShare: null,
+      shareBp: null,
+    } as const;
+    const held = last({ ...COST_POINTS, byKind: [...COST_ALL.byKind!, few] });
+    expect(held).toContain('Fewer than 5 rewards');
+    expect(held).toContain('Held back');
+    expect(held).not.toContain('$');
   });
 
   it('says too few in words, without a figure', () => {
