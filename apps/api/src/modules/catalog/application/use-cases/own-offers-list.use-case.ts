@@ -5,6 +5,7 @@ import { parseExportIds } from '../../../../platform/list-export';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT, CATALOG_OWN_PRODUCT_VIEW } from '../../contracts/permissions';
 import {
+  MAX_PAGED_ROWS,
   heldKeys,
   listPage,
   pageWindow,
@@ -56,7 +57,7 @@ const VIEW_STATUSES: Readonly<Record<OwnOfferViewTab, readonly OfferStatus[]>> =
 export const OWN_OFFER_PAGE_SIZES = [25, 50, 100] as const;
 const DEFAULT_OWN_OFFER_PAGE_SIZE = 25;
 /** Page numbers stop here: a row at or past this offset is not reachable (narrow the list). */
-export const MAX_OWN_OFFER_ROWS = 10_000;
+export const MAX_OWN_OFFER_ROWS = MAX_PAGED_ROWS;
 const SEARCH_MAX_LENGTH = 100;
 
 const LIST_KEYS = new Set<string>([
@@ -204,7 +205,7 @@ export interface OwnOffersListDependencies {
  * `limit`; newest first) answers as it always did. With any list key (`view`, `q`, `status`,
  * `listed`, `sort`, `direction`, `page`, `pageSize`, `paging`) the list mode answers one numbered
  * page with its row actions, the total (not in `prev-next` mode) and the tab counts; the closed
- * query refuses unknown keys, bad values and a page past row 10,000. Rule: the key
+ * query refuses unknown keys, bad values and a page past row 1,000,000. Rule: the key
  * `catalog.own-product.view` and the seller population; the seller comes from the actor, so
  * another seller's Offer is never read. No price and no stock (other modules own them). One
  * read-only unit (ADR-0025).
@@ -309,7 +310,7 @@ export class OwnOffersList extends UseCase<
       page: paged.page,
       pageSize: paged.pageSize,
       paging: paged.paging,
-      // A page past row 10,000 is refused, so the last page has no Next.
+      // A page past row 1,000,000 is refused, so the last page has no Next.
       hasNext: paged.hasNext && paged.page * paged.pageSize < MAX_OWN_OFFER_ROWS,
       counts: {
         ...byStatus,
@@ -449,7 +450,7 @@ export function parseOfferListQuery(
     maxPage: MAX_OWN_OFFER_ROWS,
   });
   if (!paged.ok) return paged;
-  // Both paging modes stop at row 10,000: past it the seller narrows the list.
+  // Both paging modes stop at row 1,000,000: past it the seller narrows the list.
   if ((paged.value.page - 1) * paged.value.pageSize >= MAX_OWN_OFFER_ROWS) {
     return invalid('page', 'range');
   }

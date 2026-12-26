@@ -1752,7 +1752,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other products."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other products."
       },
       "sheet-close": "Close",
       "loading": "Loading products",
@@ -2038,7 +2038,7 @@
           "pages": "Pages",
           "page": "Page {page}",
           "narrow": "Narrow the list to see more.",
-          "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+          "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
         },
         "row-actions": {
           "header": "Actions",
@@ -4857,7 +4857,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
       },
       "error": {
         "refused": "This search can't be run. Change the text or the filters, or clear them."
@@ -5696,7 +5696,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
       },
       "row-actions": {
         "for": "Actions for {name}",
@@ -6853,7 +6853,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
       },
       "error": {
         "refused": "This search can't be run. Change the text or the filters, or clear them."
@@ -7344,7 +7344,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow": "Narrow the list to see more",
-      "narrow-help": "Page numbers stop at 10,000 customers."
+      "narrow-help": "Page numbers stop at 1,000,000 customers."
     },
     "export": {
       "button": "Export…",
@@ -7654,7 +7654,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow": "Narrow the list to see more.",
-      "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+      "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
     },
     "saved": {
       "manage-link": "Manage filters",

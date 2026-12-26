@@ -323,12 +323,12 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Payouts list in market %s', 
       );
     });
 
-    it('pages by number and stops at row 10,000', async () => {
+    it('pages by number and stops at row 1,000,000', async () => {
       for (let i = 0; i < 3; i += 1) add({});
       const page = must(await list({ page: 2, pageSize: 2 }));
       expect(page.payouts).toHaveLength(1);
       expect(page).toMatchObject({ total: 3, page: 2 });
-      expect(await list({ page: 101, pageSize: 100 })).toEqual({
+      expect(await list({ page: 10_001, pageSize: 100 })).toEqual({
         ok: false,
         error: { code: 'validation.failed', fields: [{ path: 'page', code: 'too-deep' }] },
       });

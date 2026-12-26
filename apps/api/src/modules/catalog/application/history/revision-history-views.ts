@@ -17,6 +17,8 @@ export const CHANGE_PAGE_DEFAULT = 50;
 export const CHANGE_PAGE_MAX = 200;
 /** The default page size of a Changes list (the list query contract). */
 export const CHANGE_LIST_PAGE_SIZE = 25;
+/** The rows a changes list reads into memory to sort and page them; more is `too-many`. */
+export const CHANGE_LIST_MAX_ROWS = 10_000;
 /** The one sort of a Changes list: by revision (newest first by default). */
 export const CHANGE_SORTS = ['revision'] as const;
 /** Revisions one request reads at most while it looks for a full page; the answer then resumes. */

@@ -376,10 +376,10 @@ describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code)
     expect(reads).toEqual([]);
   });
 
-  it('keeps the two paging modes apart and page numbers within 10,000 rows', async () => {
+  it('keeps the two paging modes apart and page numbers within 1,000,000 rows', async () => {
     await boot();
     for (const [query, path, reason] of [
-      [{ page: '401', pageSize: '25' }, 'page', 'too-deep'],
+      [{ page: '40001', pageSize: '25' }, 'page', 'too-deep'],
       [{ limit: '25', sort: 'paid' }, 'sort', 'with-cursor'],
       [{ cursor: 'zzz' }, 'cursor', 'format'],
       [{ limit: '101' }, 'limit', 'range'],

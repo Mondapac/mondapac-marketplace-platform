@@ -1,3 +1,4 @@
+import { MAX_PAGED_ROWS } from '../../../platform/list-query';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
@@ -117,8 +118,7 @@ export interface ListInput {
   readonly to?: unknown;
 }
 
-/** Page numbers stop at this row; deeper rows are reached by narrowing the filter (List paging). */
-export const MAX_PAGED_ROWS = 10_000;
+export { MAX_PAGED_ROWS };
 const PAYMENT_STATES: readonly PaymentState[] = ['none', 'authorised', 'captured', 'voided'];
 const FULFILMENTS: readonly Fulfilment[] = ['to-ship', 'shipped', 'delivered'];
 const SORT_KEYS: readonly OrderSort['key'][] = ['created', 'total', 'accept-by', 'ready'];

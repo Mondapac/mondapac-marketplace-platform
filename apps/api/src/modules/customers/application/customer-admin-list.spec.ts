@@ -528,7 +528,7 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
         'carim@example.test',
       ]);
       if (!result.ok) throw new Error('list failed');
-      expect(result.value.paging).toEqual({ total: 4, page: 1, pageSize: 25, maxRows: 10_000 });
+      expect(result.value.paging).toEqual({ total: 4, page: 1, pageSize: 25, maxRows: 1_000_000 });
       expect(result.value.counts).toMatchObject({
         all: 4,
         new: 1,
@@ -664,9 +664,9 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
       [{ sort: 'rank' }, 'sort'],
       [{ page: 0 }, 'page'],
       [{ page: 1, cursor: 'o1' }, 'cursor'],
-      [{ page: 401, pageSize: 25 }, 'page'],
+      [{ page: 40_001, pageSize: 25 }, 'page'],
       [{ cursor: 'x' }, 'cursor'],
-      [{ cursor: 'o10000' }, 'cursor'],
+      [{ cursor: 'o1000000' }, 'cursor'],
       [{ extra: true }, 'extra'],
     ])('refuses the request %j', async (body, path) => {
       const t = seeded();

@@ -552,7 +552,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       await bad({ sort: 'MONEY' }, 'sort');
       await bad({ order: 'up' }, 'order');
       await bad({ page: 0 }, 'page');
-      await bad({ page: 1001 }, 'page');
+      await bad({ page: 40_001 }, 'page');
       await bad({ limit: 101 }, 'limit');
       await bad({ text: 'x'.repeat(101) }, 'text');
     });

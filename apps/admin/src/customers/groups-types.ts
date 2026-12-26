@@ -1,6 +1,7 @@
 // Customers management phase 2a: customer groups (manual, or with conditions: marketing plan PR 5.2), internal notes, the activity timeline
 // and the name edit, as the API answers them (docs/modules/customers/notes.md, "Phase 2, PR 2a").
 
+import { MAX_PAGED_ROWS } from '@mondapac/ui';
 import { orderHref } from '../orders/order-href.ts';
 import type { GroupRule } from './group-rule.ts';
 
@@ -128,7 +129,7 @@ export interface ActivityPage {
 }
 
 /** The deepest entry the timeline pages reach (its page cap); narrow the filter for more. */
-export const ACTIVITY_MAX_ROWS = 10_000;
+export const ACTIVITY_MAX_ROWS = MAX_PAGED_ROWS;
 
 export const isKnownKind = (kind: string): kind is (typeof ACTIVITY_KINDS)[number] =>
   (ACTIVITY_KINDS as readonly string[]).includes(kind);

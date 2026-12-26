@@ -232,7 +232,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Seller accounts list in mark
       const paths =
         'fields' in refused.error ? refused.error.fields.map((field) => field.path).sort() : [];
       expect(paths).toEqual(['cursor', 'page', 'q', 'ready', 'sort', 'status', 'stripe']);
-      expect(await list({ page: 500, pageSize: 100 })).toMatchObject({
+      expect(await list({ page: 10_001, pageSize: 100 })).toMatchObject({
         ok: false,
         error: { fields: [{ path: 'page', code: 'too-deep' }] },
       });

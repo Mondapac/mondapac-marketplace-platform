@@ -1,9 +1,9 @@
+import { MAX_PAGED_ROWS } from '../../../platform/list-query';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import { CUSTOMER_MAX_PAGED_ROWS } from '../domain/customer-list';
 import {
   CUSTOMER_CODE_PATTERN,
   codePrefixOf,
@@ -305,7 +305,7 @@ export function parseSellerCustomerPage(
         ? SELLER_CUSTOMER_DEFAULT_PAGE_SIZE
         : wholeNumber(input['pageSize'], 1, SELLER_CUSTOMER_MAX_PAGE_SIZE);
     if (size === null) return invalid('pageSize', 'range');
-    if ((page - 1) * size >= CUSTOMER_MAX_PAGED_ROWS) return invalid('page', 'range');
+    if ((page - 1) * size >= MAX_PAGED_ROWS) return invalid('page', 'range');
     return ok({
       selector: selector.value,
       sort,
@@ -326,7 +326,7 @@ export function parseSellerCustomerPage(
     const match = typeof input['cursor'] === 'string' ? CURSOR.exec(input['cursor']) : null;
     if (match === null) return invalid('cursor', 'format');
     offset = Number(match[1]);
-    if (offset >= CUSTOMER_MAX_PAGED_ROWS) return invalid('cursor', 'range');
+    if (offset >= MAX_PAGED_ROWS) return invalid('cursor', 'range');
   }
   return ok({ selector: selector.value, sort, direction, page: null, offset, limit });
 }
@@ -448,9 +448,9 @@ export async function listSellerCustomers<Row>(
             total,
             page: request.page,
             pageSize: request.limit,
-            maxRows: CUSTOMER_MAX_PAGED_ROWS,
+            maxRows: MAX_PAGED_ROWS,
           },
-    nextCursor: more && nextOffset < CUSTOMER_MAX_PAGED_ROWS ? `o${nextOffset}` : null,
+    nextCursor: more && nextOffset < MAX_PAGED_ROWS ? `o${nextOffset}` : null,
   });
 }
 
