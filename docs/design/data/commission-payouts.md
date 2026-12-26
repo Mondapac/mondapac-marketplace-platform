@@ -410,7 +410,7 @@ Index sizes at 3.1 × 10⁶ entries: heap 427 MB, balance index 118 MB, list ind
 
 ### 6.3 The accounting lists, measured (accounting 0.6, 2026-12-26, Mojtaba)
 
-Synthetic data in one Market: 2,000 sellers (one with a tenth of the orders), 250,000 payouts (about five years), 830,000 payout items, 2.5 million ledger rows, 50,000 disputes, 90,000 holds, 200,000 credit requests, 20,000 connected accounts, and a second Market of about a tenth. PostgreSQL 16 on 4 cores, warm cache, through the real Prisma readers with the payouts-above-the-limit and order-reference changes in. Times are median / slowest in ms.
+Synthetic data in one Market: 2,000 sellers (one with a tenth of the orders), 250,000 payouts (about five years), 830,000 payout items, 2.5 million ledger rows, 50,000 disputes, 90,000 holds, 200,000 credit requests, 20,000 connected accounts, and a second Market of about 7%. PostgreSQL 16 on 4 cores, warm cache, through the real Prisma readers with the payouts-above-the-limit and order-reference changes in. Times are median / slowest in ms.
 
 **Added:** `dispute_cases_market_id_order_id_idx (market_id, order_id)` (2 MB). The seller filter and the store search of the Disputes list walk the disputed orders in chunks of 1,000; each chunk read and sorted every case.
 
@@ -423,7 +423,7 @@ Synthetic data in one Market: 2,000 sellers (one with a tenth of the orders), 25
 
 What is left of the first two is the ledger half of the 50 chunks.
 
-**Fast enough, nothing added.** Look again at the size named, per Market, and add the index CONCURRENTLY if p95 of page 1 or 400 is over 50 ms. The sorts ran with parallel workers; without them page 400 takes two to three times as long, so the sizes are set with that in mind.
+**Fast enough, nothing added.** Look again at the size named, per Market, and add the index CONCURRENTLY if p95 of page 1 or 400 is over 50 ms. The sorts ran with parallel workers; without them page 400 takes 140 by payout day, 108 by amount and 82 for credit requests, so the sizes are set with that in mind.
 
 | Read | Measured | Index not added | With it | Look again at |
 |---|---|---|---|---|
