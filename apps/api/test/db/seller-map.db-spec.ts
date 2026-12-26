@@ -4,6 +4,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, Temporal, type Id } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import {
+  ExportMapSellers,
+  ListMapSellers,
+} from '../../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
 import { ViewSellerMapTotals } from '../../src/modules/dashboard/application/use-cases/view-seller-map-totals.use-case';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
 import {
@@ -31,6 +35,8 @@ const T0 = Temporal.Instant.from('2026-12-01T00:00:00Z');
 const PASSWORD_HASH = '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHRzYWx0c2FsdA$dGFn';
 const later = (minutes: number) => T0.add({ minutes });
 const HERE: Record<string, string> = { AU: '4113', ZZ: '1000001' };
+/** Postcodes only one test here uses. */
+const ALONE: Record<string, string> = { AU: '4825', ZZ: '1000002' };
 const newId = <T extends string>(): Id<T> =>
   `01990000-0000-7000-8000-${randomBytes(6).toString('hex')}` as Id<T>;
 
@@ -306,6 +312,50 @@ describe.each(TEST_MARKETS)('the seller map in market %s (database)', (code) => 
       sellers.openSellerMapPostcode(viewer, { postcode: here, activityId: null, page: 1 }),
     ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
     expect(await auditRows((viewer.actor as { accountId: string }).accountId)).toEqual([]);
+  });
+
+  it('lists the sellers of a postcode in the Sellers list, each answer in the audit log', async () => {
+    // A postcode of this Market that no other file gives a seller: the number is this test's own.
+    const [mine, waiting] = [await seller('approved'), await seller('pending')];
+    const gone = await seller('rejected');
+    const alone = ALONE[code]!;
+    await revision(mine, 'onboarding', 'approved', alone);
+    await revision(waiting, 'onboarding', 'pending', alone);
+    await revision(gone, 'onboarding', 'rejected', alone);
+    const input = {
+      filter: { status: null, region: null, area: null, selection: null, postcode: alone },
+      period: '30d' as const,
+      list: {},
+    };
+    const list = app.get(ListMapSellers, { strict: false });
+    const admin = await adminWith('onboarding-compliance');
+    const answer = await list.execute(admin, input);
+    if (!answer.ok) throw new Error(answer.error.code);
+    expect(answer.value.page.total).toBe(2);
+    const rows = new Map(answer.value.page.items.map((row) => [row.sellerId, row]));
+    expect([...rows.keys()].sort()).toEqual([mine, waiting].sort());
+    expect(rows.get(mine)).toMatchObject({ status: 'approved' });
+    expect(JSON.stringify(answer.value.page.items)).not.toContain(`"${alone}"`);
+
+    const file = await app
+      .get(ExportMapSellers, { strict: false })
+      .execute(admin, { ...input, list: { format: 'csv', ids: mine } });
+    expect(file.ok).toBe(true);
+    const opened = (sellerCount: number) => ({
+      target_id: 'seller-map',
+      after: { postcode: alone, sellerCount },
+    });
+    expect(await auditRows((admin.actor as { accountId: string }).accountId)).toEqual([
+      opened(2),
+      opened(1),
+    ]);
+
+    const viewer = await adminWith('viewer');
+    const denied = { ok: false, error: { code: 'access.denied' } };
+    await expect(list.execute(viewer, input)).resolves.toEqual(denied);
+    expect(await auditRows((viewer.actor as { accountId: string }).accountId)).toEqual([]);
+    const logged = JSON.stringify(logs.flatMap((spy) => spy.mock.calls as unknown[]));
+    expect(logged).not.toContain(`"${alone}"`);
   });
 
   it('writes who opened which postcode, with a number and no name', async () => {

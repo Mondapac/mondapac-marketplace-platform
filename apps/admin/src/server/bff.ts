@@ -18,6 +18,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/requests',
     // The work queue's counts, read by the Inbox menu badges (BUG-022).
     'dashboard/admin/work-queue',
+    // The seller map filters the Sellers list may offer this admin (dashboard, seller map PR 4).
+    'dashboard/admin/seller-map/filters',
     'system-requests/admin/requests-count',
     'system-requests/admin/review-policy',
     // Whether a new certificate type needs a second admin (certification; key
@@ -853,6 +855,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // list's selector). The API checks the closed body; up to 200 ids fit the 16 KB cap.
     'sellers/admin/sellers/list',
     'sellers/admin/sellers/export',
+    // The same list and file by the filters of the seller map (dashboard, ADR-0074): the body also
+    // holds `map`, whose postcode is never in a URL.
+    'dashboard/admin/seller-map/sellers/list',
+    'dashboard/admin/seller-map/sellers/export',
     // The names of one service area, set or restored (sellers, ADR-0041).
     'sellers/admin/service-areas/names',
     // A new service area (step-up), and the Add/Edit area form's Check, which writes nothing

@@ -1848,14 +1848,41 @@
           "kind": "Submission",
           "outsideArea": "Outside the service area",
           "areaCode": "Service area",
-          "activityId": "Business activity"
+          "activityId": "Business activity",
+          "mapStatus": "Map status",
+          "region": "Region",
+          "postcode": "Postcode",
+          "selection": "Place on the map",
+          "period": "Selling period",
+          "mapArea": "Service area by postcode"
         },
         "kind": {
           "onboarding": "New application",
           "identity-change": "Change request"
         },
         "outside-area-yes": "Only outside the area",
-        "activity-none": "No business activity"
+        "activity-none": "No business activity",
+        "map-status": {
+          "any": "Any status",
+          "approved": "Approved",
+          "selling": "Selling",
+          "not-selling": "Approved, not selling",
+          "waiting": "Waiting for review",
+          "suspended": "Suspended"
+        },
+        "map-status-period": "{status} ({period})",
+        "period": {
+          "today": "Today",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days",
+          "month": "This month",
+          "range": "{from} to {to}"
+        },
+        "selection": {
+          "outside-areas": "Outside every service area",
+          "not-on-map": "Postcode not on the map"
+        },
+        "map-help": "With a filter by map status, region, postcode or place on the map, only sellers on the seller map are listed: approved, waiting for review or suspended."
       },
       "sort": {
         "by": "Sort by",
@@ -1907,8 +1934,10 @@
       "error": {
         "too-broad": "That search matches too many sellers. Type more letters.",
         "unavailable": "We couldn't load the sellers. Try again.",
-        "refused": "This search can't be run. Change the text or the filters, or clear them."
-      }
+        "refused": "This search can't be run. Change the text or the filters, or clear them.",
+        "map-denied": "You don't have access to one of these filters. Remove it to see the sellers."
+      },
+      "before-first-order": "This marketplace has no paid order yet, so no seller counts as selling or not selling. Filter by Approved instead."
     },
     "progress": {
       "banner": {
@@ -29577,7 +29606,8 @@
         "about": "Every seller on the platform. Open a seller to review its file and decide.",
         "good": [
           "A new seller cannot sell until an admin approves the application.",
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
+          "Dates and times are in your time zone ({zone}). Change it in My profile.",
+          "Filter All sellers by map status, region, postcode or place on the map to list the sellers behind a figure of the seller map. Selling means at least one paid order in the selling period. Opening a postcode is written to the audit log."
         ],
         "related": [
           {

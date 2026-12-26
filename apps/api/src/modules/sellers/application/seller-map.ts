@@ -55,6 +55,18 @@ export function parseActivityFilter(value: unknown): Id<'BusinessActivity'> | nu
   return parsed?.ok === true ? parsed.value : undefined;
 }
 
+/** Whether `postcode` is one of this Market's, as stored: capital letters and digits, no space. */
+export function isMapPostcode(
+  postcode: unknown,
+  { postcodePattern }: { readonly postcodePattern: string },
+): postcode is string {
+  return (
+    typeof postcode === 'string' &&
+    /^[A-Z0-9]{1,10}$/u.test(postcode) &&
+    new RegExp(postcodePattern, 'u').test(postcode)
+  );
+}
+
 const logger = new Logger('SellerMap');
 
 /** A refusal by `identity` is 403, anything else 503. Logs the error's class: never a postcode. */

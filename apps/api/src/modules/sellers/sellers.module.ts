@@ -206,6 +206,12 @@ import { SellerSummariesSystem } from './application/use-cases/seller-summaries-
 import { SearchStoreNames } from './application/use-cases/search-store-names.use-case';
 import { SELLER_MAP_READER } from './application/ports/seller-map.reader';
 import { OpenSellerMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
+import { BusinessDetailsViewProbe } from './application/use-cases/business-details-view-probe.use-case';
+import {
+  MapSellerExport,
+  MapSellerList,
+  type MapSellerListDependencies,
+} from './application/use-cases/map-seller-list.use-case';
 import { SellerMapSellers } from './application/use-cases/seller-map-sellers.use-case';
 import { AdminSellerNames } from './application/use-cases/admin-seller-names.use-case';
 import {
@@ -1529,6 +1535,58 @@ const REVIEW_DECISION_PORTS = {
           sheetWriter: new ExceljsSheetWriter(),
         }),
     })),
+    // The same list and export limited to the sellers the seller map's filters left (seller map PR 4,
+    // ADR-0074), for `dashboard` through the facade.
+    {
+      provide: BusinessDetailsViewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new BusinessDetailsViewProbe(gate),
+    },
+    ...[MapSellerList, MapSellerExport].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        PORT.unitOfWork,
+        PORT.list,
+        PORT.directory,
+        PORT.onboardingAreas,
+        PORT.healthStore,
+        PORT.clock,
+        PORT.areaNames,
+        PORT.addressFormats,
+        PORT.audit,
+        SellerStatusViewProbe,
+        BusinessDetailsViewProbe,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: MapSellerListDependencies['unitOfWork'],
+        list: MapSellerListDependencies['list'],
+        directory: MapSellerListDependencies['directory'],
+        onboardingAreas: MapSellerListDependencies['onboardingAreas'],
+        healthStore: MapSellerListDependencies['healthStore'],
+        clock: MapSellerListDependencies['clock'],
+        areaNames: MapSellerListDependencies['areaNames'],
+        addressFormats: MapSellerListDependencies['addressFormats'],
+        audit: MapSellerListDependencies['audit'],
+        statusProbe: SellerStatusViewProbe,
+        detailsProbe: BusinessDetailsViewProbe,
+      ) =>
+        new type(gate, {
+          unitOfWork,
+          list,
+          directory,
+          onboardingAreas,
+          healthStore,
+          clock,
+          areaNames,
+          addressFormats,
+          audit,
+          statusProbe,
+          detailsProbe,
+          sheetWriter: new ExceljsSheetWriter(),
+        }),
+    })),
     // Editable service area names (ADR-0041), over HTTP through ServiceAreaNamesController: the
     // page under `sellers.seller.view`, the edit under `sellers.service-area.edit`.
     {
@@ -1990,6 +2048,8 @@ const REVIEW_DECISION_PORTS = {
         AdminSellerNames,
         SellerMapSellers,
         OpenSellerMapPostcode,
+        MapSellerList,
+        MapSellerExport,
         SellingEligibility,
         SellingEligibilitySystem,
         DraftingEligibilityOwn,
@@ -2045,6 +2105,8 @@ const REVIEW_DECISION_PORTS = {
         adminSellerNames: AdminSellerNames,
         sellerMapSellers: SellerMapSellers,
         openSellerMapPostcode: OpenSellerMapPostcode,
+        mapSellerList: MapSellerList,
+        mapSellerExport: MapSellerExport,
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
         draftingEligibility: DraftingEligibilityOwn,
@@ -2100,6 +2162,8 @@ const REVIEW_DECISION_PORTS = {
           adminSellerNames,
           sellerMapSellers,
           openSellerMapPostcode,
+          mapSellerList,
+          mapSellerExport,
           sellingEligibility,
           sellingEligibilitySystem,
           draftingEligibility,

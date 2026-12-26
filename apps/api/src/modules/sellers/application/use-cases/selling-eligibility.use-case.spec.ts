@@ -233,6 +233,8 @@ describe.each([
       cultureApprovedMembers: undefined as never,
       sellerApprovedCultures: undefined as never,
       sellerApprovedCulturesSystem: undefined as never,
+      mapSellerList: undefined as never,
+      mapSellerExport: undefined as never,
     });
   });
 

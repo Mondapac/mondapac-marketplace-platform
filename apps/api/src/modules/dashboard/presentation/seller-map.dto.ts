@@ -1,11 +1,13 @@
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from '@nestjs/swagger';
 import { MAP_STATUSES } from '../../sellers';
+import type { MapFilterOptions } from '../application/use-cases/view-map-filters.use-case';
 import type { OpenedMapPostcode } from '../application/use-cases/open-seller-map-postcode.use-case';
 import type {
   MapFigures,
   SellerMapTotals,
 } from '../application/use-cases/view-seller-map-totals.use-case';
 import type { MoneyFigure } from '../domain/seller-map-money';
+import { MAP_SELECTIONS } from '../domain/seller-map-places';
 import type { SellerCounts } from '../domain/seller-map-totals';
 import { KpiPeriodBody } from './dashboard.dto';
 import { money, MoneyBody } from './kpi-values.dto';
@@ -49,6 +51,78 @@ export class SellerMapPostcodeRequest extends SellerMapRequest {
   @ApiPropertyOptional({ minimum: 1, maximum: 1000, description: '1 when absent.' }) page?: number;
 }
 
+export class MapSellersFilterBody {
+  @ApiPropertyOptional({
+    enum: MAP_STATUSES,
+    description:
+      'Absent: every seller on the map. `approved` holds the selling and the not selling ones. ' +
+      '`selling` and `not-selling` need `ordering.order.view`.',
+  })
+  status?: string;
+  @ApiPropertyOptional({ example: 'QLD', description: 'The region of the seller\u2019s postcode.' })
+  region?: string;
+  @ApiPropertyOptional({
+    enum: MAP_SELECTIONS,
+    description:
+      '`outside-areas`: a circle outside every service area; `not-on-map`: no postcode, or one ' +
+      'without a shape (the figure `withoutCircle` of the totals).',
+  })
+  selection?: string;
+  @ApiPropertyOptional({
+    example: '4113',
+    description: 'Needs `sellers.business-details.view` and writes one audit row per answer.',
+  })
+  postcode?: string;
+  @ApiPropertyOptional({
+    enum: ['today', '7d', '30d', 'month', 'custom'],
+    description: 'The days Selling and Not selling look at; `30d` when absent.',
+  })
+  period?: string;
+  @ApiPropertyOptional({ example: '2026-12-01' }) from?: string;
+  @ApiPropertyOptional({ example: '2026-12-24' }) to?: string;
+}
+
+/** The body of `sellers/admin/sellers/list` (or `/export`) for the view `all`, with `map` beside it. */
+export class MapSellersRequest {
+  @ApiProperty({ type: MapSellersFilterBody }) map!: MapSellersFilterBody;
+  @ApiPropertyOptional({
+    example: 'greater-brisbane',
+    description:
+      'The service area of the seller\u2019s postcode. Every other field is the list\u2019s own.',
+  })
+  areaCode?: string;
+}
+
+export class SellerMapFilterRegionBody {
+  @ApiProperty({ example: 'QLD' }) code!: string;
+  @ApiProperty({ example: 'Queensland' }) name!: string;
+}
+
+export class SellerMapFiltersBody {
+  @ApiProperty({ type: String, nullable: true, example: 'State' }) regionLabel!: string | null;
+  @ApiProperty({ type: [SellerMapFilterRegionBody] }) regions!: SellerMapFilterRegionBody[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Postcode',
+    description: 'Null without `sellers.business-details.view`: no filter by postcode.',
+  })
+  postcodeLabel!: string | null;
+  @ApiProperty({
+    enum: MAP_STATUSES,
+    isArray: true,
+    description: 'The statuses the viewer may ask.',
+  })
+  statuses!: string[];
+}
+
+export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFiltersBody => ({
+  regionLabel: options.regionLabel,
+  regions: options.regions.map(({ code, name }) => ({ code, name })),
+  postcodeLabel: options.postcodeLabel,
+  statuses: [...options.statuses],
+});
+
 export class SellerMapCountsBody {
   @ApiProperty() approved!: number;
   @ApiProperty({ type: Number, nullable: true, description: 'Null unless `selling` is `known`.' })
@@ -70,7 +144,8 @@ export class SellerMapMoneyBody {
   @ApiProperty({
     enum: ['shown', 'merged', 'withheld'],
     description:
-      '`merged`: in the sum `otherAreas`; `withheld`: too few selling sellers. Neither is zero.',
+      '`merged`: in the sum `otherAreas`; `withheld`: too few selling sellers, also for `notOnMap` ' +
+      'of an area without councils. Neither is zero.',
   })
   status!: string;
   @ApiProperty({ type: MoneyBody, nullable: true, description: 'Only when `shown`.' })

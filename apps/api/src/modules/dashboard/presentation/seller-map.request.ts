@@ -2,6 +2,9 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { normalisePostcode } from '../../../platform/market-config/postcode-entry';
 import { parsePeriodQuery, type PeriodId } from '../../reporting';
+import { MAP_STATUSES } from '../../sellers';
+import type { MapSellersInput } from '../application/use-cases/list-map-sellers.use-case';
+import { MAP_SELECTIONS } from '../domain/seller-map-places';
 import type { OpenMapPostcodeInput } from '../application/use-cases/open-seller-map-postcode.use-case';
 import type { SellerMapTotalsInput } from '../application/use-cases/view-seller-map-totals.use-case';
 
@@ -64,19 +67,63 @@ export function parseTotalsRequest(body: unknown): Result<SellerMapTotalsInput, 
   return ok({ period, activityId, scope: { region, area } });
 }
 
+/** One of `values`, null when absent, undefined when it is anything else. */
+const oneOrNull = <T extends string>(value: unknown, values: readonly T[]): T | null | undefined =>
+  value === undefined || value === null ? null : values.find((known) => known === value);
+
+const postcodeOf = (typed: unknown): string | undefined => {
+  const postcode =
+    typeof typed === 'string' && typed.length <= TYPED_POSTCODE_MAX ? normalisePostcode(typed) : '';
+  return /^[A-Z0-9]{1,10}$/u.test(postcode) ? postcode : undefined;
+};
+
+const MAP_FIELDS = ['status', 'region', 'selection', 'postcode', 'period', 'from', 'to'];
+
+/**
+ * The body of `seller-map/sellers/list` and `.../export`: `map` is closed and checked here; the rest is
+ * the body of the Sellers list, which `sellers` checks. Its `areaCode` is taken out, because on the
+ * map an area is the one of the seller's postcode.
+ */
+export function parseMapSellersRequest(body: unknown): Result<MapSellersInput, Refused> {
+  if (!isRecord(body)) return err([{ path: 'body', code: 'type' }]);
+  const { map, areaCode, ...list } = body;
+  if (!isRecord(map)) return err([{ path: 'map', code: map === undefined ? 'required' : 'type' }]);
+  const problems: MapFieldRefusal[] = [];
+  const format = <T>(path: string, value: T | undefined): T | null => {
+    if (value === undefined) problems.push({ path, code: 'format' });
+    return value ?? null;
+  };
+  const { from, to } = map;
+  const period = parsePeriodQuery({ period: map['period'], from, to }, DEFAULT_PERIOD);
+  if (!period.ok) problems.push(...period.error);
+  const typed = map['postcode'] ?? null;
+  const filter = {
+    status: format('status', oneOrNull(map['status'], MAP_STATUSES)),
+    region: format('region', codeOrNull(map['region'], REGION)),
+    area: format('areaCode', codeOrNull(areaCode, AREA)),
+    selection: format('selection', oneOrNull(map['selection'], MAP_SELECTIONS)),
+    postcode: typed === null ? null : format('postcode', postcodeOf(typed)),
+  };
+  // Never the name of an unknown field: a caller could send a postcode as one.
+  if (!Object.keys(map).every((key) => MAP_FIELDS.includes(key))) {
+    problems.push({ path: 'map', code: 'unknown-field' });
+  }
+  if (problems.length > 0 || !period.ok) return err(problems);
+  return ok({ filter, period: period.value, list });
+}
+
 /** The closed body of `seller-map/postcode`. A refusal names the field, never what was typed. */
 export function parsePostcodeRequest(body: unknown): Result<OpenMapPostcodeInput, Refused> {
   if (!isRecord(body)) return err([{ path: 'body', code: 'type' }]);
   const { period, activityId, problems } = parseShared(body, ['postcode', 'page']);
   const typed = body['postcode'];
-  const postcode =
-    typeof typed === 'string' && typed.length <= TYPED_POSTCODE_MAX ? normalisePostcode(typed) : '';
+  const postcode = postcodeOf(typed);
   if (typed === undefined) problems.push({ path: 'postcode', code: 'required' });
-  else if (!/^[A-Z0-9]{1,10}$/u.test(postcode)) problems.push({ path: 'postcode', code: 'format' });
+  else if (postcode === undefined) problems.push({ path: 'postcode', code: 'format' });
   const page = body['page'] ?? 1;
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
     problems.push({ path: 'page', code: 'range' });
   }
-  if (problems.length > 0) return err(problems);
+  if (problems.length > 0 || postcode === undefined) return err(problems);
   return ok({ period, activityId, postcode, page: page as number });
 }

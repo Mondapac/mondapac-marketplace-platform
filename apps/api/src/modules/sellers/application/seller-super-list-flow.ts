@@ -140,6 +140,19 @@ export interface SellerSuperListPage extends ListPage<SellerSuperListRow> {
   readonly healthUnavailable: boolean;
 }
 
+/**
+ * A list or an export limited to sellers another module worked out (the seller map's filters, seller
+ * map PR 4). Only the tab `all` takes it; its other filters, its search and its `ids` narrow it further.
+ */
+export interface SellerListLimit {
+  readonly sellerIds: ReadonlySet<Id<'Seller'>>;
+  /**
+   * Writes who reads how many names, in the unit that reads them and before any is answered; when it
+   * fails nothing is answered. Null when the read needs no record.
+   */
+  readonly recordRead: ((names: number) => Promise<void>) | null;
+}
+
 interface Selector {
   readonly tab: ListTab;
   readonly kind: ListKind | null;
@@ -313,15 +326,28 @@ async function candidatesOf(
   return found.overflow ? 'too-broad' : found.ids;
 }
 
-/** Runs one read-only unit on `sellers`' tables; a failure is `sellers.unavailable`. */
+/** The candidates within the limit: a search or named ids never reach a seller outside it. */
+function withinLimit(
+  named: readonly Id<'Seller'>[] | null,
+  limit: SellerListLimit | null,
+): readonly Id<'Seller'>[] | null {
+  if (limit === null) return named;
+  return named === null ? [...limit.sellerIds] : named.filter((id) => limit.sellerIds.has(id));
+}
+
+/**
+ * Runs one unit on `sellers`' tables, read-only unless `writes` (the record of a read); a failure is
+ * `sellers.unavailable`.
+ */
 async function inUnit<T>(
   deps: SellerSuperListDependencies,
   context: CallContext,
   work: () => Promise<Result<T, SellerSuperListFailure>>,
+  writes = false,
 ): Promise<Result<T, SellerSuperListFailure>> {
   try {
     return await deps.unitOfWork.run<T, SellerSuperListFailure>(context.market, work, {
-      readOnly: true,
+      readOnly: !writes,
     });
   } catch (error) {
     log.fail(context, 'read-failed', error);
@@ -416,18 +442,20 @@ export async function listSellers(
   deps: SellerSuperListDependencies,
   context: CallContext,
   input: SellerSuperListInput,
+  limit: SellerListLimit | null = null,
 ): Promise<Result<SellerSuperListPage, SellerSuperListFailure>> {
   const record = recordOf(input, LIST_KEYS);
   if (!record.ok) return record;
   const selector = parseSelector(record.value);
   if (!selector.ok) return selector;
   const { tab } = selector.value;
+  if (limit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
   const namedIds = parseNamedIds(record.value, tab);
   if (!namedIds.ok) return namedIds;
   const query = parseQuery(record.value, tab);
   if (!query.ok) return query;
   const { page, pageSize, paging } = query.value;
-  const { offset, limit } = pageWindow(query.value);
+  const { offset, limit: take } = pageWindow(query.value);
   // Page numbers stop at MAX_PAGED_ROWS (the extra row of Previous/Next only tells `hasNext`).
   if (offset + pageSize > MAX_PAGED_ROWS) return listQueryInvalid('page', 'range');
 
@@ -445,7 +473,7 @@ export async function listSellers(
       deps.directory,
       context,
       tab,
-      Math.min(offset + limit, STATE_TAB_MAX_ROWS),
+      Math.min(offset + take, STATE_TAB_MAX_ROWS),
       STATE_TAB_MAX_CALLS,
     );
     if (!walked.ok) return walked;
@@ -477,19 +505,25 @@ export async function listSellers(
     const order: SellerListOrder = { key: query.value.sort, direction: query.value.direction };
     const fileTab = tab;
     const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
-    const read = await inUnit(deps, context, async () => {
+    const record = limit?.recordRead ?? null;
+    const work = async () => {
       const tabCounts = await deps.list.counts(context.market);
-      const named = namedIds.value ?? (await candidatesOf(deps, context, selector.value.search));
-      if (named === 'too-broad') return err({ code: 'search.too-broad' as const });
+      const found = namedIds.value ?? (await candidatesOf(deps, context, selector.value.search));
+      if (found === 'too-broad') return err({ code: 'search.too-broad' as const });
+      const named = withinLimit(found, limit);
       if (named !== null && named.length === 0) {
+        await record?.(0);
         return ok({ counts: tabCounts, rows: [] as readonly ListedSeller[], total: 0 });
       }
-      const filter = pageQuery(openAreaCodes, selector.value, named, order, offset, limit);
+      const filter = pageQuery(openAreaCodes, selector.value, named, order, offset, take);
       const total =
         paging === 'pages' ? await deps.list.countMatching(context.market, fileTab, filter) : null;
       const rows = await readTab(deps, context, fileTab, filter);
+      // The extra row of Previous/Next only tells that more follow: it is not answered.
+      await record?.(Math.min(rows.length, pageSize));
       return ok({ counts: tabCounts, rows, total });
-    });
+    };
+    const read = await inUnit(deps, context, work, record !== null);
     if (!read.ok) return read;
     counts = read.value.counts;
     pageOf = listPage(read.value.rows, query.value, read.value.total);
@@ -567,6 +601,7 @@ export async function exportSellers(
   deps: SellerSuperListDependencies,
   context: CallContext,
   input: SellerSuperListInput,
+  limit: SellerListLimit | null = null,
 ): Promise<Result<ExportFile, SellerSuperListFailure>> {
   const record = recordOf(input, EXPORT_KEYS);
   if (!record.ok) return record;
@@ -575,6 +610,7 @@ export async function exportSellers(
   const columns = parseExportColumns(record.value['columns'], SELLER_LIST_EXPORT_COLUMNS);
   if (!columns.ok) return columns;
 
+  const recordRead = limit?.recordRead ?? null;
   const showStatus = await statusShown(deps, context);
   let chunks: () => AsyncGenerator<readonly ListedSeller[]>;
   if (!absent(record.value['ids'])) {
@@ -585,9 +621,14 @@ export async function exportSellers(
     const listed = parseSellerIds(raw, SELLER_EXPORT_MAX_IDS);
     if (!listed.ok) return listed;
     const wanted = listed.value;
-    const read = await inUnit(deps, context, async () => ok(await filesOf(deps, context, wanted)));
+    const work = async () => {
+      const found = await filesOf(deps, context, withinLimit(wanted, limit) ?? wanted);
+      if (found.length !== wanted.length) return err({ code: 'file.not-found' as const });
+      await recordRead?.(found.length);
+      return ok(found);
+    };
+    const read = await inUnit(deps, context, work, recordRead !== null);
     if (!read.ok) return read;
-    if (read.value.length !== wanted.length) return err({ code: 'file.not-found' });
     const files = read.value;
     chunks = async function* () {
       for (let start = 0; start < files.length; start += EXPORT_CHUNK) {
@@ -599,6 +640,7 @@ export async function exportSellers(
     const selector = parseSelector(record.value);
     if (!selector.ok) return selector;
     const { tab } = selector.value;
+    if (limit !== null && tab !== 'all') return listQueryInvalid('view', 'tab');
     const query = parseQuery(record.value, tab);
     if (!query.ok) return query;
     if (isStateTab(tab)) {
@@ -609,21 +651,24 @@ export async function exportSellers(
     } else {
       const order: SellerListOrder = { key: query.value.sort, direction: query.value.direction };
       const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
-      const sized = await inUnit(deps, context, async () => {
-        const named = await candidatesOf(deps, context, selector.value.search);
-        if (named === 'too-broad') return err({ code: 'search.too-broad' as const });
+      const size = async () => {
+        const found = await candidatesOf(deps, context, selector.value.search);
+        if (found === 'too-broad') return err({ code: 'search.too-broad' as const });
+        const named = withinLimit(found, limit);
         const filter = pageQuery(openAreaCodes, selector.value, named, order, 0, EXPORT_CHUNK);
         const total =
           named !== null && named.length === 0
             ? 0
             : await deps.list.countMatching(context.market, tab, filter);
+        if (total > LIST_EXPORT_MAX_ROWS) {
+          return err({ code: 'batch.too-large' as const, max: LIST_EXPORT_MAX_ROWS, total });
+        }
+        await recordRead?.(total);
         return ok({ filter, total });
-      });
+      };
+      const sized = await inUnit(deps, context, size, recordRead !== null);
       if (!sized.ok) return sized;
       const { filter, total } = sized.value;
-      if (total > LIST_EXPORT_MAX_ROWS) {
-        return err({ code: 'batch.too-large', max: LIST_EXPORT_MAX_ROWS, total });
-      }
       chunks = async function* () {
         for (let offset = 0; offset < total; offset += EXPORT_CHUNK) {
           const read = await inUnit(deps, context, async () =>

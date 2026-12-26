@@ -23,10 +23,16 @@ import type { MapStanding, SellerMapSeller } from '../../sellers';
 import { MarketSellerMapSource } from '../infrastructure/market-seller-map-source';
 import { sellerMapPostcodeBody, sellerMapTotalsBody } from '../presentation/seller-map.dto';
 import type { SellerMapDependencies } from './seller-map-flow';
+import {
+  ExportMapSellers,
+  ListMapSellers,
+  type MapSellerFilter,
+} from './use-cases/list-map-sellers.use-case';
 import { OpenMapPostcode } from './use-cases/open-seller-map-postcode.use-case';
+import { ViewMapFilters } from './use-cases/view-map-filters.use-case';
 import { ViewSellerMapTotals } from './use-cases/view-seller-map-totals.use-case';
 
-// The two use cases behind the seller map (seller map PR 2, ADR-0074) on the real configuration, map
+// The use cases behind the seller map and its filters in the Sellers list (PRs 2 and 4, ADR-0074) on the real configuration, map
 // files and service areas of both Market fixtures. Australia's council boundaries are not in yet
 // (after 4 January 2027), so its answers prove the page without councils; ZZ has two.
 
@@ -99,6 +105,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
   let asked: string[];
   let broken: Set<string>;
   let hang: boolean;
+  let limits: { sellerIds: readonly string[]; postcode: string | null; list: unknown }[];
 
   beforeEach(() => {
     sellers = [];
@@ -108,6 +115,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     asked = [];
     broken = new Set();
     hang = false;
+    limits = [];
   });
 
   /** `count` sellers of one postcode, each with one order of `amount` when it is above zero. */
@@ -181,6 +189,18 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
           }));
           return Promise.resolve(ok({ sellers: here, rows, areas: areaNames }));
         },
+        mapSellerList: (_context: CallContext, input: (typeof limits)[number]) => {
+          limits.push(input);
+          return Promise.resolve(
+            broken.has('list')
+              ? err({ code: 'search.too-broad' })
+              : ok({ total: input.sellerIds.length }),
+          );
+        },
+        mapSellerExport: (_context: CallContext, input: (typeof limits)[number]) => {
+          limits.push(input);
+          return Promise.resolve(ok({ filename: 'sellers.csv' }));
+        },
       },
       reporting: {
         resolvePeriod: () => ok(range.value),
@@ -189,7 +209,13 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       },
       timeoutMs: 40,
     } as unknown as SellerMapDependencies;
-    return { totals: new ViewSellerMapTotals(gate, deps), open: new OpenMapPostcode(gate, deps) };
+    return {
+      totals: new ViewSellerMapTotals(gate, deps),
+      open: new OpenMapPostcode(gate, deps),
+      filters: new ViewMapFilters(gate, deps),
+      list: new ListMapSellers(gate, deps),
+      file: new ExportMapSellers(gate, deps),
+    };
   }
 
   const view = async (keys: readonly PermissionKey[], scope: object = COUNTRY) => {
@@ -549,6 +575,165 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
         council: null,
         sellerCount: 1,
       });
+    });
+  });
+
+  describe('the Sellers list by the filters of the map', () => {
+    const NONE: MapSellerFilter = {
+      status: null,
+      region: null,
+      area: null,
+      selection: null,
+      postcode: null,
+    };
+    const input = (filter: Partial<MapSellerFilter>) => ({
+      filter: { ...NONE, ...filter },
+      period: '30d' as const,
+      list: { q: 'sho' },
+    });
+    const ask = (keys: readonly PermissionKey[], filter: Partial<MapSellerFilter>) =>
+      setUp(keys).list.execute(admin, input(filter));
+    /** How many sellers the list opens, by the filter behind a figure. */
+    const count = async (
+      filter: Partial<MapSellerFilter>,
+      keys: readonly PermissionKey[] = ALL,
+    ): Promise<number> => {
+      const out = await ask(keys, filter);
+      if (!out.ok) throw new Error(out.error.code);
+      return limits.at(-1)!.sellerIds.length;
+    };
+    const DENIED = { ok: false, error: { code: 'access.denied' } };
+
+    /** Sellers of every standing in every kind of place. */
+    function addEverywhere() {
+      const places = [...place.inArea, place.outside, place.otherRegion, place.poBox, 'ZZ19AA'];
+      [...places, null].forEach((postcode, n) => {
+        add(postcode, 1 + (n % 3), 100n);
+        add(postcode, 1 + (n % 2));
+        add(postcode, 1, 0n, 'waiting');
+        add(postcode, 1, 50n, 'suspended');
+      });
+    }
+
+    it('opens exactly as many sellers as each figure of the map says', async () => {
+      addEverywhere();
+      const { region, area } = place;
+      for (const scope of [COUNTRY, { region, area: null }, { region, area }]) {
+        const body = await view(ALL, scope);
+        const { counts } = body.total;
+        expect(counts.selling).toBeGreaterThan(0);
+        expect(counts.notSelling).toBeGreaterThan(0);
+        expect(await count({ ...scope, status: 'approved' })).toBe(counts.approved);
+        expect(await count({ ...scope, status: 'selling' })).toBe(counts.selling);
+        expect(await count({ ...scope, status: 'not-selling' })).toBe(counts.notSelling);
+        expect(await count({ ...scope, status: 'waiting' })).toBe(counts.waiting);
+        expect(await count({ ...scope, status: 'suspended' })).toBe(counts.suspended);
+        expect(await count(scope)).toBe(counts.approved + counts.waiting + counts.suspended);
+        expect(await count({ ...scope, selection: 'not-on-map' })).toBe(body.withoutCircle);
+        for (const circle of body.postcodes ?? []) {
+          expect(await count({ ...scope, postcode: circle.postcode, status: 'approved' })).toBe(
+            circle.counts.approved,
+          );
+        }
+      }
+      const everyRegion = await view(ALL);
+      for (const { code: name, counts } of everyRegion.rows) {
+        expect(await count({ region: name, status: 'approved' })).toBe(counts.approved);
+      }
+      const areasOf = await view(ALL, { region });
+      const outside = areasOf.rows.find(({ kind }) => kind === 'outside')!;
+      expect(await count({ region, selection: 'outside-areas', status: 'approved' })).toBe(
+        outside.counts.approved,
+      );
+    });
+
+    it('passes the list on, and the postcode to audit', async () => {
+      add(place.inArea[0], 2);
+      const out = await ask(ALL, { postcode: place.inArea[0], status: 'approved' });
+      expect(out).toEqual({ ok: true, value: { page: { total: 2 }, selling: null } });
+      const file = await setUp(ALL).file.execute(admin, input({ postcode: place.inArea[0] }));
+      expect(file).toEqual({ ok: true, value: { filename: 'sellers.csv' } });
+      const limit = {
+        sellerIds: sellers.map(({ sellerId }) => sellerId),
+        postcode: place.inArea[0],
+        list: { q: 'sho' },
+      };
+      expect(limits).toEqual([limit, limit]);
+      // Who sells was not asked, so no order is read.
+      expect(asked).toEqual(['sellers', 'sellers']);
+      broken = new Set(['list']);
+      expect(await ask(ALL, {})).toEqual({ ok: false, error: { code: 'search.too-broad' } });
+    });
+
+    it('needs the key of each filter, and refuses before any read', async () => {
+      add(place.inArea[0], 1, 100n);
+      const cases: [readonly PermissionKey[], Partial<MapSellerFilter>][] = [
+        [ALL.filter((key) => key !== SELLERS), {}],
+        [ALL.filter((key) => key !== ACCESS), {}],
+        [ALL.filter((key) => key !== ORDERS), { status: 'selling' }],
+        [ALL.filter((key) => key !== ORDERS), { status: 'not-selling' }],
+        [ALL.filter((key) => key !== DETAILS), { postcode: place.inArea[0] }],
+      ];
+      for (const [keys, filter] of cases) {
+        await expect(ask(keys, filter)).resolves.toEqual(DENIED);
+        await expect(setUp(keys).file.execute(admin, input(filter))).resolves.toEqual(DENIED);
+      }
+      expect(asked).toEqual([]);
+      expect(limits).toEqual([]);
+      expect(await count({ status: 'approved', region: place.region }, PAGE)).toBe(1);
+    });
+
+    it('lists nobody as selling or not selling before the first order, and says so', async () => {
+      add(place.inArea[0], 2);
+      marketHasSold = false;
+      for (const status of ['selling', 'not-selling'] as const) {
+        expect(await ask(ALL, { status })).toEqual({
+          ok: true,
+          value: { page: { total: 0 }, selling: 'before-first-order' },
+        });
+      }
+      expect(await count({ status: 'approved' })).toBe(2);
+    });
+
+    it('is unavailable, and never a guess, when the orders or the sellers cannot be read', async () => {
+      add(place.inArea[0], 2, 100n);
+      const down = { ok: false, error: { code: 'access.unavailable' } };
+      broken = new Set(['orders']);
+      expect(await ask(ALL, { status: 'not-selling' })).toEqual(down);
+      expect(await count({ status: 'approved' })).toBe(2);
+      broken = new Set(['sellers']);
+      expect(await ask(ALL, {})).toEqual(down);
+      broken = new Set();
+      hang = true;
+      expect(await ask(ALL, { status: 'selling' })).toEqual(down);
+      expect(limits).toHaveLength(1);
+    });
+
+    it('offers the filters the viewer may use, in the words of the Market', async () => {
+      const offered = async (keys: readonly PermissionKey[]) => {
+        const out = await setUp(keys).filters.execute(admin, {});
+        return out.ok ? out.value : out.error;
+      };
+      const every = await offered(ALL);
+      expect(every).toMatchObject({
+        regionLabel: code === 'AU' ? 'State' : expect.any(String),
+        postcodeLabel: expect.any(String),
+        statuses: ['selling', 'not-selling', 'approved', 'waiting', 'suspended'],
+      });
+      expect((every as { regions: object[] }).regions).toContainEqual({
+        code: place.region,
+        name: code === 'AU' ? 'Queensland' : 'Zed Alpha',
+      });
+      expect(await offered(PAGE)).toMatchObject({
+        postcodeLabel: null,
+        statuses: ['approved', 'waiting', 'suspended'],
+      });
+      expect(await offered([SELLERS])).toEqual({ code: 'access.denied' });
+      expect(asked).toEqual([]);
+      const none = setUp(ALL, { of: () => Promise.resolve(null) });
+      const missing = { ok: false, error: { code: 'seller-map.not-available' } };
+      expect(await none.filters.execute(admin, {})).toEqual(missing);
+      expect(await none.list.execute(admin, input({}))).toEqual(missing);
     });
   });
 });

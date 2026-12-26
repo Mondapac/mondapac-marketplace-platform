@@ -956,6 +956,28 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **Partial failure.** Orders or sales that fail or take over 3 s become `error`, and the counts stand. Without `sellers`: 503.
 - **Speed.** 5,000 sellers with seven revisions each and a year of sales: about 0.2 s a level. No new index.
 
+## Seller map: filters of the Sellers list (seller map PR 4, 2026-12-26)
+
+"Open these 8 in Sellers" opens exactly 8, because the list takes its sellers from the same places
+(`seller-map-places.ts`) and the same status rule (`mapStatusOf`) as the totals.
+
+- **HTTP.** `POST dashboard/admin/seller-map/sellers/list` and `.../sellers/export`: the body of the Sellers list (view
+  `all`) and a closed `map` `{status, region, selection, postcode, period, from, to}`. `areaCode` is then the area of the
+  seller's postcode, as on the map. `GET dashboard/admin/seller-map/filters` names the filters the viewer may use.
+- **They are here** because Selling needs `reporting`. This module works out the ids; `sellers` reads, sorts, searches and
+  pages within them (`mapSellerList`, `mapSellerExport`).
+- **`status`**: `approved` holds the selling and the not selling ones; an empty `map` is every seller on the map.
+  **`selection`**: `outside-areas` is the row `outside`, `not-on-map` the figure `withoutCircle`.
+- **Keys.** Those of the page. `selling` and `not-selling` also `ordering.order.view`, a postcode also
+  `sellers.business-details.view`: without it the whole request is 403, never a wider list. Orders that cannot be read are a 503.
+- **Before the first order** nobody is listed as selling or not selling, and the answer says `before-first-order`.
+- **A postcode** is in the body only. Each list answer and each file writes `sellers.seller-map.postcode-opened` with the
+  number of sellers in it; no row, file or log line holds it.
+- **Panel.** On the tab All sellers. A filter by map status, region, postcode or place lists only sellers on the map. A saved
+  filter keeps all but the postcode. Links: `/sellers?map=selling&region=&area=&place=&period=&activity=`, `map=any` for every
+  status (`mapFiltersFromAddress`); a postcode goes through `keepPostcode` (this tab's storage, taken once, one minute).
+- **Not here:** a filter by council, until its file is in (`FE-20261225-seller-map-council-boundaries`).
+
 ## The missing Needs action rows (dashboard added cards, PR 1, 2026-12-25)
 
 Eight queues that waited on an admin and were not in the work queue (owner's word: the dashboard

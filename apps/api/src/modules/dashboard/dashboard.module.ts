@@ -124,6 +124,11 @@ import {
 } from './application/use-cases/view-admin-kpis.use-case';
 import { SELLER_MAP_SOURCE, type SellerMapSource } from './application/ports/seller-map-source';
 import { SELLER_MAP_TIMEOUT_MS } from './application/seller-map-flow';
+import {
+  ExportMapSellers,
+  ListMapSellers,
+} from './application/use-cases/list-map-sellers.use-case';
+import { ViewMapFilters } from './application/use-cases/view-map-filters.use-case';
 import { OpenMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
 import { ViewSellerMapTotals } from './application/use-cases/view-seller-map-totals.use-case';
 import {
@@ -142,6 +147,7 @@ import {
 import { IdentityViewerPermissions } from './infrastructure/identity-viewer-permissions';
 import { MarketSellerMapSource } from './infrastructure/market-seller-map-source';
 import { AdminDashboardController } from './presentation/admin-dashboard.controller';
+import { SellerMapListController } from './presentation/seller-map-list.controller';
 import { SellerMapController } from './presentation/seller-map.controller';
 import { SellerDashboardController } from './presentation/seller-dashboard.controller';
 
@@ -598,7 +604,12 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
     CustomersModule,
     SystemRequestsModule,
   ],
-  controllers: [AdminDashboardController, SellerMapController, SellerDashboardController],
+  controllers: [
+    AdminDashboardController,
+    SellerMapController,
+    SellerMapListController,
+    SellerDashboardController,
+  ],
   providers: [
     {
       provide: VIEWER_PERMISSIONS,
@@ -714,23 +725,26 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       useFactory: (markets: MarketRegistry, files: MarketMapFiles, areas: ServiceAreaReader) =>
         new MarketSellerMapSource(markets, files, areas),
     },
-    ...[ViewSellerMapTotals, OpenMapPostcode].map((type) => ({
-      provide: type,
-      inject: [
-        USE_CASE_GATE,
-        VIEWER_PERMISSIONS,
-        SELLER_MAP_SOURCE,
-        SELLERS_FACADE,
-        REPORTING_KPI_FACADE,
-      ],
-      useFactory: (
-        gate: UseCaseGate,
-        viewer: ViewerPermissions,
-        source: SellerMapSource,
-        sellers: SellersFacade,
-        reporting: ReportingKpiFacade,
-      ) => new type(gate, { viewer, source, sellers, reporting, timeoutMs: SELLER_MAP_TIMEOUT_MS }),
-    })),
+    ...[ViewSellerMapTotals, OpenMapPostcode, ViewMapFilters, ListMapSellers, ExportMapSellers].map(
+      (type) => ({
+        provide: type,
+        inject: [
+          USE_CASE_GATE,
+          VIEWER_PERMISSIONS,
+          SELLER_MAP_SOURCE,
+          SELLERS_FACADE,
+          REPORTING_KPI_FACADE,
+        ],
+        useFactory: (
+          gate: UseCaseGate,
+          viewer: ViewerPermissions,
+          source: SellerMapSource,
+          sellers: SellersFacade,
+          reporting: ReportingKpiFacade,
+        ) =>
+          new type(gate, { viewer, source, sellers, reporting, timeoutMs: SELLER_MAP_TIMEOUT_MS }),
+      }),
+    ),
     {
       provide: ViewAdminNow,
       inject: [
