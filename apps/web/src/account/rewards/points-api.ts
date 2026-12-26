@@ -65,6 +65,35 @@ export interface Redemption {
   readonly at: string;
 }
 
+const WAY_KINDS = {
+  FIRST_ORDER: 'first-order',
+  ACCOUNT_COMPLETE: 'account',
+  SHOPS_IN_MONTH: 'stores',
+  NEW_SHOP: 'new-store',
+  NEW_CATEGORY: 'new-category',
+} as const;
+const WAY_STANDINGS = ['OPEN', 'DONE', 'LIMIT', 'PAUSED'] as const;
+
+/** A way to earn beside a purchase (marketing plan PR 6.5). */
+export interface EarnWay {
+  readonly kind: (typeof WAY_KINDS)[keyof typeof WAY_KINDS];
+  /** What the next one gives: less than usual near the most of a month. */
+  readonly points: number;
+  /** Times a month, of a new store or category. */
+  readonly perMonth: number | null;
+  /** The stores to buy from, of the mission that counts them. */
+  readonly shops: number | null;
+  /** Times this month; of the mission: the stores so far. */
+  readonly done: number;
+  /** `LIMIT`: the buyer has the most of a month; `PAUSED`: the month's budget is given. */
+  readonly standing: (typeof WAY_STANDINGS)[number];
+}
+export interface MyActivities {
+  /** Points the buyer can still get this month from all of them. */
+  readonly left: number;
+  readonly ways: readonly EarnWay[];
+}
+
 export interface MyPoints {
   readonly name: string | null;
   /** Below zero after a refund of points that were used already. */
@@ -75,6 +104,8 @@ export interface MyPoints {
   readonly expiryMonths: number | null;
   /** The cheapest first. */
   readonly rewards: readonly PointsReward[];
+  /** Null: none is on. */
+  readonly activities: MyActivities | null;
   /** The newest first. */
   readonly redemptions: readonly Redemption[];
 }
@@ -147,6 +178,22 @@ function redemptionOf(value: unknown, plans: PlanNames): Redemption | undefined 
   return { id, state, refusal, points, benefit, at: createdAt };
 }
 
+/** Null without any; a kind of a newer API is left out. An API before PR 6.5 says nothing of them. */
+function activitiesOf(value: unknown): MyActivities | null {
+  if (!isRecord(value) || !isWhole(value.left) || !Array.isArray(value.ways)) return null;
+  const ways = (value.ways as unknown[]).flatMap((entry): EarnWay[] => {
+    if (!isRecord(entry)) return [];
+    const { points, perMonth, shops, done } = entry;
+    const kind = Object.entries(WAY_KINDS).find(([one]) => one === entry.kind)?.[1];
+    const standing = oneOf(WAY_STANDINGS, entry.standing);
+    if (kind === undefined || standing === undefined || !isAbove0(points)) return [];
+    if (!isLimit(perMonth) || !isLimit(shops) || !isWhole(done) || done < 0) return [];
+    if (kind === 'stores' && shops === null) return [];
+    return [{ kind, points, perMonth, shops, done, standing }];
+  });
+  return ways.length === 0 ? null : { left: Math.max(0, value.left), ways };
+}
+
 /**
  * The answer of `loyalty/mine`: `none` before the program begins, undefined when the balance cannot be
  * read. A reward that cannot be shown truly is left out, also one of a plan without a name.
@@ -176,6 +223,7 @@ export function pointsOf(json: Record<string, unknown>): MyPoints | 'none' | und
     version: programVersion,
     expiryMonths: isAbove0(expiryMonths) ? expiryMonths : null,
     rewards,
+    activities: activitiesOf(json.activities),
     redemptions: redemptions.flatMap((entry) => redemptionOf(entry, plans) ?? []),
   };
 }

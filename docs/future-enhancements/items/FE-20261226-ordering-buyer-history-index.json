@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-ordering-buyer-history-index",
+  "area": "orders",
+  "title": "An index for the paid orders of one buyer by date",
+  "desc": "ordering.purchase-history sorts a buyer's paid orders; for a buyer with thousands of orders it scans the Market's confirmed_at index (59 ms at 400,000 orders). Create concurrently on ordering.orders (market_id, account_id, confirmed_at DESC, id DESC) WHERE status = 'confirmed'; it can replace orders_market_id_account_id_confirmed_idx.",
+  "src": "Marketing plan PR 6.5, database review",
+  "date": "2026-12-26",
+  "trig": "When the Market has some 100,000 orders or the read passes 20 ms",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-missions-minimum-spend",
+  "area": "users",
+  "title": "A smallest purchase that counts for missions",
+  "desc": "An award needs a part that keeps one point, so a buyer can pay about one dollar in each of many shops, or refund nearly all of an order, and keep the full points of the missions (at most the monthly cap). Add an admin number to program_versions.activities: the least kept goods per shop part, looked at in awardsOf and standingOf, and say it on the buyer's page.",
+  "src": "Marketing plan PR 6.5, security review",
+  "date": "2026-12-26",
+  "trig": "Before the first version with missions is published",
+  "prio": "بالا",
+  "status": "موکول"
+}

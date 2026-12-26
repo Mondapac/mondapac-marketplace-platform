@@ -3521,6 +3521,9 @@
       "version": "optional(integer)"
     },
     "after": {
+      "activitiesBudget": "optional(integer)",
+      "activitiesMonthCap": "optional(integer)",
+      "activitiesOn": "integer",
       "baseRate": "integer",
       "expiryMonths": "integer",
       "rateRows": "integer",

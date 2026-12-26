@@ -2,7 +2,8 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
-import type { LoyaltyDependencies } from '../../src/modules/loyalty/application/loyalty-dependencies';
+import type { ActivityOffer } from '../../src/modules/loyalty/application/activity-points';
+import type { LedgerDependencies } from '../../src/modules/loyalty/application/loyalty-dependencies';
 import {
   decideNothing,
   giveForOrder,
@@ -12,6 +13,7 @@ import {
 import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cases/forget-points-buyer.use-case';
 import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
 import type { PartFacts } from '../../src/modules/loyalty/domain/ledger';
+import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -50,7 +52,7 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   let db: Persistence;
   let sql: Client;
-  let deps: LoyaltyDependencies;
+  let deps: LedgerDependencies;
   let forget: ForgetPointsBuyer;
 
   const next = <K extends string>() => ids.next() as string as Id<K>;
@@ -66,17 +68,26 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     accountId: next<'Account'>(),
     currency,
     placedAt: T0,
+    month: '2027-03-01',
+    activities: null,
     programVersion: 1,
     plan: { id: next<'MembershipPlan'>(), key: 'gold' },
     rate: 200,
     parts: [
-      { sellerOrderId: next<'SellerOrder'>(), goods: 8000n, points: 160n },
-      { sellerOrderId: next<'SellerOrder'>(), goods: 50n, points: 1n },
+      {
+        sellerId: next<'Seller'>(),
+        sellerOrderId: next<'SellerOrder'>(),
+        goods: 8000n,
+        points: 160n,
+      },
+      { sellerId: next<'Seller'>(), sellerOrderId: next<'SellerOrder'>(), goods: 50n, points: 1n },
     ],
     ...over,
   });
   const one = (points = 160n) => ({
-    parts: [{ sellerOrderId: next<'SellerOrder'>(), goods: 8000n, points }],
+    parts: [
+      { sellerId: next<'Seller'>(), sellerOrderId: next<'SellerOrder'>(), goods: 8000n, points },
+    ],
   });
   const erase = (accountId: Id<'Account'>, target = market) =>
     forget.execute(testCallContext(target, 'system'), { accountId });
@@ -100,6 +111,16 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
   const refused = async (statement: string, values: unknown[], state: string) =>
     expect(sql.query(statement, values)).rejects.toMatchObject({ code: state });
 
+  /** The SQLSTATE of the refusal; the checks at commit are among them. */
+  const refusedWith = async (statement: string, values: unknown[]) => {
+    try {
+      await sql.query(statement, values);
+      return 'committed';
+    } catch (error) {
+      return (error as { code: string }).code;
+    }
+  };
+
   const publish = (version: number, effectiveFrom: Temporal.Instant, rates: unknown) =>
     sql.query(
       `INSERT INTO loyalty.program_versions (market_id, tenant_id, version, currency, rates,
@@ -122,7 +143,8 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     sql = new Client({ connectionString: testDatabaseUrl() });
     await sql.connect();
     const points = new PrismaPointsRepository(db.service, ids);
-    deps = { unitOfWork: db.unitOfWork, points, clock };
+    const activities = new PrismaActivityRepository(db.service);
+    deps = { unitOfWork: db.unitOfWork, points, activities, ids, clock };
     const redemptions = new PrismaRedemptionRepository(db.service);
     forget = new ForgetPointsBuyer(gate, { ...deps, redemptions });
     await publish(1, T0, rates(100));
@@ -305,6 +327,217 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       expect(await account(order.accountId)).toMatchObject({ pending: '0', available: '0' });
       expect((await account(order.accountId))?.closed_at).not.toBeNull();
     }
+  });
+
+  describe('the points of activities and missions (marketing PR 6.5)', () => {
+    // Each test has a month of its own: the budget of a month is one row for all buyers.
+    let months = 0;
+    let month: string;
+    beforeEach(() => {
+      month = Temporal.PlainDate.from('2030-01-01')
+        .add({ months: (months += 1) })
+        .toString();
+    });
+    const offer = (budget = 10_000, monthCap = 200): ActivityOffer => ({
+      terms: {
+        ways: [{ kind: 'FIRST_ORDER', on: true, points: 100, perMonth: null, shops: null }],
+        monthCap,
+        monthBudget: budget,
+      },
+      facts: { firstOrder: true, accountComplete: false, newShops: [], newCategories: [] },
+    });
+    const mission: ActivityOffer = {
+      terms: {
+        ways: [
+          { kind: 'SHOPS_IN_MONTH', on: true, points: 100, perMonth: null, shops: 2 },
+          { kind: 'NEW_SHOP', on: true, points: 30, perMonth: 1, shops: null },
+        ],
+        monthCap: 200,
+        monthBudget: 10_000,
+      },
+      facts: { firstOrder: false, accountComplete: false, newShops: [], newCategories: [] },
+    };
+    const awards = async (accountId: string) => {
+      const { rows } = await sql.query<{ kind: string; points: number; state: string }>(
+        `SELECT kind, points, state FROM loyalty.activity_awards
+          WHERE market_id = $1 AND account_id = $2 ORDER BY kind, state`,
+        [code, accountId],
+      );
+      return rows.map(({ kind, points, state }) => `${kind} ${points} ${state}`);
+    };
+    const given = async () => {
+      const { rows } = await sql.query<{ given: string }>(
+        `SELECT given FROM loyalty.activity_months WHERE market_id = $1 AND month = $2`,
+        [code, month],
+      );
+      return rows[0]?.given;
+    };
+
+    it('gives them with the order once, makes them final with it and takes them back', async () => {
+      const order = gift({ ...one(), month, activities: offer() });
+      const again = () => giveForOrder(deps, market, order);
+      expect((await Promise.all([again(), again()])).sort()).toEqual(['decided-before', 'given']);
+      const { accountId } = order;
+      const { sellerOrderId } = order.parts[0]!;
+      expect(await account(accountId)).toMatchObject({ pending: '260', available: '0' });
+      expect(await given()).toBe('100');
+      const done = facts({ final: true });
+      await Promise.all([1, 2].map(() => settlePart(deps, market, sellerOrderId, done)));
+      expect(await account(accountId)).toMatchObject({ pending: '0', available: '260' });
+      expect(await awards(accountId)).toEqual(['FIRST_ORDER 100 FINAL']);
+      const back = facts({ final: true, refundedGoods: 8000n });
+      await Promise.all([1, 2].map(() => settlePart(deps, market, sellerOrderId, back)));
+      expect(await account(accountId)).toMatchObject({ pending: '0', available: '0' });
+      expect(await awards(accountId)).toEqual(['FIRST_ORDER 100 ENDED']);
+      expect(await given()).toBe('0');
+      // It can be earned again, by an order that is kept.
+      await giveForOrder(deps, market, gift({ ...one(), accountId, month, activities: offer() }));
+      expect(await awards(accountId)).toEqual(['FIRST_ORDER 100 ENDED', 'FIRST_ORDER 100 WAITING']);
+    });
+
+    it('gives a buyer one first order for two orders paid at once', async () => {
+      const accountId = next<'Account'>();
+      const orders = [1, 2, 3].map(() => gift({ ...one(), accountId, month, activities: offer() }));
+      await Promise.all(orders.map((order) => giveForOrder(deps, market, order)));
+      expect(await awards(accountId)).toEqual(['FIRST_ORDER 100 WAITING']);
+      expect(await account(accountId)).toMatchObject({ pending: '580' });
+    });
+
+    it('never gives more than the budget of a month to buyers at once', async () => {
+      const orders = Array.from({ length: 6 }, () =>
+        gift({ ...one(), month, activities: offer(250) }),
+      );
+      await Promise.all(orders.map((order) => giveForOrder(deps, market, order)));
+      expect(await given()).toBe('200');
+      const got = await Promise.all(orders.map(({ accountId }) => awards(accountId)));
+      expect(got.flat()).toHaveLength(2);
+    });
+
+    it('counts the shops of a month over orders, and keeps what each award rests on', async () => {
+      const accountId = next<'Account'>();
+      const orderOf = (activities: ActivityOffer) =>
+        gift({ ...one(), accountId, month, activities });
+      const first = orderOf(mission);
+      await giveForOrder(deps, market, first);
+      expect(await awards(accountId)).toEqual([]);
+      const second = orderOf(mission);
+      const newShops = [second.parts[0]!.sellerOrderId];
+      await giveForOrder(deps, market, {
+        ...second,
+        activities: { ...mission, facts: { ...mission.facts, newShops } },
+      });
+      expect(await awards(accountId)).toEqual([
+        'NEW_SHOP 30 WAITING',
+        'SHOPS_IN_MONTH 100 WAITING',
+      ]);
+      const read = await db.unitOfWork.run(market, async () =>
+        ok({
+          live: await deps.activities.live(market, accountId, '2029-01-01', [
+            second.parts[0]!.sellerId,
+          ]),
+          resting: await deps.activities.restingOn(market, accountId, first.orderId, month),
+          parts: await deps.points.partsOf(market, accountId, { orderId: null, month }),
+          ended: await deps.points.endedAmong(market, [first.parts[0]!.sellerOrderId]),
+        }),
+      );
+      if (!read.ok) throw new Error('unreachable');
+      expect(read.value.ended).toEqual([]);
+      expect(read.value.live.map(({ kind }) => kind)).toEqual(['NEW_SHOP']);
+      expect(read.value.resting).toMatchObject([{ kind: 'SHOPS_IN_MONTH', month, shops: 2 }]);
+      expect(read.value.parts.map(({ shop }) => shop)).toEqual(
+        expect.arrayContaining(
+          [first, second].map(({ parts }) => ({ sellerId: parts[0]!.sellerId, month })),
+        ),
+      );
+      const { sellerOrderId } = first.parts[0]!;
+      await settlePart(deps, market, sellerOrderId, facts({ disputeLost: true }));
+      expect(await awards(accountId)).toEqual(['NEW_SHOP 30 WAITING', 'SHOPS_IN_MONTH 100 ENDED']);
+      const both = [first, second].map(({ parts }) => parts[0]!.sellerOrderId);
+      expect(
+        await db.unitOfWork.run(market, async () => ok(await deps.points.endedAmong(market, both))),
+      ).toEqual(ok([sellerOrderId]));
+      expect(await given()).toBe('30');
+    });
+
+    it('ends what waits with the account of an erased buyer', async () => {
+      const order = gift({ ...one(), month, activities: offer() });
+      await giveForOrder(deps, market, order);
+      await erase(order.accountId);
+      expect(await awards(order.accountId)).toEqual(['FIRST_ORDER 100 ENDED']);
+      expect(await given()).toBe('0');
+      expect(await account(order.accountId)).toMatchObject({ pending: '0', available: '0' });
+    });
+
+    it('refuses an award that says something else than its entries, or that changes', async () => {
+      const order = gift({ ...one(), month, activities: offer() });
+      await giveForOrder(deps, market, order);
+      const { accountId } = order;
+      const set = (columns: string) =>
+        refusedWith(`UPDATE loyalty.activity_awards SET ${columns} WHERE account_id = $1`, [
+          accountId,
+        ]);
+      expect(await set(`state = 'FINAL', settled_at = now()`)).toBe(CHECK);
+      expect(await set(`state = 'ENDED', settled_at = now()`)).toBe(CHECK);
+      expect(await set(`state = 'WAITING'`)).toBe(RESTRICT);
+      expect(await set('points = 1')).toBe(DENIED);
+      const insert = (over: Record<string, unknown>) => {
+        const row = {
+          id: ids.next(),
+          market_id: code,
+          tenant_id: 'default',
+          account_id: accountId,
+          kind: 'ACCOUNT_COMPLETE',
+          subject: 'once',
+          month,
+          points: 50,
+          program_version: 1,
+          order_id: order.orderId,
+          state: 'WAITING',
+          created_at: T0.toString(),
+          ...over,
+        };
+        const names = Object.keys(row);
+        return refusedWith(
+          `INSERT INTO loyalty.activity_awards (${names.join(', ')})
+           VALUES (${names.map((_, n) => `$${n + 1}`).join(', ')})`,
+          Object.values(row),
+        );
+      };
+      // Without its entry; a second one; and shapes that no kind has.
+      expect(await insert({})).toBe(CHECK);
+      expect(await insert({ kind: 'FIRST_ORDER' })).toBe(UNIQUE);
+      for (const over of [
+        { kind: 'REVIEW' },
+        { subject: 'twice' },
+        { shops: 2 },
+        { kind: 'NEW_SHOP', subject: ids.next() },
+        { points: 0 },
+        { month: '2030-01-02' },
+        { kind: 'SHOPS_IN_MONTH', subject: '2031-05-01', shops: 2 },
+        { state: 'FINAL' },
+      ]) {
+        expect(await insert(over)).toBe(CHECK);
+      }
+      expect(await refusedWith('UPDATE loyalty.activity_months SET given = -1', [])).toBe(CHECK);
+      for (const table of ['activity_awards', 'activity_months']) {
+        await refused(`DELETE FROM loyalty.${table}`, [], DENIED);
+      }
+      const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+      await owner.connect();
+      try {
+        for (const table of ['activity_awards', 'activity_months']) {
+          await expect(owner.query(`DELETE FROM loyalty.${table}`)).rejects.toMatchObject({
+            code: RESTRICT,
+          });
+          expect(await truncateRefusal(owner, `loyalty.${table}`)).toBe(RESTRICT);
+        }
+        await expect(
+          owner.query('UPDATE loyalty.activity_awards SET points = points + 1'),
+        ).rejects.toMatchObject({ code: RESTRICT });
+      } finally {
+        await owner.end();
+      }
+    });
   });
 
   describe('what the database refuses', () => {

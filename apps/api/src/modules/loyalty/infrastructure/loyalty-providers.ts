@@ -4,6 +4,8 @@ import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { PROGRAM_POLICY } from '../application/ports/loyalty-policy';
+import { ACTIVITY_REPOSITORY } from '../application/ports/activity.repository';
+import { BUYER_PAST } from '../application/ports/buyer-past';
 import { BUYER_PLANS } from '../application/ports/buyer-plans';
 import { POINTS_REPOSITORY, type PointsRepository } from '../application/ports/points.repository';
 import { PROGRAM_PEERS } from '../application/ports/program-peers';
@@ -11,9 +13,11 @@ import { PROGRAM_REPOSITORY } from '../application/ports/program.repository';
 import { REDEMPTION_REPOSITORY } from '../application/ports/redemption.repository';
 import { REWARD_MAKERS } from '../application/ports/reward-makers';
 import { ConfigLoyaltyPolicy } from './config-loyalty-policy';
+import { LateBoundBuyerPast } from './late-bound-buyer-past';
 import { LateBoundBuyerPlans } from './late-bound-buyer-plans';
 import { LateBoundProgramPeers } from './late-bound-program-peers';
 import { LateBoundRewardMakers } from './late-bound-reward-makers';
+import { PrismaActivityRepository } from './prisma-activity.repository';
 import { PrismaPointsRepository } from './prisma-points.repository';
 import { PrismaProgramRepository } from './prisma-program.repository';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
@@ -41,6 +45,12 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService) => new PrismaRedemptionRepository(prisma),
   },
+  {
+    provide: ACTIVITY_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService) => new PrismaActivityRepository(prisma),
+  },
+  { provide: BUYER_PAST, useFactory: () => new LateBoundBuyerPast() },
   { provide: REWARD_MAKERS, useFactory: () => new LateBoundRewardMakers() },
   { provide: BUYER_PLANS, useFactory: () => new LateBoundBuyerPlans() },
   { provide: PROGRAM_PEERS, useFactory: () => new LateBoundProgramPeers() },

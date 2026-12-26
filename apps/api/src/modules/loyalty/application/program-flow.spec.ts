@@ -21,6 +21,7 @@ import { LateBoundProgramPeers } from '../infrastructure/late-bound-program-peer
 import { FacadeProgramPeers } from '../infrastructure/facade-program-peers';
 import type { ProgramDependencies } from './program-dependencies';
 import { publishProgram } from './program-flow';
+import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPrograms } from './testing/in-memory-programs';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
 import { CancelProgramChange } from './use-cases/cancel-program-change.use-case';
@@ -60,6 +61,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
 
   let deps: ProgramDependencies;
   let programs: InMemoryPrograms;
+  let activities: InMemoryActivities;
   let redemptions: InMemoryRedemptions;
   let stepUp: FakeStepUp;
   let audited: AuditEntry[];
@@ -70,6 +72,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   beforeEach(() => {
     clock = new FixedClock(T0);
     programs = new InMemoryPrograms();
+    activities = new InMemoryActivities();
     redemptions = new InMemoryRedemptions();
     stepUp = new FakeStepUp(() => clock.now());
     audited = [];
@@ -80,6 +83,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       unitOfWork: new FakeUnitOfWork(),
       programs,
       redemptions,
+      activities,
       peers: {
         plans: () => Promise.resolve(plans),
         salesOfLastMonth: () => Promise.resolve(sales),
@@ -272,6 +276,47 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     expect(await publish(rich)).toEqual(wrong('rates', 'return-too-high'));
     expect((await preview({})).fields).toHaveLength(3);
     expect(programs.versions).toHaveLength(1);
+  });
+
+  it('changes missions at once for the better, and for the worse from the first of a month', async () => {
+    await started();
+    const missions = (points: number, over: object = {}) => ({
+      ways: [{ kind: 'NEW_SHOP', on: true, points, perMonth: 3, shops: null }],
+      monthCap: 200,
+      monthBudget: 5000,
+      ...over,
+    });
+    expect(await publish(again(100, { activities: missions(30) }))).toMatchObject({
+      value: { version: 2, worse: false, effectiveFrom: T0 },
+    });
+    expect(audited.at(-1)).toMatchObject({
+      after: { activitiesOn: 1, activitiesBudget: 5000, activitiesMonthCap: 200 },
+    });
+    await activities.takeBudget(market, '2027-03-01', 90, 5000);
+    await activities.takeBudget(market, '2027-02-01', 70, 5000);
+    expect(await view()).toMatchObject({ activitiesGiven: 90 });
+    // A panel that knows nothing of them keeps them; the budget is no promise.
+    expect(await publish(again())).toEqual(ok(programs.versions[1]));
+    // Buyers are not mailed about missions.
+    lossNoticeOn = false;
+    expect(
+      await publish(again(100, { activities: missions(30, { monthBudget: 200 }) })),
+    ).toMatchObject({ value: { version: 3, effectiveFrom: T0 } });
+    const less = again(100, { activities: missions(20) });
+    const preview = await new PreviewProgram(gate, deps).execute(admin, less);
+    expect(preview).toMatchObject({
+      value: { losses: [], activityLosses: [{ kind: 'NEW_SHOP', change: 'LESS' }] },
+    });
+    const startsOn = preview.ok && preview.value.earliestStart!.toString();
+    expect(startsOn).toBe('2027-04-01');
+    expect(await publish(less)).toEqual(wrong('startsOn', 'month-start'));
+    expect(await publish({ ...less, startsOn: '2027-04-02' })).toEqual(
+      wrong('startsOn', 'month-start'),
+    );
+    expect(await publish({ ...less, startsOn })).toMatchObject({
+      value: { version: 4, worse: false },
+    });
+    expect(await view()).toMatchObject({ scheduled: { losses: [] } });
   });
 
   it('takes nothing away while buyers are not told about it', async () => {

@@ -1,4 +1,5 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
+import type { ActivityAward, AwardState } from './activities';
 import { keptPoints, type GivenAt, type OrderPoints } from './order-points';
 
 // The ledger of points (R19). Every change of an account is one entry; the account always equals its
@@ -33,10 +34,12 @@ export interface PointEntry {
   readonly availableAfter: bigint;
   /** Tells entries of one kind and source apart, so the same fact is never written twice. */
   readonly sourceStep: bigint;
-  /** Null, with no redemption either: the account itself. */
+  /** Null, with no redemption and no award either: the account itself. */
   readonly purchase: PurchaseSource | null;
   /** Of a SPEND only: what the points were turned into. */
   readonly redemptionId: Id<'LoyaltyRedemption'> | null;
+  /** Of a PENDING, FINAL or REVERSAL that no purchase gave: the activity or mission. */
+  readonly awardId: Id<'LoyaltyActivityAward'> | null;
 }
 
 interface Change {
@@ -47,6 +50,7 @@ interface Change {
   readonly step?: bigint;
   readonly purchase?: PurchaseSource;
   readonly redemptionId?: Id<'LoyaltyRedemption'>;
+  readonly awardId?: Id<'LoyaltyActivityAward'>;
 }
 
 export interface Movement {
@@ -57,7 +61,7 @@ export interface Movement {
 /** The next entry of an account. Throws when it would break the ledger: a fault, never an outcome. */
 function append({ account, entries }: Movement, change: Change): Movement {
   if (account.closedAt !== null) throw new Error('loyalty: the points account is closed');
-  const { kind, pending = 0n, available = 0n, step, purchase, redemptionId } = change;
+  const { kind, pending = 0n, available = 0n, step, purchase, redemptionId, awardId } = change;
   const seq = account.lastSeq + 1n;
   const after = {
     pending: account.pending + pending,
@@ -82,6 +86,7 @@ function append({ account, entries }: Movement, change: Change): Movement {
         sourceStep: step ?? seq,
         purchase: purchase ?? null,
         redemptionId: redemptionId ?? null,
+        awardId: awardId ?? null,
       },
     ],
   };
@@ -173,6 +178,39 @@ export function settleOrderPoints(
   return {
     ...append(movement, { kind: 'FINAL', pending: -left, available: left, step: 0n, purchase }),
     part: { ...part, reversed, state: 'FINAL', checkAt: null, settledAt: now },
+  };
+}
+
+/** The points of activities and missions go in as pending, after what `before` wrote. */
+export const giveActivityPoints = (before: Movement, awards: readonly ActivityAward[]): Movement =>
+  awards.reduce(
+    (movement, { id, points }) =>
+      append(movement, { kind: 'PENDING', pending: BigInt(points), step: 0n, awardId: id }),
+    before,
+  );
+
+/** Brings the points of an activity to where it stands; nothing when it is there already. */
+export function moveActivityPoints(
+  before: Movement,
+  award: ActivityAward,
+  standing: AwardState,
+  now: Temporal.Instant,
+): Movement & { readonly award: ActivityAward } {
+  if (award.state === 'ENDED' || award.state === standing || standing === 'WAITING') {
+    return { ...before, award };
+  }
+  const points = BigInt(award.points);
+  const change: Change =
+    standing === 'FINAL'
+      ? { kind: 'FINAL', pending: -points, available: points, step: 0n }
+      : {
+          kind: 'REVERSAL',
+          ...(award.state === 'WAITING' ? { pending: -points } : { available: -points }),
+          step: points,
+        };
+  return {
+    ...append(before, { ...change, awardId: award.id }),
+    award: { ...award, state: standing, settledAt: now },
   };
 }
 
