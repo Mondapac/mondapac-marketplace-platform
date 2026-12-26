@@ -42,7 +42,7 @@ describe.each(TEST_MARKETS)(
       await owner.connect();
       products = new PrismaProductRepository(persistence.service);
       offers = new PrismaOfferRepository(persistence.service, ids);
-      reader = new PrismaOwnCatalogReader(persistence.service);
+      reader = new PrismaOwnCatalogReader(persistence.service, { taxCategoryCodes: () => [] });
     });
     afterAll(async () => {
       await owner.end();

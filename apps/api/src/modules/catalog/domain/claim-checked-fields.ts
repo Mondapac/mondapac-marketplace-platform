@@ -60,7 +60,9 @@ export type ExemptReason =
   | 'timestamp'
   | 'reference'
   /** Read by administrators only (an internal note); never shown to a seller or a customer. */
-  | 'admin-only';
+  | 'admin-only'
+  /** Written for Mondapac's reviewer: read by the author's own shop and administrators, never by a customer. */
+  | 'review-note';
 
 /**
  * What a content type's key is: a checked text field, an exempt one with its reason, or a nested
@@ -108,6 +110,8 @@ export const REVISION_CONTENT_FIELDS: Record<keyof RevisionContent, FieldDisposi
   // Ids of curated topics; the names were claim-checked when the admin wrote them (T1).
   topicIds: exempt('reference'),
   taxCategoryCode: exempt('internal-code'),
+  // Why the tax category differs from the category's (tax section PR 1.4).
+  taxReason: exempt('review-note'),
   // Codes from the kernel's fixed lists (core group phase 1); no free text.
   storageTemperature: exempt('internal-code'),
   dangerousGoods: exempt('internal-code'),
@@ -380,6 +384,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   ImportRowRecord: { noCustomerText: 'admin report row: codes and the title as the admin sent it' },
   CheckEnvironment: { noCustomerText: 'facts of the Market a row is checked against' },
   RowIssue: { noCustomerText: 'issue code with a column and the cell as sent, for the admin only' },
+  TaxDefaultSeen: { noCustomerText: "the tax category code a revision's category gave at submit" },
+  TaxOfNewRow: {
+    noCustomerText: 'tax category code of an import row, and the reason only the reviewer reads',
+  },
   ImportPlan: {
     noCustomerText:
       'draft content for the platform save-draft use case, which claim-checks every text itself',

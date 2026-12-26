@@ -410,15 +410,21 @@ describe('review queue lists', () => {
     ]);
   });
 
-  it('tells which revisions need manual checks when a bulk approval skips them', async () => {
+  it.each([
+    ['review.checks-missing', /1 revision needs manual checks, so it was not approved/],
+    [
+      'review.tax-reason-required',
+      /1 revision has a tax category that differs from its product category, so it was not approved/,
+    ],
+  ])('tells why a bulk approval skips a revision (%s)', async (reason, text) => {
     call.mockImplementation((method: string) =>
       Promise.resolve(
         method === 'POST'
-          ? bulkAnswer(
-              'approve',
-              [{ id: revision().productId, outcome: 'skipped', reason: 'review.checks-missing' }],
-              { done: 0, skipped: 1, failed: 0 },
-            )
+          ? bulkAnswer('approve', [{ id: revision().productId, outcome: 'skipped', reason }], {
+              done: 0,
+              skipped: 1,
+              failed: 0,
+            })
           : answer([revision()]),
       ),
     );
@@ -429,9 +435,7 @@ describe('review queue lists', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Approve ticked…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Approve 1 product revision?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve 1 product revision' }));
-    expect(
-      await within(dialog).findByText(/1 revision needs manual checks, so it was not approved/),
-    ).toBeTruthy();
+    expect(await within(dialog).findByText(text)).toBeTruthy();
     expect(bulkWrites()[0]?.[2]).toEqual({
       action: 'approve',
       items: [{ id: revision().productId, revisionId: revision().revisionId, version: 5 }],

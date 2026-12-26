@@ -12,7 +12,7 @@ import {
   FOOD_FIELDS,
   isFoodFactsField,
   LoadError,
-  Select,
+  TaxCategoryField,
   TextAreaField,
   TextField,
   SaveBar,
@@ -21,6 +21,7 @@ import {
   FormSkeleton,
   type SearchSelectLabels,
   PageHeader,
+  useProductTax,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -44,7 +45,6 @@ import {
   categoryIdsOf,
   contentFrom,
   singleVariantWith,
-  taxCategoryOf,
   topicIdsOf,
   variantRowsOf,
   variantsWith,
@@ -75,6 +75,7 @@ import {
 import { NetQuantityField } from './net-quantity-field.tsx';
 import { axesOf } from './variant-grid.ts';
 import { useTaxCategoryOptions } from '../../shared/tax-category-options.ts';
+import { useTaxFieldLabels } from './tax-field-labels.ts';
 import { VariantsSection } from './variants-section.tsx';
 import {
   BASE,
@@ -316,6 +317,7 @@ export function EditForm({
   const defaultLocale = product.locales.default;
   const { form } = product;
   const taxOptions = useTaxCategoryOptions(form.taxCategories);
+  const taxLabels = useTaxFieldLabels();
   const configurable = product.variantModel === 'options';
   const attributeFields = form.fields.filter((field) => !field.isVariantOption);
   // The locked Food facts group has its own card (DA3); the rest stay in the details card. A set
@@ -339,7 +341,13 @@ export function EditForm({
     };
   });
   const [categoryIds, setCategoryIds] = useState<string[]>(() => categoryIdsOf(content));
-  const [taxCategoryCode, setTaxCategoryCode] = useState(() => taxCategoryOf(content));
+  const tax = useProductTax({
+    categories: form.categories,
+    categoryIds,
+    draft: content,
+    published: product.published?.content,
+    everPublished: product.published !== null,
+  });
   const [storageTemperature, setStorageTemperature] = useState(() => storageTemperatureOf(content));
   const [dangerousGoods, setDangerousGoods] = useState(() => dangerousGoodsOf(content));
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
@@ -360,6 +368,7 @@ export function EditForm({
   // text; core group phase 3) also starts the form unsaved, so a publish saves it first.
   const [dirty, setDirty] = useState(
     () =>
+      tax.prefilled ||
       knownImageIds(content, images).length !== imageIdsOf(content).length ||
       (product.valueSuggestions ?? []).length > 0 ||
       (product.descriptionOffers ?? []).some(
@@ -434,7 +443,8 @@ export function EditForm({
   const missing = blockersOf({
     name: texts.name,
     categoryIds,
-    taxCategoryCode,
+    taxCategoryCode: tax.value,
+    taxReasonReady: tax.choice.reasonReady,
     storageTemperature,
     fields: attributeFields,
     inputs,
@@ -442,6 +452,8 @@ export function EditForm({
   /** The last refused save or publish named this field (`storageTemperature: required`, …). */
   const issueAt = (path: string) =>
     (problem?.details ?? []).some((line) => line.startsWith(`${path}:`));
+  /** The API asks why the tax differs, but the form still reads the category's old value. */
+  const taxStale = issueAt('taxReason') && !tax.choice.differs;
   /** A new value answers the refusal that named this field: its line goes from the problem. */
   const clearIssue = (path: string) =>
     setProblem((current) =>
@@ -480,7 +492,8 @@ export function EditForm({
     const classified = contentFrom(withSingle, {
       categoryIds,
       topicIds,
-      taxCategoryCode,
+      taxCategoryCode: tax.value,
+      taxReason: tax.draftReason,
       attributeValues: attributeValuesWith(content, attributeFields, inputs, defaultLocale),
       // A photo taken off the product no longer counts as a pick of any variant.
       variants: configurable
@@ -867,14 +880,18 @@ export function EditForm({
                 <li key={line}>{line}</li>
               ))}
               {problem.details.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line}>
+                  {line.startsWith('taxReason:')
+                    ? t(taxStale ? 'tax-field.changed' : 'tax-field.reason-short')
+                    : line}
+                </li>
               ))}
               {[...new Set((problem.foodIssues ?? []).map((item) => item.code))].map((code) => (
                 <li key={code}>{FOOD_FACTS_COPY.issues[code] ?? code}</li>
               ))}
             </ul>
           ) : null}
-          {problem.reload ? (
+          {problem.reload || taxStale ? (
             <Button variant="link" onClick={onReload}>
               {stale ? t('banner.reload') : t('reload')}
             </Button>
@@ -992,6 +1009,7 @@ export function EditForm({
               issues={problem?.categoryIssues}
               onChange={(ids) => {
                 setCategoryIds(ids);
+                tax.categoriesChanged(ids);
                 // The refusals named the old list; they say nothing about this one.
                 setProblem((current) =>
                   current?.categoryIssues === undefined
@@ -1001,15 +1019,22 @@ export function EditForm({
                 edited();
               }}
             />
-            <Select
-              name="taxCategoryCode"
-              label={t('field.tax')}
-              help={t('field.tax-help')}
-              placeholder={t('field.tax-placeholder')}
+            <TaxCategoryField
+              labels={taxLabels}
               options={taxOptions}
-              value={taxCategoryCode}
-              onChange={(event) => {
-                setTaxCategoryCode(event.target.value);
+              value={tax.value}
+              reason={tax.reason}
+              categoryDefault={tax.categoryDefault}
+              hasCategory={categoryIds.length > 0}
+              reasonRequired={tax.choice.reasonRequired}
+              reasonRefused={issueAt('taxReason')}
+              onValue={(code) => {
+                tax.setValue(code);
+                edited();
+              }}
+              onReason={(reason) => {
+                tax.setReason(reason);
+                clearIssue('taxReason');
                 edited();
               }}
             />

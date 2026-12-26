@@ -83,6 +83,7 @@ describe('runBulkDecide', () => {
       'access.denied',
       'variant-request.not-open',
       'suggestion.not-pending',
+      'review.tax-reason-required',
       'something.else',
     ];
     const out = await runBulkDecide(
@@ -90,6 +91,7 @@ describe('runBulkDecide', () => {
       (item) => Promise.resolve(err({ code: codes[Number(item.id.slice(-12))]! })),
     );
     expect(out.results.map((r) => r.outcome)).toEqual([
+      'skipped',
       'skipped',
       'skipped',
       'skipped',

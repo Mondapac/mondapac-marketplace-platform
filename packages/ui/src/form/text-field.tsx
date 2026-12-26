@@ -20,6 +20,8 @@ export interface TextFieldProps extends Omit<
   readonly prefix?: string;
   /** With a prefix: one soft, shadowed frame round prefix and input together (a price box); the focus ring goes round the whole frame. */
   readonly framedPrefix?: boolean;
+  /** With a prefix: on a phone it gets a line of its own above the input, so a long one leaves the value its whole width. */
+  readonly stackedPrefix?: boolean;
   /** A status line under the control (a `FieldStatus`); it is part of the field's description. */
   readonly status?: ReactNode;
   /** Marks the label "(optional)"; the text is the Market-neutral word from the caller. */
@@ -46,6 +48,7 @@ export function TextField({
   hideLabel,
   prefix,
   framedPrefix = false,
+  stackedPrefix = false,
   status,
   optionalLabel,
   headAction,
@@ -99,7 +102,9 @@ export function TextField({
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
                 bad ? 'border-critical-solid' : 'border-line-input',
               ].join(' ')
-            : 'relative flex items-center'
+            : prefix && stackedPrefix
+              ? 'relative flex flex-col sm:flex-row sm:items-center'
+              : 'relative flex items-center'
         }
       >
         {prefix && framedPrefix ? (
@@ -107,7 +112,13 @@ export function TextField({
             {prefix}
           </span>
         ) : prefix ? (
-          <span className="flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted">
+          <span
+            className={
+              stackedPrefix
+                ? 'flex min-h-(--mp-size-control-sm) items-center rounded-t-md border border-b-0 border-line-input bg-subtle px-3 break-all text-fg-muted sm:h-(--mp-size-control) sm:rounded-s-md sm:rounded-e-none sm:border-e-0 sm:border-b sm:break-normal'
+                : 'flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted'
+            }
+          >
             {prefix}
           </span>
         ) : null}
@@ -122,7 +133,11 @@ export function TextField({
               ? 'border-0 focus-visible:outline-none'
               : [
                   'border',
-                  prefix ? 'rounded-e-md' : 'rounded-md',
+                  prefix
+                    ? stackedPrefix
+                      ? 'shrink-0 rounded-b-md sm:shrink sm:rounded-s-none sm:rounded-e-md'
+                      : 'rounded-e-md'
+                    : 'rounded-md',
                   bad ? 'border-critical-solid' : 'border-line-input',
                 ].join(' '),
             // Room for the longest label ("Hide password"), so a long password never runs under it.

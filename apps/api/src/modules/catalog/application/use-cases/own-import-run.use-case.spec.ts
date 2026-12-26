@@ -31,6 +31,7 @@ import type { AttributeRepository } from '../ports/attribute.repository';
 import type { ImportFileStore } from '../ports/import-file-store';
 import type { SellerImportRepository } from '../ports/seller-import.repository';
 import { OwnImportRun } from './own-import-run.use-case';
+import { fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // `own-import.run` in memory on both Market fixtures (catalog design 14c): the work is done as the
 // seller who started the import; a lost account, a seller who can no longer sell and a changed file
@@ -293,6 +294,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.run in market %s', (code) => {
       },
     } as unknown as JobCallContexts;
     const useCase = new OwnImportRun(gate, {
+      taxRules: fixedTaxRules({ [uuid(1)]: policy.taxCategoryCodes(market)[0]! }),
       unitOfWork,
       sellerJobs,
       importFiles,

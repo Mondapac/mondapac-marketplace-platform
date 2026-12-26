@@ -572,6 +572,13 @@ describe('the seller draft over HTTP (integration)', () => {
       expect(stubs.saveSlug.calls[0]!.input).toEqual({ slug: 'A-Shop' });
       expect(stubs.saveSlug.calls[0]!.context.market.marketId).toBe(code);
 
+      // The version the page read goes to the use case.
+      await http()
+        .put('/sellers/my-file/slug')
+        .set(session.headers)
+        .send({ slug: 'a-shop', expectedVersion: 3 });
+      expect(stubs.saveSlug.calls.at(-1)!.input).toEqual({ slug: 'a-shop', expectedVersion: 3 });
+
       // Extra fields (a seller or a Market from the client) are refused before the use case.
       const calls = stubs.saveSlug.calls.length;
       const extra = await http()

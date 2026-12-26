@@ -428,7 +428,10 @@ export function buildTaxOverrideContent(
 ): Result<RevisionContent, { readonly code: 'tax-category.unknown' | 'tax-category.unchanged' }> {
   if (!taxCategoryCodes.includes(taxCategoryCode)) return err({ code: 'tax-category.unknown' });
   if (published.taxCategoryCode === taxCategoryCode) return err({ code: 'tax-category.unchanged' });
-  return ok({ ...published, taxCategoryCode });
+  // The author's reason explained the tax category that goes away.
+  const { taxReason: _dropped, ...rest } = published;
+  void _dropped;
+  return ok({ ...rest, taxCategoryCode });
 }
 
 /**
@@ -450,5 +453,9 @@ export function buildCategoryOverrideContent(
   const replaced = ids.map((id) => (id === from ? to : id));
   let categoryIds = replaced.filter((id, index) => replaced.indexOf(id) === index);
   if (wasPrimary) categoryIds = [to, ...categoryIds.filter((id) => id !== to)];
-  return ok({ ...published, categoryIds });
+  if (!wasPrimary) return ok({ ...published, categoryIds });
+  // The author's reason explained the tax category against the main category that goes away.
+  const { taxReason: _dropped, ...rest } = published;
+  void _dropped;
+  return ok({ ...rest, categoryIds });
 }

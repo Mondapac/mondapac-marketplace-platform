@@ -350,7 +350,9 @@ describe.each(TEST_MARKETS)('catalog attributes in market %s (database integrati
     await app.get(SeedCategoryTree).execute(seedContext(), {});
     const persistence = createPersistence({ databaseUrl: catalogAttributesTestDatabaseUrl() });
     try {
-      const reader = new PrismaOwnCatalogReader(persistence.service);
+      const reader = new PrismaOwnCatalogReader(persistence.service, {
+        taxCategoryCodes: () => [],
+      });
       const load = (familyCode: string) =>
         persistence.unitOfWork
           .run(

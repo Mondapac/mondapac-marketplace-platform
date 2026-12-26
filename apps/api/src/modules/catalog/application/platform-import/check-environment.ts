@@ -6,10 +6,13 @@ import {
   liveCategoryTree,
   MAX_TREE_NODES,
 } from '../../domain/category-tree';
+import { taxDefaultsOf } from '../../domain/category-tax-rule';
 import { looseName, type CheckEnvironment } from '../../domain/platform-import/row-check';
 import type { ProductFamilyResolver } from '../attributes/product-family-resolver';
+import { rulesById } from '../categories/category-tax-rules';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
+import type { CategoryTaxRuleStore } from '../ports/category-tax-rule.store';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { ProductTypeLookup } from '../ports/product-type-lookup';
 
@@ -18,6 +21,8 @@ export interface CheckEnvironmentDependencies {
   readonly treeReader: CategoryTreeReader;
   readonly attributes: AttributeRepository;
   readonly policy: CatalogMarketPolicy;
+  /** What a row with a blank tax category starts with (ADR-0073 decision 8). */
+  readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
   readonly productTypes: ProductTypeLookup;
 }
 
@@ -77,7 +82,8 @@ export async function readCheckEnvironment(
           byCategory.set(node.id, bySchema.get(resolved.familyCode) ?? null);
         }
       }
-      return ok({ nodes, schema, byCategory });
+      const taxRules = await deps.taxRules.all(market);
+      return ok({ nodes, schema, byCategory, taxRules });
     },
     { readOnly: true },
   );
@@ -110,5 +116,6 @@ export async function readCheckEnvironment(
     schema: read.value.schema,
     ...(familyResolver === undefined ? {} : { schemaByCategory: read.value.byCategory }),
     taxCategoryCodes,
+    taxDefaultOf: taxDefaultsOf(read.value.nodes, rulesById(read.value.taxRules), taxCategoryCodes),
   });
 }

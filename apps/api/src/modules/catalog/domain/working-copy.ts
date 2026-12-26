@@ -70,6 +70,7 @@ export function workingContentOfRevision(content: RevisionContent): Record<strin
     ),
     categoryIds: [...content.categoryIds],
     taxCategoryCode: content.taxCategoryCode,
+    ...(content.taxReason == null ? {} : { taxReason: content.taxReason }),
     // Shipping and safety (core group phase 1): carried when the revision has them.
     ...(content.storageTemperature == null
       ? {}

@@ -74,6 +74,8 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
         familyRevisionId: content.schemaRef.familyRevisionId,
         definitionRevisionIds: [...content.schemaRef.definitionRevisionIds],
         taxCategoryCode: content.taxCategoryCode,
+        taxReason: content.taxReason ?? null,
+        ...taxDefaultRow(revision.taxDefault),
         storageTemperature: content.storageTemperature ?? null,
         dangerousGoods: content.dangerousGoods ?? null,
         attributeValues: content.attributeValues as object,
@@ -213,6 +215,7 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
       categoryIds: row.categories.map((category) => category.categoryId),
       topicIds: row.topics.map((topic) => topic.topicId),
       taxCategoryCode: row.taxCategoryCode,
+      ...(row.taxReason === null ? {} : { taxReason: row.taxReason }),
       // CHECK-constrained to the kernel's lists; NULL on a revision stored before the fields.
       storageTemperature: isStorageTemperature(row.storageTemperature)
         ? row.storageTemperature
@@ -258,6 +261,9 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
       submittedAt: toInstant(row.submittedAt),
       // Absent when NULL, so a revision stored without provenance reads back as it was written.
       ...(provenance === null ? {} : { fieldProvenance: provenance }),
+      ...(row.taxDefaultChoice === null
+        ? {}
+        : { taxDefault: { taxCategoryCode: row.taxDefaultCode } }),
       content,
     };
   }
@@ -272,6 +278,7 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
         outcome: decision.outcome,
         publishKind: published ? 'reviewed' : null,
         reasonCode: decision.reasonCode,
+        taxReason: decision.taxReason ?? null,
         requiredChecks: [...decision.requiredChecks],
         confirmedChecks: [...decision.confirmedChecks],
         decidedByKind: 'admin',
@@ -329,6 +336,7 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
             publishKind: true,
             supersededCause: true,
             reasonCode: true,
+            taxReason: true,
             decidedByKind: true,
             decidedAt: true,
           },
@@ -349,11 +357,22 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
               publishKind: row.decision.publishKind,
               supersededCause: row.decision.supersededCause,
               reasonCode: row.decision.reasonCode,
+              taxReason: row.decision.taxReason,
               decidedByKind: row.decision.decidedByKind as 'admin' | 'seller' | 'system',
               decidedAt: toInstant(row.decision.decidedAt),
             },
     }));
   }
+}
+
+/** The recorded starting value of a revision; both columns NULL when it was not recorded. */
+function taxDefaultRow(seen: StoredRevision['taxDefault']) {
+  if (seen === undefined || seen === null) return {};
+  const code = seen.taxCategoryCode;
+  return {
+    taxDefaultChoice: code === null ? 'seller-chooses' : 'tax-category',
+    taxDefaultCode: code,
+  };
 }
 
 /**

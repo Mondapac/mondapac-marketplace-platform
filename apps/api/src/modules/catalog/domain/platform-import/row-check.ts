@@ -18,6 +18,8 @@ import {
   type ImportColumnKey,
 } from './columns';
 import type { ParsedRow } from './import-file';
+import type { TaxDefaultOf } from '../category-tax-rule';
+import { taxDiffers, taxReasonOf } from '../product-tax';
 import { hasControlCharacter, replaceControlCharacters } from './text-safety';
 import { fileLabelOf } from '../import-jobs/import-job-core';
 
@@ -46,6 +48,8 @@ export interface CheckEnvironment {
    */
   readonly schemaByCategory?: ReadonlyMap<string, AttributeSchema | null>;
   readonly taxCategoryCodes: readonly string[];
+  /** The tax category a category gives a new product; null: the row must name one. */
+  readonly taxDefaultOf: TaxDefaultOf;
 }
 
 export type IssueSeverity = 'error' | 'warning';
@@ -189,6 +193,7 @@ export function checkRow(
   const temperatureText = cellOf(row, map, 'storageTemperature');
   const dangerousGoodsText = cellOf(row, map, 'dangerousGoods');
   const netQuantityText = cellOf(row, map, 'netQuantity');
+  const taxReasonText = cellOf(row, map, 'taxReason');
 
   // Text that PostgreSQL's jsonb refuses or that hides a character: the draft could not store it.
   const unstorable = row.cells.some(
@@ -262,15 +267,8 @@ export function checkRow(
 
   const imageNames = imageNamesOf(imageFilesText, add);
 
-  let taxCategoryCode = env.taxCategoryCodes[0] ?? '';
-  if (taxText === '') {
-    if (taxCategoryCode !== '')
-      add('warning', 'taxCategory', 'tax-category.default-used', taxCategoryCode);
-  } else {
-    const match = env.taxCategoryCodes.find((code) => looseName(code) === looseName(taxText));
-    if (match === undefined) add('error', 'taxCategory', 'tax-category.unknown', taxText);
-    else taxCategoryCode = match;
-  }
+  const tax = taxOfNewRow({ taxText, taxReasonText, categoryId }, env);
+  for (const issue of tax.issues) add(issue.severity, issue.column, issue.code, issue.value);
 
   // Shipping and safety (core group phase 1): a new product needs a storage temperature (no
   // default: ambient would be unsafe for a chilled product); dangerous goods is optional. A cell
@@ -372,7 +370,8 @@ export function checkRow(
       content: {
         texts: { [env.defaultLocale]: texts },
         categoryIds: [categoryId],
-        taxCategoryCode,
+        taxCategoryCode: tax.taxCategoryCode,
+        ...(tax.taxReason === null ? {} : { taxReason: tax.taxReason }),
         storageTemperature,
         ...(dangerousGoods === null ? {} : { dangerousGoods }),
         attributeValues,
@@ -384,6 +383,86 @@ export function checkRow(
 }
 
 const NO_ATTRIBUTE_COLUMNS: AttributeColumnMap = new Map();
+
+export interface TaxOfNewRow {
+  readonly taxCategoryCode: string | null;
+  readonly taxReason: string | null;
+  readonly issues: readonly {
+    readonly severity: IssueSeverity;
+    readonly column: 'taxCategory' | 'taxReason';
+    readonly code: string;
+    readonly value: string;
+  }[];
+}
+
+/**
+ * The tax category of a row that creates a product (both imports; ADR-0073 decision 8). A blank
+ * cell takes the main category's, with a warning that names it, and is an error when the category
+ * gives none; another tax category than the category's needs a reason. Without a known category
+ * nothing is said about a blank cell: the row already has that error.
+ */
+export function taxOfNewRow(
+  row: {
+    readonly taxText: string;
+    readonly taxReasonText: string;
+    readonly categoryId: string | null;
+  },
+  env: Pick<CheckEnvironment, 'taxCategoryCodes' | 'taxDefaultOf'>,
+): TaxOfNewRow {
+  const issues: TaxOfNewRow['issues'][number][] = [];
+  const { taxText, taxReasonText, categoryId } = row;
+  const categoryDefault = categoryId === null ? null : env.taxDefaultOf(categoryId);
+  const reason = taxReasonOf(taxReasonText);
+  if (!reason.ok) {
+    issues.push({
+      severity: 'error',
+      column: 'taxReason',
+      code: 'tax-reason.invalid',
+      value: '',
+    });
+  }
+  if (taxText === '') {
+    if (categoryDefault !== null) {
+      issues.push({
+        severity: 'warning',
+        column: 'taxCategory',
+        code: 'tax-category.category-used',
+        value: categoryDefault,
+      });
+    } else if (categoryId !== null) {
+      issues.push({
+        severity: 'error',
+        column: 'taxCategory',
+        code: 'tax-category.required',
+        value: '',
+      });
+    }
+    return { taxCategoryCode: categoryDefault, taxReason: null, issues };
+  }
+  const match = env.taxCategoryCodes.find((code) => looseName(code) === looseName(taxText));
+  if (match === undefined) {
+    issues.push({
+      severity: 'error',
+      column: 'taxCategory',
+      code: 'tax-category.unknown',
+      value: taxText,
+    });
+    return { taxCategoryCode: null, taxReason: null, issues };
+  }
+  if (!taxDiffers(match, categoryDefault)) {
+    return { taxCategoryCode: match, taxReason: null, issues };
+  }
+  const given = reason.ok ? reason.reason : null;
+  if (reason.ok && given === null) {
+    issues.push({
+      severity: 'error',
+      column: 'taxReason',
+      code: 'tax-reason.required',
+      value: '',
+    });
+  }
+  return { taxCategoryCode: match, taxReason: given, issues };
+}
 
 /**
  * The photo names of an `Image files` cell: `|` separates them, a repeat (without case) counts
@@ -574,6 +653,7 @@ const IMPORT_TEXT_COLUMNS: readonly ImportColumnKey[] = [
   'storageTemperature',
   'dangerousGoods',
   'netQuantity',
+  'taxReason',
 ];
 
 /** The key two rows share when they are the same product in the file. */

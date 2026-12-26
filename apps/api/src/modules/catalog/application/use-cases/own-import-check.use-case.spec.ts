@@ -37,6 +37,7 @@ import type { AttributeRepository } from '../ports/attribute.repository';
 import type { ImportFileStore } from '../ports/import-file-store';
 import type { NewSellerImportJob, SellerImportRepository } from '../ports/seller-import.repository';
 import { OwnImportCheck, type OwnImportCheckInput } from './own-import-check.use-case';
+import { fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // `own-import.check` in memory on both Market fixtures (catalog design 14c): what a check stores and
 // what it never touches, in both modes, and the 14a file parser and XLSX safeguard fixtures run on
@@ -129,6 +130,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
       Promise.resolve(options.productCreation !== false);
     policyOverride.sellFromCatalogue = () => Promise.resolve(options.sellFromCatalogue !== false);
     const useCase = new OwnImportCheck(gate, {
+      taxRules: fixedTaxRules({ [categoryId(1)]: policy.taxCategoryCodes(market)[0]! }),
       unitOfWork,
       sellerJobs,
       importFiles,

@@ -44,4 +44,12 @@ describe('TextField framedPrefix', () => {
     render(<TextField label="Slug" prefix="/l/" />);
     expect(screen.getByLabelText('Slug').className).toContain('rounded-e-md');
   });
+
+  it('gives a stacked prefix a line of its own on a phone', () => {
+    render(<TextField label="Address" prefix="shop.example/store/" stackedPrefix />);
+    const input = screen.getByLabelText('Address');
+    expect(input.parentElement?.className).toContain('flex-col sm:flex-row');
+    expect(input.className).toContain('rounded-b-md');
+    expect(screen.getByText('shop.example/store/').className).toContain('break-all');
+  });
 });

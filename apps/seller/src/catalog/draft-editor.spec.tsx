@@ -152,7 +152,13 @@ describe('draft content helpers', () => {
   });
 
   it('does not add empty keys to a draft that never had them', () => {
-    const parts = { categoryIds: [], taxCategoryCode: '', attributeValues: {}, variants: [] };
+    const parts = {
+      categoryIds: [],
+      taxCategoryCode: '',
+      taxReason: '',
+      attributeValues: {},
+      variants: [],
+    };
     expect(contentFrom({ texts: {} }, parts)).toEqual({ texts: {} });
     expect(contentFrom({ categoryIds: ['c1'] }, parts)).toEqual({ categoryIds: [] });
   });
@@ -359,6 +365,104 @@ describe('EditForm product details', () => {
         variants: [{ variantId: 'v1' }],
       },
       variantIds: ['v1'],
+    });
+  });
+
+  describe('the tax category of the category', () => {
+    const REASON = 'Why is the tax category different?';
+    const withTax = (content: Record<string, unknown>, over: Partial<ProductView> = {}) => {
+      const base = product();
+      return product({
+        form: {
+          ...base.form,
+          categories: base.form.categories.map((category) => ({
+            ...category,
+            taxCategoryCode: 'gst',
+          })),
+        },
+        workingCopy: {
+          ...base.workingCopy!,
+          content: { ...base.workingCopy!.content, categoryIds: ['c2'], ...content },
+        },
+        ...over,
+      });
+    };
+    const tax = () => screen.getByLabelText<HTMLSelectElement>('Tax category');
+
+    it('fills an empty draft with it and has it to save', async () => {
+      call.mockResolvedValueOnce(saved(['v1']));
+      mount(withTax({}));
+      expect(tax().value).toBe('gst');
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+      expect(call.mock.calls[0]?.[2]).toMatchObject({ content: { taxCategoryCode: 'gst' } });
+    });
+
+    it('leaves a chosen value alone, asks why and sends the reason', async () => {
+      call.mockResolvedValueOnce(saved(['v1']));
+      mount(withTax({ taxCategoryCode: 'gst-free' }));
+      expect(tax().value).toBe('gst-free');
+      expect(screen.getByText(/write why the tax category is different/)).toBeTruthy();
+      fireEvent.change(screen.getByLabelText(REASON), {
+        target: { value: 'Basic food for home.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+      expect(call.mock.calls[0]?.[2]).toMatchObject({
+        content: { taxCategoryCode: 'gst-free', taxReason: 'Basic food for home.' },
+      });
+    });
+
+    it('never changes a published product, and does not make it explain an unchanged tax', () => {
+      const content = { categoryIds: ['c2'], taxCategoryCode: 'gst-free' };
+      mount(withTax(content, { published: { content } as unknown as ProductView['published'] }));
+      expect(tax().value).toBe('gst-free');
+      expect(screen.getByLabelText(`${REASON} (optional)`)).toBeTruthy();
+      expect(screen.queryByText(/write why the tax category is different/)).toBeNull();
+    });
+
+    it('puts the value of the category back, keeps the focus, and says what an empty field gets', () => {
+      mount(withTax({ taxCategoryCode: 'gst-free' }));
+      fireEvent.change(tax(), { target: { value: '' } });
+      expect(screen.getByText(/^Required. The product category gives /)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /^Use / }));
+      expect(tax().value).toBe('gst');
+      expect(document.activeElement).toBe(tax());
+      expect(screen.getByText(/ comes from the product category\.$/)).toBeTruthy();
+    });
+
+    it('offers Reload when the API asks for a reason the form does not know of', async () => {
+      call.mockResolvedValueOnce({
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'revision.not-ready',
+          details: { issues: [{ path: 'taxReason', code: 'required' }] },
+        },
+      });
+      const ready = withTax({ taxCategoryCode: 'gst', storageTemperature: 'ambient' });
+      mount({ ...ready, form: { ...ready.form, fields: [] } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+      expect(await screen.findByText(/tax value has changed\. Reload/)).toBeTruthy();
+      expect(screen.queryByText(/taxReason:/)).toBeNull();
+      expect(screen.getByRole('button', { name: /reload/i })).toBeTruthy();
+    });
+
+    it('says that a category without a value leaves the choice to the seller', () => {
+      const base = withTax({});
+      mount({
+        ...base,
+        form: {
+          ...base.form,
+          categories: base.form.categories.map((category) => ({
+            ...category,
+            taxCategoryCode: null,
+          })),
+        },
+      });
+      expect(tax().value).toBe('');
+      expect(screen.getByText(/This product category has no set value/)).toBeTruthy();
+      expect(screen.getByText(/choose the tax category/)).toBeTruthy();
     });
   });
 

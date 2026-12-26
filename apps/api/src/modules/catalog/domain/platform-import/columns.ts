@@ -16,6 +16,7 @@ export const IMPORT_COLUMN_KEYS = [
   'storageTemperature',
   'dangerousGoods',
   'netQuantity',
+  'taxReason',
 ] as const;
 export type ImportColumnKey = (typeof IMPORT_COLUMN_KEYS)[number];
 
@@ -63,6 +64,14 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = Object.freeze([
     header: 'Net quantity',
     required: false,
     aliases: ['net content', 'net contents'],
+  },
+  // Why the row's tax category is not its main category's (tax section PR 1.4); last, so an older
+  // template keeps its columns.
+  {
+    key: 'taxReason',
+    header: 'Tax reason',
+    required: false,
+    aliases: ['reason for tax category'],
   },
 ]);
 
@@ -206,6 +215,7 @@ export function templateRows(
       'Chilled',
       'None',
       '1 kg',
+      '',
       ...attributeCodes.map(() => ''),
     ],
   ];

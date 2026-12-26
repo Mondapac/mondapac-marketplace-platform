@@ -33,6 +33,7 @@ import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { ImportFileStore } from '../ports/import-file-store';
 import type { PlatformImportRepository } from '../ports/platform-import.repository';
 import { PlatformImportRun } from './platform-import-run.use-case';
+import { fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // `platform-import.run` in memory on both Market fixtures (catalog design 14a): the rows go through
 // the platform product use cases as the admin who started the import, an Inactive start pauses,
@@ -321,6 +322,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
       asAdmin: () => Promise.resolve(options.adminGone === true ? null : adminContext),
     } as unknown as JobCallContexts;
     const useCase = new PlatformImportRun(gate, {
+      taxRules: fixedTaxRules({ [uuid(1)]: policy.taxCategoryCodes(market)[0]! }),
       unitOfWork,
       familyResolver,
       importJobs,
