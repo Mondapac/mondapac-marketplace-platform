@@ -29,7 +29,7 @@
   `legal.erase-seller-acceptances` (system only): the purge of an application that was never approved (PR 0.6b).
   **The control is the caller:** `sellers.erase-purged-acceptances`, the only one (a test pins it), checks the
   lasting mark of `sellers` first. The use case then writes `legal.purged_sellers` (insert-only); a trigger
-  refuses the application's DELETE without that row, and another a late acceptance after it.
+  refuses the application's DELETE without that row, and another a new acceptance after it.
 - `sellers` asks for the acceptance when the application is sent (PR 0.5b), before its own unit of
   work, and keeps both ids in the revision. The revision's author is the member who sent it; a second
   owner may send on the first one's acceptance. See `docs/modules/sellers/notes.md`.

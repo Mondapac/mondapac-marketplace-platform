@@ -265,7 +265,7 @@ END; $$;
 CREATE TRIGGER "seller_acceptances_delete_only_when_purged" BEFORE DELETE ON "legal"."seller_acceptances"
   FOR EACH ROW EXECUTE FUNCTION "legal"."seller_acceptances_guard_delete"();
 
--- An acceptance that passed its check before the purge and commits after it.
+-- An acceptance recorded after legal's mark. One still uncommitted while legal purges is not seen here.
 CREATE FUNCTION "legal"."seller_acceptances_never_after_purge"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN

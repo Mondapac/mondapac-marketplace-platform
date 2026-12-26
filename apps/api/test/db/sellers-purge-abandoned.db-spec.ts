@@ -48,7 +48,7 @@ import { PurgeAbandonedApplications } from '../../src/modules/sellers/applicatio
 import { ReviewApprove } from '../../src/modules/sellers/application/use-cases/review-approve.use-case';
 import { ReviewRecordManualCheck } from '../../src/modules/sellers/application/use-cases/review-record-manual-check.use-case';
 import { StoreHoursSave } from '../../src/modules/sellers/application/use-cases/store-hours-save.use-case';
-import { StoreProfileSaveAbout } from '../../src/modules/sellers/application/use-cases/store-profile-save-about.use-case';
+import { StoreProfileSave } from '../../src/modules/sellers/application/use-cases/store-profile-save.use-case';
 import { ReviewReject } from '../../src/modules/sellers/application/use-cases/review-reject.use-case';
 import { ReviewRequestChanges } from '../../src/modules/sellers/application/use-cases/review-request-changes.use-case';
 import { weekOfBusinessHours } from '../../src/modules/sellers/domain/store-schedule';
@@ -1021,27 +1021,36 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       const { sellerId, context } = seller;
       await draftEverything(seller);
       expect((await app.get(MyFileWithdraw).execute(context, {})).ok).toBe(true);
-      pass(200);
-      const table = what === 'hours' ? 'store_hours' : 'store_profiles';
-      const { rows: found } = await owner.query<{ version: number }>(
-        `SELECT version FROM sellers.${table} WHERE seller_id = $1`,
-        [sellerId],
-      );
-      const expectedVersion = found[0]!.version;
-      const save = () =>
+      // A save of the profile adds a revision; one of the hours raises the version of their row.
+      const [table, column] =
+        what === 'hours'
+          ? (['store_hours', 'version'] as const)
+          : (['store_profile_revisions', 'revision_no'] as const);
+      const versionOf = async () => {
+        const { rows } = await owner.query<{ version: number }>(
+          `SELECT max(${column}) AS version FROM sellers.${table} WHERE seller_id = $1`,
+          [sellerId],
+        );
+        return rows[0]!.version;
+      };
+      const save = (expectedVersion: number, no: number) =>
         what === 'hours'
           ? app.get(StoreHoursSave).execute(context, {
               expectedVersion,
-              week: [{ startDay: 2, startMinute: 600, lengthMinutes: 480 }],
+              week: [{ startDay: no, startMinute: 600, lengthMinutes: 480 }],
               specialDays: [],
             })
-          : app.get(StoreProfileSaveAbout).execute(context, {
+          : app.get(StoreProfileSave).execute(context, {
               expectedVersion,
-              about: { [code === 'AU' ? 'en' : 'ja']: 'We bake more bread.' },
+              about: { [code === 'AU' ? 'en' : 'ja']: `We bake ${no} breads.` },
             });
+      // Without the purge beside it this seller's save is accepted.
+      expect(await save(await versionOf(), 2)).toMatchObject({ ok: true });
+      pass(200);
+      const expectedVersion = await versionOf();
       const [, saved] = await Promise.all([
         purge(),
-        save().then(
+        save(expectedVersion, 3).then(
           (result) => result.ok,
           () => false,
         ),
@@ -1051,7 +1060,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         `SELECT (SELECT count(*)::int FROM sellers.seller_files WHERE seller_id = $1) AS files,
                 (SELECT count(*)::int FROM sellers.purged_applications WHERE seller_id = $1) AS purged,
                 (SELECT count(*)::int FROM sellers.${table}
-                  WHERE seller_id = $1 AND version = $2) AS saved`,
+                  WHERE seller_id = $1 AND ${column} = $2) AS saved`,
         [sellerId, expectedVersion + 1],
       );
       expect(rows).toEqual([
