@@ -13,6 +13,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../../platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { monthOf, type ActivityTerms } from '../domain/activities';
 import type { RedemptionState } from '../domain/redemption';
 import type { Reward } from '../domain/rewards';
 import { ConfigLoyaltyPolicy } from '../infrastructure/config-loyalty-policy';
@@ -20,8 +21,9 @@ import { LateBoundRewardMakers } from '../infrastructure/late-bound-reward-maker
 import type { BuyerObjection } from './ports/buyer-checks';
 import type { MakeRefusal, RewardMaker } from './ports/reward-makers';
 import { makeReward } from './make-reward';
-import { forgetBuyer } from './points-ledger';
+import { forgetBuyer, type ForgetBuyerDependencies } from './points-ledger';
 import type { MakeRewardDependencies, RedeemDependencies } from './redemption-dependencies';
+import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPoints } from './testing/in-memory-points';
 import { InMemoryPrograms } from './testing/in-memory-programs';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
@@ -67,6 +69,9 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
   let points: InMemoryPoints;
   let programs: InMemoryPrograms;
   let redemptions: InMemoryRedemptions;
+  let missions: InMemoryActivities;
+  let activities: ActivityTerms | null;
+  let hasOrdered: boolean;
   let asked: string[];
   let settings: { enabled: boolean; taxConfirmed: boolean };
   let objection: BuyerObjection | null | Error;
@@ -78,7 +83,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
   /** The credits made, by redemption: the owner makes one per key. */
   let credits: Map<string, string>;
   let during: (() => Promise<unknown>) | null;
-  let deps: RedeemDependencies & MakeRewardDependencies;
+  let deps: RedeemDependencies & MakeRewardDependencies & ForgetBuyerDependencies;
 
   const reward = (id: Reward['id'], over: Partial<Reward> = {}): Reward => ({
     id,
@@ -97,6 +102,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       rows: [],
       rewards,
       expiryMonths: 12,
+      activities,
       worse: false,
       publishedAt: clock.now(),
       publishedBy: STRANGER,
@@ -119,6 +125,8 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     points = new InMemoryPoints();
     programs = new InMemoryPrograms();
     redemptions = new InMemoryRedemptions();
+    missions = new InMemoryActivities();
+    [activities, hasOrdered] = [null, false];
     asked = [];
     settings = { enabled: true, taxConfirmed: true };
     [objection, refusal, offered, during] = [null, null, true, null];
@@ -144,6 +152,8 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       points,
       programs,
       redemptions,
+      activities: missions,
+      past: { hasOrdered: () => Promise.resolve(hasOrdered) },
       makers,
       plans: {
         planNow: () => Promise.resolve(planNow),
@@ -282,6 +292,29 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       expect(await redeem()).toEqual(err({ code: 'loyalty.limit-reached', limit: 'YEAR' }));
     });
 
+    it('shows what else brings points this month, and nothing while no way is on', async () => {
+      const seen = async () => {
+        const view = await new ViewMyPoints(gate, deps).execute(buyer, {});
+        if (!view.ok) throw new Error(view.error.code);
+        return view.value.activities;
+      };
+      expect(await seen()).toBeNull();
+      const month = monthOf(clock.now(), markets.get(market.marketId).timezone);
+      const first = { kind: 'FIRST_ORDER' as const, points: 100, perMonth: null, shops: null };
+      activities = { ways: [{ ...first, on: false }], monthCap: 200, monthBudget: 1000 };
+      publish([reward(CREDIT)]);
+      expect(await seen()).toBeNull();
+      activities = { ...activities, ways: [{ ...first, on: true }] };
+      publish([reward(CREDIT)]);
+      const open = { ...first, done: 0, standing: 'OPEN' };
+      expect(await seen()).toEqual({ month, left: 200, ways: [open] });
+      hasOrdered = true;
+      expect(await seen()).toMatchObject({ ways: [{ standing: 'DONE' }] });
+      hasOrdered = false;
+      await missions.takeBudget(market, month, 950, 1000);
+      expect(await seen()).toMatchObject({ ways: [{ standing: 'PAUSED' }] });
+    });
+
     it('stops after twenty in a day', async () => {
       publish([reward(CREDIT, { points: 1 })]);
       for (let n = 0; n < 20; n += 1) await held();
@@ -320,6 +353,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
         [CREDIT, 'AVAILABLE'],
       ],
       expiryMonths: 12,
+      activities: null,
       redemptions: [],
       plans: [],
     });

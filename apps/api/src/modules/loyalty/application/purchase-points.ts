@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import { monthOf } from '../domain/activities';
 import { reversedBy, type PartFacts } from '../domain/ledger';
 import { pointsOfOrder } from '../domain/order-points';
 import { rateFor } from '../domain/program-terms';
+import { activityOffer } from './activity-points';
 import type { PurchasePointsDependencies } from './loyalty-dependencies';
 import {
   decideNothing,
@@ -74,7 +76,7 @@ export async function earnForOrder(
 ): Promise<GiveOutcome> {
   const { market } = context;
   const nothing = (reason: NothingReason) => decideNothing(deps, market, orderId, reason);
-  const { enabled, taxConfirmed } = deps.policy.settings(market);
+  const { enabled, taxConfirmed, timeZone } = deps.policy.settings(market);
   if (!enabled) return nothing('PROGRAM_OFF');
   if (!taxConfirmed) return nothing('TAX_NOT_CONFIRMED');
 
@@ -90,6 +92,7 @@ export async function earnForOrder(
   const goods = parts.reduce((sum, part) => sum + part.goods, 0n);
   const rate = rateFor(terms, goods, plan?.id ?? null);
   const points = pointsOfOrder(parts, rate, 10n ** BigInt(minorUnitExponent(currency)));
+  const earns = [...points.values()].some((given) => given > 0n);
   return giveForOrder(deps, market, {
     orderId,
     accountId,
@@ -98,7 +101,11 @@ export async function earnForOrder(
     programVersion: terms.version,
     plan,
     rate,
+    month: monthOf(placedAt, timeZone),
+    // An order under one point brings nothing else either.
+    activities: earns ? await activityOffer(deps, context, terms.activities, purchase) : null,
     parts: parts.map((part) => ({
+      sellerId: part.sellerId,
       sellerOrderId: part.sellerOrderId,
       goods: part.goods,
       points: points.get(part.sellerOrderId) ?? 0n,

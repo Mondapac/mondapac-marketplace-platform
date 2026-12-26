@@ -70,6 +70,20 @@ export class InMemoryPoints implements PointsRepository {
     return Promise.resolve(ids.slice(0, limit));
   }
 
+  partsOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    { orderId, month }: { readonly orderId: Id<'Order'> | null; readonly month: string | null },
+  ) {
+    return Promise.resolve(
+      [...this.parts.values()].filter(
+        (part) =>
+          part.accountId === accountId &&
+          (part.orderId === orderId || (month !== null && part.shop?.month === month)),
+      ),
+    );
+  }
+
   findPart(_market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     return Promise.resolve(this.parts.get(sellerOrderId) ?? null);
   }

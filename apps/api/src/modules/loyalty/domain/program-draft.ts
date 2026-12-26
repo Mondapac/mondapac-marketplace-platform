@@ -1,5 +1,6 @@
 import { parseMinorUnits, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
+import { readActivities } from './activities';
 import {
   MAX_RATE,
   MAX_RATE_ROWS,
@@ -140,7 +141,13 @@ function checkRewards(
 
 /** The draft of a request, with everything that is wrong with it. */
 export function readProgramDraft(
-  input: { readonly rates?: unknown; readonly rewards?: unknown; readonly expiryMonths?: unknown },
+  input: {
+    readonly rates?: unknown;
+    readonly rewards?: unknown;
+    readonly expiryMonths?: unknown;
+    /** Null: none. Left out: as in the version in force. */
+    readonly activities?: unknown;
+  },
   facts: DraftFacts,
 ): { readonly draft: ProgramDraft; readonly issues: readonly FieldIssue[] } {
   const issues: FieldIssue[] = [];
@@ -154,7 +161,13 @@ export function readProgramDraft(
   const valid = typeof months === 'number' && Number.isInteger(months) && months >= 1;
   if (!valid) issues.push({ path: 'expiryMonths', code: 'value' });
   else if (months > MAX_EXPIRY_MONTHS) issues.push({ path: 'expiryMonths', code: 'too-much' });
-  return { draft: { rows, rewards, expiryMonths: valid ? months : 1 }, issues };
+  const activities =
+    input.activities === undefined
+      ? (facts.current?.activities ?? null)
+      : input.activities === null
+        ? null
+        : readActivities(input.activities, issues);
+  return { draft: { rows, rewards, expiryMonths: valid ? months : 1, activities }, issues };
 }
 
 const startOfDay = (day: Temporal.PlainDate, zone: string) => day.toZonedDateTime(zone).toInstant();
@@ -166,18 +179,42 @@ export function earliestWorseStart(now: Temporal.Instant, zone: string): Tempora
   return Temporal.Instant.compare(startOfDay(day, zone), told) < 0 ? day.add({ days: 1 }) : day;
 }
 
+/** What a change takes away: from the program itself, and from the missions of a month. */
+export interface Takes {
+  readonly worse: boolean;
+  readonly missions: boolean;
+}
+
+/**
+ * The first Market day a change may start; null: now. One that takes missions away starts with a
+ * month, so that no buyer's month changes under way.
+ */
+export function earliestStart(
+  { worse, missions }: Takes,
+  now: Temporal.Instant,
+  zone: string,
+): Temporal.PlainDate | null {
+  if (!worse && !missions) return null;
+  const day = worse
+    ? earliestWorseStart(now, zone)
+    : now.toZonedDateTimeISO(zone).toPlainDate().add({ days: 1 });
+  return !missions || day.day === 1 ? day : day.with({ day: 1 }).add({ months: 1 });
+}
+
 /**
  * When the change starts: a Market day (`YYYY-MM-DD`) from its first moment, or now for null. One
- * that takes something away needs a day that leaves the time for the notice.
+ * that takes something away needs a day that leaves the time for the notice, or begins a month.
  */
 export function readStart(
   raw: unknown,
-  worse: boolean,
+  { worse, missions }: Takes,
   now: Temporal.Instant,
   zone: string,
 ): { readonly at: Temporal.Instant } | { readonly issue: FieldIssue } {
   const refused = (code: string) => ({ issue: { path: 'startsOn', code } });
-  if (raw === null || raw === undefined) return worse ? refused('notice') : { at: now };
+  if (raw === null || raw === undefined) {
+    return worse ? refused('notice') : missions ? refused('month-start') : { at: now };
+  }
   if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return refused('format');
   let day: Temporal.PlainDate;
   try {
@@ -191,6 +228,7 @@ export function readStart(
   if (Temporal.PlainDate.compare(day, today) <= 0) return refused('too-soon');
   if (Temporal.PlainDate.compare(day, today.add({ days: MAX_AHEAD_DAYS })) > 0)
     return refused('too-far');
+  if (missions && day.day !== 1) return refused('month-start');
   return { at: startOfDay(day, zone) };
 }
 

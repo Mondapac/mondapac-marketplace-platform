@@ -4,6 +4,15 @@ import type { ProgramPreview } from '../application/use-cases/preview-program.us
 import type { ProgramName } from '../application/use-cases/rename-program.use-case';
 import type { RedemptionSwitch } from '../application/use-cases/switch-redemption.use-case';
 import type { ProgramView } from '../application/use-cases/view-program.use-case';
+import {
+  ACTIVITY_KINDS,
+  activitiesJson,
+  MAX_MONTH_BUDGET,
+  MAX_MONTH_CAP,
+  MAX_SHOPS,
+  MAX_TIMES,
+  MIN_SHOPS,
+} from '../domain/activities';
 import type { ProgramCost } from '../domain/program-cost';
 import type { ProgramLoss } from '../domain/program-losses';
 import type { ProgramVersion } from '../domain/program-terms';
@@ -60,12 +69,58 @@ export class RewardBody {
   freeDeliveriesPerMonth?: number | null;
 }
 
+export class ActivityWayBody {
+  @ApiProperty({ enum: [...ACTIVITY_KINDS] }) kind!: string;
+  @ApiProperty() on!: boolean;
+  @ApiProperty({ minimum: 1, description: 'At most `monthCap`.' }) points!: number;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    minimum: 1,
+    maximum: MAX_TIMES,
+    description: `${ONLY('NEW_SHOP and NEW_CATEGORY')} Times a month.`,
+  })
+  perMonth!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    minimum: MIN_SHOPS,
+    maximum: MAX_SHOPS,
+    description: `${ONLY('SHOPS_IN_MONTH')} From how many shops.`,
+  })
+  shops!: number | null;
+}
+export class ActivitiesBody {
+  @ApiProperty({ type: [ActivityWayBody], description: 'Each kind at most once.' })
+  ways!: ActivityWayBody[];
+  @ApiProperty({
+    minimum: 1,
+    maximum: MAX_MONTH_CAP,
+    description: 'The most points one buyer gets a month from all of them together.',
+  })
+  monthCap!: number;
+  @ApiProperty({
+    minimum: 1,
+    maximum: MAX_MONTH_BUDGET,
+    description: 'The most points the Market gives a month for them; at least `monthCap`.',
+  })
+  monthBudget!: number;
+}
+
 export class ProgramDraftRequest {
   @ApiProperty({ type: [RateRowBody], description: '1 to 20 ranges, rising.' })
   rates!: RateRowBody[];
   @ApiProperty({ type: [RewardBody], description: 'At most 30.' }) rewards!: RewardBody[];
   @ApiProperty({ minimum: 1, maximum: 60, description: 'Months without a purchase.' })
   expiryMonths!: number;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: ActivitiesBody,
+    description:
+      'Points beside those of a purchase; null: none. Left out of a request: as in force now.',
+  })
+  activities?: ActivitiesBody | null;
 }
 
 export class PublishProgramRequest extends ProgramDraftRequest {
@@ -75,7 +130,8 @@ export class PublishProgramRequest extends ProgramDraftRequest {
     format: 'date',
     description:
       'The day of the Market it starts; null: now. A change that takes something away from buyers ' +
-      'needs a day from `earliestWorseStart` on.',
+      'needs a day from `earliestWorseStart` on, and one that takes missions away the first day of ' +
+      'a month.',
   })
   startsOn!: string | null;
   @ApiProperty({ description: '`lastVersion` as it was read; 0 before the first.' })
@@ -140,6 +196,17 @@ export class ProgramLossBody {
     description: ONLY('REWARD'),
   })
   change?: string;
+}
+
+export class ActivityLossBody {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    enum: [...ACTIVITY_KINDS],
+    description: 'Null: the most a buyer gets a month.',
+  })
+  kind!: string | null;
+  @ApiProperty({ enum: ['REMOVED', 'LESS', 'HARDER'] }) change!: string;
 }
 
 export class ScheduledProgramBody extends ProgramVersionBody {
@@ -208,6 +275,12 @@ export class ProgramCostBody {
   rows!: ProgramCostRowBody[];
   @ApiProperty() lowBps!: number;
   @ApiProperty() highBps!: number;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: `The month's budget of \`activities\`, at most; null while none is on. ${MINOR}`,
+  })
+  activitiesMinor!: string | null;
 }
 export class ProgramMonthBody {
   @ApiProperty({ description: 'Goods paid in the last 30 days.' }) salesMinor!: string;
@@ -222,6 +295,11 @@ export class ProgramPreviewBody {
   @ApiProperty({ type: [ProgramFieldBody], description: 'Empty: it can be published.' })
   fields!: ProgramFieldBody[];
   @ApiProperty({ type: [ProgramLossBody] }) losses!: ProgramLossBody[];
+  @ApiProperty({
+    type: [ActivityLossBody],
+    description: 'With one of these it has to start on the first day of a month.',
+  })
+  activityLosses!: ActivityLossBody[];
   @ApiProperty() unchanged!: boolean;
   @ApiProperty({ nullable: true, type: String, format: 'date', description: 'Null: at once.' })
   earliestStart!: string | null;
@@ -244,6 +322,7 @@ export const programVersionBody = (one: ProgramVersion): ProgramVersionBody => (
   })),
   rewards: one.rewards.map(rewardJson),
   expiryMonths: one.expiryMonths,
+  activities: one.activities && activitiesJson(one.activities),
 });
 
 const lossBody = (loss: ProgramLoss): ProgramLossBody =>
@@ -296,7 +375,7 @@ export const programHistoryBody = ({ items, next }: ProgramVersions): ProgramHis
   next,
 });
 
-const costBody = ({ rows, lowBps, highBps }: ProgramCost): ProgramCostBody => ({
+const costBody = ({ rows, lowBps, highBps, activitiesMinor }: ProgramCost): ProgramCostBody => ({
   rows: rows.map(({ fromMinor, baseMinor, plans }) => ({
     fromMinor: String(fromMinor),
     baseMinor: String(baseMinor),
@@ -304,11 +383,13 @@ const costBody = ({ rows, lowBps, highBps }: ProgramCost): ProgramCostBody => ({
   })),
   lowBps,
   highBps,
+  activitiesMinor: activitiesMinor === null ? null : String(activitiesMinor),
 });
 
 export const programPreviewBody = (preview: ProgramPreview): ProgramPreviewBody => ({
   fields: preview.fields.map(({ path, code }) => ({ path, code })),
   losses: preview.losses.map(lossBody),
+  activityLosses: preview.activityLosses.map(({ kind, change }) => ({ kind, change })),
   unchanged: preview.unchanged,
   earliestStart: preview.earliestStart?.toString() ?? null,
   cost: preview.cost && costBody(preview.cost),

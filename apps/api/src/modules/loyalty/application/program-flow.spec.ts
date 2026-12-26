@@ -274,6 +274,44 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     expect(programs.versions).toHaveLength(1);
   });
 
+  it('changes missions at once for the better, and for the worse from the first of a month', async () => {
+    await started();
+    const missions = (points: number, over: object = {}) => ({
+      ways: [{ kind: 'NEW_SHOP', on: true, points, perMonth: 3, shops: null }],
+      monthCap: 200,
+      monthBudget: 5000,
+      ...over,
+    });
+    expect(await publish(again(100, { activities: missions(30) }))).toMatchObject({
+      value: { version: 2, worse: false, effectiveFrom: T0 },
+    });
+    expect(audited.at(-1)).toMatchObject({
+      after: { activitiesOn: 1, activitiesBudget: 5000 },
+    });
+    // A panel that knows nothing of them keeps them; the budget is no promise.
+    expect(await publish(again())).toEqual(ok(programs.versions[1]));
+    // Buyers are not mailed about missions.
+    lossNoticeOn = false;
+    expect(
+      await publish(again(100, { activities: missions(30, { monthBudget: 200 }) })),
+    ).toMatchObject({ value: { version: 3, effectiveFrom: T0 } });
+    const less = again(100, { activities: missions(20) });
+    const preview = await new PreviewProgram(gate, deps).execute(admin, less);
+    expect(preview).toMatchObject({
+      value: { losses: [], activityLosses: [{ kind: 'NEW_SHOP', change: 'LESS' }] },
+    });
+    const startsOn = preview.ok && preview.value.earliestStart!.toString();
+    expect(startsOn).toBe('2027-04-01');
+    expect(await publish(less)).toEqual(wrong('startsOn', 'month-start'));
+    expect(await publish({ ...less, startsOn: '2027-04-02' })).toEqual(
+      wrong('startsOn', 'month-start'),
+    );
+    expect(await publish({ ...less, startsOn })).toMatchObject({
+      value: { version: 4, worse: false },
+    });
+    expect(await view()).toMatchObject({ scheduled: { losses: [] } });
+  });
+
   it('takes nothing away while buyers are not told about it', async () => {
     await rename('Mondapoint');
     await publish(draft());

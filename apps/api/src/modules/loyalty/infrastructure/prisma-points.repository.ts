@@ -9,7 +9,9 @@ import type {
 } from '../application/ports/points.repository';
 import type { PointEntry, PointsAccount } from '../domain/ledger';
 import type { GivenAt, OrderPoints, OrderPointsState } from '../domain/order-points';
+import { parseActivities } from '../domain/activities';
 import { parseRateRows } from '../domain/program-terms';
+import { dayColumn, dayOf } from './day-column';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -43,6 +45,10 @@ const partOf = (row: Prisma.LoyaltyOrderPointsGetPayload<object>): OrderPoints =
   state: row.state as OrderPointsState,
   checkAt: instantOrNull(row.checkAt),
   placedAt: toInstant(row.placedAt),
+  shop:
+    row.sellerId === null || row.month === null
+      ? null
+      : { sellerId: row.sellerId as Id<'Seller'>, month: dayOf(row.month) },
   settledAt: instantOrNull(row.settledAt),
 });
 
@@ -53,9 +59,10 @@ const givenAtColumns = ({ programVersion, plan, rate }: GivenAt) => ({
   rate,
 });
 
-function sourceColumns({ purchase, redemptionId, accountId }: PointEntry) {
+function sourceColumns({ purchase, redemptionId, awardId, accountId }: PointEntry) {
   if (purchase !== null) return { sourceKind: 'SELLER_ORDER', sourceId: purchase.sellerOrderId };
   if (redemptionId !== null) return { sourceKind: 'REDEMPTION', sourceId: redemptionId };
+  if (awardId !== null) return { sourceKind: 'ACTIVITY', sourceId: awardId };
   return { sourceKind: 'ACCOUNT', sourceId: accountId };
 }
 
@@ -76,13 +83,15 @@ export class PrismaPointsRepository implements PointsRepository {
     });
     if (row === null) return null;
     const rows = parseRateRows(row.rates);
-    if (rows === null)
+    const activities = parseActivities(row.activities);
+    if (rows === null || activities === undefined)
       throw new Error(`loyalty: the rates of version ${row.version} are unreadable`);
     return {
       version: row.version,
       currency: row.currency,
       effectiveFrom: toInstant(row.effectiveFrom),
       rows,
+      activities,
     };
   }
 
@@ -167,6 +176,7 @@ export class PrismaPointsRepository implements PointsRepository {
           ...sourceColumns(entry),
           sourceStep: entry.sourceStep,
           redemptionId: entry.redemptionId,
+          awardId: entry.awardId,
           ...(entry.purchase === null
             ? {}
             : {
@@ -202,6 +212,8 @@ export class PrismaPointsRepository implements PointsRepository {
         given: part.given,
         ...givenAtColumns(part),
         placedAt: toDate(part.placedAt),
+        sellerId: part.shop?.sellerId ?? null,
+        month: part.shop && dayColumn(part.shop.month),
         ...movedColumns(part),
       })),
     });
@@ -220,6 +232,24 @@ export class PrismaPointsRepository implements PointsRepository {
       select: { accountId: true },
     });
     return rows.map(({ accountId }) => accountId as Id<'Account'>);
+  }
+
+  async partsOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    { orderId, month }: { readonly orderId: Id<'Order'> | null; readonly month: string | null },
+  ) {
+    const rows = await this.prisma.tx(market).loyaltyOrderPoints.findMany({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        OR: [
+          ...(orderId === null ? [] : [{ orderId }]),
+          ...(month === null ? [] : [{ month: dayColumn(month) }]),
+        ],
+      },
+    });
+    return rows.map(partOf);
   }
 
   async findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {

@@ -2141,6 +2141,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'state',
       ],
     },
+    'loyalty.activity_awards': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['settled_at', 'state'],
+    },
+    'loyalty.activity_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['given'] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

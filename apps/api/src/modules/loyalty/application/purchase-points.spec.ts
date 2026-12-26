@@ -11,11 +11,22 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { UuidV7IdGenerator } from '../../../platform/ids/uuid-v7-id-generator';
+import type { ActivityTerms, ActivityWay } from '../domain/activities';
 import { ConfigLoyaltyPolicy } from '../infrastructure/config-loyalty-policy';
 import type { PurchasePointsDependencies } from './loyalty-dependencies';
 import type { LoyaltyPolicy, LoyaltySettings } from './ports/loyalty-policy';
-import type { Purchase, PurchasePart, PurchasePeers, Release } from './ports/purchase-peers';
+import type {
+  Purchase,
+  PurchaseHistory,
+  PurchasePart,
+  PurchasePeers,
+  Release,
+} from './ports/purchase-peers';
+import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPoints } from './testing/in-memory-points';
+import { forgetBuyer } from './points-ledger';
+import { InMemoryRedemptions } from './testing/in-memory-redemptions';
 import { EarnOrderPoints } from './use-cases/earn-order-points.use-case';
 import { SettleDuePoints } from './use-cases/settle-due-points.use-case';
 import { SettleOrderPoints } from './use-cases/settle-order-points.use-case';
@@ -48,27 +59,35 @@ it('is off in the real Market and waits for its tax answer; the fixture has both
   expect(policy.settings(testMarketContext('AU', 'default'))).toEqual({
     enabled: false,
     taxConfirmed: false,
+    timeZone: markets.get(testMarketContext('AU', 'default').marketId).timezone,
   });
   expect(policy.settings(testMarketContext('ZZ', 'default'))).toEqual({
     enabled: true,
     taxConfirmed: true,
+    timeZone: markets.get(testMarketContext('ZZ', 'default').marketId).timezone,
   });
 });
 
 describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const { defaultCurrency: currency } = markets.get(market.marketId);
+  const { defaultCurrency: currency, timezone: timeZone } = markets.get(market.marketId);
   /** Whole units of the Market's currency. */
   const money = (major: number) => BigInt(major) * 10n ** BigInt(minorUnitExponent(currency));
   const system = testCallContext(market, 'system', 'points-of-purchase-1');
 
   let clock: FixedClock;
   let points: InMemoryPoints;
+  let activities: InMemoryActivities;
   let settings: LoyaltySettings;
   let orders: Map<string, Purchase>;
   let releases: Map<string, Release>;
   let plan: Awaited<ReturnType<PurchasePeers['planAt']>> | 'unknown';
   let erased: boolean;
+  /** What the buyer kept of the orders before, and the main categories of the Offers. */
+  let before: PurchaseHistory['before'];
+  let categories: Map<Id<'Offer'>, Id<'Category'>[]>;
+  let complete: boolean;
+  let returned: boolean;
   let refunded: Id<'SellerOrder'>[];
   let lost: Id<'SellerOrder'>[];
   let deps: PurchasePointsDependencies;
@@ -76,6 +95,10 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
   beforeEach(() => {
     clock = new FixedClock(T0);
     points = new InMemoryPoints();
+    activities = new InMemoryActivities();
+    before = [];
+    categories = new Map();
+    [complete, returned] = [false, false];
     points.programs = [
       {
         version: 1,
@@ -85,9 +108,10 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
           { fromMinor: 0n, on: true, base: 100, plans: new Map([[GOLD, 200]]) },
           { fromMinor: money(100), on: true, base: 150, plans: new Map([[GOLD, 300]]) },
         ],
+        activities: null,
       },
     ];
-    settings = { enabled: true, taxConfirmed: true };
+    settings = { enabled: true, taxConfirmed: true, timeZone };
     orders = new Map();
     releases = new Map();
     plan = null;
@@ -107,6 +131,20 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
           ? Promise.reject(new Error('ordering is down'))
           : Promise.resolve(order);
       },
+      history: (_c, orderId) =>
+        Promise.resolve({
+          // The Offer of a part has the id of the part here.
+          parts: orders.get(orderId)!.parts.map(({ sellerOrderId, sellerId }) => ({
+            sellerOrderId,
+            sellerId,
+            offerIds: [sellerOrderId as string as Id<'Offer'>],
+          })),
+          before,
+        }),
+      mainCategories: (_c, offerIds) =>
+        Promise.resolve(new Map(offerIds.map((one) => [one, categories.get(one) ?? []]))),
+      accountComplete: () => Promise.resolve(complete),
+      accountReturned: () => Promise.resolve(returned),
       release: (_c, part) =>
         Promise.resolve(
           releases.get(part) ?? { eligibleAt: null, onHold: false, disputeLost: false },
@@ -120,7 +158,15 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       lostSince: () => Promise.resolve(lost),
     };
     const policy: LoyaltyPolicy = { settings: () => settings };
-    deps = { unitOfWork: new FakeUnitOfWork(), points, clock, policy, peers };
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      points,
+      activities,
+      ids: new UuidV7IdGenerator(clock),
+      clock,
+      policy,
+      peers,
+    };
   });
 
   const part = (goods: number | null, over: Partial<PurchasePart> = {}): PurchasePart => ({
@@ -353,5 +399,182 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     expect(balance()).toEqual([2, 203]);
     // Both stay due.
     expect(await settleDue()).toEqual({ ok: true, value: { done: 0, failed: 2, finished: true } });
+  });
+
+  describe('with activities and missions', () => {
+    const [SHOP_2, SHOP_3] = [id<'Seller'>(), id<'Seller'>()];
+    const way = (kind: ActivityWay['kind'], count: number, over: Partial<ActivityWay> = {}) => ({
+      kind,
+      on: true,
+      points: count,
+      perMonth: null,
+      shops: null,
+      ...over,
+    });
+    const offer = (ways: readonly ActivityWay[], over: Partial<ActivityTerms> = {}) => {
+      points.programs = [
+        {
+          ...points.programs[0]!,
+          activities: { ways, monthCap: 200, monthBudget: 10_000, ...over },
+        },
+      ];
+    };
+    const kept = (sellerId: Id<'Seller'>, offerIds: Id<'Offer'>[] = []) => ({
+      sellerOrderId: id<'SellerOrder'>(),
+      sellerId,
+      offerIds,
+    });
+    const awards = () =>
+      [...activities.awards.values()].map(({ kind, points: n, state }) => `${kind} ${n} ${state}`);
+    const monthGiven = () => [...activities.given.values()];
+    const refund = async (placed: Purchase) => {
+      change(placed, { refundedGoods: placed.parts[0]!.goods! });
+      await settle(placed);
+    };
+
+    it('gives them with the points of the order, once, and makes them usable with it', async () => {
+      offer([way('FIRST_ORDER', 100), way('ACCOUNT_COMPLETE', 50)]);
+      complete = true;
+      const placed = order(part(80));
+      await earn(placed);
+      await earn(placed);
+      expect(balance()).toEqual([230, 0]);
+      expect(awards()).toEqual(['FIRST_ORDER 100 WAITING', 'ACCOUNT_COMPLETE 50 WAITING']);
+      expect(monthGiven()).toEqual([150]);
+      release(placed, {});
+      clock.set(days(7));
+      await settleDue();
+      expect(balance()).toEqual([0, 230]);
+      expect(awards()).toEqual(['FIRST_ORDER 100 FINAL', 'ACCOUNT_COMPLETE 50 FINAL']);
+      // A refund after that takes them back, and the Market may give them again.
+      await refund(placed);
+      expect(balance()).toEqual([0, 0]);
+      expect(monthGiven()).toEqual([0]);
+      const next = order(part(10));
+      await earn(next);
+      expect(balance()).toEqual([160, 0]);
+    });
+
+    it('gives nothing beside an order that earns nothing, or while the tax is not confirmed', async () => {
+      offer([way('FIRST_ORDER', 100)]);
+      await earn(order(part(80, { sellerId: OWN_SHOP })));
+      await earn(order(part(0)));
+      settings = { ...settings, taxConfirmed: false };
+      await earn(order(part(80)));
+      expect(awards()).toEqual([]);
+      expect(balance()).toEqual([0, 0]);
+    });
+
+    it('gives what is once to nobody who came back after an erasure', async () => {
+      offer([
+        way('FIRST_ORDER', 100),
+        way('ACCOUNT_COMPLETE', 50),
+        way('NEW_SHOP', 30, { perMonth: 3 }),
+      ]);
+      [complete, returned] = [true, true];
+      await earn(order(part(10)));
+      expect(awards()).toEqual(['NEW_SHOP 30 WAITING']);
+    });
+
+    it('gives for a shop and a main category that are new, not for the own shop', async () => {
+      offer([
+        way('NEW_SHOP', 30, { perMonth: 3 }),
+        way('NEW_CATEGORY', 20, { perMonth: 2 }),
+        way('FIRST_ORDER', 100),
+      ]);
+      const [meat, sweets, toys] = [id<'Category'>(), id<'Category'>(), id<'Category'>()];
+      const old = id<'Offer'>();
+      before = [kept(SHOP, [old])];
+      const placed = order(
+        part(10),
+        part(10, { sellerId: SHOP_2 }),
+        part(10, { sellerId: OWN_SHOP }),
+      );
+      const offers = placed.parts.map(
+        ({ sellerOrderId }) => sellerOrderId as string as Id<'Offer'>,
+      );
+      categories.set(old, [meat]);
+      categories.set(offers[0]!, [meat]);
+      categories.set(offers[1]!, [meat, sweets]);
+      categories.set(offers[2]!, [toys]);
+      await earn(placed);
+      expect([...activities.awards.values()]).toMatchObject([
+        { kind: 'NEW_SHOP', subject: SHOP_2, sellerOrderId: placed.parts[1]!.sellerOrderId },
+        { kind: 'NEW_CATEGORY', subject: sweets, sellerOrderId: placed.parts[1]!.sellerOrderId },
+      ]);
+      expect(balance()).toEqual([70, 0]);
+    });
+
+    it('gives the mission of the month with the last shop, and takes it back without it', async () => {
+      offer([way('SHOPS_IN_MONTH', 100, { shops: 3 })]);
+      const placed = [SHOP, SHOP_2, SHOP_3].map((sellerId) => order(part(10, { sellerId })));
+      await earn(placed[0]!);
+      await earn(placed[1]!);
+      expect(awards()).toEqual([]);
+      await earn(placed[2]!);
+      expect(awards()).toEqual(['SHOPS_IN_MONTH 100 WAITING']);
+      for (const one of placed) release(one, {});
+      clock.set(days(7));
+      await settle(placed[0]!);
+      await settle(placed[2]!);
+      // Final only when all three are.
+      expect(awards()).toEqual(['SHOPS_IN_MONTH 100 WAITING']);
+      await settle(placed[1]!);
+      expect(balance()).toEqual([0, 130]);
+      // An order of another day than the one that brought it.
+      await refund(placed[0]!);
+      expect(awards()).toEqual(['SHOPS_IN_MONTH 100 ENDED']);
+      expect(balance()).toEqual([0, 20]);
+    });
+
+    it('counts a month by the clock of the Market', async () => {
+      offer([way('SHOPS_IN_MONTH', 100, { shops: 2 })]);
+      const midnight = Temporal.PlainDate.from('2027-04-01').toZonedDateTime(timeZone).toInstant();
+      const at = (placed: Purchase, placedAt: Temporal.Instant) => {
+        orders.set(placed.orderId, { ...placed, placedAt });
+        return placed;
+      };
+      await earn(at(order(part(10)), midnight.subtract({ milliseconds: 1 })));
+      await earn(at(order(part(10, { sellerId: SHOP_2 })), midnight));
+      expect(awards()).toEqual([]);
+      await earn(at(order(part(10, { sellerId: SHOP_3 })), midnight.add({ hours: 1 })));
+      expect([...activities.awards.values()]).toMatchObject([{ month: '2027-04-01' }]);
+    });
+
+    it('stops at the most of a buyer and at the budget of the Market; purchases go on', async () => {
+      const ways = [way('NEW_SHOP', 30, { perMonth: 5 })];
+      offer(ways, { monthCap: 40, monthBudget: 60 });
+      await earn(order(part(10)));
+      await earn(order(part(10, { sellerId: SHOP_2 })));
+      await earn(order(part(10, { sellerId: SHOP_3 })));
+      expect(awards()).toEqual(['NEW_SHOP 30 WAITING', 'NEW_SHOP 10 WAITING']);
+      expect(balance()).toEqual([70, 0]);
+      const other = order(part(10));
+      orders.set(other.orderId, { ...other, accountId: id<'Account'>() });
+      await earn(other);
+      expect(monthGiven()).toEqual([40]);
+      expect(points.accounts.get(orders.get(other.orderId)!.accountId)).toMatchObject({
+        pending: 10n,
+      });
+    });
+
+    it('decides nothing while a module does not answer', async () => {
+      offer([way('FIRST_ORDER', 100)]);
+      const placed = order(part(80));
+      const down = jest.spyOn(deps.peers, 'history').mockRejectedValue(new Error('down'));
+      await expect(earn(placed)).rejects.toThrow('down');
+      expect(points.decisions.size).toBe(0);
+      down.mockRestore();
+      await earn(placed);
+      expect(balance()).toEqual([180, 0]);
+    });
+
+    it('ends what waits with the account of an erased buyer', async () => {
+      offer([way('FIRST_ORDER', 100)]);
+      await earn(order(part(80)));
+      await forgetBuyer({ ...deps, redemptions: new InMemoryRedemptions() }, market, BUYER);
+      expect(awards()).toEqual(['FIRST_ORDER 100 ENDED']);
+      expect(balance()).toEqual([0, 0]);
+    });
   });
 });

@@ -1,5 +1,7 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CatalogFacade, CatalogIndexFacade } from '../../catalog';
 import type { CommissionPayoutsFacade } from '../../commission-payouts';
+import type { CustomersReadFacade } from '../../customers';
 import type { IdentityFacade } from '../../identity';
 import type { MembershipsFacade } from '../../memberships';
 import type { OrderingPurchasesFacade } from '../../ordering';
@@ -9,6 +11,14 @@ import type { PurchasePeers, Window } from '../application/ports/purchase-peers'
 
 /** Ids asked for at a time. */
 const PAGE = 500;
+
+/** Catalog answers for at most this many ids. */
+const CATALOG_BATCH = 200;
+
+const batches = <T>(ids: readonly T[]): readonly (readonly T[])[] =>
+  Array.from({ length: Math.ceil(ids.length / CATALOG_BATCH) }, (_, index) =>
+    ids.slice(index * CATALOG_BATCH, (index + 1) * CATALOG_BATCH),
+  );
 
 /** The answer of a peer, or a fault that names what was asked and why there is none. */
 async function answerOf<T>(
@@ -28,12 +38,66 @@ export class FacadePurchasePeers implements PurchasePeers {
       CommissionPayoutsFacade,
       'sellerOrderRelease' | 'sellerOrdersLostToDisputes'
     >,
-    private readonly identity: Pick<IdentityFacade, 'customerAccountExists' | 'customerOwnSellers'>,
+    private readonly identity: Pick<
+      IdentityFacade,
+      'customerAccountExists' | 'customerOwnSellers' | 'contactEmailOf' | 'customerAccountReturned'
+    >,
     private readonly memberships: Pick<MembershipsFacade, 'buyerPlanAt'>,
+    private readonly catalog: Pick<CatalogFacade, 'offerSellUnits' | 'productGroups'> &
+      Pick<CatalogIndexFacade, 'categoryTree'>,
+    private readonly customers: Pick<CustomersReadFacade, 'hasDeliveryAddress'>,
   ) {}
 
   purchase(context: CallContext, orderId: Id<'Order'>) {
     return answerOf('the purchase', this.ordering.purchase(context, { orderId }));
+  }
+
+  history(context: CallContext, orderId: Id<'Order'>) {
+    return answerOf('the orders before', this.ordering.purchaseHistory(context, { orderId }));
+  }
+
+  async mainCategories(context: CallContext, offerIds: readonly Id<'Offer'>[]) {
+    const products = new Map<Id<'Offer'>, Id<'Product'>>();
+    for (const ids of batches(offerIds)) {
+      const units = await answerOf('the products', this.catalog.offerSellUnits(context, ids));
+      for (const [offerId, { productId }] of units) products.set(offerId, productId);
+    }
+    if (products.size === 0) return new Map<Id<'Offer'>, readonly Id<'Category'>[]>();
+    const tree = await answerOf('the categories', this.catalog.categoryTree(context));
+    const main = new Set(tree.filter(({ parentId }) => parentId === null).map(({ id }) => id));
+    const categories = new Map<Id<'Product'>, readonly Id<'Category'>[]>();
+    for (const ids of batches([...new Set(products.values())])) {
+      const groups = await answerOf(
+        'the categories of products',
+        this.catalog.productGroups(context, ids),
+      );
+      for (const [productId, { categoryIds }] of groups) {
+        categories.set(
+          productId,
+          categoryIds.filter((id) => main.has(id)),
+        );
+      }
+    }
+    return new Map(
+      [...products].map(([offerId, productId]) => [offerId, categories.get(productId) ?? []]),
+    );
+  }
+
+  async accountComplete(context: CallContext, accountId: Id<'Account'>) {
+    // Only whether there is one: the address itself is not kept.
+    const email = await answerOf(
+      'the proven email',
+      this.identity.contactEmailOf(context, { kind: 'customer', accountId }),
+    );
+    if (email === null) return false;
+    return answerOf('the address book', this.customers.hasDeliveryAddress(context, accountId));
+  }
+
+  accountReturned(context: CallContext, accountId: Id<'Account'>) {
+    return answerOf(
+      'the returned account',
+      this.identity.customerAccountReturned(context, accountId),
+    );
   }
 
   release(context: CallContext, sellerOrderId: Id<'SellerOrder'>) {

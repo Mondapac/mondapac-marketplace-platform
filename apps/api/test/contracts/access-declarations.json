@@ -470,6 +470,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "customers.cancel-email-change-on-deletion", "rule": "system" },
+  { "name": "customers.check-delivery-address-saved", "rule": "system" },
   { "name": "customers.create-address", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "customers.delete-address", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "customers.execute-account-deletions", "rule": "system" },
@@ -1257,6 +1258,7 @@
   { "name": "ordering.pay-by-card", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.products-bought-together", "rule": "anonymous" },
   { "name": "ordering.purchase", "rule": "system" },
+  { "name": "ordering.purchase-history", "rule": "system" },
   { "name": "ordering.purchase-ids", "rule": "system" },
   { "name": "ordering.purge-settled-ship-to", "rule": "system" },
   { "name": "ordering.rebuild-offer-pairs", "rule": "system" },

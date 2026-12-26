@@ -181,6 +181,28 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
     });
   });
 
+  it('keeps the missions of a version, for the ledger too (marketing PR 6.5)', async () => {
+    const activities = {
+      ways: [
+        { kind: 'FIRST_ORDER', on: true, points: 100, perMonth: null, shops: null },
+        { kind: 'NEW_SHOP', on: false, points: 30, perMonth: 3, shops: null },
+      ],
+      monthCap: 200,
+      monthBudget: 5000,
+    };
+    const { current, lastVersion } = await view();
+    expect(current!.activities).toBeNull();
+    const rewards = current!.rewards.map(rewardJson);
+    const input = { ...draft(current!.rows[0]!.base, rewards), activities };
+    expect(await publish(input, lastVersion)).toMatchObject({ value: { worse: false } });
+    expect((await view()).current).toMatchObject({ version: lastVersion + 1, activities });
+    const read = await db.unitOfWork.run(market, async () => ({
+      ok: true as const,
+      value: await points.programAt(market, T0),
+    }));
+    expect(read).toMatchObject({ value: { version: lastVersion + 1, activities } });
+  });
+
   it('holds the notice time, the shapes and the history, whoever writes', async () => {
     const version = (over: Record<string, string> = {}) => {
       const row = {
@@ -203,6 +225,9 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
     await refused(version({ worse: 'true', effective_from: `'${early}'` }), CHECK);
     await refused(version({ rewards: `'{}'` }), CHECK);
     await refused(version({ expiry_months: '0' }), CHECK);
+    for (const bad of ['[]', '{}', '{"ways":1}']) {
+      await refused(version({ activities: `'${bad}'` }), CHECK);
+    }
 
     const cancel = (n: number, at: Temporal.Instant) =>
       `INSERT INTO loyalty.program_cancellations VALUES ('${marketId}', 'default', ${n}, '${at.toString()}', '${ids.next()}')`;

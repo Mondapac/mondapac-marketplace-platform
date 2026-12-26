@@ -15,6 +15,11 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
+import {
+  ACTIVITY_REPOSITORY,
+  type ActivityRepository,
+} from './application/ports/activity.repository';
+import { BUYER_PAST } from './application/ports/buyer-past';
 import { BUYER_PLANS } from './application/ports/buyer-plans';
 import { PROGRAM_POLICY } from './application/ports/loyalty-policy';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
@@ -81,6 +86,8 @@ const NOTICE_PORTS: readonly [keyof ChangeNoticeDependencies, InjectionToken][] 
 const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['points', POINTS_REPOSITORY],
+  ['activities', ACTIVITY_REPOSITORY],
+  ['past', BUYER_PAST],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['programs', PROGRAM_REPOSITORY],
   ['policy', PROGRAM_POLICY],
@@ -169,14 +176,22 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     },
     {
       provide: ForgetPointsBuyer,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, POINTS_REPOSITORY, REDEMPTION_REPOSITORY, CLOCK],
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        POINTS_REPOSITORY,
+        ACTIVITY_REPOSITORY,
+        REDEMPTION_REPOSITORY,
+        CLOCK,
+      ],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         points: PointsRepository,
+        activities: ActivityRepository,
         redemptions: RedemptionRepository,
         clock: Clock,
-      ) => new ForgetPointsBuyer(gate, { unitOfWork, points, redemptions, clock }),
+      ) => new ForgetPointsBuyer(gate, { unitOfWork, points, activities, redemptions, clock }),
     },
     {
       provide: LOYALTY_PRIVACY_FACADE,
@@ -187,6 +202,8 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     },
   ],
   exports: [
+    ACTIVITY_REPOSITORY,
+    BUYER_PAST,
     BUYER_PLANS,
     LOYALTY_NOTICE_FACADE,
     LOYALTY_PRIVACY_FACADE,

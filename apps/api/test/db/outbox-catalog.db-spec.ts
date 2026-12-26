@@ -627,6 +627,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_held_idx ON loyalty.redemptions USING btree (market_id, check_at, id) WHERE (state = 'HELD'::text)",
   'loyalty.redemptions_made_key':
     'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
+  // Marketing PR 6.5: an activity gives its points once for what it was for.
+  'loyalty.activity_awards_live_key':
+    "CREATE UNIQUE INDEX activity_awards_live_key ON loyalty.activity_awards USING btree (market_id, account_id, kind, subject) WHERE (state <> 'ENDED'::text)",
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':

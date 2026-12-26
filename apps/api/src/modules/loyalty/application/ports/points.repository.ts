@@ -64,6 +64,12 @@ export interface PointsRepository {
     now: Temporal.Instant,
   ): Promise<void>;
   addParts(market: MarketContext, parts: readonly OrderPoints[]): Promise<void>;
+  /** The buyer's parts of an order and those bought in a month; one that is both comes once. */
+  partsOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    of: { readonly orderId: Id<'Order'> | null; readonly month: string | null },
+  ): Promise<readonly OrderPoints[]>;
   findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<OrderPoints | null>;
   /** The waiting parts whose `checkAt` is not after `now`, by `checkAt` and id, from `after` on. */
   dueParts(

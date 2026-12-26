@@ -35,6 +35,7 @@ import { CapturedPaymentsQuery } from '../../src/modules/ordering/application/us
 import { PurchaseIdsQuery } from '../../src/modules/ordering/application/use-cases/purchase-ids.use-case';
 import { RefundedSellerOrderIdsQuery } from '../../src/modules/ordering/application/use-cases/refunded-seller-order-ids.use-case';
 import { MoneyOnItsWayBackQuery } from '../../src/modules/ordering/application/use-cases/money-on-its-way-back.use-case';
+import { PurchaseHistoryQuery } from '../../src/modules/ordering/application/use-cases/purchase-history.use-case';
 import { PurchaseQuery } from '../../src/modules/ordering/application/use-cases/purchase.use-case';
 import { PrismaPurchaseIdsReader } from '../../src/modules/ordering/infrastructure/prisma-purchase-ids.reader';
 import { FirstOrdersPaidBeforeQuery } from '../../src/modules/ordering/application/use-cases/first-orders-paid-before.use-case';
@@ -1417,6 +1418,46 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       }
       await expectSystemOnly(code, (context) => query.execute(context, request));
     }
+  });
+
+  it('answers what a buyer kept of earlier orders, for the system only (marketing PR 6.5)', async () => {
+    const query = new PurchaseHistoryQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      purchases: new PrismaPurchaseIdsReader(db.service),
+    });
+    const ask = (orderId: string, context = system) => query.execute(context, { orderId });
+    const accountId = ids.next<'Account'>();
+    const later = () => clock.advance(Temporal.Duration.from({ minutes: 1 }));
+    const [first, second] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const kept = await paidOrder(first, accountId);
+    later();
+    // One unit of three came back: the rest was kept. Then all of an order.
+    const part = await refunded(second, 1, 'succeeded', { accountId });
+    later();
+    await refunded(ids.next<'Seller'>(), 3, 'succeeded', { accountId });
+    later();
+    await paidOrder(ids.next<'Seller'>(), accountId, { pay: false });
+    await paidOrder(first);
+    const now = await paidOrder(first, accountId);
+    later();
+    await paidOrder(first, accountId);
+
+    const read = await ask(now.orderId);
+    if (!read.ok) throw new Error(read.error.code);
+    expect(read.value.parts).toMatchObject([{ sellerOrderId: now.sellerOrderId, sellerId: first }]);
+    expect(read.value.parts[0]!.offerIds).toHaveLength(1);
+    expect(read.value.before.map(({ sellerOrderId }) => sellerOrderId)).toEqual([
+      part.sellerOrderId,
+      kept.sellerOrderId,
+    ]);
+    expect(await ask(kept.orderId)).toMatchObject({ ok: true, value: { before: [] } });
+
+    const open = await paidOrder(first, accountId, { pay: false });
+    expect(await ask(open.orderId)).toEqual(err({ code: 'ordering.facts-unavailable' }));
+    const missing = err({ code: 'ordering.order-not-found' });
+    expect(await ask(now.orderId, otherSystem())).toEqual(missing);
+    expect(await ask('nope')).toEqual(err({ code: 'validation.failed' }));
+    await expectSystemOnly(code, (context) => ask(now.orderId, context));
   });
 
   it('tells whether a refund of a buyer is on its way, for the system only (marketing PR 6.3)', async () => {

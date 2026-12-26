@@ -6,7 +6,9 @@ import { OrderPaid, RefundSucceeded } from '../../ordering';
 import type { EarnOrderPoints } from '../application/use-cases/earn-order-points.use-case';
 import type { SettleOrderPoints } from '../application/use-cases/settle-order-points.use-case';
 import { purchasePointsSubscriptions } from '../presentation/subscribers/purchase-points.subscriptions';
+import { FacadeBuyerPast } from './facade-buyer-past';
 import { FacadePurchasePeers } from './facade-purchase-peers';
+import { LateBoundBuyerPast } from './late-bound-buyer-past';
 
 // The two edges of the points of a purchase: what the other modules answer, and their events.
 
@@ -24,14 +26,34 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
   it('takes no refusal and no unknown for an answer', async () => {
     const refused = () => Promise.resolve(err({ code: 'access.denied' as const }));
     const peers = new FacadePurchasePeers(
-      { purchase: refused, purchaseIds: refused, refundedSellerOrderIds: refused },
+      {
+        purchase: refused,
+        purchaseIds: refused,
+        refundedSellerOrderIds: refused,
+        purchaseHistory: refused,
+      },
       { sellerOrderRelease: refused, sellerOrdersLostToDisputes: refused },
-      { customerAccountExists: refused, customerOwnSellers: refused },
+      {
+        customerAccountExists: refused,
+        customerOwnSellers: refused,
+        contactEmailOf: refused,
+        customerAccountReturned: refused,
+      },
       { buyerPlanAt: () => Promise.resolve({ state: 'unknown' }) },
+      {
+        offerSellUnits: refused,
+        productGroups: refused,
+        categoryTree: () => Promise.resolve(err({ code: 'catalog.categories-unavailable' })),
+      },
+      { hasDeliveryAddress: refused },
     );
     const window = { from: AT, to: AT.add({ hours: 1 }) };
     for (const ask of [
       () => peers.purchase(context, ORDER),
+      () => peers.history(context, ORDER),
+      () => peers.mainCategories(context, [id<'Offer'>(4)]),
+      () => peers.accountComplete(context, BUYER),
+      () => peers.accountReturned(context, BUYER),
       () => peers.release(context, PART),
       () => peers.accountExists(context, BUYER),
       () => peers.ownShops(context, BUYER, []),
@@ -42,6 +64,79 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
     ]) {
       await expect(ask()).rejects.toThrow(/^loyalty: no answer to /);
     }
+  });
+
+  describe('what activities and missions ask', () => {
+    const unused = () => Promise.reject(new Error('not asked here'));
+    const [A, B, GONE] = [id<'Offer'>(11), id<'Offer'>(12), id<'Offer'>(13)];
+    const [MEAT, BEEF, TOYS] = [id<'Category'>(21), id<'Category'>(22), id<'Category'>(23)];
+    const [P, Q] = [id<'Product'>(31), id<'Product'>(32)];
+    const peersWith = ({ email = 'proven', address = true } = {}) =>
+      new FacadePurchasePeers(
+        {
+          purchase: unused,
+          purchaseIds: unused,
+          refundedSellerOrderIds: unused,
+          purchaseHistory: unused,
+        },
+        { sellerOrderRelease: unused, sellerOrdersLostToDisputes: unused },
+        {
+          customerAccountExists: unused,
+          customerOwnSellers: unused,
+          contactEmailOf: () => Promise.resolve(ok(email === 'proven' ? 'a@example.com' : null)),
+          customerAccountReturned: () => Promise.resolve(ok(true)),
+        },
+        { buyerPlanAt: unused },
+        {
+          offerSellUnits: () =>
+            Promise.resolve(
+              ok(
+                new Map([
+                  [A, { productId: P }],
+                  [B, { productId: Q }],
+                ]),
+              ),
+            ),
+          productGroups: () => Promise.resolve(ok(new Map([[P, { categoryIds: [BEEF, MEAT] }]]))),
+          categoryTree: () =>
+            Promise.resolve(
+              ok([
+                { id: MEAT, parentId: null },
+                { id: BEEF, parentId: MEAT },
+                { id: TOYS, parentId: null },
+              ]),
+            ),
+        } as never,
+        { hasDeliveryAddress: () => Promise.resolve(ok(address)) },
+      );
+
+    it('answers the main categories only, and leaves out an Offer that is gone', async () => {
+      expect(await peersWith().mainCategories(context, [A, B, GONE])).toEqual(
+        new Map([
+          [A, [MEAT]],
+          [B, []],
+        ]),
+      );
+    });
+
+    it('needs a proven email and an address for a complete account', async () => {
+      expect(await peersWith().accountComplete(context, BUYER)).toBe(true);
+      expect(await peersWith({ email: 'none' }).accountComplete(context, BUYER)).toBe(false);
+      expect(await peersWith({ address: false }).accountComplete(context, BUYER)).toBe(false);
+      expect(await peersWith().accountReturned(context, BUYER)).toBe(true);
+    });
+
+    it('says that a buyer has ordered while it cannot know', async () => {
+      const last = (answer: unknown) =>
+        new FacadeBuyerPast({ ownLastOrderAt: () => Promise.resolve(answer as never) });
+      expect(await last(ok({ lastOrderAt: null })).hasOrdered(context)).toBe(false);
+      expect(await last(ok({ lastOrderAt: AT })).hasOrdered(context)).toBe(true);
+      expect(await last(err({ code: 'access.denied' })).hasOrdered(context)).toBe(true);
+      const bound = new LateBoundBuyerPast();
+      expect(await bound.hasOrdered(context)).toBe(true);
+      bound.bind(last(ok({ lastOrderAt: null })));
+      expect(await bound.hasOrdered(context)).toBe(false);
+    });
   });
 
   it('looks at the order or the part each event names, and fails a delivery that was refused', async () => {

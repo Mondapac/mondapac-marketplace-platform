@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { ProgramName, ProgramRepository } from '../application/ports/program.repository';
+import { activitiesJson, parseActivities } from '../domain/activities';
 import { parseRateRows, rateRowsJson, type ProgramVersion } from '../domain/program-terms';
 import { parseRewards, rewardJson } from '../domain/rewards';
 
@@ -18,7 +19,8 @@ const unreadable = (version: number) =>
 
 function versionOf(row: Row): ProgramVersion {
   const [rows, rewards] = [parseRateRows(row.rates), parseRewards(row.rewards)];
-  if (rows === null || rewards === null) {
+  const activities = parseActivities(row.activities);
+  if (rows === null || rewards === null || activities === undefined) {
     throw unreadable(row.version);
   }
   return {
@@ -28,6 +30,7 @@ function versionOf(row: Row): ProgramVersion {
     rows,
     rewards,
     expiryMonths: row.expiryMonths,
+    activities,
     worse: row.worse,
     publishedAt: toInstant(row.publishedAt),
     publishedBy: row.publishedByAccountId as Id<'Account'>,
@@ -106,6 +109,9 @@ export class PrismaProgramRepository implements ProgramRepository {
           rates: rateRowsJson(version.rows),
           rewards: version.rewards.map(rewardJson),
           expiryMonths: version.expiryMonths,
+          ...(version.activities === null
+            ? {}
+            : { activities: activitiesJson(version.activities) }),
           worse: version.worse,
           effectiveFrom: toDate(version.effectiveFrom),
           publishedAt: toDate(version.publishedAt),
