@@ -321,9 +321,9 @@ it("lets the shipped mail link to the tracking page of each of the Market's flee
   );
 });
 
-it('covers every translated mail with typed parts', () => {
+it('covers every translated mail of notifications with typed parts', () => {
   expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(
-    new Set(Object.keys(TRANSLATED_MAILS)),
+    new Set(Object.keys(TRANSLATED_MAILS).filter((id) => id.startsWith('notifications.'))),
   );
 });
 

@@ -321,6 +321,16 @@ function statusAfterFix(
   };
 }
 
+async function addedLanguages(
+  deps: TranslationsDependencies,
+  { market }: CallContext,
+): Promise<readonly string[]> {
+  const fallback = deps.defaults.defaultLanguage(market);
+  return (await deps.languages.list(market))
+    .map(({ language }) => language)
+    .filter((language) => language !== fallback);
+}
+
 /** In how many of the Market's added languages a mail has a translation, whatever its status. */
 export async function countMailLanguages(
   deps: TranslationsDependencies,
@@ -331,13 +341,37 @@ export async function countMailLanguages(
   const unit = await deps.unitOfWork.run<number, never>(
     context.market,
     async () => {
-      const fallback = deps.defaults.defaultLanguage(context.market);
-      const added = (await deps.languages.list(context.market))
-        .map(({ language }) => language)
-        .filter((language) => language !== fallback);
+      const added = await addedLanguages(deps, context);
       return ok(await deps.translations.languagesWithTexts(context.market, `${mail}.`, added));
     },
     { readOnly: true },
   );
   return unit.ok ? unit.value : null;
+}
+
+/** The added languages in which a text of a mail is behind its English, by translation key. */
+export async function outdatedMailKeys(
+  deps: TranslationsDependencies,
+  context: CallContext,
+): Promise<ReadonlyMap<string, readonly string[]> | null> {
+  const unit = await deps.unitOfWork.run<
+    readonly { readonly key: string; readonly language: string }[],
+    never
+  >(
+    context.market,
+    async () =>
+      ok(
+        await deps.translations.changedMailTexts(
+          context.market,
+          await addedLanguages(deps, context),
+        ),
+      ),
+    { readOnly: true },
+  );
+  if (!unit.ok) return null;
+  const found = new Map<string, string[]>();
+  for (const { key, language } of unit.value) {
+    found.set(key, [...(found.get(key) ?? []), language]);
+  }
+  return found;
 }

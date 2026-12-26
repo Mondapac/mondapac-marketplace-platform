@@ -1,0 +1,807 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`confirm-email in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Confirm email",
+        "url": "https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Open the link below and enter your password to confirm your email and sign in. The link works for 24 hours and only once.",
+      },
+    ],
+    "body": "Confirm your email
+
+Open the link below and enter your password to confirm your email and sign in. The link works for 24 hours and only once.
+
+Confirm email: https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Confirm your email",
+    "marketingFooter": null,
+    "preheader": "Open the link below and enter your password to confirm your email and sign in.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "af71b5a065bbdf48822d1cdc4deace08dd7faff23c4345cd97a3dca9c079bb26",
+  "subject": "Confirm your email for your Mondapac customer account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm your email
+
+Open the link below and enter your password to confirm your email and sign in. The link works for 24 hours and only once.
+
+Confirm email: https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`confirm-email says the same in the language of another Market 1`] = `
+{
+  "subject": "お客様アカウントのメールアドレスを確認してください",
+  "text": "メールアドレスの確認
+
+下のリンクを開いてパスワードを入力すると、メールアドレスが確認されサインインします。リンクの有効期間は24 時間で、一度だけ使えます。
+
+メールアドレスを確認: https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`confirm-email-change in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Confirm the new email",
+        "url": "https://www.mondapac.com.au/account/confirm-email-change#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Mondapac support was asked to change the sign-in email of a customer account to this address. Nothing changes until you confirm. To confirm, open the link below and enter the account's password. Once confirmed, you sign in with this address and every device is signed out. The link works for 24 hours and only once.",
+      },
+    ],
+    "body": "Confirm your new sign-in email
+
+Mondapac support was asked to change the sign-in email of a customer account to this address. Nothing changes until you confirm. To confirm, open the link below and enter the account's password. Once confirmed, you sign in with this address and every device is signed out. The link works for 24 hours and only once.
+
+Confirm the new email: https://www.mondapac.com.au/account/confirm-email-change#ml1_TOKEN
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Confirm your new sign-in email",
+    "marketingFooter": null,
+    "preheader": "Mondapac support was asked to change the sign-in email of a customer account to this address.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "89b28a23bc28ec26110f87d185582dfc124e927a7c4fb71df39af05e5716c1b7",
+  "subject": "Confirm the new sign-in email of your Mondapac account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm your new sign-in email
+
+Mondapac support was asked to change the sign-in email of a customer account to this address. Nothing changes until you confirm. To confirm, open the link below and enter the account's password. Once confirmed, you sign in with this address and every device is signed out. The link works for 24 hours and only once.
+
+Confirm the new email: https://www.mondapac.com.au/account/confirm-email-change#ml1_TOKEN
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`confirm-email-change says the same in the language of another Market 1`] = `
+{
+  "subject": "Mondapacアカウントの新しいサインイン用メールアドレスを確認してください",
+  "text": "新しいサインイン用メールアドレスの確認
+
+サポートチームに、顧客アカウントのサインイン用メールアドレスをこのアドレスに変更する依頼がありました。確認するまで何も変わりません。確認するには、下のリンクを開いてアカウントのパスワードを入力してください。確認後はこのアドレスでサインインし、すべての端末からサインアウトされます。リンクの有効期間は24 時間で、1回だけ使えます。
+
+新しいメールアドレスを確認する: https://www.mondapac.com.au/account/confirm-email-change#ml1_TOKEN
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`credit-confirmation-code in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Enter this code on the Mondapac page where you asked for it, to pay with your store credit:",
+      },
+      {
+        "code": "482913",
+        "kind": "code",
+      },
+      {
+        "kind": "detail",
+        "text": "The code works for 10 minutes and only in the browser that asked for it. It was requested on 5 December 2026 at 8:45:00 pm AEST.",
+      },
+      {
+        "kind": "notice",
+        "text": "Never share it: Mondapac will never ask you for it.",
+        "tone": "security",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Confirm it's you
+
+Enter this code on the Mondapac page where you asked for it, to pay with your store credit:
+
+482913
+
+The code works for 10 minutes and only in the browser that asked for it. It was requested on 5 December 2026 at 8:45:00 pm AEST. Never share it: Mondapac will never ask you for it.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Confirm it's you",
+    "marketingFooter": null,
+    "preheader": "Enter this code on the Mondapac page where you asked for it, to pay with your store credit.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "61f65088e72ab02148fb3f86391374300c7c468b1ddff18d6dcdecf34df36544",
+  "subject": "Your Mondapac confirmation code",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm it's you
+
+Enter this code on the Mondapac page where you asked for it, to pay with your store credit:
+
+482913
+
+The code works for 10 minutes and only in the browser that asked for it. It was requested on 5 December 2026 at 8:45:00 pm AEST. Never share it: Mondapac will never ask you for it.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`credit-confirmation-code says the same in the language of another Market 1`] = `
+{
+  "subject": "Mondapac の確認コード",
+  "text": "ご本人確認
+
+ストアクレジットで支払うには、リクエストした Mondapac のページにこのコードを入力してください：
+
+482913
+
+コードの有効期間は10 分で、リクエストしたブラウザでのみ使えます。リクエスト日時：2026年12月5日 19:45:00 JST。このコードは誰にも教えないでください。
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`email-change-requested in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "On 5 December 2026 at 8:45:00 pm AEST our support team asked to change the sign-in email of your customer account to s***@example.com. Nothing changes until the change is confirmed from that address with your password. You still sign in with this address.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, contact Mondapac support straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "A change of your sign-in email was requested
+
+On 5 December 2026 at 8:45:00 pm AEST our support team asked to change the sign-in email of your customer account to s***@example.com. Nothing changes until the change is confirmed from that address with your password. You still sign in with this address.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, contact Mondapac support straight away.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "A change of your sign-in email was requested",
+    "marketingFooter": null,
+    "preheader": "On 5 December 2026 at 8:45:00 pm AEST our support team asked to change the sign-in email of your customer account to s***@example.com.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "1146e0f34db8a7b6cb3ab7740b563a3f5490d7e88a7b4f432ad879ae9514e50b",
+  "subject": "A change of your Mondapac sign-in email was requested",
+  "text": "MONDAPAC
+--------------------------------------------
+
+A change of your sign-in email was requested
+
+On 5 December 2026 at 8:45:00 pm AEST our support team asked to change the sign-in email of your customer account to s***@example.com. Nothing changes until the change is confirmed from that address with your password. You still sign in with this address.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, contact Mondapac support straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`email-change-requested says the same in the language of another Market 1`] = `
+{
+  "subject": "Mondapacのサインイン用メールアドレスの変更が依頼されました",
+  "text": "サインイン用メールアドレスの変更依頼
+
+2026年12月5日 19:45:00 JSTに、サポートチームが顧客アカウントのサインイン用メールアドレスをs***@example.comに変更するよう依頼しました。そのアドレスからパスワードで確認されるまで何も変わりません。引き続きこのアドレスでサインインできます。
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、すぐにMondapacサポートにお問い合わせください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`email-changed in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com. Every device was signed out. This address no longer signs in to the account.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, contact Mondapac support straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your sign-in email was changed
+
+On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com. Every device was signed out. This address no longer signs in to the account.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, contact Mondapac support straight away.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your sign-in email was changed",
+    "marketingFooter": null,
+    "preheader": "On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "303b11d8b144b9135e04eddaea306414f4da1e234992c1aa0130fb50731aad64",
+  "subject": "Your Mondapac sign-in email was changed",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your sign-in email was changed
+
+On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com. Every device was signed out. This address no longer signs in to the account.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, contact Mondapac support straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`email-changed says the same in the language of another Market 1`] = `
+{
+  "subject": "Mondapacのサインイン用メールアドレスが変更されました",
+  "text": "サインイン用メールアドレスが変更されました
+
+2026年12月5日 19:45:00 JSTに、顧客アカウントのサインイン用メールアドレスがs***@example.comに変更されました。すべての端末からサインアウトされました。このアドレスではもうサインインできません。
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、すぐにMondapacサポートにお問い合わせください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`email-changed, credit locked in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com. Every device was signed out. This address no longer signs in to the account.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "To keep your store credit safe, you can't pay with it for 48 hours after this change.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, contact Mondapac support straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your sign-in email was changed
+
+On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com. Every device was signed out. This address no longer signs in to the account.
+
+To keep your store credit safe, you can't pay with it for 48 hours after this change.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, contact Mondapac support straight away.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your sign-in email was changed",
+    "marketingFooter": null,
+    "preheader": "On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "4020bde7667dbb8369e6ef773a7b6b92782e7da7bcae558f358cbf924a610d73",
+  "subject": "Your Mondapac sign-in email was changed",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your sign-in email was changed
+
+On 5 December 2026 at 8:45:00 pm AEST the sign-in email of your customer account was changed to s***@example.com. Every device was signed out. This address no longer signs in to the account.
+
+To keep your store credit safe, you can't pay with it for 48 hours after this change.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, contact Mondapac support straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`existing-account in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Sign in",
+        "url": "https://www.mondapac.com.au/account/sign-in",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Someone tried to create a Mondapac customer account with this email. You already have one, so nothing was changed. If you forgot your password, you can reset it on the sign-in page.",
+      },
+    ],
+    "body": "You already have an account
+
+Someone tried to create a Mondapac customer account with this email. You already have one, so nothing was changed. If you forgot your password, you can reset it on the sign-in page.
+
+Sign in: https://www.mondapac.com.au/account/sign-in
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "You already have an account",
+    "marketingFooter": null,
+    "preheader": "Someone tried to create a Mondapac customer account with this email.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "89efab6eaf0bdd70ab5190c431dccc942f78aad122f2498abb7aa5b7747ffd35",
+  "subject": "You already have a Mondapac customer account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+You already have an account
+
+Someone tried to create a Mondapac customer account with this email. You already have one, so nothing was changed. If you forgot your password, you can reset it on the sign-in page.
+
+Sign in: https://www.mondapac.com.au/account/sign-in
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`existing-account says the same in the language of another Market 1`] = `
+{
+  "subject": "お客様アカウントはすでにあります",
+  "text": "アカウントはすでにあります
+
+このメールアドレスでお客様アカウントを作成しようとした操作がありました。アカウントはすでにあるため、何も変更していません。パスワードを忘れた場合は、サインインページで再設定できます。
+
+サインイン: https://www.mondapac.com.au/account/sign-in
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`password-changed in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your password was changed
+
+The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your password was changed",
+    "marketingFooter": null,
+    "preheader": "The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "8dfe2cee50833aae521b2efce68bffa38516730064010d6122910e09775a15b5",
+  "subject": "The password for your Mondapac customer account was changed",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your password was changed
+
+The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`password-changed says the same in the language of another Market 1`] = `
+{
+  "subject": "お客様アカウントのパスワードが変更されました",
+  "text": "パスワードが変更されました
+
+お客様アカウントのパスワードが2026年12月5日 19:45:00 JSTに変更されました。ほかの端末のセッションはサインアウトされました。
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`password-changed, credit locked in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "To keep your store credit safe, you can't pay with it for 48 hours after this change.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your password was changed
+
+The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+To keep your store credit safe, you can't pay with it for 48 hours after this change.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your password was changed",
+    "marketingFooter": null,
+    "preheader": "The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "08f6482c607374962a53925e39c7ca1302bf951b95aed3886a2864c526f69945",
+  "subject": "The password for your Mondapac customer account was changed",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your password was changed
+
+The password for your customer account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+To keep your store credit safe, you can't pay with it for 48 hours after this change.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`reset-password in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Choose a new password",
+        "url": "https://www.mondapac.com.au/account/reset-password#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Open the link below to choose a new password. The link works for 24 hours and only once. Choosing a new password signs you out everywhere.",
+      },
+    ],
+    "body": "Reset your password
+
+Open the link below to choose a new password. The link works for 24 hours and only once. Choosing a new password signs you out everywhere.
+
+Choose a new password: https://www.mondapac.com.au/account/reset-password#ml1_TOKEN
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Reset your password",
+    "marketingFooter": null,
+    "preheader": "Open the link below to choose a new password.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "d72a8f2e63830b87d5fd3bad7eab053da98f231de3a1a78427f2ba717eb8fb47",
+  "subject": "Reset the password for your Mondapac customer account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Reset your password
+
+Open the link below to choose a new password. The link works for 24 hours and only once. Choosing a new password signs you out everywhere.
+
+Choose a new password: https://www.mondapac.com.au/account/reset-password#ml1_TOKEN
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`reset-password says the same in the language of another Market 1`] = `
+{
+  "subject": "お客様アカウントのパスワードを再設定してください",
+  "text": "パスワードの再設定
+
+下のリンクを開いて新しいパスワードを設定してください。リンクの有効期間は24 時間で、一度だけ使えます。新しいパスワードを設定すると、すべての端末でサインアウトします。
+
+新しいパスワードを設定: https://www.mondapac.com.au/account/reset-password#ml1_TOKEN
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`sign-in-code in English is what the customer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Enter this code on the Mondapac page where you asked for it:",
+      },
+      {
+        "code": "482913",
+        "kind": "code",
+      },
+      {
+        "kind": "detail",
+        "text": "The code works for 10 minutes and only in the browser that asked for it. It was requested on 5 December 2026 at 8:45:00 pm AEST.",
+      },
+      {
+        "kind": "notice",
+        "text": "Never share it: Mondapac will never ask you for it.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your sign-in code
+
+Enter this code on the Mondapac page where you asked for it:
+
+482913
+
+The code works for 10 minutes and only in the browser that asked for it. It was requested on 5 December 2026 at 8:45:00 pm AEST. Never share it: Mondapac will never ask you for it.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "security",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your sign-in code",
+    "marketingFooter": null,
+    "preheader": "Enter this code on the Mondapac page where you asked for it.",
+    "smallPrint": [
+      "This email is about your customer account. A seller account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "c40637bdd2c122baaa962d2bbda959b7c8d0169ccfa4d22e33a94934d8d2f66a",
+  "subject": "Your Mondapac sign-in code",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your sign-in code
+
+Enter this code on the Mondapac page where you asked for it:
+
+482913
+
+The code works for 10 minutes and only in the browser that asked for it. It was requested on 5 December 2026 at 8:45:00 pm AEST. Never share it: Mondapac will never ask you for it.
+
+This email is about your customer account. A seller account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`sign-in-code says the same in the language of another Market 1`] = `
+{
+  "subject": "Mondapac のサインインコード",
+  "text": "サインインコード
+
+リクエストした Mondapac のページにこのコードを入力してください：
+
+482913
+
+コードの有効期間は10 分で、リクエストしたブラウザでのみ使えます。リクエスト日時：2026年12月5日 19:45:00 JST。このコードは誰にも教えないでください。
+
+このメールはお客様アカウントについてです。同じメールアドレスの出品者アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;

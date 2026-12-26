@@ -79,19 +79,16 @@ export class SendEmailChangedMail extends UseCase<
       );
     } else {
       const next = parseEmailAddress(notice.newEmail);
-      const composed = this.deps.composer.compose(market, {
+      const composed = await this.deps.composer.compose(market, {
         template: 'email-changed',
         population: 'customer',
         maskedEmail: next.ok ? maskEmailAddress(next.value) : '***',
         changedAt: input.occurredAt,
       });
       await this.deps.transport.send({
-        mail: composed.mail,
+        ...composed,
         to: notice.previousEmail,
         from: this.deps.policy.mailSender(market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       });
       output = await finish(

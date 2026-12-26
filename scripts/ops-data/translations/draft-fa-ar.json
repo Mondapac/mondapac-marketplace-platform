@@ -3682,9 +3682,14 @@
         "شما از قبل حساب کاربری دارید"
       ],
       [
-        "identity.mail.existing-account.customer.body",
-        "0e6bce2a9a1c",
-        "شخصی تلاش کرد با این ایمیل یک حساب مشتری Mondapac بسازد. شما از قبل حساب دارید، بنابراین چیزی تغییر نکرد. اگر گذرواژهٔ خود را فراموش کرده‌اید، می‌توانید آن را در صفحهٔ ورود بازنشانی کنید."
+        "identity.mail.existing-account.customer.event",
+        "44b7fff3e12d",
+        "شخصی تلاش کرد با این ایمیل یک حساب مشتری Mondapac بسازد. شما از قبل حساب دارید، بنابراین چیزی تغییر نکرد."
+      ],
+      [
+        "identity.mail.existing-account.customer.help",
+        "3449ff6e2e69",
+        "اگر گذرواژهٔ خود را فراموش کرده‌اید، می‌توانید آن را در صفحهٔ ورود بازنشانی کنید."
       ],
       ["identity.mail.existing-account.customer.action", "bfd402b2f6f3", "ورود"],
       [
@@ -3694,9 +3699,14 @@
       ],
       ["identity.mail.reset-password.customer.heading", "59fa4379be1f", "بازنشانی گذرواژه"],
       [
-        "identity.mail.reset-password.customer.body",
-        "a96ad9fda79d",
-        "برای انتخاب گذرواژهٔ جدید، پیوند زیر را باز کنید. این پیوند به مدت {duration} و فقط یک بار کار می‌کند. با انتخاب گذرواژهٔ جدید، از همهٔ دستگاه‌ها خارج می‌شوید."
+        "identity.mail.reset-password.customer.instruction",
+        "f70914ab7c11",
+        "برای انتخاب گذرواژهٔ جدید، پیوند زیر را باز کنید. این پیوند به مدت {duration} و فقط یک بار کار می‌کند."
+      ],
+      [
+        "identity.mail.reset-password.customer.sessions",
+        "4b10f94a0761",
+        "با انتخاب گذرواژهٔ جدید، از همهٔ دستگاه‌ها خارج می‌شوید."
       ],
       ["identity.mail.reset-password.customer.action", "833b8512168f", "گذرواژهٔ جدید انتخاب کنید"],
       [
@@ -3706,9 +3716,14 @@
       ],
       ["identity.mail.password-changed.customer.heading", "08290c90bafc", "گذرواژهٔ شما تغییر کرد"],
       [
-        "identity.mail.password-changed.customer.body",
-        "f1fc799c1385",
-        "گذرواژهٔ حساب مشتری شما در {time} تغییر کرد. سایر نشست‌های باز شما خارج شده‌اند."
+        "identity.mail.password-changed.customer.event",
+        "7e17d6d8b377",
+        "گذرواژهٔ حساب مشتری شما در {time} تغییر کرد."
+      ],
+      [
+        "identity.mail.password-changed.customer.sessions",
+        "243a53a53daa",
+        "سایر نشست‌های باز شما خارج شده‌اند."
       ],
       [
         "identity.mail.confirm-email-change.customer.subject",
@@ -3721,9 +3736,19 @@
         "ایمیل ورود جدید خود را تأیید کنید"
       ],
       [
-        "identity.mail.confirm-email-change.customer.body",
-        "c7cb04d7e86a",
-        "از پشتیبانی Mondapac درخواست شد ایمیل ورود یک حساب مشتری به این نشانی تغییر کند. تا زمانی که تأیید نکنید، چیزی تغییر نمی‌کند. برای تأیید، پیوند زیر را باز کنید و گذرواژهٔ حساب را وارد کنید. پس از تأیید، با این نشانی وارد می‌شوید و همهٔ دستگاه‌ها خارج می‌شوند. این پیوند به مدت {duration} و فقط یک بار کار می‌کند."
+        "identity.mail.confirm-email-change.customer.event",
+        "7677b5e8934d",
+        "از پشتیبانی Mondapac درخواست شد ایمیل ورود یک حساب مشتری به این نشانی تغییر کند. تا زمانی که تأیید نکنید، چیزی تغییر نمی‌کند. برای تأیید، پیوند زیر را باز کنید و گذرواژهٔ حساب را وارد کنید."
+      ],
+      [
+        "identity.mail.confirm-email-change.customer.sessions",
+        "10d8e502b5f2",
+        "پس از تأیید، با این نشانی وارد می‌شوید و همهٔ دستگاه‌ها خارج می‌شوند."
+      ],
+      [
+        "identity.mail.confirm-email-change.customer.expiry",
+        "87214d30c73a",
+        "این پیوند به مدت {duration} و فقط یک بار کار می‌کند."
       ],
       ["identity.mail.confirm-email-change.customer.action", "7691631fca75", "تأیید ایمیل جدید"],
       [
@@ -3737,9 +3762,14 @@
         "درخواست تغییر ایمیل ورود شما ثبت شد"
       ],
       [
-        "identity.mail.email-change-requested.customer.body",
-        "f2ce5dae35cd",
-        "در {time} تیم پشتیبانی ما درخواست کرد ایمیل ورود حساب مشتری شما به {address} تغییر کند. تا زمانی که این تغییر از آن نشانی و با گذرواژهٔ شما تأیید نشود، چیزی تغییر نمی‌کند. شما همچنان با این نشانی وارد می‌شوید."
+        "identity.mail.email-change-requested.customer.event",
+        "bf555b13816c",
+        "در {time} تیم پشتیبانی ما درخواست کرد ایمیل ورود حساب مشتری شما به {address} تغییر کند. تا زمانی که این تغییر از آن نشانی و با گذرواژهٔ شما تأیید نشود، چیزی تغییر نمی‌کند."
+      ],
+      [
+        "identity.mail.email-change-requested.customer.until-then",
+        "67c709eab620",
+        "شما همچنان با این نشانی وارد می‌شوید."
       ],
       [
         "identity.mail.email-changed.customer.subject",
@@ -3748,9 +3778,19 @@
       ],
       ["identity.mail.email-changed.customer.heading", "e4ae0669bca4", "ایمیل ورود شما تغییر کرد"],
       [
-        "identity.mail.email-changed.customer.body",
-        "32bf7fc642dc",
-        "در {time} ایمیل ورود حساب مشتری شما به {address} تغییر کرد. همهٔ دستگاه‌ها خارج شدند. با این نشانی دیگر نمی‌توان وارد حساب شد."
+        "identity.mail.email-changed.customer.event",
+        "961be7570336",
+        "در {time} ایمیل ورود حساب مشتری شما به {address} تغییر کرد."
+      ],
+      [
+        "identity.mail.email-changed.customer.sessions",
+        "7b2028d9df34",
+        "همهٔ دستگاه‌ها خارج شدند."
+      ],
+      [
+        "identity.mail.email-changed.customer.old-address",
+        "bc0944e3363f",
+        "با این نشانی دیگر نمی‌توان وارد حساب شد."
       ],
       [
         "identity.mail.common.account-line.customer",
@@ -3780,9 +3820,14 @@
         "این کد را در صفحه‌ای از Mondapac که آن را درخواست کردید وارد کنید:"
       ],
       [
-        "identity.mail.sign-in-code.customer.details",
-        "46af15c2958d",
-        "این کد به مدت {duration} و فقط در مرورگری که آن را درخواست کرده کار می‌کند. در {time} درخواست شده است. هرگز آن را به کسی ندهید: Mondapac هرگز آن را از شما نمی‌خواهد."
+        "identity.mail.sign-in-code.customer.limits",
+        "3ff880ad91a8",
+        "این کد به مدت {duration} و فقط در مرورگری که آن را درخواست کرده کار می‌کند. در {time} درخواست شده است."
+      ],
+      [
+        "identity.mail.sign-in-code.customer.never-share",
+        "1ece41a62c6d",
+        "هرگز آن را به کسی ندهید: Mondapac هرگز آن را از شما نمی‌خواهد."
       ],
       [
         "identity.mail.credit-confirmation-code.customer.subject",
@@ -3800,9 +3845,14 @@
         "برای پرداخت با اعتبار فروشگاه، این کد را در صفحه‌ای از Mondapac که آن را درخواست کردید وارد کنید:"
       ],
       [
-        "identity.mail.credit-confirmation-code.customer.details",
-        "46af15c2958d",
-        "این کد به مدت {duration} و فقط در مرورگری که آن را درخواست کرده کار می‌کند. در {time} درخواست شده است. هرگز آن را به کسی ندهید: Mondapac هرگز آن را از شما نمی‌خواهد."
+        "identity.mail.credit-confirmation-code.customer.limits",
+        "3ff880ad91a8",
+        "این کد به مدت {duration} و فقط در مرورگری که آن را درخواست کرده کار می‌کند. در {time} درخواست شده است."
+      ],
+      [
+        "identity.mail.credit-confirmation-code.customer.never-share",
+        "1ece41a62c6d",
+        "هرگز آن را به کسی ندهید: Mondapac هرگز آن را از شما نمی‌خواهد."
       ],
       [
         "identity.mail.common.contact-support",
@@ -8435,9 +8485,14 @@
       ],
       ["identity.mail.existing-account.customer.heading", "2f85548f7438", "لديك حساب بالفعل"],
       [
-        "identity.mail.existing-account.customer.body",
-        "0e6bce2a9a1c",
-        "حاول شخص ما إنشاء حساب عميل في Mondapac بهذا البريد الإلكتروني. لديك حساب بالفعل، لذا لم يتغير شيء. إذا نسيت كلمة المرور، يمكنك إعادة تعيينها من صفحة تسجيل الدخول."
+        "identity.mail.existing-account.customer.event",
+        "44b7fff3e12d",
+        "حاول شخص ما إنشاء حساب عميل في Mondapac بهذا البريد الإلكتروني. لديك حساب بالفعل، لذا لم يتغير شيء."
+      ],
+      [
+        "identity.mail.existing-account.customer.help",
+        "3449ff6e2e69",
+        "إذا نسيت كلمة المرور، يمكنك إعادة تعيينها من صفحة تسجيل الدخول."
       ],
       ["identity.mail.existing-account.customer.action", "bfd402b2f6f3", "تسجيل الدخول"],
       [
@@ -8447,9 +8502,14 @@
       ],
       ["identity.mail.reset-password.customer.heading", "59fa4379be1f", "إعادة تعيين كلمة المرور"],
       [
-        "identity.mail.reset-password.customer.body",
-        "a96ad9fda79d",
-        "افتح الرابط أدناه لاختيار كلمة مرور جديدة. يعمل الرابط لمدة {duration} ولمرة واحدة فقط. اختيار كلمة مرور جديدة يسجّل خروجك من كل الأجهزة."
+        "identity.mail.reset-password.customer.instruction",
+        "f70914ab7c11",
+        "افتح الرابط أدناه لاختيار كلمة مرور جديدة. يعمل الرابط لمدة {duration} ولمرة واحدة فقط."
+      ],
+      [
+        "identity.mail.reset-password.customer.sessions",
+        "4b10f94a0761",
+        "اختيار كلمة مرور جديدة يسجّل خروجك من كل الأجهزة."
       ],
       ["identity.mail.reset-password.customer.action", "833b8512168f", "اختر كلمة مرور جديدة"],
       [
@@ -8459,9 +8519,14 @@
       ],
       ["identity.mail.password-changed.customer.heading", "08290c90bafc", "تم تغيير كلمة المرور"],
       [
-        "identity.mail.password-changed.customer.body",
-        "f1fc799c1385",
-        "تم تغيير كلمة المرور لحساب العميل الخاص بك في {time}. تم تسجيل الخروج من جلساتك المفتوحة الأخرى."
+        "identity.mail.password-changed.customer.event",
+        "7e17d6d8b377",
+        "تم تغيير كلمة المرور لحساب العميل الخاص بك في {time}."
+      ],
+      [
+        "identity.mail.password-changed.customer.sessions",
+        "243a53a53daa",
+        "تم تسجيل الخروج من جلساتك المفتوحة الأخرى."
       ],
       [
         "identity.mail.confirm-email-change.customer.subject",
@@ -8474,9 +8539,19 @@
         "أكّد بريدك الإلكتروني الجديد لتسجيل الدخول"
       ],
       [
-        "identity.mail.confirm-email-change.customer.body",
-        "c7cb04d7e86a",
-        "طُلب من دعم Mondapac تغيير البريد الإلكتروني لتسجيل الدخول لحساب عميل إلى هذا العنوان. لن يتغير شيء حتى تؤكد. للتأكيد، افتح الرابط أدناه وأدخل كلمة مرور الحساب. بعد التأكيد، تسجّل الدخول بهذا العنوان ويُسجَّل الخروج من كل الأجهزة. يعمل الرابط لمدة {duration} ولمرة واحدة فقط."
+        "identity.mail.confirm-email-change.customer.event",
+        "7677b5e8934d",
+        "طُلب من دعم Mondapac تغيير البريد الإلكتروني لتسجيل الدخول لحساب عميل إلى هذا العنوان. لن يتغير شيء حتى تؤكد. للتأكيد، افتح الرابط أدناه وأدخل كلمة مرور الحساب."
+      ],
+      [
+        "identity.mail.confirm-email-change.customer.sessions",
+        "10d8e502b5f2",
+        "بعد التأكيد، تسجّل الدخول بهذا العنوان ويُسجَّل الخروج من كل الأجهزة."
+      ],
+      [
+        "identity.mail.confirm-email-change.customer.expiry",
+        "87214d30c73a",
+        "يعمل الرابط لمدة {duration} ولمرة واحدة فقط."
       ],
       ["identity.mail.confirm-email-change.customer.action", "7691631fca75", "تأكيد البريد الجديد"],
       [
@@ -8490,9 +8565,14 @@
         "طُلب تغيير بريدك الإلكتروني لتسجيل الدخول"
       ],
       [
-        "identity.mail.email-change-requested.customer.body",
-        "f2ce5dae35cd",
-        "في {time} طلب فريق الدعم تغيير البريد الإلكتروني لتسجيل الدخول لحساب العميل الخاص بك إلى {address}. لن يتغير شيء حتى يتم تأكيد التغيير من ذلك العنوان بكلمة مرورك. لا تزال تسجّل الدخول بهذا العنوان."
+        "identity.mail.email-change-requested.customer.event",
+        "bf555b13816c",
+        "في {time} طلب فريق الدعم تغيير البريد الإلكتروني لتسجيل الدخول لحساب العميل الخاص بك إلى {address}. لن يتغير شيء حتى يتم تأكيد التغيير من ذلك العنوان بكلمة مرورك."
+      ],
+      [
+        "identity.mail.email-change-requested.customer.until-then",
+        "67c709eab620",
+        "لا تزال تسجّل الدخول بهذا العنوان."
       ],
       [
         "identity.mail.email-changed.customer.subject",
@@ -8505,9 +8585,19 @@
         "تم تغيير بريدك الإلكتروني لتسجيل الدخول"
       ],
       [
-        "identity.mail.email-changed.customer.body",
-        "32bf7fc642dc",
-        "في {time} تم تغيير البريد الإلكتروني لتسجيل الدخول لحساب العميل الخاص بك إلى {address}. تم تسجيل الخروج من كل الأجهزة. لم يعد هذا العنوان يتيح تسجيل الدخول إلى الحساب."
+        "identity.mail.email-changed.customer.event",
+        "961be7570336",
+        "في {time} تم تغيير البريد الإلكتروني لتسجيل الدخول لحساب العميل الخاص بك إلى {address}."
+      ],
+      [
+        "identity.mail.email-changed.customer.sessions",
+        "7b2028d9df34",
+        "تم تسجيل الخروج من كل الأجهزة."
+      ],
+      [
+        "identity.mail.email-changed.customer.old-address",
+        "bc0944e3363f",
+        "لم يعد هذا العنوان يتيح تسجيل الدخول إلى الحساب."
       ],
       [
         "identity.mail.common.account-line.customer",
@@ -8537,9 +8627,14 @@
         "أدخل هذا الرمز في صفحة Mondapac التي طلبته منها:"
       ],
       [
-        "identity.mail.sign-in-code.customer.details",
-        "46af15c2958d",
-        "يعمل الرمز لمدة {duration} وفقط في المتصفح الذي طلبه. طُلب في {time}. لا تشاركه أبدًا: لن تطلبه منك Mondapac أبدًا."
+        "identity.mail.sign-in-code.customer.limits",
+        "3ff880ad91a8",
+        "يعمل الرمز لمدة {duration} وفقط في المتصفح الذي طلبه. طُلب في {time}."
+      ],
+      [
+        "identity.mail.sign-in-code.customer.never-share",
+        "1ece41a62c6d",
+        "لا تشاركه أبدًا: لن تطلبه منك Mondapac أبدًا."
       ],
       [
         "identity.mail.credit-confirmation-code.customer.subject",
@@ -8553,9 +8648,14 @@
         "للدفع برصيد متجرك، أدخل هذا الرمز في صفحة Mondapac التي طلبته منها:"
       ],
       [
-        "identity.mail.credit-confirmation-code.customer.details",
-        "46af15c2958d",
-        "يعمل الرمز لمدة {duration} وفقط في المتصفح الذي طلبه. طُلب في {time}. لا تشاركه أبدًا: لن تطلبه منك Mondapac أبدًا."
+        "identity.mail.credit-confirmation-code.customer.limits",
+        "3ff880ad91a8",
+        "يعمل الرمز لمدة {duration} وفقط في المتصفح الذي طلبه. طُلب في {time}."
+      ],
+      [
+        "identity.mail.credit-confirmation-code.customer.never-share",
+        "1ece41a62c6d",
+        "لا تشاركه أبدًا: لن تطلبه منك Mondapac أبدًا."
       ],
       [
         "identity.mail.common.contact-support",

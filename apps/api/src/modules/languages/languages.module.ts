@@ -18,6 +18,7 @@ import { MARKET_LOCALES, type MarketLocales } from '../../platform/languages/mar
 import { PANEL_LANGUAGES, type PanelLanguages } from '../../platform/languages/panel-languages';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { HostedMarketContexts } from '../../platform/languages/hosted-market-contexts';
+import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { registerEvents } from '../../platform/events/event-catalogue';
@@ -91,6 +92,7 @@ import { SyncTranslationKeys } from './application/use-cases/sync-translation-ke
 import { SyncPageTexts } from './application/use-cases/sync-page-texts.use-case';
 import { CountMailLanguages } from './application/use-cases/count-mail-languages.use-case';
 import { SyncMailText } from './application/use-cases/sync-mail-text.use-case';
+import { ReadOutdatedMailKeys } from './application/use-cases/read-outdated-mail-keys.use-case';
 import { ReadPageTexts } from './application/use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from './application/use-cases/read-reviewed-page-keys.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
@@ -308,20 +310,21 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * turning off needs a reason and no code. Other modules read the Market's languages through
  * {@link LANGUAGES_FACADE}; identity, which may import no module, reads the same answers through
  * the platform token {@link MARKET_LANGUAGES}, which is why this module is global (like
- * system-requests). languages imports no module. The translation store (build phase 5: the key
+ * system-requests). languages imports identity (whether an account manages the languages) and lists (saved
+ * filters), no other module. The translation store (build phase 5: the key
  * catalogue synced from the build-time manifest as a release step, translations per Market and
  * language with the ICU and claim checks, the second approval of sensitive texts, and the versioned
  * catalogue of Published languages) lives in the same module, and so does the staff preview of a
  * Draft language on the buyer site (build phase 8). The full publish gate (build phase 10): six
  * checks, the lawyer's sign-off of the legal pages and the native reviewer's sign-off; the owners of
  * fixed lists (catalog, certification) are bound to {@link FIXED_LIST_COVERAGE} by
- * `LanguagesGateBindingModule`, which keeps languages importing no module of theirs. Each panel has
+ * `LanguagesGateBindingModule`, which keeps languages from importing their modules. Each panel has
  * its own published languages, gate and private texts, and a translator's account may be limited to
  * languages and surfaces (ADR-0068).
  */
 @Global()
 @Module({
-  imports: [ListsModule],
+  imports: [IdentityModule, ListsModule],
   controllers: [
     AdminLanguagesController,
     AdminTranslationsController,
@@ -407,6 +410,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadReviewedPageKeys,
       SyncMailText,
       CountMailLanguages,
+      ReadOutdatedMailKeys,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
       (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
@@ -438,6 +442,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadReviewedPageKeys,
         SyncMailText,
         CountMailLanguages,
+        ReadOutdatedMailKeys,
       ],
       useFactory: (
         read: ReadMarketLanguages,
@@ -449,6 +454,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         reviewed: ReadReviewedPageKeys,
         syncMail: SyncMailText,
         countLanguages: CountMailLanguages,
+        outdatedKeys: ReadOutdatedMailKeys,
       ) =>
         new LanguagesFacadeImplementation(
           read,
@@ -456,7 +462,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           catalogue,
           mailCatalogue,
           { sync: syncPages, read: readPages, reviewed },
-          { sync: syncMail, count: countLanguages },
+          { sync: syncMail, count: countLanguages, outdated: outdatedKeys },
         ),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },

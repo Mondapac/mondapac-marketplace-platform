@@ -1,5 +1,5 @@
 import { followingTexts } from '../../../../test/support/followed-texts';
-import { composeMail, isValuePart, partKey, withFooterLines } from './compose-mail';
+import { composeMail, isValuePart, mailKey, partKey, withFooterLines } from './compose-mail';
 import {
   NOTE_PART_TYPES,
   TEXT_PART_TYPES,
@@ -34,6 +34,9 @@ const EVERY: MailTexts = {
     part('code', 'code', 'Your code', { value: 'code' }),
     part('safety', 'security', 'Never share it.', { gap: 'space' }),
     part('when', 'detail', 'Asked for on Monday.'),
+    part('step', 'row', 'Bank account: Connect it: today'),
+    part('step-two', 'row', '住所：確認', { gap: 'line' }),
+    part('step-three', 'row', 'No label', { gap: 'line' }),
     part('button', 'button', 'View it', { value: 'url' }),
     part('button-note', 'button-note', 'you will be asked to sign in'),
     part('ignore', 'small-print', 'Ignore this if it was not you.'),
@@ -88,6 +91,10 @@ describe('a mail made of typed parts', () => {
         '',
         'Asked for on Monday.',
         '',
+        'Bank account: Connect it: today',
+        '住所：確認',
+        'No label',
+        '',
         'View it (you will be asked to sign in):',
         'https://s.test/1',
         '',
@@ -135,6 +142,14 @@ describe('a mail made of typed parts', () => {
         { kind: 'code', code: '482913' },
         { kind: 'notice', tone: 'security', text: 'Never share it.' },
         { kind: 'detail', text: 'Asked for on Monday.' },
+        {
+          kind: 'facts',
+          rows: [
+            { label: 'Bank account', value: 'Connect it: today' },
+            { label: '住所', value: '確認' },
+          ],
+        },
+        { kind: 'paragraph', text: 'No label' },
       ],
       actions: [
         { label: 'View it', url: 'https://s.test/1', note: 'You will be asked to sign in.' },
@@ -149,7 +164,9 @@ describe('a mail made of typed parts', () => {
     const own = Object.fromEntries(
       EVERY.parts.map((entry) => [
         partKey(ID, entry),
-        entry.type === 'subject' ? 'دربارهٔ {reference}' : `متن ${entry.id}`,
+        entry.type === 'subject'
+          ? 'دربارهٔ {reference}'
+          : `متن ${entry.id}${entry.text.includes(':') || entry.text.includes('：') ? ': واژه' : ''}`,
       ]),
     );
     const translated = composeMail(ID, EVERY, VALUES, followingTexts(ID, EVERY, own));
@@ -305,6 +322,66 @@ describe('a mail made of typed parts', () => {
     });
   });
 
+  const few = (...parts: MailPart[]): MailTexts => ({
+    ...EVERY,
+    parts: [part('subject', 'subject', 'S'), ...parts],
+  });
+
+  it('leaves out an optional text without the value it speaks of', () => {
+    const lock = part('lock', 'paragraph', 'Locked for {duration}.', {
+      slots: { allowed: ['duration'], required: ['duration'] },
+      optional: true,
+    });
+    const texts = few(part('event', 'paragraph', 'It changed.'), lock);
+    expect(composeMail(ID, texts, { duration: '48 hours' }).text).toBe(
+      'It changed.\n\nLocked for 48 hours.\n',
+    );
+    for (const values of [{}, { duration: '' }] as Record<string, string>[]) {
+      expect(composeMail(ID, texts, values).text).toBe('It changed.\n');
+    }
+    // One that is not optional shows what was forgotten.
+    const needed = few({ ...lock, optional: undefined });
+    expect(composeMail(ID, needed, {}).text).toContain('{duration}');
+  });
+
+  it('puts a code under its sentence, and never in the preview line', () => {
+    const code = part('body', 'code', 'Enter this code:', { value: 'code', apart: true });
+    const { text, document } = composeMail(ID, few(code), { code: '482913' });
+    expect(text).toBe('Enter this code:\n\n482913\n');
+    expect(document.blocks).toEqual([
+      { kind: 'paragraph', text: 'Enter this code:' },
+      { kind: 'code', code: '482913' },
+    ]);
+    expect(document.preheader).toBe('Enter this code.');
+  });
+
+  it('goes on in the paragraph before, with a space only where the script has one', () => {
+    const two = (first: string, second: string) =>
+      composeMail(
+        ID,
+        few(part('one', 'paragraph', first), part('two', 'paragraph', second, { gap: 'space' })),
+        {},
+      );
+    expect(two('One.', 'Two.').text).toBe('One. Two.\n');
+    expect(two('一。', '二。').text).toBe('一。二。\n');
+    expect(two('One.', 'Two.').document.blocks).toEqual([{ kind: 'paragraph', text: 'One. Two.' }]);
+    expect(two('一。', '二。').document.blocks).toEqual([{ kind: 'paragraph', text: '一。二。' }]);
+  });
+
+  it('has a translation key per part, per state, or shared by several mails', () => {
+    const own = part('body', 'paragraph', 'Words');
+    expect(partKey(mailKey('m', null), own)).toBe('m.body');
+    expect(partKey(mailKey('m', 'late'), own)).toBe('m.late.body');
+    const shared = part('footer', 'footer-line', 'Bye', { key: 'common.footer' });
+    expect(partKey(mailKey('m', 'late'), shared)).toBe('common.footer');
+    const texts = few(shared);
+    const translated = { [`${ID}.subject`]: 'T', 'common.footer': 'Tschüss' };
+    expect(composeMail(ID, texts, {}, followingTexts(ID, texts, translated))).toMatchObject({
+      text: 'Tschüss\n',
+      translated: true,
+    });
+  });
+
   it('puts the lines of the marketing footer under the document', () => {
     expect(withFooterLines(mail.document, '\n--\r\nYou agreed.\rStop: https://u.test\n')).toEqual({
       ...mail.document,
@@ -420,7 +497,9 @@ describe.each(ALL_TEXTS)('the parts of %s (state %s)', (_id, _state, texts) => {
   it('lock the label of a value and a safety line; the words of a button may change, its link not', () => {
     for (const entry of texts.parts) {
       const label = isValuePart(entry) && entry.type !== 'button';
-      if (label || entry.type === 'security') expect(entry.lock).not.toBeNull();
+      // A shared text cannot be edited in one mail: the others say it under the same key.
+      const shared = 'key' in entry;
+      if (label || shared || entry.type === 'security') expect(entry.lock).not.toBeNull();
     }
   });
 });

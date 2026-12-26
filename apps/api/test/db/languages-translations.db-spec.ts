@@ -29,6 +29,7 @@ import { SaveTranslation } from '../../src/modules/languages/application/use-cas
 import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
 import { SyncPageTexts } from '../../src/modules/languages/application/use-cases/sync-page-texts.use-case';
 import { SyncMailText } from '../../src/modules/languages/application/use-cases/sync-mail-text.use-case';
+import { ReadOutdatedMailKeys } from '../../src/modules/languages/application/use-cases/read-outdated-mail-keys.use-case';
 import { CountMailLanguages } from '../../src/modules/languages/application/use-cases/count-mail-languages.use-case';
 import { ReadPageTexts } from '../../src/modules/languages/application/use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from '../../src/modules/languages/application/use-cases/read-reviewed-page-keys.use-case';
@@ -547,6 +548,47 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         refused: 0,
       },
     });
+    // The text is corrected after the file was made: the old one in the file does not come back.
+    const at = async () =>
+      (
+        await sql.query<{ version: number; text: string }>(
+          `SELECT version, text FROM languages.translations
+            WHERE market_id = $1 AND language = 'fa' AND key = 'header.search'`,
+          [market.marketId],
+        )
+      ).rows[0] as { version: number; text: string };
+    const before = await at();
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Buffer.from(file.value.bytes) as never);
+    const versions = new Map<string, string>();
+    book.getWorksheet('Persian')?.eachRow((row) => {
+      versions.set(row.getCell(3).text, row.getCell(9).text);
+    });
+    expect(versions.get('header.search')).toBe(String(before.version));
+    const save = (text: string, expectedVersion: number) =>
+      new SaveTranslation(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        key: 'header.search',
+        text,
+        expectedVersion,
+      });
+    expect(await save('جستجوی کالا', before.version)).toMatchObject({ ok: true });
+    expect(
+      await new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data: Buffer.from(file.value.bytes).toString('base64'),
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        withoutVersions: false,
+        reviewed: 0,
+        refused: 1,
+        refusedRows: [{ key: 'header.search', code: 'conflict' }],
+      },
+    });
+    expect((await at()).text).toBe('جستجوی کالا');
+    expect(await save(before.text, before.version + 1)).toMatchObject({ ok: true });
   });
 
   it('takes an AI draft, which only a person makes live, and refuses the rest (CHECKs)', async () => {
@@ -1122,7 +1164,16 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       });
       expect(await keyRow(ADDED)).toMatchObject({ edited: true, code_english: null });
       expect(await row()).toMatchObject({ status: 'changed', version: 2 });
+      const outdated = async () =>
+        ok(
+          await new ReadOutdatedMailKeys(gate, deps).execute(
+            testCallContext(market, 'anonymous'),
+            {},
+          ),
+        )?.get(HEADING);
+      expect(await outdated()).toEqual(['fa']);
       ok(await save({ language: 'fa', key: HEADING, text: 'امروز رفت', expectedVersion: 2 }));
+      expect(await outdated()).toBeUndefined();
       expect(await follow(2, 1, { heading: 'It left today!', 'added-1': 'Thanks.' })).toMatchObject(
         { kept: 1 },
       );

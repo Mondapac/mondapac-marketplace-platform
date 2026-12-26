@@ -624,6 +624,7 @@ const SAMPLES = [
   'fa',
   '1',
   'starter',
+  'ordering.order.confirmation',
   '2027',
 ];
 

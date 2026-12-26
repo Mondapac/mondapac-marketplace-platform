@@ -2,7 +2,9 @@ import { ok } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { closeAccount, giveOrderPoints, settleOrderPoints, type PartFacts } from '../domain/ledger';
 import type { GivenAt, OrderPoints } from '../domain/order-points';
-import type { LoyaltyDependencies } from './loyalty-dependencies';
+import { giveActivities, settleActivities, type ActivityOffer } from './activity-points';
+import type { LedgerDependencies, LoyaltyDependencies } from './loyalty-dependencies';
+import type { ActivityRepository } from './ports/activity.repository';
 import type { NothingReason } from './ports/points.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
 
@@ -27,7 +29,12 @@ export interface OrderGift extends GivenAt {
   readonly accountId: Id<'Account'>;
   readonly currency: string;
   readonly placedAt: Temporal.Instant;
+  /** The Market's month of `placedAt`: its first day. */
+  readonly month: string;
+  /** What it can bring beside its points; null: nothing. */
+  readonly activities: ActivityOffer | null;
   readonly parts: readonly {
+    readonly sellerId: Id<'Seller'>;
     readonly sellerOrderId: Id<'SellerOrder'>;
     readonly goods: bigint;
     readonly points: bigint;
@@ -59,15 +66,15 @@ export function decideNothing(
 
 /** Puts the points of an order in as pending: all of its parts, or none. */
 export function giveForOrder(
-  deps: LoyaltyDependencies,
+  deps: LedgerDependencies,
   market: MarketContext,
   gift: OrderGift,
 ): Promise<GiveOutcome> {
   return unit(deps, market, async (now) => {
-    const { orderId, accountId, currency, placedAt, programVersion, plan, rate } = gift;
+    const { orderId, accountId, currency, placedAt, programVersion, plan, rate, month } = gift;
     const parts = gift.parts
       .filter((part) => part.points > 0n)
-      .map(({ sellerOrderId, goods, points }): OrderPoints => ({
+      .map(({ sellerOrderId, sellerId, goods, points }): OrderPoints => ({
         sellerOrderId,
         orderId,
         accountId,
@@ -82,6 +89,7 @@ export function giveForOrder(
         // At once: a refund may have come in while the order was being read.
         checkAt: now,
         placedAt,
+        shop: { sellerId, month },
         settledAt: null,
       }));
     if (parts.length === 0) return nothingFor(deps, market, orderId, 'BELOW_ONE_POINT', now);
@@ -94,8 +102,19 @@ export function giveForOrder(
     if (!(await deps.points.decide(market, orderId, { outcome: 'EARNED' }, now))) {
       return 'decided-before';
     }
-    const given = giveOrderPoints(account, parts);
+    const earned = giveOrderPoints(account, parts);
     await deps.points.addParts(market, parts);
+    const given =
+      gift.activities === null
+        ? earned
+        : await giveActivities(
+            deps,
+            market,
+            gift.activities,
+            { orderId, accountId, programVersion, month, parts },
+            earned,
+            now,
+          );
     await deps.points.saveMovement(market, given.account, given.entries, now);
     return 'given';
   });
@@ -103,9 +122,12 @@ export function giveForOrder(
 
 export type SettleOutcome = 'unknown-part' | 'account-closed' | 'waiting' | 'final' | 'ended';
 
-/** Brings one part's points in line with its refunds, its dispute and its refund window. */
+/**
+ * Brings one part's points in line with its refunds, its dispute and its refund window, and with it the
+ * points of what rests on the part.
+ */
 export function settlePart(
-  deps: LoyaltyDependencies,
+  deps: LedgerDependencies,
   market: MarketContext,
   sellerOrderId: Id<'SellerOrder'>,
   facts: PartFacts,
@@ -119,10 +141,11 @@ export function settlePart(
     if (account === null || part === null) throw new Error('loyalty: a part without an account');
     if (account.closedAt !== null) return 'account-closed';
     const settled = settleOrderPoints(account, part, facts, now);
-    if (settled.entries.length > 0) {
-      await deps.points.saveMovement(market, settled.account, settled.entries, now);
-    }
     if (settled.part !== part) await deps.points.savePart(market, settled.part);
+    if (settled.entries.length > 0) {
+      const moved = await settleActivities(deps, market, settled.part, settled, now);
+      await deps.points.saveMovement(market, moved.account, moved.entries, now);
+    }
     return settled.part.state === 'WAITING'
       ? 'waiting'
       : settled.part.state === 'FINAL'
@@ -133,11 +156,13 @@ export function settlePart(
 
 export interface ForgetBuyerDependencies extends LoyaltyDependencies {
   readonly redemptions: Pick<RedemptionRepository, 'endHeld'>;
+  readonly activities: Pick<ActivityRepository, 'endWaiting' | 'returnBudget'>;
 }
 
 /**
  * The buyer was erased: what is left of the points ends and the account closes, also when there was
- * none, so that an order event that comes late writes nothing. A reward that is being made ends too. The rows stay, with ids only.
+ * none, so that an order event that comes late writes nothing. A reward that is being made ends too. The
+ * rows stay, with ids only.
  */
 export function forgetBuyer(
   deps: ForgetBuyerDependencies,
@@ -150,8 +175,15 @@ export function forgetBuyer(
     if (account.closedAt !== null) return { closed: false };
     const { account: closed, entries } = closeAccount(account, now);
     await deps.points.endWaitingParts(market, accountId, now);
+    const ended = await deps.activities.endWaiting(market, accountId, now);
     await deps.redemptions.endHeld(market, accountId, now);
     await deps.points.saveMovement(market, closed, entries, now);
+    // The months last and in order: all buyers share their rows.
+    for (const month of [...new Set(ended.map((award) => award.month))].sort()) {
+      const back = ended.filter((award) => award.month === month);
+      const points = back.reduce((sum, award) => sum + award.points, 0);
+      await deps.activities.returnBudget(market, month, points);
+    }
     return { closed: true };
   });
 }

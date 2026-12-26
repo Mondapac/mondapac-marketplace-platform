@@ -36,10 +36,38 @@ export interface Reward {
   readonly freeDeliveriesPerMonth?: number | null;
 }
 
+/** The ways to earn beside a purchase (PR 6.5), in the order of the API. */
+export const ACTIVITY_KINDS = [
+  'FIRST_ORDER',
+  'ACCOUNT_COMPLETE',
+  'SHOPS_IN_MONTH',
+  'NEW_SHOP',
+  'NEW_CATEGORY',
+] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+export interface ActivityWay {
+  readonly kind: ActivityKind;
+  readonly on: boolean;
+  readonly points: number;
+  /** Times a month, of a new shop or category; null: once, or once a month. */
+  readonly perMonth: number | null;
+  /** How many shops, of the mission that counts them. */
+  readonly shops: number | null;
+}
+export interface Activities {
+  readonly ways: readonly ActivityWay[];
+  /** The most points one buyer gets for these a month. */
+  readonly monthCap: number;
+  /** The most points all buyers of the Market get for these a month. */
+  readonly monthBudget: number;
+}
+
 export interface ProgramDraft {
   readonly rates: readonly RateRow[];
   readonly rewards: readonly Reward[];
   readonly expiryMonths: number;
+  /** Null: none was ever set. */
+  readonly activities: Activities | null;
 }
 export interface ProgramVersion extends ProgramDraft {
   readonly version: number;
@@ -74,6 +102,12 @@ export type ProgramLoss =
     }
   | { readonly kind: 'LIFE'; readonly before: number; readonly after: number };
 
+/** What a change takes away from the ways to earn; kind null: the most points a month. */
+export interface ActivityLoss {
+  readonly kind: ActivityKind | null;
+  readonly change: 'REMOVED' | 'LESS' | 'HARDER';
+}
+
 export interface PlanColumn {
   readonly id: string;
   readonly name: string;
@@ -99,6 +133,8 @@ export interface PointsProgram {
   };
   /** The first Market day (`YYYY-MM-DD`) on which such a change may start. */
   readonly earliestWorseStart: string;
+  /** Points the ways beside a purchase gave this month. */
+  readonly activitiesGiven: number;
   readonly enabled: boolean;
   readonly taxConfirmed: boolean;
 }
@@ -110,7 +146,9 @@ export interface FieldIssue {
 export interface ProgramPreview {
   readonly fields: readonly FieldIssue[];
   readonly losses: readonly ProgramLoss[];
+  readonly activityLosses: readonly ActivityLoss[];
   readonly unchanged: boolean;
+  /** The first day it can start (`YYYY-MM-DD`); null: at once. */
   readonly earliestStart: string | null;
   readonly cost: {
     /** What 100 major units of goods cost with the best money reward, at most. */
@@ -121,6 +159,8 @@ export interface ProgramPreview {
     }[];
     readonly lowBps: number;
     readonly highBps: number;
+    /** The whole monthly budget of the other ways to earn; null while none is on. */
+    readonly activitiesMinor: string | null;
   } | null;
   readonly month: {
     readonly salesMinor: string;

@@ -412,6 +412,7 @@ describe.each(TEST_MARKETS)('reporting discount uses in market %s (database)', (
                 buyerFirst: { order: buyerFirst, withSeller: buyerFirst },
               },
               [{ categoryId: UNKNOWN_CATEGORY, goods, units: 1 }],
+              { sellerRegistered: null, sellerZone: null, lines: [{ goods, rateBps: 1000 }] },
             ),
           ),
         { isolation: 'serializable' },

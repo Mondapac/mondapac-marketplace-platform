@@ -7,7 +7,8 @@ import type { MailFamily } from '../layout/email-tokens';
 /**
  * What a part is, and so how the layout shows it (email standard section 4). Nothing about the look
  * is worked out from the words. The first group is a text; the second is a label beside a value that
- * the platform fills in; the third belongs to the part before it.
+ * the platform fills in; the third belongs to the part before it. A `row` is a text with its own
+ * label, "Label: words", shown like a fact.
  */
 export const TEXT_PART_TYPES = [
   'subject',
@@ -16,6 +17,7 @@ export const TEXT_PART_TYPES = [
   'info',
   'security',
   'detail',
+  'row',
   'small-print',
   'footer-line',
 ] as const;
@@ -38,6 +40,8 @@ export type MailPartLock = 'data' | 'safety' | 'shared' | 'condition';
 interface PartBase {
   /** Unique in the mail; the last piece of its translation key. */
   readonly id: string;
+  /** The whole translation key of a text that several mails share; absent: `<mail id>.<part id>`. */
+  readonly key?: string;
   /** What the panel calls the part. */
   readonly name: string;
   /** The English text. In a value part it is the label; the value never stands in it. */
@@ -80,6 +84,8 @@ export interface ValuePart extends PartBase {
   readonly optional?: true;
   /** A button on one line of the plain text ("Label: link") instead of the link on its own line. */
   readonly inline?: true;
+  /** A code whose text is a sentence with its own colon: the code is a paragraph under it. */
+  readonly apart?: true;
   /** A button to a delivery company's own tracking page. */
   readonly tracking?: true;
 }

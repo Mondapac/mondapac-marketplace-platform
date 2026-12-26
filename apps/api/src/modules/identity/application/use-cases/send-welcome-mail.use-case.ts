@@ -106,19 +106,16 @@ export class SendWelcomeMail extends UseCase<
       if (target === null) {
         throw new Error(`send-welcome-mail: no seller sign-in page in ${market.marketId}`);
       }
-      const composed = this.deps.composer.compose(market, {
+      const composed = await this.deps.composer.compose(market, {
         template: 'welcome',
         population: 'seller',
         url: target,
         approvalRequired: input.accessState === 'pending',
       });
       await this.deps.transport.send({
-        mail: composed.mail,
+        ...composed,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       });
     }

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-emails-list-missing-translations",
+  "area": "admin",
+  "title": "Emails list: show translations that are missing or wait for approval",
+  "desc": "The filter and Needs attention of Settings > Messages > Emails count only translations whose English changed. A part with no translation, or one that waits for approval, also makes the whole email go out in English, but the list does not show it. Let the languages facade answer every key that is not live in an added language, with the reason, and decide how Draft languages count.",
+  "src": "PR 2531, review by the architect",
+  "date": "2026-12-26",
+  "trig": "Before an added language of the customer emails is published",
+  "prio": "متوسط",
+  "status": "موکول"
+}

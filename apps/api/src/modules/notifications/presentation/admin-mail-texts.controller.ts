@@ -22,28 +22,42 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiPayloadTooLargeResponse,
+  ApiProduces,
   ApiQuery,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
+  ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { writeChunks } from '../../../platform/list-export';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { CountMailTexts } from '../application/use-cases/count-mail-texts.use-case';
+import {
+  ExportMailTexts,
+  MAIL_TEXT_EXPORT_COLUMNS,
+  type MailTextListFailure,
+} from '../application/use-cases/export-mail-texts.use-case';
 import { DiscardMailTextDraft } from '../application/use-cases/discard-mail-text-draft.use-case';
-import { ListMailTexts } from '../application/use-cases/list-mail-texts.use-case';
+import {
+  ListMailTexts,
+  MAIL_TEXT_SORTS,
+  MAIL_TEXT_TOPICS,
+  MAIL_TEXT_VIEWS,
+} from '../application/use-cases/list-mail-texts.use-case';
 import { PublishMailText } from '../application/use-cases/publish-mail-text.use-case';
 import { ReturnMailTexts } from '../application/use-cases/return-mail-texts.use-case';
 import {
   SaveMailTextDraft,
   type DraftSource,
-  type MailTextFailure,
 } from '../application/use-cases/save-mail-text-draft.use-case';
 import { ViewMailTextHistory } from '../application/use-cases/view-mail-text-history.use-case';
 import { PreviewMailText } from '../application/use-cases/preview-mail-text.use-case';
@@ -57,6 +71,7 @@ import {
   MailTextDraftBody,
   MailTextHistoryBody,
   mailTextHistoryBody,
+  MailTextCountsBody,
   MailTextListBody,
   mailTextListBody,
   MailTextPreviewBody,
@@ -111,6 +126,8 @@ export class AdminMailTextsController {
 
   constructor(
     private readonly listed: ListMailTexts,
+    private readonly counted: CountMailTexts,
+    private readonly exporting: ExportMailTexts,
     private readonly viewed: ViewMailText,
     private readonly past: ViewMailTextHistory,
     private readonly saving: SaveMailTextDraft,
@@ -124,20 +141,117 @@ export class AdminMailTextsController {
   @Get()
   @ApiOperation({
     summary: 'Every email the platform sends, and what became of its text (admin)',
-    description: 'Needs notifications.mail-text.view. About a hundred rows, so there are no pages.',
+    description:
+      'Needs notifications.mail-text.view. Views (`view`: all, customers, sellers, admins, agents, ' +
+      'edited, attention); `q` searches the name, the subject and the words that are sent; filters below; ' +
+      'page numbers (`paging=pages`) or Previous and Next.',
   })
+  @ApiQuery({ name: 'view', required: false, enum: MAIL_TEXT_VIEWS })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'recipient', required: false })
+  @ApiQuery({ name: 'topic', required: false, enum: MAIL_TEXT_TOPICS })
+  @ApiQuery({ name: 'text', required: false, enum: ['default', 'edited', 'draft'] })
+  @ApiQuery({
+    name: 'translation',
+    required: false,
+    enum: ['up-to-date', 'out-of-date', 'not-translated'],
+  })
+  @ApiQuery({ name: 'editor', required: false, description: 'The account of the last change.' })
+  @ApiQuery({ name: 'changedFrom', required: false, description: 'An instant; inclusive.' })
+  @ApiQuery({ name: 'changedTo', required: false, description: 'An instant; exclusive.' })
+  @ApiQuery({ name: 'sort', required: false, enum: MAIL_TEXT_SORTS })
+  @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
+  @ApiQuery({ name: 'paging', required: false, enum: ['pages', 'prev-next'] })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false, description: '1 to 100; default 25.' })
   @ApiOkResponse({ type: MailTextListBody })
+  @ApiBadRequestResponse(INVALID)
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse(DENIED)
   async list(
     @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
     @Res({ passthrough: true }) response: Response,
   ): Promise<MailTextListBody> {
-    const result = await this.listed.execute(context, {});
+    const result = await this.listed.execute(context, query);
     return mailTextListBody(this.answer('list-mail-texts-route', context, response, result));
   }
 
-  // Before the routes with `:mail`: this is no email.
+  // These stand before the routes with `:mail`: their names are no emails.
+  @Get('counts')
+  @ApiOperation({
+    summary: 'How many emails each view of the list holds (admin)',
+    description:
+      'Needs notifications.mail-text.view. Takes the search and the filters of the list, without its view, ' +
+      'sort and page.',
+  })
+  @ApiOkResponse({ type: MailTextCountsBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  async counts(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<MailTextCountsBody> {
+    const result = await this.counted.execute(context, query);
+    const counts = this.answer('count-mail-texts-route', context, response, result);
+    return { counts: { ...counts } };
+  }
+
+  @Get('export')
+  @ApiOperation({
+    summary: 'The list of the emails as a CSV or XLSX file (admin)',
+    description:
+      'Needs notifications.mail-text.view. `format` csv (default) or xlsx; `columns` adds ' +
+      `${MAIL_TEXT_EXPORT_COLUMNS.join(', ')} (comma-separated); the id, the name and when it is sent are ` +
+      'always there. The emails are `ids` (comma-separated, at most 200) or the view, search, filters and ' +
+      'sort of the list. A CSV cell that starts like a formula gets a leading quote.',
+  })
+  @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })
+  @ApiQuery({ name: 'columns', required: false })
+  @ApiQuery({ name: 'ids', required: false })
+  @ApiProduces('text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiOkResponse({ description: 'emails-<date>.csv or .xlsx, as an attachment' })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max)' })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'notifications.mail-text-translations-unknown: the filter needs the translations',
+  })
+  async download(
+    @Call() context: CallContext,
+    @Query() query: Record<string, unknown>,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.exporting.execute(context, query);
+    const { filename, contentType, chunks } = this.answer(
+      'export-mail-texts-route',
+      context,
+      response,
+      result,
+    );
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      // The status is sent already: end the connection, so the reader sees a failed download.
+      this.#logger.warn({
+        msg: 'notifications.export-mail-texts-route',
+        code: 'stream-failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      response.destroy();
+    }
+  }
+
   @Post('return-all')
   @HttpCode(200)
   @ApiOperation({
@@ -478,7 +592,7 @@ export class AdminMailTextsController {
     route: string,
     context: CallContext,
     response: Response,
-    result: Result<T, MailTextFailure>,
+    result: Result<T, MailTextListFailure>,
   ): T {
     response.setHeader('Cache-Control', 'no-store');
     this.#logger.log({

@@ -46,7 +46,7 @@ export interface MailTextDependencies extends NotificationsDependencies {
   /** System requests: a second admin's look at a publish, when the Market asks for one. */
   readonly review: SystemRequestRecorder;
   readonly authorisation: AuthorisationCheck;
-  readonly languages: Pick<LanguagesFacade, 'mailLanguageCount'>;
+  readonly languages: Pick<LanguagesFacade, 'mailLanguageCount' | 'outdatedMailKeys'>;
 }
 
 export type FieldProblem = { readonly path: string; readonly code: string };

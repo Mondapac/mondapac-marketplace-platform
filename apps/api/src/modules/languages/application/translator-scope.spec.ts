@@ -108,6 +108,7 @@ describe.each([['AU'], ['ZZ']] as const)('translator scopes of market %s', (code
   let audit: RecordingAudit;
   /** The accounts that hold `languages.language.manage`. */
   let managers: string[];
+  let managersUnreadable: boolean;
   let deps: TranslationListDependencies & GateDependencies;
 
   const value = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
@@ -150,6 +151,7 @@ describe.each([['AU'], ['ZZ']] as const)('translator scopes of market %s', (code
     scopes = new InMemoryTranslatorScopes();
     audit = new RecordingAudit();
     managers = [ADMIN];
+    managersUnreadable = false;
     const languages = new InMemoryMarketLanguages();
     languages.rows.set(
       market.marketId,
@@ -177,7 +179,10 @@ describe.each([['AU'], ['ZZ']] as const)('translator scopes of market %s', (code
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
       translators: new StoreTranslatorAccess(unitOfWork, scopes, {
-        managesLanguages: (_context, accountId) => Promise.resolve(managers.includes(accountId)),
+        managesLanguages: (_context, accountId) =>
+          managersUnreadable
+            ? Promise.reject(new Error('no connection'))
+            : Promise.resolve(managers.includes(accountId)),
       }),
     } as unknown as typeof deps;
     value(await new SyncTranslationKeys(gate, deps).execute(testCallContext(market, 'system'), {}));
@@ -248,6 +253,12 @@ describe.each([['AU'], ['ZZ']] as const)('translator scopes of market %s', (code
       managers.push(TRANSLATOR);
       value(await save('header.search'));
       value(await save('seller-panel.nav.home', 'ar'));
+    });
+
+    it('nobody translates while it cannot be read who manages the languages', async () => {
+      managers.push(TRANSLATOR);
+      managersUnreadable = true;
+      expect(await save('header.search')).toEqual(DENIED);
     });
 
     it('an account with the translation permissions alone translates and sees nothing', async () => {

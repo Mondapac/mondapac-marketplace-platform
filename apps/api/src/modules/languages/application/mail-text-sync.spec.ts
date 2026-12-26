@@ -24,6 +24,7 @@ import { InMemoryTranslations } from './testing/in-memory-translations';
 import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import type { TranslationsDependencies } from './translations-dependencies';
 import { ApproveTranslation } from './use-cases/approve-translation.use-case';
+import { ReadOutdatedMailKeys } from './use-cases/read-outdated-mail-keys.use-case';
 import { CountMailLanguages } from './use-cases/count-mail-languages.use-case';
 import { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
 import { SaveTranslation } from './use-cases/save-translation.use-case';
@@ -361,6 +362,19 @@ describe.each(['AU', 'ZZ'] as const)('the translations of an edited mail in mark
     expect(await count(MAIL)).toBe(2);
     expect(await count('notifications.order-ready')).toBe(0);
     expect(await count('header')).toBeNull();
+  });
+
+  it('names the texts whose translation is behind, by key, and in which languages', async () => {
+    const outdated = async () =>
+      ok(
+        await new ReadOutdatedMailKeys(gate, deps).execute(
+          testCallContext(market, 'anonymous'),
+          {},
+        ),
+      );
+    expect(await outdated()).toEqual(new Map());
+    ok(await follow(1, 1, parts('Hello')));
+    expect(await outdated()).toEqual(new Map([[HEADING, ['fa']]]));
   });
 
   describe('a protected text', () => {

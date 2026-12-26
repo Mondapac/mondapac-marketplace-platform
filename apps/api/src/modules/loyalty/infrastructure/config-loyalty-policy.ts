@@ -12,21 +12,21 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
   constructor(private readonly markets: MarketRegistry) {}
 
   settings(market: MarketContext): LoyaltySettings {
-    const { loyalty, promotions } = this.markets.get(market.marketId);
+    const { loyalty, promotions, timezone } = this.markets.get(market.marketId);
     return {
       enabled: loyalty?.enabled === true,
       // The Market's one flag for every reward the platform pays.
       taxConfirmed: promotions?.gstRulingConfirmed === true,
+      timeZone: timezone,
     };
   }
 
   program(market: MarketContext): ProgramSettings | null {
-    const { loyalty, defaultCurrency, timezone } = this.markets.get(market.marketId);
+    const { loyalty, defaultCurrency } = this.markets.get(market.marketId);
     if (loyalty === undefined) return null;
     return {
       ...this.settings(market),
       currency: defaultCurrency,
-      timeZone: timezone,
       maxRewardMinor: BigInt(loyalty.maxRewardMinor),
       minDeliveryPoints: loyalty.minDeliveryPoints,
       minPlanMonthPoints: loyalty.minPlanMonthPoints,

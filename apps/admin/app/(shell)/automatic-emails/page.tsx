@@ -1,4 +1,4 @@
-import { LoadError, PageHeader } from '@mondapac/ui';
+import { LinkButton, LoadError, PageHeader } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import {
@@ -7,6 +7,7 @@ import {
   AUTOMATIC_EMAILS_VIEW,
   type AutomaticEmails,
 } from '../../../src/marketing/automatic-emails-types.ts';
+import { EMAIL_TEXTS_VIEW, EMAILS_HREF } from '../../../src/mail-texts/types.ts';
 import { AutomaticEmailsView } from '../../../src/marketing/automatic-emails.tsx';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../src/server/server-fetch.ts';
@@ -28,7 +29,17 @@ export default async function AutomaticEmailsPage() {
   const title = t('automatic-emails.title');
   const shell = (content: React.ReactNode) => (
     <AdminShell session={gate.session} activeId="automatic-emails" title={title}>
-      <PageHeader title={title} className="mb-4" />
+      <PageHeader
+        title={title}
+        className="mb-4"
+        actions={
+          permissionKeys.includes(EMAIL_TEXTS_VIEW) ? (
+            <LinkButton variant="secondary" href={EMAILS_HREF}>
+              {t('automatic-emails.texts')}
+            </LinkButton>
+          ) : undefined
+        }
+      />
       {content}
     </AdminShell>
   );

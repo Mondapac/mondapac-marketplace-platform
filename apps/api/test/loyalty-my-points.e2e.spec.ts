@@ -150,6 +150,15 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
     createdAt: START.toString(),
   };
 
+  const MISSION = {
+    kind: 'SHOPS_IN_MONTH',
+    points: 100,
+    perMonth: null,
+    shops: 3,
+    done: 2,
+    standing: 'OPEN',
+  };
+
   it('shows the points and the rewards, with every field by name', async () => {
     next = ok({
       name: 'Mondapoint',
@@ -171,6 +180,7 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
         },
       ],
       expiryMonths: 12,
+      activities: { month: '2027-03-01', left: 170, ways: [MISSION] },
       redemptions: [REDEEMED],
       plans: [{ id: GOLD, names: { en: 'Gold' }, tone: 'gold' }],
     });
@@ -194,6 +204,7 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
           },
         ],
         expiryMonths: 12,
+        activities: { month: '2027-03-01', left: 170, ways: [MISSION] },
         redemptions: [REDEEMED_SENT],
         plans: [{ id: GOLD, names: { en: 'Gold' }, tone: 'gold' }],
       },

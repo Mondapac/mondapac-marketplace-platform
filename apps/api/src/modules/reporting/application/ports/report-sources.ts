@@ -1,5 +1,6 @@
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { CategoryGoods, RefundFact, SellerOrderFact } from '../../domain/facts';
+import type { SellerTaxSource } from '../../domain/seller-tax';
 
 /** The most seller orders or refunds one source call reads (ordering's `MAX_REPORT_FACTS`). */
 export const SOURCE_BATCH = 100;
@@ -14,12 +15,14 @@ export interface SellerOrderSourceRef {
 export interface SellerOrderSource {
   readonly order: SellerOrderFact;
   readonly goods: readonly CategoryGoods[];
+  readonly tax: SellerTaxSource;
 }
 
 /** A succeeded refund as ordering reports it now, with its goods placed in categories. */
 export interface RefundSource {
   readonly refund: RefundFact;
   readonly goods: readonly CategoryGoods[];
+  readonly tax: SellerTaxSource;
 }
 
 /** A half-open window `[from, to)`; `from` null is the whole history (the backfill). */
@@ -40,7 +43,7 @@ export interface SourceUnavailable {
 }
 
 /**
- * What reporting reads of the owners (ordering and catalog), with the caller's system-actor context
+ * What reporting reads of the owners (ordering, catalog, shipping and sellers), with the caller's system-actor context
  * unchanged. Bound in infrastructure to the owners' public facades; never a table of theirs. Goods
  * whose category cannot be read are placed in `UNKNOWN_CATEGORY`, and goods by category always add
  * up to the fact's goods.

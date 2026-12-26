@@ -5,7 +5,8 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { PurchasePointsDependencies } from '../loyalty-dependencies';
 import type { LoyaltyFailure } from '../loyalty-failure';
 import type { DuePart } from '../ports/points.repository';
-import { readPoints, settleForPart } from '../purchase-points';
+import { settleForPart } from '../purchase-points';
+import { readPoints } from '../read-points';
 import { RunTally, type RunResult } from '../run-tally';
 
 /** Parts read at a time. */

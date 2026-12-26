@@ -16,11 +16,12 @@ import type { PointsProblem } from './commands.ts';
 import type { PointsProgram, ProgramDraft } from './types.ts';
 import { useProblemText } from './use-problem-text.ts';
 import type { PreviewState } from './use-preview.ts';
-import { LossList, ProgramSummary, type ProgramWords } from './words.tsx';
+import { ActivityLossList, LossList, ProgramSummary, type ProgramWords } from './words.tsx';
 
 /**
  * The last look before a version is published: what buyers lose, what it holds and the day it
- * starts. A change that takes something away cannot start before buyers were told.
+ * starts. A change that takes something away cannot start before buyers were told; one that takes a
+ * way to earn away starts with a month, so that no buyer's month changes under way.
  */
 export function PublishDialog({
   draft,
@@ -56,19 +57,24 @@ export function PublishDialog({
   const textOf = useProblemText(program);
   const [later, setLater] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [wrongDay, setWrongDay] = useState<'day-missing' | 'day-first' | null>(null);
   const ready = preview.kind === 'ready' ? preview.preview : null;
   const losses = ready?.losses ?? [];
   const worse = losses.length > 0;
+  const activityLosses = ready?.activityLosses ?? [];
+  const monthly = activityLosses.length > 0;
+  /** It cannot start at once. */
+  const waits = worse || monthly;
   // The check is newer than the page: a page open since yesterday has yesterday's day.
   const earliest = ready?.earliestStart ?? program.earliestWorseStart;
-  const day = typed ?? (worse ? earliest : '');
+  const day = typed ?? (waits ? earliest : '');
   const refused = worse && !program.limits.lossNoticeOn;
   const usable = ready !== null && ready.fields.length === 0 && !ready.unchanged && !refused;
 
   function publish() {
-    const startsOn = worse || later ? day : null;
-    if (startsOn === '') setMissing(true);
+    const startsOn = waits || later ? day : null;
+    if (startsOn === '') setWrongDay('day-missing');
+    else if (monthly && startsOn?.endsWith('-01') === false) setWrongDay('day-first');
     else onPublish(startsOn);
   }
 
@@ -103,16 +109,31 @@ export function PublishDialog({
           <Banner tone="info">{t('unchanged')}</Banner>
         ) : (
           <>
-            {worse ? (
+            {waits ? (
               <Banner tone={refused ? 'critical' : 'attention'} title={t('losses')}>
                 <div className="flex flex-col gap-2">
-                  <LossList
-                    losses={losses}
-                    before={program.current?.rewards ?? []}
-                    after={draft.rewards}
-                    words={words}
-                  />
-                  <p>{t(refused ? 'refused' : 'notice')}</p>
+                  {worse ? (
+                    <>
+                      <LossList
+                        losses={losses}
+                        before={program.current?.rewards ?? []}
+                        after={draft.rewards}
+                        words={words}
+                      />
+                      <p>{t(refused ? 'refused' : 'notice')}</p>
+                    </>
+                  ) : null}
+                  {monthly ? (
+                    <>
+                      <ActivityLossList
+                        losses={activityLosses}
+                        before={program.current?.activities ?? null}
+                        after={draft.activities}
+                        words={words}
+                      />
+                      <p>{t('monthly')}</p>
+                    </>
+                  ) : null}
                 </div>
               </Banner>
             ) : (
@@ -128,20 +149,22 @@ export function PublishDialog({
                 onChange={(value) => setLater(value === 'later')}
               />
             )}
-            {(worse && !refused) || (!worse && later) ? (
+            {(waits && !refused) || (!waits && later) ? (
               <TextField
                 type="date"
                 label={t('day')}
                 help={
-                  worse
-                    ? t('day-worse', { day: dayInZone(`${earliest}T12:00:00Z`, locale, 'UTC') })
+                  waits
+                    ? t(monthly ? 'day-month' : 'day-worse', {
+                        day: dayInZone(`${earliest}T12:00:00Z`, locale, 'UTC'),
+                      })
                     : t('day-help')
                 }
-                min={worse ? earliest : undefined}
+                min={waits ? earliest : undefined}
                 value={day}
                 error={
-                  missing
-                    ? t('day-missing')
+                  wrongDay !== null
+                    ? t(wrongDay)
                     : startProblem === null
                       ? undefined
                       : textOf('startsOn', startProblem)
@@ -154,7 +177,7 @@ export function PublishDialog({
                 }}
                 onChange={(event) => {
                   setTyped(event.target.value);
-                  setMissing(false);
+                  setWrongDay(null);
                 }}
               />
             ) : null}

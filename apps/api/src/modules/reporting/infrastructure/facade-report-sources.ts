@@ -12,7 +12,9 @@ import {
   type DeliveryRegions,
   type ShippingReportingFacade,
 } from '../../shipping';
+import type { SellersFacade } from '../../sellers';
 import { UNKNOWN_CATEGORY, type CategoryGoods, type DeliveryFact } from '../domain/facts';
+import type { SellerTaxLine } from '../domain/seller-tax';
 import type {
   RefundSource,
   ReportSources,
@@ -27,6 +29,7 @@ interface SourceLine {
   readonly offerId: Id<'Offer'>;
   readonly quantity: number;
   readonly goods: ReportAmount;
+  readonly taxRateBps: number | null;
 }
 
 const unavailable = (cause: string): SourceUnavailable => ({
@@ -36,7 +39,8 @@ const unavailable = (cause: string): SourceUnavailable => ({
 
 /**
  * {@link ReportSources} on the owners' public facades: ordering's reporting facade for the facts
- * and the changes, catalog's `offerPrimaryCategories` for the category of each line. The caller's
+ * and the changes, catalog's `offerPrimaryCategories` for the category of each line,
+ * sellers' `operatingZones` for the zone a seller's tax day is counted in. The caller's
  * system-actor context goes unchanged to every facade. An Offer catalog cannot place (unknown, or
  * its product has no published revision) goes to `UNKNOWN_CATEGORY`; for a refund, the goods its
  * lines do not cover (a line whose Offer is gone) go there too, so the goods by category always
@@ -47,6 +51,7 @@ export class FacadeReportSources implements ReportSources {
     private readonly ordering: OrderingReportingFacade,
     private readonly catalog: CatalogFacade,
     private readonly shipping: Pick<ShippingReportingFacade, 'deliveryRegions'>,
+    private readonly sellers: Pick<SellersFacade, 'operatingZones'>,
   ) {}
 
   async sellerOrders(
@@ -67,11 +72,36 @@ export class FacadeReportSources implements ReportSources {
     if (!categories.ok) return categories;
     const regions = await this.regionsOf(context, facts.value);
     if (!regions.ok) return regions;
+    const zones = await this.zonesOf(context, facts.value);
+    if (!zones.ok) return zones;
     return ok(
       facts.value.map((fact) =>
-        sellerOrderSource(fact, categories.value, deliveryOf(fact, regions.value)),
+        sellerOrderSource(
+          fact,
+          categories.value,
+          deliveryOf(fact, regions.value),
+          zones.value.get(fact.sellerId) ?? null,
+        ),
       ),
     );
+  }
+
+  /** The operating zone of every seller of the facts; one without an approved file is absent. */
+  private async zonesOf(
+    context: CallContext,
+    facts: readonly { readonly sellerId: Id<'Seller'> }[],
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, SourceUnavailable>> {
+    const sellerIds = [...new Set(facts.map((fact) => fact.sellerId))];
+    const found = new Map<Id<'Seller'>, string>();
+    for (let start = 0; start < sellerIds.length; start += SELLERS_BATCH) {
+      const answer = await this.sellers.operatingZones(
+        context,
+        sellerIds.slice(start, start + SELLERS_BATCH),
+      );
+      if (!answer.ok) return err(unavailable(`sellers ${answer.error.code}`));
+      for (const [sellerId, zone] of answer.value) found.set(sellerId, zone);
+    }
+    return ok(found);
   }
 
   /**
@@ -123,7 +153,13 @@ export class FacadeReportSources implements ReportSources {
       facts.value.flatMap((fact) => fact.lines),
     );
     if (!categories.ok) return categories;
-    return ok(facts.value.map((fact) => refundSource(fact, categories.value)));
+    const zones = await this.zonesOf(context, facts.value);
+    if (!zones.ok) return zones;
+    return ok(
+      facts.value.map((fact) =>
+        refundSource(fact, categories.value, zones.value.get(fact.sellerId) ?? null),
+      ),
+    );
   }
 
   async changedSellerOrders(
@@ -175,6 +211,8 @@ export class FacadeReportSources implements ReportSources {
 
 /** Catalog's `MAX_FACADE_BATCH`. */
 const CATALOG_BATCH = 200;
+/** The most sellers one `operatingZones` call takes. */
+const SELLERS_BATCH = 100;
 
 function goodsOf(
   lines: readonly SourceLine[],
@@ -186,6 +224,12 @@ function goodsOf(
     units: line.quantity,
   }));
 }
+
+const taxLinesOf = (lines: readonly SourceLine[]): SellerTaxLine[] =>
+  lines.map((line) => ({
+    goods: { amount: line.goods.amount, tax: line.goods.tax },
+    rateBps: line.taxRateBps,
+  }));
 
 const sum = (lines: readonly SourceLine[]): ReportAmount =>
   lines.reduce(
@@ -215,6 +259,7 @@ export function sellerOrderSource(
   fact: SellerOrderReportFacts,
   categories: ReadonlyMap<Id<'Offer'>, Id<'Category'>>,
   delivery: DeliveryFact,
+  sellerZone: string | null,
 ): SellerOrderSource {
   return {
     order: {
@@ -234,23 +279,31 @@ export function sellerOrderSource(
       buyerFirst: { order: fact.buyerFirstOrder, withSeller: fact.buyerFirstWithSeller },
     },
     goods: goodsOf(fact.lines, categories),
+    tax: {
+      sellerRegistered: fact.sellerRegistered,
+      sellerZone,
+      lines: taxLinesOf(fact.lines),
+    },
   };
 }
 
 export function refundSource(
   fact: RefundReportFacts,
   categories: ReadonlyMap<Id<'Offer'>, Id<'Category'>>,
+  sellerZone: string | null,
 ): RefundSource {
   const goods = goodsOf(fact.lines, categories);
+  const taxLines = taxLinesOf(fact.lines);
   const lines = sum(fact.lines);
   const rest = {
     amount: fact.total.amount - fact.shipping.amount - lines.amount,
     tax: fact.total.tax - fact.shipping.tax - lines.tax,
   };
-  // What the lines do not cover stays in the total, in no known category. Lines that cover more
+  // What the lines do not cover stays in the total, in no known category and at no known rate. Lines that cover more
   // than the goods are left as they are: the recorder refuses them (goods must add up).
   if (rest.amount >= 0n && rest.tax >= 0n && (rest.amount > 0n || rest.tax > 0n)) {
     goods.push({ categoryId: UNKNOWN_CATEGORY, goods: rest, units: 0 });
+    taxLines.push({ goods: rest, rateBps: null });
   }
   return {
     refund: {
@@ -264,5 +317,6 @@ export function refundSource(
       refundedAt: fact.refundedAt,
     },
     goods,
+    tax: { sellerRegistered: fact.sellerRegistered, sellerZone, lines: taxLines },
   };
 }

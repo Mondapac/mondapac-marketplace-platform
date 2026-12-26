@@ -173,7 +173,7 @@ export class NotifyAccessReviewers extends UseCase<
 
     const url = this.deps.targets.target(market, 'admin', 'seller-review-queue');
     if (url === null) return this.unavailable(context, sellerId, 'no-review-queue-page');
-    const composed = this.deps.composer.compose(market, {
+    const composed = await this.deps.composer.compose(market, {
       template: 'reviewer-notice',
       population: 'admin',
       url,
@@ -183,12 +183,9 @@ export class NotifyAccessReviewers extends UseCase<
     const counts = await this.fanOut(
       budget,
       recipients.map((recipient) => ({
-        mail: composed.mail,
+        ...composed,
         to: recipient.email,
         from,
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       })),
     );

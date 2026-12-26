@@ -5,7 +5,8 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { PurchasePointsDependencies } from '../loyalty-dependencies';
 import type { LoyaltyFailure } from '../loyalty-failure';
 import type { IdPage } from '../ports/purchase-peers';
-import { earnForOrder, readPoints, settleForPart } from '../purchase-points';
+import { earnForOrder, settleForPart } from '../purchase-points';
+import { readPoints } from '../read-points';
 import { RUN_MS, RunTally, type RunResult } from '../run-tally';
 
 /** How far back a run looks: longer than a delivery is retried, and than a stopped worker is missed. */

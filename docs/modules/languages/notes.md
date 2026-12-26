@@ -146,7 +146,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 
 - Export: `GET languages/admin/translations/export?language=fa` (needs `languages.translation.edit`) answers an
   `.xlsx` attachment: the sheet named after the language (English name, e.g. `Persian`) with columns
-  `# | Type | Key | English | Notes | <Language> | Fingerprint | Status`, one row per active key in key order,
+  `# | Type | Key | English | Notes | <Language> | Fingerprint | Status | Version`, one row per active key in key order,
   then a `Read me` sheet. Every cell is text; a text that a spreadsheet would run as a formula (`= + - @`, tab,
   CR, also behind leading spaces) is written with a leading quote (`guardCell`, the same rule as the CSV
   exports) and the import takes it off (`unguardCell`). One audit row `languages.translations.exported`.
@@ -424,8 +424,8 @@ there: the picker and the guest's cookie follow the published list. See
   `languages.language.view`, never a flag on the routes above.
 - **A Market whose default language is not English** cannot offer that language in its panels yet: the default has no
   row in `market_languages` and is not translated (FE-20261225-panel-language-of-market-default).
-- **Before an outside translator gets an account**: this release on every node, a scope on the account, and
-  FE-20261225-translator-file-row-version.
+- **Before an outside translator gets an account**: this release and the Version column of the translator's file
+  (below) on every node, and a scope on the account.
 - **Deploy**: migration `20261225185600` when nobody edits languages, then API and worker. Give every account that
   translates without `languages.language.manage` a scope (`languages/admin/translator-scopes/:accountId`), or it can translate nothing. Publish no
   panel language and give no outside translator an account before the last old node is gone: an old node knows
@@ -549,6 +549,18 @@ there: the picker and the guest's cookie follow the published list. See
   ICU and claim checks, and the version of each text. The panel always sends the file twice: a check
   (`dryRun`) that writes nothing, then the same bytes after the person confirms. Refused rows are listed
   with their reason (the first 200, also as CSV) and left out; the others can be saved.
+- **An old file never puts an old text back.** Column I, `Version`, holds the version of each translation when the
+  file was made (0: none yet). A row whose translation has another version now is refused as `conflict`, in the
+  check and in the save, also when its cell was not touched. Three cases pass: the text is the one already saved
+  (`unchanged`); an unapproved AI draft that came in meanwhile gives way to the person's words; and the first words of a text sent
+  again by their author while nothing else happened to them (a file saved as drafts first, then as finished). So a
+  translator who wants to change a text they already sent downloads a new file. An empty or unreadable version is
+  `incomplete-row`.
+- **A file without the column works as before** (it was made by an older release, or by a tool such as
+  `scripts/ops-data/packs/languages.mjs`): the report and the import's audit row say `withoutVersions`, and the upload page warns when such
+  a file would replace or confirm a saved text. The column guards against mistakes, not against a person: who may
+  upload may also edit the text in the list. Files of AI drafts have no version, because they never replace a
+  person's work. **Deploy:** an old node ignores the column, so send files out after the last old node is gone.
 - **Two counts tell what an upload does to texts that are there**: `replaced` (another saved text gives way)
   and `confirmed` (a Draft, or a text whose English changed, is saved as it stands in the file). An
   untouched translation in the file therefore counts as checked by the translator; the Read me says so.
@@ -844,3 +856,8 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - **Drag and drop**: the hidden instructions of a dnd-kit list are `screenReaderInstructions`, or they stay English.
 - **Stays in English**: FE-20261226-admin-panel-english-leftovers; what buyers read (previews, email texts) keeps its own language.
 - **Deploy and rollback**: only the panels; no migration, no API change. As part 1.
+
+## Which emails have a translation that is behind (email texts plan PR 1.6)
+
+`LanguagesFacade.outdatedMailKeys(context)` gives, for each email key, the added languages with at least one translation in the state
+Changed: one grouped query for the whole list of emails. Null when it cannot be read; the caller then leaves the sign out.

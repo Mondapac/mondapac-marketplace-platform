@@ -160,6 +160,7 @@ describe('display rules', () => {
   it('names a subject kind it does not know from its own words, and links the ones it does', () => {
     expect(humanKind('wallet.market-status')).toBe('Market status');
     expect(subjectHref('wallet.market-status', 'wallet-settings')).toBe('/settings/wallet');
+    expect(subjectHref('notifications.mail-text', 'any')).toBe('/settings/emails');
     expect(
       subjectHref('commission-payouts.commission-rate', '0190a000-0000-7000-8000-000000000001'),
     ).toBe('/sellers/0190a000-0000-7000-8000-000000000001');

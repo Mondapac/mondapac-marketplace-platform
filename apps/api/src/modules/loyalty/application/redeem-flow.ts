@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
 import { takePoints } from '../domain/ledger';
 import { rateFor, type ProgramVersion } from '../domain/program-terms';
@@ -70,6 +71,15 @@ const NEWEST = 5;
 export type RewardStanding =
   'AVAILABLE' | 'NOT_ENOUGH_POINTS' | 'MONTH_LIMIT' | 'YEAR_LIMIT' | 'NOT_AVAILABLE';
 
+/** What a buyer can do this month for more points. */
+export interface MyActivities {
+  /** The first day of the Market's month. */
+  readonly month: string;
+  /** The points the buyer can still get this month from all of them together. */
+  readonly left: number;
+  readonly ways: readonly MyWay[];
+}
+
 export interface MyPoints {
   /** What buyers call the points. */
   readonly name: string | null;
@@ -83,6 +93,8 @@ export interface MyPoints {
   readonly rewards: readonly { readonly reward: Reward; readonly standing: RewardStanding }[];
   /** Points end after this many months without a purchase; null before the program begins. */
   readonly expiryMonths: number | null;
+  /** Points beside those of a purchase; null: none is on. */
+  readonly activities: MyActivities | null;
   /** The newest first: how a buyer who lost the id of one finds where the points went. */
   readonly redemptions: readonly Redemption[];
   /** The plans the rewards and redemptions above name; one that is absent cannot be named. */
@@ -100,6 +112,31 @@ function readInForce(
   );
 }
 
+/** Inside a unit. */
+async function myActivities(
+  deps: RedeemDependencies,
+  market: MarketContext,
+  accountId: Id<'Account'>,
+  terms: ProgramVersion['activities'],
+  now: Temporal.Instant,
+  buyer: {
+    readonly timeZone: string;
+    readonly hasOrdered: boolean;
+    readonly hasReturned: boolean;
+  },
+): Promise<MyActivities | null> {
+  if (terms === null || waysOn(terms).length === 0) return null;
+  const month = monthOf(now, buyer.timeZone);
+  const bought = await deps.points.partsOf(market, accountId, { orderId: null, month });
+  const live = await deps.activities.live(market, accountId, month, ['once']);
+  const givenInMonth = await deps.activities.givenIn(market, month);
+  return {
+    month,
+    left: leftInMonth(terms, live, month),
+    ways: myWays(terms, month, bought, live, { ...buyer, givenInMonth }),
+  };
+}
+
 /** The buyer's points and what they can be turned into now. */
 export async function viewMyPoints(
   deps: RedeemDependencies,
@@ -115,6 +152,11 @@ export async function viewMyPoints(
   const version = program.value;
   const rewards = (version?.rewards ?? []).filter(({ on }) => on);
   const offered = await offeredAmong(deps, context, rewards);
+  const terms = version?.activities ?? null;
+  const kinds = waysOn(terms).map(({ kind }) => kind);
+  const hasOrdered = kinds.includes('FIRST_ORDER') && (await deps.past.hasOrdered(context));
+  const asksReturned = kinds.some((kind) => ONCE_KINDS.includes(kind));
+  const hasReturned = asksReturned && (await deps.past.hasReturned(context));
   const read = await deps.unitOfWork.run<Omit<MyPoints, 'plans'>, never>(
     market,
     async () => {
@@ -140,6 +182,11 @@ export async function viewMyPoints(
           .sort((a, b) => a.points - b.points)
           .map((reward) => ({ reward, standing: standingOf(reward) })),
         expiryMonths: version?.expiryMonths ?? null,
+        activities: await myActivities(deps, market, accountId, terms, now, {
+          timeZone: settings.timeZone,
+          hasOrdered,
+          hasReturned,
+        }),
         redemptions: await deps.redemptions.newest(market, accountId, NEWEST),
       });
     },
