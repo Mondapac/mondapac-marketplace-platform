@@ -4,8 +4,9 @@ import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../.
 
 // The admin step-up of a protected money action, spent once in the use case's own unit (issue
 // #491; ADR-0018: authorization in the use case). The route's `@RequiresStepUp` only checks that a
-// fresh proof exists; the proof is deleted here, right before the change it allows, so one code
-// pays for one action. An acting-as session (Login as Seller) never spends one.
+// fresh proof exists (the approval of a payout has no such decorator: its proof is for one payout,
+// total and reason, and is checked only here); the proof is deleted here, right before the change
+// it allows, so one code pays for one action. An acting-as session (Login as Seller) never spends one.
 
 /** What a refused step-up looks like to the caller: the codes identity gives, as given. */
 export type StepUpFailure =
