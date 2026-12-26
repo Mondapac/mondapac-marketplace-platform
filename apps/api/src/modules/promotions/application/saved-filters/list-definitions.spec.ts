@@ -8,6 +8,7 @@ import {
 } from '../../contracts/permissions';
 import { ListAdminPromotions } from '../use-cases/list-admin-promotions.use-case';
 import { ListAdminCoupons } from '../use-cases/list-admin-coupons.use-case';
+import { ListOwnAmounts } from '../use-cases/list-own-amounts.use-case';
 import { ListReferrals } from '../use-cases/list-referrals.use-case';
 import { ListReviewQueue } from '../use-cases/list-review-queue.use-case';
 import { ListOwnPromotionPage } from '../use-cases/list-own-promotion-page.use-case';
@@ -213,5 +214,33 @@ describe("the saved filters of a seller's own promotions", () => {
     ] as const) {
       expect(OWN.parsePayload(payload)).toMatchObject({ ok: false, error: { fields: [{ path }] } });
     }
+  });
+});
+
+describe.each([
+  ['areas', 5],
+  ['sellers', 6],
+] as const)('the saved filters of the free delivery amounts by %s', (kind, index) => {
+  const AMOUNTS = PROMOTIONS_LISTS[index]!;
+  const saved = { v: 1, view: 'own', sort: 'amount', direction: 'desc' };
+
+  it('are guarded and shared by the key the list checks, and in the audit words', () => {
+    expect(AMOUNTS).toMatchObject({
+      listKey: `admin.promotions.free-delivery-${kind}`,
+      population: 'admin',
+      viewKey: PROMOTIONS_PROMOTION_MANAGE.key,
+      shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+    });
+    expect(ListOwnAmounts.access.rule).toEqual({ kind: 'permissions', allOf: [AMOUNTS.viewKey] });
+    expect(LISTS_AUDIT_LIST_KEYS as readonly string[]).toContain(AMOUNTS.listKey);
+  });
+
+  it('keep what the list accepts; the area words are for the areas only', () => {
+    const amounts = { ...saved, filters: { amountFrom: '100', amountTo: '9900' } };
+    expect(AMOUNTS.parsePayload(amounts)).toEqual({ ok: true, value: amounts });
+    const places = { ...saved, filters: { region: 'QLD,NSW', delivers: 'yes' } };
+    expect(AMOUNTS.parsePayload(places).ok).toBe(kind === 'areas');
+    expect(AMOUNTS.parsePayload({ ...saved, view: 'unknown' }).ok).toBe(kind === 'areas');
+    expect(AMOUNTS.parsePayload({ ...saved, filters: { amountFrom: '-1' } }).ok).toBe(false);
   });
 });

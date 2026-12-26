@@ -222,28 +222,32 @@ export function needsFreshCode(
   );
 }
 
-interface AmountChange<K, R> {
+/** One amount that ends other than it was; a null `next` returns to the default. */
+export interface AmountChange<K, I extends string> {
   readonly key: K;
-  readonly stored: R | null;
+  /** The id of the row it has now, or null. */
+  readonly rowId: Id<I> | null;
+  readonly own: bigint | null;
   readonly next: bigint | null;
   readonly before: bigint;
   readonly after: bigint;
 }
 
 /** The changes that change something, with what applied before and what applies after. */
-function amountChanges<K, R extends { readonly thresholdMinor: bigint }>(
+function amountChanges<K, I extends string>(
   asked: readonly Change<K>[],
-  stored: ReadonlyMap<K, R>,
+  stored: ReadonlyMap<K, { readonly id: Id<I>; readonly thresholdMinor: bigint }>,
   defaultBefore: bigint,
   defaultAfter: bigint,
-): readonly AmountChange<K, R>[] {
+): readonly AmountChange<K, I>[] {
   return asked.flatMap(({ key, thresholdMinor }) => {
     const row = stored.get(key) ?? null;
     if ((row?.thresholdMinor ?? null) === thresholdMinor) return [];
     return [
       {
         key,
-        stored: row,
+        rowId: row?.id ?? null,
+        own: row?.thresholdMinor ?? null,
         next: thresholdMinor,
         before: row?.thresholdMinor ?? defaultBefore,
         after: thresholdMinor ?? defaultAfter,
@@ -349,100 +353,167 @@ export async function setFreeDelivery(
       }
     }
 
-    let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
-    if (needsFreshCode(before, wanted, [...zones, ...sellers])) {
-      const spent = await spendFreeDeliveryProof(deps, context, before.version);
-      if (!spent.ok) return spent;
-      proof = spent.value;
-    }
-    const stepUp = {
-      stepUpSessionId: proof?.sessionId ?? null,
-      stepUpVerifiedAt: proof?.verifiedAt ?? null,
-    };
-
-    await deps.freeShipping.save(
-      context.market,
-      {
-        enabled: wanted.enabled,
-        mode: wanted.mode,
-        defaultThresholdMinor: wanted.defaultMinor,
-        sellerDefaultMinor: wanted.sellerDefaultMinor,
-        version: wanted.version,
-      },
-      now,
+    const applied = await applyFreeDeliveryChange(deps, context, {
+      before,
+      wanted,
+      zones,
+      sellers,
+      currency,
       adminId,
-    );
-    await deps.audit.record(
-      context,
-      FreeShippingModeChanged.entry('free-shipping-mode', {
-        before: auditSettings(before, currency),
-        after: { ...auditSettings(wanted, currency), ...stepUp },
-      }),
-    );
-    for (const zone of zones) {
-      const rowId = zone.stored?.id ?? deps.ids.next<'FreeShippingThreshold'>();
-      // Names the area also after its amount is gone; the audit log takes no free text.
-      const areaId = areaTargetId(context.market, zone.key);
-      if (zone.next === null) await deps.thresholds.remove(context.market, zone.key);
-      else {
-        await deps.thresholds.save(context.market, rowId, zone.key, zone.next, now, adminId);
-      }
-      await deps.audit.record(
-        context,
-        ShippingThresholdChanged.entry(rowId, {
-          before: {
-            areaId,
-            threshold: auditMoney(zone.stored?.thresholdMinor ?? null, currency),
-            effective: money(zone.before, currency),
-          },
-          after: {
-            areaId,
-            threshold: auditMoney(zone.next, currency),
-            effective: money(zone.after, currency),
-            ...stepUp,
-          },
-        }),
-      );
-    }
-    for (const seller of sellers) {
-      const rowId = seller.stored?.id ?? deps.ids.next<'SellerShippingThreshold'>();
-      if (seller.next === null) await deps.freeShipping.removeSeller(context.market, seller.key);
-      else {
-        await deps.freeShipping.saveSeller(
-          context.market,
-          rowId,
-          seller.key,
-          seller.next,
-          now,
-          adminId,
-        );
-      }
-      await deps.audit.record(
-        context,
-        SellerShippingThresholdChanged.entry(rowId, {
-          before: {
-            sellerId: seller.key,
-            threshold: auditMoney(seller.stored?.thresholdMinor ?? null, currency),
-            effective: money(seller.before, currency),
-          },
-          after: {
-            sellerId: seller.key,
-            threshold: auditMoney(seller.next, currency),
-            effective: money(seller.after, currency),
-            ...stepUp,
-          },
-        }),
-      );
-    }
+      now,
+      batchId: null,
+    });
+    if (!applied.ok) return applied;
     return ok(await readView(deps, context.market, settings));
   });
+}
+
+/** The rows of one change set by the amount they get, so each amount is one write. */
+function byAmount<C extends { readonly next: bigint | null }>(
+  changes: readonly C[],
+): ReadonlyMap<bigint | null, readonly C[]> {
+  const groups = new Map<bigint | null, C[]>();
+  for (const change of changes) {
+    const group = groups.get(change.next);
+    if (group === undefined) groups.set(change.next, [change]);
+    else group.push(change);
+  }
+  return groups;
+}
+
+/**
+ * Writes a checked change set inside the caller's unit, under the lock of {@link lockSettings}: the
+ * fresh code when it needs one, the settings with the next version, the rows, and one audit entry
+ * for the settings and one for each area and seller. The only place these amounts are written, so
+ * the code rule holds for the settings card and for the lists alike.
+ */
+export async function applyFreeDeliveryChange(
+  deps: FreeDeliveryDependencies,
+  context: CallContext,
+  change: {
+    readonly before: FreeDeliverySettings;
+    readonly wanted: FreeDeliverySettings;
+    readonly zones: readonly AmountChange<string, 'FreeShippingThreshold'>[];
+    readonly sellers: readonly AmountChange<Id<'Seller'>, 'SellerShippingThreshold'>[];
+    readonly currency: string;
+    readonly adminId: Id<'Account'>;
+    readonly now: Temporal.Instant;
+    /** Shared by the audit entries of one bulk change. */
+    readonly batchId: Id<'FreeDeliveryBatch'> | null;
+  },
+): Promise<Result<void, PromotionsFailure>> {
+  const { before, wanted, currency, adminId, now, batchId } = change;
+  const { market } = context;
+  let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
+  if (needsFreshCode(before, wanted, [...change.zones, ...change.sellers])) {
+    const spent = await spendFreeDeliveryProof(deps, context, before.version);
+    if (!spent.ok) return spent;
+    proof = spent.value;
+  }
+  const stepUp = {
+    stepUpSessionId: proof?.sessionId ?? null,
+    stepUpVerifiedAt: proof?.verifiedAt ?? null,
+  };
+
+  await deps.freeShipping.save(
+    market,
+    {
+      enabled: wanted.enabled,
+      mode: wanted.mode,
+      defaultThresholdMinor: wanted.defaultMinor,
+      sellerDefaultMinor: wanted.sellerDefaultMinor,
+      version: wanted.version,
+    },
+    now,
+    adminId,
+  );
+  await deps.audit.record(
+    context,
+    FreeShippingModeChanged.entry('free-shipping-mode', {
+      before: auditSettings(before, currency),
+      after: { ...auditSettings(wanted, currency), ...stepUp },
+    }),
+  );
+
+  const zones = change.zones.map((zone) => ({
+    ...zone,
+    rowId: zone.rowId ?? deps.ids.next<'FreeShippingThreshold'>(),
+  }));
+  for (const [amount, rows] of byAmount(zones)) {
+    if (amount === null) {
+      await deps.thresholds.removeMany(
+        market,
+        rows.map((row) => row.key),
+      );
+    } else {
+      const saved = rows.map((row) => ({ newId: row.rowId, zoneCode: row.key }));
+      await deps.thresholds.saveMany(market, saved, amount, now, adminId);
+    }
+  }
+  for (const zone of zones) {
+    // Names the area also after its amount is gone; the audit log takes no free text.
+    const areaId = areaTargetId(market, zone.key);
+    await deps.audit.record(
+      context,
+      ShippingThresholdChanged.entry(zone.rowId, {
+        before: {
+          areaId,
+          threshold: auditMoney(zone.own, currency),
+          effective: money(zone.before, currency),
+        },
+        after: {
+          areaId,
+          threshold: auditMoney(zone.next, currency),
+          effective: money(zone.after, currency),
+          batchId,
+          ...stepUp,
+        },
+      }),
+    );
+  }
+
+  const sellers = change.sellers.map((seller) => ({
+    ...seller,
+    rowId: seller.rowId ?? deps.ids.next<'SellerShippingThreshold'>(),
+  }));
+  for (const [amount, rows] of byAmount(sellers)) {
+    if (amount === null) {
+      await deps.freeShipping.removeSellers(
+        market,
+        rows.map((row) => row.key),
+      );
+    } else {
+      const saved = rows.map((row) => ({ newId: row.rowId, sellerId: row.key }));
+      await deps.freeShipping.saveSellers(market, saved, amount, now, adminId);
+    }
+  }
+  for (const seller of sellers) {
+    await deps.audit.record(
+      context,
+      SellerShippingThresholdChanged.entry(seller.rowId, {
+        before: {
+          sellerId: seller.key,
+          threshold: auditMoney(seller.own, currency),
+          effective: money(seller.before, currency),
+        },
+        after: {
+          sellerId: seller.key,
+          threshold: auditMoney(seller.next, currency),
+          effective: money(seller.after, currency),
+          batchId,
+          ...stepUp,
+        },
+      }),
+    );
+  }
+  return ok(undefined);
 }
 
 /**
  * The settings in force, with the Market's row locked until the unit ends. A Market with no row
  * gets one first, holding what it already had in force, so a first change locks too.
  */
-async function lockSettings(
+export async function lockSettings(
   deps: PromotionsDependencies,
   context: CallContext,
   settings: PromotionsSettings,

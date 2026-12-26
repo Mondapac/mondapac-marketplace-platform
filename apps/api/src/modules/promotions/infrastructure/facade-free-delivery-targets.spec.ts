@@ -10,10 +10,15 @@ const seller = (n: number): Id<'Seller'> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value;
 };
-const targets = (sellerSummaries: jest.Mock, areasOf: jest.Mock = jest.fn()) =>
+const targets = (
+  sellerSummaries: jest.Mock,
+  areasOf: jest.Mock = jest.fn(),
+  areaFor: jest.Mock = jest.fn(),
+  approvedStoreNames: jest.Mock = jest.fn(),
+) =>
   new FacadeFreeDeliveryTargets(
-    { directoryOf: () => Promise.resolve({ areasOf }) } as unknown as ServiceAreaReader,
-    { sellerSummaries },
+    { directoryOf: () => Promise.resolve({ areasOf, areaFor }) } as unknown as ServiceAreaReader,
+    { sellerSummaries, approvedStoreNames, adminSellerNames: jest.fn() },
   );
 
 describe('FacadeFreeDeliveryTargets', () => {
@@ -46,5 +51,26 @@ describe('FacadeFreeDeliveryTargets', () => {
   it('says when the sellers cannot be read', async () => {
     const read = jest.fn().mockResolvedValue(err({ code: 'sellers.unavailable' }));
     expect(await targets(read).unknownSellers(CONTEXT, [seller(1)])).toBe('unavailable');
+  });
+
+  it('finds the area of a postcode in the Market asked for', async () => {
+    const areaFor = jest.fn((_market: string, postcode: string) =>
+      postcode === '4000' ? { code: 'a' } : undefined,
+    );
+    const market = testMarketContext('ZZ', 'default');
+    const read = targets(jest.fn(), jest.fn(), areaFor);
+    expect(await read.areaOfPostcode(market, '4000')).toBe('a');
+    expect(await read.areaOfPostcode(market, 'yarra')).toBeNull();
+    expect(areaFor).toHaveBeenCalledWith('ZZ', '4000');
+  });
+
+  it('answers the approved store names, and says when they cannot be read', async () => {
+    const names = new Map([[seller(1), 'Shop one']]);
+    const read = (answer: unknown) =>
+      targets(jest.fn(), jest.fn(), jest.fn(), jest.fn().mockResolvedValue(answer));
+    expect(await read(ok(names)).approvedStoreNames(CONTEXT)).toBe(names);
+    expect(await read(err({ code: 'sellers.unavailable' })).approvedStoreNames(CONTEXT)).toBe(
+      'unavailable',
+    );
   });
 });

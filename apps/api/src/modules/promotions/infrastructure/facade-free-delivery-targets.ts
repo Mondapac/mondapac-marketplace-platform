@@ -1,6 +1,6 @@
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
-import type { SellersFacade } from '../../sellers';
+import { readAdminStoreNames, type SellersFacade } from '../../sellers';
 import type {
   FreeDeliveryArea,
   FreeDeliveryTargets,
@@ -13,7 +13,10 @@ const BATCH = 100;
 export class FacadeFreeDeliveryTargets implements FreeDeliveryTargets {
   constructor(
     private readonly areas: Pick<ServiceAreaReader, 'directoryOf'>,
-    private readonly sellers: Pick<SellersFacade, 'sellerSummaries'>,
+    private readonly sellers: Pick<
+      SellersFacade,
+      'sellerSummaries' | 'adminSellerNames' | 'approvedStoreNames'
+    >,
   ) {}
 
   async areasOf(market: MarketContext): Promise<readonly FreeDeliveryArea[]> {
@@ -24,6 +27,20 @@ export class FacadeFreeDeliveryTargets implements FreeDeliveryTargets {
       region: area.region ?? null,
       deliveryEnabled: area.deliveryEnabled,
     }));
+  }
+
+  async areaOfPostcode(market: MarketContext, postcode: string): Promise<string | null> {
+    const directory = await this.areas.directoryOf(market);
+    return directory.areaFor(market.marketId, postcode)?.code ?? null;
+  }
+
+  async approvedStoreNames(context: CallContext) {
+    const answer = await this.sellers.approvedStoreNames(context);
+    return answer.ok ? answer.value : ('unavailable' as const);
+  }
+
+  storeNames(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return readAdminStoreNames(this.sellers, context, sellerIds);
   }
 
   async unknownSellers(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {

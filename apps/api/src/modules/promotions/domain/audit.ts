@@ -223,7 +223,10 @@ export const FirstOrderSettingsChanged = defineAuditAction({
   after: { ...firstOrder, ...stepUp },
 });
 
-/** An admin set, changed or cleared the free-shipping threshold of a delivery zone. */
+/**
+ * An admin set, changed or cleared the free-shipping threshold of a delivery zone. The rows of one
+ * bulk change share a `batchId`; it is null for a change made from the settings card.
+ */
 export const ShippingThresholdChanged = defineAuditAction({
   action: 'promotions.free-shipping-threshold.changed',
   targetType: SHIPPING_THRESHOLD_TARGET,
@@ -237,6 +240,7 @@ export const ShippingThresholdChanged = defineAuditAction({
     areaId: auditField.id(),
     threshold: auditField.optional(auditField.money()),
     effective: auditField.money(),
+    batchId: auditField.optional(auditField.id()),
     ...stepUp,
   },
 });
@@ -276,6 +280,7 @@ export const SellerShippingThresholdChanged = defineAuditAction({
     sellerId: auditField.id(),
     threshold: auditField.optional(auditField.money()),
     effective: auditField.money(),
+    batchId: auditField.optional(auditField.id()),
     ...stepUp,
   },
 });

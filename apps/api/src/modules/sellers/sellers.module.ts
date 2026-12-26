@@ -164,6 +164,7 @@ import {
 } from './application/use-cases/service-area-names-list.use-case';
 import { ServiceAreaEditProbe } from './application/use-cases/service-area-edit-probe.use-case';
 import { SellerSummariesSystem } from './application/use-cases/seller-summaries-system.use-case';
+import { ListApprovedStoreNames } from './application/use-cases/list-approved-store-names.use-case';
 import { SearchStoreNames } from './application/use-cases/search-store-names.use-case';
 import { AdminSellerNames } from './application/use-cases/admin-seller-names.use-case';
 import {
@@ -808,6 +809,7 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       storeProfiles: true,
     }),
+    useCaseProvider(ListApprovedStoreNames, { unitOfWork: true, storeProfiles: true }),
     useCaseProvider(AdminSellerNames, { unitOfWork: true, adminStoreNames: true }),
     useCaseProvider(SellerSummaries, {
       unitOfWork: true,
@@ -1753,6 +1755,7 @@ const REVIEW_DECISION_PORTS = {
         SellerSummaries,
         SellerSummariesSystem,
         SearchStoreNames,
+        ListApprovedStoreNames,
         AdminSellerNames,
         SellingEligibility,
         SellingEligibilitySystem,
@@ -1806,6 +1809,7 @@ const REVIEW_DECISION_PORTS = {
         sellerSummaries: SellerSummaries,
         sellerSummariesSystem: SellerSummariesSystem,
         searchStoreNames: SearchStoreNames,
+        approvedStoreNames: ListApprovedStoreNames,
         adminSellerNames: AdminSellerNames,
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
@@ -1859,6 +1863,7 @@ const REVIEW_DECISION_PORTS = {
           sellerSummaries,
           sellerSummariesSystem,
           searchStoreNames,
+          approvedStoreNames,
           adminSellerNames,
           sellingEligibility,
           sellingEligibilitySystem,
