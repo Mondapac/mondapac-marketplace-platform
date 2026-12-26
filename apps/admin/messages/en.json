@@ -35694,9 +35694,9 @@
           "unknown-key": "This text is not used any more, or the key was changed in the file.",
           "english-changed": "The English changed after the file was made. Download a new file for this text.",
           "duplicate-key": "This key is in the file more than once. The first row counts.",
-          "incomplete-row": "The key or the fingerprint is missing. Do not change those columns.",
+          "incomplete-row": "The key, the fingerprint or the version is missing. Do not change those columns.",
           "rejected": "The text did not pass the checks.",
-          "conflict": "Someone changed this text during the upload. Upload the file again.",
+          "conflict": "This translation or its status changed after the file was made. Download a new file for this text.",
           "human-only": "Only a person writes this text: legal, consent or certificate wording.",
           "ai-draft": "These are the words of an earlier AI draft. Approve or edit the text in the list.",
           "marks-invalid": "The Check, Model or Run cell is empty or not known. Do not change those columns."
@@ -35725,6 +35725,7 @@
         "many-columns": "The file has too many columns. Use the file you downloaded and add no columns.",
         "cell-row": "A cell in row {row} is too long."
       },
+      "without-versions": "This file has no Version column, so it cannot tell which translations changed after it was made. If somebody may have corrected a text since then, download a new file and use that one.",
       "new-claims": "{count, plural, one {# panel text has} other {# panel texts have}} a claim word that the English does not have. Check {count, plural, one {it} other {them}} in the list.",
       "kind": {
         "legend": "What is in the file?",

@@ -164,6 +164,8 @@ export const TranslationsImported = defineAuditAction({
     refused: auditField.integer(),
     asDraft: auditField.boolean(),
     author: auditField.optional(auditField.enumOf(AUTHOR_KINDS)),
+    /** The file had no Version column, so nothing told an old text from a new one. */
+    withoutVersions: auditField.optional(auditField.boolean()),
   },
 });
 
