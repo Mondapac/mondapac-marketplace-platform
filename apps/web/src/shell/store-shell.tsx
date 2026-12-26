@@ -8,6 +8,7 @@ import { SocialReturnNote } from '../account/social-return.tsx';
 import { CartDrawer } from '../cart/cart-drawer.tsx';
 import { ConsentBar } from '../consent/consent-bar.tsx';
 import { mustAsk, type Consent } from '../consent/consent.ts';
+import { OneTap, type OneTapMark } from '../one-tap/one-tap.tsx';
 import { DeliverModal } from '../delivery/deliver-modal.tsx';
 import type { DeliverTo } from '../delivery/deliver-to.ts';
 import { InviteJoiner } from '../invite/invite-ui.tsx';
@@ -48,6 +49,8 @@ export function StoreShell({
   consent,
   analyticsAvailable = false,
   campaignsAvailable = false,
+  googleAvailable = false,
+  oneTap = null,
   signIn,
   customer = null,
   live = false,
@@ -72,6 +75,10 @@ export function StoreShell({
   readonly analyticsAvailable?: boolean;
   /** The Market counts the sales of campaign links: the cookie bar asks about it too. */
   readonly campaignsAvailable?: boolean;
+  /** Quick sign-in with Google is on: the cookie bar asks about it too. */
+  readonly googleAvailable?: boolean;
+  /** This document may load Google One Tap; null: it never does. */
+  readonly oneTap?: OneTapMark | null;
   /** The account the sample log-in signs in to, until customer sessions are wired. */
   readonly signIn: CheckoutCustomer;
   /** The signed-in customer when this page's server read it; null: the browser asks. */
@@ -86,6 +93,7 @@ export function StoreShell({
   readonly languages?: readonly string[];
   readonly children: ReactNode;
 }) {
+  const consentPending = mustAsk(consent, campaignsAvailable, googleAvailable);
   return (
     <StoreProvider
       cartSource={cartSource}
@@ -140,12 +148,20 @@ export function StoreShell({
                 initial={consent}
                 analyticsAvailable={analyticsAvailable}
                 campaignsAvailable={campaignsAvailable}
+                googleAvailable={googleAvailable}
               />
               <TabBar />
             </Dock>
           </PageFrame>
           {/* Outside the page frame: a modal popup makes the page inert, never itself. */}
-          <PromoPopup consentPending={mustAsk(consent, campaignsAvailable)} />
+          <PromoPopup consentPending={consentPending} />
+          {live ? (
+            <OneTap
+              mark={oneTap}
+              agreed={consent?.google === true}
+              consentPending={consentPending}
+            />
+          ) : null}
           <PreviewFragmentStrip />
           {assistant ? (
             <AssistantGate base={assistant} remember={consent?.personalization === true} />

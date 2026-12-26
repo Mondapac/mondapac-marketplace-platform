@@ -1,8 +1,8 @@
 // The storefront's Content-Security-Policy. The checkout takes card details in Stripe's fields
 // (PCI DSS 4.0 6.4.3: only scripts the page means to run). It is a document of its own (two root
 // layouts, src/shell/site-document.tsx), so what a shop page loaded is never beside those fields,
-// and the policy in force there is the one of the checkout's own answer. Today every page gets the
-// same policy. Scripts run only from
+// and the policy in force there is the one of the checkout's own answer: every page gets the same
+// policy, but only a shop page may ever get the hosts of Google One Tap. Scripts run only from
 // this site with the request's nonce (Next.js puts it on its own scripts) or from Stripe; Stripe,
 // the Google Fonts stylesheet and its font files, and the product photo origin are the only
 // other origins. A new third-party script, frame or connection on any page needs its origin
@@ -38,6 +38,12 @@ const GA_IMG = 'https://*.google-analytics.com https://www.googletagmanager.com'
 // blob: and data:, already allowed.
 const MAP_CONNECT = 'https://api.mapbox.com https://events.mapbox.com';
 
+// Google One Tap (guest sign-up PR 4.1c), only in a document the proxy marked for it
+// (src/one-tap/document-mark.ts), never at checkout: the addresses Google's guide names. Its script
+// is loaded with the nonce, so script-src stays as it is.
+const ONE_TAP = 'https://accounts.google.com/gsi/';
+const ONE_TAP_STYLE = 'https://accounts.google.com/gsi/style';
+
 /**
  * The policy for one response. `dev` adds what `next dev` needs (eval and the socket for its
  * refresh) and leaves out the upgrade to https, which a plain-http local site cannot follow.
@@ -46,6 +52,7 @@ const MAP_CONNECT = 'https://api.mapbox.com https://events.mapbox.com';
  * `map`: the Deliver to modal draws a Mapbox map, so the Mapbox hosts may be reached.
  * `frameAncestor`: only for the page preview route (page editor PR 1.1), the admin panel origin
  * that may show it in a frame; null everywhere else (`frame-ancestors 'none'`).
+ * `oneTap`: this document may load Google One Tap.
  */
 export function storefrontCsp(
   nonce: string,
@@ -54,16 +61,17 @@ export function storefrontCsp(
   analytics = false,
   map = false,
   frameAncestor: string | null = null,
+  oneTap = false,
 ): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${STRIPE_SCRIPTS}${dev ? " 'unsafe-eval'" : ''}`,
     // Stripe's Element and React set style attributes; no script can come through a style.
-    "style-src 'self' 'unsafe-inline'",
+    `style-src 'self' 'unsafe-inline'${oneTap ? ` ${ONE_TAP_STYLE}` : ''}`,
     `img-src 'self' data: blob: https://*.stripe.com${imageOrigin ? ` ${imageOrigin}` : ''}${analytics ? ` ${GA_IMG}` : ''}`,
     "font-src 'self' data:",
-    `connect-src 'self' https://api.stripe.com https://merchant-ui-api.stripe.com${analytics ? ` ${GA_CONNECT}` : ''}${map ? ` ${MAP_CONNECT}` : ''}${dev ? ` ${DEV_CONNECT}` : ''}`,
-    `frame-src ${STRIPE_SCRIPTS} https://hooks.stripe.com`,
+    `connect-src 'self' https://api.stripe.com https://merchant-ui-api.stripe.com${analytics ? ` ${GA_CONNECT}` : ''}${map ? ` ${MAP_CONNECT}` : ''}${oneTap ? ` ${ONE_TAP}` : ''}${dev ? ` ${DEV_CONNECT}` : ''}`,
+    `frame-src ${STRIPE_SCRIPTS} https://hooks.stripe.com${oneTap ? ` ${ONE_TAP}` : ''}`,
     // PWA (package M5). A service worker is governed by worker-src, which would otherwise fall back
     // to script-src, where 'strict-dynamic' makes the browser ignore 'self': the worker would be
     // refused. Both are this site only; neither allows a third-party origin.
