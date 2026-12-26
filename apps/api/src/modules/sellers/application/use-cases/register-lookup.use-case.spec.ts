@@ -23,6 +23,7 @@ import {
   InMemoryRevisions,
   RecordingOutbox,
 } from '../../../../../test/support/sellers-submit-fakes';
+import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
@@ -56,7 +57,9 @@ import type { SellerFileRepository } from '../ports/seller-file.repository';
 import { MyFileRead } from './my-file-read.use-case';
 import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { ReviewRegisterCheckRead } from './review-register-check-read.use-case';
+import type { BusinessFileRevision } from '../../domain/business-file-revision';
 import { ReviewRegisterRelookup } from './review-register-relookup.use-case';
+import { TaxRegistrationCheck } from './tax-registration-check.use-case';
 
 // The register lookup of slice 4a (sellers design 3.4, 7.7, 6.5; data design 3.4), on both Market
 // fixtures: the seller's save asks the Market's register through the `fake` adapter (no network),
@@ -291,6 +294,8 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     counters,
     counterKeys,
     taxProfiles,
+    revisions,
+    taxRecords: new InMemoryTaxRegistrations(taxProfiles),
     addressFormats: formats,
     identifierSchemes,
     cipher,
@@ -307,6 +312,9 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     audits,
     relookupDeps,
     relookup: new ReviewRegisterRelookup(gate, relookupDeps),
+    taxCheck: new TaxRegistrationCheck(gate, relookupDeps),
+    revisions,
+    taxRecords: relookupDeps.taxRecords,
     clock,
     ids,
     files,
@@ -1495,6 +1503,96 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       );
       for (const setup of [none, t]) expect(setup.counters.kinds('lookup.admin')).toBe(0);
       expect(t.fake.calls).toHaveLength(1);
+    });
+
+    describe('"Check now" on an approved seller (ADR-0073 decision 3.1)', () => {
+      const saying = (registered: boolean | null): RegisterAnswer => ({
+        outcome: 'active',
+        values: {
+          businessName: null,
+          registeredForIndirectTax: registered,
+          postcode: null,
+          entityKind: null,
+          indirectTaxRegisteredFrom: registered === true ? '2020-07-01' : null,
+        },
+      });
+
+      /** An approved seller, not registered since the start, whose register answers `answers`. */
+      async function approved(answers: Map<string, RegisterAnswer>, number: string) {
+        const t = setUp(code, { answers });
+        const owner = seller(t, code);
+        await save(t, owner.context, number);
+        const key = `${code}|${owner.sellerId}`;
+        const id = t.ids.next<'BusinessFileRevision'>();
+        t.files.stored.set(key, { ...t.files.stored.get(key)!, hasApprovedRevision: true });
+        t.revisions.force(market(code), {
+          id,
+          sellerId: owner.sellerId,
+          status: 'approved',
+          identifierIndex: indexOf(t, code, number),
+        } as BusinessFileRevision);
+        t.taxProfiles.addEmpty(market(code), owner.sellerId);
+        const profile = (await t.taxProfiles.findBySellerId(market(code), owner.sellerId))!;
+        const periodId = id as string as Id<'TaxRegistrationPeriod'>;
+        profile.record({
+          periodId,
+          registeredForIndirectTax: false,
+          effectiveFromLocal: null,
+          zone: 'Australia/Brisbane',
+          by: { kind: 'seller', accountId: owner.accountId },
+          now: START,
+        });
+        await t.taxProfiles.save(market(code), profile);
+        const standing = () => t.taxRecords.standing(market(code), owner.sellerId, periodId);
+        const check = (minutes: number) => {
+          t.clock.set(START.add({ minutes }));
+          return t.taxCheck.execute(reviewer(t, code), { sellerId: owner.sellerId });
+        };
+        return { t, owner, standing, check };
+      }
+
+      it('stores the deadline at the first difference, and a match clears it', async () => {
+        const [number] = activeNumbers(code, 1);
+        const answers = new Map([[number!, saying(true)]]);
+        const { t, owner, standing, check } = await approved(answers, number!);
+
+        expect((await check(5)).ok).toBe(true);
+        const deadline = START.add({ minutes: 5, hours: 24 * 14 });
+        expect((await standing())?.difference?.deadline.equals(deadline)).toBe(true);
+        // The register's own start date and the time of each check are kept.
+        const kept = await t.registerChecks.latestLog(
+          market(code),
+          owner.sellerId,
+          indexOf(t, code, number!),
+          1,
+        );
+        expect(kept[0]).toMatchObject({
+          checkedAt: START.add({ minutes: 5 }),
+          tax: { registered: true, registeredFrom: Temporal.PlainDate.from('2020-07-01') },
+        });
+
+        answers.set(number!, saying(null));
+        await check(6);
+        expect(await standing()).toMatchObject({ lastCheck: { result: 'not-checked' } });
+        expect((await standing())?.difference?.deadline.equals(deadline)).toBe(true);
+
+        answers.set(number!, saying(false));
+        await check(7);
+        expect(await standing()).toMatchObject({ settled: { by: 'register' }, difference: null });
+        expect(t.audits).toHaveLength(3);
+      });
+
+      it('is not for a seller at sign-up, nor for a seller session', async () => {
+        const t = setUp(code);
+        const owner = seller(t, code);
+        await save(t, owner.context, activeNumbers(code, 1)[0]);
+        expect(await t.taxCheck.execute(reviewer(t, code), { sellerId: owner.sellerId })).toEqual(
+          err({ code: 'seller-access.wrong-state' }),
+        );
+        expect(await t.taxCheck.execute(owner.context, { sellerId: owner.sellerId })).toEqual(
+          err({ code: 'access.denied' }),
+        );
+      });
     });
 
     it('answers file.not-found, byte-identical, for an unknown or malformed id and another Market`s seller', async () => {

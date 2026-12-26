@@ -487,4 +487,36 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
     const counted = await read(() => reader.failedPayments(market, T0, T0.subtract({ hours: 1 })));
     expect(counted).toEqual({ count: 2, overdue: 1, oldestAt: T0.subtract({ hours: 5 }) });
   });
+
+  it('counts one seller`s paid orders placed in some spans of time (tax section PR 0.5)', async () => {
+    const at = Temporal.Instant.from('2000-02-01T00:00:00Z');
+    const { sellerId } = await sellerOrder(at, {});
+    const unpaid = await sellerOrder(at, {}, undefined, true);
+    const count = (seller: typeof sellerId, ...spans: [string, string][]) =>
+      db.unitOfWork
+        .run(market, async () =>
+          ok(
+            await orders.countPlacedIn(
+              market,
+              seller,
+              spans.map(([from, to]) => ({
+                from: Temporal.Instant.from(from),
+                to: Temporal.Instant.from(to),
+              })),
+            ),
+          ),
+        )
+        .then((result) => (result.ok ? result.value : null));
+    expect(await count(sellerId, ['2000-02-01T00:00:00Z', '2000-02-02T00:00:00Z'])).toBe(1);
+    // Half-open, and counted once by however many spans.
+    expect(await count(sellerId, ['2000-01-01T00:00:00Z', '2000-02-01T00:00:00Z'])).toBe(0);
+    expect(
+      await count(
+        sellerId,
+        ['1999-01-01T00:00:00Z', '1999-02-01T00:00:00Z'],
+        ['2000-01-31T00:00:00Z', '2000-02-02T00:00:00Z'],
+      ),
+    ).toBe(1);
+    expect(await count(unpaid.sellerId, ['2000-01-01T00:00:00Z', '2001-01-01T00:00:00Z'])).toBe(0);
+  });
 });
