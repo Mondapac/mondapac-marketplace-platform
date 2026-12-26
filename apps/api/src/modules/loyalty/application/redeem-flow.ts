@@ -4,6 +4,7 @@ import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac
 import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
 import { takePoints } from '../domain/ledger';
+import { lastDayOf } from '../domain/points-life';
 import { rateFor, type ProgramVersion } from '../domain/program-terms';
 import {
   limitReached,
@@ -93,6 +94,8 @@ export interface MyPoints {
   readonly rewards: readonly { readonly reward: Reward; readonly standing: RewardStanding }[];
   /** Points end after this many months without a purchase; null before the program begins. */
   readonly expiryMonths: number | null;
+  /** The last day the usable points can be used, once that is near. */
+  readonly endsOn: string | null;
   /** Points beside those of a purchase; null: none is on. */
   readonly activities: MyActivities | null;
   /** The newest first: how a buyer who lost the id of one finds where the points went. */
@@ -182,6 +185,11 @@ export async function viewMyPoints(
           .sort((a, b) => a.points - b.points)
           .map((reward) => ({ reward, standing: standingOf(reward) })),
         expiryMonths: version?.expiryMonths ?? null,
+        // Nothing ends while the rewards are stopped.
+        endsOn:
+          on && account !== null && account.endsAt !== null && available > 0n
+            ? lastDayOf(account.endsAt, settings.timeZone)
+            : null,
         activities: await myActivities(deps, market, accountId, terms, now, {
           timeZone: settings.timeZone,
           hasOrdered,

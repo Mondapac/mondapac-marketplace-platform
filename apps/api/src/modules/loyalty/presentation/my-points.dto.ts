@@ -98,6 +98,14 @@ export class MyPointsBody {
   expiryMonths!: number | null;
   @ApiProperty({
     nullable: true,
+    type: String,
+    format: 'date',
+    description:
+      'The last day the usable points can be used, in the Market. Null until about 30 days before.',
+  })
+  endsOn!: string | null;
+  @ApiProperty({
+    nullable: true,
     type: MyActivitiesBody,
     description: 'Ways to earn beside purchases; null: none is on.',
   })
@@ -179,6 +187,7 @@ export const myPointsBody = (view: MyPoints): MyPointsBody => ({
     standing,
   })),
   expiryMonths: view.expiryMonths,
+  endsOn: view.endsOn,
   activities: view.activities && {
     ...view.activities,
     ways: view.activities.ways.map((way) => ({ ...way })),

@@ -437,7 +437,7 @@ history are the next section.
   the Persian and Arabic words of each, cut by hand. These mails are sent in the Market's language until 1.4, also
   when the preview of 1.5 shows one in another language.
 - `scripts/ops-data/translations/draft-fa-ar.json` has the keys of the first 19 mails, not of the five automatic
-  mails and `points-change`: translate those too. It has no text where the English changed since the
+  mails and `points-change`: translate those too, and `points-ending` (PR 6.7). It has no text where the English changed since the
   draft, so eleven of the 19 still need words: the refund note of the eight refund and cancellation mails, two parts of
   `order-ready-pickup`, and both review requests.
 

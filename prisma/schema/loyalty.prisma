@@ -78,6 +78,11 @@ model LoyaltyAccount {
   lastSeq     BigInt                   @map("last_seq")
   createdAt   DateTime                 @map("created_at") @db.Timestamptz(6)
   closedAt    DateTime?                @map("closed_at") @db.Timestamptz(6)
+  /// The last purchase, or when points were last given by hand; null (a row of before PR 6.7): `createdAt`.
+  activeAt    DateTime?                @map("active_at") @db.Timestamptz(6)
+  /// When the usable points end, written about 30 days ahead; null: not soon. A partial index of the
+  /// migration finds these rows.
+  endsAt      DateTime?                @map("ends_at") @db.Timestamptz(6)
   entries     LoyaltyPointEntry[]
   orderPoints LoyaltyOrderPoints[]
   redemptions LoyaltyRedemption[]

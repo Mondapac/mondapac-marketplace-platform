@@ -17,6 +17,8 @@ const empty: PointsAccount = {
   available: 0n,
   lastSeq: 0n,
   closedAt: null,
+  activeAt: T0,
+  endsAt: null,
 };
 const part = (sellerOrderId: string, given: bigint, goods = 8000n): OrderPoints => ({
   sellerOrderId: sellerOrderId as Id<'SellerOrder'>,

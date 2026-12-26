@@ -19,6 +19,7 @@ import {
   type PointCorrection,
 } from '../domain/corrections';
 import { correctPoints as moveByHand, type PointsAccount } from '../domain/ledger';
+import { keepPoints } from '../domain/points-life';
 import { isUuid, type FieldIssue } from '../domain/rewards';
 import { adminOf } from './caller';
 import type { MembersDependencies, MembersFailure } from './members-dependencies';
@@ -109,7 +110,10 @@ async function write(
   const { market } = context;
   const moved = moveByHand(account, correction);
   await deps.corrections.add(market, correction);
-  await deps.points.saveMovement(market, moved.account, moved.entries, correction.createdAt);
+  // Points given start the months again, or they could end the next day.
+  const after =
+    correction.points > 0 ? keepPoints(moved.account, correction.createdAt) : moved.account;
+  await deps.points.saveMovement(market, after, moved.entries, correction.createdAt);
   await deps.audit.record(
     context,
     PointsCorrected.entry(account.accountId, {

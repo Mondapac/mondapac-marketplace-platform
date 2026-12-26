@@ -177,6 +177,30 @@ model NotificationsPointsChangeNotice {
   @@schema("notifications")
 }
 
+/// One reminder to one buyer that unused points end (marketing PR 6.7): an attempt is taken before the
+/// send, `sent_at` closes it. Ids, counts and instants: no address, no content. Deleted 90 days after
+/// that end. The CHECKs and the grants are hand-written in the migration.
+model NotificationsPointsEndReminder {
+  marketId  String    @map("market_id") @db.VarChar(8)
+  /// The buyer's account (a plain id, no foreign key).
+  accountId String    @map("account_id") @db.Uuid
+  /// The end it is about: one that moves is announced again.
+  endsAt    DateTime  @map("ends_at") @db.Timestamptz(6)
+  /// 30 or 7 (CHECK): which reminder.
+  days      Int       @db.SmallInt
+  tenantId  String    @map("tenant_id")
+  attempts  Int       @db.SmallInt
+  nextTryAt DateTime  @map("next_try_at") @db.Timestamptz(6)
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, accountId, endsAt, days])
+  /// The retention purge.
+  @@index([marketId, endsAt])
+  @@map("points_end_reminders")
+  @@schema("notifications")
+}
+
 /// Whether an admin has an automatic email switched on; no row is off. The CHECKs and the grants are
 /// hand-written in the migration.
 model NotificationsAutomaticMailSwitch {

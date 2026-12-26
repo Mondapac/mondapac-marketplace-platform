@@ -16,6 +16,10 @@ export interface PointsAccount {
   readonly lastSeq: bigint;
   /** The buyer was erased: nothing is written any more. */
   readonly closedAt: Temporal.Instant | null;
+  /** The last purchase, or when points were last given by hand: unused points end months after it. */
+  readonly activeAt: Temporal.Instant;
+  /** When the usable points end, once that is near; see `points-life.ts`. */
+  readonly endsAt: Temporal.Instant | null;
 }
 
 /** Where an entry of a purchase comes from. */
@@ -245,6 +249,13 @@ export const correctPoints = (
     { kind: 'CORRECTION', available: BigInt(points), step: 0n, correctionId: id },
   );
 
+/** Nothing was bought for too long: the usable points end, and the account goes on. */
+export function endPoints(account: PointsAccount): Movement {
+  if (account.closedAt !== null || account.available <= 0n) return { account, entries: [] };
+  const ended = append({ account, entries: [] }, { kind: 'EXPIRY', available: -account.available });
+  return { ...ended, account: { ...ended.account, endsAt: null } };
+}
+
 /** The buyer was erased (R22): what is left ends and the account closes; a shortage stays. */
 export function closeAccount(account: PointsAccount, now: Temporal.Instant): Movement {
   if (account.closedAt !== null) return { account, entries: [] };
@@ -256,5 +267,5 @@ export function closeAccount(account: PointsAccount, now: Temporal.Instant): Mov
           { account, entries: [] },
           { kind: 'EXPIRY', pending: -account.pending, available: -available },
         );
-  return { account: { ...ended.account, closedAt: now }, entries: ended.entries };
+  return { account: { ...ended.account, closedAt: now, endsAt: null }, entries: ended.entries };
 }

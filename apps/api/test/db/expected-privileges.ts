@@ -2208,7 +2208,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.accounts': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['available', 'closed_at', 'last_seq', 'pending'],
+      columnUpdate: ['active_at', 'available', 'closed_at', 'ends_at', 'last_seq', 'pending'],
     },
     'loyalty.order_points': {
       table: ['INSERT', 'SELECT'],
@@ -2644,6 +2644,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
     // sent instant are updated; deleted by retention after 500 days.
     'notifications.points_change_notices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
+    },
+    'notifications.points_end_reminders': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },

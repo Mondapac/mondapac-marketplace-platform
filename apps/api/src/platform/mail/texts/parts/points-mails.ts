@@ -1,4 +1,4 @@
-// The mail about a change of the points program (marketing plan R20) as typed parts (email texts plan
+// The mails about the points program (marketing plan R20 and PR 6.7) as typed parts (email texts plan
 // PR 0.3). Data only: this file may import types and nothing else (mail-parts.ts says why). A text here
 // changes only with the owner's OK.
 import type { MailPhrase, MailTexts } from '../mail-parts';
@@ -38,6 +38,12 @@ const POINTS_CHANGE_ROWS = {
   'life-one': 'Points end after 1 month without a purchase instead of {before}',
 } as const;
 export type PointsChangeRow = keyof typeof POINTS_CHANGE_ROWS;
+
+/** The `{months}` of the reminder that points end. */
+const POINTS_ENDING_ROWS = {
+  months: '{count} months',
+  'months-one': '1 month',
+} as const;
 
 /** A row must keep every value it names. */
 const phrase = ([id, text]: readonly [string, string]): MailPhrase => {
@@ -105,6 +111,65 @@ export const MAIL_PARTS = {
       name: 'Mondapoint',
       day: '26 February 2027',
       rows: 'Gold: 1.75 points for every $1.00 instead of 2\n$5.00 off over $40.00: 600 points instead of 500',
+      pointsUrl: 'https://www.mondapac.com.au/account/rewards',
+    },
+  },
+  'notifications.points-ending': {
+    family: 'account',
+    parts: [
+      {
+        id: 'subject',
+        type: 'subject',
+        name: 'Subject',
+        text: 'Your {name} points end on {day}',
+        lock: null,
+        slots: named('name', 'day'),
+      },
+      {
+        id: 'heading',
+        type: 'heading',
+        name: 'Heading',
+        text: 'Your {name} points end on {day}',
+        lock: null,
+        slots: named('name', 'day'),
+      },
+      {
+        id: 'opening',
+        type: 'paragraph',
+        name: 'What ends and when',
+        text: 'You have {points} {name} points. They end at the end of {day}. Points end after {months} without an order.',
+        lock: 'condition',
+        slots: named('points', 'name', 'day', 'months'),
+      },
+      {
+        id: 'keep-them',
+        type: 'paragraph',
+        name: 'How to keep them',
+        text: 'You keep them if you place an order by then. You can also use them for a reward.',
+        lock: 'condition',
+      },
+      {
+        id: 'button',
+        type: 'button',
+        name: 'Button',
+        text: 'See your points',
+        value: 'pointsUrl',
+        lock: null,
+      },
+      {
+        id: 'button-note',
+        type: 'button-note',
+        name: 'Sign-in note',
+        text: 'you will be asked to sign in',
+        lock: 'shared',
+      },
+    ],
+    phrases: Object.entries(POINTS_ENDING_ROWS).map(phrase),
+    samples: {
+      name: 'Mondapoint',
+      points: '1,240',
+      day: '12 March 2027',
+      months: '12 months',
       pointsUrl: 'https://www.mondapac.com.au/account/rewards',
     },
   },
