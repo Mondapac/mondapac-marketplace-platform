@@ -30,6 +30,12 @@ export const TEST_POSTAL_AREA_DIRS = [
   path.join(REPO_ROOT, 'test/fixtures/postal-areas'),
 ] as const;
 
+/** The real light map files plus the synthetic market's (ZZ). */
+export const TEST_MARKET_MAP_DIRS = [
+  path.join(REPO_ROOT, 'config/market-map'),
+  path.join(REPO_ROOT, 'test/fixtures/market-map'),
+] as const;
+
 /** The real translation catalogues plus the synthetic market's locale (ZZ: ja). */
 export const TEST_LOCALE_CONFIG_DIRS = [
   path.join(REPO_ROOT, 'config/locales'),
@@ -151,6 +157,7 @@ export function testAppConfig(overrides: Record<string, string> = {}): AppConfig
     serviceAreaConfigDirs: TEST_SERVICE_AREA_CONFIG_DIRS,
     serviceAreaBoundaryDirs: TEST_SERVICE_AREA_BOUNDARY_DIRS,
     postalAreaDirs: TEST_POSTAL_AREA_DIRS,
+    marketMapDirs: TEST_MARKET_MAP_DIRS,
     localeConfigDirs: TEST_LOCALE_CONFIG_DIRS,
   };
 }

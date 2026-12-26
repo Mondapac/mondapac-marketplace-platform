@@ -4,7 +4,7 @@ import { Button, Card, LoadError, SkeletonRows } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { minutesOf } from './security-shared.tsx';
 import {
   parseSellerCustomersSummary,
@@ -25,7 +25,7 @@ export function monthLabel(month: string, locale: string): string {
   if (year === undefined || number === undefined || Number.isNaN(year) || Number.isNaN(number)) {
     return month;
   }
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
@@ -158,13 +158,13 @@ export function SellerCustomersSummaryCard({
                 <th scope="col" className="py-2 pe-4 text-start font-medium">
                   {t('trend.month')}
                 </th>
-                <th scope="col" className="py-2 pe-4 text-end font-medium">
+                <th scope="col" className="py-2 pe-4 text-end rtl:text-start font-medium">
                   {t('trend.new-buyers')}
                 </th>
-                <th scope="col" className="py-2 pe-4 text-end font-medium">
+                <th scope="col" className="py-2 pe-4 text-end rtl:text-start font-medium">
                   {t('trend.new-followers')}
                 </th>
-                <th scope="col" className="py-2 text-end font-medium">
+                <th scope="col" className="py-2 text-end rtl:text-start font-medium">
                   {t('trend.new-exclusive')}
                 </th>
               </tr>
@@ -175,9 +175,15 @@ export function SellerCustomersSummaryCard({
                   <th scope="row" className="py-2 pe-4 text-start font-normal">
                     {monthLabel(m.month, locale)}
                   </th>
-                  <td className="py-2 pe-4 text-end tabular-nums">{number(m.newBuyers)}</td>
-                  <td className="py-2 pe-4 text-end tabular-nums">{number(m.newFollowers)}</td>
-                  <td className="py-2 text-end tabular-nums">{number(m.newExclusive)}</td>
+                  <td className="py-2 pe-4 text-end rtl:text-start tabular-nums">
+                    {number(m.newBuyers)}
+                  </td>
+                  <td className="py-2 pe-4 text-end rtl:text-start tabular-nums">
+                    {number(m.newFollowers)}
+                  </td>
+                  <td className="py-2 text-end rtl:text-start tabular-nums">
+                    {number(m.newExclusive)}
+                  </td>
                 </tr>
               ))}
             </tbody>

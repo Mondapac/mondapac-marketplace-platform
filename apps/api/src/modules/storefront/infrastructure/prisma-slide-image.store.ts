@@ -98,6 +98,7 @@ export class PrismaSlideImageStore implements SlideImageStore {
         ...(before === null ? {} : { id: { lt: before } }),
         ...(shape === 'mobile' ? { hasMobile: true } : {}),
         ...(shape === 'popup' ? { popupWidth: { not: null } } : {}),
+        ...(shape === 'wide' ? { hasMobile: false, popupWidth: null } : {}),
       },
       orderBy: { id: 'desc' },
       take: limit,

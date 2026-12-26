@@ -332,7 +332,9 @@ export function AddInvoice({
                       : column.name;
                   return (
                     <tr key={column.index} className={`${CARD_TABLE.row} max-md:px-0`}>
-                      <td className={`${CARD_TABLE.cell} font-medium wrap-anywhere`}>{name}</td>
+                      <td className={`${CARD_TABLE.cell} font-medium wrap-anywhere`}>
+                        <bdi>{name}</bdi>
+                      </td>
                       <td className={CARD_TABLE.labelled} data-label={t('columns.first')}>
                         <span className={column.hint === null ? 'text-fg-muted' : ''}>
                           {column.hint ?? t(`columns.sample.${column.sample}`)}

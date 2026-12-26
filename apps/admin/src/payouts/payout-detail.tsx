@@ -97,7 +97,7 @@ export function PayoutDetailView({
       label: t('summary.seller'),
       value: (
         <a className="font-medium text-link underline" href={`/sellers/${detail.sellerId}`}>
-          {name}
+          <bdi>{name}</bdi>
         </a>
       ),
     },
@@ -213,7 +213,10 @@ export function PayoutDetailView({
                   <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                     {t('items.col.order')}
                   </th>
-                  <th scope="col" className="whitespace-nowrap px-4 py-3 text-end font-medium">
+                  <th
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3 text-end rtl:text-start font-medium"
+                  >
                     {t('items.col.share')}
                   </th>
                 </tr>
@@ -227,7 +230,7 @@ export function PayoutDetailView({
                       </span>
                     </td>
                     <td
-                      className={`${CARD_TABLE.labelled} font-medium tabular-nums lg:text-end`}
+                      className={`${CARD_TABLE.labelled} font-medium tabular-nums lg:text-end lg:rtl:text-start`}
                       data-label={t('items.col.share')}
                     >
                       <span>{money(item.amount)}</span>

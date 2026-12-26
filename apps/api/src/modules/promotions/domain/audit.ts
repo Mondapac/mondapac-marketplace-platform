@@ -45,6 +45,11 @@ export const SHIPPING_THRESHOLD_TARGET = 'promotions.free-shipping-threshold';
 export const FREE_SHIPPING_MODE_TARGET = 'promotions.free-shipping-mode';
 export const SELLER_SHIPPING_THRESHOLD_TARGET = 'promotions.seller-free-shipping-threshold';
 
+const stepUp = {
+  stepUpSessionId: auditField.optional(auditField.id()),
+  stepUpVerifiedAt: auditField.optional(auditField.instant()),
+};
+
 /** An admin moved the Market's promotions to another state. */
 export const PromotionsStatusChanged = defineAuditAction({
   action: 'promotions.market-status.changed',
@@ -52,7 +57,7 @@ export const PromotionsStatusChanged = defineAuditAction({
   targetId: auditField.enumOf(['promotions-settings'] as const),
   actors: ['authenticated'],
   before: { status: auditField.enumOf(PROMOTIONS_STATUSES) },
-  after: { status: auditField.enumOf(PROMOTIONS_STATUSES) },
+  after: { status: auditField.enumOf(PROMOTIONS_STATUSES), ...stepUp },
 });
 
 /** What an audit row says about a promotion: its terms, never its name or code. */
@@ -92,16 +97,11 @@ const terms = {
   packDateEndsAt: auditField.optional(auditField.instant()),
 };
 
-const stepUp = {
-  stepUpSessionId: auditField.optional(auditField.id()),
-  stepUpVerifiedAt: auditField.optional(auditField.instant()),
-};
-
 /** A promotion was created by its owner (a seller, or an admin for the platform). */
 export const PromotionCreated = defineAuditAction({
   action: 'promotions.promotion.created',
   targetType: PROMOTION_TARGET,
-  actors: ['authenticated'],
+  actors: ['authenticated', 'system'],
   after: { ...terms, ...stepUp },
 });
 
@@ -223,21 +223,40 @@ export const FirstOrderSettingsChanged = defineAuditAction({
   after: { ...firstOrder, ...stepUp },
 });
 
-/** An admin set, changed or cleared the free-shipping threshold of a delivery zone. */
+/**
+ * An admin set, changed or cleared the free-shipping threshold of a delivery zone. The rows of one
+ * bulk change share a `batchId`; it is null for a change made from the settings card.
+ */
 export const ShippingThresholdChanged = defineAuditAction({
   action: 'promotions.free-shipping-threshold.changed',
   targetType: SHIPPING_THRESHOLD_TARGET,
   actors: ['authenticated'],
-  before: { threshold: auditField.optional(auditField.money()) },
-  after: { threshold: auditField.optional(auditField.money()), ...stepUp },
+  before: {
+    areaId: auditField.id(),
+    threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
+  },
+  after: {
+    areaId: auditField.id(),
+    threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
+    batchId: auditField.optional(auditField.id()),
+    ...stepUp,
+  },
 });
 
 const freeShippingMode = {
+  enabled: auditField.boolean(),
   mode: auditField.enumOf(['whole-cart', 'per-seller'] as const),
+  default: auditField.money(),
   sellerDefault: auditField.money(),
+  version: auditField.integer(),
 };
 
-/** An admin changed how free delivery is earned in the Market, or the per-seller default. */
+/**
+ * An admin turned free delivery on or off, or changed how it is earned, the Market's default
+ * amount or the per-seller default.
+ */
 export const FreeShippingModeChanged = defineAuditAction({
   action: 'promotions.free-shipping-mode.changed',
   targetType: FREE_SHIPPING_MODE_TARGET,
@@ -252,10 +271,16 @@ export const SellerShippingThresholdChanged = defineAuditAction({
   action: 'promotions.seller-free-shipping-threshold.changed',
   targetType: SELLER_SHIPPING_THRESHOLD_TARGET,
   actors: ['authenticated'],
-  before: { sellerId: auditField.id(), threshold: auditField.optional(auditField.money()) },
+  before: {
+    sellerId: auditField.id(),
+    threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
+  },
   after: {
     sellerId: auditField.id(),
     threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
+    batchId: auditField.optional(auditField.id()),
     ...stepUp,
   },
 });
@@ -272,6 +297,8 @@ export const CouponGranted = defineAuditAction({
     maxUses: auditField.integer(),
     amount: auditField.optional(auditField.money()),
     cap: auditField.optional(auditField.money()),
+    minSpend: auditField.optional(auditField.money()),
+    freeDelivery: auditField.optional(auditField.boolean()),
     endsAt: auditField.optional(auditField.instant()),
     testMode: auditField.boolean(),
     ...stepUp,

@@ -33,12 +33,15 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
   'loyalty.program.publish', // publishProgram, cancelProgramChange, and switchRedemption to on: every one that saves something
   'marketing.seller-referral-terms.publish', // publishReferralTerms: every publication
   'marketing.seller-referral.decide', // decideSellerReferral: every approval of a held one
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'marketing.campaign-email.send', // schedule and approve of a campaign email always spend a code, for that email only
   'notifications.automatic-mail.switch-on', // switchAutomaticMail: switching a message on, for that message at that version only
+  'notifications.mail-text.publish', // publishMailText: every publish, for the words of that draft at that version only
+  'notifications.mail-text.return-all', // returnAllMailTexts: always
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
   // AI Gateway (design section 8): each spends a code in its use case's unit, only for a change
   // that allows more AI (or, for the models and a revert, for every change that saves).
@@ -55,6 +58,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.enter-gst', // enterCourierInvoiceGst: only for a confirmed invoice, at that version only
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 

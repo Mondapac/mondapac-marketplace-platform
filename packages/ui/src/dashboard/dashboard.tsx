@@ -266,7 +266,7 @@ export function DashboardCard({
       {stacked ? (
         <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 px-4 pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-y-0.5">
           <div className="order-1 flex min-w-0 items-center gap-1 sm:col-start-1 sm:row-start-1">
-            <h2 id={id} className="break-words text-lg font-semibold text-fg">
+            <h2 id={id} className="min-w-0 break-words hyphens-auto text-lg font-semibold text-fg">
               {title}
             </h2>
             {titleAdornment}
@@ -281,10 +281,14 @@ export function DashboardCard({
           )}
         </div>
       ) : (
-        <div className="flex items-baseline justify-between gap-x-4 px-4 pt-4">
-          <div className="flex min-w-0 flex-col gap-0.5">
+        // A long translated link goes under the title before the title is squeezed letter by letter.
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 pt-4">
+          <div className="flex min-w-0 flex-1 basis-16 flex-col gap-0.5">
             <div className="flex min-w-0 items-center gap-1">
-              <h2 id={id} className="break-words text-lg font-semibold text-fg">
+              <h2
+                id={id}
+                className="min-w-0 break-words hyphens-auto text-lg font-semibold text-fg"
+              >
                 {title}
               </h2>
               {titleAdornment === undefined || error !== undefined ? null : titleAdornment}

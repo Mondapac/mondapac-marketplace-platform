@@ -1,5 +1,6 @@
 import type { ImportFileParser } from '@mondapac/platform-import';
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
+import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { MarketDefaultLanguage } from './ports/market-default-language';
@@ -19,6 +20,8 @@ export interface TranslationsDependencies {
   readonly translators: TranslatorAccessReader;
   readonly manifest: TranslationManifestSource;
   readonly audit: AuditWriter;
+  /** The two-step code of an approval ({@link LANGUAGES_MAIL_APPROVE_STEP_UP}). */
+  readonly stepUp: StepUpProofConsumer;
   readonly ids: IdGenerator;
   readonly clock: Clock;
   /** The XLSX file of a language: written for the translator, read back by the import. */

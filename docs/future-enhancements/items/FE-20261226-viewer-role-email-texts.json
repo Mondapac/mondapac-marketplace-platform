@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-viewer-role-email-texts",
+  "area": "users",
+  "title": "Let the Viewer role see the email texts",
+  "desc": "notifications.mail-text.view is an unprotected read key, but the default Viewer role already holds 40 keys, the most a seed role may have. So only the Platform Administrator and custom roles see the page. Raise the limit or drop a key, then add this one (and the other view keys left out since).",
+  "src": "Email texts PR 1.1",
+  "date": "2026-12-26",
+  "trig": "The next change to the default roles, or when a Viewer asks for the page",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,6 +1,7 @@
 // Answers of the admin tax strategy routes (apps/api tax tax.controller.ts). Reading needs
 // `tax.strategy.view`; every change needs the protected `tax.strategy.manage`.
 
+import { ltr } from '@mondapac/ui/format';
 import type { TaxCategory } from '../shared/tax-category-options.ts';
 
 export const TAX_VIEW_PERMISSION = 'tax.strategy.view';
@@ -46,9 +47,9 @@ export interface StrategyRequest {
   readonly categoryRatesBps?: Readonly<Record<string, number>>;
 }
 
-/** Basis points as a percentage with up to two decimals ("10 %", "7.5 %"). */
-export function percentOf(bps: number): string {
-  return `${Number((bps / 100).toFixed(2))} %`;
+/** Basis points as a percentage with up to two decimals ("10 %", "7.5 %"), whole on any page. */
+export function percentOf(bps: number, locale: string): string {
+  return ltr(`${Number((bps / 100).toFixed(2))} %`, locale);
 }
 
 /**

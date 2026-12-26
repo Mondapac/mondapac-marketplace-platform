@@ -4,17 +4,19 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { issuerDerecognisedMail } from '../../domain/decision-mail';
 import type { SellerOwnerContact } from '../ports/decision-mail.ports';
 import type { CertificationRegistryRepository } from '../ports/registry.repository';
 import type { CertificationMailPolicy } from '../ports/review.ports';
+import { issuerDerecognisedMail } from '../seller-mails';
 
 export interface DerecognitionMailDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly registry: CertificationRegistryRepository;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: CertificationMailPolicy;
 }
 
@@ -90,10 +92,10 @@ export class SendDerecognitionMail extends UseCase<
     let sent = 0;
     let skipped = 0;
     if (issuer !== null && issuer.state === 'derecognised') {
-      const composed = issuerDerecognisedMail({
-        typeCode: issuer.typeCode,
-        issuerName: issuer.displayName,
-      });
+      const composed = issuerDerecognisedMail(
+        { typeCode: issuer.typeCode, issuerName: issuer.displayName },
+        await deps.mailTexts.inForce(market),
+      );
       const from = deps.mailPolicy.mailSender(market);
       let after: Id<'Seller'> | null = null;
       for (;;) {
@@ -119,11 +121,9 @@ export class SendDerecognitionMail extends UseCase<
             continue;
           }
           await deps.transport.send({
+            ...composed,
             to,
             from,
-            subject: composed.subject,
-            text: composed.text,
-            family: 'account',
             marketId: market.marketId,
           });
           sent += 1;

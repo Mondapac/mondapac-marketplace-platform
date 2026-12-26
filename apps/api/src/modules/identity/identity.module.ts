@@ -169,6 +169,7 @@ import { ADMIN_ACCOUNT_READER } from './application/ports/admin-account-reader';
 import { adminAccountReaderProvider } from './infrastructure/admin-team/prisma-admin-account-reader';
 import { ListSellerAccounts } from './application/use-cases/list-seller-accounts.use-case';
 import { SellerAccountSummaries } from './application/use-cases/seller-account-summaries.use-case';
+import { SellerAccessStates } from './application/use-cases/seller-access-states.use-case';
 import { SellerIdsByState } from './application/use-cases/seller-ids-by-state.use-case';
 import { SELLER_ACCOUNT_READER } from './application/ports/seller-account-reader';
 import { sellerAccountReaderProvider } from './infrastructure/sellers/prisma-seller-account-reader';
@@ -236,6 +237,7 @@ import { OfferReviewAlertRecipients } from './application/use-cases/offer-review
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
+import { MailTextAlert } from './application/use-cases/mail-text-alert.use-case';
 import { OwnAdminEmail } from './application/use-cases/own-admin-email.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
 import { CustomerAccountErased } from './application/use-cases/customer-account-erased.use-case';
@@ -297,6 +299,13 @@ import { LinkSignInProvider } from './application/use-cases/link-sign-in-provide
 import { SignInWithProvider } from './application/use-cases/sign-in-with-provider.use-case';
 import { StartSocialSignIn } from './application/use-cases/start-social-sign-in.use-case';
 import { EXTERNAL_IDENTITY_REPOSITORY } from './application/ports/external-identity.repository';
+import { SIGN_UP_SOURCE_REPOSITORY } from './application/ports/sign-up-source.repository';
+import { CountedSignUpsOfDay } from './application/use-cases/counted-sign-ups-of-day.use-case';
+import { ForgetSignUpDay } from './application/use-cases/forget-sign-up-day.use-case';
+import { SignUpDaysToCount } from './application/use-cases/sign-up-days-to-count.use-case';
+import { IDENTITY_SIGN_UP_SOURCES } from './contracts/sign-up-sources.facade';
+import { signUpSourceProviders } from './infrastructure/sign-up-sources/sign-up-source-providers';
+import { SignUpSourcesFacadeImplementation } from './presentation/sign-up-sources.facade';
 import {
   SIGN_IN_PROVIDER_FLOW_SECRETS,
   SIGN_IN_PROVIDERS_PORT,
@@ -463,6 +472,7 @@ const PORT = {
   signInSwitches: SIGN_IN_METHOD_SWITCHES_PORT,
   flowSecrets: SIGN_IN_PROVIDER_FLOW_SECRETS,
   externalIdentities: EXTERNAL_IDENTITY_REPOSITORY,
+  signUpSources: SIGN_UP_SOURCE_REPOSITORY,
   emailChanges: EMAIL_CHANGE_STORE,
   review: SYSTEM_REQUEST_RECORDER,
   proposer: SYSTEM_ACTION_PROPOSER,
@@ -772,6 +782,7 @@ function useCaseProvider<D, U>(
     ...roleProviders,
     ...secondFactorProviders,
     ...socialSignInProviders,
+    ...signUpSourceProviders,
     ...emailCodeProviders,
     ...sellerSignUpProviders,
     ...emailMarkProviders,
@@ -859,6 +870,7 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       ids: true,
+      signUpSources: true,
     }),
     useCaseProvider(SignInCustomer, {
       unitOfWork: true,
@@ -901,6 +913,7 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       ids: true,
+      signUpSources: true,
     }),
     useCaseProvider(StartEmailSignIn, {
       unitOfWork: true,
@@ -943,6 +956,7 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       ids: true,
+      signUpSources: true,
     }),
     useCaseProvider(SendEmailSignInCodeMail, {
       unitOfWork: true,
@@ -953,6 +967,19 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
     }),
+    // Guest sign-up PR 1.2: what reporting's daily roll-up reads and deletes (rule `system`).
+    useCaseProvider(SignUpDaysToCount, { unitOfWork: true, signUpSources: true, clock: true }),
+    useCaseProvider(CountedSignUpsOfDay, { unitOfWork: true, signUpSources: true, clock: true }),
+    useCaseProvider(ForgetSignUpDay, { unitOfWork: true, signUpSources: true, clock: true }),
+    {
+      provide: IDENTITY_SIGN_UP_SOURCES,
+      inject: [SignUpDaysToCount, CountedSignUpsOfDay, ForgetSignUpDay],
+      useFactory: (
+        days: SignUpDaysToCount,
+        counted: CountedSignUpsOfDay,
+        forget: ForgetSignUpDay,
+      ) => new SignUpSourcesFacadeImplementation(days, counted, forget),
+    },
     // The buyer's confirmation before spending store credit (marketing 3.1e).
     useCaseProvider(CheckCreditSpend, {
       unitOfWork: true,
@@ -1034,6 +1061,7 @@ function useCaseProvider<D, U>(
       sellerSignUps: true,
       emailMarks: true,
       creditConfirmations: true,
+      signUpSources: true,
     }),
     // Customers admin email change (design note of 16 Nov 2026, Mohammad's and Hassan's reviews).
     useCaseProvider(AdminRequestCustomerEmailChange, {
@@ -1490,6 +1518,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(MailTextAlert, { keyHolders: true, unitOfWork: true, accounts: true }),
     useCaseProvider(CustomerPushSessions, { unitOfWork: true, sessions: true, accounts: true }),
     useCaseProvider(OrderAlertSessions, {
       unitOfWork: true,
@@ -2594,6 +2623,13 @@ function useCaseProvider<D, U>(
       policy: true,
     }),
     // Sellers slice 6b: the admin part of R-6, ids by state and counts (contract below).
+    useCaseProvider(SellerAccessStates, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      sellerAccounts: true,
+    }),
     useCaseProvider(SellerIdsByState, {
       unitOfWork: true,
       accounts: true,
@@ -2779,6 +2815,7 @@ function useCaseProvider<D, U>(
         CustomerLanguageOf,
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
+        MailTextAlert,
         OrderAlertSessions,
         CustomerPushSessions,
         OwnOwnerEmail,
@@ -2827,6 +2864,7 @@ function useCaseProvider<D, U>(
         customerLanguageOf: CustomerLanguageOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
+        mailTextAlert: MailTextAlert,
         orderAlertSessions: OrderAlertSessions,
         customerPushSessions: CustomerPushSessions,
         ownOwnerEmail: OwnOwnerEmail,
@@ -2875,6 +2913,7 @@ function useCaseProvider<D, U>(
           customerLanguageOf,
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
+          mailTextAlert,
           orderAlertSessions,
           customerPushSessions,
           ownOwnerEmail,
@@ -2925,6 +2964,7 @@ function useCaseProvider<D, U>(
         SellerAccessOfSystem,
         SellerAccountSummaries,
         SellerIdsByState,
+        SellerAccessStates,
         ListRegisteredSellers,
         NotifyAccessReviewers,
         ApproveSellerAccess,
@@ -2940,6 +2980,7 @@ function useCaseProvider<D, U>(
         sellerAccessOfSystem: SellerAccessOfSystem,
         sellerAccountSummaries: SellerAccountSummaries,
         sellerIdsByState: SellerIdsByState,
+        sellerAccessStates: SellerAccessStates,
         listRegisteredSellers: ListRegisteredSellers,
         notifyAccessReviewers: NotifyAccessReviewers,
         approveSellerAccess: ApproveSellerAccess,
@@ -2955,6 +2996,7 @@ function useCaseProvider<D, U>(
           sellerAccessOfSystem,
           sellerAccountSummaries,
           sellerIdsByState,
+          sellerAccessStates,
           listRegisteredSellers,
           notifyAccessReviewers,
           approveSellerAccess,
@@ -3030,6 +3072,7 @@ function useCaseProvider<D, U>(
     IDENTITY_AGENT_INVITATIONS,
     IDENTITY_AGENT_JOIN,
     IDENTITY_CUSTOMER_LANGUAGE_COUNT,
+    IDENTITY_SIGN_UP_SOURCES,
     AUTHENTICATOR,
     AUTHORISATION_CHECK,
     JOB_CALL_CONTEXTS,

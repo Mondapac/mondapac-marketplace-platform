@@ -9,8 +9,7 @@ import {
 } from '../application/use-cases/list-admin-coupons.use-case';
 import { APOLOGY_REASONS } from '../domain/apology';
 import { COUPON_SOURCES, COUPON_STATES } from '../domain/coupon';
-import { rewardBody } from './coupons.dto';
-import { RewardBody } from './promotions.dto';
+import { CouponRewardBody, rewardBody } from './coupons.dto';
 
 // Bodies of the admin Coupons super list. Amounts are digit strings of minor units (ADR-0007).
 
@@ -52,7 +51,7 @@ export class CouponListRowBody {
   })
   status!: string;
   @ApiProperty({ description: 'Test orders only.' }) testMode!: boolean;
-  @ApiProperty({ type: RewardBody }) reward!: RewardBody;
+  @ApiProperty({ type: CouponRewardBody }) reward!: CouponRewardBody;
   @ApiProperty() currency!: string;
   @ApiProperty({ description: 'The uses that hold now.' }) uses!: number;
   @ApiProperty({ nullable: true, type: Number, description: 'Null: no limit.' })

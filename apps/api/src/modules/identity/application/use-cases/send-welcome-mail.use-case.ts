@@ -113,6 +113,7 @@ export class SendWelcomeMail extends UseCase<
         approvalRequired: input.accessState === 'pending',
       });
       await this.deps.transport.send({
+        mail: composed.mail,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
         subject: composed.subject,

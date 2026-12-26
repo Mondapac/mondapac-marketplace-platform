@@ -13,8 +13,8 @@ import { TaxPanel } from './tax-panel.tsx';
 import { parsePercent, percentOf, type TaxStrategy, type TaxStrategyList } from './types.ts';
 
 const call = vi.mocked(callApi);
-const wrap = (node: ReactNode) => (
-  <NextIntlClientProvider locale="en-AU" messages={messages}>
+const wrap = (node: ReactNode, locale = 'en-AU') => (
+  <NextIntlClientProvider locale={locale} messages={messages}>
     {node}
   </NextIntlClientProvider>
 );
@@ -75,8 +75,9 @@ describe('percent helpers', () => {
     expect(parsePercent('abc')).toBeNull();
   });
   it('shows basis points as a percentage', () => {
-    expect(percentOf(1000)).toBe('10 %');
-    expect(percentOf(750)).toBe('7.5 %');
+    expect(percentOf(1000, 'en-AU')).toBe('10 %');
+    expect(percentOf(750, 'en-AU')).toBe('7.5 %');
+    expect(percentOf(1000, 'fa-AU')).toBe('\u206610 %\u2069');
   });
   it('maps failures to message keys', () => {
     expect(taxProblemOf({ status: 409, code: 'tax.strategy-active' })).toBe('active');
@@ -110,6 +111,11 @@ describe('TaxPanel', () => {
     expect(screen.queryByRole('button', { name: 'Back to built-in rates' })).toBeNull();
     const row = screen.getByRole('row', { name: /GST 10/ });
     expect(within(row).getByText('Not active')).toBeTruthy();
+  });
+
+  it("joins the built-in rates as the page's language does", () => {
+    render(wrap(<TaxPanel initial={data()} canManage csrfToken="csrf" />, 'de-AU'));
+    expect(screen.getByText(/^Taxable: 10 % und GST-free: 0 %\./)).toBeTruthy();
   });
 
   it('names the built-in rates beside the strategy in force', () => {

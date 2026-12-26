@@ -41,6 +41,13 @@ export interface Rules {
   readonly maxViews: number;
 }
 
+interface Ranked extends Rules {
+  readonly id: string;
+  /** A sign-up form, with the page of the visit it waits for. */
+  readonly signUp?: true;
+  readonly pageNumber?: number;
+}
+
 export const keyOf = (id: string): string => `${KEY_PREFIX}${id}`;
 
 const EMPTY = (now: number): PopupMemory => ({
@@ -139,15 +146,39 @@ export function resting(store: MemoryStore | null, now: number, days: number): b
 /**
  * The popup this browser shows of a ranked answer: the first its memory allows, none while the
  * global rest runs. A closed or used-up winner no longer leaves the page without a popup (Y15).
+ *
+ * A sign-up form is for guests only, so nobody else loses a popup to it. A guest who may still see
+ * it but has not come to its page yet gets no lower popup either: a visit shows one, and that one is
+ * kept for the form. While it is not known who is here (`guest` null), nothing below it is shown.
  */
-export function firstAllowed<T extends Rules & { readonly id: string }>(
+export function firstAllowed<T extends Ranked>(
   views: readonly T[],
   store: MemoryStore | null,
   now: number,
   restDays: number,
+  visitor: { readonly guest: boolean | null; readonly pages: number },
 ): T | null {
   if (resting(store, now, restDays)) return null;
-  return views.find((view) => mayShow(readMemory(store, view.id, now), view, now)) ?? null;
+  for (const view of views) {
+    if (view.signUp === true && visitor.guest === false) continue;
+    if (!mayShow(readMemory(store, view.id, now), view, now)) continue;
+    if (view.signUp !== true) return view;
+    return visitor.guest === true && visitor.pages >= (view.pageNumber ?? 1) ? view : null;
+  }
+  return null;
+}
+
+/**
+ * Keeps what is known of a popup without an end date for as long as it runs: without this, one that
+ * was used would come back when its key ran out. A popup this browser has never seen stays unknown.
+ */
+export function renewMemory(store: MemoryStore | null, id: string, now: number): void {
+  try {
+    const memory = parse(store?.getItem(keyOf(id)) ?? null, now);
+    if (memory !== null) write(store, id, { ...memory, keepUntil: now + KEEP_DAYS * DAY_MS });
+  } catch {
+    // Not readable: nothing to keep.
+  }
 }
 
 /** Removes every popup key that is past its keep-until time (or unreadable). */

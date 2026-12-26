@@ -15,14 +15,16 @@ export function useCouponTitle(): (coupon: Pick<CouponTerms, 'reward' | 'cap'>) 
   const t = useTranslations('cart');
   const locale = useLocale();
   return ({ reward, cap }) =>
-    reward.kind === 'fixed'
-      ? t('coupon-fixed', { amount: formatMoney(reward.amount, locale) })
-      : cap === null
-        ? t('coupon-percent', { percent: String(reward.percent) })
-        : t('coupon-percent-cap', {
-            percent: String(reward.percent),
-            cap: formatMoney(cap, locale),
-          });
+    reward.kind === 'free-delivery'
+      ? t('coupon-free-delivery')
+      : reward.kind === 'fixed'
+        ? t('coupon-fixed', { amount: formatMoney(reward.amount, locale) })
+        : cap === null
+          ? t('coupon-percent', { percent: String(reward.percent) })
+          : t('coupon-percent-cap', {
+              percent: String(reward.percent),
+              cap: formatMoney(cap, locale),
+            });
 }
 
 /**

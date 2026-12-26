@@ -125,7 +125,7 @@ export function DiscountBulkPauseDialog({
       <ul className="list-disc ps-5 text-sm">
         {list.slice(0, SHOWN_NAMES).map((name, index) => (
           <li key={index} className="break-words">
-            {name}
+            <bdi>{name}</bdi>
           </li>
         ))}
       </ul>

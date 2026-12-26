@@ -345,7 +345,7 @@ describe('the Analytics highlights card', () => {
       ),
       { locale: 'de-DE' },
     );
-    expect(text('marketing')).toContain('480.000');
-    expect(text('sales')).toContain('30,4');
+    expect(text('marketing')).toContain('480,000');
+    expect(text('sales')).toContain('30.4');
   });
 });

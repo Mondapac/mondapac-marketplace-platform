@@ -92,6 +92,7 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       redemptions: new PrismaRedemptionRepository(db.service),
       policy: { program: () => ({ ...own, enabled: true, taxConfirmed: true }) },
       makers,
+      plans: { planNow: () => Promise.resolve(null), named: () => Promise.resolve([]) },
       checks: { objection: () => Promise.resolve(null) },
       outbox: new PrismaOutboxWriterFactory(
         modelMap,
@@ -258,6 +259,21 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
     expect(walked).toEqual(expect.arrayContaining([id, second]));
     for (const one of walked) await makeReward(deps, system, one as typeof id);
     expect(await due(later)).toEqual([]);
+  });
+
+  it('reads the newest of one buyer first, also when two were made at one moment', async () => {
+    const { accountId, context } = await buyerWith(2000n);
+    const made = [await held(context), await held(context), await held(context)];
+    await held((await buyerWith(600n)).context);
+    const newest = async (limit: number, target = market) => {
+      const read = await db.unitOfWork.run(target, async () =>
+        ok(await deps.redemptions.newest(target, accountId, limit)),
+      );
+      return read.ok ? read.value.map(({ id }) => id) : [];
+    };
+    expect(await newest(5)).toEqual([...made].sort().reverse());
+    expect(await newest(2)).toHaveLength(2);
+    expect(await newest(5, testMarketContext(`${code}_RDO`, PLATFORM_TENANT_ID))).toEqual([]);
   });
 
   it('ends what an erased buyer was waiting for', async () => {

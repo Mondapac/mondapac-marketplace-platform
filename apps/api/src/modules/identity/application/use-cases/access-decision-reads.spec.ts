@@ -135,6 +135,7 @@ function setUp(options: { readonly openGate?: boolean } = {}) {
       sellerAccessOfSystem: notUsed(),
       sellerAccountSummaries: notUsed(),
       sellerIdsByState: notUsed(),
+      sellerAccessStates: notUsed(),
       describeSellerStatus: notUsed(),
       listRegisteredSellers: notUsed(),
       notifyAccessReviewers: notUsed(),

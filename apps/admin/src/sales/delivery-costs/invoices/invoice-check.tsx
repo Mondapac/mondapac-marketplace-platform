@@ -12,10 +12,11 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../../../api/client.ts';
 import { longDay } from '../../../dashboard/kpi-format.ts';
 import { dayInZone } from '../../../shared/format.ts';
+import { listText } from '../../../shared/intl.ts';
 import type { ListPagingMode } from '../../../shared/paged-list/types.ts';
 import { formatMinor } from '../../../shipping/money.ts';
 import { isStepUpCancelled, useGuardedCall } from '../../../step-up/step-up.tsx';
@@ -96,7 +97,7 @@ export function InvoiceCheck({
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
 
   // "Enter GST" is gone once a GST is on show: the focus goes to the button that took its place.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!gstSaved.current || invoice.gst.entered === null) return;
     gstSaved.current = false;
     changeGst.current?.focus();
@@ -137,7 +138,7 @@ export function InvoiceCheck({
     setProblem(
       why === 'charge-taken'
         ? te('charge-taken-rows', {
-            rows: rows.join(', '),
+            rows: listText(rows.map(String), locale),
             more: Math.max(0, (result.failure.details?.rowCount ?? rows.length) - rows.length),
           })
         : te(why),

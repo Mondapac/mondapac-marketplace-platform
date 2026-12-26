@@ -128,7 +128,11 @@ export function ConfirmDialog({
         {action.kind === 'delete' ? (
           <TextField
             label={t('delete-dialog.type-label')}
-            help={<span className="font-medium text-fg">{name}</span>}
+            help={
+              <span className="font-medium text-fg">
+                <bdi>{name}</bdi>
+              </span>
+            }
             value={typed}
             autoComplete="off"
             spellCheck={false}

@@ -1347,6 +1347,7 @@ export const ADMIN_ALERT_KINDS = [
   'platform-import-finished',
   'slider-alert',
   'campaign-budget-alert',
+  'mail-text-changed',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 

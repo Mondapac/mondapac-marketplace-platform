@@ -5,14 +5,9 @@ import {
   decimalOf,
   firstOrderChanges,
   firstOrderDraftOf,
-  modeChange,
-  modeDraftOf,
   percentOf,
-  sellerChanges,
-  zoneChanges,
-  zoneDraftsOf,
 } from './form.ts';
-import type { FirstOrderSettings, FreeShippingModeView, Thresholds } from './types.ts';
+import type { FirstOrderSettings } from './types.ts';
 
 const saved: FirstOrderSettings = {
   enabled: true,
@@ -122,39 +117,6 @@ describe('first-order draft', () => {
   });
 });
 
-describe('zone thresholds', () => {
-  const thresholds: Thresholds = {
-    currency: 'AUD',
-    defaultThresholdMinor: '5000',
-    zones: [{ zoneCode: 'logan', thresholdMinor: '6000' }],
-  };
-
-  it('start unchanged', () => {
-    expect(zoneChanges(thresholds, zoneDraftsOf(thresholds))).toEqual([]);
-  });
-
-  it('write a changed amount, a new zone and a return to the default', () => {
-    const drafts = [
-      { zoneCode: 'logan', own: true, value: '65.50' },
-      { zoneCode: 'gold-coast', own: true, value: '75' },
-    ];
-    expect(zoneChanges(thresholds, drafts)).toEqual([
-      { zoneCode: 'logan', thresholdMinor: '6550' },
-      { zoneCode: 'gold-coast', thresholdMinor: '7500' },
-    ]);
-    expect(zoneChanges(thresholds, [{ zoneCode: 'logan', own: false, value: '' }])).toEqual([
-      { zoneCode: 'logan', thresholdMinor: null },
-    ]);
-  });
-
-  it('writes nothing for a new zone left on the default, and flags a bad amount', () => {
-    expect(zoneChanges(thresholds, [{ zoneCode: 'x', own: false, value: '' }])).toEqual([]);
-    expect(zoneChanges(thresholds, [{ zoneCode: 'logan', own: true, value: '0' }])).toEqual([
-      { zoneCode: 'logan', invalid: true },
-    ]);
-  });
-});
-
 describe('other currencies', () => {
   const yen: FirstOrderSettings = { ...saved, amountMinor: '800', minSpendMinor: '3000' };
   it('scale by the currency: no decimals for JPY, three for KWD', () => {
@@ -171,59 +133,5 @@ describe('other currencies', () => {
   });
   it('fail closed on an unknown currency', () => {
     expect(checkFirstOrder(firstOrderDraftOf(yen, 'AUD'), '')).toMatchObject({ ok: false });
-    expect(
-      zoneChanges({ currency: '', defaultThresholdMinor: '5000', zones: [] }, [
-        { zoneCode: 'x', own: true, value: '5' },
-      ]),
-    ).toEqual([{ zoneCode: 'x', invalid: true }]);
-  });
-});
-
-describe('free delivery mode drafts', () => {
-  const saved: FreeShippingModeView = {
-    currency: 'AUD',
-    mode: 'WHOLE_CART',
-    sellerDefaultMinor: '4000',
-    source: 'config',
-    sellers: [{ sellerId: 'a', thresholdMinor: '3000' }],
-  };
-
-  it('writes nothing for an untouched draft', () => {
-    const draft = modeDraftOf(saved);
-    expect(draft.sellerDefault).toBe('40.00');
-    expect(modeChange(saved, draft)).toBeNull();
-    expect(sellerChanges(saved, draft.sellers)).toEqual([]);
-  });
-
-  it('writes the mode with the default in minor units', () => {
-    const draft = { ...modeDraftOf(saved), mode: 'PER_SELLER' as const, sellerDefault: '45.5' };
-    expect(modeChange(saved, draft)).toEqual({ mode: 'PER_SELLER', sellerDefaultMinor: '4550' });
-  });
-
-  it('refuses a default of zero or text', () => {
-    expect(modeChange(saved, { ...modeDraftOf(saved), sellerDefault: '0' })).toEqual({
-      invalid: true,
-    });
-    expect(modeChange(saved, { ...modeDraftOf(saved), sellerDefault: 'abc' })).toEqual({
-      invalid: true,
-    });
-  });
-
-  it('writes a changed, a cleared, a new and an invalid seller', () => {
-    expect(
-      sellerChanges(saved, [
-        { sellerId: 'a', own: false, value: '30.00' },
-        { sellerId: 'b', own: true, value: '25' },
-        { sellerId: 'c', own: true, value: 'x' },
-        { sellerId: 'd', own: false, value: '' },
-      ]),
-    ).toEqual([
-      { sellerId: 'a', thresholdMinor: null },
-      { sellerId: 'b', thresholdMinor: '2500' },
-      { sellerId: 'c', invalid: true },
-    ]);
-    expect(sellerChanges(saved, [{ sellerId: 'a', own: true, value: '31' }])).toEqual([
-      { sellerId: 'a', thresholdMinor: '3100' },
-    ]);
   });
 });

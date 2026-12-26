@@ -12,6 +12,11 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/su
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
+import { mailTextsOf } from '../../../../platform/mail/texts/mail-registry';
+import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { RevisionAuthorKind, RevisionKind } from '../../domain/revision-kinds';
@@ -35,6 +40,7 @@ function setUp(
     kind?: RevisionKind;
     authorKind?: RevisionAuthorKind;
     resubmission?: boolean;
+    edited?: EditedMailTexts;
   } = {},
 ) {
   const ids = new SequenceIdGenerator(new FixedClock(START));
@@ -43,8 +49,9 @@ function setUp(
   const status = options.status === undefined ? 'pending' : options.status;
   const sent: MailMessage[] = [];
   const mail = { failing: false };
+  const unitOfWork = new TransactionalUnitOfWork([]);
   const useCase = new SendApplicationReceiptMail(createUseCaseGate(markets, null), {
-    unitOfWork: new TransactionalUnitOfWork([]),
+    unitOfWork,
     revisions: {
       findById: (_market: MarketContext, seller: string, revision: string) =>
         Promise.resolve(
@@ -55,6 +62,12 @@ function setUp(
     } as unknown as BusinessFileRevisionRepository,
     contacts: {
       emailOf: () => Promise.resolve(options.address === undefined ? OWNER : options.address),
+    },
+    mailTexts: {
+      inForce: () =>
+        unitOfWork.open
+          ? Promise.reject(new Error('the texts are read inside a unit of work'))
+          : Promise.resolve(options.edited ?? NO_EDITED_TEXTS),
     },
     transport: {
       send: (message) => {
@@ -126,6 +139,27 @@ describe.each(['AU', 'ZZ'])('the receipt of a submitted application in %s', (cod
       subject: 'We have your Mondapac seller application again',
     });
     expect(t.sent[0]!.text).toContain('We have your application again');
+  });
+
+  it('sends the words an admin put in force for that state of the mail', async () => {
+    const edited: EditedMailTexts = {
+      of: (id, stateId) => {
+        const own = mailTextsOf(id, stateId);
+        if (id !== 'sellers.application-receipt' || own === null) return null;
+        const parts = own.parts.map((part) =>
+          part.id === 'opening' ? { ...part, text: `Our own words, ${String(stateId)}.` } : part,
+        );
+        return { ...own, parts };
+      },
+    };
+    for (const [resubmission, words] of [
+      [false, 'Our own words, first.'],
+      [true, 'Our own words, again.'],
+    ] as const) {
+      const t = setUp({ resubmission, edited });
+      await t.useCase.execute(system(), t.input);
+      expect(t.sent[0]!.text).toContain(words);
+    }
   });
 
   it.each([

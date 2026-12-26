@@ -3,14 +3,15 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
-  certificateExpiryNoticeMail,
   isUsableNoticeZone,
   lastValidDay,
   noticeRetryAt,
   shouldNoticeOwner,
 } from '../../domain/certificate-expiry-notice';
+import { certificateExpiryMail } from '../seller-mails';
 import type {
   DueOfferOwnerNotice,
   OfferOwnerNoticeRepository,
@@ -40,6 +41,7 @@ export interface SendOfferOwnerNoticesDependencies {
   readonly notices: OfferOwnerNoticeRepository;
   readonly ownerContacts: OfferOwnerContact;
   readonly mailTransport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailSettings: OfferOwnerMailSettings;
   readonly clock: Clock;
 }
@@ -159,18 +161,20 @@ export class SendOfferOwnerNotices extends UseCase<
         await settle({ state: 'skipped', outcome: 'no-address', attempts: notice.attempts });
         return 'skipped';
       }
-      const mail = certificateExpiryNoticeMail({
-        typeCode: notice.typeCode,
-        offers: notice.offers,
-        lastDay: lastValidDay(notice.validUntil, zone),
-        zone,
-      });
+      const edited = await deps.mailTexts.inForce(market);
+      const mail = certificateExpiryMail(
+        {
+          typeCode: notice.typeCode,
+          offers: notice.offers,
+          lastDay: lastValidDay(notice.validUntil, zone),
+          zone,
+        },
+        edited,
+      );
       await deps.mailTransport.send({
+        ...mail,
         to,
         from: deps.mailSettings.sender(market),
-        subject: mail.subject,
-        text: mail.text,
-        family: 'account',
         marketId: market.marketId,
       });
     } catch {

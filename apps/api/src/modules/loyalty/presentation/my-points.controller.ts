@@ -11,6 +11,7 @@ import {
   ApiParam,
   ApiTags,
   ApiTooManyRequestsResponse,
+  ApiServiceUnavailableResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
@@ -22,13 +23,16 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { RedeemPoints } from '../application/use-cases/redeem-points.use-case';
+import { ViewMyEarning } from '../application/use-cases/view-my-earning.use-case';
 import { ViewMyPoints } from '../application/use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from '../application/use-cases/view-my-redemption.use-case';
 import { closedBody, settle } from './http-answers';
 import {
+  MyEarningBody,
   MyPointsBody,
   RedeemRequestBody,
   RedemptionBody,
+  myEarningBody,
   myPointsBody,
   redemptionBody,
 } from './my-points.dto';
@@ -50,13 +54,14 @@ export class MyPointsController {
 
   constructor(
     private readonly view: ViewMyPoints,
+    private readonly earning: ViewMyEarning,
     private readonly redeem: RedeemPoints,
     private readonly redemption: ViewMyRedemption,
   ) {}
 
   @Get('mine')
   @Header(...NO_STORE)
-  @ApiOperation({ summary: "The buyer's points and the rewards they can be turned into" })
+  @ApiOperation({ summary: "The buyer's points, the rewards they buy and the newest redemptions" })
   @ApiOkResponse({ type: MyPointsBody })
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
@@ -64,6 +69,27 @@ export class MyPointsController {
   async mine(@Call() context: CallContext) {
     const result = await this.view.execute(context, {});
     return myPointsBody(settle(this.#logger, 'loyalty.my-points-route', context, result));
+  }
+
+  @Get('mine/earning')
+  @Header(...NO_STORE)
+  @ApiOperation({
+    summary: 'The points a purchase would give the buyer now',
+    description:
+      'For the product page and the cart. An order gives less for a share paid with store credit, ' +
+      "and nothing for goods of the buyer's own shop.",
+  })
+  @ApiOkResponse({ type: MyEarningBody })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'loyalty.disabled' })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: "loyalty.unavailable: the buyer's level cannot be read, so the rate is not known",
+  })
+  async purchase(@Call() context: CallContext) {
+    const result = await this.earning.execute(context, {});
+    return myEarningBody(settle(this.#logger, 'loyalty.my-earning-route', context, result));
   }
 
   @Post('redemptions')

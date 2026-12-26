@@ -2,6 +2,7 @@ import { OBSERVED_REGISTER_OUTCOMES } from '../domain/review-check';
 import { ApiProperty } from '@nestjs/swagger';
 import { REVISION_STATUSES, type RevisionStatus } from '../domain/business-file-revision';
 import { REGISTER_MISMATCHES } from '../domain/register-check';
+import { ChangesRequestedBody } from './changes-requested.dto';
 import { REVISION_KINDS } from '../domain/revision-kinds';
 
 const REGISTER_STATES = ['not-performed', 'active', 'negative', 'unavailable', 'stale'] as const;
@@ -134,6 +135,14 @@ export class ReviewRegisterBody {
   blocksApproval!: boolean;
 
   @ApiProperty({
+    description:
+      'Whether approve would be refused because the register gives another answer about the tax ' +
+      'registration (review.tax-registration-differs): confirm the answer with evidence, or ask ' +
+      'the seller for changes.',
+  })
+  taxHold!: boolean;
+
+  @ApiProperty({
     type: ReviewManualCheckBody,
     nullable: true,
     description: 'The manual register check recorded on the pending revision, or null.',
@@ -180,6 +189,15 @@ export class ReviewReadBody {
       'answer file.decision-in-progress until it settles. Read again shortly.',
   })
   decisionInProgress!: boolean;
+
+  @ApiProperty({
+    type: ChangesRequestedBody,
+    nullable: true,
+    description:
+      'What a reviewer asked to change on an earlier submission (or on `current`, until the ' +
+      'seller submits again); every note is null in a masked answer. Null when nothing is asked.',
+  })
+  changesRequested!: ChangesRequestedBody | null;
 }
 
 export class ReviewChecklistTickBody {

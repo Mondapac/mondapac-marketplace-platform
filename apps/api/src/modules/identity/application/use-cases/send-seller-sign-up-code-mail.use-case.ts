@@ -109,6 +109,7 @@ export class SendSellerSignUpCodeMail extends UseCase<
       requestedAt: request!.createdAt,
     });
     await this.deps.transport.send({
+      mail: composed.mail,
       to: request!.emailTyped,
       from: this.deps.policy.mailSender(market),
       subject: composed.subject,

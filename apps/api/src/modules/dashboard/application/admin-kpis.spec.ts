@@ -643,6 +643,9 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         typeof period !== 'string' && period.to > '2026-11-22'
           ? err({ code: 'validation.failed', fields: [{ path: 'to', code: 'future' }] })
           : ok(finance.period),
+      // Read by the seller map only.
+      marketplaceSellerOrders: () => Promise.reject(new Error('not a KPI section')),
+      marketplaceSellerSales: () => Promise.reject(new Error('not a KPI section')),
       marketplaceOrderStatus: () => {
         asked.push('orders-by-status');
         return Promise.resolve(ok(orderStatus));
@@ -752,6 +755,9 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('paid-orders');
         return Promise.resolve(ok(paidOrders));
       },
+      // The "now" parts have their own answer (admin-now.spec.ts).
+      marketplaceTodaySales: () => Promise.reject(new Error('not a KPI section')),
+      marketplaceTodayOrders: () => Promise.reject(new Error('not a KPI section')),
       // Not composed by the dashboard yet (dashboards v2, PR 6 and PR 8).
       sellerNetEarnings: () => Promise.reject(new Error('not used')),
     };

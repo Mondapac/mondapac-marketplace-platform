@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { isSocialOutcome, type SocialOutcome } from '../storefront/social-outcomes.ts';
-import { readFollowIntent } from './follow-button.tsx';
+import { clearSignUpMarker, reportSignedUpAway } from '../popup/sign-up-marker.ts';
+import { rememberBeenHere } from './been-here.ts';
+import { clearFollowIntent, readFollowIntent } from './follow-button.tsx';
+import { keepSocialNote } from './social-return.tsx';
 import {
   isSocialProvider,
   startProviderSignIn,
@@ -81,6 +84,14 @@ const CONNECT_WORDS: ReadonlySet<SocialOutcome> = new Set([
   'not-configured',
 ]);
 
+/** Log-ins that did not happen: a guest goes back to their page, which says so (./social-return.tsx). */
+const BACK_AS_GUEST: ReadonlySet<SocialOutcome> = new Set([
+  'cancelled',
+  'expired',
+  'failed',
+  'not-configured',
+]);
+
 /** Outcomes that ask the buyer to log in first, then connect the provider. */
 const CONNECT_AFTER: ReadonlySet<SocialOutcome> = new Set([
   'link-required',
@@ -92,7 +103,8 @@ const CONNECT_AFTER: ReadonlySet<SocialOutcome> = new Set([
  * The way back from a provider (/account?social=<outcome>&via=<provider>, set by the relay): reads the outcome once,
  * takes it out of the address (a reload does not repeat it), and shows what happened above the
  * log-in form or the account page. A sign-in goes back to the page the button was pressed on (or the
- * follow that waited). `link-required` and
+ * follow that waited), and one that did not happen goes back there too, with a line that says why.
+ * `link-required` and
  * `email-needed` keep a "Connect" for after the buyer logs in.
  */
 export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }) {
@@ -120,15 +132,29 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
       `${url.pathname}${url.search}${url.hash}`,
     );
     if (!isSocialOutcome(value)) return;
+    if (value === 'signed-up') reportSignedUpAway();
+    if (!signedIn && BACK_AS_GUEST.has(value)) {
+      const back = takeReturnPath();
+      clearSignUpMarker();
+      if (back !== null) {
+        // As with a closed log-in dialog, a follow that waited for the log-in is over.
+        clearFollowIntent();
+        keepSocialNote(from, value);
+        router.replace(back);
+        return;
+      }
+    }
     if (CONNECT_AFTER.has(value)) keepPendingLink(from);
     if (CONNECT_ENDED.has(value)) clearPendingLink();
     setProvider(from);
     setOutcome(value);
+    // Once, with what is known when the buyer lands here.
   }, []);
 
   // Signed in by the provider: back to where the buyer was.
   useEffect(() => {
     if (!signedIn || (outcome !== 'signed-in' && outcome !== 'signed-up')) return;
+    rememberBeenHere();
     const back = readFollowIntent()?.path ?? takeReturnPath();
     if (back !== null) router.replace(back);
   }, [signedIn, outcome, router]);

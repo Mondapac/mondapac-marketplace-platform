@@ -14,6 +14,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { AdminStoredCategory } from '../../domain/category-admin-tree';
 import { Product } from '../../domain/product';
 import { simpleProductType } from '../../domain/product-types/simple';
@@ -395,6 +396,7 @@ describe.each(FIXTURES)('Move products in market $code', ({ code, depth }) => {
         sender: () => ({ address: 'noreply@example.test', name: 'Team' }),
         zone: () => 'UTC',
       },
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       mailTransport: {
         send: (mail: { to: string; subject: string; text: string }) => {
           const left = failingSends.get(mail.to) ?? 0;

@@ -333,6 +333,9 @@ export class MemoryRewards implements CommissionRewardRepository {
       ),
     );
   }
+  lockRates() {
+    return Promise.resolve();
+  }
   lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>) {
     const ends = this.rewardsIn(market)
       .filter((one) => one.sellerId === sellerId && one.kind === 'RATE' && one.cancelledAt === null)

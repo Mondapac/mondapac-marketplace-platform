@@ -246,6 +246,16 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(6px);
 }
+/* A field on a right-to-left page: a Latin address ("76 Boundary Street") keeps its own order, and
+   a number reads from left to right. Both stay on the right. Fields with their own `dir` keep it. */
+[dir='rtl'] :where(input, textarea):not([dir]) {
+  unicode-bidi: plaintext;
+  text-align: right;
+}
+[dir='rtl'] :where(input[inputmode='numeric'], input[inputmode='decimal']):not([dir]) {
+  direction: ltr;
+  text-align: right;
+}
 [dir='rtl'] .mp-auth-showcase-deco {
   transform-origin: top left;
 }

@@ -389,7 +389,7 @@ function AddressesSection({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-col">
                         <span className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
-                          {place}
+                          <bdi>{place}</bdi>
                           {address.isDefault ? (
                             <Badge tone="neutral">{t('addresses.default')}</Badge>
                           ) : null}

@@ -36,6 +36,7 @@ import type {
 import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructure/config-marketing-policy';
 import { PrismaCampaignLinkRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign-link.repository';
 import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
+import { PrismaOccasionRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion.repository';
 import { PrismaOccasionDatesRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion-dates.repository';
 import { PrismaSourceRepository } from '../../src/modules/marketing/infrastructure/prisma-source.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -114,6 +115,7 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
       unitOfWork: db.unitOfWork,
       campaigns: new PrismaCampaignRepository(db.service),
       links: new PrismaCampaignLinkRepository(db.service),
+      occasions: new PrismaOccasionRepository(db.service),
       occasionDates: new PrismaOccasionDatesRepository(db.service),
       offers: { describe: () => Promise.resolve(ok(offers)) },
       content: { describe: () => Promise.resolve(ok(new Map())) },
@@ -189,6 +191,7 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
       code: 'COOK10',
       funding: 'PLATFORM',
       platformOwned: true,
+      platformKept: false,
       status: 'ACTIVE',
       startsAt: Temporal.Instant.from(START),
       endsAt: null,

@@ -175,7 +175,6 @@ describe('LanguagesPanel', () => {
           initial={data([english, persian])}
           initialSurfaces={surfacesOf('fa', {
             'seller-panel': { state: 'published' },
-            // Green, but nobody can preview a panel yet.
             'admin-panel': { state: 'draft', ready: true, checksLeft: 0 },
           })}
           csrfToken="csrf"
@@ -189,7 +188,7 @@ describe('LanguagesPanel', () => {
     const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
     expect(link('3 checks left: Persian, Website and emails')).toBe('/settings/languages/fa');
     expect(link('Open: Persian, Seller panel')).toBe('/settings/languages/fa?surface=seller-panel');
-    expect(link('Waiting for preview: Persian, Admin panel')).toBe(
+    expect(link('Ready to publish: Persian, Admin panel')).toBe(
       '/settings/languages/fa?surface=admin-panel',
     );
     expect(screen.getByText('Right to left')).toBeTruthy();

@@ -25,6 +25,7 @@ import { EndLanguagePreview } from '../application/use-cases/end-language-previe
 import { ReadLanguagePreview } from '../application/use-cases/read-language-preview.use-case';
 import { RedeemLanguagePreview } from '../application/use-cases/redeem-language-preview.use-case';
 import { StartLanguagePreview } from '../application/use-cases/start-language-preview.use-case';
+import type { PreviewSurface } from '../domain/preview';
 import { closedBody, refusal } from './http-answers';
 import {
   EndedPreviewBody,
@@ -38,7 +39,7 @@ import {
   StartPreviewRequest,
 } from './preview.dto';
 
-/** The header the buyer site sends the preview cookie's value in (never a query: not logged). */
+/** The header a surface's server sends the preview cookie's value in (never a query: not logged). */
 export const PREVIEW_HEADER = 'x-language-preview';
 
 const ERROR = { type: Object };
@@ -65,8 +66,9 @@ function noStore(response: Response): void {
 }
 
 /**
- * "Preview on site" on Settings › Languages (ADR-0057 decision 10): an admin starts a one-hour staff
- * preview of a Draft or Published language. The answer carries the buyer-site address with the
+ * "Preview" on Settings › Languages (ADR-0057 decision 10): an admin starts a one-hour staff preview
+ * of a Draft or Published language on the buyer site, or of any added language in a panel
+ * (`surface`, translation plan 1.3 and 1.4). The answer carries the address on that surface with the
  * one-time link token; it is `no-store`, never logged, and only its hash is kept.
  */
 @ApiTags('languages')
@@ -81,12 +83,13 @@ export class AdminLanguagePreviewController {
   @Post()
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Start a staff preview of a language on the buyer site (admin)',
+    summary: 'Start a staff preview of a language on the buyer site or in a panel (admin)',
     description:
       'Needs languages.language.view; refused in an acting-as session. Only an added Draft or ' +
-      'Published language of the Market (not the default; 404 languages.not-found). The address ' +
+      'Published language of the Market (not the default; 404 languages.not-found); for a ' +
+      'panel (`surface`), any added language, whatever its state on the site. The address ' +
       'holds a one-time token, valid one hour and bound to this admin, session, Market and ' +
-      'language; the site swaps it for an HttpOnly cookie. Ending this session or removing the ' +
+      'language; the surface swaps it for an HttpOnly cookie. Ending this session or removing the ' +
       'permission ends the preview. Audited without the token.',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
@@ -98,7 +101,7 @@ export class AdminLanguagePreviewController {
   @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
   @ApiServiceUnavailableResponse({
     ...ERROR,
-    description: 'languages.preview-unavailable (the Market lists no buyer-site origin)',
+    description: 'languages.preview-unavailable (the Market lists no origin of that surface)',
   })
   async startPreview(
     @Call() context: CallContext,
@@ -107,10 +110,10 @@ export class AdminLanguagePreviewController {
     @Body() body: unknown,
   ) {
     noStore(response);
-    const invalid = closedBody(request, body, ['language']);
+    const invalid = closedBody(request, body, ['language', 'surface']);
     if (invalid !== null) throw invalid;
-    const { language } = body as { language?: unknown };
-    const result = await this.start.execute(context, { language });
+    const { language, surface } = body as { language?: unknown; surface?: unknown };
+    const result = await this.start.execute(context, { language, surface });
     logRoute(
       this.#logger,
       'languages.start-language-preview-route',
@@ -123,20 +126,17 @@ export class AdminLanguagePreviewController {
 }
 
 /**
- * The buyer site's side of a staff preview (ADR-0057 decision 10), called by the site's server only:
+ * A surface's side of a staff preview (ADR-0057 decision 10), called by that surface's server only:
  * redeem the one-time link for a preview cookie, read the preview's language and saved texts with
  * the cookie (checked again against the admin's session and permission on every call), and end it.
- * No session is read; the link token and the cookie are the proofs. Every answer is `no-store` with
- * `Referrer-Policy: no-referrer`; in the `public-catalogue` rate-limit class.
+ * No session is read; the link token and the cookie are the proofs, and each is good on the surface
+ * it was made for alone. Every answer is `no-store` with `Referrer-Policy: no-referrer`.
  */
-@ApiTags('languages')
-@RoutePopulation('customer')
-@RateLimit('public-catalogue')
-@Controller('languages/preview')
-export class PublicLanguagePreviewController {
-  readonly #logger = new Logger('PublicLanguagePreviewController');
+abstract class LanguagePreviewRoutes {
+  readonly #logger = new Logger('LanguagePreviewRoutes');
 
   constructor(
+    private readonly surface: PreviewSurface,
     private readonly redeem: RedeemLanguagePreview,
     private readonly read: ReadLanguagePreview,
     private readonly end: EndLanguagePreview,
@@ -145,7 +145,7 @@ export class PublicLanguagePreviewController {
   @Post('redeem')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Swap a preview link for a preview cookie (buyer site server)',
+    summary: 'Swap a preview link for a preview cookie (server of the surface)',
     description:
       'Single use: a second redeem, an expired, ended or unknown link is 404 languages.preview-invalid.',
   })
@@ -163,7 +163,7 @@ export class PublicLanguagePreviewController {
     const invalid = closedBody(request, body, ['token']);
     if (invalid !== null) throw invalid;
     const { token } = body as { token?: unknown };
-    const result = await this.redeem.execute(context, { token });
+    const result = await this.redeem.execute(context, { token, surface: this.surface });
     logRoute(
       this.#logger,
       'languages.redeem-language-preview-route',
@@ -176,11 +176,11 @@ export class PublicLanguagePreviewController {
 
   @Get()
   @ApiOperation({
-    summary: 'The language and saved texts of a staff preview (buyer site server)',
+    summary: 'The language and saved texts of a staff preview (server of the surface)',
     description:
       'Every saved text but Obsolete ones. Only while the preview is live, the admin session that ' +
       'started it is live, the admin still holds languages.language.view and the language is still ' +
-      'a Draft or Published one of the Market.',
+      'one of the Market (on the site: a Draft or Published one).',
   })
   @ApiHeader({ name: PREVIEW_HEADER, required: true, description: 'The preview cookie value' })
   @ApiOkResponse({ type: PreviewCatalogueBody })
@@ -192,7 +192,7 @@ export class PublicLanguagePreviewController {
     @Res({ passthrough: true }) response: Response,
   ) {
     noStore(response);
-    const result = await this.read.execute(context, { cookie });
+    const result = await this.read.execute(context, { cookie, surface: this.surface });
     logRoute(
       this.#logger,
       'languages.read-language-preview-route',
@@ -200,12 +200,12 @@ export class PublicLanguagePreviewController {
       result.ok ? 'read' : result.error.code,
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return previewCatalogueBody(result.value);
+    return previewCatalogueBody(result.value, this.surface);
   }
 
   @Post('end')
   @HttpCode(200)
-  @ApiOperation({ summary: 'End a staff preview (Exit on the buyer site; buyer site server)' })
+  @ApiOperation({ summary: 'End a staff preview (Exit; server of the surface)' })
   @ApiHeader({ name: PREVIEW_HEADER, required: true, description: 'The preview cookie value' })
   @ApiOkResponse({ type: EndedPreviewBody })
   @ApiTooManyRequestsResponse({ ...ERROR, description: 'rate-limit.exceeded' })
@@ -215,7 +215,7 @@ export class PublicLanguagePreviewController {
     @Res({ passthrough: true }) response: Response,
   ) {
     noStore(response);
-    const result = await this.end.execute(context, { cookie });
+    const result = await this.end.execute(context, { cookie, surface: this.surface });
     logRoute(
       this.#logger,
       'languages.end-language-preview-route',
@@ -224,5 +224,46 @@ export class PublicLanguagePreviewController {
     );
     if (!result.ok) throw refusal({ code: 'internal' }, context, this.#logger);
     return { ended: result.value.ended };
+  }
+}
+
+/** The staff preview on the buyer site, in the `public-catalogue` rate-limit class. */
+@ApiTags('languages')
+@RoutePopulation('customer')
+@RateLimit('public-catalogue')
+@Controller('languages/preview')
+export class PublicLanguagePreviewController extends LanguagePreviewRoutes {
+  constructor(redeem: RedeemLanguagePreview, read: ReadLanguagePreview, end: EndLanguagePreview) {
+    super('site', redeem, read, end);
+  }
+}
+
+/**
+ * The staff preview in the seller panel (translation plan 1.3): the texts of the seller panel in a
+ * language nobody can choose yet. It opens no page: whoever looks signs in to the panel as usual.
+ */
+@ApiTags('languages')
+@RoutePopulation('seller')
+@RateLimit('public-catalogue')
+@Controller('languages/seller/preview')
+export class SellerLanguagePreviewController extends LanguagePreviewRoutes {
+  constructor(redeem: RedeemLanguagePreview, read: ReadLanguagePreview, end: EndLanguagePreview) {
+    super('seller-panel', redeem, read, end);
+  }
+}
+
+/**
+ * The staff preview in the admin panel (translation plan 1.4), by the same rules. Starting a preview, for
+ * any surface, is `POST languages/admin/preview` above, which reads the session; these routes do not.
+ * The read also names the admin who started it: a link sent to a colleague must not change the words
+ * that colleague decides by.
+ */
+@ApiTags('languages')
+@RoutePopulation('admin')
+@RateLimit('public-catalogue')
+@Controller('languages/admin/preview')
+export class AdminPanelLanguagePreviewController extends LanguagePreviewRoutes {
+  constructor(redeem: RedeemLanguagePreview, read: ReadLanguagePreview, end: EndLanguagePreview) {
+    super('admin-panel', redeem, read, end);
   }
 }

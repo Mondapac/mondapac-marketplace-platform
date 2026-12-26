@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
-import { reduceDatabaseError } from '../../../platform/persistence/database-error';
 import type {
   CommissionRewardGrant,
   CommissionRewardsRequest,
@@ -31,11 +30,7 @@ import {
   type RewardEntryKind,
 } from '../domain/commission-reward';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
-import {
-  RATE_PERIOD_CONSTRAINT,
-  type RewardHold,
-  type RewardSource,
-} from './ports/commission-reward.repository';
+import type { RewardHold, RewardSource } from './ports/commission-reward.repository';
 import { isActingAs } from './step-up';
 
 // Commission rewards (marketing plan PR 3.6): given and cancelled by the module that decides who
@@ -49,8 +44,6 @@ const MAX_SELLER_ORDERS = 100;
 const MAX_LINES = 500;
 const MAX_MONTHS = 24;
 const MAX_AMOUNT = 9_000_000_000_000_000n;
-/** Units tried when another source takes the seller's next lower-rate period at the same moment. */
-const GRANT_ATTEMPTS = 3;
 /** Checkout never waits long for another order of the same shop. */
 const HOLD_LOCK_TIMEOUT_MS = 1000;
 
@@ -114,64 +107,60 @@ export async function grantRewards(
   if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
   const { market } = context;
   const now = deps.clock.now();
-  const once = () =>
-    deps.unitOfWork.run<'granted', RewardFailure>(market, async () => {
-      const { closed } = await deps.rewards.lockSource(market, source, now);
-      const given = new Set((await deps.rewards.bySource(market, source)).map((r) => r.sourcePart));
-      const missing = grants.filter((grant) => !given.has(grant.part));
-      if (closed) return err({ code: 'commission-payouts.reward-source-closed' });
-      if (missing.length === 0) return ok('granted' as const);
-      if (!settings.rewardsAllowed) return err({ code: 'commission-payouts.rewards-off' });
-      const rewards: CommissionReward[] = [];
-      for (const grant of missing) {
-        const rate = 'rateBps' in grant;
-        const last = rate ? await deps.rewards.lastRateEnd(market, grant.sellerId) : null;
-        const startsAt =
-          last !== null && last.epochMilliseconds > now.epochMilliseconds ? last : now;
-        rewards.push({
-          id: deps.ids.next<'CommissionReward'>(),
-          sellerId: grant.sellerId,
-          sourceKind: source.kind,
-          sourceId: source.id,
-          sourcePart: grant.part,
-          kind: rate ? 'RATE' : 'AMOUNT',
-          rateBps: rate ? grant.rateBps : null,
-          capMinor: rate ? grant.capMinor : grant.amountMinor,
-          currency: settings.currency,
-          startsAt,
-          endsAt: monthsAfter(startsAt, grant.months),
-          takenMinor: 0n,
-          grantedAt: now,
-          cancelledAt: null,
-        });
-      }
-      await deps.rewards.insert(market, rewards);
-      for (const reward of rewards) {
-        await deps.audit.record(
-          context,
-          CommissionRewardGranted.entry(reward.id, {
-            after: {
-              sellerId: reward.sellerId,
-              sourceId: reward.sourceId,
-              part: REWARD_PART_CODES[reward.sourcePart],
-              rateBps: reward.rateBps,
-              cap: reward.capMinor === null ? null : money(reward.capMinor, reward.currency),
-              startsAt: reward.startsAt,
-              endsAt: reward.endsAt,
-            },
-          }),
-        );
-      }
-      return ok('granted' as const);
-    });
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await once();
-    } catch (error) {
-      const taken = reduceDatabaseError(error)?.constraint === RATE_PERIOD_CONSTRAINT;
-      if (!taken || attempt === GRANT_ATTEMPTS) throw error;
+  return deps.unitOfWork.run<'granted', RewardFailure>(market, async () => {
+    const { closed } = await deps.rewards.lockSource(market, source, now);
+    const given = new Set((await deps.rewards.bySource(market, source)).map((r) => r.sourcePart));
+    const missing = grants.filter((grant) => !given.has(grant.part));
+    if (closed) return err({ code: 'commission-payouts.reward-source-closed' });
+    if (missing.length === 0) return ok('granted' as const);
+    if (!settings.rewardsAllowed) return err({ code: 'commission-payouts.rewards-off' });
+    // Other sources may give the same shops a lower rate now: one after the other, so that each
+    // starts where the last one ends.
+    await deps.rewards.lockRates(
+      market,
+      missing.filter((grant) => 'rateBps' in grant).map((grant) => grant.sellerId),
+    );
+    const rewards: CommissionReward[] = [];
+    for (const grant of missing) {
+      const rate = 'rateBps' in grant;
+      const last = rate ? await deps.rewards.lastRateEnd(market, grant.sellerId) : null;
+      const startsAt = last !== null && last.epochMilliseconds > now.epochMilliseconds ? last : now;
+      rewards.push({
+        id: deps.ids.next<'CommissionReward'>(),
+        sellerId: grant.sellerId,
+        sourceKind: source.kind,
+        sourceId: source.id,
+        sourcePart: grant.part,
+        kind: rate ? 'RATE' : 'AMOUNT',
+        rateBps: rate ? grant.rateBps : null,
+        capMinor: rate ? grant.capMinor : grant.amountMinor,
+        currency: settings.currency,
+        startsAt,
+        endsAt: monthsAfter(startsAt, grant.months),
+        takenMinor: 0n,
+        grantedAt: now,
+        cancelledAt: null,
+      });
     }
-  }
+    await deps.rewards.insert(market, rewards);
+    for (const reward of rewards) {
+      await deps.audit.record(
+        context,
+        CommissionRewardGranted.entry(reward.id, {
+          after: {
+            sellerId: reward.sellerId,
+            sourceId: reward.sourceId,
+            part: REWARD_PART_CODES[reward.sourcePart],
+            rateBps: reward.rateBps,
+            cap: reward.capMinor === null ? null : money(reward.capMinor, reward.currency),
+            startsAt: reward.startsAt,
+            endsAt: reward.endsAt,
+          },
+        }),
+      );
+    }
+    return ok('granted' as const);
+  });
 }
 
 /**

@@ -320,13 +320,15 @@ describe.each([
   });
 
   it('lists the pictures of one shape', async () => {
-    await upload({ desktop: b64('wide') });
+    const wide = await upload({ desktop: b64('wide') });
     const tall = await upload({ mobile: b64('tall') });
     const whole = await upload({ popup: b64('art') });
-    if (!tall.ok || !whole.ok) throw new Error('refused');
+    if (!wide.ok || !tall.ok || !whole.ok) throw new Error('refused');
     for (const [shape, id] of [
       ['popup', whole.value.imageId],
       ['mobile', tall.value.imageId],
+      // The other two have a wide cut as well, which nobody chose.
+      ['wide', wide.value.imageId],
     ]) {
       const list = await listSlideImages(deps, contextIn(market), { query: { shape } });
       expect(list.ok && list.value.items.map(({ imageId }) => imageId)).toEqual([id]);

@@ -9,6 +9,9 @@ import { ListSellerAccessDecisions } from '../../src/modules/identity/applicatio
 import { SellerAccountSummaries } from '../../src/modules/identity/application/use-cases/seller-account-summaries.use-case';
 import { SellerIdsByState } from '../../src/modules/identity/application/use-cases/seller-ids-by-state.use-case';
 import { SELLER_ACCESS_CONTRACT } from '../../src/modules/identity/contracts/seller-access.contract';
+import { SELLER_TAX_REGISTRATION } from '../../src/modules/sellers/contracts/seller-tax-registration.contract';
+import { SellerTaxRegistration } from '../../src/modules/sellers/application/use-cases/seller-tax-registration.use-case';
+import { TAX_FACADE, TAX_PREVIEW_FACADE } from '../../src/modules/tax';
 import { SELLERS_FACADE } from '../../src/modules/sellers/contracts/sellers.facade';
 import { ApprovedSellerZonesSystem } from '../../src/modules/sellers/application/use-cases/approved-seller-zones-system.use-case';
 import { ApprovedSellerZones } from '../../src/modules/sellers/application/use-cases/approved-seller-zones.use-case';
@@ -160,6 +163,22 @@ describe('anonymous and system use cases are not reachable over HTTP', () => {
     expect(
       allowed.filter((entry) => entry.name.startsWith('sellers.approved-seller-zones')),
     ).toEqual([]);
+  });
+
+  it('never lets a controller depend on the seller-tax-registration read or a facade of tax (ADR-0073)', () => {
+    const forbidden = new Set<unknown>([
+      SellerTaxRegistration,
+      SELLER_TAX_REGISTRATION,
+      TAX_FACADE,
+      TAX_PREVIEW_FACADE,
+    ]);
+
+    expect(
+      controllers()
+        .filter(({ dependencies }) => dependencies.some((dependency) => forbidden.has(dependency)))
+        .map(({ name }) => name),
+    ).toEqual([]);
+    expect(allowed.filter((entry) => entry.name === 'sellers.seller-tax-registration')).toEqual([]);
   });
 
   it('never lets a controller depend on the R-5 decision reads, the 9b summaries or the seller-access contract (identity slices 9a and 9b; Hassan C1, L1)', () => {

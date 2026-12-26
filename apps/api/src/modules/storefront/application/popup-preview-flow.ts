@@ -344,6 +344,7 @@ export async function redeemPopupPreview(
     previewContentIn(deps, context, popupId, value.content, languageOf([], input?.language)),
   ]);
   log(context, 'redeem', 'redeemed');
+  const language = await readableLanguage(deps, context, value.content, input?.language);
   return ok({
     popup: publishedPopupOf(deps, context, {
       // The link's own id: a preview is never taken for the live popup (memory, counts).
@@ -362,9 +363,23 @@ export async function redeemPopupPreview(
       holdoutPercent: null,
       offer: facts,
       library: value.library,
+      language,
     }),
     offer: state,
   });
+}
+
+/** The language of a form's pictures: one that buyers may choose, else null (the default one). */
+async function readableLanguage(
+  deps: PopupPreviewDependencies,
+  context: CallContext,
+  content: PopupContent,
+  asked: unknown,
+): Promise<string | null> {
+  const language = languageOf([], asked);
+  if (language === null || content.art === null) return null;
+  const { languages } = await previewLanguages(deps, context, null, content, null);
+  return languages.includes(language) ? language : null;
 }
 
 /** Deletes the Market's expired links, spent or not (the hourly job). */

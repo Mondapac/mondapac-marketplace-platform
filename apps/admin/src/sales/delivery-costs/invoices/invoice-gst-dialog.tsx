@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, TextAreaField, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { formatMinor } from '../../../shipping/money.ts';
 import { isStepUpCancelled, useGuardedCall } from '../../../step-up/step-up.tsx';
 import { totalMinorOf } from './add-model.ts';
@@ -58,7 +58,7 @@ export function InvoiceGstDialog({
         : t('gst.amount-range', { from: money(gst.fromMinor), to: money(gst.toMinor) });
   const reasonError = reason.trim() === '' ? t('gst.reason-required') : undefined;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (tries > 0) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [tries]);
 

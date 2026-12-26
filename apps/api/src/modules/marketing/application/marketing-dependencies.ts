@@ -9,11 +9,13 @@ import type { CampaignRepository } from './ports/campaign.repository';
 import type { DeliveryZones } from './ports/delivery-zones';
 import type { MarketingPolicy } from './ports/marketing-policy';
 import type { OccasionDatesRepository } from './ports/occasion-dates.repository';
+import type { OccasionRepository } from './ports/occasion.repository';
 
 /** What every marketing use case may need; one object built from the same ports. */
 export interface MarketingDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly campaigns: CampaignRepository;
+  readonly occasions: OccasionRepository;
   readonly occasionDates: OccasionDatesRepository;
   readonly offers: CampaignOffers;
   readonly content: CampaignContent;

@@ -129,7 +129,9 @@ export function CustomerPromotionUsages({
       header: t('col.offer'),
       cell: (row) => (
         <span className="flex min-w-0 flex-col">
-          <span className="wrap-anywhere">{row.promotionName ?? kindName(row.kind)}</span>
+          <span className="wrap-anywhere">
+            <bdi>{row.promotionName ?? kindName(row.kind)}</bdi>
+          </span>
           {row.usedCode ? <span className="text-xs text-fg-muted">{t('with-code')}</span> : null}
         </span>
       ),

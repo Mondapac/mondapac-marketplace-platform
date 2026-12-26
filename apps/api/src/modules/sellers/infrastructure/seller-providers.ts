@@ -146,6 +146,31 @@ import {
 import { SettingsStoreHoursLimits } from './settings-store-hours-limits';
 import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
 import { LATER_ORDER_METHODS } from '../application/ports/later-order-methods';
+import { MALWARE_SCANNER, type MalwareScanner } from '../../../platform/malware/malware-scanner';
+import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
+import { SELLER_PLACED_ORDERS } from '../application/ports/seller-placed-orders';
+import {
+  TAX_EVIDENCE_INTAKE,
+  TAX_EVIDENCE_POLICY,
+  TAX_EVIDENCE_REPOSITORY,
+  TAX_EVIDENCE_VAULT,
+  type TaxEvidenceIntake,
+  type TaxEvidencePolicy,
+  type TaxEvidenceRepository,
+  type TaxEvidenceVault,
+} from '../application/ports/tax-evidence';
+import {
+  TAX_REASON_CIPHER,
+  TAX_REGISTRATION_STORE,
+  type TaxReasonCipher,
+  type TaxRegistrationStore,
+} from '../application/ports/tax-registration.store';
+import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
+import { MarketConfigTaxEvidencePolicy } from './market-config-tax-evidence-policy';
+import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
+import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
+import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
+import { ScanningTaxEvidenceIntake } from './tax-evidence-intake';
 import { STORE_OPEN_ORDERS } from '../application/ports/store-open-orders';
 import { LateBoundLaterOrderMethods } from './late-bound-later-order-methods';
 import { LateBoundStoreOpenOrders } from './late-bound-store-open-orders';
@@ -201,6 +226,13 @@ import {
   SELLING_FACTS_REPOSITORY,
   type SellingFactsRepository,
 } from '../application/ports/selling-facts.repository';
+import { CHANGE_NOTE_CIPHER, type ChangeNoteCipher } from '../application/ports/change-note-cipher';
+import {
+  CHANGES_REQUEST_REPOSITORY,
+  type ChangesRequestRepository,
+} from '../application/ports/changes-request.repository';
+import { PrismaChangesRequestRepository } from './prisma-changes-request.repository';
+import { SubjectKeyChangeNoteCipher } from './subject-key-change-note-cipher';
 import {
   REVIEW_CHECK_REPOSITORY,
   type ReviewCheckRepository,
@@ -270,6 +302,8 @@ import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-po
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
 import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
+import { PrismaSellerMapReader } from './prisma-seller-map.reader';
+import { SELLER_MAP_READER, type SellerMapReader } from '../application/ports/seller-map.reader';
 import { PrismaAdminStoreNamesReader } from './prisma-admin-store-names.reader';
 import { IdentitySellerAccessDecider } from './identity-seller-access-decider';
 import {
@@ -288,6 +322,11 @@ import { PrismaServiceAreaNamesRepository } from './prisma-service-area-names.re
 import { PrismaSellerListRepository } from './prisma-seller-list.repository';
 import { PrismaShopSlugRepository } from './prisma-shop-slug.repository';
 import { PrismaTaxProfileRepository } from './prisma-tax-profile.repository';
+import {
+  TAX_REGISTRATION_READER,
+  type TaxRegistrationReader,
+} from '../application/ports/tax-registration.reader';
+import { PrismaTaxRegistrationReader } from './prisma-tax-registration.reader';
 import { SubjectKeySellerFileCipher } from './subject-key-seller-file-cipher';
 import {
   BUSINESS_FILE_REVISION_REPOSITORY,
@@ -303,11 +342,17 @@ import {
   type SellerAccessReader,
 } from '../application/ports/seller-access-reader';
 import {
+  SELLER_ACCESS_STATE_SOURCE,
   SELLER_ACCOUNT_DIRECTORY,
+  type SellerAccessStateSource,
   type SellerAccountDirectory,
 } from '../application/ports/seller-account-directory';
 import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/reviewer-notifier';
-import { IdentitySellerAccess, IdentitySellerAccountDirectory } from './identity-seller-access';
+import {
+  IdentitySellerAccess,
+  IdentitySellerAccessStates,
+  IdentitySellerAccountDirectory,
+} from './identity-seller-access';
 import { IdentityTeamMemberLabels } from './identity-team-member-labels';
 import {
   TEAM_MEMBER_LABEL_SOURCE,
@@ -410,6 +455,50 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TaxProfileRepository =>
       new PrismaTaxProfileRepository(prisma),
+  },
+  // Tax section PR 0.5: an admin's changes of a tax registration, with their evidence.
+  {
+    provide: TAX_REGISTRATION_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxRegistrationStore =>
+      new PrismaTaxRegistrationStore(prisma),
+  },
+  {
+    provide: TAX_EVIDENCE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxEvidenceRepository =>
+      new PrismaTaxEvidenceRepository(prisma),
+  },
+  {
+    provide: TAX_EVIDENCE_VAULT,
+    inject: [OBJECT_STORE, SUBJECT_KEY_SERVICE],
+    useFactory: (store: ObjectStore, keys: SubjectKeyService): TaxEvidenceVault =>
+      new SubjectKeyTaxEvidenceVault(store, keys),
+  },
+  {
+    provide: TAX_EVIDENCE_INTAKE,
+    inject: [MALWARE_SCANNER],
+    useFactory: (scanner: MalwareScanner): TaxEvidenceIntake =>
+      new ScanningTaxEvidenceIntake(scanner),
+  },
+  {
+    provide: TAX_EVIDENCE_POLICY,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): TaxEvidencePolicy =>
+      new MarketConfigTaxEvidencePolicy(markets),
+  },
+  {
+    provide: TAX_REASON_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): TaxReasonCipher => new SubjectKeyTaxReasonCipher(keys),
+  },
+  // Bound to ordering at start by SellerTaxRegistrationModule.
+  { provide: SELLER_PLACED_ORDERS, useFactory: () => new LateBoundSellerPlacedOrders() },
+  {
+    provide: TAX_REGISTRATION_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxRegistrationReader =>
+      new PrismaTaxRegistrationReader(prisma),
   },
   {
     provide: SELLER_FILE_CIPHER,
@@ -525,6 +614,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
       new IdentitySellerAccountDirectory(identity),
   },
   {
+    provide: SELLER_ACCESS_STATE_SOURCE,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerAccessStateSource =>
+      new IdentitySellerAccessStates(identity),
+  },
+  {
     // Hassan L4: the Seller Owner's address and the Market's mail sender, for the AI switch-on mail.
     provide: SELLER_OWNER_CONTACT,
     inject: [IDENTITY_FACADE],
@@ -544,6 +639,17 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   // Slice 7a-decide: the review checks, the identifier claims, the admin flags, and the decision
   // calls of `identity` (design 7.3; R-1).
+  {
+    provide: CHANGES_REQUEST_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ChangesRequestRepository =>
+      new PrismaChangesRequestRepository(prisma),
+  },
+  {
+    provide: CHANGE_NOTE_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): ChangeNoteCipher => new SubjectKeyChangeNoteCipher(keys),
+  },
   {
     provide: REVIEW_CHECK_REPOSITORY,
     inject: [PrismaService],
@@ -740,6 +846,11 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): StoreProfileRepository =>
       new PrismaStoreProfileRepository(prisma),
+  },
+  {
+    provide: SELLER_MAP_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerMapReader => new PrismaSellerMapReader(prisma),
   },
   {
     provide: ADMIN_STORE_NAMES_READER,

@@ -6,6 +6,8 @@ import type { CountReferralsToReview } from '../application/use-cases/count-refe
 import type { CountReviewsToDecide } from '../application/use-cases/count-reviews-to-decide.use-case';
 import type { DiscountedOrdersQuery } from '../application/use-cases/discounted-orders.use-case';
 import type { DiscountUsesOfOrdersQuery } from '../application/use-cases/discount-uses-of-orders.use-case';
+import type { ComingUpQuery } from '../../../platform/work-queue/coming-up';
+import type { ListPromotionsAhead } from '../application/use-cases/list-promotions-ahead.use-case';
 import type { ListRunningDiscounts } from '../application/use-cases/list-running-discounts.use-case';
 import type { ReferralCreditsGivenQuery } from '../application/use-cases/referral-credits-given.use-case';
 import type { ReferralCreditsQuery } from '../application/use-cases/referral-credits.use-case';
@@ -30,6 +32,7 @@ export interface MarketingReads {
   readonly reviews: CountReviewsToDecide;
   readonly budgets: CountBudgetsNearLimit;
   readonly heldReferrals: CountReferralsToReview;
+  readonly ahead: ListPromotionsAhead;
 }
 
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
@@ -111,6 +114,10 @@ export class PromotionsReportingFacadeImplementation implements PromotionsReport
 
   budgetsNearLimit(context: CallContext, query: WorkQueueCountQuery) {
     return this.marketing.budgets.execute(context, query);
+  }
+
+  promotionsAhead(context: CallContext, query: ComingUpQuery) {
+    return this.marketing.ahead.execute(context, query);
   }
 
   referralsToReview(context: CallContext, query: WorkQueueCountQuery) {

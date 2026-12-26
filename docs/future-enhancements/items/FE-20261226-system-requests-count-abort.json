@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-system-requests-count-abort",
+  "area": "admin",
+  "title": "Work queue: stop the system requests count earlier when its time is up",
+  "desc": "reviewQueueCount looks at the abort signal only after its key checks, so a read whose time is up still makes them.",
+  "src": "docs/modules/dashboard/notes.md",
+  "date": "2026-12-26",
+  "trig": "The system requests queue is slow or fails in the work queue",
+  "prio": "پایین",
+  "status": "موکول"
+}

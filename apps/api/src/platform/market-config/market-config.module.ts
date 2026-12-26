@@ -12,6 +12,7 @@ import { ServiceAreaDirectory } from './service-area-directory';
 import { configuredFleetsByArea } from './service-area-fleets';
 import { ServiceAreaSeeds } from './service-area-store';
 import { PostalAreaOutlines } from './service-area-outline';
+import { MarketMapFiles } from './market-map-files';
 import { SERVICE_AREA_READER } from './service-area-reader';
 import { PersistenceModule } from '../persistence/persistence.module';
 
@@ -76,10 +77,17 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => new PostalAreaOutlines(config.postalAreaDirs),
     },
+    // The light map index of the seller map (ADR-0074 decision 4): read at the first map request.
+    {
+      provide: MarketMapFiles,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => new MarketMapFiles(config.marketMapDirs),
+    },
   ],
   exports: [
     MarketRegistry,
     PostalAreaOutlines,
+    MarketMapFiles,
     SERVICE_AREA_READER,
     ServiceAreaSeeds,
     ContentFilter,

@@ -1,5 +1,6 @@
 import { KpiCard, type GridLayout } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { listText } from '../shared/intl.ts';
 import { guardDelta, kpiMoney, kpiRate } from './kpi-format.ts';
 import { Skeleton, Slot, part, useDelta, useRange, type CardProps } from './kpi-parts.tsx';
 import {
@@ -33,6 +34,7 @@ const mayStillCount = ({ leftOut }: NetRevenueCoverage): boolean =>
 /** Why a range has no amount, in words. */
 export function useWithheld() {
   const t = useTranslations('dashboard.kpis');
+  const locale = useLocale();
   return (range: Extract<NetRevenueRange, { readonly status: 'withheld' }>): string => {
     const { reason, missing, coverage } = range;
     if (reason === 'ledger-not-ready') return t('net.not-ready');
@@ -44,7 +46,7 @@ export function useWithheld() {
       const names = missing.map((name) =>
         t.has(`component.${name}`) ? t(`component.${name}` as 'component.commission') : name,
       );
-      return t('net.missing', { missing: names.join(', ') });
+      return t('net.missing', { missing: listText(names, locale) });
     }
     // The sales are known before the orders behind them are read.
     if (coverage.orders === 0) return t('net.too-early-unread');

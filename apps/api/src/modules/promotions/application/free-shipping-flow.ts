@@ -2,16 +2,17 @@ import { err, money, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import type { FreeDeliveryTerms } from '../contracts/promotions.facade';
 import type { PromotionsFailure } from './failures';
-import { effectiveMode } from './free-shipping-mode-flow';
+import { effectiveFreeDelivery, type FreeDeliverySettings } from './free-delivery-flow';
 import { activeSettings } from './market-switch';
-import type { FreeShippingModeRecord, ShippingThresholdRecord } from './ports/settings.repository';
+import type { ShippingThresholdRecord } from './ports/settings.repository';
 import type { PromotionsDependencies } from './promotions-dependencies';
 
 // What a buyer may be told about free delivery: the goods amount at which deliveries are free. In
 // the whole-cart mode it is the zone's number (the admin's per-zone number, or the Market default)
 // against the whole order; in the per-seller mode it is each seller's own number (or the mode's
 // default) against that seller's goods. They are the same numbers the quote's free-shipping offer
-// uses, and they are given only where the quote would give the discount: promotions on, and the
+// uses, and they are given only where the quote would give the discount: promotions on, free
+// delivery switched on, and the
 // platform's money allowed (the tax ruling confirmed; a real order is never a test order). A page
 // never states or computes them. The checkout quote never runs in test mode (ordering always asks
 // with testMode false), so the test-mode allowance of the quote engine does not apply to a real
@@ -51,15 +52,16 @@ export async function viewFreeShippingThreshold(
   const settings = switched.value;
   if (!settings.rules.gstRulingConfirmed) return ok(null);
   type Read = {
-    readonly mode: FreeShippingModeRecord;
+    readonly mode: FreeDeliverySettings;
     readonly zone: ShippingThresholdRecord | null;
     /** PER_SELLER: the asked sellers' own numbers; null in the whole-cart mode. */
     readonly sellers: ReadonlyMap<Id<'Seller'>, bigint> | null;
   };
-  const read = await deps.unitOfWork.run<Read, never>(
+  const read = await deps.unitOfWork.run<Read | null, never>(
     context.market,
     async () => {
-      const mode = effectiveMode(await deps.freeShipping.find(context.market), settings);
+      const mode = effectiveFreeDelivery(await deps.freeShipping.find(context.market), settings);
+      if (!mode.enabled) return ok(null);
       if (mode.mode === 'PER_SELLER') {
         return ok({
           mode,
@@ -75,6 +77,7 @@ export async function viewFreeShippingThreshold(
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'promotions.unavailable' });
+  if (read.value === null) return ok(null);
   const { mode, sellers } = read.value;
   const amount = (minor: bigint): Money | null =>
     minor > 0n ? money(minor, settings.currency) : null;
@@ -86,6 +89,6 @@ export async function viewFreeShippingThreshold(
     }
     return ok({ mode: 'per-seller', sellers: out });
   }
-  const threshold = amount(read.value.zone?.thresholdMinor ?? settings.freeShippingThresholdMinor);
+  const threshold = amount(read.value.zone?.thresholdMinor ?? mode.defaultMinor);
   return ok(threshold === null ? null : { mode: 'whole-cart', threshold });
 }

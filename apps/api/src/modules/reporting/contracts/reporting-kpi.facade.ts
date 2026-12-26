@@ -34,11 +34,15 @@ import type { AbandonedCartsAnswer } from '../application/use-cases/view-marketp
 import type { OrderStatusAnswer } from '../application/use-cases/view-marketplace-order-status.use-case';
 import type { MonthlyTargetAnswer } from '../application/use-cases/view-marketplace-monthly-target.use-case';
 import type { OnTimeRateAnswer } from '../application/use-cases/view-marketplace-on-time-rate.use-case';
+import type { SellerOrdersAnswer } from '../application/use-cases/view-marketplace-seller-orders.use-case';
+import type { SellerSalesAnswer } from '../application/use-cases/view-marketplace-seller-sales.use-case';
 import type { ActiveSellersAnswer } from '../application/use-cases/view-marketplace-active-sellers.use-case';
 import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
 import type { DeliveryResultAnswer } from '../application/use-cases/view-marketplace-delivery-result.use-case';
 import type { PaidOrdersAnswer } from '../application/use-cases/view-marketplace-paid-orders.use-case';
+import type { TodayOrdersAnswer } from '../application/use-cases/view-marketplace-today-orders.use-case';
+import type { TodaySalesAnswer } from '../application/use-cases/view-marketplace-today-sales.use-case';
 
 export type {
   FinanceKpis,
@@ -110,6 +114,10 @@ export type {
   TopCategoryAnswer,
   DeliveryResultAnswer,
   PaidOrdersAnswer,
+  SellerOrdersAnswer,
+  SellerSalesAnswer,
+  TodayOrdersAnswer,
+  TodaySalesAnswer,
 };
 export { MIN_COUNT_BASE, rateDelta } from '../domain/admin-kpi';
 export type { Delta } from '../domain/period';
@@ -130,6 +138,7 @@ export { MIN_FORECAST_DAYS } from '../domain/month-forecast';
 export type { OrdersByState, StateShare } from '../domain/orders-by-state';
 export type { OrderStatusCounts, SameDayShare } from '../domain/admin-health';
 export type { InstantWindow } from '../domain/period';
+export type { TodayFigure, TodayWindow } from '../domain/today-so-far';
 
 /**
  * The marketplace KPIs of the admin dashboard (dashboards upgrade, phase 5). Each method runs one
@@ -224,9 +233,10 @@ export interface ReportingKpiFacade {
   /**
    * The discount cost of the period against the period before (dashboards v2, phase 2): the
    * discounts of the orders paid in its Market days that still stand, Mondapac's and the sellers'
-   * shares, by kind, and what those orders gave back since; read from promotions, nothing stored.
-   * `not-enough-data` below five discounted orders. Keys `commission-payouts.settlement.view` and
-   * `promotions.promotion.manage`, platform admin only.
+   * shares, by kind, and what those orders gave back since; with the commission not taken for shop
+   * referrals and the store credit given for points. `not-enough-data` below five discounted orders;
+   * without any, below five such commission orders, or without those too below five credits. Keys
+   * `commission-payouts.settlement.view` and `promotions.promotion.manage`, platform admin only.
    */
   marketplaceDiscountCost(
     context: CallContext,
@@ -364,12 +374,22 @@ export interface ReportingKpiFacade {
     input: KpiPeriodInput,
   ): Promise<Result<PaidOrdersAnswer, KpiFailure>>;
 
+  // The dashboard's "Today so far" (dashboard v3, PR 2): the Market's day up to now against the same
+  // weekday last week up to the same local time; no percentage below five paid seller orders on
+  // either side. Not `period=today`, which compares with the whole of yesterday.
+
+  /** Goods sold today, the amount of the GMV card. Key `commission-payouts.settlement.view`. */
+  marketplaceTodaySales(context: CallContext): Promise<Result<TodaySalesAnswer, AccessDenied>>;
+
+  /** Seller orders paid today and first-time buyers. Key `ordering.order.view`. */
+  marketplaceTodayOrders(context: CallContext): Promise<Result<TodayOrdersAnswer, AccessDenied>>;
+
   /**
    * Mondapac's net revenue of the orders paid in the period and of the period before (net revenue,
    * PR 3.1), before GST on Mondapac's own fees and costs: the seven parts, their total, the take rate
    * over the GMV of the counted orders, how many orders count and why the others do not, the credits
    * given without an order, and how many delivery costs are estimates. `withheld`, with its reason
-   * and no amount, until the Market's three histories are loaded and its ledger is ready, and while
+   * and no amount, until all histories of the Market are loaded and its ledger is ready, and while
    * under 80% of the orders or of their GMV counts. Keys `commission-payouts.settlement.view`,
    * `reporting.delivery-report.view` and `promotions.promotion.manage`, all three: without one
    * nothing is answered. Platform admin only.
@@ -389,6 +409,25 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<MarketplaceCommissionAnswer, KpiFailure>>;
+
+  /**
+   * The paid orders of every seller in the period (seller map, ADR-0074 decision 6), without a
+   * limit. Key `ordering.order.view`, platform admin only.
+   */
+  marketplaceSellerOrders(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<SellerOrdersAnswer, KpiFailure>>;
+
+  /**
+   * The GMV of every seller in the period, without a limit; the caller answers no seller's own
+   * figure and keeps the small-group rule of ADR-0074 decision 7. Key
+   * `commission-payouts.settlement.view`, platform admin only.
+   */
+  marketplaceSellerSales(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<SellerSalesAnswer, KpiFailure>>;
 
   /**
    * The session seller's own net earnings of a range of Market days, without GST; null until the

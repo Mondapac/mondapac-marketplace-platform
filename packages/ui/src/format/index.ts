@@ -17,3 +17,4 @@ export {
   type PanelNumberFormat,
   type PanelRelativeTimeFormat,
 } from './format.ts';
+export { localizedEntry } from './localized.ts';

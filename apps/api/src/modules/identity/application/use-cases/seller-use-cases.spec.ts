@@ -367,7 +367,9 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // (delivery cost report, phase 3; the owner's decision of 2026-12-24).
     // `legal.seller-acceptance.view` is left out until the admin screen that shows the record exists
     // (seller sign-up journey PR 0.5a).
+    // `notifications.mail-text.view` is left out for the 40-key cap too (FE-20261226-viewer-role-email-texts).
     const DECRYPTING_VIEW_KEYS = [
+      'notifications.mail-text.view',
       'legal.seller-acceptance.view',
       'shipping.courier-invoice.view',
       'storefront.appearance.view',

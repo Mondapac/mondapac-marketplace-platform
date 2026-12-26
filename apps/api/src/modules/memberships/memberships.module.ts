@@ -69,6 +69,7 @@ import { ViewMember } from './application/use-cases/view-member.use-case';
 import { MemberGrantProbe } from './application/use-cases/member-grant-probe.use-case';
 import { PlanManageProbe } from './application/use-cases/plan-manage-probe.use-case';
 import { GivePlanMonths } from './application/use-cases/give-plan-months.use-case';
+import { ReadOwnPlanNames } from './application/use-cases/read-own-plan-names.use-case';
 import { ReadOwnPlanMonths } from './application/use-cases/read-own-plan-months.use-case';
 import { ForgetClubBuyer } from './application/use-cases/forget-club-buyer.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
@@ -312,6 +313,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadMemberBenefits,
       ViewOwnClub,
       ReadOwnPlanMonths,
+      ReadOwnPlanNames,
       CreatePlan,
       CreateProgram,
       ListPrograms,
@@ -453,9 +455,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     countingUseCaseProvider(GivePlanMonths),
     {
       provide: MEMBERSHIPS_REWARDS_FACADE,
-      inject: [ReadOwnPlanMonths, GivePlanMonths],
-      useFactory: (offered: ReadOwnPlanMonths, give: GivePlanMonths): MembershipsRewardsFacade =>
-        new MembershipsRewardsFacadeImplementation(offered, give),
+      inject: [ReadOwnPlanMonths, GivePlanMonths, ReadOwnPlanNames],
+      useFactory: (
+        offered: ReadOwnPlanMonths,
+        give: GivePlanMonths,
+        names: ReadOwnPlanNames,
+      ): MembershipsRewardsFacade =>
+        new MembershipsRewardsFacadeImplementation(offered, give, names),
     },
     {
       provide: MEMBERSHIPS_PRIVACY_FACADE,

@@ -38,9 +38,12 @@ export const allowsLanguage = (access: TranslatorAccess, language: string): bool
 export const allowsKind = (access: TranslatorAccess, kind: KeyKind): boolean =>
   access.kinds.includes(kind);
 
+/** Whether the account may work on every text of a surface. */
+export const allowsSurface = (access: TranslatorAccess, surface: LanguageSurface): boolean =>
+  kindsOfSurface(surface).every((kind) => access.kinds.includes(kind));
+
 /** Whether the account may speak for the whole site (its native review). */
-export const allowsSite = (access: TranslatorAccess): boolean =>
-  kindsOfSurface('site').every((kind) => access.kinds.includes(kind));
+export const allowsSite = (access: TranslatorAccess): boolean => allowsSurface(access, 'site');
 
 const distinct = (raw: unknown): readonly unknown[] | null =>
   Array.isArray(raw) && raw.length > 0 && raw.length <= 50 && new Set(raw).size === raw.length

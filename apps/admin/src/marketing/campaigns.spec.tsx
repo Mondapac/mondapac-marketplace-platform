@@ -139,6 +139,7 @@ const OPTIONS: CampaignOptions = {
   currency: 'AUD',
   timeZone: ZONE,
   budgetStepUpMinor: '200000',
+  earlierOccasions: [],
   occasions: [
     {
       key: 'ramadan',
@@ -795,5 +796,8 @@ describe('the marketing calendar', () => {
     expect(screen.getByText('Nowruz 2027')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link', { name: /Plan a campaign|New campaign/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Occasions' }).getAttribute('href')).toBe(
+      '/campaigns/occasions?year=2027',
+    );
   });
 });

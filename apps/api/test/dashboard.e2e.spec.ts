@@ -7,14 +7,15 @@ import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { ViewAdminWorkQueue } from '../src/modules/dashboard/application/use-cases/view-admin-work-queue.use-case';
+import { ViewAdminAhead } from '../src/modules/dashboard/application/use-cases/view-admin-ahead.use-case';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
-// The dashboard's work-queue route over HTTP (dashboards upgrade, phase 1): the real guards and
-// controller, a stub use case. It proves the admin population, the body shape (an error queue has
+// The dashboard's work-queue route (dashboards upgrade, phase 1) and `ahead` (dashboard plan PR 3)
+// over HTTP: the real guards and controller, stub use cases. It proves the admin population, the body shape (an error queue has
 // no count), `no-store` and the status of each refusal.
 
 const START = Temporal.Instant.from('2026-11-22T01:00:00Z');
@@ -38,6 +39,15 @@ describe.each(TEST_MARKETS)('the admin work queue over HTTP in market %s', (code
   const http = () => request(app!.getHttpServer());
   const marketId = code as AccountState['marketId'];
 
+  /** Stands in for both use cases: records the call and answers `next`. */
+  const stub = {
+    execute: (context: { actor: unknown }, input: unknown) => {
+      calls.push(input);
+      actors.push(context.actor);
+      return Promise.resolve(next);
+    },
+  };
+
   async function boot() {
     ({ app } = await createTestApp({
       panelOrigins: true,
@@ -47,13 +57,9 @@ describe.each(TEST_MARKETS)('the admin work queue over HTTP in market %s', (code
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(ViewAdminWorkQueue)
-          .useValue({
-            execute: (context: { actor: unknown }, input: unknown) => {
-              calls.push(input);
-              actors.push(context.actor);
-              return Promise.resolve(next);
-            },
-          }),
+          .useValue(stub)
+          .overrideProvider(ViewAdminAhead)
+          .useValue(stub),
     }));
     for (const [accountId, population, label] of [
       [CUSTOMER, 'customer', 'shopper'],
@@ -96,9 +102,9 @@ describe.each(TEST_MARKETS)('the admin work queue over HTTP in market %s', (code
     return { cookie: `__Host-session-${population}-${code}=${issued.token}` };
   }
 
-  const get = (headers: Record<string, string>, admin = true) =>
+  const get = (headers: Record<string, string>, admin = true, route = 'work-queue') =>
     http()
-      .get('/dashboard/admin/work-queue')
+      .get(`/dashboard/admin/${route}`)
       .set({ 'x-market-id': code, ...(admin ? panelHeaders(code, 'admin') : {}), ...headers });
 
   beforeEach(() => {
@@ -169,14 +175,50 @@ describe.each(TEST_MARKETS)('the admin work queue over HTTP in market %s', (code
     expect(calls).toEqual([{}]);
   });
 
+  it('answers what is ahead, money as text, a section without its key null, no-store', async () => {
+    await boot();
+    next = ok({
+      generatedAt: START,
+      moneyToSellers: {
+        status: 'ok',
+        value: {
+          currency: 'XTS',
+          onItsWay: { amount: 9_007_199_254_740_993n, payouts: 2 },
+          paid: { amount: 0n, payouts: 0 },
+          paidSince: START.subtract({ hours: 168 }),
+          nextRun: null,
+        },
+      },
+      nextDays: null,
+    });
+    const answer = await get(sessionOf('admin'), true, 'ahead');
+    expect(answer.status).toBe(200);
+    expect(answer.headers['cache-control']).toBe('no-store');
+    expect(answer.body).toEqual({
+      generatedAt: START.toString(),
+      moneyToSellers: {
+        status: 'ok',
+        onItsWay: { amount: { amountMinor: '9007199254740993', currency: 'XTS' }, payouts: 2 },
+        nextRun: null,
+        paid: { amount: { amountMinor: '0', currency: 'XTS' }, payouts: 0 },
+        paidSince: START.subtract({ hours: 168 }).toString(),
+      },
+      nextDays: null,
+    });
+    expect(calls).toEqual([{}]);
+  });
+
   it.each([
-    ['access.unauthenticated', 401],
-    ['access.denied', 403],
-    ['access.unavailable', 503],
-  ])('answers %s with %i', async (refusal, status) => {
+    ['work-queue', 'access.unauthenticated', 401],
+    ['work-queue', 'access.denied', 403],
+    ['work-queue', 'access.unavailable', 503],
+    ['ahead', 'access.unauthenticated', 401],
+    ['ahead', 'access.denied', 403],
+    ['ahead', 'access.unavailable', 503],
+  ])('%s answers %s with %i', async (route, refusal, status) => {
     await boot();
     next = err({ code: refusal });
-    const answer = await get(sessionOf('admin'));
+    const answer = await get(sessionOf('admin'), true, route);
     expect(answer.status).toBe(status);
     expect(answer.body).toEqual({ statusCode: status, code: refusal });
   });
