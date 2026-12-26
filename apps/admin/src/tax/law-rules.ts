@@ -3,10 +3,14 @@ import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { formatMinor, inputOf, minorOf } from '../shipping/money.ts';
 import type { LawRuleField, LawRuleValues } from './law-rules-types.ts';
 
-/** How a field is typed and shown: an amount, a month of the year, or a plain number. */
-type FieldKind = 'amount' | 'month' | 'number';
-export const kindOf = (name: string): FieldKind =>
-  name.endsWith('Minor') ? 'amount' : name === 'startMonth' ? 'month' : 'number';
+/** How a field is typed and shown: an amount, a month of the year, or a length of time. */
+type FieldKind = 'amount' | 'month' | 'days' | 'months' | 'years';
+export const kindOf = (name: string): FieldKind => {
+  if (name.endsWith('Minor')) return 'amount';
+  if (name === 'startMonth') return 'month';
+  if (/months$/i.test(name)) return 'months';
+  return /years$/i.test(name) ? 'years' : 'days';
+};
 
 /** A month's own name; the day and the year do not show. */
 export const monthName = (month: number, locale: string): string =>
@@ -39,9 +43,10 @@ export function useRuleWords(currency: string) {
   const t = useTranslations('law-rules');
   const locale = useLocale();
   const valueText = (name: string, value: number): string => {
-    if (kindOf(name) === 'amount') return formatMinor(String(value), currency, locale);
-    if (kindOf(name) === 'month') return monthName(value, locale);
-    return t('days', { count: value, number: numberFormat(locale).format(value) });
+    const kind = kindOf(name);
+    if (kind === 'amount') return formatMinor(String(value), currency, locale);
+    if (kind === 'month') return monthName(value, locale);
+    return t(kind, { count: value, number: numberFormat(locale).format(value) });
   };
   const fieldName = (name: string) => t(`field.${name}.name`);
   return {

@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { RetentionPeriods } from '../../../../platform/retention/retention-periods';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { AccountErasedAudit } from '../../domain/audit';
@@ -25,6 +26,8 @@ export interface EraseCustomerAccountDependencies {
   readonly accounts: AccountRepository;
   readonly audit: AuditWriter;
   readonly emailMarks: EmailMarks;
+  /** How long the marks stay; a period that cannot be read leaves none. */
+  readonly retention: Pick<RetentionPeriods, 'inForce'>;
   readonly clock: Clock;
 }
 
@@ -56,12 +59,14 @@ export class EraseCustomerAccount extends UseCase<
     super(gate);
   }
 
-  protected handle(
+  protected async handle(
     context: CallContext,
     input: EraseCustomerAccountInput,
   ): Promise<Result<EraseCustomerAccountOutput, EraseCustomerAccountFailure>> {
     const { market } = context;
-    const { unitOfWork, accounts, audit, emailMarks, clock } = this.deps;
+    const { unitOfWork, accounts, audit, emailMarks, retention, clock } = this.deps;
+    const kept = await retention.inForce(context, 'email-mark');
+    const markDays = kept.ok ? (kept.value?.days ?? null) : null;
     return unitOfWork.run(
       market,
       async (): Promise<Result<EraseCustomerAccountOutput, EraseCustomerAccountFailure>> => {
@@ -71,7 +76,7 @@ export class EraseCustomerAccount extends UseCase<
         const account = await accounts.findById(market, input.accountId);
         if (account === null) return ok({ code: 'already-erased' });
         if (account.state.population !== 'customer') return err({ code: 'access.denied' });
-        await emailMarks.markErased(market, account.state, clock.now());
+        await emailMarks.markErased(market, account.state, clock.now(), markDays);
         await accounts.remove(market, account);
         await audit.record(
           context,

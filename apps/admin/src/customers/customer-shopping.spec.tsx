@@ -152,7 +152,7 @@ describe('the Shopping tab', () => {
       'Current cart',
       'Saved for later',
       'Abandoned-cart reminders sent',
-      'Added to cart in the last 12 months',
+      'Added to cart',
       'Behaviour summary',
       'Assistant conversations',
     ]) {
@@ -195,7 +195,7 @@ describe('the Shopping tab', () => {
     expect(await screen.findByText('The cart is empty.')).toBeTruthy();
     expect(await screen.findByText('Nothing saved for later.')).toBeTruthy();
     expect(await screen.findByText('No reminders in the last 30 days.')).toBeTruthy();
-    expect(await screen.findByText('Nothing added to a cart in the last 12 months.')).toBeTruthy();
+    expect(await screen.findByText('Nothing added to a cart is kept.')).toBeTruthy();
     expect(await screen.findByText('No assistant conversations.')).toBeTruthy();
   });
 
@@ -232,7 +232,7 @@ describe('the Shopping tab', () => {
     });
     render(wrap(<CustomerShopping {...base} />));
     await title('Abandoned-cart reminders sent');
-    await title('Added to cart in the last 12 months');
+    await title('Added to cart');
     await waitFor(() => expect(noTitle('Current cart')).toBeNull());
     expect(noTitle('Saved for later')).toBeNull();
     expect(noTitle('Behaviour summary')).toBeNull();
@@ -305,8 +305,8 @@ describe('the Shopping tab', () => {
   it('turns the admin’s local days into instants for the add-to-cart filter', async () => {
     route();
     render(wrap(<CustomerShopping {...base} />));
-    await title('Added to cart in the last 12 months');
-    const additions = (await title('Added to cart in the last 12 months')).closest('section')!;
+    await title('Added to cart');
+    const additions = (await title('Added to cart')).closest('section')!;
     fireEvent.click(within(additions).getByRole('button', { name: /Filter/ }));
     fireEvent.change(await screen.findByLabelText('From'), { target: { value: '2026-11-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));

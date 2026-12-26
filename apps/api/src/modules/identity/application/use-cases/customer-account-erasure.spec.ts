@@ -95,6 +95,7 @@ describe.each(TEST_MARKETS)(
       sessions: fakes.sessionRepository,
       audit: fakes.audit,
       emailMarks: fakes.emailMarks,
+      retention: fakes.retention,
       clock: new FixedClock(START),
     });
     const customer = (accountId = CUSTOMER, sessionId = CURRENT) =>

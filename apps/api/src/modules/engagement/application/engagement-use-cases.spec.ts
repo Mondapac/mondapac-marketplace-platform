@@ -1,3 +1,7 @@
+import {
+  FakeRetentionPeriods,
+  TEST_RETENTION,
+} from '../../../../test/support/fake-retention-periods';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
@@ -92,6 +96,7 @@ describe.each([['AU'], ['ZZ']] as const)('behaviour capture in market %s', (code
   let events: InMemoryBehaviourEvents;
   let settings: InMemoryPersonalizationSettings;
   let tokens: FakeEngagementGuestTokens;
+  let retention: FakeRetentionPeriods;
   let uc: {
     record: RecordEvent;
     recordGuest: RecordGuestEvent;
@@ -105,6 +110,7 @@ describe.each([['AU'], ['ZZ']] as const)('behaviour capture in market %s', (code
 
   beforeEach(() => {
     clock = new FixedClock(T0);
+    retention = new FakeRetentionPeriods();
     events = new InMemoryBehaviourEvents();
     settings = new InMemoryPersonalizationSettings();
     tokens = new FakeEngagementGuestTokens();
@@ -117,6 +123,7 @@ describe.each([['AU'], ['ZZ']] as const)('behaviour capture in market %s', (code
       stores: new FakePublishedStores(),
       outbox: new RecordingEngagementOutbox(),
       ids: new SequenceIdGenerator(clock),
+      retention,
       clock,
     };
     uc = {
@@ -392,8 +399,25 @@ describe.each([['AU'], ['ZZ']] as const)('behaviour capture in market %s', (code
       expect(events.rows.map((row) => row.marketId)).toEqual([other.marketId]);
     });
 
+    it('deletes by the law rule, and nothing on hold or unreadable', async () => {
+      await uc.record.execute(alice, { event: viewed, ...quiet });
+      clock.advance(Temporal.Duration.from({ hours: 24 * 63 }));
+      const purged = async () => (await uc.purge.execute(system, {})) as { value: unknown };
+      expect((await purged()).value).toEqual({ accountEvents: 0, guestEvents: 0 });
+      retention.values.behaviour = { accountMonths: 2, guestDays: 1 };
+      retention.held.add('behaviour');
+      expect((await purged()).value).toEqual({ accountEvents: 0, guestEvents: 0 });
+      retention.held.clear();
+      retention.down = true;
+      expect((await purged()).value).toEqual({ accountEvents: 0, guestEvents: 0 });
+      retention.down = false;
+      expect((await purged()).value).toEqual({ accountEvents: 1, guestEvents: 0 });
+    });
+
     it('counts months on the UTC calendar', () => {
-      expect(retentionEdges(Temporal.Instant.from('2027-03-31T00:00:00Z'))).toEqual({
+      expect(
+        retentionEdges(TEST_RETENTION.behaviour, Temporal.Instant.from('2027-03-31T00:00:00Z')),
+      ).toEqual({
         account: Temporal.Instant.from('2026-03-31T00:00:00Z'),
         guest: Temporal.Instant.from('2027-03-01T00:00:00Z'),
       });

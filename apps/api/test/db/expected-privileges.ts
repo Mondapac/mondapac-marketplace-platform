@@ -1031,6 +1031,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
+    // ADR-0076: a legal hold and its end are rows of their own, never changed (triggers).
+    'settings.law_rule_holds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
     // and later removed (stamped), never deleted or changed otherwise (triggers refuse the rest).

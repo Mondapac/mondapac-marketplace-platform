@@ -12,11 +12,13 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { dateFormat } from '../shared/intl.ts';
+import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { isOutdated } from './errors.ts';
 import { inputText, kindOf, monthName, typedValue, useRuleWords } from './law-rules.ts';
 import {
   LAW_RULE_CANCEL_ACTION,
+  LAW_RULE_HOLD_ACTION,
+  LAW_RULE_HOLDS_PATH,
   LAW_RULE_SCHEDULE_ACTION,
   LAW_RULE_VERSIONS_PATH,
   LAW_RULES_PREVIEW_PATH,
@@ -281,11 +283,23 @@ export function LawRuleChangeDialog({
 
   const { before, after, startsAt, noticeHours, cancelNoticeHours, tooEarly, earliestDay } =
     preview;
-  // Files are deleted for good: said as a warning, not in passing.
-  const deletes =
-    rule.rule === 'tax-status-evidence' &&
-    (before === null || after.retentionDays! < before.retentionDays!);
-  const effect = t(`rule.${rule.rule}.${deletes ? 'effect-shorter' : 'effect'}`);
+  const differs = (way: 1 | -1) =>
+    rule.hold !== null &&
+    rule.fields.some(({ name: field }) => {
+      const old = before?.[field];
+      return old === undefined ? way === -1 : (after[field]! - old) * way > 0;
+    });
+  // Records are deleted for good: said as a warning, not in passing. A mark that exists keeps its end.
+  const shorter = differs(-1);
+  const deletes = shorter && rule.rule !== 'email-mark';
+  const effect = t(`rule.${rule.rule}.${shorter ? 'effect-shorter' : 'effect'}`);
+  const deletesText = ({ count, more }: NonNullable<LawRulePreview['deletes']>) =>
+    count === null
+      ? t('review.deletes-unknown')
+      : t(more ? 'review.deletes-more' : 'review.deletes', {
+          count,
+          number: numberFormat(locale).format(count),
+        });
   const changes = rule.fields
     .filter((field) => before?.[field.name] !== after[field.name])
     .map((field) =>
@@ -340,7 +354,16 @@ export function LawRuleChangeDialog({
                 })}
           </Banner>
         ) : null}
-        {deletes ? <Banner tone="critical">{effect}</Banner> : null}
+        {deletes ? (
+          <Banner tone="critical">
+            <p className="m-0">{effect}</p>
+            {preview.deletes === null ? null : (
+              <p className="m-0 mt-1">{deletesText(preview.deletes)}</p>
+            )}
+            {rule.hold?.held === true ? <p className="m-0 mt-1">{t('review.held')}</p> : null}
+          </Banner>
+        ) : null}
+        {differs(1) ? <Banner tone="attention">{t('review.privacy-first')}</Banner> : null}
         <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
           <div>
             <dt className="text-sm text-fg-muted">{t('review.changes')}</dt>
@@ -474,6 +497,90 @@ export function LawRuleCancelDialog({
           onChange={setReason}
         />
         <p className="m-0 text-sm text-fg-muted">{t('review.code-note')}</p>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Places a legal hold on the records of a rule, or decides its end, with a reason and a two-step code
+ * given for exactly that. A hold stops the clean-up at once; it starts again 30 days after the end is
+ * decided.
+ */
+export function LawRuleHoldDialog({
+  rule: { rule, hold },
+  held,
+  csrfToken,
+  onClose,
+  onReload,
+}: {
+  readonly rule: LawRule;
+  /** What is asked for: a hold, or its end. */
+  readonly held: boolean;
+  readonly csrfToken: string;
+  readonly onClose: () => void;
+  readonly onReload: () => Promise<boolean>;
+}) {
+  const t = useTranslations('law-rules');
+  const errors = useTranslations('tax.error');
+  const { send, pending, problem } = useTaxCall(csrfToken);
+  const [reason, setReason] = useState('');
+  const [tries, setTries] = useState(0);
+  const form = useFirstProblem(tries);
+  const name = t(`rule.${rule}.records`);
+  const way = held ? 'place' : 'end';
+  const seq = hold?.seq ?? 0;
+
+  async function confirm() {
+    setTries((n) => n + 1);
+    if (reasonProblem(reason) !== null) return;
+    const done = await send(
+      'POST',
+      LAW_RULE_HOLDS_PATH,
+      { rule, held, seq, reason: reason.trim() },
+      { actionKey: LAW_RULE_HOLD_ACTION, subject: `${rule}:${seq}:${held ? 'hold' : 'release'}` },
+    );
+    if (done === null) return;
+    onClose();
+    toast.success(t(`hold.${way}-done`, { name }));
+    await onReload();
+  }
+
+  return (
+    <Dialog
+      open
+      size="form"
+      title={t(`hold.${way}-title`, { name })}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      actions={
+        <>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>
+            {t('close')}
+          </Button>
+          {isOutdated(problem) ? (
+            <Button onClick={() => void onReload().then((read) => read && onClose())}>
+              {t('reload')}
+            </Button>
+          ) : (
+            <Button loading={pending} onClick={() => void confirm()}>
+              {t(`hold.${way}-confirm`)}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div ref={form} className="flex flex-col gap-4">
+        {problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>}
+        <p className="m-0">{t(`hold.${way}-body`)}</p>
+        <ReasonField
+          value={reason}
+          tried={tries > 0}
+          help={t('hold.reason-help')}
+          onChange={setReason}
+        />
+        <p className="m-0 text-sm text-fg-muted">{t('hold.code-note')}</p>
       </div>
     </Dialog>
   );

@@ -81,22 +81,10 @@ export class MarketConfigIdentityPolicy implements IdentityMarketPolicy, LinkTar
     return this.markets.get(market.marketId).identity.mailThrottles;
   }
 
-  signInRecordRetentionDays(market: MarketContext): number {
-    return this.markets.get(market.marketId).identity.signInRecordRetentionDays;
-  }
-
-  erasedEmailMarkDays(market: MarketContext): number {
-    return this.markets.get(market.marketId).identity.erasedEmailMarkDays;
-  }
-
   linkLifetimeMinutes(market: MarketContext, purpose: LinkPurpose): number | null {
     const lifetimes: Partial<Record<LinkPurpose, number>> = this.markets.get(market.marketId)
       .identity.links.lifetimeMinutes;
     return (Object.hasOwn(lifetimes, purpose) ? lifetimes[purpose] : undefined) ?? null;
-  }
-
-  unverifiedAccountRetentionDays(market: MarketContext): number {
-    return this.markets.get(market.marketId).identity.unverifiedAccountRetentionDays;
   }
 
   mailSender(market: MarketContext): MailSender {

@@ -45,22 +45,31 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
         { name: 'buyerDetailsMinor', min: 0, max: 100_000_000 },
       ],
       inForce: { ...starting, values: markets[market].limits },
-      lastId: null,
+      ...{ lastId: null, hold: null },
     },
     {
       rule: 'tax-year',
       fields: [{ name: 'startMonth', min: 1, max: 12 }],
       inForce: { ...starting, values: { startMonth: 7 } },
-      lastId: null,
+      ...{ lastId: null, hold: null },
     },
     {
       rule: 'tax-status-evidence',
       fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
       inForce: { ...starting, values: market === 'AU' ? { retentionDays: 2557 } : null },
-      lastId: null,
+      ...{ lastId: null, hold: { held: false, until: null, seq: 0 } },
+    },
+    {
+      rule: 'behaviour',
+      fields: [
+        { name: 'accountMonths', min: 1, max: 24 },
+        { name: 'guestDays', min: 1, max: 90 },
+      ],
+      inForce: { ...starting, values: { accountMonths: 12, guestDays: 30 } },
+      ...{ lastId: null, hold: { held: false, until: null, seq: 0 } },
     },
   ],
-  versions: [],
+  ...{ versions: [], holds: [] },
   ...patch,
 });
 /** The page with a change of the tax year waiting. */
@@ -80,6 +89,7 @@ const preview = (patch: Partial<LawRulePreview> = {}): LawRulePreview => ({
   ...{ startsAt: '2027-02-28T14:00:00Z', noticeHours: 720, tooEarly: false },
   cancelNoticeHours: 0,
   ...{ earliestDay: '2027-01-27', subject: 'tax-status-evidence:abc' },
+  deletes: { count: 12, more: false },
   ...patch,
 });
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
@@ -136,7 +146,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('Buyer named from: $1,000.00')).toBeTruthy();
     expect(screen.getByText('July')).toBeTruthy();
     expect(screen.getByText('2,557 days')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(3);
+    expect(screen.getAllByText('Starting value')).toHaveLength(4);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -163,7 +173,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(3);
+    expect(screen.getAllByText('Not readable')).toHaveLength(4);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 
@@ -181,6 +191,9 @@ describe('the Rules page', () => {
     };
     expect(sentTo(PREVIEW).map(([, , body]) => body)).toEqual([change]);
     expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
+    expect(
+      screen.getByText(/^On its first day it deletes 12 of the records there now/),
+    ).toBeTruthy();
     expect(screen.getByText('1 Mar 2027, 00:00 Brisbane')).toBeTruthy();
 
     press('Schedule');
@@ -310,5 +323,130 @@ describe('the Rules page', () => {
     call.mockResolvedValueOnce(fail(409, 'tax.second-admin-no-step'));
     press('Check change');
     expect(await screen.findByText(/rules cannot be changed/)).toBeTruthy();
+  });
+
+  it('shows months and days, and says what a change of a retention rule does', async () => {
+    mount();
+    expect(screen.getByText('Signed-in buyers: 12 months')).toBeTruthy();
+    expect(screen.getByText('Guests: 30 days')).toBeTruthy();
+    press('Change How long browsing history is kept');
+    type('Keep for signed-in buyers (months)', '6');
+    type('Keep for guests (days)', '40');
+    type('Start day', '2027-03-01');
+    const both = {
+      ...{ rule: 'behaviour' as const, before: { accountMonths: 12, guestDays: 30 } },
+      after: { accountMonths: 6, guestDays: 40 },
+    };
+    const looks: readonly [LawRulePreview['deletes'], RegExp][] = [
+      [{ count: 10_000, more: true }, /deletes more than 10,000 of the records there now/],
+      [{ count: null, more: false }, /How many of the records there now it deletes is not known/],
+      [{ count: 0, more: false }, /deletes none of the records there now/],
+    ];
+    for (const [deletes, words] of looks) {
+      call.mockResolvedValueOnce(ok(preview({ ...both, deletes })));
+      press('Check change');
+      expect(await screen.findByText(words)).toBeTruthy();
+      // One part is kept longer: the Privacy page has to say so first.
+      expect(screen.getByText(/Change that page first/)).toBeTruthy();
+      press('Back');
+    }
+    call.mockResolvedValueOnce(
+      ok(preview({ ...both, after: { accountMonths: 24, guestDays: 30 }, deletes: null })),
+    );
+    press('Check change');
+    expect(await screen.findByText(/Change that page first/)).toBeTruthy();
+    expect(screen.queryByText(/cannot be undone/)).toBeNull();
+  });
+
+  describe('legal hold', () => {
+    const HOLDS = 'settings/admin/law-rules/holds';
+    const held = (hold: LawRules['rules'][number]['hold']): LawRules => {
+      const page = pageOf();
+      return {
+        ...page,
+        rules: page.rules.map((row) => (row.rule === 'behaviour' ? { ...row, hold } : row)),
+      };
+    };
+    const toggle = () => screen.getByRole('switch', { name: 'Browsing history' });
+    const LATER = '2027-01-26T00:00:00Z';
+
+    it('is a switch per retention rule, and only shows without the manage key', () => {
+      mount(pageOf(), false);
+      expect(screen.getAllByRole('switch')).toHaveLength(2);
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(toggle()).toHaveProperty('disabled', true);
+      expect(screen.queryByRole('table', { name: 'Legal hold decisions' })).toBeNull();
+    });
+
+    it('places one with a reason and a code for exactly that', async () => {
+      mount();
+      fireEvent.click(toggle());
+      // Nothing changes before the decision.
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      press('Put on hold');
+      expect(screen.getByText('Write at least 10 characters.')).toBeTruthy();
+      expect(call).not.toHaveBeenCalled();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(
+        fail(403, 'second-factor.required', { actionKey: 'settings.law-rule.hold' }),
+      );
+      press('Put on hold');
+      expect(await screen.findByText(/decide about this legal hold/)).toBeTruthy();
+      expect(sentTo(HOLDS)[0]?.[2]).toEqual({
+        ...{ rule: 'behaviour', held: true, seq: 0, reason: REASON },
+      });
+      call.mockResolvedValue(fail(503, 'access.unavailable'));
+      fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit 1 of 6/ })[0]!, {
+        clipboardData: { getData: () => '123456' },
+      });
+      await waitFor(() =>
+        expect(call.mock.calls.map(([, , body]) => body)).toContainEqual({
+          ...{ actionKey: 'settings.law-rule.hold', code: '123456' },
+          subject: 'behaviour:0:hold',
+        }),
+      );
+    });
+
+    it('ends one in 30 days, can be put back until then, and keeps every decision', async () => {
+      mount(held({ held: true, until: null, seq: 1 }));
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(toggle());
+      expect(screen.getByText(/starts again 30 days from now/)).toBeTruthy();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(ok({ id: 'h2', effectiveAt: LATER }));
+      const decision = { rule: 'behaviour', reason: REASON, decidedAt: NOW } as const;
+      call.mockResolvedValueOnce(
+        ok<LawRules>({
+          ...held({ held: true, until: LATER, seq: 2 }),
+          holds: [
+            { ...decision, id: 'h2', held: false, effectiveAt: LATER, decidedBy: 'Sara' },
+            { ...decision, id: 'h1', held: true, effectiveAt: NOW, decidedBy: null },
+          ],
+        }),
+      );
+      press('End hold');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(sentTo(HOLDS)[0]?.[2]).toMatchObject({ held: false, seq: 1 });
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(
+        screen.getByText(/^The hold ends on 26 January 2027|^The hold ends on 26 Jan/),
+      ).toBeTruthy();
+      const history = within(screen.getByRole('table', { name: 'Legal hold decisions' }));
+      expect(history.getByText('Placed')).toBeTruthy();
+      expect(history.getByText('Ended')).toBeTruthy();
+      expect(history.getByText('Unknown admin')).toBeTruthy();
+      fireEvent.click(toggle());
+      expect(screen.getByRole('button', { name: 'Put on hold' })).toBeTruthy();
+    });
+
+    it('reads the page again when another admin decided first', async () => {
+      mount();
+      fireEvent.click(toggle());
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(fail(409, 'settings.conflict'));
+      press('Put on hold');
+      expect(await screen.findByText(/Another admin changed this setting/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
+    });
   });
 });

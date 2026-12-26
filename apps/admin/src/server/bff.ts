@@ -962,6 +962,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
     'settings/admin/law-rules/preview',
     'settings/admin/law-rules/versions',
+    // Its legal hold, or the end of one, with a two-step code of its own.
+    'settings/admin/law-rules/holds',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',

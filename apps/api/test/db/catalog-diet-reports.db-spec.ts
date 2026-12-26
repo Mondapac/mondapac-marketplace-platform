@@ -1,3 +1,7 @@
+import { dietReportRetentionCounterProvider } from '../../src/modules/catalog/infrastructure/diet-report-retention-counter';
+import { RetentionCounters } from '../../src/platform/retention/retention-periods';
+import { LAW_RULES } from '../../src/modules/settings/domain/law-rules';
+import { FakeRetentionPeriods } from '../support/fake-retention-periods';
 import { randomUUID } from 'node:crypto';
 import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type {
@@ -15,7 +19,6 @@ import { AdminDietReviewReject } from '../../src/modules/catalog/application/use
 import { AdminDietReviewView } from '../../src/modules/catalog/application/use-cases/admin-diet-review-view.use-case';
 import { DietReviewIntake } from '../../src/modules/catalog/application/use-cases/diet-review-intake.use-case';
 import { ReportDietMistake } from '../../src/modules/catalog/application/use-cases/report-diet-mistake.use-case';
-import { DIET_REPORT_RETENTION_YEARS } from '../../src/modules/catalog/domain/diet-report';
 import { ForgetDietReporter } from '../../src/modules/catalog/application/use-cases/forget-diet-reporter.use-case';
 import {
   PurgeDietReports,
@@ -851,15 +854,28 @@ describe.each(TEST_MARKETS)(
         .subtract({ years: 2, hours: 12 })
         .toInstant();
       await storeReports(productId, reviewId, account, 1, justPast);
-      expect(dietReportPurgeEdge(Temporal.Instant.from('2026-12-20T10:00:00Z')).toString()).toBe(
+      expect(dietReportPurgeEdge(Temporal.Instant.from('2026-12-20T10:00:00Z'), 2).toString()).toBe(
         '2024-12-19T10:00:00Z',
       );
-      expect(dietReportPurgeEdge(Temporal.Instant.from('2028-02-29T10:00:00Z')).toString()).toBe(
+      expect(dietReportPurgeEdge(Temporal.Instant.from('2028-02-29T10:00:00Z'), 2).toString()).toBe(
         '2026-02-27T10:00:00Z',
       );
+      const counters = new RetentionCounters();
+      dietReportRetentionCounterProvider.useFactory(
+        persistence.service,
+        persistence.unitOfWork,
+        counters,
+      );
+      const count = (before: { years: number } | null, after: { years: number }, limit = 100) =>
+        counters.get('diet-reports')!(buyer(), { before, after, at: clock.now() }, limit);
+      // What the clean-up below deletes, and what a shorter period adds to it.
+      expect(await count(null, { years: 2 })).toBe(3);
+      expect(await count({ years: 2 }, { years: 1 })).toBe(3);
+      expect(await count({ years: 2 }, { years: 1 }, 2)).toBe(2);
       const purge = new PurgeDietReports(gate, {
         unitOfWork: persistence.unitOfWork,
         dietReports: reports(),
+        retention: new FakeRetentionPeriods(),
         clock,
       });
       expect(await purge.execute(buyer(), {})).toEqual({
@@ -883,12 +899,12 @@ describe.each(TEST_MARKETS)(
       ]);
     });
 
-    it("keeps the guard's period equal to the code's", async () => {
+    it('keeps a report for the least the law rule allows, whatever deletes it', async () => {
       const definition = await owner.query<{ body: string }>(
         `SELECT pg_get_functiondef('catalog.product_diet_reports_guard'::regproc) AS body`,
       );
       expect(definition.rows[0]!.body).toContain(
-        `now() - interval '${DIET_REPORT_RETENTION_YEARS} years'`,
+        `now() - interval '${LAW_RULES['diet-reports'].fields[0]!.min} year'`,
       );
     });
 
@@ -920,10 +936,10 @@ describe.each(TEST_MARKETS)(
           [productId],
         ),
       ).rejects.toThrow(/only the erasure of account_id/);
-      // A report younger than two years is never deleted.
+      // A report younger than the shortest period of the law rule is never deleted.
       await expect(
         owner.query(`DELETE FROM catalog.product_diet_reports WHERE product_id = $1`, [productId]),
-      ).rejects.toThrow(/kept for two years/);
+      ).rejects.toThrow(/kept for at least one year/);
       await expect(owner.query(`TRUNCATE catalog.product_diet_reports`)).rejects.toThrow();
       // An erased account id never comes back.
       await owner.query(

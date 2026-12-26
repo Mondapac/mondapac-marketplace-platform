@@ -57,7 +57,19 @@ in Market configuration).
    deletes) comes through a port it declares and they bind.
 4. The answer is for now. A reader of past periods adds a moment to the question when it is built.
 
-### 5. Not here
+### 5. Retention periods (added with the retention rules, 2026-12-26)
+1. How long records are kept is a rule each: `tax-status-evidence`, `seller-applications`, `email-mark`, `sign-in-records`,
+   `unverified-accounts`, `behaviour`, `diet-reports`. The clean-ups ask through a port in `platform/`, because `identity`
+   imports no module, and again before every batch.
+2. A **legal hold** on one of them stops its clean-up at once and leaves the rule alone. Its end starts 30 days after it is
+   decided, like a shorter period. Decisions are rows that are only added; anything unreadable counts as on hold.
+3. A hold is about the clean-ups. What a person asks to have erased is erased.
+4. Before a shorter period is scheduled, the admin sees how many of the records there now it deletes on its first
+   day, or that this is not known.
+5. Whether a clean-up may run at all can stay a switch of the Market file, where conditions of the code come first
+   (`sellers.applicationRetention.purge`).
+
+### 6. Not here
 GST rates, GST statuses, adviser answers (ADR-0073); commission and payout terms, which are business decisions;
 switches of refunds; anything `evaluateClaim` reads (ADR-0012); limits that keep the platform safe.
 

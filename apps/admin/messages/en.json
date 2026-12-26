@@ -11467,7 +11467,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits"
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -16518,7 +16518,7 @@
       },
       "section": {
         "sessions": "Active sessions",
-        "sign-ins": "Sign-ins, last 90 days",
+        "sign-ins": "Recent sign-ins",
         "addresses": "Addresses",
         "privacy": "Privacy",
         "deletion": "Deletion request"
@@ -16663,7 +16663,7 @@
         }
       },
       "sign-ins": {
-        "subtitle": "Sign-in attempts of the last 90 days. The full IP address is shown only per row, and every reveal is recorded.",
+        "subtitle": "Sign-in attempts that are still kept. The full IP address is shown only per row, and every reveal is recorded.",
         "views": "Sign-in results",
         "view": {
           "all": "All sign-ins",
@@ -16671,7 +16671,7 @@
         },
         "caption": "Sign-ins",
         "loading": "Loading sign-ins…",
-        "empty": "No sign-ins in the last 90 days.",
+        "empty": "No sign-ins are kept for this customer.",
         "empty-filtered": "No sign-ins match",
         "sorted": "Sorted by time, {order}",
         "match": "{count, plural, one {# sign-in} other {# sign-ins}}",
@@ -16813,10 +16813,10 @@
         }
       },
       "additions": {
-        "title": "Added to cart in the last 12 months",
-        "subtitle": "Each time the customer added an item to a cart. Nothing is kept while personalization is off.",
+        "title": "Added to cart",
+        "subtitle": "Each time the customer added an item to a cart, as long as it is kept. Nothing is kept while personalization is off.",
         "caption": "Add-to-cart history",
-        "empty": "Nothing added to a cart in the last 12 months.",
+        "empty": "Nothing added to a cart is kept.",
         "export-title": "Export add-to-cart history",
         "col": {
           "offer": "Offer",
@@ -16830,7 +16830,7 @@
         "on": "On",
         "off": "Off",
         "changed": "Changed {time}",
-        "window": "The last 12 months. Search text is never shown.",
+        "window": "All that is still kept. Search text is never shown.",
         "figures": "Behaviour figures",
         "figure": {
           "productViews": "Product views",
@@ -17886,7 +17886,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} other {a law or tax rule}}. Check that it is right",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -18188,7 +18188,8 @@
         },
         "law-rule": {
           "schedule": "schedule this rule change",
-          "cancel": "cancel this rule change"
+          "cancel": "cancel this rule change",
+          "hold": "decide about this legal hold"
         }
       },
       "assistant": {
@@ -26938,6 +26939,8 @@
     "later": "{count, plural, one {# more change after it.} other {# more changes after it.}}",
     "named": "{name}: {value}",
     "days": "{count, plural, one {{number} day} other {{number} days}}",
+    "months": "{count, plural, one {{number} month} other {{number} months}}",
+    "years": "{count, plural, one {{number} year} other {{number} years}}",
     "unknown-admin": "Unknown admin",
     "by-at": "{name}, {at}",
     "change-button": "Change",
@@ -26956,6 +26959,9 @@
       "value": "Value",
       "starts": "Starts",
       "changed-by": "Changed by",
+      "hold": "Legal hold",
+      "from": "From",
+      "reason": "Reason",
       "actions": "Actions"
     },
     "state": {
@@ -26983,10 +26989,59 @@
       },
       "tax-status-evidence": {
         "name": "How long GST evidence is kept",
+        "records": "GST evidence",
         "about": "Files sellers send as proof of their GST status, counted from the end of the period they prove.",
         "effect": "A longer time keeps files that are not deleted yet.",
         "effect-shorter": "From the start, files older than this are deleted for good. This cannot be undone.",
         "too-early": "Keeping evidence for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "seller-applications": {
+        "name": "How long applications of sellers are kept",
+        "records": "Applications of sellers never approved",
+        "about": "The file of a seller who was never approved, counted from the last work on it. Its clean-up is switched off on this platform now, so nothing is deleted yet.",
+        "effect": "Files are kept longer once the clean-up is switched on.",
+        "effect-shorter": "Once the clean-up is switched on, files older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping applications for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "email-mark": {
+        "name": "How long the email mark of a deleted account is kept",
+        "records": "Email marks of deleted accounts",
+        "about": "A one-way mark of the address of a buyer who deleted their account, so that the same person gets no second welcome reward.",
+        "effect": "It is used for accounts deleted from the start on. Marks that exist keep their own end.",
+        "effect-shorter": "It is used for accounts deleted from the start on. Marks that exist keep their own end. After that end, the same person can get a welcome reward again.",
+        "too-early": "Keeping email marks for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "sign-in-records": {
+        "name": "How long sign-in records are kept",
+        "records": "Sign-in records",
+        "about": "When and from where an account signed in, or tried to.",
+        "effect": "A longer time keeps records that are not deleted yet.",
+        "effect-shorter": "From the start, sign-in records older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping sign-in records for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "unverified-accounts": {
+        "name": "How long accounts without a verified email are kept",
+        "records": "Accounts without a verified email",
+        "about": "Accounts whose email was never verified, counted from the last sign-up with that email.",
+        "effect": "A longer time keeps accounts that are not deleted yet.",
+        "effect-shorter": "From the start, unverified accounts older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping unverified accounts for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "behaviour": {
+        "name": "How long browsing history is kept",
+        "records": "Browsing history",
+        "about": "What a buyer looked at, searched and added to the cart.",
+        "effect": "A longer time keeps history that is not deleted yet. Reports reach further back only as new history is kept.",
+        "effect-shorter": "From the start, browsing history older than this is deleted for good. This cannot be undone. Reports then reach back only that far.",
+        "too-early": "Keeping browsing history for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "diet-reports": {
+        "name": "How long reports of a wrong diet label are kept",
+        "records": "Reports of a wrong diet label",
+        "about": "What buyers reported about a diet label, counted from the day of the report.",
+        "effect": "A longer time keeps reports that are not deleted yet.",
+        "effect-shorter": "From the start, reports older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping reports for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27009,6 +27064,36 @@
         "name": "Keep for",
         "label": "Keep for (days)",
         "help": "5 years is 1827 days, and 7 years is 2557 days."
+      },
+      "unfinishedMonths": {
+        "name": "Unfinished applications",
+        "label": "Keep unfinished applications for (months)",
+        "help": "Never sent, or sent back and not finished."
+      },
+      "rejectedMonths": {
+        "name": "Rejected applications",
+        "label": "Keep rejected applications for (months)",
+        "help": "Counted from the last work on the application."
+      },
+      "days": {
+        "name": "Keep for",
+        "label": "Keep for (days)",
+        "help": "A year is 365 days."
+      },
+      "accountMonths": {
+        "name": "Signed-in buyers",
+        "label": "Keep for signed-in buyers (months)",
+        "help": "Whole months."
+      },
+      "guestDays": {
+        "name": "Guests",
+        "label": "Keep for guests (days)",
+        "help": "The cookie that connects the visits of a guest lives for 30 days at most, whatever is set here."
+      },
+      "years": {
+        "name": "Keep for",
+        "label": "Keep for (years)",
+        "help": "Whole years."
       }
     },
     "month-required": "Choose a month",
@@ -27044,7 +27129,32 @@
       "back": "Back",
       "confirm": "Schedule",
       "confirm-now": "Change now",
+      "deletes": "On its first day it deletes {count, plural, =0 {none} other {{number}}} of the records there now.",
+      "deletes-more": "On its first day it deletes more than {number} of the records there now.",
+      "deletes-unknown": "How many of the records there now it deletes is not known.",
+      "held": "These records are on legal hold: nothing is deleted before the hold ends.",
+      "privacy-first": "The Privacy page says how long this is kept. Change that page first, and start the longer time after it.",
       "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
+    },
+    "hold": {
+      "title": "Legal hold",
+      "about": "While a hold is on, the clean-up of these records deletes nothing, whatever the rule says. Use it when a court, an authority or a dispute needs them. What a person asks to have deleted is still deleted.",
+      "on": "Nothing is deleted.",
+      "off": "The clean-up follows the rule.",
+      "ending": "The hold ends on {at}. Nothing is deleted before.",
+      "history": "Legal hold decisions",
+      "placed": "Placed",
+      "ended": "Ended",
+      "place-title": "Put on legal hold: {name}?",
+      "place-body": "The clean-up of these records stops at once. It stays stopped until somebody ends the hold.",
+      "place-confirm": "Put on hold",
+      "place-done": "{name}: on legal hold.",
+      "end-title": "End the legal hold: {name}?",
+      "end-body": "The clean-up starts again 30 days from now. It then deletes everything the rule no longer keeps, for good. Until then you can put the hold back.",
+      "end-confirm": "End hold",
+      "end-done": "{name}: the hold ends in 30 days.",
+      "reason-help": "Say why, for example which case or which letter it follows. Do not write personal details.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this decision only."
     },
     "cancel": {
       "title": "Cancel the change: {name}?",

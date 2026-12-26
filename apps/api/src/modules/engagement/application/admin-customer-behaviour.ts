@@ -12,11 +12,20 @@ import { retentionEdges } from '../domain/behaviour-event';
 import type { EngagementDependencies } from './engagement-dependencies';
 
 // The admin's reads of one customer's behaviour (customers management phase 2b): the switch, a
-// summary in counts and ids and the add-to-cart history, all of the 12 months kept. Never the
+// summary in counts and ids and the add-to-cart history, all of the time it is kept. Never the
 // search text. A platform admin not acting as anyone; the gate checks
 // `engagement.customer-behaviour.view`.
 
-type Dependencies = Pick<EngagementDependencies, 'unitOfWork' | 'events' | 'settings' | 'clock'>;
+type Dependencies = Pick<EngagementDependencies, 'unitOfWork' | 'events' | 'settings' | 'clock' | 'retention'>;
+
+/** From when on an account's behaviour is kept now; null: that cannot be told, so nothing is shown. */
+async function keptSince(
+  { retention, clock }: Dependencies,
+  context: CallContext,
+): Promise<Temporal.Instant | null> {
+  const kept = await retention.inForce(context, 'behaviour');
+  return kept.ok && kept.value !== null ? retentionEdges(kept.value, clock.now()).account : null;
+}
 
 /** The largest page an admin's read answers (an export reads 10,000 and one more). */
 const MAX_WINDOW = 10_001;
@@ -27,7 +36,8 @@ export async function readAdminCustomerBehaviour(
   accountId: Id<'Account'>,
 ): Promise<Result<AdminCustomerBehaviour, CustomerBehaviourFailure>> {
   if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
-  const since = retentionEdges(deps.clock.now()).account;
+  const since = await keptSince(deps, context);
+  if (since === null) return err({ code: 'access.unavailable' });
   const read = await deps.unitOfWork.run(
     context.market,
     async () => {
@@ -69,7 +79,8 @@ export async function readAdminCartAdditions(
   >
 > {
   if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
-  const kept = retentionEdges(deps.clock.now()).account;
+  const kept = await keptSince(deps, context);
+  if (kept === null) return err({ code: 'access.unavailable' });
   const range = {
     from:
       request.from !== null && Temporal.Instant.compare(request.from, kept) > 0

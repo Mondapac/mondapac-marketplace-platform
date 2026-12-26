@@ -576,9 +576,9 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 ## Law and tax rules (ADR-0076, 2026-12-26)
 
 - Page Settings > Rules, `/settings/tax/rules`; API `settings/admin/law-rules` (`GET`, `POST /preview`, `POST /versions`,
-  `POST /versions/:versionId/cancel`). Keys `settings.law-rules.view` and `.manage`, both protected.
+  `POST /versions/:versionId/cancel`, `POST /holds`). Keys `settings.law-rules.view` and `.manage`, both protected.
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
-- **What reads a rule today:** `tax-status-evidence`, the purge of `sellers`; `tax-year`, only the sentence on Tax settings;
+- **What reads a rule today:** the seven retention rules, the clean-ups of `sellers`, `identity`, `engagement` and `catalog`; `tax-year`, only the sentence on Tax settings;
   `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
 - The two-step code is given for a digest of the rule, its values, its start and the version it follows
   (`subject` of the preview), so it schedules what the admin saw and nothing else.
@@ -590,10 +590,17 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **Never** add a field to a rule or narrow a limit: stored rows, cancelled ones too, would fail the CHECK, and the
   trigger refuses to change them. Use a new rule. The `down.sql` of a migration that adds a rule refuses while rows of
   that rule exist.
-- A purge that is running keeps the days it read at its start, for at most one run of 100 files.
+- A clean-up asks for its period again before every batch (`RETENTION_PERIODS`, `platform/retention`), never inside a unit.
+  `toDeleteBy` answers null when there is no rule, it is on legal hold, or either cannot be read: then nothing is deleted
+  and `settings.retention-rule-unreadable` is logged. `inForce` is for reads and for an end that is stored.
+- **Legal hold.** Table `settings.law_rule_holds`, append-only, numbered per rule: the last decision counts. It starts at once
+  and ends 720 hours after the end is decided. It stops the clean-ups only: an erasure a person asks for goes on. Its
+  code is for the rule, the last number the admin saw and what is decided.
+- **What a shorter period deletes** is counted by the module that owns the records (`RetentionCounters`, registered when the
+  module is built): records there now, up to 10,000, at most 3 seconds, else "not known". A new retention rule brings its
+  counter; `email-mark` has none, because a mark keeps its own end.
 - Release: migration, every API and worker node, then the admin panel. A node of the release before still reads the
   Market file: change a rule only after every node runs this one. **Before going back to that release**,
-  copy the rules in force into the Market file: the old purge would otherwise delete by the old number. Give `settings.law-rules.*` to a role, if others
+  copy the rules in force into the Market file, and end no hold by it: the old clean-ups know no hold and would delete by the old number. The `down.sql` of the retention rules refuses while a hold or a version of those rules exists. Give `settings.law-rules.*` to a role, if others
   than the Platform Administrator need the page.
-- Later: FE-20261226-law-rules-second-admin. The number of files a shorter period deletes, and a hold that stops
-  deleting, come with the retention rules.
+- Later: FE-20261226-law-rules-second-admin.

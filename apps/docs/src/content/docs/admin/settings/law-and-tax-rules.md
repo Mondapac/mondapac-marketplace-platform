@@ -9,6 +9,7 @@ sources:
   - apps/admin/src/tax/law-rules-panel.tsx
   - apps/admin/src/tax/law-rule-dialogs.tsx
   - apps/api/src/modules/settings/domain/law-rules.ts
+  - apps/api/src/platform/retention/retention-periods.ts
 ---
 
 Some numbers are not ours to choose: a law or the tax adviser sets them. They stand together on one page. You change a number here, choose the day it starts, and the platform uses it from that day on.
@@ -23,6 +24,12 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | Not yet. Tax invoices are not built |
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
+| **How long applications of sellers are kept** | How many months we keep the file of a seller who was never approved: one number for unfinished applications, one for rejected ones | Not yet. This clean-up is switched off, so nothing is deleted |
+| **How long the email mark of a deleted account is kept** | How many days we remember, in a form nobody can read back, that an address had an account. It stops a second welcome reward | Yes, for accounts deleted from the start of the rule on |
+| **How long sign-in records are kept** | How many days we keep when and from where an account signed in | Yes |
+| **How long accounts without a verified email are kept** | How many days an account waits for its email to be verified | Yes. After that the account is deleted |
+| **How long browsing history is kept** | How long we keep what a buyer looked at and searched: months for signed-in buyers, days for guests | Yes |
+| **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
 
 **Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Money & tax**. Commission is not a rule of law, so it is not here.
 
@@ -40,11 +47,29 @@ A change starts at 00:00 in the time of the market. What was decided before that
 
 | The change | It can start |
 | --- | --- |
-| Keeps GST evidence for a shorter time | 30 days after you decide it |
+| Keeps any record for a shorter time | 30 days after you decide it |
 | Raises a tax invoice limit | 3 days after you decide it |
 | Anything else | At once |
 
 If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.
+
+## Shorter or longer: what to look at
+
+A shorter time deletes records for good. The window tells you how many of the records there now it deletes on its first day. It counts up to 10,000. If it cannot count them in time, it says so: ask a developer before you go on.
+
+A longer time keeps details of people for longer than the **Privacy** page tells them. Change that page first, and start the longer time after it.
+
+## Legal hold
+
+A court, an authority or a dispute can need records that the platform would soon delete. Put them on legal hold: their clean-up stops at once, whatever the rule says.
+
+1. Under **Legal hold**, turn on the switch of the records.
+2. Write a reason, for example the number of the case. Do not write personal details.
+3. Select **Put on hold** and enter your two-step code.
+
+To end it, turn the switch off, write a reason and enter your code. The clean-up starts again 30 days later. Until then you can turn the switch on again. Every decision stays in the list below the switches.
+
+A hold does not stop what a person asks for. If a buyer deletes their account, their details are still deleted.
 
 ## Cancel a change
 
@@ -59,5 +84,5 @@ A new law raises the total from which an invoice names the buyer from $1,000 to 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Another admin changed this setting" | Somebody scheduled a change while your window was open | Select **Show it as it is now** and enter the change again |
-| **Not readable** in the column **In force** | The stored rule is damaged. Nothing uses it, and no file is deleted | Schedule a change of that rule with the right values, and tell a developer |
+| **Not readable** in the column **In force** | The stored rule is damaged. Nothing uses it, and its clean-up deletes nothing | Schedule a change of that rule with the right values, and tell a developer |
 | "While that is on, rules cannot be changed" | **Second admin required** is on in **Tax settings**, and this page has no step for a second admin | Turn it off there, with the second admin |

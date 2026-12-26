@@ -510,6 +510,7 @@
   "sellers": {
     "minimumOrderMax": 100000,
     "taxEvidenceRetentionDays": 1827,
+    "applicationRetention": { "unfinishedMonths": 6, "rejectedMonths": 12, "purge": false },
     "taxRegistrationGate": { "enforced": false },
     "storeHours": {
       "periodsPerDayMax": 4,

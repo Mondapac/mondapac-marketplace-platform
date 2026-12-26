@@ -114,7 +114,7 @@ export interface TaxEvidenceRepository {
   ): Promise<boolean>;
 }
 
-/** Days a Market keeps the evidence after its period ended; null keeps it, also when unreadable. */
+/** Days a Market keeps the evidence after its period ended; null keeps it, also on hold or unreadable. */
 export interface TaxEvidencePolicy {
   /** In a unit of its own, so before the caller's. */
   retentionDays(context: CallContext): Promise<number | null>;

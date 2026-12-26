@@ -8,10 +8,22 @@ export const LAW_RULES_HREF = '/settings/tax/rules';
 export const LAW_RULES_PATH = 'settings/admin/law-rules';
 export const LAW_RULES_PREVIEW_PATH = `${LAW_RULES_PATH}/preview`;
 export const LAW_RULE_VERSIONS_PATH = `${LAW_RULES_PATH}/versions`;
+export const LAW_RULE_HOLDS_PATH = `${LAW_RULES_PATH}/holds`;
 export const LAW_RULE_SCHEDULE_ACTION = 'settings.law-rule.schedule';
 export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 
-export type LawRuleCode = 'invoice-limits' | 'tax-year' | 'tax-status-evidence';
+export const LAW_RULE_HOLD_ACTION = 'settings.law-rule.hold';
+
+/** The rules that say when records are deleted; each can be put on legal hold. */
+export type RetentionRuleCode =
+  | 'tax-status-evidence'
+  | 'seller-applications'
+  | 'email-mark'
+  | 'sign-in-records'
+  | 'unverified-accounts'
+  | 'behaviour'
+  | 'diet-reports';
+export type LawRuleCode = 'invoice-limits' | 'tax-year' | RetentionRuleCode;
 /** Whole numbers by field name; amounts in minor units of the Market's currency. */
 export type LawRuleValues = Readonly<Record<string, number>>;
 
@@ -19,6 +31,15 @@ export interface LawRuleField {
   readonly name: string;
   readonly min: number;
   readonly max: number;
+}
+
+export interface LawRuleHoldState {
+  /** Its clean-up deletes nothing. */
+  readonly held: boolean;
+  /** When the hold ends; null: no end is decided. */
+  readonly until: string | null;
+  /** The number of its last decision; a new one sends it back. */
+  readonly seq: number;
 }
 
 export interface LawRule {
@@ -34,6 +55,8 @@ export interface LawRule {
   };
   /** What a new change follows; null: the starting value. */
   readonly lastId: string | null;
+  /** Null: a rule nothing is deleted by. */
+  readonly hold: LawRuleHoldState | null;
 }
 
 export type LawRuleState = 'scheduled' | 'in-force' | 'ended' | 'cancelled';
@@ -55,6 +78,17 @@ export interface LawRuleVersion {
   readonly cancellable: boolean;
 }
 
+/** A decision about a legal hold: placed at once, or its end 30 days later. */
+export interface LawRuleHold {
+  readonly id: string;
+  readonly rule: RetentionRuleCode;
+  readonly held: boolean;
+  readonly effectiveAt: string;
+  readonly reason: string;
+  readonly decidedAt: string;
+  readonly decidedBy: string | null;
+}
+
 export interface LawRules {
   readonly now: string;
   readonly currency: string;
@@ -62,6 +96,8 @@ export interface LawRules {
   readonly rules: readonly LawRule[];
   /** Newest first. */
   readonly versions: readonly LawRuleVersion[];
+  /** Newest first. */
+  readonly holds: readonly LawRuleHold[];
 }
 
 export interface LawRulePreview {
@@ -77,4 +113,10 @@ export interface LawRulePreview {
   /** `YYYY-MM-DD` in the Market's zone. */
   readonly earliestDay: string;
   readonly subject: string;
+  /** The records there now that it deletes on its first day; null: none of them. */
+  readonly deletes: {
+    /** Null: not known. */
+    readonly count: number | null;
+    readonly more: boolean;
+  } | null;
 }

@@ -245,7 +245,7 @@ describe('the Account & security tab', () => {
     await sessionsShown();
     expect(headings()).toEqual([
       'Active sessions',
-      'Sign-ins, last 90 days',
+      'Recent sign-ins',
       'Addresses',
       'Privacy',
       'Deletion request',
@@ -257,7 +257,7 @@ describe('the Account & security tab', () => {
         .map((link) => link.textContent),
     ).toEqual([
       'Active sessions',
-      'Sign-ins, last 90 days',
+      'Recent sign-ins',
       'Addresses',
       'Privacy',
       'Deletion request',
@@ -393,7 +393,7 @@ describe('the Account & security tab', () => {
       target === `${BASE}/sign-ins` || target === `${BASE}/consent-history` ? ok(empty) : undefined,
     );
     render(security());
-    expect(await screen.findByText('No sign-ins in the last 90 days.')).toBeTruthy();
+    expect(await screen.findByText('No sign-ins are kept for this customer.')).toBeTruthy();
     expect(await screen.findByText('No consent changes yet.')).toBeTruthy();
   });
 
@@ -433,7 +433,7 @@ describe('the Account & security tab', () => {
 
   it.each([
     ['sessions', 'Active sessions', `${BASE}/sessions`],
-    ['sign-ins', 'Sign-ins, last 90 days', `${BASE}/sign-ins`],
+    ['sign-ins', 'Recent sign-ins', `${BASE}/sign-ins`],
     ['addresses', 'Addresses', `${BASE}/addresses`],
     ['consent', 'Marketing consent', `${BASE}/consent`],
     ['personalization', 'Personalisation', `${BASE}/behaviour`],
@@ -446,7 +446,7 @@ describe('the Account & security tab', () => {
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
     if (
       title === 'Active sessions' ||
-      title === 'Sign-ins, last 90 days' ||
+      title === 'Recent sign-ins' ||
       title === 'Addresses'
     ) {
       const index = screen.getByRole('navigation', { name: 'On this page' });

@@ -64,6 +64,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
   'settings.law-rule.cancel', // CancelLawRuleChange: every one, for that version only
+  'settings.law-rule.hold', // DecideLawRuleHold: every one, for that rule, its last decision and that way only
   'settings.law-rule.schedule', // ScheduleLawRuleChange: every one, for exactly the change previewed
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only

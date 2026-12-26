@@ -5,24 +5,33 @@ import type { CallContext, Id, IdGenerator, Result } from '@mondapac/shared-kern
 import type { ConsumedStepUp } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import { reduceDatabaseError } from '../../../platform/persistence/database-error';
+import type {
+  RetentionChange,
+  RetentionCounters,
+  RetentionRule,
+} from '../../../platform/retention/retention-periods';
 import {
   SETTINGS_LAW_RULE_CANCEL_STEP_UP,
+  SETTINGS_LAW_RULE_HOLD_STEP_UP,
   SETTINGS_LAW_RULE_SCHEDULE_STEP_UP,
 } from '../contracts/step-up';
-import { LawRuleCancelled, LawRuleScheduled } from '../domain/audit';
+import { LawRuleCancelled, LawRuleHoldDecided, LawRuleScheduled } from '../domain/audit';
 import { TAX_SECOND_ADMIN_CODE } from '../domain/definitions';
 import { LawRuleRiskDecided } from '../domain/events';
 import {
   dayAfter,
   hasStarted,
   inForceAt,
+  isHeld,
   isLawRule,
+  isRetentionRule,
   lastOf,
   LAW_RULE_NAMES,
   LAW_RULES,
   lawRuleIssues,
   lawRuleReason,
   lawRuleValues,
+  LONG_NOTICE_HOURS,
   notBefore,
   sameValues,
   startIssue,
@@ -30,6 +39,7 @@ import {
   type AnyLawRuleValues,
   type LawRule,
   type LawRuleField,
+  type LawRuleHold,
   type LawRuleVersion,
 } from '../domain/law-rules';
 import { secondAdminRequired } from '../domain/tax-control';
@@ -58,6 +68,8 @@ export interface LawRuleDependencies {
   readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
   readonly marketOf: (context: CallContext) => LawRuleMarket;
+  /** What a shorter period deletes; each module counts its own records. */
+  readonly counters: RetentionCounters;
 }
 
 export type LawRuleFailure =
@@ -107,6 +119,26 @@ export interface LawRuleView {
   };
   /** The change a new one would follow; null: the Market's configuration. */
   readonly lastId: Id<'LawRuleVersion'> | null;
+  /** The stop of its clean-up; null: a rule nothing is deleted by. */
+  readonly hold: LawRuleHoldState | null;
+}
+
+export interface LawRuleHoldState {
+  readonly held: boolean;
+  /** Held, and its end is decided for then; null: no end is decided, or it is not held. */
+  readonly until: Temporal.Instant | null;
+  /** The number of its last decision, sent back with the next one; 0: none yet. */
+  readonly seq: number;
+}
+
+export interface LawRuleHoldView {
+  readonly id: Id<'LawRuleHold'>;
+  readonly rule: LawRule;
+  readonly held: boolean;
+  readonly effectiveAt: Temporal.Instant;
+  readonly reason: string;
+  readonly decidedAt: Temporal.Instant;
+  readonly decidedBy: string | null;
 }
 
 export interface LawRulesView {
@@ -115,7 +147,18 @@ export interface LawRulesView {
   readonly timeZone: string;
   readonly rules: readonly LawRuleView[];
   readonly versions: readonly LawRuleVersionView[];
+  /** The latest decisions to stop a clean-up or to end that stop, newest first. */
+  readonly holds: readonly LawRuleHoldView[];
 }
+
+const holdStateOf = (last: LawRuleHold | null, now: Temporal.Instant): LawRuleHoldState => {
+  const held = isHeld(last, now);
+  return {
+    held,
+    until: held && last?.held === false ? last.effectiveAt : null,
+    seq: last?.seq ?? 0,
+  };
+};
 
 const ofRule = (live: readonly LawRuleVersion[], rule: LawRule) =>
   live.filter((version) => version.rule === rule);
@@ -196,17 +239,19 @@ export async function viewLawRules(
       ok({
         live: await deps.rules.live(market),
         history: await deps.rules.history(market, HISTORY_LIMIT),
+        lastHolds: await deps.rules.lastHolds(market),
+        holds: await deps.rules.holdHistory(market, HISTORY_LIMIT),
       }),
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { live, history } = read.value;
-  const names = await deps.names.namesOf(
-    context,
-    history.flatMap(({ scheduledBy, cancelled }) =>
+  const { live, history, lastHolds, holds } = read.value;
+  const names = await deps.names.namesOf(context, [
+    ...history.flatMap(({ scheduledBy, cancelled }) =>
       cancelled === null ? [scheduledBy] : [scheduledBy, cancelled.by],
     ),
-  );
+    ...holds.map(({ decidedBy }) => decidedBy),
+  ]);
   const nameOf = (id: Id<'Account'>) => names.get(id) ?? null;
   const stateOf = (version: LawRuleVersion): LawRuleVersionView['state'] => {
     if (version.cancelled !== null) return 'cancelled';
@@ -233,6 +278,9 @@ export async function viewLawRules(
           since: current?.startsAt ?? null,
         },
         lastId: lastOf(versions)?.id ?? null,
+        hold: isRetentionRule(rule)
+          ? holdStateOf(lastHolds.find((last) => last.rule === rule) ?? null, now)
+          : null,
       };
     }),
     versions: history.map((version) => ({
@@ -250,6 +298,10 @@ export async function viewLawRules(
           : { ...version.cancelled, by: nameOf(version.cancelled.by) },
       cancellable:
         cancelIssue(ofRule(live, version.rule), version, starting[version.rule], now) === null,
+    })),
+    holds: holds.map(({ id, rule, held, effectiveAt, reason, decidedAt, decidedBy }) => ({
+      ...{ id, rule, held, effectiveAt, reason, decidedAt },
+      decidedBy: nameOf(decidedBy),
     })),
   });
 }
@@ -272,6 +324,14 @@ export interface LawRuleCancelInput {
   readonly reason?: unknown;
 }
 
+/** What a shorter period deletes on its first day, of the records there now. */
+export interface LawRuleDeletes {
+  /** Null: not known. */
+  readonly count: number | null;
+  /** There are more than `count`. */
+  readonly more: boolean;
+}
+
 export interface LawRuleChangePreview {
   readonly rule: LawRule;
   readonly before: AnyLawRuleValues | null;
@@ -287,10 +347,15 @@ export interface LawRuleChangePreview {
   readonly earliestDay: string;
   /** What the two-step code is asked for (`settings.law-rule.schedule`). */
   readonly subject: string;
+  /** Null: it deletes nothing that is there now. Only the preview counts. */
+  readonly deletes: LawRuleDeletes | null;
 }
 
-interface PreparedChange extends LawRuleChangePreview {
+interface PreparedChange {
+  readonly shown: Omit<LawRuleChangePreview, 'deletes'>;
   readonly followsId: Id<'LawRuleVersion'> | null;
+  /** The rule is on hold now, so nothing old was deleted meanwhile. */
+  readonly held: boolean;
 }
 
 const invalid = (path: string, code: string) =>
@@ -364,7 +429,9 @@ async function prepareChange(
     tooEarly: Temporal.Instant.compare(startsAt ?? now, ready) < 0,
     earliestDay: dayAfter(ready, timeZone).toString(),
   };
-  return ok({ ...change, followsId, subject: changeSubject(change, followsId) });
+  const lastHold = isRetentionRule(rule) ? await deps.rules.lastHold(market, rule) : null;
+  const held = isHeld(lastHold, now);
+  return ok({ shown: { ...change, subject: changeSubject(change, followsId) }, followsId, held });
 }
 
 /** What a change would do, before it is confirmed. Nothing is stored. */
@@ -374,14 +441,61 @@ export async function previewLawRuleChange(
   input: LawRuleChangeInput,
 ): Promise<Result<LawRuleChangePreview, LawRuleFailure>> {
   if (adminAccountId(context) === null) return err({ code: 'access.denied' });
-  return deps.settings.unitOfWork.run<LawRuleChangePreview, LawRuleFailure>(
+  const now = deps.settings.clock.now();
+  const prepared = await deps.settings.unitOfWork.run<PreparedChange, LawRuleFailure>(
     context.market,
-    () => prepareChange(deps, context, input, deps.settings.clock.now()),
+    () => prepareChange(deps, context, input, now),
     { readOnly: true },
   );
+  if (!prepared.ok) return prepared;
+  const deletes = await deletesOf(deps, context, prepared.value, now);
+  return ok({ ...prepared.value.shown, deletes });
 }
 
 const logger = new Logger('LawRules');
+
+/** A count beyond this is "more than": the admin needs the size, not the number. */
+export const DELETES_COUNT_LIMIT = 10_000;
+/** The page does not wait longer for a count; the count itself ends with its statement. */
+const DELETES_WAIT_MS = 3_000;
+
+/** Counts outside the unit and the locks of the page: it may be slow, and nothing depends on it. */
+async function deletesOf(
+  deps: LawRuleDependencies,
+  context: CallContext,
+  { shown: { rule, before, after, startsAt, noticeHours }, held }: PreparedChange,
+  now: Temporal.Instant,
+): Promise<LawRuleDeletes | null> {
+  // A mark carries its own expiry, so a shorter period reaches later deletions of accounts only.
+  if (!isRetentionRule(rule) || rule === 'email-mark' || noticeHours === 0) return null;
+  const counter = deps.counters.get<RetentionRule>(rule);
+  // The page checked both sets of values against the rule.
+  const change = {
+    ...{ before: held ? null : before, after },
+    at: startsAt ?? now,
+  } as unknown as RetentionChange;
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), DELETES_WAIT_MS);
+    timer.unref();
+  });
+  try {
+    const counted = counter?.(context, change, DELETES_COUNT_LIMIT + 1) ?? null;
+    const count = await Promise.race([counted, late]);
+    if (count === null) return { count: null, more: false };
+    return { count: Math.min(count, DELETES_COUNT_LIMIT), more: count > DELETES_COUNT_LIMIT };
+  } catch (error) {
+    logger.warn({
+      ...{ msg: 'settings.law-rule-count-failed', rule },
+      error: error instanceof Error ? error.name : 'unknown',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return { count: null, more: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * The guard trigger or one of the live indexes said no. All of it is checked here first, so they answer
@@ -390,17 +504,17 @@ const logger = new Logger('LawRules');
 const refusedByDatabase = (error: unknown): boolean =>
   ['23001', '23505'].includes(reduceDatabaseError(error)?.sqlState ?? '');
 
-/** The frame of both writes: the admin, the unit, the page's lock and the refusals. */
-async function write(
+/** The frame of every write: the admin, the unit, the page's lock and the refusals. */
+async function write<T>(
   deps: LawRuleDependencies,
   context: CallContext,
-  change: (by: Id<'Account'>, now: Temporal.Instant) => Promise<Result<LawRuleRef, LawRuleFailure>>,
-): Promise<Result<LawRuleRef, LawRuleFailure>> {
+  change: (by: Id<'Account'>, now: Temporal.Instant) => Promise<Result<T, LawRuleFailure>>,
+): Promise<Result<T, LawRuleFailure>> {
   const { market } = context;
   const by = adminAccountId(context);
   if (by === null) return err({ code: 'access.denied' });
   try {
-    return await deps.settings.unitOfWork.run<LawRuleRef, LawRuleFailure>(market, async () => {
+    return await deps.settings.unitOfWork.run<T, LawRuleFailure>(market, async () => {
       await deps.settings.settings.lockPage(market, 'law-rules');
       // The tax page's lock too: "second admin required" is not switched on beside this change.
       await deps.settings.settings.lockPage(market, 'tax');
@@ -434,17 +548,25 @@ export interface LawRuleRef {
   readonly id: Id<'LawRuleVersion'>;
 }
 
-/** Every admin who may change rules hears that one takes something away, scheduled or cancelled. */
+/** Every admin who may change rules hears that one takes something away, or that a hold ends. */
 const tellAdmins = (
   deps: LawRuleDependencies,
   context: CallContext,
-  { id, rule, decision }: LawRuleRef & { rule: LawRule; decision: 'scheduled' | 'cancelled' },
+  {
+    id,
+    rule,
+    decision,
+  }: {
+    readonly id: Id<'LawRuleVersion'> | Id<'LawRuleHold'>;
+    readonly rule: LawRule;
+    readonly decision: 'scheduled' | 'cancelled' | 'hold-ended';
+  },
   now: Temporal.Instant,
 ) =>
   deps.outbox.append(context, [
     LawRuleRiskDecided.record({
       aggregateId: id,
-      aggregateVersion: decision === 'scheduled' ? 1 : 2,
+      aggregateVersion: decision === 'cancelled' ? 2 : 1,
       occurredAt: now,
       payload: { rule, decision },
     }),
@@ -462,9 +584,10 @@ export function scheduleLawRuleChange(
     if (reason === null) return invalid('reason', 'length');
     const prepared = await prepareChange(deps, context, input, now);
     if (!prepared.ok) return prepared;
-    if (prepared.value.tooEarly) return invalid('startsOn', 'notice');
-    const { rule, before, after, followsId, noticeHours, subject } = prepared.value;
-    const startsAt = prepared.value.startsAt ?? now;
+    const { shown, followsId } = prepared.value;
+    if (shown.tooEarly) return invalid('startsOn', 'notice');
+    const { rule, before, after, noticeHours, subject } = shown;
+    const startsAt = shown.startsAt ?? now;
     const id = deps.ids.next<'LawRuleVersion'>();
     await deps.rules.add(market, {
       id,
@@ -487,7 +610,7 @@ export function scheduleLawRuleChange(
         after: {
           values: auditValues(rule, after),
           startsAt,
-          startsNow: prepared.value.startsAt === null,
+          startsNow: shown.startsAt === null,
           noticeHours,
           ...approved(rule, spent.value),
         },
@@ -543,6 +666,71 @@ export function cancelLawRuleChange(
   });
 }
 
+export interface LawRuleHoldInput {
+  readonly rule?: unknown;
+  /** True: stop the clean-up of the rule; false: end that stop. */
+  readonly held?: unknown;
+  /** The number of the last decision the admin saw; 0: none. */
+  readonly seq?: unknown;
+  readonly reason?: unknown;
+}
+
+export interface LawRuleHoldRef {
+  readonly id: Id<'LawRuleHold'>;
+  readonly effectiveAt: Temporal.Instant;
+}
+
+/** What the two-step code of a hold decision is asked for (`settings.law-rule.hold`). */
+export const holdSubject = (rule: RetentionRule, held: boolean, seq: number): string =>
+  `${rule}:${seq}:${held ? 'hold' : 'release'}`;
+
+/**
+ * An admin stops the clean-up of a rule at once, or ends that stop after the long notice, with the
+ * two-step code given for exactly that. A stop deletes nothing, so it does not wait for a second admin;
+ * its end does. An end that was a mistake is undone by a new stop.
+ */
+export function decideLawRuleHold(
+  deps: LawRuleDependencies,
+  context: CallContext,
+  { rule, held, seq, reason: rawReason }: LawRuleHoldInput,
+): Promise<Result<LawRuleHoldRef, LawRuleFailure>> {
+  const { market } = context;
+  return write(deps, context, async (by, now) => {
+    const { stepUp, audit } = deps.settings;
+    if (!isRetentionRule(rule)) return invalid('rule', 'value');
+    if (typeof held !== 'boolean') return invalid('held', 'type');
+    if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0) return invalid('seq', 'type');
+    const reason = lawRuleReason(rawReason);
+    if (reason === null) return invalid('reason', 'length');
+    if (!held && (await needsSecondAdmin(deps, context))) {
+      return err({ code: 'tax.second-admin-no-step' });
+    }
+    const last = await deps.rules.lastHold(market, rule);
+    if ((last?.seq ?? 0) !== seq) return err({ code: 'settings.conflict' });
+    if ((last?.held ?? false) === held) return invalid('held', 'unchanged');
+    const id = deps.ids.next<'LawRuleHold'>();
+    const effectiveAt = held ? now : now.add({ hours: LONG_NOTICE_HOURS });
+    await deps.rules.addHold(market, {
+      ...{ id, rule, seq: seq + 1, held, effectiveAt, reason },
+      ...{ decidedAt: now, decidedBy: by },
+    });
+    const subject = holdSubject(rule, held, seq);
+    const spent = await stepUp.consume(context, SETTINGS_LAW_RULE_HOLD_STEP_UP, subject);
+    if (!spent.ok) return err(stepUpFailure(spent.error));
+    await audit.record(
+      context,
+      LawRuleHoldDecided.entry(id, {
+        before: { held: !held },
+        after: { held, effectiveAt, ...approved(rule, spent.value) },
+      }),
+    );
+    if (!held) {
+      await tellAdmins(deps, context, { id, rule, decision: 'hold-ended' }, now);
+    }
+    return ok({ id, effectiveAt });
+  });
+}
+
 /** What applies now, and which version says so (null: the Market's configuration). */
 export interface LawRuleInForce {
   readonly rule: LawRule;
@@ -550,7 +738,9 @@ export interface LawRuleInForce {
   readonly versionId: Id<'LawRuleVersion'> | null;
 }
 
-export type ReadLawRuleDependencies = Pick<LawRuleDependencies, 'settings' | 'rules' | 'marketOf'>;
+export interface ReadLawRuleDependencies extends Pick<LawRuleDependencies, 'rules' | 'marketOf'> {
+  readonly settings: Pick<SettingsDependencies, 'unitOfWork' | 'clock'>;
+}
 
 /**
  * A rule for the code that applies it, in a unit of its own (before the caller's). Null: the Market has
@@ -569,17 +759,50 @@ export async function readLawRule(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const version = read.value;
+  return valuesOf(context, rule, read.value, marketOf(context));
+}
+
+function valuesOf(
+  { market, correlationId }: CallContext,
+  rule: LawRule,
+  version: LawRuleVersion | null,
+  { starting }: LawRuleMarket,
+): Result<LawRuleInForce | null, { readonly code: 'access.unavailable' }> {
   if (version === null) {
-    const values = marketOf(context).starting[rule];
+    const values = starting[rule];
     return ok(values === null ? null : { rule, values, versionId: null });
   }
   if (version.values === null) {
     logger.error({
       ...{ msg: 'settings.law-rule-damaged', rule, versionId: version.id },
-      ...{ marketId: market.marketId, correlationId: context.correlationId },
+      ...{ marketId: market.marketId, correlationId },
     });
     return err({ code: 'access.unavailable' });
   }
   return ok({ rule, values: version.values, versionId: version.id });
+}
+
+/**
+ * What a clean-up deletes by: the rule and its hold, read together in one unit. Null: delete nothing,
+ * because there is no period or it is on hold. Anything unreadable is an error, never "not on hold".
+ */
+export async function readRetentionRule(
+  { settings, rules, marketOf }: ReadLawRuleDependencies,
+  context: CallContext,
+  rule: RetentionRule,
+): Promise<Result<LawRuleInForce | null, { readonly code: 'access.unavailable' }>> {
+  const { market } = context;
+  const now = settings.clock.now();
+  const read = await settings.unitOfWork.run(
+    market,
+    async () =>
+      ok({
+        hold: await rules.lastHold(market, rule),
+        version: await rules.inForce(market, rule, now),
+      }),
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  if (isHeld(read.value.hold, now)) return ok(null);
+  return valuesOf(context, rule, read.value.version, marketOf(context));
 }

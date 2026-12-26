@@ -5,8 +5,23 @@ import type { Id } from '@mondapac/shared-kernel';
 // without a release. A version holds a whole rule; "in force" is worked out, never stored. Only what
 // the code can really do is a rule here: a new way to calculate comes with the change that builds it.
 
+/** The rules that say how long records are kept: the port of `platform/retention` asks for exactly these. */
+export interface RetentionRuleValues {
+  readonly 'tax-status-evidence': { readonly retentionDays: number };
+  readonly 'seller-applications': {
+    readonly unfinishedMonths: number;
+    readonly rejectedMonths: number;
+  };
+  readonly 'email-mark': { readonly days: number };
+  readonly 'sign-in-records': { readonly days: number };
+  readonly 'unverified-accounts': { readonly days: number };
+  readonly behaviour: { readonly accountMonths: number; readonly guestDays: number };
+  readonly 'diet-reports': { readonly years: number };
+}
+export type RetentionRuleName = keyof RetentionRuleValues;
+
 /** Every rule and its values. A version always holds all of them. */
-export interface LawRuleValues {
+export interface LawRuleValues extends RetentionRuleValues {
   /** Order totals with tax, in minor units of the Market's currency. */
   readonly 'invoice-limits': {
     /** From here a tax invoice is needed. */
@@ -16,8 +31,6 @@ export interface LawRuleValues {
   };
   /** The month (1 to 12) the Market's tax year starts in. */
   readonly 'tax-year': { readonly startMonth: number };
-  /** How long the evidence of a seller's GST status is kept after its period ended. */
-  readonly 'tax-status-evidence': { readonly retentionDays: number };
 }
 export type LawRule = keyof LawRuleValues;
 /** The values of a rule whose name is only known at run time. */
@@ -43,6 +56,18 @@ export interface LawRuleDefinition {
   /** The longest of them: what a change needs when what it replaces cannot be read. */
   readonly mostNoticeHours: number;
 }
+
+/**
+ * The notice of a retention period: long when any of its values gets shorter. Without a period every
+ * record is kept, so a first one is shorter too.
+ */
+const RETENTION_NOTICE: Pick<LawRuleDefinition, 'noticeHours' | 'mostNoticeHours'> = {
+  noticeHours: (before, after) =>
+    before === null || Object.keys(after).some((name) => after[name]! < before[name]!)
+      ? LONG_NOTICE_HOURS
+      : 0,
+  mostNoticeHours: LONG_NOTICE_HOURS,
+};
 
 /**
  * The registry, in the page's order. The CHECKs of the table hold the same names and limits: a limit is
@@ -74,10 +99,39 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
   'tax-status-evidence': {
     // Five years, the least a tax record is kept in Australia, to twenty.
     fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
-    // Without a period every file is kept, so a first one is shorter too.
-    noticeHours: (before, after) =>
-      before === null || after.retentionDays! < before.retentionDays! ? LONG_NOTICE_HOURS : 0,
-    mostNoticeHours: LONG_NOTICE_HOURS,
+    ...RETENTION_NOTICE,
+  },
+  'seller-applications': {
+    fields: [
+      { name: 'unfinishedMonths', min: 1, max: 84 },
+      { name: 'rejectedMonths', min: 1, max: 84 },
+    ],
+    ...RETENTION_NOTICE,
+  },
+  'email-mark': {
+    // It ends at the start of a month, so a shorter one would keep nothing.
+    fields: [{ name: 'days', min: 62, max: 1830 }],
+    ...RETENTION_NOTICE,
+  },
+  'sign-in-records': {
+    fields: [{ name: 'days', min: 30, max: 730 }],
+    ...RETENTION_NOTICE,
+  },
+  'unverified-accounts': {
+    fields: [{ name: 'days', min: 1, max: 90 }],
+    ...RETENTION_NOTICE,
+  },
+  behaviour: {
+    fields: [
+      { name: 'accountMonths', min: 1, max: 24 },
+      { name: 'guestDays', min: 1, max: 90 },
+    ],
+    ...RETENTION_NOTICE,
+  },
+  'diet-reports': {
+    // The least is what the guard of `catalog.product_diet_reports` keeps too.
+    fields: [{ name: 'years', min: 1, max: 10 }],
+    ...RETENTION_NOTICE,
   },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
@@ -85,10 +139,29 @@ export const LAW_RULE_NAMES = [
   'invoice-limits',
   'tax-year',
   'tax-status-evidence',
+  'seller-applications',
+  'email-mark',
+  'sign-in-records',
+  'unverified-accounts',
+  'behaviour',
+  'diet-reports',
 ] as const satisfies readonly LawRule[];
+/** The rules records are deleted by: only these can be put on hold. */
+export const RETENTION_RULE_NAMES = [
+  'tax-status-evidence',
+  'seller-applications',
+  'email-mark',
+  'sign-in-records',
+  'unverified-accounts',
+  'behaviour',
+  'diet-reports',
+] as const satisfies readonly RetentionRuleName[];
 
 export const isLawRule = (name: unknown): name is LawRule =>
   typeof name === 'string' && Object.hasOwn(LAW_RULES, name);
+
+export const isRetentionRule = (name: unknown): name is RetentionRuleName =>
+  RETENTION_RULE_NAMES.some((rule) => rule === name);
 
 export interface FieldIssue {
   readonly path: string;
@@ -217,3 +290,24 @@ export const inForceAt = (
   instant: Temporal.Instant,
 ): LawRuleVersion | null =>
   lastOf(live.filter(({ startsAt }) => Temporal.Instant.compare(startsAt, instant) <= 0));
+
+/**
+ * A decision to stop the clean-up of a rule (a legal hold), or to end that stop. One row each, never
+ * changed: the last one counts.
+ */
+export interface LawRuleHold {
+  readonly id: Id<'LawRuleHold'>;
+  readonly rule: RetentionRuleName;
+  /** 1, 2, 3 within the rule: a hold, its end, the next hold. */
+  readonly seq: number;
+  /** True: a hold, at once. False: its end, after the long notice, because deleting starts again. */
+  readonly held: boolean;
+  readonly effectiveAt: Temporal.Instant;
+  readonly reason: string;
+  readonly decidedAt: Temporal.Instant;
+  readonly decidedBy: Id<'Account'>;
+}
+
+/** Whether a rule is on hold, by its last decision; null: never decided. */
+export const isHeld = (last: LawRuleHold | null, now: Temporal.Instant): boolean =>
+  last !== null && (last.held || Temporal.Instant.compare(last.effectiveAt, now) > 0);

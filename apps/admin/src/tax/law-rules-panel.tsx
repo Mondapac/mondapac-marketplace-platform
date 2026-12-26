@@ -8,13 +8,18 @@ import {
   Dialog,
   Menu,
   SettingsPage,
+  SwitchRow,
   type BadgeProps,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
-import { LawRuleCancelDialog, LawRuleChangeDialog } from './law-rule-dialogs.tsx';
+import {
+  LawRuleCancelDialog,
+  LawRuleChangeDialog,
+  LawRuleHoldDialog,
+} from './law-rule-dialogs.tsx';
 import { useRuleWords } from './law-rules.ts';
 import {
   LAW_RULES_PATH,
@@ -36,6 +41,7 @@ const TONES: Readonly<Record<LawRuleState, BadgeProps['tone']>> = {
 
 type Open =
   | { readonly kind: 'change'; readonly rule: LawRuleCode }
+  | { readonly kind: 'hold'; readonly rule: LawRuleCode; readonly held: boolean }
   | { readonly kind: 'view' | 'cancel'; readonly id: string };
 
 /**
@@ -89,8 +95,8 @@ export function LawRulesPanel({
       .filter((version) => version.rule === rule && version.state === 'scheduled')
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
 
-  const changing =
-    open?.kind === 'change' ? page.rules.find(({ rule }) => rule === open.rule) : undefined;
+  const asked =
+    open !== null && 'rule' in open ? page.rules.find(({ rule }) => rule === open.rule) : undefined;
   const chosen =
     open !== null && 'id' in open ? page.versions.find(({ id }) => id === open.id) : undefined;
   const unreadable = page.rules.some(({ inForce }) => inForce.unreadable);
@@ -188,6 +194,71 @@ export function LawRulesPanel({
           </tbody>
         </table>
       </div>
+      <section aria-labelledby="law-rule-holds" className="flex flex-col gap-3">
+        <h2 id="law-rule-holds" className="m-0 text-lg font-semibold">
+          {t('hold.title')}
+        </h2>
+        <p className="m-0 max-w-prose text-fg-muted">{t('hold.about')}</p>
+        <ul className={`${box} m-0 flex list-none flex-col divide-y divide-line p-0`}>
+          {page.rules.map(({ rule, hold }) =>
+            hold === null ? null : (
+              <li key={rule} className="px-4 py-3">
+                <SwitchRow
+                  label={t(`rule.${rule}.records`)}
+                  help={
+                    hold.until === null
+                      ? t(hold.held ? 'hold.on' : 'hold.off')
+                      : t('hold.ending', { at: instant(hold.until) })
+                  }
+                  // The last decision: while a hold is ending, it can be put back.
+                  checked={hold.held && hold.until === null}
+                  disabled={!canManage}
+                  onCheckedChange={(held) => setOpen({ kind: 'hold', rule, held })}
+                />
+              </li>
+            ),
+          )}
+        </ul>
+        {page.holds.length === 0 ? null : (
+          <div className={box}>
+            <table className={CARD_TABLE.table}>
+              <caption className="sr-only">{t('hold.history')}</caption>
+              <thead className={CARD_TABLE.head}>
+                <tr>
+                  {['rule', 'hold', 'from', 'reason', 'changed-by'].map((column) => (
+                    <th key={column} scope="col" className={head}>
+                      {t(`col.${column}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className={CARD_TABLE.body}>
+                {page.holds.map((hold) => (
+                  <tr key={hold.id} className={CARD_TABLE.row}>
+                    <td className={`${CARD_TABLE.cell} font-medium text-fg`}>
+                      {t(`rule.${hold.rule}.records`)}
+                    </td>
+                    <td className={CARD_TABLE.corner}>
+                      <Badge tone={hold.held ? 'attention' : 'neutral'}>
+                        {t(hold.held ? 'hold.placed' : 'hold.ended')}
+                      </Badge>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.from')}>
+                      <span>{instant(hold.effectiveAt)}</span>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.reason')}>
+                      <bdi className="whitespace-pre-line wrap-anywhere">{hold.reason}</bdi>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.changed-by')}>
+                      <bdi>{who(hold.decidedBy)}</bdi>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
       <section aria-labelledby="law-rule-history" className="flex flex-col gap-3">
         <h2 id="law-rule-history" className="m-0 text-lg font-semibold">
           {t('history')}
@@ -260,15 +331,24 @@ export function LawRulesPanel({
           </div>
         )}
       </section>
-      {changing === undefined ? null : (
+      {open?.kind === 'change' && asked !== undefined ? (
         <LawRuleChangeDialog
           page={page}
-          rule={changing}
+          rule={asked}
           csrfToken={csrfToken}
           onClose={close}
           onReload={reload}
         />
-      )}
+      ) : null}
+      {open?.kind === 'hold' && asked !== undefined ? (
+        <LawRuleHoldDialog
+          rule={asked}
+          held={open.held}
+          csrfToken={csrfToken}
+          onClose={close}
+          onReload={reload}
+        />
+      ) : null}
       {open?.kind === 'cancel' && chosen !== undefined ? (
         <LawRuleCancelDialog
           page={page}

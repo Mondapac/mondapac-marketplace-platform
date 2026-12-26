@@ -685,8 +685,20 @@ export const LawRuleCancelled = defineAuditAction({
   after: LAW_RULE_APPROVED,
 });
 
+export const LAW_RULE_HOLD_TARGET = 'settings.law-rule-hold';
+
+/** An admin stopped the clean-up of a retention rule (a legal hold), or ended that stop (ADR-0076). */
+export const LawRuleHoldDecided = defineAuditAction({
+  action: 'settings.law-rule-hold.decided',
+  targetType: LAW_RULE_HOLD_TARGET,
+  actors: ['authenticated'],
+  before: { held: auditField.boolean() },
+  after: { held: auditField.boolean(), effectiveAt: auditField.instant(), ...LAW_RULE_APPROVED },
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
   LawRuleCancelled,
+  LawRuleHoldDecided,
   LawRuleScheduled,
   AdminAlertsUrgentChanged,
   AiCapChanged,

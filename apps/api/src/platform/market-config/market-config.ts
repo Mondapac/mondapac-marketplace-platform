@@ -491,8 +491,11 @@ const identitySchema = z
       account: throttleCounterSchema,
       origin: throttleCounterSchema,
     }),
-    /** Sign-in records are deleted this many days after the attempt (H3: 90). */
-    signInRecordRetentionDays: z.number().int().min(1).max(3650),
+    /**
+     * Sign-in records are deleted this many days after the attempt (H3: 90). This and the two periods
+     * below are the starting values of law rules (ADR-0076), with the limits of the rules.
+     */
+    signInRecordRetentionDays: z.number().int().min(30).max(730),
     /**
      * How long the one-way mark of an erased customer's address is kept, so that the same person
      * gets no second welcome or friend reward (marketing 3.2, R22). It ends at the start of the
@@ -1442,15 +1445,17 @@ const sellersSchema = z
     taxEvidenceRetentionDays: z.number().int().min(1827).max(7305).optional(),
     /**
      * How long the application of a seller that was never approved is kept after its last change
-     * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
-     * `unfinishedDays`: never sent, withdrawn, or sent back for changes. `rejectedDays`: finally
-     * rejected. A kind left out is never purged, and so is everything while the section is left out:
-     * the periods are a legal decision (docs/modules/sellers/notes.md). 30 days to 10 years.
+     * (sellers design 8.4; ADR-0071), until the law and tax rule `seller-applications` (ADR-0076) has a
+     * version in force. `unfinishedMonths`: never sent, withdrawn, or sent back for changes.
+     * `rejectedMonths`: finally rejected. 1 to 84, the limits of the rule.
+     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good; it stays off
+     * until its conditions are met (docs/modules/sellers/notes.md). Left out: no period and no purge.
      */
     applicationRetention: z
       .strictObject({
-        unfinishedDays: z.number().int().min(30).max(3653).optional(),
-        rejectedDays: z.number().int().min(30).max(3653).optional(),
+        unfinishedMonths: z.number().int().min(1).max(84),
+        rejectedMonths: z.number().int().min(1).max(84),
+        purge: z.boolean(),
       })
       .optional(),
     /**

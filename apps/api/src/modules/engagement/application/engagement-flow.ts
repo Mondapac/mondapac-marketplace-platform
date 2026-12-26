@@ -278,14 +278,17 @@ export async function setPersonalization(
 }
 
 /**
- * Deletes, for one Market, the events past their retention: 12 months for an account, 30 days for
- * a guest. Safe to run twice and concurrently.
+ * Deletes, for one Market, the events past their retention, an account's and a guest's each by its own
+ * period (the law rule `behaviour`, ADR-0076); nothing without one or while it is on hold. Safe to run
+ * twice and concurrently.
  */
 export async function purgeExpiredEvents(
   deps: EngagementDependencies,
   context: CallContext,
 ): Promise<Result<{ readonly accountEvents: number; readonly guestEvents: number }, never>> {
-  const edges = retentionEdges(deps.clock.now());
+  const kept = await deps.retention.toDeleteBy(context, 'behaviour');
+  if (kept === null) return ok({ accountEvents: 0, guestEvents: 0 });
+  const edges = retentionEdges(kept, deps.clock.now());
   return deps.unitOfWork.run(context.market, async () =>
     ok(await deps.events.purgeBefore(context.market, edges.account, edges.guest)),
   );

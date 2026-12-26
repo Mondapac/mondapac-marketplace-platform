@@ -277,6 +277,7 @@ function setUp(code: string) {
       links: fakes.linkRepository,
       challenges: fakes.challengeRepository,
       invitations: fakes.invitationRepository,
+      retention: fakes.retention,
       policy,
       clock,
       emailChanges: fakes.emailChangeStore,
