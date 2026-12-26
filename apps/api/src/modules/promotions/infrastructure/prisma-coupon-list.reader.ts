@@ -10,7 +10,12 @@ import type {
   GeneratedCodes,
 } from '../application/ports/coupon-list.reader';
 import type { CouponRecord } from '../domain/coupon';
-import type { CreatableType, PromotionStatus, SegmentKind } from '../domain/promotion';
+import type {
+  CreatableType,
+  PromotionStatus,
+  SegmentKind,
+  SystemPurpose,
+} from '../domain/promotion';
 import { COUPON_WITH_CODE, couponRecordsOf } from './prisma-coupon.repository';
 
 type Where = Prisma.PromotionsCouponGrantWhereInput;
@@ -43,6 +48,7 @@ export class PrismaCouponListReader implements CouponListReader {
         currency: true,
         segmentKind: true,
         segmentGroupId: true,
+        systemPurpose: true,
         maxTotalUses: true,
         budgetMinor: true,
         startsAt: true,
@@ -66,6 +72,7 @@ export class PrismaCouponListReader implements CouponListReader {
         currency: row.currency,
         segmentKind: row.segmentKind as SegmentKind | null,
         segmentGroupId: row.segmentGroupId,
+        systemPurpose: row.systemPurpose as SystemPurpose | null,
         maxTotalUses: row.maxTotalUses,
         budgetMinor: row.budgetMinor,
         startsAt: fromDate(row.startsAt),

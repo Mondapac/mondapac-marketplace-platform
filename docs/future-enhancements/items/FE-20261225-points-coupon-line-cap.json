@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-coupon-line-cap",
+  "area": "orders",
+  "title": "Minimum spend of a points coupon and the share of a line",
+  "desc": "A discount takes at most lineDiscountCapBps of a line, so a points coupon whose minimum spend is close to its amount gives less than it says. Let the Points program form ask for a minimum spend of at least amount / that share.",
+  "src": "Marketing PR 6.3 B, review of Ali",
+  "date": "2026-12-25",
+  "trig": "Before the first coupon reward is published",
+  "prio": "متوسط",
+  "status": "موکول"
+}
