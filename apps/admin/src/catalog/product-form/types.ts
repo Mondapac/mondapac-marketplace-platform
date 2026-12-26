@@ -36,6 +36,11 @@ export interface FormCategory {
   readonly categoryId: string;
   readonly parentId: string | null;
   readonly names: Readonly<Record<string, string>>;
+  /**
+   * The tax category a new product in it starts with; null when the author must choose. Absent in
+   * the answer of an older API.
+   */
+  readonly taxCategoryCode?: string | null;
 }
 
 export type { TaxCategory } from '../../shared/tax-category-options.ts';

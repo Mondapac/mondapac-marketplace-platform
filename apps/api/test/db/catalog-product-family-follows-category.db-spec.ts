@@ -36,6 +36,7 @@ import type { CertificationFacade } from '../../src/modules/certification';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { fixedTaxRules } from '../support/category-tax';
 
 // CAT-10 (attributes plan A4, decision ت۱۰) on PostgreSQL, for both Market fixtures, with the real
 // resolver over the real tree, links and feature sets: a submit moves the product to the feature
@@ -230,6 +231,7 @@ describe.each(TEST_MARKETS)(
         workingCopies: copies,
         revisions,
         freeze: new FreezeRevision({
+          taxRules: fixedTaxRules(),
           revisions,
           familyResolver: resolver,
           attributes,

@@ -6,7 +6,7 @@ import { formatMoney } from '../../format/money.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { useInviteWords } from '../../invite/use-invite-words.ts';
 import type { MyInvites } from '../invite/invite-api.ts';
-import type { MyPoints, PointsReward } from './points-api.ts';
+import type { EarnWay, MyPoints, PointsReward } from './points-api.ts';
 import { usePointsWords } from './use-points-words.ts';
 import type { NextStep } from './next-step.ts';
 import type { FirstOrder } from './rewards-api.ts';
@@ -47,6 +47,26 @@ export function NextStepCard({ step }: { readonly step: NextStep }) {
           {store === null ? t('use-this') : t('shop-at', { store })}
         </button>
       )}
+    </section>
+  );
+}
+
+/** Nothing ends soon, and one more store finishes the mission of the month. */
+export function MissionStepCard({ mission }: { readonly mission: EarnWay }) {
+  const { t } = useRewardWords();
+  const { t: words } = usePointsWords();
+  return (
+    <section className="rw-side" aria-labelledby="rw-next-h">
+      <p className="rw-kicker">{t('next')}</p>
+      <h2 id="rw-next-h" tabIndex={-1}>
+        {words('mission-title')}
+      </h2>
+      <p>
+        {words('mission-body', { count: mission.points })} {words('more-paid')}
+      </p>
+      <Link className="btn" href="/">
+        {t('start')}
+      </Link>
     </section>
   );
 }

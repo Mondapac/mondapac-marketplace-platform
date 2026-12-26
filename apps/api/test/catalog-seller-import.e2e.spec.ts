@@ -5,6 +5,8 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import request from 'supertest';
 import { ALLOWED_PRODUCT_TYPES_READER } from '../src/modules/catalog/application/ports/allowed-product-types.reader';
 import { ATTRIBUTE_REPOSITORY } from '../src/modules/catalog/application/ports/attribute.repository';
+import { CATEGORY_TAX_RULE_STORE } from '../src/modules/catalog/application/ports/category-tax-rule.store';
+import { fixedTaxRules } from './support/category-tax';
 import { CATEGORY_TREE_READER } from '../src/modules/catalog/application/ports/category-tree.reader';
 import { IMPORT_FILE_STORE } from '../src/modules/catalog/application/ports/import-file-store';
 import { RATE_COUNTER_REPOSITORY } from '../src/modules/catalog/application/ports/rate-counter.repository';
@@ -75,6 +77,8 @@ describe('seller import over HTTP (integration)', () => {
       override: (builder) =>
         fakes
           .override(builder)
+          .overrideProvider(CATEGORY_TAX_RULE_STORE)
+          .useValue(fixedTaxRules())
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(UNIT_OF_WORK)

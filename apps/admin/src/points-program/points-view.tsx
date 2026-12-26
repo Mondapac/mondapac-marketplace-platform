@@ -18,6 +18,7 @@ import { useCouponCommand } from '../coupons/coupon-commands.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
 import { dayInZone, formatInstantInZone } from '../shared/format.ts';
 import { isOutdated, pointsProblemOf, type PointsProblem } from './commands.ts';
+import { ActivitiesCard } from './activities-card.tsx';
 import { CostCard } from './cost-card.tsx';
 import { HistoryPanel } from './history-panel.tsx';
 import { NameCard } from './name-card.tsx';
@@ -448,6 +449,14 @@ function ProgramEditor({
                     ),
                 );
               }}
+              onTouched={touch}
+            />
+            <ActivitiesCard
+              form={form.activities}
+              given={program.activitiesGiven}
+              words={words}
+              errorOf={errorOf}
+              onChange={(activities) => change({ activities }, 'activities')}
               onTouched={touch}
             />
             <div className="grid items-start gap-4 lg:grid-cols-2">

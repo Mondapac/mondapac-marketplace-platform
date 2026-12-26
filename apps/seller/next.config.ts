@@ -23,6 +23,11 @@ export const settingsRedirects = [
   // Same as INVITE_CUSTOMERS_HREF and EXCLUSIVE_PERKS_HREF in src/customers/types.ts.
   { source: '/settings/invite-customers', destination: '/invite-customers' },
   { source: '/settings/exclusive-perks', destination: '/exclusive-perks' },
+  // Five setup steps became three with fields and one to send (seller sign-up 1.5). Same as SETUP_STEPS
+  // in src/setup/steps.ts.
+  { source: '/account-setup/business-number', destination: '/account-setup/business-details' },
+  { source: '/account-setup/business-activity', destination: '/account-setup/store' },
+  { source: '/account-setup/web-address', destination: '/account-setup/store' },
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
 const config: NextConfig = {

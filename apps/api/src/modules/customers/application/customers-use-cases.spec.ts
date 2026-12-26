@@ -1,5 +1,5 @@
-import { parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -22,6 +22,7 @@ import {
   RecordingStepUp,
 } from './testing/in-memory-account-deletion';
 import { CreateAddress } from './use-cases/create-address.use-case';
+import { CheckDeliveryAddressSaved } from './use-cases/check-delivery-address-saved.use-case';
 import { DeleteAddress } from './use-cases/delete-address.use-case';
 import { ListAddresses } from './use-cases/list-addresses.use-case';
 import { ReadDeliveryAddress } from './use-cases/read-delivery-address.use-case';
@@ -116,6 +117,18 @@ describe.each([['AU'], ['ZZ']] as const)('customer address book in market %s', (
     if (!created.ok) throw new Error(`create: ${created.error.code}`);
     return created.value;
   };
+  it('tells the system whether there is an address, and nobody else (marketing PR 6.5)', async () => {
+    const saved = new CheckDeliveryAddressSaved(gate, deps);
+    const system = testCallContext(market, 'system');
+    const ask = (accountId: string, context: CallContext = system) =>
+      saved.execute(context, { accountId });
+    expect(await ask(ALICE)).toEqual(ok(false));
+    await add();
+    expect([await ask(ALICE), await ask(BOB)]).toEqual([ok(true), ok(false)]);
+    expect(await ask('nope')).toEqual(err({ code: 'validation.failed' }));
+    expect(await ask(ALICE, alice)).toMatchObject({ error: { code: 'access.denied' } });
+  });
+
   const book = async (context = alice) => {
     const listed = await uc.list.execute(context, {});
     if (!listed.ok) throw new Error(listed.error.code);

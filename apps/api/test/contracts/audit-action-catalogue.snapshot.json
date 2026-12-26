@@ -3428,7 +3428,8 @@
       "author": "optional(enumOf(person|ai))",
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "refused": "integer",
-      "saved": "integer"
+      "saved": "integer",
+      "withoutVersions": "optional(boolean)"
     }
   },
   {
@@ -3521,6 +3522,9 @@
       "version": "optional(integer)"
     },
     "after": {
+      "activitiesBudget": "optional(integer)",
+      "activitiesMonthCap": "optional(integer)",
+      "activitiesOn": "integer",
       "baseRate": "integer",
       "expiryMonths": "integer",
       "rateRows": "integer",

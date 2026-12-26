@@ -29,6 +29,7 @@ import {
 import {
   draftSaved,
   isBlank,
+  isStaleSave,
   type DraftConflict,
   type DraftSaved,
   type DraftValidationFailed,
@@ -53,6 +54,8 @@ export interface MyFileSaveGeneralInput {
   readonly businessName?: unknown;
   readonly phone?: unknown;
   readonly contactEmail?: unknown;
+  /** The version of the file the page shows; absent for a caller that does not check it. */
+  readonly expectedVersion?: number;
 }
 
 export type MyFileSaveGeneralFailure =
@@ -196,6 +199,7 @@ export class MyFileSaveGeneral extends UseCase<
     return unitOfWork.run<DraftSaved, MyFileSaveGeneralFailure>(market, async () => {
       const file = await files.findById(market, owner.sellerId);
       if (file === null) return err({ code: 'file.not-found' });
+      if (isStaleSave(file, input.expectedVersion)) return err({ code: 'conflict.stale' });
       const applied = file.saveGeneral(sealed.value, clock.now(), requirements);
       if (!applied.ok) return applied;
       if (!(await files.saveDraft(market, file))) return err({ code: 'conflict.stale' });

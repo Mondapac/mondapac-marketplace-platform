@@ -126,9 +126,16 @@ export type FactKind = (typeof FACT_KINDS)[number];
 /**
  * The passes of the sales history backfill (the ledger backfill has its own row), in the order they run: the two kinds of fact, then
  * `delivery`, which records again the seller orders reporting holds without a delivery method (rows
- * recorded before the delivery columns; dashboards v2).
+ * recorded before the delivery columns; dashboards v2), `buyer-first` the same for those flags, and
+ * `tax-sales` and `tax-refunds` for the seller orders and refunds it holds without their tax fact.
  */
-export const SALES_BACKFILL_KINDS = [...FACT_KINDS, 'delivery', 'buyer-first'] as const;
+export const SALES_BACKFILL_KINDS = [
+  ...FACT_KINDS,
+  'delivery',
+  'buyer-first',
+  'tax-sales',
+  'tax-refunds',
+] as const;
 export type SalesBackfillKind = (typeof SALES_BACKFILL_KINDS)[number];
 
 /** The name the nightly reconcile's logs carry (its job's name). */

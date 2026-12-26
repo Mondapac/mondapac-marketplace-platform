@@ -4,6 +4,7 @@ import { contentFrom, singleVariantWith, variantRowsOf, variantsWith } from './d
 const parts = {
   categoryIds: [] as string[],
   taxCategoryCode: '',
+  taxReason: '',
   attributeValues: {},
   variants: null,
 };

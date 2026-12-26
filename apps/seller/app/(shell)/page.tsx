@@ -9,7 +9,7 @@ import { startSellerKpis } from '../../src/dashboard/kpis/load.ts';
 import { rangeZoneOf, selectionOf } from '../../src/dashboard/kpis/range.ts';
 import { DEFAULT_PERIOD } from '../../src/dashboard/kpis/types.ts';
 import { TeamAccessUpdate } from '../../src/team/team-access-update.tsx';
-import { SETUP_ROOT } from '../../src/setup/steps.ts';
+import { SETUP_CONTINUE } from '../../src/setup/steps.ts';
 import { readSellerZone } from '../../src/server/seller-zone.ts';
 import { requireSession } from '../../src/server/session.ts';
 import { SellerShell } from '../../src/server/seller-shell.tsx';
@@ -33,8 +33,9 @@ export default async function HomePage({
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
-  // Until the seller is approved the limited shell has one page: the account setup (ID-UX F5).
-  if (gate.session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
+  // Until the seller is approved the limited shell has only the account setup (ID-UX F5). Home opens
+  // it where the seller stopped; every other page opens its account page.
+  if (gate.session.sellerAccessState !== 'approved') redirect(SETUP_CONTINUE);
   // Not awaited: each card streams in with its own read (panel loading L4).
   const data = startSellerDashboard(gate.session);
   const selection = selectionOf(await searchParams, DEFAULT_PERIOD);

@@ -58,6 +58,8 @@ export interface ReviewDecision {
   readonly outcome: 'published' | 'changes-requested';
   /** The reason code of a changes request; null for an approval. */
   readonly reasonCode: string | null;
+  /** Why the reviewer published a tax category other than the category's; approvals only. */
+  readonly taxReason?: string | null;
   /** The checks the server derived for the revision (design 8.3a). */
   readonly requiredChecks: readonly string[];
   /** The checks the reviewer confirmed; an approval holds every required one. */
@@ -78,8 +80,8 @@ export interface ChangeRequestView {
 
 /**
  * One revision of a product with its decision, as the reviewer's history shows it (product version
- * review B1). Codes and instants only: the reviewer's words (`reason_text`, VER-13) and account ids
- * are not carried.
+ * review B1). Codes, instants and the reviewer's tax reason; the other words (`reason_text`, VER-13)
+ * and account ids are not carried.
  */
 export interface RevisionHistoryEntry {
   readonly revisionId: Id<'ProductRevision'>;
@@ -95,6 +97,8 @@ export interface RevisionHistoryEntry {
     /** resubmitted | withdrawn | promoted | matched; set for a superseded outcome. */
     readonly supersededCause: string | null;
     readonly reasonCode: string | null;
+    /** The reviewer's words for a tax category other than the category's; administrators only. */
+    readonly taxReason: string | null;
     readonly decidedByKind: 'admin' | 'seller' | 'system';
     readonly decidedAt: Temporal.Instant;
   } | null;

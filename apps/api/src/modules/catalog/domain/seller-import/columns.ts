@@ -32,6 +32,7 @@ export const SELLER_COLUMN_KEYS = [
   'width',
   'height',
   'netQuantity',
+  'taxReason',
 ] as const;
 export type SellerColumnKey = (typeof SELLER_COLUMN_KEYS)[number];
 
@@ -126,6 +127,15 @@ export const SELLER_COLUMNS: readonly SellerColumn[] = Object.freeze([
     key: 'netQuantity',
     header: 'Net quantity',
     aliases: ['net content', 'net contents'],
+    modes: MINE,
+    requiredIn: [],
+  },
+  // Why the tax category is not the main category's (tax section PR 1.4); last, so an older
+  // template keeps its columns.
+  {
+    key: 'taxReason',
+    header: 'Tax reason',
+    aliases: ['reason for tax category'],
     modes: MINE,
     requiredIn: [],
   },

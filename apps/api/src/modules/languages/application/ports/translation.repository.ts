@@ -214,6 +214,7 @@ export interface TranslationFileRow {
     readonly text: string;
     readonly status: TranslationStatus;
     readonly aiDraft: boolean;
+    readonly version: number;
   } | null;
 }
 

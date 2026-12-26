@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
-import { minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import { minorUnitExponent, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import { monthOf } from '../domain/activities';
 import { reversedBy, type PartFacts } from '../domain/ledger';
 import { pointsOfOrder } from '../domain/order-points';
 import { rateFor } from '../domain/program-terms';
+import { activityOffer } from './activity-points';
 import type { PurchasePointsDependencies } from './loyalty-dependencies';
 import {
   decideNothing,
@@ -12,8 +14,9 @@ import {
   type GiveOutcome,
   type SettleOutcome,
 } from './points-ledger';
-import type { NothingReason, PointsRepository } from './ports/points.repository';
+import type { NothingReason } from './ports/points.repository';
 import type { Purchase, PurchasePart } from './ports/purchase-peers';
+import { readPoints } from './read-points';
 
 // The points of a purchase (marketing plan section 10, PR 6.1): given as pending when the order is
 // paid, taken back with a refund or a lost dispute, final when the money is. The other modules are
@@ -23,19 +26,6 @@ const logger = new Logger('PurchasePoints');
 
 /** How long until a part is looked at again when nothing says when it can become final. */
 const LOOK_AGAIN = { hours: 24 };
-
-/** Reads the ledger in a unit of its own. */
-export async function readPoints<T>(
-  { unitOfWork, points }: Pick<PurchasePointsDependencies, 'unitOfWork' | 'points'>,
-  market: MarketContext,
-  work: (points: PointsRepository) => Promise<T>,
-): Promise<T> {
-  const read = await unitOfWork.run<T, never>(market, async () => ok(await work(points)), {
-    readOnly: true,
-  });
-  if (!read.ok) throw new Error('unreachable: the unit has no failure');
-  return read.value;
-}
 
 const known = (part: PurchasePart): part is PurchasePart & { readonly goods: bigint } =>
   part.goods !== null;
@@ -74,7 +64,7 @@ export async function earnForOrder(
 ): Promise<GiveOutcome> {
   const { market } = context;
   const nothing = (reason: NothingReason) => decideNothing(deps, market, orderId, reason);
-  const { enabled, taxConfirmed } = deps.policy.settings(market);
+  const { enabled, taxConfirmed, timeZone } = deps.policy.settings(market);
   if (!enabled) return nothing('PROGRAM_OFF');
   if (!taxConfirmed) return nothing('TAX_NOT_CONFIRMED');
 
@@ -90,6 +80,7 @@ export async function earnForOrder(
   const goods = parts.reduce((sum, part) => sum + part.goods, 0n);
   const rate = rateFor(terms, goods, plan?.id ?? null);
   const points = pointsOfOrder(parts, rate, 10n ** BigInt(minorUnitExponent(currency)));
+  const earns = [...points.values()].some((given) => given > 0n);
   return giveForOrder(deps, market, {
     orderId,
     accountId,
@@ -98,7 +89,11 @@ export async function earnForOrder(
     programVersion: terms.version,
     plan,
     rate,
+    month: monthOf(placedAt, timeZone),
+    // An order under one point brings nothing else either.
+    activities: earns ? await activityOffer(deps, context, terms.activities, purchase) : null,
     parts: parts.map((part) => ({
+      sellerId: part.sellerId,
       sellerOrderId: part.sellerOrderId,
       goods: part.goods,
       points: points.get(part.sellerOrderId) ?? 0n,

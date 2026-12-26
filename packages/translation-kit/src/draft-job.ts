@@ -12,7 +12,7 @@ import {
 } from './draft-checks';
 import { CERTIFICATE_NAMES, isHumanOnlyText } from './human-only';
 import { checkTranslation, MessageSyntaxError, shapeOf } from './icu';
-import type { ManifestKey } from './manifest';
+import type { TranslatableText } from './manifest';
 import { translatorNote } from './notes';
 
 // A drafting job: the platform's own texts of one language, cut into parts for a machine translator
@@ -41,7 +41,7 @@ export interface Job {
   readonly humanOnly: readonly string[];
 }
 
-export function planJob(keys: readonly ManifestKey[], glossary: Glossary): Job {
+export function planJob(keys: readonly TranslatableText[], glossary: Glossary): Job {
   const humanOnly: string[] = [];
   const byText = new Map<string, { english: string; keys: string[] }>();
   for (const { key, english, fingerprint } of keys) {

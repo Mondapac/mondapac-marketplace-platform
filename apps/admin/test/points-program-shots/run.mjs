@@ -45,6 +45,17 @@ const wrong = async (page) => {
   await press('Add an amount range')(page);
   await press('Review and publish')(page);
 };
+const smaller = async (page) => {
+  await page.getByLabel('Points: Different stores in one month').fill('80');
+  await press('Review and publish')(page);
+  await page.getByRole('dialog').getByText('You will be asked for a two-step code.').waitFor();
+};
+const wrongWays = async (page) => {
+  await page.getByLabel('Points: First order').fill('500');
+  await page.getByLabel('Stores: Different stores in one month').fill('1');
+  await page.getByLabel('Points budget for all buyers a month').fill('');
+  await press('Review and publish')(page);
+};
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
   ['earning', 'earning', 'The points give back', nothing, true],
@@ -56,6 +67,8 @@ const views = [
   ['reward-plan', 'rewards', 'The points give back', press('Edit 1 month of Gold'), false],
   ['publish-better', 'earning', 'The points give back', edit, false],
   ['publish-worse', 'worse', 'The points give back', edit, false],
+  ['publish-smaller', 'smaller', 'The points give back', smaller, false],
+  ['ways-errors', 'earning', 'The points give back', wrongWays, true],
   ['publish-refused', 'refused', 'The points give back', edit, false],
   ['scheduled', 'scheduled', 'A change starts on', nothing, true],
   ['cancel', 'scheduled', 'A change starts on', press('Cancel this change'), false],

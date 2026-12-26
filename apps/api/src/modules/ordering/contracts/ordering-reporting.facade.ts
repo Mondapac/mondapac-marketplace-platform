@@ -47,6 +47,8 @@ export interface ReportLine {
   readonly offerId: Id<'Offer'>;
   readonly quantity: number;
   readonly goods: ReportAmount;
+  /** The tax rate frozen on the line; null when it was placed before tax was recorded (`tax` is 0). */
+  readonly taxRateBps: number | null;
 }
 
 /**
@@ -85,6 +87,11 @@ export interface SellerOrderReportFacts {
    */
   readonly buyerFirstOrder: boolean | null;
   readonly buyerFirstWithSeller: boolean | null;
+  /**
+   * Whether the seller was registered for the Market's indirect tax at placement, frozen then
+   * (ADR-0073 decision 2). Null is unknown, never "not registered".
+   */
+  readonly sellerRegistered: boolean | null;
 }
 
 /** One goods line of a refund, with the Offer of the order line it refunds. */
@@ -92,6 +99,8 @@ export interface RefundReportLine {
   readonly offerId: Id<'Offer'>;
   readonly quantity: number;
   readonly goods: ReportAmount;
+  /** The tax rate frozen on the order line. */
+  readonly taxRateBps: number;
 }
 
 /** One SUCCEEDED refund, with positive totals; `refundedAt` is when Stripe confirmed it. */
@@ -105,6 +114,8 @@ export interface RefundReportFacts {
   readonly shipping: ReportAmount;
   readonly refundedAt: Temporal.Instant;
   readonly lines: readonly RefundReportLine[];
+  /** As frozen on the seller order it refunds, whatever the seller is now; null is unknown. */
+  readonly sellerRegistered: boolean | null;
 }
 
 /**

@@ -528,7 +528,12 @@ export class InMemoryTranslations implements TranslationRepository {
         translation: await this.find(market, query.language, key.key).then((row) =>
           row === null
             ? null
-            : { text: row.text, status: row.status, aiDraft: isUnapprovedAi(row) },
+            : {
+                text: row.text,
+                status: row.status,
+                aiDraft: isUnapprovedAi(row),
+                version: row.version,
+              },
         ),
       })),
     );

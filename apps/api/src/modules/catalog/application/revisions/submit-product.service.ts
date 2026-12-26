@@ -415,6 +415,7 @@ export class SubmitProduct {
                       MAX_COMPARED_SUGGESTIONS,
                     ),
                   ),
+            taxDefault: frozen.value.taxDefault,
             content: frozen.value.content,
           };
           await revisions.add(market, revision);

@@ -24,6 +24,7 @@ const promise = (over: Partial<ProgramPromise> = {}): ProgramPromise => ({
   rows: [row(0n, 100, { silver: 150, gold: 200 })],
   rewards: [reward('credit')],
   expiryMonths: 12,
+  activities: null,
   ...over,
 });
 

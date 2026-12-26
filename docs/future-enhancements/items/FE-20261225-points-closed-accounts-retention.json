@@ -2,7 +2,7 @@
   "id": "FE-20261225-points-closed-accounts-retention",
   "area": "users",
   "title": "How long the points rows of erased accounts are kept",
-  "desc": "The rows of a closed points account stay with ids only. A lawyer confirms the period, then a job deletes the rows after it.",
+  "desc": "The rows of a closed points account stay with ids only. A lawyer confirms the period, then a job deletes the rows after it. Since PR 6.5 that includes activity_awards (shop, category, month) and the shop and month on order_points; the no-delete triggers must let the job through.",
   "src": "marketing PR 6.1 (reviews of the spec)",
   "date": "2026-12-25",
   "trig": "before the points program is launched (R22)",

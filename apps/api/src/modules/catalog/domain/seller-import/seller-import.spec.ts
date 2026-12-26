@@ -64,6 +64,7 @@ function envOf(locale: string, taxCodes: readonly string[]): SellerCheckEnvironm
     handlerFor: (code) => handlers[code as keyof typeof handlers],
     schema,
     taxCategoryCodes: taxCodes,
+    taxDefaultOf: () => taxCodes.at(-1)!,
     conditions: ['new', 'used'],
     maxVariantsPerProduct: 3,
     maxVariantAttributes: 2,
@@ -562,6 +563,32 @@ describe('mergeImportRow', () => {
     });
     expect(merged.content['imageIds']).toEqual(['img1']);
     expect(merged.variantIds).toEqual(['v1']);
+  });
+
+  it('drops a stored tax reason with the choice it explained, unless the row gives a new one', () => {
+    const cells = {
+      'Seller SKU': 'LAMB',
+      Title: 'New title',
+      'Main category': 'Meat',
+      'Product type': 'simple',
+    };
+    const reasonAfter = (stored: object, given: string | null = null) => {
+      const plan = planOf([cells]);
+      const content = { taxCategoryCode: 'taxable', taxReason: 'Sold as a treat.', ...stored };
+      const merged = mergeImportRow(
+        { content, liveVariantIds: ['v1'] },
+        { ...plan, product: { ...plan.product!, taxCategoryCode: 'taxable', taxReason: given } },
+        { defaultLocale: 'en-AU' },
+      );
+      return merged.content['taxReason'];
+    };
+    const main = planOf([cells]).product!.categoryId;
+    expect(reasonAfter({ categoryIds: [main] })).toBe('Sold as a treat.');
+    expect(reasonAfter({ categoryIds: ['other', main] })).toBeUndefined();
+    expect(reasonAfter({ categoryIds: [main], taxCategoryCode: 'old' })).toBeUndefined();
+    expect(reasonAfter({ categoryIds: ['other'] }, 'It is a new reason.')).toBe(
+      'It is a new reason.',
+    );
   });
 
   it('says unchanged when the plan changes nothing', () => {

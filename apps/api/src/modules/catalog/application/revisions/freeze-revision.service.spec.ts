@@ -11,6 +11,7 @@ import type { ProductRevisionRepository } from '../ports/product-revision.reposi
 import type { TopicBrief, TopicReader } from '../ports/topic.reader';
 import { FreezeRevision } from './freeze-revision.service';
 import { fixedFamilyResolver } from '../../../../../test/support/family-resolver';
+import { fixedTaxRules } from '../../../../../test/support/category-tax';
 
 const T0 = Temporal.Instant.from('2026-10-08T00:00:00Z');
 const v = (n: number): Id<'Variant'> => `v${n}` as Id<'Variant'>;
@@ -114,6 +115,7 @@ describe.each(MARKETS)(
         approvalRequired: () => Promise.resolve(true),
       };
       service = new FreezeRevision({
+        taxRules: fixedTaxRules(),
         revisions: { find: () => Promise.resolve(null) },
         familyResolver: fixedFamilyResolver(),
         attributes,
@@ -287,10 +289,11 @@ describe.each(MARKETS)(
         node('f', 'e'),
         node('k1', 'f'),
       ];
-      const withTree = (nodes: readonly unknown[]): FreezeRevision =>
+      const withTree = (nodes: readonly unknown[], taxRules = fixedTaxRules()): FreezeRevision =>
         new FreezeRevision({
           ...(service as unknown as { deps: ConstructorParameters<typeof FreezeRevision>[0] }).deps,
           categories: { nodes: () => Promise.resolve(nodes as never) },
+          taxRules,
         });
       const issuesOf = async (categoryIds: string[]) => {
         const result = await withTree(tree).freeze(
@@ -304,6 +307,65 @@ describe.each(MARKETS)(
             ? result.error.issues
             : [];
       };
+
+      describe('the tax category against the main category (ADR-0073 decision 8)', () => {
+        const other = tax.at(-1)!;
+        // The tax fixtures of this file: AU has two tax categories, the synthetic Market three.
+        const frozen = (
+          rule: string | null | undefined,
+          extra: Record<string, unknown> = {},
+          of = product('simple'),
+          published: Record<string, unknown> | null = null,
+        ) => {
+          const freeze = withTree(tree, fixedTaxRules(rule === undefined ? {} : { c1: rule }));
+          const deps = (freeze as unknown as { deps: Record<string, unknown> }).deps;
+          deps['revisions'] = {
+            find: () => Promise.resolve(published === null ? null : { content: published }),
+          };
+          return freeze.freeze(market, of, copyOf(ready(extra)));
+        };
+
+        it("keeps the category's value as seen, and no reason for a product that follows it", async () => {
+          const result = await frozen(tax[0], { taxReason: 'It is not needed at all.' });
+          expect(result.ok && result.value.taxDefault).toEqual({ taxCategoryCode: tax[0] });
+          expect(result.ok && result.value.content).not.toHaveProperty('taxReason');
+        });
+        it('asks for a reason when the author chose another tax category', async () => {
+          expect(await frozen(other)).toEqual({
+            ok: false,
+            error: {
+              code: 'revision.not-ready',
+              issues: [{ path: 'taxReason', code: 'required' }],
+            },
+          });
+          expect(await frozen(other, { taxReason: 'short' })).toMatchObject({
+            error: { issues: [{ path: 'taxReason', code: 'invalid' }] },
+          });
+          const result = await frozen(other, { taxReason: '  Sold as\n a treat.  ' });
+          expect(result.ok && result.value.taxDefault).toEqual({ taxCategoryCode: other });
+          expect(result.ok && result.value.content.taxReason).toBe('Sold as a treat.');
+        });
+        it('asks for none in a category without a value, and records that the author had to choose', async () => {
+          for (const rule of [null, undefined]) {
+            const result = await frozen(rule);
+            expect(result.ok && result.value.taxDefault).toEqual({ taxCategoryCode: null });
+          }
+        });
+        it('does not ask again for a published product with the same tax and main category', async () => {
+          const live = Product.restore({
+            ...product('simple').state,
+            publishedRevisionId: 'r0' as Id<'ProductRevision'>,
+          });
+          const before = { categoryIds: ['c1'], taxCategoryCode: tax[0], variants: [] };
+          expect((await frozen(other, {}, live, before)).ok).toBe(true);
+          expect((await frozen(other, {}, live, { ...before, categoryIds: ['c2'] })).ok).toBe(
+            false,
+          );
+          expect((await frozen(other, {}, live, { ...before, taxCategoryCode: other })).ok).toBe(
+            false,
+          );
+        });
+      });
 
       it('accepts a level 3 category, and a level 4 one only where the Market depth is 4', async () => {
         expect(await issuesOf(['c1'])).toEqual([]);
@@ -570,6 +632,7 @@ describe.each(MARKETS)(
       ): FreezeRevision {
         const deps = (service as unknown as { deps: Record<string, unknown> }).deps;
         return new FreezeRevision({
+          taxRules: fixedTaxRules(),
           revisions: { find: () => Promise.resolve(null) },
           ...deps,
           familyResolver: { resolve } as never,
@@ -656,6 +719,7 @@ describe.each(MARKETS)(
         // new set's values: they are left out, never met as unknown (CAT-10).
         const deps = (service as unknown as { deps: Record<string, unknown> }).deps;
         const back = new FreezeRevision({
+          taxRules: fixedTaxRules(),
           revisions: { find: () => Promise.resolve(null) },
           ...deps,
           familyResolver: { resolve: () => Promise.resolve({ ok: true, familyCode: 'default' }) },
@@ -680,6 +744,7 @@ describe.each(MARKETS)(
       it('a dropped material attribute is no relaxation: the revision just does not carry it', async () => {
         const deps = (service as unknown as { deps: Record<string, unknown> }).deps;
         const moved = new FreezeRevision({
+          taxRules: fixedTaxRules(),
           revisions: { find: () => Promise.resolve(null) },
           ...deps,
           familyResolver: { resolve: () => Promise.resolve({ ok: true, familyCode: 'frozen' }) },
@@ -873,6 +938,7 @@ describe.each(MARKETS)(
             Promise.resolve({ content: { variants: [{ optionValues: { colour: 'red' } }] } }),
         } as unknown as ProductRevisionRepository;
         const locked = new FreezeRevision({
+          taxRules: fixedTaxRules(),
           familyResolver: fixedFamilyResolver(),
           attributes: {
             loadSchema: () => Promise.resolve(schema),
@@ -932,6 +998,7 @@ describe.each(MARKETS)(
         return {
           product: published,
           service: new FreezeRevision({
+            taxRules: fixedTaxRules(),
             familyResolver: fixedFamilyResolver(),
             attributes: {
               loadSchema: () => Promise.resolve(schema),
@@ -1068,6 +1135,7 @@ describe.each(MARKETS)(
         }),
       ).rejects.toThrow(/do not belong together/);
       const mismatched = new FreezeRevision({
+        taxRules: fixedTaxRules(),
         revisions: { find: () => Promise.resolve(null) },
         familyResolver: fixedFamilyResolver(),
         attributes: {
@@ -1100,6 +1168,7 @@ describe.each(MARKETS)(
         error: { code: 'revision.schema-unavailable' },
       });
       const unknown = new FreezeRevision({
+        taxRules: fixedTaxRules(),
         revisions: { find: () => Promise.resolve(null) },
         familyResolver: fixedFamilyResolver(),
         attributes: {
@@ -1115,6 +1184,7 @@ describe.each(MARKETS)(
     });
     it('reports a required field whose value suggestion is open as pending, not as missing', async () => {
       const withSuggestions = new FreezeRevision({
+        taxRules: fixedTaxRules(),
         revisions: { find: () => Promise.resolve(null) },
         familyResolver: fixedFamilyResolver(),
         attributes: { loadSchema: () => Promise.resolve(schema) } as unknown as AttributeRepository,

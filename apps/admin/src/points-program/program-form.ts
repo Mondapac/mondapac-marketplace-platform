@@ -1,6 +1,9 @@
 import { decimalOf, percentOf } from '../promotions-settings/form.ts';
 import { isMore, parseAmount } from '../wallet/money.ts';
+import { ACTIVITY_KINDS } from './types.ts';
 import type {
+  Activities,
+  ActivityKind,
   FieldIssue,
   PointsProgram,
   ProgramDraft,
@@ -34,10 +37,28 @@ export interface RewardItem {
   readonly key: number;
   readonly reward: Reward;
 }
+/** One way to earn beside a purchase, as its row holds it. */
+export interface WayForm {
+  readonly kind: ActivityKind;
+  readonly on: boolean;
+  readonly points: string;
+  /** Null: this way has no such field. */
+  readonly perMonth: string | null;
+  readonly shops: string | null;
+}
+export interface ActivitiesForm {
+  /** One of each kind, in the order of the API: a row's place is its path. */
+  readonly ways: readonly WayForm[];
+  readonly monthCap: string;
+  readonly monthBudget: string;
+  /** Ways were published before; without that and with none on there is nothing to say. */
+  readonly wasSet: boolean;
+}
 export interface PointsForm {
   readonly ranges: readonly RangeForm[];
   readonly rewards: readonly RewardItem[];
   readonly expiryMonths: string;
+  readonly activities: ActivitiesForm;
 }
 /** A problem's code by the path of its field. */
 export type Problems = Readonly<Record<string, string>>;
@@ -72,6 +93,37 @@ export const nextKey = (all: readonly { readonly key: number }[]): number =>
 const isPlan = ({ plans }: Pick<PointsProgram, 'plans'>, id: string) =>
   plans.some((plan) => plan.id === id);
 
+/** What a way starts with until it was published once: off, with numbers to change. */
+const SUGGESTED: Readonly<Record<ActivityKind, Omit<WayForm, 'kind' | 'on'>>> = {
+  FIRST_ORDER: { points: '100', perMonth: null, shops: null },
+  ACCOUNT_COMPLETE: { points: '50', perMonth: null, shops: null },
+  SHOPS_IN_MONTH: { points: '100', perMonth: null, shops: '3' },
+  NEW_SHOP: { points: '30', perMonth: '3', shops: null },
+  NEW_CATEGORY: { points: '20', perMonth: '2', shops: null },
+};
+
+/** The budget has no suggestion: it is money, and only the owner knows how much. */
+function activitiesFormOf(activities: Activities | null): ActivitiesForm {
+  const text = (value: number | null) => (value === null ? null : String(value));
+  return {
+    ways: ACTIVITY_KINDS.map((kind): WayForm => {
+      const way = activities?.ways.find((one) => one.kind === kind);
+      return way === undefined
+        ? { kind, on: false, ...SUGGESTED[kind] }
+        : {
+            kind,
+            on: way.on,
+            points: String(way.points),
+            perMonth: text(way.perMonth),
+            shops: text(way.shops),
+          };
+    }),
+    monthCap: String(activities?.monthCap ?? 200),
+    monthBudget: String(activities?.monthBudget ?? ''),
+    wasSet: activities !== null,
+  };
+}
+
 export function pointsFormOf(
   program: Pick<PointsProgram, 'plans' | 'currency'>,
   version: ProgramVersion | null,
@@ -81,6 +133,7 @@ export function pointsFormOf(
       ranges: [{ key: 0, from: '', on: true, base: '1', plans: {}, retired: {} }],
       rewards: [],
       expiryMonths: '12',
+      activities: activitiesFormOf(null),
     };
   }
   return {
@@ -99,6 +152,7 @@ export function pointsFormOf(
     }),
     rewards: version.rewards.map((reward, key) => ({ key, reward })),
     expiryMonths: String(version.expiryMonths),
+    activities: activitiesFormOf(version.activities),
   };
 }
 
@@ -114,8 +168,10 @@ function rateOf(text: string): number | null {
 }
 
 export function wholeOf(text: string, least: number, most: number): number | null {
-  const typed = text.trim();
-  if (!/^[0-9]{1,7}$/.test(typed)) return null;
+  const trimmed = text.trim();
+  // "10,000", as the page writes its own numbers.
+  const typed = /^[0-9]{1,3}(,[0-9]{3})+$/.test(trimmed) ? trimmed.replaceAll(',', '') : trimmed;
+  if (!/^[0-9]{1,10}$/.test(typed)) return null;
   const value = Number(typed);
   return value >= least && value <= most ? value : null;
 }
@@ -125,6 +181,35 @@ export function amountOrZero(text: string, currency: string): string | null {
   if (/^0*([.]0*)?$/.test(text.trim())) return '0';
   const parsed = parseAmount(text, currency);
   return parsed.ok ? parsed.minor : null;
+}
+
+/** The ways to earn beside a purchase, with what is wrong put into `problems`. */
+function readActivities(form: ActivitiesForm, problems: Record<string, string>): Activities | null {
+  if (!form.wasSet && form.ways.every(({ on }) => !on)) return null;
+  const whole = (text: string, path: string, least: number, most: number, code: string) => {
+    const value = wholeOf(text, least, most);
+    if (value === null) problems[`activities.${path}`] = code;
+    return value ?? least;
+  };
+  const monthCap = whole(form.monthCap, 'monthCap', 1, 10_000, 'month-cap');
+  const monthBudget = whole(form.monthBudget, 'monthBudget', 1, 1_000_000_000, 'month-budget');
+  const isCapRead = problems['activities.monthCap'] === undefined;
+  if (isCapRead && problems['activities.monthBudget'] === undefined && monthBudget < monthCap) {
+    problems['activities.monthBudget'] = 'below-cap';
+  }
+  const ways = form.ways.map(({ kind, on, points: typed, perMonth, shops }, index) => {
+    const at = `ways.${index}`;
+    const points = whole(typed, `${at}.points`, 1, 10_000, 'way-points');
+    if (isCapRead && points > monthCap) problems[`activities.${at}.points`] = 'above-cap';
+    return {
+      kind,
+      on,
+      points,
+      perMonth: perMonth === null ? null : whole(perMonth, `${at}.perMonth`, 1, 20, 'way-times'),
+      shops: shops === null ? null : whole(shops, `${at}.shops`, 2, 10, 'way-shops'),
+    };
+  });
+  return { ways, monthCap, monthBudget };
 }
 
 /** What the form says as the API reads it, or what is wrong with it. */
@@ -166,6 +251,7 @@ export function readPointsForm(
   });
   const expiryMonths = wholeOf(form.expiryMonths, 1, MAX_LIFE_MONTHS);
   if (expiryMonths === null) problems.expiryMonths = 'life';
+  const activities = readActivities(form.activities, problems);
   if (Object.keys(problems).length > 0) return { ok: false, problems };
   return {
     ok: true,
@@ -173,6 +259,7 @@ export function readPointsForm(
       rates,
       rewards: form.rewards.map(({ reward }) => reward),
       expiryMonths: expiryMonths ?? 1,
+      activities,
     },
   };
 }

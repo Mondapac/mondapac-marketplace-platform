@@ -59,6 +59,9 @@ export type OwnFoodPreferencesFailure =
   | { readonly code: 'customers.unavailable' }
   | { readonly code: 'access.unavailable' };
 
+export type DeliveryAddressSavedFailure =
+  AccessDenied | { readonly code: 'validation.failed' } | { readonly code: 'access.unavailable' };
+
 /** The answer of `isGroupMember` and `isOwnGroupMember`. */
 export interface CustomerGroupMembership {
   readonly member: boolean;
@@ -148,6 +151,15 @@ export interface CustomersReadFacade {
     context: CallContext,
     accountIds: readonly Id<'Account'>[],
   ): Promise<Result<ReadonlyMap<Id<'Account'>, SellerOrderCustomer>, SellerOrderCustomersFailure>>;
+
+  /**
+   * Whether the customer's address book holds an address (marketing PR 6.5). Rule `system`. A yes or
+   * no only, never an address.
+   */
+  hasDeliveryAddress(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<boolean, DeliveryAddressSavedFailure>>;
 
   /**
    * The signed-in buyer's own food preferences (DA5), for the cart warning and the assistant. Rule

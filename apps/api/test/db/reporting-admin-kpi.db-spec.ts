@@ -9,6 +9,7 @@ import { PrismaFactStore } from '../../src/modules/reporting/infrastructure/pris
 import type { DaySoFar } from '../../src/modules/reporting/domain/today-so-far';
 import { PrismaTodayReader } from '../../src/modules/reporting/infrastructure/prisma-today-reader';
 import { PrismaRollupStore } from '../../src/modules/reporting/infrastructure/prisma-rollup-store';
+import { sellerTaxSourceOf } from '../support/seller-tax-source';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -89,9 +90,12 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
 
   const record = (target: MarketContext, fact: SellerOrderFact) =>
     within(target, () =>
-      recorder.recordSellerOrder(target, fact, [
-        { categoryId: UNKNOWN_CATEGORY, goods: fact.goods, units: fact.units },
-      ]),
+      recorder.recordSellerOrder(
+        target,
+        fact,
+        [{ categoryId: UNKNOWN_CATEGORY, goods: fact.goods, units: fact.units }],
+        sellerTaxSourceOf(fact),
+      ),
     );
 
   it('sums every seller per day inside the range, in the currency and Market asked for', async () => {
@@ -232,6 +236,7 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
             goods: { amount, tax: amount / 11n },
             units: 1,
           })),
+          sellerTaxSourceOf(fact),
         ),
       );
     const oneOrder = (seller: Id<'Seller'>, paidAt: string, split: [Id<'Category'>, bigint][]) => {
@@ -259,6 +264,9 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
             units: 1,
           },
         ],
+        sellerTaxSourceOf(
+          order(sellerA, `2026-${M}-28T03:00:00Z`, 5_000_000n, {}, CURRENCIES[otherMarketOf(code)]),
+        ),
       ),
     );
 
@@ -376,6 +384,16 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
             refundedAt: at(refundedAt),
           },
           [{ categoryId: UNKNOWN_CATEGORY, goods: { amount: 1_100n, tax: 100n }, units: 1 }],
+          sellerTaxSourceOf({
+            refundId: idOf<'Refund'>(),
+            orderId: fact.orderId,
+            sellerOrderId: fact.sellerOrderId,
+            sellerId: fact.sellerId,
+            currency,
+            total: { amount: 1_100n, tax: 100n },
+            shipping: { amount: 0n, tax: 0n },
+            refundedAt: at(refundedAt),
+          }),
         ),
       );
     await refund(refundedDelivered, `2026-${N}-13T03:00:00Z`);
@@ -566,6 +584,16 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
           refundedAt: at(`2027-${M}-10T02:00:00Z`),
         },
         [{ categoryId: UNKNOWN_CATEGORY, goods: { amount: 1_100n, tax: 100n }, units: 1 }],
+        sellerTaxSourceOf({
+          refundId: idOf<'Refund'>(),
+          orderId: checkout.orderId,
+          sellerOrderId: checkout.sellerOrderId,
+          sellerId: checkout.sellerId,
+          currency,
+          total: { amount: 1_100n, tax: 100n },
+          shipping: { amount: 0n, tax: 0n },
+          refundedAt: at(`2027-${M}-10T02:00:00Z`),
+        }),
       ),
     );
     await record(

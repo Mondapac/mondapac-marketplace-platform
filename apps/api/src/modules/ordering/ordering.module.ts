@@ -261,6 +261,7 @@ import {
 import { PurchaseQuery } from './application/use-cases/purchase.use-case';
 import type { PurchaseIdsDependencies } from './application/purchase-ids-flow';
 import { PurchaseIdsQuery } from './application/use-cases/purchase-ids.use-case';
+import { PurchaseHistoryQuery } from './application/use-cases/purchase-history.use-case';
 import { MoneyOnItsWayBackQuery } from './application/use-cases/money-on-its-way-back.use-case';
 import { RefundedSellerOrderIdsQuery } from './application/use-cases/refunded-seller-order-ids.use-case';
 import { CountLateDeliveries } from './application/use-cases/count-late-deliveries.use-case';
@@ -1495,7 +1496,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ),
     },
     // Marketing PR 6.1: what the points of a purchase read.
-    ...[PurchaseIdsQuery, RefundedSellerOrderIdsQuery, MoneyOnItsWayBackQuery].map((type) => ({
+    ...[
+      PurchaseIdsQuery,
+      RefundedSellerOrderIdsQuery,
+      MoneyOnItsWayBackQuery,
+      PurchaseHistoryQuery,
+    ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, PURCHASE_IDS_READER],
       useFactory: (
@@ -1511,14 +1517,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         PurchaseIdsQuery,
         RefundedSellerOrderIdsQuery,
         MoneyOnItsWayBackQuery,
+        PurchaseHistoryQuery,
       ],
       useFactory: (
         purchase: PurchaseQuery,
         ids: PurchaseIdsQuery,
         refunded: RefundedSellerOrderIdsQuery,
         returning: MoneyOnItsWayBackQuery,
+        history: PurchaseHistoryQuery,
       ): OrderingPurchasesFacade => ({
         purchase: (context, request) => purchase.execute(context, request),
+        purchaseHistory: (context, request) => history.execute(context, request),
         purchaseIds: (context, request) => ids.execute(context, request),
         refundedSellerOrderIds: (context, request) => refunded.execute(context, request),
         moneyOnItsWayBack: (context, request) => returning.execute(context, request),

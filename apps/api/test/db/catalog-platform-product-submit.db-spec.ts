@@ -27,6 +27,7 @@ import { PrismaTagReevaluationRequests } from '../../src/modules/catalog/infrast
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
+import { fixedTaxRules } from '../support/category-tax';
 
 // Catalog slice 6 (platform-product.submit) on PostgreSQL, for both Market fixtures: the submit
 // service end to end over the real stores (freeze, claim check, revision rows, product pointer,
@@ -184,6 +185,7 @@ describe.each(TEST_MARKETS)(
         workingCopies: copies,
         revisions,
         freeze: new FreezeRevision({
+          taxRules: fixedTaxRules(),
           revisions,
           familyResolver: fixedFamilyResolver(),
           attributes,

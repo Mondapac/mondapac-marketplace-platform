@@ -32,7 +32,11 @@ const schema: AttributeSchema = {
 
 const handlers = { simple: simpleProductType, configurable: configurableProductType };
 
-function envOf(locale: string, taxCodes: readonly string[]): CheckEnvironment {
+function envOf(
+  locale: string,
+  taxCodes: readonly string[],
+  categoryTax: string | null = taxCodes.at(-1)!,
+): CheckEnvironment {
   return {
     defaultLocale: locale,
     locales: [locale],
@@ -45,6 +49,7 @@ function envOf(locale: string, taxCodes: readonly string[]): CheckEnvironment {
     handlerFor: (code) => handlers[code as keyof typeof handlers],
     schema,
     taxCategoryCodes: taxCodes,
+    taxDefaultOf: () => categoryTax,
   };
 }
 
@@ -62,6 +67,7 @@ const HEADER = [
   'Dangerous goods',
   'Net quantity',
   'Image files',
+  'Tax reason',
 ];
 const IMAGE_FILES = 12;
 /** The storage temperature cell: filled unless a test names it (a new product needs one). */
@@ -76,11 +82,11 @@ const rowOf = (rowNumber: number, cells: Partial<Record<number, string>>) => ({
 
 describe.each([
   ['AU', 'en-AU', ['taxable', 'gst_free']],
-  ['ZZ', 'en-ZZ', ['standard']],
+  ['ZZ', 'en-ZZ', ['standard', 'zero', 'reduced']],
 ] as const)('checkRow in market %s', (_code, locale, taxCodes) => {
   const env = envOf(locale, taxCodes);
 
-  it('turns a good row into a plan with the default tax category and a warning', () => {
+  it('turns a good row into a plan with the tax category of its category and a warning', () => {
     const row = checkRow(
       rowOf(2, { 0: 'Lamb', 1: 'Meat', 2: 'Simple', 3: 'Shoulder', 4: 'Farms' }),
       map,
@@ -92,11 +98,63 @@ describe.each([
       content: {
         texts: { [locale]: { name: 'Lamb', description: 'Shoulder' } },
         categoryIds: ['cat_meat'],
-        taxCategoryCode: taxCodes[0],
+        taxCategoryCode: taxCodes.at(-1),
         imageIds: [],
       },
     });
-    expect(row.issues.map((issue) => issue.code)).toContain('tax-category.default-used');
+    expect(row.issues).toContainEqual(
+      expect.objectContaining({
+        severity: 'warning',
+        column: 'taxCategory',
+        code: 'tax-category.category-used',
+        value: taxCodes.at(-1),
+      }),
+    );
+  });
+
+  describe('the tax category against the category (ADR-0073 decision 8)', () => {
+    const base = { 0: 'Lamb', 1: 'Meat', 2: 'Simple', 4: 'Farms' };
+    const taxIssues = (row: ReturnType<typeof checkRow>) =>
+      row.issues
+        .filter((issue) => issue.column.startsWith('tax'))
+        .map((issue) => `${issue.severity}:${issue.column}:${issue.code}`);
+
+    it('makes a blank cell an error when the category gives nothing', () => {
+      const row = checkRow(rowOf(2, base), map, envOf(locale, taxCodes, null));
+      expect(row.state).toBe('error');
+      expect(taxIssues(row)).toEqual(['error:taxCategory:tax-category.required']);
+    });
+    it('takes any tax category without a reason when the category gives nothing', () => {
+      const row = checkRow(
+        rowOf(2, { ...base, 8: taxCodes[0] }),
+        map,
+        envOf(locale, taxCodes, null),
+      );
+      expect(taxIssues(row)).toEqual([]);
+      expect(row.plan?.content['taxCategoryCode']).toBe(taxCodes[0]);
+    });
+    it('needs a reason for another tax category than the category gives, and keeps it', () => {
+      const without = checkRow(rowOf(2, { ...base, 8: taxCodes[0] }), map, env);
+      expect(without.state).toBe('error');
+      expect(taxIssues(without)).toEqual(['error:taxReason:tax-reason.required']);
+      const short = checkRow(rowOf(2, { ...base, 8: taxCodes[0], 13: 'short' }), map, env);
+      expect(taxIssues(short)).toEqual(['error:taxReason:tax-reason.invalid']);
+      expect(short.issues.find((issue) => issue.column === 'taxReason')?.value).toBe('');
+      const row = checkRow(rowOf(2, { ...base, 8: taxCodes[0], 13: 'Sold as a treat.' }), map, env);
+      expect(row.plan?.content).toMatchObject({
+        taxCategoryCode: taxCodes[0],
+        taxReason: 'Sold as a treat.',
+      });
+    });
+    it('drops a reason that is not needed', () => {
+      const row = checkRow(
+        rowOf(2, { ...base, 8: taxCodes.at(-1)!, 13: 'Sold as a treat.' }),
+        map,
+        env,
+      );
+      expect(row.state).toBe('ready');
+      expect(row.plan?.content).not.toHaveProperty('taxReason');
+    });
   });
 
   describe('shipping and safety (core group phase 1)', () => {

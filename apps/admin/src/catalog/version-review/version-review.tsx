@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { ProductRevisions } from './product-revisions.tsx';
 import { useInstant } from '../../shared/panel-zone.tsx';
 import { REVISION_REASONS } from '../types.ts';
+import { useTaxValueLabel } from '../../shared/tax-category-options.ts';
 import { DecisionCard } from './decision.tsx';
 import {
   attributeDiffs,
@@ -22,6 +23,7 @@ import type {
   RevisionContent,
   RevisionImage,
   RevisionRead,
+  RevisionTax,
   RevisionVariant,
 } from './types.ts';
 import { partsText } from '../../shared/intl.ts';
@@ -73,6 +75,10 @@ export function VersionReview({
   const variants = variantDiffs(revision, published);
   const attributes = attributeDiffs(revision, published);
   const taxChanged = published !== null && published.taxCategoryCode !== revision.taxCategoryCode;
+  const taxLabel = useTaxValueLabel(t('tax.seller-chooses'));
+  const acceptedBecause =
+    read.history.find((entry) => entry.revisionId === revision.revisionId)?.decision?.taxReason ??
+    null;
   const categoryName = (id: string) => categoryNames[id] ?? id;
   const topics = idDiffs(revision.topicIds, published?.topicIds ?? null);
   const topicRefs = new Map(read.topicRefs.map((ref) => [ref.id, ref]));
@@ -201,10 +207,13 @@ export function VersionReview({
             <DiffPair
               label={t('field.tax-category')}
               change={taxChanged ? 'changed' : 'same'}
-              before={published?.taxCategoryCode ?? null}
-              after={revision.taxCategoryCode}
+              before={published === null ? null : taxLabel(published.taxCategoryCode)}
+              after={taxLabel(revision.taxCategoryCode)}
               first={published === null}
             />
+            {read.tax === undefined ? null : (
+              <TaxAgainstCategory tax={read.tax} acceptedBecause={acceptedBecause} />
+            )}
           </Card>
 
           {topics.length === 0 ? null : (
@@ -271,6 +280,8 @@ export function VersionReview({
               canDecide={canDecide}
               csrfToken={csrfToken}
               photosMissing={photosMissing}
+              taxDiffers={read.tax?.differs ?? false}
+              taxDefaultSeen={read.tax?.categoryDefault ?? null}
               nextHref={nextHref}
             />
           ) : null}
@@ -291,6 +302,40 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
     <div className="flex gap-2">
       <dt className="text-fg-muted">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+/** What the main category gives beside the version's tax category, and the reasons written for it. */
+function TaxAgainstCategory({
+  tax,
+  acceptedBecause,
+}: {
+  readonly tax: RevisionTax;
+  /** The reviewer's reason, once the version was approved with a difference. */
+  readonly acceptedBecause: string | null;
+}) {
+  const t = useTranslations('catalog.version.tax');
+  const label = useTaxValueLabel(t('seller-chooses'));
+  return (
+    <div className="flex flex-col gap-2">
+      {tax.differs ? (
+        <p>
+          <Badge tone="attention">{t('differs')}</Badge>
+        </p>
+      ) : null}
+      <dl className="flex flex-col gap-1 text-sm">
+        <Fact label={t('category-now')}>{label(tax.categoryDefault)}</Fact>
+        <Fact label={t('category-at-submit')}>
+          {tax.atSubmit === null ? t('not-recorded') : label(tax.atSubmit.taxCategoryCode)}
+        </Fact>
+        {tax.differs || tax.sellerReason !== null ? (
+          <Fact label={t('seller-reason')}>{tax.sellerReason ?? t('no-reason')}</Fact>
+        ) : null}
+        {acceptedBecause === null ? null : (
+          <Fact label={t('reviewer-reason')}>{acceptedBecause}</Fact>
+        )}
+      </dl>
     </div>
   );
 }

@@ -751,6 +751,33 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     expect(await slugRows(sellerId)).toEqual([]);
   });
 
+  it('takes the saves of a setup step over a waiting application, each over the version before it', async () => {
+    const { sellerId, context } = await readySeller();
+    clock.advance(Temporal.Duration.from({ hours: 25 }));
+    expect((await submit(context)).ok).toBe(true);
+
+    const general = await app.get(MyFileSaveGeneral).execute(context, {
+      ...GENERAL,
+      storeName: 'Chained Store',
+      expectedVersion: await fileVersion(sellerId),
+    });
+    expect(general).toMatchObject({ ok: true, value: { submissionWithdrawn: true } });
+    const slug = await app.get(MyFileSaveSlug).execute(context, {
+      slug: `chained-${randomUUID().slice(0, 6)}`,
+      expectedVersion: general.ok ? general.value.version : 0,
+    });
+    expect(slug).toMatchObject({ ok: true, value: { submissionWithdrawn: false } });
+    expect(await fileVersion(sellerId)).toBe(slug.ok ? slug.value.version : 0);
+    expect((await revisions(sellerId)).map((row) => row.status)).toEqual(['withdrawn']);
+
+    // A page that still shows the version from before is refused.
+    expect(
+      await app
+        .get(MyFileSaveGeneral)
+        .execute(context, { ...GENERAL, expectedVersion: general.ok ? general.value.version : 0 }),
+    ).toEqual({ ok: false, error: { code: 'conflict.stale' } });
+  });
+
   it('keeps one winner when a submission races a save: never a pending revision of a draft that changed', async () => {
     const { sellerId, context } = await readySeller();
     let current = GENERAL.businessName;

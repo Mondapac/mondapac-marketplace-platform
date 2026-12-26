@@ -12,7 +12,14 @@ export {
   panelOfKey,
   TRANSLATION_KINDS,
 } from './manifest';
-export type { Manifest, ManifestKey, ManifestSources, Panel, TranslationKind } from './manifest';
+export type {
+  Manifest,
+  ManifestKey,
+  ManifestSources,
+  Panel,
+  TranslatableText,
+  TranslationKind,
+} from './manifest';
 export { DRAFT_DOUBTS, NO_DOUBT, draftFindings, isCopiedText, termsIn } from './draft-checks';
 export type {
   DraftDoubt,
@@ -47,6 +54,7 @@ export {
 export { CERTIFICATE_NAMES, HUMAN_ONLY_KEYS, isHumanOnlyKey, isHumanOnlyText } from './human-only';
 export { checkTranslation, describePlaceholders, shapeOf } from './icu';
 export { translatorNote } from './notes';
+export { PAGE_FILE_COLUMNS, PageFileError, pageTextsOf, type PageTexts } from './page-texts';
 export type {
   ArgumentKind,
   MessageShape,

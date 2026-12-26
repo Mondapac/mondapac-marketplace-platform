@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
+import { expectNextHeading } from './heading-focus.tsx';
 import { SellerTermsBody } from './seller-terms-text.tsx';
 import { SETUP_ROOT } from './steps.ts';
 import { messageKeyOf, REFRESH_CODES } from './submit-errors.ts';
@@ -90,6 +91,7 @@ export function SubmitForm({
     );
     if (result.ok) {
       // Stay busy until the page changes, so a quick second click sends nothing.
+      expectNextHeading();
       router.push(SETUP_ROOT);
       router.refresh();
       return;

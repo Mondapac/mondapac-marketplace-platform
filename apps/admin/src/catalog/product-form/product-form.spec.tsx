@@ -331,6 +331,72 @@ describe('the add page', () => {
     expect(content['storageTemperature']).toBe('ambient');
   });
 
+  it('starts with the tax of the category, and asks why when another one is chosen', async () => {
+    call.mockResolvedValueOnce(
+      ok({
+        ...OPTIONS,
+        categories: OPTIONS.categories.map((category) => ({
+          ...category,
+          taxCategoryCode: category.categoryId === CHILD ? 'gst' : null,
+        })),
+      }),
+    );
+    mount();
+    await screen.findByLabelText('Product type');
+    pick('simple');
+    type('Sella rice');
+    const tax = () => screen.getByLabelText<HTMLSelectElement>('Tax category');
+    expect(tax().value).toBe('');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Add a category' }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Pantry › Rice/ }));
+    expect(tax().value).toBe('gst');
+    expect(screen.getByText(/^Required\..* comes from the product category\.$/)).toBeTruthy();
+    expect(screen.queryByLabelText('Why is the tax category different?')).toBeNull();
+
+    fireEvent.change(tax(), { target: { value: 'gst-free' } });
+    const reason = screen.getByLabelText('Why is the tax category different?');
+    expect(screen.getByText(/write why the tax category is different/)).toBeTruthy();
+    fireEvent.change(reason, { target: { value: 'short' } });
+    fireEvent.blur(reason);
+    expect(screen.getByText('Add a reason of 10 to 500 characters.')).toBeTruthy();
+    fireEvent.change(reason, { target: { value: ' Basic  food for home. ' } });
+    expect(screen.queryByText(/write why the tax category is different/)).toBeNull();
+
+    call.mockResolvedValueOnce(created).mockResolvedValueOnce(saved);
+    saveDraft();
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(lastBody(2)['content']).toMatchObject({
+      taxCategoryCode: 'gst-free',
+      taxReason: 'Basic food for home.',
+    });
+  });
+
+  it('puts the value of the category back and keeps no reason then', async () => {
+    call.mockResolvedValueOnce(
+      ok({
+        ...OPTIONS,
+        categories: OPTIONS.categories.map((category) => ({ ...category, taxCategoryCode: 'gst' })),
+      }),
+    );
+    mount();
+    await screen.findByLabelText('Product type');
+    pick('simple');
+    type('Sella rice');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Add a category' }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Pantry › Rice/ }));
+    fireEvent.change(screen.getByLabelText('Tax category'), { target: { value: 'gst-free' } });
+    fireEvent.change(screen.getByLabelText('Why is the tax category different?'), {
+      target: { value: 'Basic food for home.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Use / }));
+    expect(screen.queryByLabelText('Why is the tax category different?')).toBeNull();
+    call.mockResolvedValueOnce(created).mockResolvedValueOnce(saved);
+    saveDraft();
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(lastBody(2)['content']).toMatchObject({ taxCategoryCode: 'gst' });
+    expect(lastBody(2)['content']).not.toHaveProperty('taxReason');
+  });
+
   it('asks for the type and posts nothing without it', async () => {
     call.mockResolvedValueOnce(ok(OPTIONS));
     mount();

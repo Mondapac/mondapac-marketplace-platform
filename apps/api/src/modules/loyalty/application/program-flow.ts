@@ -8,8 +8,16 @@ import {
   ProgramRenamed,
   RedemptionSwitched,
 } from '../domain/audit';
+import {
+  activitiesJson,
+  activityLossesOf,
+  monthOf,
+  waysOn,
+  type ActivityLoss,
+} from '../domain/activities';
 import { costOf, highestReturnBps, type ProgramCost } from '../domain/program-cost';
 import {
+  earliestStart,
   earliestWorseStart,
   readProgramDraft,
   readProgramName,
@@ -102,6 +110,8 @@ export interface ProgramView {
   readonly redemption: RedemptionSwitch;
   readonly plans: readonly PlanColumn[];
   readonly settings: ProgramSettings;
+  /** The points of activities and missions the Market gave this month so far. */
+  readonly activitiesGiven: number;
   /** The first day a change that takes something away may start, published now. */
   readonly earliestWorseStart: Temporal.PlainDate;
 }
@@ -131,6 +141,7 @@ export async function viewProgram(
         redemption: await deps.redemptions.switchState(market),
         plans,
         settings,
+        activitiesGiven: await deps.activities.givenIn(market, monthOf(now, settings.timeZone)),
         earliestWorseStart: earliestWorseStart(now, settings.timeZone),
       });
     },
@@ -184,6 +195,7 @@ export interface DraftInput {
   readonly rates?: unknown;
   readonly rewards?: unknown;
   readonly expiryMonths?: unknown;
+  readonly activities?: unknown;
 }
 
 interface CheckedDraft {
@@ -192,11 +204,12 @@ interface CheckedDraft {
   /** Null while something is wrong, and without a reward that gives money. */
   readonly cost: ProgramCost | null;
   readonly losses: readonly ProgramLoss[];
+  readonly activityLosses: readonly ActivityLoss[];
   readonly unchanged: boolean;
 }
 
 /** The promise as text: two that read the same are the same. */
-const textOf = ({ rows, rewards, expiryMonths }: ProgramDraft): string =>
+const textOf = ({ rows, rewards, expiryMonths, activities }: ProgramDraft): string =>
   JSON.stringify([
     rows.map((row) => [
       ...Object.values(rateRowsJson([row]).rows[0]!).slice(0, 3),
@@ -206,6 +219,7 @@ const textOf = ({ rows, rewards, expiryMonths }: ProgramDraft): string =>
       Object.entries(rewardJson(reward)).sort(([a], [b]) => (a < b ? -1 : 1)),
     ),
     expiryMonths,
+    activities && activitiesJson(activities),
   ]);
 
 interface Published {
@@ -231,7 +245,9 @@ function checkDraft(
 ): CheckedDraft {
   const { settings, plans } = open;
   const { draft, issues } = readProgramDraft(input, { ...settings, plans, current });
-  if (issues.length > 0) return { draft, issues, cost: null, losses: [], unchanged: false };
+  if (issues.length > 0) {
+    return { draft, issues, cost: null, losses: [], activityLosses: [], unchanged: false };
+  }
   const exponent = minorUnitExponent(settings.currency);
   const tooMuch = (rows: readonly RateRow[]) =>
     highestReturnBps(draft.rewards, rows, exponent) > settings.maxReturnBps;
@@ -244,15 +260,23 @@ function checkDraft(
         : [],
     cost: costOf(draft, exponent),
     losses: current === null ? [] : lossesOf(current, draft),
+    activityLosses: activityLossesOf(current?.activities ?? null, draft.activities),
     unchanged: current !== null && textOf(current) === textOf(draft),
   };
 }
 
+const takesOf = ({ losses, activityLosses }: CheckedDraft) => ({
+  worse: losses.length > 0,
+  missions: activityLosses.length > 0,
+});
+
 export interface ProgramPreview {
   /** What must change before it can be published; empty: it can be. */
   readonly fields: readonly FieldIssue[];
-  /** What it takes away from buyers; empty: it may start at once. */
+  /** What it takes away from buyers, who are told 60 days before. */
   readonly losses: readonly ProgramLoss[];
+  /** What it takes away from the missions: it then starts with a month. */
+  readonly activityLosses: readonly ActivityLoss[];
   readonly unchanged: boolean;
   /** Null: at once. */
   readonly earliestStart: Temporal.PlainDate | null;
@@ -281,15 +305,16 @@ export async function previewProgram(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { issues, losses, unchanged, cost } = checkDraft(input, open.value, read.value);
+  const checked = checkDraft(input, open.value, read.value);
+  const { issues, losses, activityLosses, unchanged, cost } = checked;
   const sales = cost === null ? null : await deps.peers.salesOfLastMonth(context);
   const share = (salesMinor: bigint, bps: number) => (salesMinor * BigInt(bps) + 9999n) / 10000n;
   return ok({
     fields: issues,
     losses,
+    activityLosses,
     unchanged,
-    earliestStart:
-      losses.length === 0 ? null : earliestWorseStart(now, open.value.settings.timeZone),
+    earliestStart: earliestStart(takesOf(checked), now, open.value.settings.timeZone),
     cost,
     month:
       cost === null || sales === null
@@ -328,13 +353,15 @@ export async function publishProgram(
     }
     if (waiting !== null) return err({ code: 'loyalty.change-scheduled' });
     if ((await deps.programs.name(market)) === null) return err({ code: 'loyalty.name-missing' });
-    const { draft, issues, losses, unchanged } = checkDraft(input, open.value, published);
+    const checked = checkDraft(input, open.value, published);
+    const { draft, issues, unchanged } = checked;
     const { current } = published;
     if (issues.length > 0) return invalid(issues);
     if (current !== null && unchanged) return ok(current);
-    const worse = losses.length > 0;
+    const takes = takesOf(checked);
+    const { worse } = takes;
     if (worse && !settings.lossNoticeOn) return err({ code: 'loyalty.loss-notice-off' });
-    const start = readStart(input.startsOn, worse, now, settings.timeZone);
+    const start = readStart(input.startsOn, takes, now, settings.timeZone);
     if ('issue' in start) return invalid([start.issue]);
     const proof = await spendProof(deps, context);
     if (!proof.ok) return proof;
@@ -348,6 +375,7 @@ export async function publishProgram(
         id: reward.id ?? deps.ids.next<'LoyaltyReward'>(),
       })),
       expiryMonths: draft.expiryMonths,
+      activities: draft.activities,
       worse,
       publishedAt: now,
       publishedBy: accountId,
@@ -368,6 +396,9 @@ export async function publishProgram(
           rateRows: next.rows.length,
           rewardsOn: next.rewards.filter(({ on }) => on).length,
           expiryMonths: next.expiryMonths,
+          activitiesOn: waysOn(next.activities).length,
+          activitiesBudget: next.activities?.monthBudget ?? null,
+          activitiesMonthCap: next.activities?.monthCap ?? null,
           ...proofOf(proof.value),
         },
       }),

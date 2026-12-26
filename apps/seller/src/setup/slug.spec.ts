@@ -11,6 +11,14 @@ describe('suggestSlug', () => {
   ])('turns %j into %j', (name, slug) => {
     expect(suggestSlug(name)).toBe(slug);
   });
+
+  it('leaves the claim words of the Market out', () => {
+    expect(suggestSlug('Noor Halal & Vegan Mart', ['halal', 'vegan'])).toBe('noor-mart');
+    expect(suggestSlug('Halal', ['halal'])).toBe('');
+    // A long word also inside a longer one, a short one only as a whole part.
+    expect(suggestSlug('HalalMart Noor', ['halal'])).toBe('noor');
+    expect(suggestSlug('Coffee Bio Symbiosis', ['bio'])).toBe('coffee-symbiosis');
+  });
 });
 
 describe('slugFormatOk', () => {

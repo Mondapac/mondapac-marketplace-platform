@@ -2,11 +2,13 @@ import {
   echoedFieldName,
   MAX_ECHOED_UNKNOWN_FIELDS,
   MORE_FIELDS,
+  parseActivitiesBody,
   parseAddressBody,
   parseGeneralBody,
   parseIdentifierCheckBody,
   parseIdentifierSaveBody,
   parseSlugBody,
+  parseSlugSaveBody,
 } from './my-file.body';
 
 describe('parseGeneralBody', () => {
@@ -136,5 +138,41 @@ describe('echoedFieldName', () => {
       `a${String.fromCodePoint(0xfffd)}b`,
     );
     expect(Array.from(echoedFieldName('x'.repeat(100)))).toHaveLength(64);
+  });
+});
+
+describe('the version a page read (sign-up 1.5)', () => {
+  const bodies = {
+    general: [parseGeneralBody, { phone: '0400' }],
+    address: [parseAddressBody, { address: { a: 'b' } }],
+    slug: [parseSlugSaveBody, { slug: 'a-shop' }],
+    identifier: [parseIdentifierSaveBody, { identifier: '1' }],
+    activities: [parseActivitiesBody, { mainActivityId: 'a', extraActivityIds: [] }],
+  } as const;
+
+  it.each(Object.entries(bodies))('%s: optional, and a whole number from 1', (_name, entry) => {
+    const [parse, body] = entry as readonly [(body: unknown) => object, object];
+    expect(parse({ ...body, expectedVersion: 4 })).toMatchObject({ expectedVersion: 4 });
+    expect(parse(body)).not.toHaveProperty('expectedVersion');
+    for (const bad of [0, -1, 1.5, '4', null, {}]) {
+      expect(parse({ ...body, expectedVersion: bad })).toEqual([
+        { path: 'expectedVersion', code: 'type' },
+      ]);
+    }
+  });
+
+  it('is taken out of the choice of activities, whose closed shape the domain reads', () => {
+    const choice = { mainActivityId: 'a', extraActivityIds: [] };
+    expect(parseActivitiesBody({ ...choice, expectedVersion: 2, more: 1 })).toEqual({
+      body: { ...choice, more: 1 },
+      expectedVersion: 2,
+    });
+    expect(parseActivitiesBody('x')).toEqual({ body: 'x' });
+  });
+
+  it('is no field of the slug check', () => {
+    expect(parseSlugBody({ slug: 'a-shop', expectedVersion: 1 })).toEqual([
+      { path: 'expectedVersion', code: 'unknown-field' },
+    ]);
   });
 });
