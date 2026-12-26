@@ -7,9 +7,12 @@ import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import { ActivityFields, type ChosenActivities } from './activity-fields.tsx';
 import { claimWordsIn, claimWordsInSlug } from './claim-words.ts';
 import { sameText } from './kept.ts';
+import { askedOf, type AskedPart } from './asked-changes.ts';
+import { AskedField, useFocusAsked } from './asked-field.tsx';
 import { ProblemBanner } from './problem-banner.tsx';
 import { SLUG_MAX, SLUG_MIN, slugFormatOk, suggestSlug } from './slug.ts';
 import { StepActions } from './step-actions.tsx';
+import { SETUP_ROOT } from './steps.ts';
 import type { ActivityChoices, MyFile } from './types.ts';
 import { useSlugCheck } from './use-slug-check.ts';
 import { useStepSave } from './use-step-save.ts';
@@ -35,6 +38,7 @@ export function StoreForm({
   claimWords,
   choices,
   initialActivities,
+  fix = null,
 }: {
   readonly file: MyFile;
   readonly csrfToken: string;
@@ -42,6 +46,8 @@ export function StoreForm({
   readonly claimWords: readonly string[];
   readonly choices: ActivityChoices;
   readonly initialActivities: ChosenActivities;
+  /** The part the seller opened from the list of what to change; it takes the focus. */
+  readonly fix?: AskedPart | null;
 }) {
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
@@ -56,6 +62,8 @@ export function StoreForm({
     file.missing.includes('activity') ? null : initialActivities,
   );
 
+  const asked = askedOf(file);
+  const fixing = asked.length > 0;
   const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'store',
     version: file.version,
@@ -66,9 +74,11 @@ export function StoreForm({
       !follows && slug !== (savedSlug ?? ''),
       activities.main !== null && !same(activities, savedActivities ?? initialActivities),
     ].filter(Boolean).length,
+    ...(fixing ? { next: SETUP_ROOT } : {}),
   });
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
+  useFocusAsked(formRef, fix);
   const { check, now, soon, stop } = useSlugCheck({
     value: slug,
     savedSlug,
@@ -195,59 +205,65 @@ export function StoreForm({
       {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card>
-        <TextField
-          name="storeName"
-          label={t('sellers.business.label.store-name')}
-          help={t('sellers.business.help.store-name')}
-          error={nameError === undefined ? undefined : t(nameError)}
-          status={nameStatus}
-          value={name}
-          onChange={(event) => changeName(event.target.value)}
-          onBlur={(event) => {
-            if (follows && !toSubmit(event)) now(slug);
-          }}
-          maxLength={100}
-          autoComplete="off"
-        />
-        <TextField
-          name="slug"
-          label={t('sellers.slug.label')}
-          {...(storefrontAddress === null
-            ? {}
-            : { prefix: storefrontAddress, stackedPrefix: true })}
-          help={`${t('sellers.slug.help', limits)} ${t('sellers.slug.help-later')}`}
-          // The line keeps its place while it is empty (two rows on a phone, where the longest text
-          // wraps): a status that appeared on blur moved the button away under a real click.
-          status={
-            slugError === undefined ? (
-              <div className="min-h-10 sm:min-h-5">{slugStatus}</div>
-            ) : undefined
-          }
-          error={slugError}
-          value={slug}
-          onChange={(event) => changeSlug(event.target.value.toLowerCase())}
-          onBlur={(event) => {
-            if (!toSubmit(event)) now(slug);
-          }}
-          maxLength={SLUG_MAX}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          dir="ltr"
-        />
+        <AskedField part="store-name" asked={asked}>
+          <TextField
+            name="storeName"
+            label={t('sellers.business.label.store-name')}
+            help={t('sellers.business.help.store-name')}
+            error={nameError === undefined ? undefined : t(nameError)}
+            status={nameStatus}
+            value={name}
+            onChange={(event) => changeName(event.target.value)}
+            onBlur={(event) => {
+              if (follows && !toSubmit(event)) now(slug);
+            }}
+            maxLength={100}
+            autoComplete="off"
+          />
+        </AskedField>
+        <AskedField part="slug" asked={asked}>
+          <TextField
+            name="slug"
+            label={t('sellers.slug.label')}
+            {...(storefrontAddress === null
+              ? {}
+              : { prefix: storefrontAddress, stackedPrefix: true })}
+            help={`${t('sellers.slug.help', limits)} ${t('sellers.slug.help-later')}`}
+            // The line keeps its place while it is empty (two rows on a phone, where the longest text
+            // wraps): a status that appeared on blur moved the button away under a real click.
+            status={
+              slugError === undefined ? (
+                <div className="min-h-10 sm:min-h-5">{slugStatus}</div>
+              ) : undefined
+            }
+            error={slugError}
+            value={slug}
+            onChange={(event) => changeSlug(event.target.value.toLowerCase())}
+            onBlur={(event) => {
+              if (!toSubmit(event)) now(slug);
+            }}
+            maxLength={SLUG_MAX}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            dir="ltr"
+          />
+        </AskedField>
       </Card>
       <Card>
-        <ActivityFields
-          choices={choices}
-          chosen={activities}
-          onChange={(next) => {
-            setActivities(next);
-            clear('mainActivityId', 'extraActivityIds');
-          }}
-          problems={problem?.fields ?? {}}
-        />
+        <AskedField part="activity" asked={asked}>
+          <ActivityFields
+            choices={choices}
+            chosen={activities}
+            onChange={(next) => {
+              setActivities(next);
+              clear('mainActivityId', 'extraActivityIds');
+            }}
+            problems={problem?.fields ?? {}}
+          />
+        </AskedField>
       </Card>
-      <StepActions step="store" pending={pending} />
+      <StepActions step="store" pending={pending} fixing={fixing} />
     </form>
   );
 }

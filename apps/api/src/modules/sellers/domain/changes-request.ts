@@ -1,5 +1,6 @@
 import { err, ok, type Id, type Result, type Temporal } from '@mondapac/shared-kernel';
 import { parseParagraphs } from './store-about';
+import { sameTaxAnswer, type TaxAnswer } from './tax-answer';
 
 // What a reviewer asks a seller to correct (ADR-0071 decision 1): parts of the application from a
 // closed list, each with a prepared reason and, if wanted, a text. Codes only here; the words are the
@@ -147,4 +148,72 @@ export function sameChangeMarks(one: readonly ChangeMark[], two: readonly Change
       ),
     )
   );
+}
+
+/** What a changes request can be about, as a submission had it or as the draft has it now. */
+export interface AskedDetails {
+  readonly storeName: string | null;
+  readonly businessName: string | null;
+  readonly phone: string | null;
+  readonly contactEmail: string | null;
+  readonly taxRegistration: TaxAnswer | null;
+  readonly address: Readonly<Record<string, string>> | null;
+  readonly registeredAddress: Readonly<Record<string, string>> | null;
+  readonly operatingTimezone: string | null;
+  /** The normalised business number. */
+  readonly identifier: string | null;
+}
+
+/** What a submission does not record, judged where it is kept. */
+export interface ChangedElsewhere {
+  /** The seller chose its activities again after the request. */
+  readonly activity: boolean;
+  /** The draft has another slug than the one the submission holds. */
+  readonly slug: boolean;
+}
+
+function sameAddress(
+  one: Readonly<Record<string, string>> | null,
+  two: Readonly<Record<string, string>> | null,
+): boolean {
+  if (one === null || two === null) return one === two;
+  const keys = new Set([...Object.keys(one), ...Object.keys(two)]);
+  // A field that is left out and an empty one are the same answer.
+  return [...keys].every((key) => (one[key] ?? '') === (two[key] ?? ''));
+}
+
+/**
+ * Whether the seller changed a marked part after it was asked to (sign-up 2.5). It says that the
+ * value is another one, never that it is right: the reviewer decides that.
+ */
+export function partChanged(
+  part: ChangePart,
+  submitted: AskedDetails,
+  draft: AskedDetails,
+  elsewhere: ChangedElsewhere,
+): boolean {
+  switch (part) {
+    case 'store-name':
+      return submitted.storeName !== draft.storeName;
+    case 'business-name':
+      return submitted.businessName !== draft.businessName;
+    case 'phone':
+      return submitted.phone !== draft.phone;
+    case 'contact-email':
+      return submitted.contactEmail !== draft.contactEmail;
+    case 'tax-registration':
+      return !sameTaxAnswer(submitted.taxRegistration, draft.taxRegistration);
+    case 'address':
+      return !sameAddress(submitted.address, draft.address);
+    case 'registered-address':
+      return !sameAddress(submitted.registeredAddress, draft.registeredAddress);
+    case 'timezone':
+      return submitted.operatingTimezone !== draft.operatingTimezone;
+    case 'identifier':
+      return submitted.identifier !== draft.identifier;
+    case 'activity':
+      return elsewhere.activity;
+    case 'slug':
+      return elsewhere.slug;
+  }
 }

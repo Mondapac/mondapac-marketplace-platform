@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { ChangesRequestedView } from '../application/use-cases/my-file-read.use-case';
+import type {
+  ChangesRequestedView,
+  OwnChangesRequestedView,
+} from '../application/use-cases/my-file-read.use-case';
 import { CHANGE_PARTS, CHANGE_REASONS } from '../domain/changes-request';
 
 export class RequestedChangeBody {
@@ -23,6 +26,32 @@ export class ChangesRequestedBody {
 export const changesRequestedBody = (
   view: ChangesRequestedView | null,
 ): ChangesRequestedBody | null =>
+  view === null
+    ? null
+    : {
+        requestedAt: view.requestedAt.toString(),
+        changes: view.changes.map((change) => ({ ...change })),
+      };
+
+export class OwnRequestedChangeBody extends RequestedChangeBody {
+  @ApiProperty({
+    description:
+      'Whether the draft has another value for the part than the submission had. It does not say ' +
+      'that the new value is right.',
+  })
+  changed!: boolean;
+}
+
+/** The request as its own seller reads it. */
+export class OwnChangesRequestedBody {
+  @ApiProperty({ description: 'ISO instant.' }) requestedAt!: string;
+  @ApiProperty({ type: [OwnRequestedChangeBody], description: 'In the order of the form.' })
+  changes!: OwnRequestedChangeBody[];
+}
+
+export const ownChangesRequestedBody = (
+  view: OwnChangesRequestedView | null,
+): OwnChangesRequestedBody | null =>
   view === null
     ? null
     : {

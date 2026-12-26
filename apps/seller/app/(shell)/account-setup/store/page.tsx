@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { panelConfig } from '../../../../src/server/config.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { SetupStepPage } from '../../../../src/server/setup-step-page.tsx';
+import { fixOf } from '../../../../src/setup/asked-changes.ts';
 import { stepHref } from '../../../../src/setup/steps.ts';
 import { StoreForm } from '../../../../src/setup/store-form.tsx';
 import type { ActivityChoices, MyActivities } from '../../../../src/setup/types.ts';
@@ -13,11 +14,16 @@ export async function generateMetadata() {
   return { title: `${t('steps.store')} – ${t('page.title-suffix')}` };
 }
 
-export default async function StorePage() {
-  const [choices, mine, t] = await Promise.all([
+export default async function StorePage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{ readonly fix?: string | string[] }>;
+}) {
+  const [choices, mine, t, { fix }] = await Promise.all([
     serverGet<ActivityChoices>('catalog/own/business-activities'),
     serverGet<MyActivities>('sellers/my-file/activities'),
     getTranslations(),
+    searchParams,
   ]);
   if (choices.kind === 'signed-out' || mine.kind === 'signed-out') redirect('/session-ended');
   // No file yet when this was read (right after the email is confirmed): nothing chosen. Whether
@@ -41,6 +47,7 @@ export default async function StorePage() {
             storefrontAddress={panelConfig().storefrontAddress}
             claimWords={descriptors.claimWords ?? []}
             choices={choices.body}
+            fix={fixOf(fix)}
             initialActivities={{
               main: chosen?.requested?.mainActivityId ?? chosen?.assigned.mainActivityId ?? null,
               extras:

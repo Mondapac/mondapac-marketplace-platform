@@ -66,6 +66,10 @@ import type {
 } from '../../src/modules/sellers/domain/review-check';
 import type { SellerFileRepository } from '../../src/modules/sellers/application/ports/seller-file.repository';
 import type {
+  SellerActivityRequestRepository,
+  StoredActivityRequest,
+} from '../../src/modules/sellers/application/ports/seller-activity-request.repository';
+import type {
   ShopSlugHolder,
   ShopSlugRepository,
   SlugHoldOutcome,
@@ -463,6 +467,29 @@ export class InMemoryChangesRequests implements ChangesRequestRepository, Snapsh
     );
     for (const key of own) if (!this.windows.has(key)) this.windows.set(key, window);
     return Promise.resolve(own.filter((key) => this.windows.get(key) === window).length);
+  }
+}
+
+/** What sellers asked to sell, by Market and seller. */
+export class InMemoryActivityRequests implements SellerActivityRequestRepository {
+  readonly rows = new Map<string, StoredActivityRequest>();
+
+  find(market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(this.rows.get(`${market.marketId}|${sellerId}`) ?? null);
+  }
+
+  save(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    next: Parameters<SellerActivityRequestRepository['save']>[2],
+  ): Promise<void> {
+    const { mainActivityId, extraActivityIds, at } = next;
+    this.rows.set(`${market.marketId}|${sellerId}`, {
+      mainActivityId,
+      extraActivityIds,
+      requestedAt: at,
+    });
+    return Promise.resolve();
   }
 }
 

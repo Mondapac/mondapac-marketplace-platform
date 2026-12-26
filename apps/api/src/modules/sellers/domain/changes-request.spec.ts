@@ -3,9 +3,12 @@ import {
   CHANGE_PARTS,
   CHANGE_REASONS,
   parseChangeMarks,
+  partChanged,
   sameChangeMarks,
+  type AskedDetails,
   type ChangeMark,
 } from './changes-request';
+import { Temporal } from '@mondapac/shared-kernel';
 
 // The marks a reviewer sends (ADR-0071 decision 1.4): closed lists, plain text, no echo of a value.
 
@@ -97,5 +100,52 @@ describe('sameChangeMarks', () => {
     expect(sameChangeMarks([slug, phone], [slug])).toBe(false);
     expect(sameChangeMarks([slug], [{ ...slug, reason: 'incorrect' }])).toBe(false);
     expect(sameChangeMarks([phone], [{ ...phone, note: null }])).toBe(false);
+  });
+});
+
+describe('partChanged', () => {
+  const submitted: AskedDetails = {
+    storeName: 'Al Noor',
+    businessName: 'Al Noor Pty Ltd',
+    phone: '+61730000000',
+    contactEmail: null,
+    taxRegistration: { registered: true, effectiveFrom: Temporal.PlainDate.from('2024-07-01') },
+    address: { line1: '1 George St', postcode: '4000' },
+    registeredAddress: null,
+    operatingTimezone: 'Australia/Brisbane',
+    identifier: '51824753556',
+  };
+  const SAME = { activity: false, slug: false };
+  const changed = (draft: Partial<AskedDetails>, elsewhere = SAME) =>
+    CHANGE_PARTS.filter((part) =>
+      partChanged(part, submitted, { ...submitted, ...draft }, elsewhere),
+    );
+
+  it('answers no for every part of an unchanged draft', () => {
+    expect(changed({})).toEqual([]);
+    expect(
+      changed({
+        address: { postcode: '4000', line1: '1 George St', line2: '' },
+        taxRegistration: { registered: true, effectiveFrom: Temporal.PlainDate.from('2024-07-01') },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each<[string, Partial<AskedDetails>]>([
+    ['store-name', { storeName: 'Noor' }],
+    ['business-name', { businessName: 'Noor' }],
+    ['phone', { phone: '+61730000001' }],
+    ['contact-email', { contactEmail: 'shop@example.com' }],
+    ['tax-registration', { taxRegistration: { registered: false, effectiveFrom: null } }],
+    ['address', { address: { line1: '2 George St', postcode: '4000' } }],
+    ['registered-address', { registeredAddress: { line1: '2 George St', postcode: '4000' } }],
+    ['timezone', { operatingTimezone: 'Australia/Lindeman' }],
+    ['identifier', { identifier: null }],
+  ])('sees a new %s and nothing else', (part, draft) => {
+    expect(changed(draft)).toEqual([part]);
+  });
+
+  it('takes the activity and the slug from where they are kept', () => {
+    expect(changed({}, { activity: true, slug: true })).toEqual(['activity', 'slug']);
   });
 });

@@ -61,8 +61,15 @@ const PREPARING = "We're getting your account ready";
 
 /** What the API answers per path; anything not named is an empty, good answer. */
 function answers(byPath: Readonly<Record<string, Answer>>) {
+  const known: Readonly<Record<string, Answer>> = {
+    'sellers/my-file/form-descriptors': {
+      kind: 'ok',
+      body: { identifier: { labelKey: 'sellers.business-identifier.abn' } },
+    },
+    ...byPath,
+  };
   mocks.serverGet.mockImplementation((path: string) =>
-    Promise.resolve(byPath[path] ?? { kind: 'ok', body: { items: [] } }),
+    Promise.resolve(known[path] ?? { kind: 'ok', body: { items: [] } }),
   );
 }
 const show = (node: ReactNode) =>
@@ -98,6 +105,8 @@ const NO_FILE = {
   'sellers/my-file/activities': { kind: 'not-found', code: 'file.not-found' },
 } as const;
 
+const NO_FIX = { searchParams: Promise.resolve({}) };
+
 describe('a setup page before the seller file exists', () => {
   it('shows that the account is being prepared on the first page, not an error', async () => {
     answers(NO_FILE);
@@ -125,7 +134,7 @@ describe('a setup page before the seller file exists', () => {
     expect(screen.getByText(PREPARING)).toBeTruthy();
     expect(screen.queryByText('the form')).toBeNull();
     // The real step pages all use this frame.
-    expect((DetailsPage() as { type: unknown }).type).toBe(SetupStepPage);
+    expect(((await DetailsPage(NO_FIX)) as { type: unknown }).type).toBe(SetupStepPage);
   });
 
   it('opens What you sell with nothing chosen when only its own read came too early', async () => {
@@ -138,7 +147,7 @@ describe('a setup page before the seller file exists', () => {
       },
     });
 
-    const page = (await StorePage()) as { props: Parameters<typeof SetupStepPage>[0] };
+    const page = (await StorePage(NO_FIX)) as { props: Parameters<typeof SetupStepPage>[0] };
     show(await SetupStepPage(page.props));
 
     expect(screen.queryByRole('alert')).toBeNull();
@@ -154,7 +163,7 @@ describe('What you sell', () => {
       'sellers/my-file/activities': { kind: 'not-found' },
     });
 
-    const page = (await StorePage()) as { props: Parameters<typeof SetupStepPage>[0] };
+    const page = (await StorePage(NO_FIX)) as { props: Parameters<typeof SetupStepPage>[0] };
     show(await SetupStepPage(page.props));
 
     expect(screen.getByRole('alert')).toBeTruthy();
@@ -165,7 +174,7 @@ describe('where a step opens', () => {
   it('sends the store step back to step 1 while there is no phone', async () => {
     answers({ 'sellers/my-file': file(null) });
 
-    const page = (await StorePage()) as { props: Parameters<typeof SetupStepPage>[0] };
+    const page = (await StorePage(NO_FIX)) as { props: Parameters<typeof SetupStepPage>[0] };
 
     await expect(SetupStepPage(page.props)).rejects.toThrow(
       'REDIRECT:/account-setup/business-details',

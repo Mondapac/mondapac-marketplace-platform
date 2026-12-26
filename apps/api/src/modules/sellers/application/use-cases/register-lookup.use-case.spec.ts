@@ -19,8 +19,11 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/su
 import {
   FakeAccess,
   FakeChangeNoteCipher,
+  FakeSealer,
+  InMemoryActivityRequests,
   InMemoryChangesRequests,
   InMemoryRevisions,
+  InMemorySlugs,
   RecordingOutbox,
 } from '../../../../../test/support/sellers-submit-fakes';
 import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
@@ -344,6 +347,9 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
       revisions,
       changesRequests: new InMemoryChangesRequests(),
       noteCipher: new FakeChangeNoteCipher(),
+      sealer: new FakeSealer(),
+      activityRequests: new InMemoryActivityRequests(),
+      slugs: new InMemorySlugs(),
       accessReader: access,
       policy,
       identifierSchemes,

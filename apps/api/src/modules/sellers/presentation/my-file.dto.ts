@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { REVISION_AUTHOR_KINDS, WITHDRAW_CAUSES } from '../domain/revision-kinds';
 import { DRAFT_PARTS } from '../domain/seller-file';
-import { ChangesRequestedBody } from './changes-requested.dto';
+import { OwnChangesRequestedBody } from './changes-requested.dto';
 import { SELLER_STATUSES } from '../domain/seller-status';
 
 // The OpenAPI shapes of the seller's draft routes (sellers design 6.2). Requests never carry a
@@ -476,13 +476,13 @@ export class MyFileBody {
   mayApplyAgain!: boolean | null;
 
   @ApiProperty({
-    type: () => ChangesRequestedBody,
+    type: () => OwnChangesRequestedBody,
     nullable: true,
     description:
       'What the reviewer asked to change; null while a submission waits and once a later one was ' +
       'decided.',
   })
-  changesRequested!: ChangesRequestedBody | null;
+  changesRequested!: OwnChangesRequestedBody | null;
 
   @ApiProperty({
     type: () => [OnboardingStepBody],

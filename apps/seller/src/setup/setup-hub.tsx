@@ -2,6 +2,8 @@ import { Badge, Banner, Card } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { CERTIFICATES_PATH } from '../certificates/types.ts';
+import { allChanged, askedIn, askedOf } from './asked-changes.ts';
+import { AskedList } from './asked-list.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { SetupHeading } from './heading-focus.tsx';
 import { currentStep, leftIn, SETUP_STEPS, stepHref, stepNumber } from './steps.ts';
@@ -133,6 +135,7 @@ export function SetupHub({
   csrfToken,
   certificates = false,
   rejectionReason = null,
+  identifierLabelKey,
 }: {
   readonly file: MyFile;
   readonly csrfToken: string;
@@ -146,6 +149,8 @@ export function SetupHub({
    * Seller Owner only; null for anyone else, and when there is nothing to show.
    */
   readonly rejectionReason?: string | null;
+  /** The Market's own name for the business number. */
+  readonly identifierLabelKey?: string;
 }) {
   const t = useTranslations('sellers');
   const tc = useTranslations('certification');
@@ -165,7 +170,13 @@ export function SetupHub({
     ((state === 'changes-needed' || state === 'apply-again') && allDone && !outside);
   // The one thing to do next: the first unfinished step, or sending once every detail is there.
   const current = currentStep(missing, waiting ? null : file.registerResult);
-  const goOn = !waiting && state !== 'not-approved' && (canSubmit || !allDone);
+  const asked = askedOf(file);
+  // The list of what to change has its own button to send.
+  const goOn =
+    !(asked.length > 0 && canSubmit) &&
+    !waiting &&
+    state !== 'not-approved' &&
+    (canSubmit || !allDone);
   const progress = { current: stepNumber(current), total: SETUP_STEPS.length };
   const when = (iso: string, style: 'date' | 'dateTime') =>
     format.dateTime(new Date(iso), {
@@ -182,7 +193,13 @@ export function SetupHub({
         <Badge tone={BADGE_TONE[state]}>{t(`account.badge.${state}`)}</Badge>
       </div>
       <Banner tone={BANNER_TONE[state]} title={t(`account.banner.${state}.title`)}>
-        {t(`account.banner.${state}.body`)}
+        {t(
+          state === 'changes-needed' && asked.length > 0
+            ? allChanged(asked)
+              ? 'asked.banner-done'
+              : 'asked.banner'
+            : `account.banner.${state}.body`,
+        )}
       </Banner>
       {goOn ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -191,6 +208,9 @@ export function SetupHub({
           </ButtonLink>
           <p className="text-sm text-fg-muted">{t(`steps.${current}`)}</p>
         </div>
+      ) : null}
+      {asked.length > 0 ? (
+        <AskedList asked={asked} identifierLabelKey={identifierLabelKey} canSubmit={canSubmit} />
       ) : null}
       {!waiting && rejectionReason !== null ? (
         <Card title={t('account.rejection.title')}>
@@ -239,7 +259,9 @@ export function SetupHub({
                 ? t('account.detail-not-in-area')
                 : step.key === 'business' && file.registerResult === 'not-matched'
                   ? t('account.detail-number')
-                  : undefined;
+                  : askedIn(step.key, asked) > 0
+                    ? t('asked.step', { count: askedIn(step.key, asked) })
+                    : undefined;
             return (
               <Row
                 key={step.key}

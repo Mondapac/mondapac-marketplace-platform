@@ -393,6 +393,19 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **No button yet.** The admin panel's server forwards the route from PR 2.4b on. That waits until the seller panel
   shows the marks (PR 2.5, or a plain list before it): the mail says "sign in to see what to change".
 
+## The seller fixes only what was asked (ADR-0071 decision 1; seller sign-up PR 2.5, 2026-12-26)
+
+- **`changed`.** Each entry of `changesRequested.changes` in `GET /sellers/my-file` says whether the draft now holds
+  another value than the submission the reviewer looked at. It is the seller's own read only; the admin's has no such
+  field. It opens the sealed revision of the seller's own file, and only while a request is open.
+- **What it compares.** Draft against revision for the details, the addresses, the tax number and the time zone. The
+  activities count as changed when they were sent after the request; the store address when the draft's one is no
+  longer held by this seller. So those two still say "changed" when the seller goes back to the old value.
+- **It decides nothing.** Sending again is allowed with nothing changed; the panel only names those parts.
+- **Panel.** `src/setup/asked-changes.ts` maps a part to its step; `?fix=<part>` opens the step on the field. A part
+  the panel does not know shows as "Another detail" with its note and no link. An API without `changed` shows the list without marks or a count.
+- **Release.** API and worker, then the seller panel; no migration. After that the admin button (PR 2.4b) may go live.
+
 ## The GST card of the admin seller page (ADR-0073; tax section PR 0.5, 2026-12-25)
 
 - **Where.** Sellers > a seller > Business > GST: the periods with their source, the last ABN check, "Check ABN

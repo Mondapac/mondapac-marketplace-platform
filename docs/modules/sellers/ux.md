@@ -152,7 +152,7 @@ page." linking to P2; there is no AI in such a session. The refusal code's name 
 | # | Step | Branch |
 |---|---|---|
 | 1 | After a reject, the next sign-in lands on S1 "Not approved" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
-| 2 | The seller opens the step pages, corrects, and on S6 presses **"Submit again"** (same button, new label). Fields that changed since the last submission are not marked for the seller | `seller-access.reapply-limit`: S1 changes to "Not approved" (final); S6 shows no submit button, only the contact route (ID-UX 3.2 S1; the way out is an admin action, "Allow one more application" on P2, F18 step 6, with E23; the seller has no control) |
+| 2 | The seller opens the step pages, corrects, and on S6 presses **"Submit again"** (same button, new label). When a reviewer asked for changes, S1 lists the asked parts and marks the changed ones (3.1b, PR 2.5); after a rejection nothing is marked | `seller-access.reapply-limit`: S1 changes to "Not approved" (final); S6 shows no submit button, only the contact route (ID-UX 3.2 S1; the way out is an admin action, "Allow one more application" on P2, F18 step 6, with E23; the seller has no control) |
 | 3 | After submit again: S1 "Awaiting review". The previous reason stays readable on S1 until the new decision | |
 
 ### F16. Admin queue and one decision (brief 4-B; DD 7.3)
@@ -295,6 +295,13 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
   below it, and the box says so. The registered address has the same search.
 - **The area, before the save.** As soon as the pickup postcode is whole the pickup card says, under the store time, "We take new stores in your
   area." or "We're not in your area yet." The save still decides; no other area is ever named.
+- **Only what was asked (PR 2.5).** When a reviewer asked for changes, S1 starts with "4 things to fix": per part its
+  name, the reason, the reviewer's note, and "Fix". "Fix" opens the step with the focus on that field and the same
+  reason above it. Such a step has "Back" and "Save", and both go to S1. A part with another value than the one we
+  were sent says "Changed" and its link "Edit"; that never says the new value is right.
+- **Send again.** "Check and send again" opens Check and send; its button is "Send again". Parts that did not change are
+  named there, and never block: the seller may be right. With everything changed the card title is "What we asked you
+  to change". Nobody asks about the parts that were fine, and they stay as sent.
 
 **3.1a S7 Settings card: minimum order (D 18, slice 20; Reza).** Built from existing `Card`, `Field`, `Input`
 (with the `Prefix` of row 2 in section 4), `Button` and `FormActionBar`; no new component.
@@ -387,7 +394,7 @@ wording (L).
 | `ready-to-submit` | Ready to submit | (part of اطلاعات ناقص) | Info, `send` | "Your details are ready"; "Submit them for review when you're ready." |
 | `outside-service-area` | Not in your area yet | بیرون از محدودهٔ فعال | Attention, `map-pin` | "We're not in your area yet"; "Your details are saved. You can submit once we open there." |
 | `awaiting-review` | Awaiting review | ارسال‌شده، در انتظار بازبینی | Info, `clock` | "We're reviewing your application"; "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your submission." |
-| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Update your details and submit again." (a reviewer asked for changes; the marks come with PR 2.5) |
+| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Update your details and submit again." (a reviewer asked for changes; with the list of PR 2.5 the body is "Fix what's listed below, then send your application again. Everything else stays as you sent it.") |
 | `not-approved`, may apply again | Not approved | رد شده، ارسال دوباره ممکن است | Critical, `x` | "Your application was not approved"; "Update your details and submit again." With the reason |
 | `not-approved`, no application left | Not approved | سقف ارسال دوباره پر شده | Critical, `x` | "Your application was not approved"; "You've used all your new applications, so you can't submit again. Contact us if you have questions." |
 | `approved` | Approved | تأییدشده | Success, `check` | Not shown on S1 (Home) |
