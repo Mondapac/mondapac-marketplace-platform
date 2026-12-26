@@ -58,6 +58,20 @@ export const BusinessFileWithdrawn = defineEvent({
 });
 
 /**
+ * A reviewer asked for changes on a submitted application (ADR-0071 decision 1): the revision is
+ * final and the seller's access state did not move. Ids only: not the parts, the reasons or the
+ * texts. Consumer: sellers' own mail to the Seller Owner.
+ */
+export const BusinessFileChangesRequested = defineEvent({
+  type: 'sellers.business-file-changes-requested.v1',
+  aggregateType: 'seller-file',
+  payload: {
+    sellerId: eventField.id(),
+    revisionId: eventField.id(),
+  },
+});
+
+/**
  * A store's public profile texts were saved and published (sellers design 7.4, 3.7; slice 12 part
  * 2). Ids only: no text, no hash. The aggregate id is the store profile's own, derived from the
  * seller id (`derivedId`, a version 7 layout id) and its version the revision number, so a consumer can
@@ -182,6 +196,7 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   TaxRegistrationRecorded,
   BusinessFileSubmitted,
   BusinessFileWithdrawn,
+  BusinessFileChangesRequested,
   StoreProfilePublished,
   SellerBlogAccessChanged,
   SellerAiAccessEnabled,

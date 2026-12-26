@@ -64,6 +64,7 @@ let clock: FixedClock;
 
 const emptyCounts: ListCounts = {
   awaitingReview: { onboarding: 0, identityChange: 0 },
+  changesNeeded: 0,
   incomplete: 0,
   all: 0,
 };
@@ -79,6 +80,9 @@ class StubList implements SellerListRepository {
   }
   awaitingReview(market: MarketContext, query: { take: number; onlyIds: unknown }) {
     return this.page('awaiting-review', market, query.take, query.onlyIds);
+  }
+  changesNeeded(market: MarketContext, query: { take: number; onlyIds: unknown }) {
+    return this.page('changes-needed', market, query.take, query.onlyIds);
   }
   incomplete(market: MarketContext, query: { take: number; onlyIds: unknown }) {
     return this.page('incomplete', market, query.take, query.onlyIds);
@@ -185,6 +189,7 @@ const row = (n: number): ListedSeller => ({
   operatingTimezone: 'Australia/Brisbane',
   draftComplete: true,
   hasApprovedRevision: false,
+  changesRequested: false,
   hasAddress: true,
   createdAt: START,
   lastChangedAt: START,
@@ -437,6 +442,7 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
         // 'open' is no area of the test Market configuration: no name, never a guess.
         serviceAreaName: null,
         mainActivityId: null,
+        mayApplyAgain: null,
         activityCount: 0,
         timezone: 'Australia/Brisbane',
         createdAt: START.toString(),
@@ -446,7 +452,6 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
       expect(list.queries.map((q) => q.marketId)).toEqual([code]);
       expect(access.calls).toEqual([[sellerId(1), sellerId(2)]]);
       expect((listed.body as { stateCounts: unknown }).stateCounts).toEqual({
-        changesNeeded: 0,
         notApproved: 0,
         approved: 2,
         suspended: 0,

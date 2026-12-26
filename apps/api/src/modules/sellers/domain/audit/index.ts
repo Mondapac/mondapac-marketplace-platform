@@ -2,6 +2,7 @@ import { ORDER_ALERT_TONES, ORDER_ALERT_VOLUMES } from '../order-alerts';
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
 import { ALLERGEN_CODES } from '@mondapac/shared-kernel';
+import { CHANGE_PARTS, CHANGE_REASONS } from '../changes-request';
 import { REGISTER_OUTCOMES, REGISTER_STATES } from '../register-check';
 import { OBSERVED_REGISTER_OUTCOMES } from '../review-check';
 import { PAUSE_REASONS, STORE_STATUS_KINDS } from '../store-status';
@@ -51,6 +52,21 @@ export const ManualRegisterCheckRecorded = defineAuditAction({
   after: {
     revisionId: auditField.id(),
     observedOutcome: auditField.enumOf(OBSERVED_REGISTER_OUTCOMES),
+  },
+});
+
+/**
+ * A reviewer asked a seller to change parts of the application (ADR-0071 decision 1): the revision,
+ * the part codes and, in the same order, the reason codes. Never a text the reviewer wrote.
+ */
+export const ChangesRequested = defineAuditAction({
+  action: 'sellers.seller-file.changes-requested',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    revisionId: auditField.id(),
+    parts: auditField.listOf(auditField.enumOf(CHANGE_PARTS), CHANGE_PARTS.length),
+    reasons: auditField.listOf(auditField.enumOf(CHANGE_REASONS), CHANGE_PARTS.length),
   },
 });
 
@@ -560,6 +576,7 @@ export const SellerMapPostcodeOpened = defineAuditAction({
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
+  ChangesRequested,
   RegisterRelookupRequested,
   MinimumOrderChanged,
   HandledAllergensChanged,

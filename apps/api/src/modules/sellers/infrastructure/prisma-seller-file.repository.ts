@@ -56,6 +56,7 @@ const FILE_COLUMNS = {
   registeredForIndirectTax: true,
   taxEffectiveFromLocal: true,
   approvedRevisionId: true,
+  changesRevisionId: true,
   decisionIntent: true,
   decisionAttemptId: true,
   decisionRevisionId: true,
@@ -262,6 +263,7 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
       // Slice 5: the file is frozen (draft saves refused) as soon as the V1 pointer names a
       // revision (data design 3.1); slice 7a-decide moves the pointer.
       hasApprovedRevision: row.approvedRevisionId !== null,
+      changesRevisionId: row.changesRevisionId as Id<'BusinessFileRevision'> | null,
       decisionIntent: intentOf(row),
       draft: {
         storeName,
@@ -387,6 +389,7 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
         decisionAttemptId: intent?.attemptId ?? null,
         decisionRevisionId: intent?.revisionId ?? null,
         decisionIntentSince: intent === null ? null : toDate(intent.since),
+        changesRevisionId: state.changesRevisionId,
         ...(approval === null
           ? {}
           : {

@@ -110,12 +110,17 @@ import { SELLING_FACTS_REPOSITORY } from './application/ports/selling-facts.repo
 import { MINIMUM_ORDER_POLICY } from './application/ports/minimum-order-policy';
 import { STORE_PROFILE_REPOSITORY } from './application/ports/store-profile.repository';
 import { IDENTIFIER_CLAIM_REPOSITORY } from './application/ports/identifier-claim.repository';
+import { CHANGE_NOTE_CIPHER } from './application/ports/change-note-cipher';
+import { CHANGES_REQUEST_REPOSITORY } from './application/ports/changes-request.repository';
+import { SendChangesRequestedMail } from './application/use-cases/send-changes-requested-mail.use-case';
+import { changesRequestedMailSubscriptions } from './presentation/subscribers/changes-requested-mail.subscriptions';
 import { REVIEW_CHECK_REPOSITORY } from './application/ports/review-check.repository';
 import { SELLER_ACCESS_DECIDER } from './application/ports/seller-access-decider';
 import { CloseDecision } from './application/use-cases/close-decision.use-case';
 import { ReconcileDecisions } from './application/use-cases/reconcile-decisions.use-case';
 import { ReviewApprove } from './application/use-cases/review-approve.use-case';
 import { ReviewReject } from './application/use-cases/review-reject.use-case';
+import { ReviewRequestChanges } from './application/use-cases/review-request-changes.use-case';
 import { ReviewRecordManualCheck } from './application/use-cases/review-record-manual-check.use-case';
 import { ReviewChecklistRead } from './application/use-cases/review-checklist-read.use-case';
 import { AfterSubmission } from './application/use-cases/after-submission.use-case';
@@ -463,6 +468,8 @@ const PORT = {
   authorisation: AUTHORISATION_CHECK,
   notifier: REVIEWER_NOTIFIER,
   reviewChecks: REVIEW_CHECK_REPOSITORY,
+  changesRequests: CHANGES_REQUEST_REPOSITORY,
+  noteCipher: CHANGE_NOTE_CIPHER,
   claims: IDENTIFIER_CLAIM_REPOSITORY,
   flags: ADMIN_FLAG_REPOSITORY,
   businessMatch: BUSINESS_MATCH_READER,
@@ -1018,6 +1025,8 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       files: true,
       revisions: true,
+      changesRequests: true,
+      noteCipher: true,
       accessReader: true,
       policy: true,
       identifierSchemes: true,
@@ -1134,6 +1143,7 @@ const REVIEW_DECISION_PORTS = {
     // Slice 5b: submit, withdraw, the handler that tells the reviewers, and the real zone read.
     useCaseProvider(MyFileDocumentsRead, { documents: true }),
     useCaseProvider(MyFileSubmit, {
+      changesRequests: true,
       documents: true,
       unitOfWork: true,
       files: true,
@@ -1185,6 +1195,8 @@ const REVIEW_DECISION_PORTS = {
       files: true,
       revisions: true,
       sealer: true,
+      changesRequests: true,
+      noteCipher: true,
       registerChecks: true,
       registerPolicy: true,
       reviewChecks: true,
@@ -1236,6 +1248,17 @@ const REVIEW_DECISION_PORTS = {
     // decision events and the reconciliation job.
     useCaseProvider(ReviewApprove, REVIEW_DECISION_PORTS),
     useCaseProvider(ReviewReject, REVIEW_DECISION_PORTS),
+    useCaseProvider(ReviewRequestChanges, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      changesRequests: true,
+      noteCipher: true,
+      accessReader: true,
+      audit: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(ReviewChecklistRead, {
       unitOfWork: true,
       files: true,
@@ -1517,6 +1540,15 @@ const REVIEW_DECISION_PORTS = {
     // Seller sign-up journey PR 0.1: the receipt of a submitted application.
     useCaseProvider(SendApplicationReceiptMail, {
       unitOfWork: true,
+      revisions: true,
+      contacts: true,
+      transport: true,
+      mailPolicy: true,
+    }),
+    // ADR-0071 decision 1.7: changes are needed, never which or why.
+    useCaseProvider(SendChangesRequestedMail, {
+      unitOfWork: true,
+      files: true,
       revisions: true,
       contacts: true,
       transport: true,
@@ -2110,6 +2142,7 @@ const REVIEW_DECISION_PORTS = {
         SendAiAccessNotice,
         SendActivityRequestResultMail,
         SendApplicationReceiptMail,
+        SendChangesRequestedMail,
       ],
       (
         createFile: CreateSellerFile,
@@ -2119,12 +2152,14 @@ const REVIEW_DECISION_PORTS = {
         aiAccessNotice: SendAiAccessNotice,
         activityRequestMail: SendActivityRequestResultMail,
         applicationReceiptMail: SendApplicationReceiptMail,
+        changesRequestedMail: SendChangesRequestedMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
         ...aiAccessNoticeSubscriptions(aiAccessNotice),
         ...activityRequestMailSubscriptions(activityRequestMail),
         ...applicationReceiptMailSubscriptions(applicationReceiptMail),
+        ...changesRequestedMailSubscriptions(changesRequestedMail),
       ],
     ),
   ],

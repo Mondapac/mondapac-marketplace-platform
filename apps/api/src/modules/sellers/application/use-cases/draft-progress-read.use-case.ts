@@ -7,6 +7,7 @@ import { SELLERS_SELLER_VIEW } from '../../contracts/permissions';
 import { maskOwnerEmail } from '../../domain/owner-email-mask';
 import type { DraftPart, SellerFileOrigin } from '../../domain/seller-file';
 import {
+  mayApplyAgainOf,
   onboardingStepsOf,
   sellerStatusOf,
   type OnboardingStep,
@@ -39,6 +40,8 @@ export interface DraftProgressReadInput {
 export interface DraftProgressView {
   readonly sellerId: string;
   readonly status: SellerStatus;
+  /** Whether a rejected seller may apply again; null for any other seller. */
+  readonly mayApplyAgain: boolean | null;
   readonly storeName: string | null;
   readonly slug: string | null;
   readonly origin: SellerFileOrigin;
@@ -172,6 +175,7 @@ export class DraftProgressRead extends UseCase<
         // The register's answer is not read here: it needs the identifier opened.
         registerNegative: false,
         reapplyLimitReached: account.reapplyLimitReached,
+        changesRequested: file.state.changesRevisionId !== null,
       };
       const status = sellerStatusOf(statusInput);
       const areaName =
@@ -182,6 +186,7 @@ export class DraftProgressRead extends UseCase<
       return ok({
         sellerId,
         status,
+        mayApplyAgain: mayApplyAgainOf(statusInput),
         storeName: draft.storeName?.name ?? null,
         slug: draft.slug,
         origin: file.state.origin,

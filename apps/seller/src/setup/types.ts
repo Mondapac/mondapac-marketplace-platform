@@ -36,6 +36,11 @@ export type SellerStatus =
 export interface MyFile {
   readonly version: number;
   readonly status: SellerStatus;
+  /**
+   * Whether a rejected seller may apply again; null for any other seller. Left out by an older API,
+   * whose rejected seller reads `changes-needed` while it may.
+   */
+  readonly mayApplyAgain?: boolean | null;
   readonly submission: { readonly revisionNo: number; readonly submittedAt: string } | null;
   readonly latestWithdrawal: {
     readonly cause: string;

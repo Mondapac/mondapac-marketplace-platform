@@ -10,7 +10,12 @@ import {
   type WithdrawCause,
 } from './revision-kinds';
 import type { DecisionIntent } from './decision-intent';
-import { BusinessFileSubmitted, BusinessFileWithdrawn, SellerFileCreated } from './events';
+import {
+  BusinessFileChangesRequested,
+  BusinessFileSubmitted,
+  BusinessFileWithdrawn,
+  SellerFileCreated,
+} from './events';
 import type { Sealed } from './sealed';
 import type { ShopSlug } from './shop-slug';
 import type { StoreName } from './store-name';
@@ -87,6 +92,12 @@ export interface SellerFileState {
    * and the pointer; the repository then reads it from `approved_revision_id`.
    */
   readonly hasApprovedRevision: boolean;
+  /**
+   * The open changes request (ADR-0071 decision 1.8): the revision that ended `changes-requested`
+   * and is the newest one that was not withdrawn, or null. A later submission leaves it (it counts
+   * again if that one is withdrawn); the decision on a later revision ends it.
+   */
+  readonly changesRevisionId: Id<'BusinessFileRevision'> | null;
   /**
    * The decision in flight around a call into `identity` (design 3.2; slice 7a-decide), or null.
    * While it is set the draft does not change and the pending revision cannot be withdrawn.
@@ -237,6 +248,7 @@ export class SellerFile {
         version: 1,
         createdAt: input.now,
         hasApprovedRevision: false,
+        changesRevisionId: null,
         decisionIntent: null,
         draft: EMPTY_DRAFT,
       },
@@ -514,6 +526,26 @@ export class SellerFile {
   }
 
   /**
+   * Records that a reviewer asked for changes on this revision (ADR-0071 decision 1): it is now the
+   * open request, in place of an earlier one. The draft stays as it is.
+   */
+  recordChangesRequest(revisionId: Id<'BusinessFileRevision'>, now: Temporal.Instant): void {
+    if (this.#state.hasApprovedRevision) {
+      throw new TypeError('recordChangesRequest: the file has an approved revision');
+    }
+    this.touch(now);
+    this.#state = Object.freeze({ ...this.#state, changesRevisionId: revisionId });
+    this.#events.push(
+      BusinessFileChangesRequested.record({
+        aggregateId: this.#state.sellerId,
+        aggregateVersion: this.#state.version,
+        occurredAt: now,
+        payload: { sellerId: this.#state.sellerId, revisionId },
+      }),
+    );
+  }
+
+  /**
    * Sets the decision intent (design 3.2; unit 1 of 7.3): from here the revision it names is
    * locked. Refused while another intent is set, or when the file already has an approved
    * revision and the intent is about onboarding (only one onboarding approval per file).
@@ -551,8 +583,21 @@ export class SellerFile {
   ): Result<void, { readonly code: 'file.change-request-required' }> {
     if (this.#state.hasApprovedRevision) return err({ code: 'file.change-request-required' });
     this.closeDecision(revisionId, now);
-    this.#state = Object.freeze({ ...this.#state, hasApprovedRevision: true });
+    this.#state = Object.freeze({
+      ...this.#state,
+      hasApprovedRevision: true,
+      changesRevisionId: null,
+    });
     return ok(undefined);
+  }
+
+  /**
+   * Records that the onboarding revision was rejected (design 3.1, 7.3): an intent naming it ends,
+   * and so does an open changes request, because the rejection is now the newest answer.
+   */
+  recordRejection(revisionId: Id<'BusinessFileRevision'>, now: Temporal.Instant): void {
+    this.closeDecision(revisionId, now);
+    this.#state = Object.freeze({ ...this.#state, changesRevisionId: null });
   }
 
   /**

@@ -1074,6 +1074,7 @@
         "outside-area": "Not in your area yet",
         "awaiting-review": "Awaiting review",
         "changes-needed": "Changes needed",
+        "apply-again": "Not approved",
         "not-approved": "Not approved"
       },
       "banner": {
@@ -1095,6 +1096,10 @@
         },
         "changes-needed": {
           "title": "Your application needs changes",
+          "body": "Update your details and submit again."
+        },
+        "apply-again": {
+          "title": "Your application was not approved",
           "body": "Update your details and submit again."
         },
         "not-approved": {

@@ -22,6 +22,7 @@ import type { ShopSlug } from '../../src/modules/sellers/domain/shop-slug';
 import { parseStoreName } from '../../src/modules/sellers/domain/store-name';
 import { PrismaBusinessMatchReader } from '../../src/modules/sellers/infrastructure/prisma-business-match.reader';
 import { PrismaBusinessFileRevisionRepository } from '../../src/modules/sellers/infrastructure/prisma-business-file-revision.repository';
+import { PrismaChangesRequestRepository } from '../../src/modules/sellers/infrastructure/prisma-changes-request.repository';
 import { PrismaRateCounterRepository } from '../../src/modules/sellers/infrastructure/prisma-rate-counter.repository';
 import { PrismaShopSlugRepository } from '../../src/modules/sellers/infrastructure/prisma-shop-slug.repository';
 import {
@@ -32,6 +33,7 @@ import { withdrawn } from '../../src/modules/sellers/domain/business-file-revisi
 import { PrismaRegisterCheckRepository } from '../../src/modules/sellers/infrastructure/prisma-register-check.repository';
 import { PrismaSellerHealthRoster } from '../../src/modules/sellers/infrastructure/prisma-seller-health-roster';
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
+import { SubjectKeyChangeNoteCipher } from '../../src/modules/sellers/infrastructure/subject-key-change-note-cipher';
 import { SubjectKeyRevisionContentSealer } from '../../src/modules/sellers/infrastructure/subject-key-revision-content-sealer';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { PrismaSubjectKeyStore } from '../../src/platform/persistence/prisma-subject-key-store';
@@ -512,6 +514,96 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
           otherSeller,
         ]),
       ).rejects.toMatchObject({ code: '23503' });
+    });
+
+    it('ends an application as changes-requested, with its request, marks and pointer (ADR-0071)', async () => {
+      const sellerId = await newFile();
+      const revisionId = ids.next<'BusinessFileRevision'>();
+      await insertRaw(sellerId, { id: revisionId, status: 'changes-requested' });
+      await refuses(
+        insertRaw(await newFile(), { status: 'changes-requested', kind: 'identity-change' }),
+        'business_file_revisions_status_check',
+      );
+      const cipher = new SubjectKeyChangeNoteCipher(keys);
+      const note = await cipher.seal(market, sellerId, 'n'.repeat(500));
+      const longest = await cipher.seal(market, sellerId, '\u{1F600}'.repeat(500));
+      if (!note.ok || !longest.ok) throw new Error('seal failed');
+
+      const request = (seller: string, revision: string) =>
+        sql.query(
+          `INSERT INTO sellers.change_requests
+             (market_id, tenant_id, seller_id, revision_id, requested_by_account_id, requested_at)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [code, market.tenantId, seller, revision, ACCOUNT, T0.toString()],
+        );
+      const mark = (part: string, reason: string, text: string | null) =>
+        sql.query(
+          `INSERT INTO sellers.change_request_marks
+             (market_id, tenant_id, seller_id, revision_id, part_code, reason_code, note_ciphertext)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [code, market.tenantId, sellerId, revisionId, part, reason, text],
+        );
+      // Another seller's revision is no revision of this one.
+      await expect(request(await newFile(), revisionId)).rejects.toMatchObject({ code: '23503' });
+      await request(sellerId, revisionId);
+      await mark('slug', 'not-allowed', null);
+      await mark('store-name', 'other', note.value);
+      await mark('address', 'unclear', longest.value);
+      await expect(mark('slug', 'incorrect', null)).rejects.toMatchObject({ code: '23505' });
+      await refuses(mark('Slug', 'incorrect', null), 'change_request_marks_part_code_check');
+      await refuses(mark('phone', '', null), 'change_request_marks_reason_code_check');
+      await refuses(
+        mark('phone', 'other', 'in clear'.padEnd(60, '.')),
+        'change_request_marks_note_ciphertext_check',
+      );
+
+      const requests = new PrismaChangesRequestRepository(db.service);
+      const found = await inUnit(code, () => requests.find(market, sellerId, revisionId));
+      expect(found).toMatchObject({ revisionId, requestedByAccountId: ACCOUNT, requestedAt: T0 });
+      expect(found!.marks.map(({ part, reason }) => [part, reason])).toEqual([
+        ['store-name', 'other'],
+        ['address', 'unclear'],
+        ['slug', 'not-allowed'],
+      ]);
+      const opened = await cipher.open(market, sellerId, found!.marks[0]!.note!);
+      expect(opened.ok && opened.value).toBe('n'.repeat(500));
+      const strange = await newFile();
+      expect(await inUnit(code, () => requests.find(market, strange, revisionId))).toBeNull();
+      expect(
+        await inUnit(other, () => requests.find(marketOf(other), sellerId, revisionId)),
+      ).toBeNull();
+
+      // The pointer names a revision of the file, and an approved file has none.
+      const point = (seller: string) =>
+        sql.query(
+          'UPDATE sellers.seller_files SET changes_revision_id = $3 WHERE market_id = $1 AND seller_id = $2',
+          [code, seller, revisionId],
+        );
+      await expect(point(strange)).rejects.toMatchObject({ code: '23503' });
+      await point(sellerId);
+      const file = await inUnit(code, () => files.findById(market, sellerId));
+      expect(file!.state.changesRevisionId).toBe(revisionId);
+      const approved = randomUUID();
+      await insertRaw(sellerId, {
+        id: approved,
+        revision_no: 2,
+        status: 'approved',
+        decided_at: T0.toString(),
+      });
+      await refuses(
+        sql.query(
+          "UPDATE sellers.seller_files SET approved_revision_id = $3, public_store_name = 'Al Noor Grocer' WHERE market_id = $1 AND seller_id = $2",
+          [code, sellerId, approved],
+        ),
+        'seller_files_changes_revision_id_check',
+      );
+      // What was asked never changes.
+      await expect(
+        sql.query(
+          "UPDATE sellers.change_request_marks SET reason_code = 'other' WHERE market_id = $1",
+          [code],
+        ),
+      ).rejects.toMatchObject({ code: '42501' });
     });
 
     it('compares two shops by the identifier of their approved revisions only (marketing PR 3.5)', async () => {
