@@ -46,6 +46,7 @@ const FILE_SELECT = {
   operatingTimezone: true,
   draftComplete: true,
   approvedRevisionId: true,
+  changesRevisionId: true,
   createdAt: true,
   lastChangedAt: true,
   /** Only the ids and the main flag: the list shows the main activity and how many there are. */
@@ -430,6 +431,7 @@ function listed(
     operatingTimezone: file.operatingTimezone,
     draftComplete: file.draftComplete,
     hasApprovedRevision: file.approvedRevisionId !== null,
+    changesRequested: file.changesRevisionId !== null,
     hasAddress: extra.hasAddress,
     createdAt: toInstant(file.createdAt),
     lastChangedAt: toInstant(file.lastChangedAt),

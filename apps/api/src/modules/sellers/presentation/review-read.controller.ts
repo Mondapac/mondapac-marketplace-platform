@@ -22,6 +22,7 @@ import { DraftProgressRead } from '../application/use-cases/draft-progress-read.
 import { ReviewRead, type ReviewRevisionView } from '../application/use-cases/review-read.use-case';
 import { ReviewChecklistRead } from '../application/use-cases/review-checklist-read.use-case';
 import { DraftProgressBody } from './draft-progress.dto';
+import { changesRequestedBody } from './changes-requested.dto';
 import { errorOf } from './my-file.answer';
 import { SellersErrorBody } from './my-file.dto';
 import { ReviewChecklistBody, ReviewReadBody, ReviewRevisionBody } from './review-read.dto';
@@ -235,6 +236,7 @@ export class ReviewReadController {
               },
       },
       decisionInProgress: view.decisionInProgress,
+      changesRequested: changesRequestedBody(view.changesRequested),
     };
   }
 }

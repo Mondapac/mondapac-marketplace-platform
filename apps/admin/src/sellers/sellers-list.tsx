@@ -87,7 +87,7 @@ function countOf(
     case 'all':
       return counts?.all ?? null;
     case 'changes-needed':
-      return stateCounts?.changesNeeded ?? null;
+      return counts?.changesNeeded ?? stateCounts?.changesNeeded ?? null;
     case 'not-approved':
       return stateCounts?.notApproved ?? null;
     case 'approved':

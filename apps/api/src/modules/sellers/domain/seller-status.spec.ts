@@ -1,4 +1,9 @@
-import { onboardingStepsOf, sellerStatusOf, type StatusInput } from './seller-status';
+import {
+  mayApplyAgainOf,
+  onboardingStepsOf,
+  sellerStatusOf,
+  type StatusInput,
+} from './seller-status';
 
 // What the seller sees (sellers design 3.3; ux 3.3) and the steps card of S1 (ID 8.5; slice 5b):
 // pure rules over the access state `identity` reports and the facts of the file. Nothing here
@@ -7,6 +12,7 @@ import { onboardingStepsOf, sellerStatusOf, type StatusInput } from './seller-st
 const base: StatusInput = {
   access: 'pending',
   hasApprovedRevision: false,
+  changesRequested: false,
   hasPendingOnboardingRevision: false,
   missing: [],
   outsideServiceArea: false,
@@ -30,6 +36,11 @@ describe('sellerStatusOf (design 3.3)', () => {
     ['approved', { access: 'approved', hasApprovedRevision: true, reapplyLimitReached: true }],
     ['outside-service-area', { access: 'rejected', outsideServiceArea: true }],
     ['awaiting-review', { access: 'rejected', hasPendingOnboardingRevision: true }],
+    // An open changes request (ADR-0071 decision 1.8); a newer submission or the area comes first.
+    ['changes-needed', { changesRequested: true }],
+    ['changes-needed', { changesRequested: true, missing: ['slug'] }],
+    ['awaiting-review', { changesRequested: true, hasPendingOnboardingRevision: true }],
+    ['outside-service-area', { changesRequested: true, outsideServiceArea: true }],
     ['approved', { access: 'approved', hasApprovedRevision: true }],
     ['file-check-needed', { access: 'approved' }],
     ['suspended', { access: 'suspended', hasApprovedRevision: true }],
@@ -43,7 +54,28 @@ describe('sellerStatusOf (design 3.3)', () => {
   });
 });
 
+describe('mayApplyAgainOf (ADR-0071 decision 1.8)', () => {
+  it.each([
+    [true, 'rejected', false],
+    [true, 'rejected', null],
+    [false, 'rejected', true],
+    [null, 'pending', null],
+    [null, 'approved', true],
+    [null, 'suspended', true],
+  ] as const)('is %s for %s with the limit reached %s', (answer, access, reapplyLimitReached) => {
+    expect(mayApplyAgainOf({ access, reapplyLimitReached })).toBe(answer);
+  });
+});
+
 describe('onboardingStepsOf (ID 8.5; ux S1)', () => {
+  it('leaves the submit step to a seller asked for changes', () => {
+    const input = { ...base, changesRequested: true };
+
+    const steps = onboardingStepsOf(input, sellerStatusOf(input));
+
+    expect(steps[steps.length - 1]?.state).toBe('to-do');
+  });
+
   it('holds the submit step back for a seller with no re-application left', () => {
     const input = { ...base, access: 'rejected', reapplyLimitReached: true } as const;
 

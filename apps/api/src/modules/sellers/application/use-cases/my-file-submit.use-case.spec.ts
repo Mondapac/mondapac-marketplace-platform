@@ -16,7 +16,9 @@ import {
 } from '../../../../../test/support/sellers-register-fakes';
 import {
   FakeAccess,
+  FakeChangeNoteCipher,
   FakeSealer,
+  InMemoryChangesRequests,
   InMemoryCounters,
   InMemoryFiles,
   InMemoryRevisions,
@@ -124,6 +126,8 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   const ids = new SequenceIdGenerator(clock);
   const files = new InMemoryFiles();
   const revisions = new InMemoryRevisions();
+  const changesRequests = new InMemoryChangesRequests();
+  const noteCipher = new FakeChangeNoteCipher();
   const outbox = new RecordingOutbox();
   const slugs = new InMemorySlugs();
   const counters = new InMemoryCounters();
@@ -202,6 +206,8 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   return {
     clock,
     documents,
+    changesRequests,
+    noteCipher,
     ids,
     files,
     revisions,
@@ -233,6 +239,8 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       unitOfWork,
       files,
       revisions,
+      changesRequests,
+      noteCipher,
       accessReader: access,
       policy,
       identifierSchemes,
@@ -1514,11 +1522,18 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       t.areaState.open = true;
       t.access.set(s.sellerId, 'rejected');
       const rejected = await t.read.execute(s.context, {});
-      expect(rejected.ok && rejected.value.status).toBe('changes-needed');
+      expect(rejected.ok && rejected.value).toMatchObject({
+        status: 'changes-needed',
+        mayApplyAgain: true,
+        changesRequested: null,
+      });
       // No re-application left (slice 7b): the same rejection reads "not approved".
       t.access.set(s.sellerId, 'rejected', true);
       const notApproved = await t.read.execute(s.context, {});
-      expect(notApproved.ok && notApproved.value.status).toBe('not-approved');
+      expect(notApproved.ok && notApproved.value).toMatchObject({
+        status: 'not-approved',
+        mayApplyAgain: false,
+      });
       expect(
         notApproved.ok &&
           notApproved.value.onboardingSteps[notApproved.value.onboardingSteps.length - 1],
@@ -1526,6 +1541,60 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       t.access.set(s.sellerId, 'suspended');
       const suspended = await t.read.execute(s.context, {});
       expect(suspended.ok && suspended.value.status).toBe('suspended');
+    });
+
+    it('shows what a reviewer asked to change until the next submission (ADR-0071 decision 1)', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
+      const asked = (await t.revisions.findPending(market(code), s.sellerId))!;
+      t.revisions.force(market(code), { ...asked, status: 'changes-requested' });
+      t.files.askChanges(market(code), s.sellerId, asked.id);
+      const note = await t.noteCipher.seal(market(code), s.sellerId, 'Use the registered name');
+      if (!note.ok) throw new Error('seal failed');
+      t.changesRequests.put(market(code), s.sellerId, {
+        revisionId: asked.id,
+        requestedByAccountId: t.ids.next<'Account'>(),
+        requestedAt: START,
+        marks: [
+          { part: 'business-name', reason: 'incorrect', note: note.value },
+          { part: 'phone', reason: 'incomplete', note: null },
+        ],
+      });
+
+      const open = await t.read.execute(s.context, {});
+      expect(open.ok && open.value).toMatchObject({
+        status: 'changes-needed',
+        mayApplyAgain: null,
+        submission: null,
+        changesRequested: {
+          requestedAt: START,
+          changes: [
+            { part: 'business-name', reason: 'incorrect', note: 'Use the registered name' },
+            { part: 'phone', reason: 'incomplete', note: null },
+          ],
+        },
+      });
+      expect(open.ok && open.value.onboardingSteps.at(-1)).toMatchObject({ state: 'to-do' });
+
+      await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
+      const waiting = await t.read.execute(s.context, {});
+      expect(waiting.ok && waiting.value).toMatchObject({
+        status: 'awaiting-review',
+        changesRequested: null,
+      });
+      // Withdrawn, the request is again what the seller has to do.
+      await t.withdraw.execute(s.context, {});
+      const again = await t.read.execute(s.context, {});
+      expect(again.ok && again.value.status).toBe('changes-needed');
+      expect(again.ok && again.value.changesRequested?.changes).toHaveLength(2);
+
+      t.noteCipher.destroyed = true;
+      expect(await t.read.execute(s.context, {})).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
     });
 
     it('fails closed when identity cannot answer and for an unknown seller', async () => {

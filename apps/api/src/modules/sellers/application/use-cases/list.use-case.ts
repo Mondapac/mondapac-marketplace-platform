@@ -23,7 +23,7 @@ import {
   type ListRequest,
   type ListTab,
 } from '../../domain/seller-list';
-import type { SellerStatus } from '../../domain/seller-status';
+import { mayApplyAgainOf, type SellerStatus } from '../../domain/seller-status';
 import {
   SellerAccountAccessRefused,
   type SellerAccountDirectory,
@@ -61,6 +61,8 @@ export interface SellerListRow {
    * `identity` owns, so `sellers.seller.view` alone does not show it).
    */
   readonly status: SellerStatus | 'hidden' | null;
+  /** Whether a rejected seller may apply again; null for any other seller, and when hidden. */
+  readonly mayApplyAgain: boolean | null;
   /** The Seller Owner; null when hidden (as `status`), unknown to `identity`, or not yet one. */
   readonly owner: { readonly displayName: string | null; readonly email: string } | null;
   readonly origin: 'self' | 'invitation';
@@ -567,9 +569,17 @@ export function rowOf(
             access: account?.state ?? null,
             reapplyLimitReached: account?.reapplyLimitReached ?? null,
             hasApprovedRevision: row.hasApprovedRevision,
+            changesRequested: row.changesRequested,
             pendingKind: row.pending?.kind ?? null,
             draftComplete: row.draftComplete,
             outsideServiceArea: outside,
+          }),
+    mayApplyAgain:
+      account === 'hidden' || account === null
+        ? null
+        : mayApplyAgainOf({
+            access: account.state,
+            reapplyLimitReached: account.reapplyLimitReached,
           }),
     owner: account === 'hidden' || account === null ? null : account.owner,
     origin: row.origin,

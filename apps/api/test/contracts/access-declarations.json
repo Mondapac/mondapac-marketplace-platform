@@ -1701,6 +1701,7 @@
   { "name": "sellers.send-activity-request-result-mail", "rule": "system" },
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
   { "name": "sellers.send-application-receipt-mail", "rule": "system" },
+  { "name": "sellers.send-changes-requested-mail", "rule": "system" },
   { "name": "sellers.store-hours-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
   { "name": "sellers.store-hours-save", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {

@@ -201,6 +201,13 @@ import {
   SELLING_FACTS_REPOSITORY,
   type SellingFactsRepository,
 } from '../application/ports/selling-facts.repository';
+import { CHANGE_NOTE_CIPHER, type ChangeNoteCipher } from '../application/ports/change-note-cipher';
+import {
+  CHANGES_REQUEST_REPOSITORY,
+  type ChangesRequestRepository,
+} from '../application/ports/changes-request.repository';
+import { PrismaChangesRequestRepository } from './prisma-changes-request.repository';
+import { SubjectKeyChangeNoteCipher } from './subject-key-change-note-cipher';
 import {
   REVIEW_CHECK_REPOSITORY,
   type ReviewCheckRepository,
@@ -555,6 +562,17 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   // Slice 7a-decide: the review checks, the identifier claims, the admin flags, and the decision
   // calls of `identity` (design 7.3; R-1).
+  {
+    provide: CHANGES_REQUEST_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ChangesRequestRepository =>
+      new PrismaChangesRequestRepository(prisma),
+  },
+  {
+    provide: CHANGE_NOTE_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): ChangeNoteCipher => new SubjectKeyChangeNoteCipher(keys),
+  },
   {
     provide: REVIEW_CHECK_REPOSITORY,
     inject: [PrismaService],

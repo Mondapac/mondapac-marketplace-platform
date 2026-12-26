@@ -19,6 +19,8 @@ export interface ListedSeller {
   readonly operatingTimezone: string | null;
   readonly draftComplete: boolean;
   readonly hasApprovedRevision: boolean;
+  /** The file has an open changes request (ADR-0071 decision 1.8). */
+  readonly changesRequested: boolean;
   /** Whether an address is saved (a null check on the ciphertext; it is never read). */
   readonly hasAddress: boolean;
   readonly createdAt: Temporal.Instant;

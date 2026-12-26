@@ -21,6 +21,8 @@ export interface SellerRow {
   readonly storeName: string | null;
   readonly slug: string | null;
   readonly status: string | null;
+  /** Whether a rejected seller may apply again; null for any other seller and when hidden. */
+  readonly mayApplyAgain?: boolean | null;
   /** Personal data: escaped text only, never logged. Null when hidden or not known. */
   readonly owner: { readonly displayName: string | null; readonly email: string } | null;
   readonly origin: 'self' | 'invitation';
@@ -49,10 +51,16 @@ export interface SellerListCounts {
   readonly awaitingReview: { readonly onboarding: number; readonly identityChange: number };
   readonly incomplete: number;
   readonly all: number;
+  /**
+   * Sellers a reviewer asked for changes (ADR-0071 decision 1.8). Left out by an older API, which
+   * counts rejected sellers who may apply again in `stateCounts.changesNeeded`.
+   */
+  readonly changesNeeded?: number;
 }
 
 export interface SellerListStateCounts {
-  readonly changesNeeded: number;
+  /** Left out once the count is one of the seller files (`SellerListCounts.changesNeeded`). */
+  readonly changesNeeded?: number;
   readonly notApproved: number;
   readonly approved: number;
   readonly suspended: number;

@@ -20,6 +20,12 @@ import type {
   BusinessFileRevisionRepository,
   RevisionAddRefused,
 } from '../../src/modules/sellers/application/ports/business-file-revision.repository';
+import type { ChangeNoteCipher } from '../../src/modules/sellers/application/ports/change-note-cipher';
+import type { ChangesRequestRepository } from '../../src/modules/sellers/application/ports/changes-request.repository';
+import type {
+  ChangesRequest,
+  SealedChangeNote,
+} from '../../src/modules/sellers/domain/changes-request';
 import type {
   RateCounter,
   RateCounterRepository,
@@ -239,6 +245,7 @@ export class InMemoryFiles implements SellerFileRepository, Snapshottable {
       lastChangedAt: file.state.lastChangedAt,
       decisionIntent: file.state.decisionIntent,
       hasApprovedRevision: file.state.hasApprovedRevision,
+      changesRevisionId: file.state.changesRevisionId,
     });
     if (approval !== null) this.approvals.set(key, { ...approval });
     return Promise.resolve(true);
@@ -278,6 +285,16 @@ export class InMemoryFiles implements SellerFileRepository, Snapshottable {
       ...state,
       draft: { ...state.draft, taxRegistration: { registered: false, effectiveFrom: null } },
     });
+  }
+
+  /** The file has an open changes request, without the version moving (tests of the readers). */
+  askChanges(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    revisionId: Id<'BusinessFileRevision'>,
+  ): void {
+    const key = this.key(market, sellerId);
+    this.stored.set(key, { ...this.stored.get(key)!, changesRevisionId: revisionId });
   }
 
   /** Marks the file as having an approved revision (slice 7 sets the pointer; here the state). */
@@ -401,6 +418,43 @@ export class InMemoryRevisions implements BusinessFileRevisionRepository, Snapsh
   force(market: MarketContext, revision: BusinessFileRevision): void {
     const row = this.rows.get(`${market.marketId}|${revision.sellerId}|${revision.id}`)!;
     this.rows.set(`${market.marketId}|${revision.sellerId}|${revision.id}`, { ...row, revision });
+  }
+}
+
+/** The changes requests of ADR-0071, by Market, seller and revision. */
+export class InMemoryChangesRequests implements ChangesRequestRepository, Snapshottable {
+  readonly rows = new Map<string, ChangesRequest>();
+
+  snapshot() {
+    return copyMap(this.rows);
+  }
+
+  put(market: MarketContext, sellerId: Id<'Seller'>, request: ChangesRequest): void {
+    this.rows.set(`${market.marketId}|${sellerId}|${request.revisionId}`, request);
+  }
+
+  find(market: MarketContext, sellerId: Id<'Seller'>, revisionId: Id<'BusinessFileRevision'>) {
+    return Promise.resolve(this.rows.get(`${market.marketId}|${sellerId}|${revisionId}`) ?? null);
+  }
+}
+
+/** Seals a reviewer's text as `sealed:<Market>:<seller>:<text>`; `destroyed` is a shredded key. */
+export class FakeChangeNoteCipher implements ChangeNoteCipher {
+  destroyed = false;
+
+  seal(market: MarketContext, sellerId: Id<'Seller'>, note: string) {
+    return Promise.resolve(
+      this.destroyed
+        ? err({ code: 'subject-key.destroyed' as const })
+        : ok(`sealed:${market.marketId}:${sellerId}:${note}` as SealedChangeNote),
+    );
+  }
+
+  open(market: MarketContext, sellerId: Id<'Seller'>, sealed: SealedChangeNote) {
+    const prefix = `sealed:${market.marketId}:${sellerId}:`;
+    if (this.destroyed) return Promise.resolve(err({ code: 'subject-key.destroyed' as const }));
+    if (!sealed.startsWith(prefix)) return Promise.reject(new Error('sealed for another seller'));
+    return Promise.resolve(ok(sealed.slice(prefix.length)));
   }
 }
 

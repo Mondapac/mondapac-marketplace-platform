@@ -1919,6 +1919,7 @@
         "rejected": "Rejected",
         "superseded": "Replaced",
         "withdrawn": "Withdrawn",
+        "changes-requested": "Changes requested",
         "unknown": "Unknown"
       },
       "access": {

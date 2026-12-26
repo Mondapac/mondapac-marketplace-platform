@@ -279,6 +279,8 @@ export interface ListStatusInput {
   /** `identity`'s "no re-application left" for a rejected seller; null when unknown. */
   readonly reapplyLimitReached: boolean | null;
   readonly hasApprovedRevision: boolean;
+  /** The file has an open changes request (ADR-0071 decision 1.8). */
+  readonly changesRequested: boolean;
   /** The kind of the seller's pending submission, or null when none is pending. */
   readonly pendingKind: ListKind | null;
   /** The file's own flag, written by the aggregate on every save (design 2.1). */
@@ -303,6 +305,7 @@ export function listStatusOf(input: ListStatusInput): SellerStatus | null {
     outsideServiceArea: input.outsideServiceArea,
     registerNegative: false,
     reapplyLimitReached: input.reapplyLimitReached,
+    changesRequested: input.changesRequested,
   });
 }
 

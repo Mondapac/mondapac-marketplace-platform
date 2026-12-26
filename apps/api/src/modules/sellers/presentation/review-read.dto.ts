@@ -2,6 +2,7 @@ import { OBSERVED_REGISTER_OUTCOMES } from '../domain/review-check';
 import { ApiProperty } from '@nestjs/swagger';
 import { REVISION_STATUSES, type RevisionStatus } from '../domain/business-file-revision';
 import { REGISTER_MISMATCHES } from '../domain/register-check';
+import { ChangesRequestedBody } from './changes-requested.dto';
 import { REVISION_KINDS } from '../domain/revision-kinds';
 
 const REGISTER_STATES = ['not-performed', 'active', 'negative', 'unavailable', 'stale'] as const;
@@ -180,6 +181,15 @@ export class ReviewReadBody {
       'answer file.decision-in-progress until it settles. Read again shortly.',
   })
   decisionInProgress!: boolean;
+
+  @ApiProperty({
+    type: ChangesRequestedBody,
+    nullable: true,
+    description:
+      'What a reviewer asked to change on an earlier submission (or on `current`, until the ' +
+      'seller submits again); every note is null in a masked answer. Null when nothing is asked.',
+  })
+  changesRequested!: ChangesRequestedBody | null;
 }
 
 export class ReviewChecklistTickBody {

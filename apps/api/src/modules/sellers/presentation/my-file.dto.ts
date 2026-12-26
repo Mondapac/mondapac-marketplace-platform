@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { REVISION_AUTHOR_KINDS, WITHDRAW_CAUSES } from '../domain/revision-kinds';
 import { DRAFT_PARTS } from '../domain/seller-file';
+import { ChangesRequestedBody } from './changes-requested.dto';
 import { SELLER_STATUSES } from '../domain/seller-status';
 
 // The OpenAPI shapes of the seller's draft routes (sellers design 6.2). Requests never carry a
@@ -426,9 +427,26 @@ export class MyFileBody {
     enum: SELLER_STATUSES,
     description:
       'The one status of the file (design 3.3). A rejected seller reads changes-needed, and ' +
-      'not-approved once it has no re-application left.',
+      'not-approved once it has no re-application left. A pending seller whose reviewer asked for ' +
+      'changes reads changes-needed with mayApplyAgain null.',
   })
   status!: string;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'Whether a rejected seller may apply again; null for any other seller.',
+  })
+  mayApplyAgain!: boolean | null;
+
+  @ApiProperty({
+    type: () => ChangesRequestedBody,
+    nullable: true,
+    description:
+      'What the reviewer asked to change; null while a submission waits and once a later one was ' +
+      'decided.',
+  })
+  changesRequested!: ChangesRequestedBody | null;
 
   @ApiProperty({
     type: () => [OnboardingStepBody],
