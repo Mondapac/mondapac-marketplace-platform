@@ -5,6 +5,7 @@ import type { ReadMailCatalogue } from '../application/use-cases/read-mail-catal
 import type { ReadTranslationCatalogue } from '../application/use-cases/read-translation-catalogue.use-case';
 import type { CountMailLanguages } from '../application/use-cases/count-mail-languages.use-case';
 import type { SyncMailText } from '../application/use-cases/sync-mail-text.use-case';
+import type { ReadOutdatedMailKeys } from '../application/use-cases/read-outdated-mail-keys.use-case';
 import type { ReadPageTexts } from '../application/use-cases/read-page-texts.use-case';
 import type { ReadReviewedPageKeys } from '../application/use-cases/read-reviewed-page-keys.use-case';
 import type { SyncPageTexts } from '../application/use-cases/sync-page-texts.use-case';
@@ -29,6 +30,7 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     private readonly mails: {
       readonly sync: SyncMailText;
       readonly count: CountMailLanguages;
+      readonly outdated: ReadOutdatedMailKeys;
     },
   ) {}
 
@@ -44,6 +46,17 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
   async mailLanguageCount(context: CallContext, mail: string): Promise<number | null> {
     try {
       const result = await this.mails.count.execute(context, { mail });
+      return result.ok ? result.value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async outdatedMailKeys(
+    context: CallContext,
+  ): Promise<ReadonlyMap<string, readonly string[]> | null> {
+    try {
+      const result = await this.mails.outdated.execute(context, {});
       return result.ok ? result.value : null;
     } catch {
       return null;

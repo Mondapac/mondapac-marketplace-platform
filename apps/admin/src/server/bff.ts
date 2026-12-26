@@ -369,6 +369,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The automatic emails to customers, their switches and counts (notifications, marketing plan
     // PR 5.4).
     'notifications/admin/automatic-emails',
+    // The texts of the emails as a super list, the counts of its views and its file (notifications, email
+    // texts plan PR 1.6). The same key sees all three; the API checks it.
+    'notifications/admin/mail-texts',
+    'notifications/admin/mail-texts/counts',
+    'notifications/admin/mail-texts/export',
     // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
     'promotions/admin/reviews/count',
     'promotions/admin/reviews/list',
@@ -897,6 +902,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // a one-time address, so it is never cached.
     'languages/admin/preview',
     'notifications/admin/notices/read-all',
+    // Tests of up to ten emails to the admin's own address: the body names emails, never an address.
+    'notifications/admin/mail-texts/test',
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
     'blog/admin/taxonomy/tags',
@@ -1887,6 +1894,17 @@ const CURSOR = /^[A-Za-z0-9._~:=-]{1,256}$/;
  * its own 400; a closed list here silently dropped the key of every list added later (BUG-008).
  */
 const GENERIC_LIST_KEY = /^admin(\.[a-z][a-z0-9-]*){2,3}$/;
+/** The search and the filters of the Emails list, its counts and its file. */
+const MAIL_TEXT_FILTER_KEYS = [
+  'q',
+  'recipient',
+  'topic',
+  'text',
+  'translation',
+  'editor',
+  'changedFrom',
+  'changedTo',
+] as const;
 /** The filter keys of the Deliveries list and of its file. */
 const DELIVERY_FILTER_KEYS = [
   'tab',
@@ -2281,6 +2299,25 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'customers/admin/groups': ['counts'],
   'lists/admin/saved-filters': ['listKey'],
   'notifications/admin/notices': ['show', 'before'],
+  'notifications/admin/mail-texts': [
+    'view',
+    ...MAIL_TEXT_FILTER_KEYS,
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'notifications/admin/mail-texts/counts': MAIL_TEXT_FILTER_KEYS,
+  'notifications/admin/mail-texts/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    ...MAIL_TEXT_FILTER_KEYS,
+    'sort',
+    'direction',
+  ],
   'storefront/admin/slides': ['state', 'position'],
   // The view, search, filters, sort and page mode of the Popups super list, its counts and export.
   'storefront/admin/popups': [
@@ -3708,6 +3745,20 @@ const PROMOTION_REVIEW_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   sort: /^(opened|decided|starts)$/,
   direction: /^(asc|desc)$/,
 };
+
+const MAIL_TEXT_SHAPES = {
+  view: /^(all|customers|sellers|admins|agents|edited|attention)$/,
+  q: /^.{1,120}$/s,
+  recipient: /^[a-z]{1,20}$/,
+  topic: /^[a-z]{1,20}$/,
+  text: /^(default|edited|draft)$/,
+  translation: /^(up-to-date|out-of-date|not-translated)$/,
+  editor: UUID,
+  changedFrom: ISO_INSTANT,
+  changedTo: ISO_INSTANT,
+  sort: /^(recipient|name|topic|subject|changed)$/,
+  direction: /^(asc|desc)$/,
+} as const;
 
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   'promotions/admin/reviews/list': {
@@ -5288,6 +5339,19 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'notifications/admin/notices': { show: /^(unread|read|all)$/, before: UUID },
+  'notifications/admin/mail-texts': {
+    ...MAIL_TEXT_SHAPES,
+    page: /^[1-9][0-9]{0,2}$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'notifications/admin/mail-texts/counts': MAIL_TEXT_SHAPES,
+  'notifications/admin/mail-texts/export': {
+    ...MAIL_TEXT_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: /^[a-z]{1,10}(,[a-z]{1,10}){0,5}$/,
+    ids: /^[a-z0-9.,-]+$/,
+  },
   'promotions/admin/promotions': {
     owner: /^PLATFORM$/,
     type: new RegExp(`^${SLIDE_OFFER_TYPE}(,${SLIDE_OFFER_TYPE}){0,3}$`),
@@ -5589,6 +5653,8 @@ const DELETE_QUERY_KEYS_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<s
 const QUERY_VALUE_MAX = 512;
 /** A longer value for a key that carries a list: 200 ids of 36 characters and 199 commas. */
 const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
+  // Every email of the list by its name (about 110 of at most 60 characters).
+  'notifications/admin/mail-texts/export:ids': 8000,
   'catalog/admin/products:ids': 3700,
   // 100 category ids of 36 characters and 99 commas.
   'catalog/admin/business-activities/reach:categoryIds': 3700,
@@ -5739,6 +5805,10 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/reviews/list',
   'promotions/admin/reviews/list/counts',
   'promotions/admin/reviews/list/export',
+  // The Emails list, its counts and its file: a bad filter refuses, never widens what is reset or tested.
+  'notifications/admin/mail-texts',
+  'notifications/admin/mail-texts/counts',
+  'notifications/admin/mail-texts/export',
   // The pages a link names: a bad ref refuses, never answers the first pages of the list instead.
   'storefront/admin/link-pages',
   'storefront/admin/site-menus/link-pages',
@@ -5915,6 +5985,8 @@ const PAGE_KEYS = [
 /** The two panels as the languages module names them. */
 const PANEL_SURFACE = /^(seller|admin)-panel$/;
 
+const MAIL_ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){1,5}$/;
+
 const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':page': (value) => UUID.test(value) || PAGE_KEYS.includes(value),
   // A landing page, which has an id and no key.
@@ -5938,6 +6010,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   // An occasion of the Market and one of its years (marketing plan PR 4.1).
   ':occasion': (value) => /^[a-z][a-z0-9-]{0,39}$/.test(value),
   ':year': (value) => /^2[01][0-9]{2}$/.test(value),
+  // An email of the registry, by its name (notifications, email texts plan).
+  ':mail': (value) => value.length <= 100 && MAIL_ID.test(value),
   // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
   ':area': (value) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(value),
 };
@@ -5980,6 +6054,9 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The terms of an occasion, with the version seen.
   PATCH: ['marketing/admin/occasions/:occasion'],
   POST: [
+    // The draft of an email's text, back to the default or thrown away; nothing that is sent changes.
+    'notifications/admin/mail-texts/:mail/draft/reset',
+    'notifications/admin/mail-texts/:mail/draft/discard',
     // A module added to a slot.
     'storefront/admin/pages/:page/slots/:slot/modules',
     // An earlier version copied into the draft, the draft published (storefront.page.publish) and

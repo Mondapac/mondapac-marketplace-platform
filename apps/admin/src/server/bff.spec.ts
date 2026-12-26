@@ -8639,3 +8639,73 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
 });
+
+describe('relay of the Emails list (email texts plan PR 1.6)', () => {
+  const list = 'notifications/admin/mail-texts';
+  const mail = `${list}/ordering.order.confirmation`;
+  const editor = '0190a000-0000-7000-8000-000000000001';
+  const filters = `q=order&recipient=customer&topic=order&text=edited&translation=out-of-date&editor=${editor}&changedFrom=2026-12-01T00%3A00%3A00.000Z&changedTo=2026-12-26T00%3A00%3A00.000Z`;
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' || method === 'DELETE' ? {} : { body: '{}' }),
+      }),
+      target.split('?')[0]!.split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    ['GET', list],
+    [
+      'GET',
+      `${list}?view=attention&${filters}&sort=changed&direction=desc&page=2&pageSize=100&paging=pages`,
+    ],
+    ['GET', `${list}/counts?${filters}`],
+    [
+      'GET',
+      `${list}/export?format=xlsx&columns=recipient%2Csubject&ids=ordering.order.confirmation%2Cidentity.mail.sign-in&view=all&${filters}&sort=name&direction=asc`,
+    ],
+    ['POST', `${list}/test`],
+    ['POST', `${mail}/draft/reset`],
+    ['POST', `${mail}/draft/discard`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    `${list}?view=drafts`,
+    `${list}?text=changed`,
+    `${list}?editor=me`,
+    `${list}?changedFrom=yesterday`,
+    `${list}?q=${'a'.repeat(121)}`,
+    `${list}?pageSize=500`,
+    `${list}/counts?translation=old`,
+    `${list}/export?format=pdf`,
+    `${list}/export?format=csv&ids=a%2Fb`,
+  ])('refuses %s instead of answering more than was asked', async (target) => {
+    expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
+  });
+
+  it.each([
+    ['POST', list],
+    ['DELETE', list],
+    ['GET', `${list}/test`],
+    ['GET', `${mail}/draft/reset`],
+    ['POST', `${mail}/publish`],
+    ['POST', `${list}/Ordering.order/draft/reset`],
+    ['POST', `${list}/order/draft/reset`],
+    ['POST', `${list}/..%2Forders/draft/reset`],
+    ['POST', `${list}/a.${'b'.repeat(100)}/draft/reset`],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});

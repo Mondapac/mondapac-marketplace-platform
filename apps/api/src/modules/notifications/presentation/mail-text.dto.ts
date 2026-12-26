@@ -6,8 +6,10 @@ import {
   MAX_SUBJECT_LENGTH,
   type EditedMailText,
 } from '../../../platform/mail/texts/edited-text';
+import { LIST_PAGING_MODES, type ListPagingMode } from '../../../platform/list-query';
 import type {
   MailEditability,
+  MailTextListAttention,
   MailTextListView,
 } from '../application/use-cases/list-mail-texts.use-case';
 import {
@@ -66,6 +68,8 @@ export class MailTextIssueBody {
 }
 
 export class MailTextSummaryBody {
+  @ApiProperty({ description: 'The email and its state: names the row in `ids` of an export.' })
+  id!: string;
   @ApiProperty()
   mail!: string;
   @ApiProperty(STATE)
@@ -95,23 +99,67 @@ export class MailTextSummaryBody {
   @ApiProperty()
   hasDraft!: boolean;
   @ApiProperty({
-    enum: ['misfit', 'default-changed'],
-    nullable: true,
+    enum: ['misfit', 'default-changed', 'translation-outdated'],
+    isArray: true,
     description:
-      'misfit: the edited text no longer fits, so the default is sent. default-changed: the default changed since.',
+      'misfit: the edited text no longer fits, so the default is sent. default-changed: the default ' +
+      'changed since. translation-outdated: a translation is behind the text.',
   })
-  attention!: 'misfit' | 'default-changed' | null;
+  attention!: readonly MailTextListAttention[];
+  @ApiProperty({
+    nullable: true,
+    type: [String],
+    description:
+      'The added languages whose translation is behind; null when it cannot be read now.',
+  })
+  outdatedLanguages!: readonly string[] | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   changedAt!: string | null;
   @ApiProperty({ nullable: true, type: String })
   changedByName!: string | null;
 }
 
+export class MailTextEditorBody {
+  @ApiProperty()
+  id!: string;
+  @ApiProperty()
+  name!: string;
+}
+
 export class MailTextListBody {
   @ApiProperty({ description: 'The switch of the Market. Off: nothing can be published.' })
   isEditingOn!: boolean;
+  @ApiProperty({
+    description:
+      'False: the translations could not be looked at, so `attention` and the `translation` filter are incomplete.',
+  })
+  isTranslationStateKnown!: boolean;
+  @ApiProperty({
+    type: [MailTextEditorBody],
+    description: 'The admins who made the last change of any email, for the `editor` filter.',
+  })
+  editors!: readonly MailTextEditorBody[];
   @ApiProperty({ type: [MailTextSummaryBody] })
-  mails!: readonly MailTextSummaryBody[];
+  items!: readonly MailTextSummaryBody[];
+  @ApiProperty()
+  page!: number;
+  @ApiProperty()
+  pageSize!: number;
+  @ApiProperty({ enum: LIST_PAGING_MODES })
+  paging!: ListPagingMode;
+  @ApiProperty({ nullable: true, type: Number, description: 'Null with `paging=prev-next`.' })
+  total!: number | null;
+  @ApiProperty()
+  hasNext!: boolean;
+}
+
+export class MailTextCountsBody {
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'number' },
+    description: 'By view: all, customers, sellers, admins, agents, edited, attention.',
+  })
+  counts!: Readonly<Record<string, number>>;
 }
 
 export class MailPartBody {
@@ -453,9 +501,12 @@ export const draftBody = (draft: DraftView): MailTextDraftBody => ({
   publishSubject: draft.publishSubject,
 });
 
-export const mailTextListBody = ({ isEditingOn, mails }: MailTextListView): MailTextListBody => ({
-  isEditingOn,
-  mails: mails.map((item) => ({
+export const mailTextListBody = (list: MailTextListView): MailTextListBody => ({
+  isEditingOn: list.isEditingOn,
+  isTranslationStateKnown: list.isTranslationStateKnown,
+  editors: list.editors.map(({ id, name }) => ({ id, name })),
+  items: list.items.map((item) => ({
+    id: item.id,
     mail: item.mailId,
     state: item.stateId,
     name: item.mail.name,
@@ -468,10 +519,16 @@ export const mailTextListBody = ({ isEditingOn, mails }: MailTextListView): Mail
     editability: item.editability,
     isEdited: item.isEdited,
     hasDraft: item.hasDraft,
-    attention: item.attention,
+    attention: [...item.attention],
+    outdatedLanguages: item.outdatedLanguages,
     changedAt: item.changedAt?.toString() ?? null,
     changedByName: item.changedByName,
   })),
+  page: list.page,
+  pageSize: list.pageSize,
+  paging: list.paging,
+  total: list.total,
+  hasNext: list.hasNext,
 });
 
 export const mailTextBody = (view: MailTextView): MailTextBody => ({

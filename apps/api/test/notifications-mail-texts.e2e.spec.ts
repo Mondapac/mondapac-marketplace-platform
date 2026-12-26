@@ -6,6 +6,8 @@ import request from 'supertest';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { CountMailTexts } from '../src/modules/notifications/application/use-cases/count-mail-texts.use-case';
+import { ExportMailTexts } from '../src/modules/notifications/application/use-cases/export-mail-texts.use-case';
 import { DiscardMailTextDraft } from '../src/modules/notifications/application/use-cases/discard-mail-text-draft.use-case';
 import { ListMailTexts } from '../src/modules/notifications/application/use-cases/list-mail-texts.use-case';
 import { PreviewMailText } from '../src/modules/notifications/application/use-cases/preview-mail-text.use-case';
@@ -52,6 +54,8 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
   });
   const USE_CASES = [
     ['list', ListMailTexts],
+    ['counts', CountMailTexts],
+    ['export', ExportMailTexts],
     ['view', ViewMailText],
     ['history', ViewMailTextHistory],
     ['save', SaveMailTextDraft],
@@ -138,46 +142,53 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
   const mail = { name: 'Order shipped', recipient: 'customer', topic: 'orders', family: 'order' };
 
   it('answers the list, one email and its history, never cached', async () => {
+    const row = {
+      sentWhen: 'when it is shipped',
+      subject: 'On its way',
+      version: 3,
+      editability: 'editable',
+      isEdited: true,
+      hasDraft: false,
+      attention: ['translation-outdated'],
+      outdatedLanguages: ['fa'],
+      changedByName: 'Ada',
+    };
+    const page = { page: 1, pageSize: 25, paging: 'pages', total: 1, hasNext: false };
+    const editors = [{ id: ADMIN, name: 'Ada' }];
     next = ok({
+      ...page,
       isEditingOn: true,
-      mails: [
+      isTranslationStateKnown: true,
+      editors,
+      items: [
         {
+          ...row,
+          id: SHIPPED,
           mailId: SHIPPED,
           stateId: null,
           mail,
-          sentWhen: 'when it is shipped',
-          subject: 'On its way',
-          version: 3,
-          editability: 'editable',
-          isEdited: true,
-          hasDraft: false,
-          attention: null,
+          words: 'not in the answer',
+          isTranslated: true,
           changedAt: START,
-          changedByName: 'Ada',
+          changedBy: ADMIN,
         },
       ],
     });
-    const listed = await call('get', TEXTS);
+    const listed = await call('get', `${TEXTS}?view=edited&page=1`);
     expect([listed.status, listed.headers['cache-control']]).toEqual([200, 'no-store']);
     expect(listed.body).toEqual({
+      ...page,
       isEditingOn: true,
-      mails: [
-        {
-          mail: SHIPPED,
-          state: null,
-          ...mail,
-          sentWhen: 'when it is shipped',
-          subject: 'On its way',
-          version: 3,
-          editability: 'editable',
-          isEdited: true,
-          hasDraft: false,
-          attention: null,
-          changedAt: START.toString(),
-          changedByName: 'Ada',
-        },
+      isTranslationStateKnown: true,
+      editors,
+      items: [
+        { ...row, id: SHIPPED, mail: SHIPPED, state: null, ...mail, changedAt: START.toString() },
       ],
     });
+
+    next = ok({ all: 92, edited: 1 });
+    const counted = await call('get', `${TEXTS}/counts?q=order`);
+    expect(counted.body).toEqual({ counts: { all: 92, edited: 1 } });
 
     const subject = { id: 'subject', type: 'subject', name: 'Subject', text: 'Sent', lock: null };
     next = ok({
@@ -223,6 +234,29 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
     expect(calls.at(-1)!.input).toEqual({ mailId: SHIPPED, stateId: null, before: 7 });
     await call('get', `${one}/history?before=-1`);
     expect(calls.at(-1)!.input).toMatchObject({ before: 'invalid' });
+  });
+
+  it('sends the list as a file, and a refusal as JSON', async () => {
+    const chunks = (async function* () {
+      yield await Promise.resolve('Email ID\r\n');
+    })();
+    next = ok({
+      filename: 'emails-2026-12-24.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks,
+    });
+    const file = await call('get', `${TEXTS}/export?ids=${SHIPPED}`);
+    expect([file.status, file.text]).toEqual([200, 'Email ID\r\n']);
+    expect(file.headers).toMatchObject({
+      'cache-control': 'no-store',
+      'content-disposition': 'attachment; filename="emails-2026-12-24.csv"',
+      'x-content-type-options': 'nosniff',
+    });
+    expect(calls.at(-1)).toMatchObject({ name: 'export', input: { ids: SHIPPED } });
+    next = err({ code: 'batch.too-large', max: 200 });
+    const refused = await call('get', `${TEXTS}/export`);
+    expect(refused.status).toBe(413);
+    expect(refused.body).toMatchObject({ details: { max: 200 } });
   });
 
   it('passes every change of a draft to its use case', async () => {
