@@ -2,9 +2,9 @@
 
 export const LIST_PERMISSION = 'sellers.seller.view';
 /** Tabs read from the seller files: search and filters work here. */
-export const FILE_TABS = ['awaiting-review', 'incomplete', 'all'] as const;
+export const FILE_TABS = ['awaiting-review', 'changes-needed', 'incomplete', 'all'] as const;
 /** Tabs paged through identity's state (slice 6b): shown only when `stateCounts` comes back. */
-export const STATE_TABS = ['changes-needed', 'not-approved', 'approved', 'suspended'] as const;
+export const STATE_TABS = ['not-approved', 'approved', 'suspended'] as const;
 export const TABS = [...FILE_TABS, ...STATE_TABS] as const;
 export type Tab = (typeof TABS)[number];
 export type StateTab = (typeof STATE_TABS)[number];
@@ -51,10 +51,7 @@ export interface SellerListCounts {
   readonly awaitingReview: { readonly onboarding: number; readonly identityChange: number };
   readonly incomplete: number;
   readonly all: number;
-  /**
-   * Sellers a reviewer asked for changes (ADR-0071 decision 1.8). Left out by an older API, which
-   * counts rejected sellers who may apply again in `stateCounts.changesNeeded`.
-   */
+  /** Sellers a reviewer asked for changes (ADR-0071 decision 1.8); left out by an older API. */
   readonly changesNeeded?: number;
 }
 

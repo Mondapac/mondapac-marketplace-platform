@@ -270,6 +270,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       registerLookups,
       registerPolicy,
       taxProfiles,
+      changesRequests,
     }),
     withdraw: new MyFileWithdraw(gate, { ...common, files, accessReader: access }),
   };
@@ -741,7 +742,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         expect(t.revisions.rows.size).toBe(0);
       });
 
-      it('reads a rejected seller as changes-needed when the Market has no limit', async () => {
+      it('lets a rejected seller apply again when the Market has no limit', async () => {
         const t = setUp(code);
         const s = seller(t, code);
         await complete(t, code, s);
@@ -750,7 +751,10 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
 
         const read = await t.read.execute(s.context, {});
 
-        expect(read.ok && read.value.status).toBe('changes-needed');
+        expect(read.ok && read.value).toMatchObject({
+          status: 'not-approved',
+          mayApplyAgain: true,
+        });
       });
 
       it('does not re-apply for a pending seller', async () => {
@@ -773,6 +777,42 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         ok: false,
         error: { code: 'file.not-found' },
       });
+    });
+
+    it('allows one more submission for each changes request, in the window of the next one only (ADR-0071)', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await t.saveGeneral.execute(s.context, GENERAL);
+      const submit = async () => {
+        const refused = await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
+        return refused.ok ? 'ok' : refused.error.code;
+      };
+      const five = async () => {
+        for (let i = 0; i < 5; i += 1) expect(await submit()).toBe('file.incomplete');
+      };
+      const ask = () =>
+        t.changesRequests.put(market(code), s.sellerId, {
+          revisionId: t.ids.next<'BusinessFileRevision'>(),
+          requestedByAccountId: t.ids.next<'Account'>(),
+          requestedAt: START,
+          marks: [{ part: 'slug', reason: 'unclear', note: null }],
+        });
+      await five();
+      expect(await submit()).toBe('request.throttled');
+
+      // The refused sixth attempt was counted, so one request does not reach the seventh.
+      ask();
+      expect(await submit()).toBe('request.throttled');
+
+      t.clock.advance(Temporal.Duration.from({ hours: 25 }));
+      ask();
+      await five();
+      expect(await submit()).toBe('file.incomplete');
+      expect(await submit()).toBe('request.throttled');
+
+      t.clock.advance(Temporal.Duration.from({ hours: 25 }));
+      await five();
+      expect(await submit()).toBe('request.throttled');
     });
 
     it('allows five submissions a day per file and then throttles with a retry time', async () => {
@@ -1507,7 +1547,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       });
     });
 
-    it('shows outside-service-area, changes-needed and suspended from the live access state', async () => {
+    it('shows outside-service-area, not-approved and suspended from the live access state', async () => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
@@ -1523,11 +1563,11 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       t.access.set(s.sellerId, 'rejected');
       const rejected = await t.read.execute(s.context, {});
       expect(rejected.ok && rejected.value).toMatchObject({
-        status: 'changes-needed',
+        status: 'not-approved',
         mayApplyAgain: true,
         changesRequested: null,
       });
-      // No re-application left (slice 7b): the same rejection reads "not approved".
+      // No re-application left (slice 7b): the same status, and no way to apply again.
       t.access.set(s.sellerId, 'rejected', true);
       const notApproved = await t.read.execute(s.context, {});
       expect(notApproved.ok && notApproved.value).toMatchObject({

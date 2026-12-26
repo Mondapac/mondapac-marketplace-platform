@@ -10,7 +10,12 @@ import {
   type WithdrawCause,
 } from './revision-kinds';
 import type { DecisionIntent } from './decision-intent';
-import { BusinessFileSubmitted, BusinessFileWithdrawn, SellerFileCreated } from './events';
+import {
+  BusinessFileChangesRequested,
+  BusinessFileSubmitted,
+  BusinessFileWithdrawn,
+  SellerFileCreated,
+} from './events';
 import type { Sealed } from './sealed';
 import type { ShopSlug } from './shop-slug';
 import type { StoreName } from './store-name';
@@ -516,6 +521,26 @@ export class SellerFile {
           cause: input.cause,
           byKind: input.byKind,
         },
+      }),
+    );
+  }
+
+  /**
+   * Records that a reviewer asked for changes on this revision (ADR-0071 decision 1): it is now the
+   * open request, in place of an earlier one. The draft stays as it is.
+   */
+  recordChangesRequest(revisionId: Id<'BusinessFileRevision'>, now: Temporal.Instant): void {
+    if (this.#state.hasApprovedRevision) {
+      throw new TypeError('recordChangesRequest: the file has an approved revision');
+    }
+    this.touch(now);
+    this.#state = Object.freeze({ ...this.#state, changesRevisionId: revisionId });
+    this.#events.push(
+      BusinessFileChangesRequested.record({
+        aggregateId: this.#state.sellerId,
+        aggregateVersion: this.#state.version,
+        occurredAt: now,
+        payload: { sellerId: this.#state.sellerId, revisionId },
       }),
     );
   }

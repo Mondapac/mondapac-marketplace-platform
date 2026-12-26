@@ -188,7 +188,7 @@ into `identity`; decision 4 writes the tax registration period at approval, from
 | (draft) → `pending`, kind `onboarding` | Submit by the Seller Owner (not in acting-as, 6.4), or by an admin with `sellers.seller.edit` (brief s4 c); at most 5 submissions per 24 h per file (6.5). Guards: no pending revision; the draft is complete (all mandatory fields; the identifier when the Market requires it, Q3); the address is in a ServiceArea with `seller_onboarding_enabled` (4.3); the register check of the current value is not a definite negative (7.7); the slug can be held (T1); `identity` state is `pending` or `rejected`; a re-application (state `rejected`) is accepted by `identity`'s re-apply (7.3) | Snapshot written; content hash; the slug held; event `sellers.business-file-submitted.v1`; its handler asks `identity` to notify reviewers (7.5) or, when approval is required neither at registration nor by the current policy, tries the automatic approval (7.3, M1) | SEL-03, AC 5, AC 6, AC 11 |
 | (approved file) → `pending`, kind `identity-change` | The Seller Owner requests a change of store name, business name, identifier or address after approval, through `my-business-identity.request-change` only: the request carries the new values (draft saves are refused on an approved file with `file.change-request-required`; phone and contact email change only through `my-contact.save`; Hassan L2). Guards, inside the use case: a recent re-confirmation (`identity.hasRecentConfirmation`, 10 minutes, bound to the session, never satisfied in acting-as; R-2, 6.4); no pending revision of either kind; the same completeness and area checks; a register lookup when the identifier changed | The approved revision stays live and every facade keeps answering from it (AC 20); mail to the sign-in address (10); event; audit `sellers.identity-change.requested` | Q4, AC 20 |
 | `pending` → `withdrawn` | The draft field that the revision holds is edited by the seller or an admin (after a warning; brief s4 a 7); the seller cancels a pending identity change; `identity` refuses a re-apply at the limit (7.3) | The revision leaves the queue (AC 10); the slug stays held; the cause (`edited`, `cancelled`, `reapply-refused`), who caused it (`seller`, `admin`) and the instant are kept on the revision and returned by `my-file.read` (Jafar 4); event; a cancelled identity change is audited `sellers.identity-change.cancelled` | Brief s5, AC 10 |
-| `pending` → `changes-requested` (onboarding only) | A reviewer asks for changes (ADR-0071 decision 1; 11.10). Read from release 1, written from release 2 | Final. The file points at the revision until a decision on a later one; the draft stays open and the slug held; event; mail | ADR-0071 |
+| `pending` → `changes-requested` (onboarding only) | `review.request-changes`: a reviewer marks parts, each with a reason and, if wanted, a text (ADR-0071 decision 1; 11.10). Guards: `identity` state is `pending`; revision N is pending; no decision in flight | Final. The file points at the revision until a decision on a later one; the draft stays open and the slug held; event; mail | ADR-0071 |
 | `pending` → `approved` (onboarding) | Only through the decision steps of 7.3: a reviewer holding `identity.seller-access.approve` approves revision N, or the automatic approval when approval is required neither at registration nor now and every check passes (7.3, Hassan M1). Guards in the first step: revision N is the pending one; required review checks recorded; register check acceptable (3.4); identifier claim taken | `approvedRevisionId` = N; the previous approved revision (none on onboarding) `superseded`; on onboarding, `identity` records the decision with `basisId` = N | SEL-03, AC 9, AC 10, AC 21, AC 32, AC 33 |
 | `pending` → `approved` (identity change) | A reviewer with `sellers.identity-change.approve` (6.1). Same guards; no `identity` call (the access state does not change) | Pointer moves; the old identifier claim released and the new one taken in the same unit; slug unchanged (only an admin changes it); mail to the sign-in address; event | Q4, AC 20 |
 | `pending` → `rejected` | Onboarding: a reviewer rejects through `identity` with a reason (7.3). Identity change: a reviewer with `sellers.identity-change.approve` rejects with a reason code from the list of 4.1 (no free text in `sellers`; Hassan's rule against quoting register values in a reason, brief s5) | Onboarding: the seller sees `identity`'s reason (owner only) and may correct and submit again. Identity change: the approved revision stays; the owner sees the reason code; mail. `my-file.read` returns only the latest identity-change revision when it is `rejected` and no later revision exists: it shows until the owner starts a new request; there is no dismissal state. Older rejected requests stay as revisions, read only through `business-history.read` (Jafar 5) | Decision 9 of the identity brief, AC 11, AC 20 |
@@ -212,21 +212,19 @@ request types do not have these fields; AC 16); a `pending` revision while anoth
 
 ### 3.3 What the seller sees (computed; brief s4 table)
 `identity` state (from `sellerAccessOf`) × `sellers` file state × ServiceArea. Codes are API
-codes; words are Reza's with ux-copy (brief s4: "Changes needed", never "Rejected", while a
-re-application is possible). *ADR-0071 decision 1.8 (2026-12-25): `changes-needed` becomes "`pending`, and
-the reviewer asked for changes"; every `rejected` seller is `not-approved`, and a separate field says
-whether they may apply again. Built in two releases (11.10): in the first the
-field exists and an open request already reads `changes-needed`, while a rejected seller who may apply
-again still reads it too.*
+codes; words are Reza's with ux-copy. The first that applies is shown, in this order: suspended,
+approved, `awaiting-review`, `not-approved`, `outside-service-area`, `changes-needed`,
+`details-incomplete`, `ready-to-submit` (ADR-0071 decision 1.8). The field `mayApplyAgain` says whether a
+rejected seller may submit again.
 
 | Code | When | The seller can |
 |---|---|---|
 | `details-incomplete` | `pending`, no pending revision, draft incomplete | Complete and save |
-| `outside-service-area` | `pending` or `rejected`, the address is outside every area with onboarding on | Save; not submit. When the area is switched on, submit with no new sign-up (AC 6) |
-| `ready-to-submit` | `pending` or `rejected`, draft complete, no pending revision | Submit |
+| `outside-service-area` | `pending`, the address is outside every area with onboarding on | Save; not submit. When the area is switched on, submit with no new sign-up (AC 6) |
+| `ready-to-submit` | `pending`, draft complete, no pending revision | Submit |
 | `awaiting-review` | A pending onboarding revision | Read; edit after a warning (withdraws) |
-| `changes-needed` | `rejected`, re-application possible (`identity` status read says so; ID 8.6 row 2) | Read the reason (owner only), correct, submit again |
-| `not-approved` | `rejected` at the re-apply limit | Nothing but the contact route; see 16.2 item 1 for the way out |
+| `changes-needed` | `pending`, no pending revision, an open changes request (11.10) | Read what to change (owner only), correct, submit again |
+| `not-approved` | `rejected` | Read the reason (owner only). With `mayApplyAgain`: correct and submit again. At the re-apply limit: nothing but the contact route; see 16.2 item 1 for the way out |
 | `approved` | `approved`; an `identity-change` revision may be pending beside it | The whole panel by role; see the pending value beside the current one, cancel it |
 | `suspended` | `suspended` | No session (`identity`); listed here only for the admin view |
 | `file-check-needed` | `identity` `approved`, no approved revision (Phase 2 test data only; 3.1) | Nothing; not eligible to sell; an admin sees the flag in the list (7.8). No path until a mini-review designs one (Ali change 1) |
@@ -413,6 +411,7 @@ enforces; no work now.
 | `business-history.read` | `permissions [sellers.business-history.view]` | — | Audited per read (VER-14, AC 26); slice 19 |
 | `review.record-check`, `review.relookup`, `review.record-manual-check` | `permissions [sellers.seller-file.review]` | — | Only on the pending revision. The re-lookup also works before any submission, for any seller that is not approved: a definite negative already closes the submission, so it could not be cleared otherwise (seller sign-up PR 2.1b, 7.7) |
 | `review.approve`, `review.reject` (single and bulk) | `permissions [identity.seller-access.approve]` | — | 7.3; bulk carries `[{ sellerId, revisionId }]`, at most 50, 10 bulk requests per minute per admin (Hassan M2) |
+| `review.request-changes` | `permissions [identity.seller-access.approve]` | — | 11.10; one seller at a time, by a person, never in bulk |
 | `identity-change.approve`, `.reject` | `permissions [sellers.identity-change.approve]` | — | 3.1 |
 | `seller.edit`, `seller.change-slug`, `seller.submit-on-behalf`, `seller.correct-timezone` | `permissions [sellers.seller.edit]` | — | Audited. The admin route is the only one in acting-as (6.4). On an awaiting-review seller an edit of a reviewed field withdraws the pending revision after a warning (3.1, Jafar 4). For a seller with an approved revision, `seller.correct-timezone` is refused (`seller.use-identity-edit`): the admin corrects the zone through `seller.edit-approved-identity` (H1), which approves a revision carrying it, so the corrected zone reaches `approvedSellerZones` at once and is reviewed (7.1a row 9; Ali F3) |
 | `seller.edit-approved-identity` | `permissions [sellers.seller.edit, sellers.identity-change.approve]` (both) | — | Hassan H1: an edit of business identity on an approved seller; reviewer-approval guards of 3.1; applies at once and notifies the owner (brief s5); audited |
@@ -471,7 +470,7 @@ a fixed window from the first reservation; a counter store that cannot answer fa
 | Market budget | 1,000 calls per Market per 24 h; alert at 80%; the periodic job uses at most 50% |
 | Slug check | 30 per minute and 300 per 24 h per account. `my-file.save-slug` reserves this limit **and** the saves limit before any work: it refuses `slug.taken`, so it is as much a probe as a check (Q-M25) |
 | Saves (`my-file.save-*`, `validate-identifier`, profile, contact and store-settings saves) | 60 per minute and 1,000 per 24 h per account |
-| Submissions (submit, submit again, request-change) | 5 per 24 h per seller file; the reviewer notice coalesced to at most 1 per seller per 6 h (R-3) |
+| Submissions (submit, submit again, request-change) | 5 per 24 h per seller file, one more for each changes request in the window in which the seller next submits (ADR-0071 decision 1.6; a withdrawal earns none); the reviewer notice coalesced to at most 1 per seller per 6 h (R-3) |
 | Withdraw and cancel | 10 per 24 h per seller file (14.4 Q-M22) |
 | Bulk approve or reject | 50 ids per request; 10 requests per minute per admin |
 | Facade batch (`sellerSummaries`, `sellingEligibility`, `approvedSellerZones`) | 100 ids per call; `approvedSellerZones` answers an empty list with an empty map without reading, and refuses whole a call of more than 100 entries (before or after collapsing duplicates) or with a malformed id (7.1a row 4) |
@@ -630,16 +629,14 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | Periodic re-check (slice 11, P2) | A job per Market: approved sellers whose result is older than the re-check interval (90 days), in bounded batches, using at most 50% of the Market budget per window (Hassan L7); it flags the seller for the admin (`sellers.admin_flags`, 14.4 Q-M20) and changes no state (AC 35) |
 
 ### 7.8 The seller list (SEL-14) without a join
-*ADR-0071 decision 1.8 (2026-12-25): "Changes needed" will be read from `sellers`' rows; "Not approved" is
-every rejected seller.*
-
 The list reads `sellers`' rows (store name and slug prefix search; exact identifier through
 `IdentifierIndex`; file state) and, per page, one `identity.sellerAccountSummaries` call for state,
-owner name and sign-in email (ID 8.1). Tabs: "All", "Awaiting review" and "Incomplete" come from
-`sellers`' rows (every seller has a file, so "All" is `sellers`' list); "Changes needed", "Not
-approved", "Approved" and "Suspended" page through `identity`'s list of seller ids by state (R-6)
+owner name and sign-in email (ID 8.1). Tabs: "All", "Awaiting review", "Changes needed" (an open
+changes request and no pending revision) and "Incomplete" come from
+`sellers`' rows (every seller has a file, so "All" is `sellers`' list); "Not
+approved" (every rejected seller), "Approved" and "Suspended" page through `identity`'s list of seller ids by state (R-6)
 and are decorated from `sellers`. **Text search works on the tabs read from `sellers`' rows ("All",
-"Awaiting review", "Incomplete") and is not offered on an `identity` state tab in Phase 3** (the
+"Awaiting review", "Changes needed", "Incomplete") and is not offered on an `identity` state tab in Phase 3** (the
 single rule; 14.3 Reza 9 agrees; Jafar 2). The flag `file-check-needed` (3.3) is a filter on "All". Target: 25 rows per page, 95th percentile under
 200 ms (technical-spec s3.2), measured with Mojtaba.
 
@@ -769,6 +766,7 @@ never a name, phone, address, identifier, reason text or register value.
 | `sellers.business-details.viewed` | Every decrypting read under `sellers.business-details.view` (`seller.read-details`, `review.read`, `reviewerBusinessDetails`); `after` holds the read kind (Hassan M4) |
 | `sellers.review-check.recorded`, `sellers.register.manual-check-recorded`, `sellers.register.relookup-requested` | Reviewer, or the editing admin of 3.1 (H1) |
 | `sellers.identity-change.approved`, `.rejected` | Reviewer |
+| `sellers.seller-file.changes-requested` | Reviewer (ADR-0071 decision 1); `after` holds the revision id and the part and reason codes, never a text |
 | `sellers.minimum-order.changed` | Seller or admin, with the actor recorded (18). `before` and `after` hold `{ set, amount (minor units), currency }`: a public commercial value, not personal data, so it is allowed here as an exception to the list above |
 | `sellers.allowed-product-types.changed`, `sellers.category-proposals.changed`, `sellers.ai-switch.changed` | Admin (AC 14, AC 15; "who, when, before and after") |
 | `sellers.market-settings.changed` | Admin (AC 19); written by the change use case in the same unit as the platform store's history row (ADR-0026 decision 3; 14.1) |
@@ -912,6 +910,10 @@ has the measured pace of identity's slices.
 - `SellerFile.changesRevisionId` names the open request. It stays through a later submission, so a withdrawn one shows the request again; an approval or a rejection of a later revision clears it.
 - `my-file.read` gives the request with its texts to the Seller Owner while no submission waits. `review.read` gives it beside the new submission; in a masked answer the texts are null. Neither says who asked. A text that cannot be opened makes the read `sellers.unavailable`, never an empty text.
 - `mayApplyAgain` (my file, draft progress, both seller lists): true or false for a rejected seller, null for any other. No limit in the Market gives true.
+- `POST /sellers/admin/:sellerId/review/request-changes` `{ revisionId, changes: [{ part, reason, note? }] }`, with the key of a rejection. The reviewer names the revision they read; a change of the file since then loses the version compare-and-set under the row lock, as for approve and reject, and answers `conflict.stale`. The unit ends the revision (`UPDATE … WHERE status = 'pending'`), stores the request, writes the audit row and appends the event. The same request sent again by the same reviewer, also a click at the same moment, is answered as done and writes nothing; another one is `conflict.stale`. `identity` is only read. A decision of `identity` that arrives late for that revision is logged as `sellers.decision-orphaned` and moves nothing.
+- The mail to the Seller Owner says that changes are needed, never which or why. `not-confirmed` is the one reason the server takes for the part `identifier`: no code may say that another seller holds it. A reviewer's free text is not checked for that; the form warns (PR 2.4b).
+- **The daily limit.** Each request adds one submission to the 24-hour window in which the seller next submits: the first attempt after it writes that window on the request (`extra_submission_window_at`), in the unit that counts the attempt.
+- The admin panel's server does not forward the route yet: PR 2.4b adds it with the button. **Condition for that:** the seller panel already shows the marks (PR 2.5, or a plain read-only list before it). Without it the mail sends the seller to a page that does not say what to change, and the seller spends the extra submission blind.
 - **Two releases.** Release 1: the tables, every reader, the mail handler, both panels accepting both shapes. Release 2: the use case that writes a request, and the change of meaning (3.3: every rejected seller is `not-approved`). Release 2 starts only when every API node, every worker node and both panels run release 1: an older node cannot read the status `changes-requested`, and an older seller panel tells a rejected seller who may apply again that no application is left.
 
 ## 12. Dependencies (for the owner's bundled list, ADR-0018 decision 8)
