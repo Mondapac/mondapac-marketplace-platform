@@ -297,6 +297,35 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     ]);
   });
 
+  it('gives one shop the lower rates of many sources at once, with no overlap and no gap', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const sources = Array.from({ length: 8 }, sourceOf);
+    const answers = await Promise.all(
+      sources.map((source) => grant(source, rateFor(sellerId, null))),
+    );
+    expect(answers).toEqual(Array(8).fill(ok('granted')));
+    const given = (await Promise.all(sources.map(rewardsOf)))
+      .flat()
+      .sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
+    expect(String(given[0]!.startsAt)).toBe('2026-10-14T10:00:00Z');
+    expect(given.slice(1).map((one) => String(one.startsAt))).toEqual(
+      given.slice(0, -1).map((one) => String(one.endsAt)),
+    );
+  });
+
+  it('gives two shops their lower rates when several sources name them in either order', async () => {
+    const [one, two] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const both = (referrer: Id<'Seller'>, shop: Id<'Seller'>) =>
+      grant(
+        sourceOf(),
+        { part: 'REFERRER_RATE', sellerId: referrer, rateBps: 500, months: 1, capMinor: null },
+        rateFor(shop, null),
+      );
+    expect(
+      await Promise.all([both(one, two), both(two, one), both(one, two), both(two, one)]),
+    ).toEqual(Array(4).fill(ok('granted')));
+  });
+
   it('gives nothing while the tax answer is open, and says so; a finished grant stays given', async () => {
     const sellerId = ids.next<'Seller'>();
     const [given, waiting] = [sourceOf(), sourceOf()];

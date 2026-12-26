@@ -75,6 +75,7 @@ const toHold = (row: HoldRow): RewardHold => ({
  * {@link CommissionRewardRepository} on the four `commission_payouts.commission_reward*` tables,
  * scoped by `marketId` in every `where`. A row is locked by an UPDATE that changes nothing that
  * matters (the application client sends no raw SQL), one row after the other in the order of the ids.
+ * The next lower-rate period of a seller has no row yet: `lockRates` takes a named advisory lock.
  */
 export class PrismaCommissionRewardRepository implements CommissionRewardRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -140,6 +141,12 @@ export class PrismaCommissionRewardRepository implements CommissionRewardReposit
       orderBy: { id: 'asc' },
     });
     return rows.map(toReward);
+  }
+
+  async lockRates(market: MarketContext, sellerIds: readonly Id<'Seller'>[]) {
+    for (const sellerId of [...new Set(sellerIds)].sort()) {
+      await this.prisma.namedQuery(market, 'commission-payouts.lock-seller-rewards', { sellerId });
+    }
   }
 
   async lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>) {
