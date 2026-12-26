@@ -227,7 +227,9 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
       };
       return `INSERT INTO loyalty.program_versions (${Object.keys(row).join()}) VALUES (${Object.values(row).join()})`;
     };
-    const early = T0.add({ hours: 24 * 60 - 1 }).toString();
+    // The least the rule `points-notice` allows.
+    const least = LAW_RULES['points-notice'].fields[0]!.min;
+    const early = T0.add({ hours: 24 * least - 1 }).toString();
     await refused(version({ worse: 'true', effective_from: `'${early}'` }), CHECK);
     await refused(version({ rewards: `'{}'` }), CHECK);
     await refused(version({ expiry_months: '0' }), CHECK);

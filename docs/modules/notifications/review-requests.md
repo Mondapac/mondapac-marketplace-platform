@@ -23,7 +23,7 @@ marketing email get it (no separate opt-out list).
   `reviewed` or `closed`. Overlapping runs send once; a failed send is not repeated. The first
   failure (reviews, legal, identity or the transport) ends the run. Rows are deleted 30 days after
   the delivery, in every mode.
-- **Limits:** quiet hours, an identified sender and two marketing mails a week
+- **Limits:** quiet hours, an identified sender and the most marketing messages
   (docs/modules/notifications/marketing-mail-limits.md). In quiet hours no stage is taken.
 - **Content:** templates `review-request-first` and `review-request-second` (family `marketing`, pill topic `order`, "Your order"):
   the link to the buyer's reviews page (`notifications.reviewRequests.reviewsPage`, sign-in needed),

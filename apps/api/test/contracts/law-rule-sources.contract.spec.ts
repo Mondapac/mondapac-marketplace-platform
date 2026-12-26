@@ -7,7 +7,7 @@ import { join, relative } from 'node:path';
 const SRC = join(__dirname, '../../src');
 /** Every key of the Market file that is a rule's starting value; a new rule adds its own. */
 const STARTING_KEYS =
-  /\b(limitsMinor|yearStartMonth|taxEvidenceRetentionDays|minDaysAtPrice|marketingMail)\b/;
+  /\b(limitsMinor|yearStartMonth|taxEvidenceRetentionDays|marketingMail)\b|\bpromotions\??\.wasPrice\b|\bwasPrice\??\.(?:windowDays|minDaysAtPrice)\b/;
 /** Where the key is declared, where it becomes a starting value, and pages that show the rule in force. */
 const MAY_NAME = [
   'modules/settings/application/tax-settings.ts',

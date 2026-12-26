@@ -107,8 +107,8 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
         expect(await fits({ ...values('min'), [name]: min - 1 })).toBe(false);
         expect(await fits({ ...values('min'), [name]: String(min) })).toBe(false);
         expect(await fits({ ...values('min'), [name]: min + 0.5 })).toBe(false);
-        const { [name]: _gone, ...rest } = values('min');
-        expect(await fits(rest)).toBe(false);
+        const others = Object.entries(values('min')).filter(([key]) => key !== name);
+        expect(await fits(Object.fromEntries(others))).toBe(false);
       }
       expect(await fits({ ...values('min'), extra: 1 })).toBe(false);
       expect(await fits([1])).toBe(false);

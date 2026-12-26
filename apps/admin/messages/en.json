@@ -27002,13 +27002,13 @@
       },
       "points-notice": {
         "name": "Notice before points get worse",
-        "about": "How long before a worse points program starts its buyers are told.",
+        "about": "Buyers are told this long before a worse points program starts.",
         "effect": "It counts for programs published after the start. Buyers already told of a change keep its day.",
         "too-early": "A shorter notice needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled. The earliest it can start is {day}."
       },
       "plan-notice": {
         "name": "Notice before a plan gets worse",
-        "about": "How long before a worse membership plan starts its members are told. For buyer and seller plans.",
+        "about": "A worse membership plan of buyers or sellers starts at least this long after you publish it. Nothing tells the members automatically yet.",
         "effect": "It counts for plan versions published after the start. A version already scheduled keeps its day.",
         "too-early": "A shorter notice needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled. The earliest it can start is {day}."
       }

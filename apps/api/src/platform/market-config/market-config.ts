@@ -2475,7 +2475,7 @@ const marketSchema = z
      * active fewer days than this, or a discount above this share, needs approval before the
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
-     * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
+     * `windowDays` days (AU 28 of 90); a starting value only (ADR-0076). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. `gstRulingConfirmed`: false until the tax adviser has
      * ruled on platform-funded discounts; until then a platform-funded or co-funded promotion can
      * be created and applied in test mode only. The same answer opens the points of a purchase
@@ -2835,7 +2835,8 @@ const marketSchema = z
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
-         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all. A
+         * starting value only (ADR-0076).
          */
         marketingMail: z
           .strictObject({ quietFrom: clockTime, quietUntil: clockTime })
