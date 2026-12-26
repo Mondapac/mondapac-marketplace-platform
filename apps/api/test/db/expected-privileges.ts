@@ -942,7 +942,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['reason_code', 'status', 'updated_at', 'updated_by_account_id', 'version'],
     },
-    // Commission and money settings PR 6: a version is written once, then approved or cancelled.
+    // Commission and money settings PR 6: a version is written once, then approved, cancelled or announced.
     'wallet.limit_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

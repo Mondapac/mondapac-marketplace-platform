@@ -58,10 +58,10 @@ let history: readonly LimitChange[];
 let currency: string;
 let limitsFail: boolean;
 
-async function mount(canManageLimits = true) {
+async function mount(canManageLimits = true, canManage = true) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <SettingsPanel canManage canManageLimits={canManageLimits} csrfToken="csrf" />
+      <SettingsPanel canManage={canManage} canManageLimits={canManageLimits} csrfToken="csrf" />
     </NextIntlClientProvider>,
   );
   await screen.findByRole('region', { name: 'Limits and times' });
@@ -136,10 +136,10 @@ describe('the limits of the customer wallet', () => {
   it('never shows a number when the read fails, and reads again on request', async () => {
     limitsFail = true;
     await mount();
-    expect(await screen.findByText('The numbers could not be loaded.')).toBeTruthy();
+    expect(await screen.findByText('The limits and times could not be loaded.')).toBeTruthy();
     expect(screen.queryByText(BALANCE)).toBeNull();
     limitsFail = false;
-    await press('Try again');
+    await press('Load again');
     expect(await screen.findByText(BALANCE)).toBeTruthy();
   });
 
@@ -190,7 +190,7 @@ describe('the limits of the customer wallet', () => {
   it('sends nothing while the amount or the reason is wrong', async () => {
     await mount();
     await open(BALANCE, 'Change');
-    await press('Change now');
+    await press('Continue');
     expect(screen.getByText('This is the value in force. Enter another one.')).toBeTruthy();
     expect(screen.getByText('Write at least 10 characters.')).toBeTruthy();
     type(/^New amount/, '2000.01');
@@ -216,6 +216,84 @@ describe('the limits of the customer wallet', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>(/^New amount/).value).toBe('400');
     expect(screen.getByLabelText<HTMLTextAreaElement>(/^Reason/).value).toBe(REASON);
+  });
+
+  it('keeps the dialog and the last list when loading again fails', async () => {
+    await mount();
+    await open(BALANCE, 'Change');
+    type(/^New amount/, '400');
+    type(/^Reason/, REASON);
+    guarded.mockResolvedValueOnce(refused(409, 'conflict.stale'));
+    await press('Change now');
+    limitsFail = true;
+    await press('Load again');
+    expect(screen.getByRole('alert').textContent).toContain('could not be loaded');
+    expect(screen.getByLabelText<HTMLInputElement>(/^New amount/).value).toBe('400');
+    limitsFail = false;
+    await press('Load again');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change now' })).toBeTruthy();
+  });
+
+  it('says so when another change waits after loading again, and does not open that one', async () => {
+    await mount();
+    await open(BALANCE, 'Change');
+    type(/^New amount/, '400');
+    type(/^Reason/, REASON);
+    guarded.mockResolvedValueOnce(refused(409, 'limit.pending'));
+    await press('Change now');
+    limits = [limit({ pending: pending() }), staffCap()];
+    await press('Load again');
+    expect(screen.getByRole('dialog', { name: 'This changed meanwhile' })).toBeTruthy();
+    await press('Close');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says so when the change to cancel has started', async () => {
+    const startsAt = '2026-12-29T10:00:00Z';
+    limits = [limit({ pending: pending({ startsAt }) })];
+    await mount();
+    await open(BALANCE, 'View the next change');
+    await press('Cancel this change');
+    type(/^Reason for cancelling/, REASON);
+    guarded.mockResolvedValueOnce(refused(409, 'limit.started'));
+    await press('Cancel this change');
+    expect(screen.getByRole('alert').textContent).toContain('has started');
+    limits = [limit({ amount: '7500', since: startsAt, followsId: 'c1' })];
+    await press('Load again');
+    expect(screen.getByRole('dialog', { name: 'This changed meanwhile' })).toBeTruthy();
+    expect((await rowOf(BALANCE)).textContent).toContain('$75.00');
+  });
+
+  it('shows an error, not the old number, when the list cannot be read after a change', async () => {
+    await mount();
+    await open(BALANCE, 'Change');
+    type(/^New amount/, '400');
+    type(/^Reason/, REASON);
+    limitsFail = true;
+    await press('Change now');
+    expect(await screen.findByText('The limits and times could not be loaded.')).toBeTruthy();
+    expect(screen.queryByText(BALANCE)).toBeNull();
+  });
+
+  it('calls only the part view only that the role cannot change', async () => {
+    const line = 'Your role can see these limits and times but not change them.';
+    await mount(true, false);
+    expect(await screen.findByRole('button', { name: `Change: ${BALANCE}` })).toBeTruthy();
+    expect(screen.getByText('Partly view only')).toBeTruthy();
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    await mount(false, true);
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.queryByText(/view only$/i)).toBeNull();
+  });
+
+  it('says when nobody could check who may approve', async () => {
+    limits = [staffCap({ pending: pending({ blockedBy: 'access.unavailable' }) })];
+    await mount();
+    const dialog = await open(STAFF, 'View the next change');
+    expect(dialog.textContent).toContain('Who may approve this could not be checked');
+    expect(within(dialog).queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
   it('lets a second admin approve, and not the one who asked', async () => {
@@ -289,8 +367,8 @@ describe('the limits of the customer wallet', () => {
       },
     ];
     await mount();
-    fireEvent.click(await screen.findByRole('button', { name: /^View history of these/ }));
-    const drawer = await screen.findByRole('dialog', { name: 'History of these numbers' });
+    fireEvent.click(await screen.findByRole('button', { name: 'View history' }));
+    const drawer = await screen.findByRole('dialog', { name: 'History of limits and times' });
     await waitFor(() => expect(drawer.textContent).toContain('$75.00'));
     for (const text of [
       'Former team member',

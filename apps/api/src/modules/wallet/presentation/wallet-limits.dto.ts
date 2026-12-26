@@ -30,6 +30,7 @@ export class WalletLimitPendingBody {
       'limit.second-admin-required',
       'limit.second-admin-waiting',
       'limit.second-admin-missing',
+      'access.unavailable',
     ],
     nullable: true,
     description: 'What stops the reader from approving it; null: nothing.',
@@ -68,13 +69,8 @@ export class WalletLimitsBody {
 export class WalletLimitChangeBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty(SETTING) setting!: string;
-  @ApiProperty({
-    ...AMOUNT,
-    type: String,
-    nullable: true,
-    description: 'The amount in force when it was asked for; null: not known any more.',
-  })
-  before!: string | null;
+  @ApiProperty({ ...AMOUNT, description: 'The amount in force when it was asked for.' })
+  before!: string;
   @ApiProperty(AMOUNT) amount!: string;
   @ApiProperty() reason!: string;
   @ApiProperty(INSTANT) requestedAt!: string;

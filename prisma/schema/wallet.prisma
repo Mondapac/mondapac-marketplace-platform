@@ -254,6 +254,8 @@ model WalletLimitVersion {
   setting       String
   /// Minor units of the Market currency, days or months, by setting.
   amount        BigInt
+  /// The amount in force when this one was asked for. The direction of a change is checked against it.
+  amountBefore  BigInt    @map("amount_before")
   /// The change in force when this one was asked for. The ones not cancelled are one chain, so one
   /// change waits at most (partial index in the migration).
   supersedesId  String?   @map("supersedes_id") @db.Uuid

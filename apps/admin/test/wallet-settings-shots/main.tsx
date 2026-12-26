@@ -131,7 +131,7 @@ const changes: LimitChange[] = [
     ...change,
     id: 'c4',
     amount: '10000',
-    reason: 'Trial.',
+    reason: 'A trial for one week.',
     cancelledAt: '2026-12-24T03:00:00Z',
     cancelledBy: 'Omar Hassan',
     cancelReason: 'Not agreed with finance.',

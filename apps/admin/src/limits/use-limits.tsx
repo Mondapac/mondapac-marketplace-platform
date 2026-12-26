@@ -1,6 +1,14 @@
 'use client';
 
-import { Badge, Button, CARD_TABLE, LoadError, SettingsSection, SkeletonRows } from '@mondapac/ui';
+import {
+  Badge,
+  Button,
+  CARD_TABLE,
+  Dialog,
+  LoadError,
+  SettingsSection,
+  SkeletonRows,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
@@ -48,17 +56,26 @@ export function useLimits({
   const t = useTranslations('limits');
   const instant = useInstant();
   const [read, setRead] = useState<Limits | 'loading' | 'failed'>('loading');
-  const [open, setOpen] = useState<{ readonly kind: 'change' | 'pending'; readonly of: string }>();
+  const [open, setOpen] = useState<{
+    readonly of: string;
+    /** The waiting change that is open; null: the dialog that asks for a new one. */
+    readonly changeId: string | null;
+  }>();
   // An answer to an older read is dropped, so it never overwrites a newer one.
   const attempt = useRef(0);
-  const load = useCallback(async (): Promise<boolean> => {
-    const mine = ++attempt.current;
-    const result = await callApi<Limits>('GET', path);
-    if (mine !== attempt.current) return false;
-    if (!result.ok && result.failure.status === 401) window.location.assign('/session-ended');
-    setRead(result.ok ? result.body : 'failed');
-    return result.ok;
-  }, [path]);
+  // `keepOnFailure`: a dialog is open over the list, and says itself that the read failed.
+  const load = useCallback(
+    async (keepOnFailure = false): Promise<boolean> => {
+      const mine = ++attempt.current;
+      const result = await callApi<Limits>('GET', path);
+      if (mine !== attempt.current) return false;
+      if (!result.ok && result.failure.status === 401) window.location.assign('/session-ended');
+      if (result.ok) setRead(result.body);
+      else if (!keepOnFailure) setRead('failed');
+      return result.ok;
+    },
+    [path],
+  );
   useEffect(() => {
     void load();
   }, [load]);
@@ -74,8 +91,22 @@ export function useLimits({
   });
   const close = () => setOpen(undefined);
   const chosen = limits?.limits.find(({ setting }) => setting === open?.of);
-  const shared = { currency, path, csrfToken, onClose: close, onReload: load };
+  // After a new read the row may no longer be what the dialog is about: it waits now, started or is gone.
+  const moved =
+    open !== undefined && limits !== null && (chosen?.pending?.id ?? null) !== open.changeId;
+  const shared = {
+    currency,
+    path,
+    csrfToken,
+    onClose: close,
+    onReload: () => load(true),
+    onDone: () => {
+      close();
+      void load();
+    },
+  };
 
+  const at = (when: string) => <span className="whitespace-nowrap">{instant(when)}</span>;
   const nextOf = ({ unit, pending }: Limit) => {
     if (pending === null) return <span className="text-fg-muted">{t('none')}</span>;
     const amount = text(pending.amount, unit);
@@ -84,7 +115,7 @@ export function useLimits({
         <span className="tabular-nums">
           {pending.startsAt === null
             ? amount
-            : t('next', { amount, when: instant(pending.startsAt) })}
+            : t.rich('next', { amount, when: () => at(pending.startsAt!) })}
         </span>
         {pending.startsAt === null ? <Badge tone="attention">{t('needs-approval')}</Badge> : null}
       </span>
@@ -106,7 +137,7 @@ export function useLimits({
           <LoadError
             className="flex flex-col items-start gap-3"
             message={t('load-failed')}
-            retryLabel={t('retry')}
+            retryLabel={t('reload')}
             onRetry={() => {
               setRead('loading');
               void load();
@@ -117,6 +148,11 @@ export function useLimits({
     }
     return (
       <>
+        {canManage ? null : (
+          <p className="m-0 border-b border-line-row px-5 py-3 text-sm text-fg-muted">
+            {t('view-only')}
+          </p>
+        )}
         <div className="relative overflow-x-auto">
           <table className={CARD_TABLE.table}>
             <caption className="sr-only">{title}</caption>
@@ -150,7 +186,7 @@ export function useLimits({
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
                       <span className={limit.since === null ? 'text-fg-muted' : undefined}>
-                        {limit.since === null ? t('starting-value') : instant(limit.since)}
+                        {limit.since === null ? t('starting-value') : at(limit.since)}
                       </span>
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
@@ -162,7 +198,9 @@ export function useLimits({
                           variant="secondary"
                           size="sm"
                           aria-label={t(`${kind}-of`, { name: words.name })}
-                          onClick={() => setOpen({ kind, of: limit.setting })}
+                          onClick={() =>
+                            setOpen({ of: limit.setting, changeId: limit.pending?.id ?? null })
+                          }
                         >
                           {t(`${kind}-button`)}
                         </Button>
@@ -193,7 +231,7 @@ export function useLimits({
     content,
     overlay: (
       <>
-        {open?.kind === 'change' && chosen !== undefined && chosen.pending === null ? (
+        {open !== undefined && !moved && chosen !== undefined && chosen.pending === null ? (
           <ChangeLimitDialog
             {...shared}
             limit={chosen}
@@ -201,7 +239,7 @@ export function useLimits({
             actionKey={actions.change}
           />
         ) : null}
-        {open?.kind === 'pending' && chosen !== undefined && chosen.pending !== null ? (
+        {open !== undefined && !moved && chosen !== undefined && chosen.pending !== null ? (
           <PendingLimitDialog
             {...shared}
             key={chosen.pending.id}
@@ -211,6 +249,16 @@ export function useLimits({
             actions={actions}
             canManage={canManage}
           />
+        ) : null}
+        {moved ? (
+          <Dialog
+            open
+            title={t('moved-title')}
+            onClose={close}
+            actions={<Button onClick={close}>{t('close')}</Button>}
+          >
+            <p className="m-0">{t('moved-body')}</p>
+          </Dialog>
         ) : null}
         {history.drawer}
       </>

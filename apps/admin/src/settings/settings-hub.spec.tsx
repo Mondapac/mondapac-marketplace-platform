@@ -103,7 +103,7 @@ describe('SettingsHub', () => {
     expect(
       screen.getByRole('link', {
         name: 'Customer wallet',
-        description: 'Store credit for customers, on or off',
+        description: 'Store credit on or off, and its limits and times',
       }),
     ).toBeTruthy();
     expect(

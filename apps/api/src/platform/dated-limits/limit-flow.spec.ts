@@ -338,7 +338,7 @@ describe.each([['AU'], ['ZZ']] as const)('dated limits in market %s', (code) => 
     await made(admin, 'fee-cap', 400n, first.id);
     const history = await viewLimitHistory(deps, admin);
     if (!history.ok) throw new Error('refused');
-    expect(history.value.map(({ before, version }) => [before, version.amount])).toEqual([
+    expect(history.value.map(({ version }) => [version.amountBefore, version.amount])).toEqual([
       [450n, 400n],
       [file['fee-cap'], 450n],
     ]);
@@ -393,6 +393,20 @@ describe('a limit that needs a second admin', () => {
     expect(await approve(omar, request.id)).toEqual(err({ code: 'access.unavailable' }));
   });
 
+  it('tells each reader what stops them from approving', async () => {
+    await made(sara, 'staff-cap', 30_000n);
+    const blockedFor = async (context: CallContext) => {
+      const view = await viewLimits(deps, context);
+      if (!view.ok) throw new Error(view.error.code);
+      return view.value.limits.find(({ pending }) => pending !== null)!.pending!.blockedBy;
+    };
+    expect(await blockedFor(sara)).toBe('limit.second-admin-required');
+    expect(await blockedFor(omar)).toBeNull();
+    expect(await blockedFor(as('AU', FRESH))).toBe('limit.second-admin-waiting');
+    settled = null;
+    expect(await blockedFor(omar)).toBe('access.unavailable');
+  });
+
   it('is withdrawn by one admin before the approval', async () => {
     const request = await made(sara, 'staff-cap', 30_000n);
     clock.set(T0.add({ hours: 500 }));
@@ -402,10 +416,47 @@ describe('a limit that needs a second admin', () => {
   });
 });
 
+describe('a refusal of the database', () => {
+  const refusal = (sqlState: string, constraint: string) =>
+    Object.assign(new Error('refused'), {
+      name: 'DriverAdapterError',
+      cause: {
+        originalCode: sqlState,
+        originalMessage: `new row violates constraint "${constraint}"`,
+      },
+    });
+  const answerTo = (error: Error) => {
+    limits.insert = () => Promise.reject(error);
+    return change(as('AU'), 'fee-cap', 10n);
+  };
+
+  it('by the guard or the chain means that the page is old', async () => {
+    const stale = err({ code: 'conflict.stale' });
+    expect(await answerTo(refusal('23001', 'x_guard'))).toEqual(stale);
+    expect(await answerTo(refusal('23505', 'limit_versions_chain_key'))).toEqual(stale);
+  });
+
+  it('for any other reason is a fault and throws', async () => {
+    for (const [state, constraint] of [
+      ['23514', 'limit_versions_amount_check'],
+      ['23505', 'limit_versions_pkey'],
+    ] as const) {
+      await expect(answerTo(refusal(state, constraint))).rejects.toThrow('refused');
+    }
+  });
+});
+
+it('answers a Market where the module is not set up as unavailable', async () => {
+  deps = { ...deps, currency: () => null };
+  expect(await viewLimits(deps, as('AU'))).toEqual(err({ code: 'access.unavailable' }));
+});
+
 it('reads amounts and reasons strictly', () => {
   expect(parseLimitAmount('0')).toBe(0n);
   expect(parseLimitAmount('999999999999999999')).toBe(999_999_999_999_999_999n);
   expect(parseLimitReason(`  ${REASON} `)).toBe(REASON);
+  // Persian joins and separates letters with zero-width characters.
+  expect(parseLimitReason('می\u200cخواهیم سقف را بالا ببریم')).not.toBeNull();
   expect(parseLimitReason('too short')).toBeNull();
   expect(parseLimitReason('x'.repeat(501))).toBeNull();
   expect(parseLimitReason(`${REASON}\u0000`)).toBeNull();

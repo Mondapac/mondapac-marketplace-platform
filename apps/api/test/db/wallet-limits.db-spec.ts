@@ -96,6 +96,7 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s (database)", (cod
       tenant_id: 'default',
       setting: 'expiring-soon-days',
       amount: 5,
+      amount_before: 6,
       supersedes_id: null,
       reason: REASON,
       requested_at: now,
@@ -155,7 +156,12 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s (database)", (cod
       }
       for (const amount of [min, max]) {
         await sql.query('BEGIN');
-        await insert({ setting, amount });
+        await insert({
+          setting,
+          amount,
+          amount_before: max + 1n,
+          starts_at: new Date(Date.now() + 73 * HOURS),
+        });
         await sql.query('ROLLBACK');
       }
     }
@@ -192,12 +198,44 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s (database)", (cod
     });
   });
 
+  it('lets no change in the risky direction start at once or without a second admin', async () => {
+    const risky = [
+      ['balance-cap', 5, 4],
+      ['spend-confirm-above', 5, 4],
+      ['promo-expiry-months', 5, 4],
+      ['promo-expiry-months', 5, 6],
+      ['admin-issue-cap', 5, 4],
+      ['admin-daily-cap', 5, 4],
+      // Nothing changes.
+      ['expiring-soon-days', 5, 5],
+    ] as const;
+    for (const [setting, amount, before] of risky) {
+      await expect(insert({ setting, amount, amount_before: before })).rejects.toMatchObject({
+        code: CHECK,
+        constraint: 'limit_versions_direction_check',
+      });
+    }
+    // Nor does a cap of an admin wait without one.
+    await expect(
+      insert({
+        setting: 'admin-issue-cap',
+        amount_before: 4,
+        starts_at: new Date(Date.now() + 73 * HOURS),
+      }),
+    ).rejects.toMatchObject({ constraint: 'limit_versions_direction_check' });
+  });
+
   it('a safe change is in force at once; the next one follows it', async () => {
     const first = starting.expiringSoonDays + 1;
     expect(await change('expiring-soon-days', BigInt(first))).toMatchObject({ ok: true });
     expect(await inForce()).toEqual({ ...starting, expiringSoonDays: first });
     expect(await change('expiring-soon-days', BigInt(first + 1))).toMatchObject({ ok: true });
     expect(await inForce()).toEqual({ ...starting, expiringSoonDays: first + 1 });
+    // The amount it says it replaces is the one of the change it follows.
+    const followed = await follows('expiring-soon-days');
+    await expect(
+      insert({ amount: 7, amount_before: first, supersedes_id: followed }),
+    ).rejects.toMatchObject({ code: RESTRICT });
     // Two changes never follow the same one.
     await expect(insert({ amount: 7 })).rejects.toMatchObject({ code: UNIQUE });
   });
@@ -238,8 +276,11 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s (database)", (cod
     expect((await inForce()).adminDailyCapMinor).toBe(starting.adminDailyCapMinor);
     const history = await viewLimitHistory(deps, as(OMAR));
     expect(history.ok && history.value[0]).toMatchObject({
-      version: { id: asked.value.id, approvedBy: OMAR },
-      before: starting.adminDailyCapMinor,
+      version: {
+        id: asked.value.id,
+        amountBefore: starting.adminDailyCapMinor,
+        approvedBy: OMAR,
+      },
       requestedBy: 'Sara',
     });
   });
@@ -268,6 +309,7 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s (database)", (cod
         id,
         setting: 'spend-confirm-above',
         amount: 7,
+        amount_before: 8,
         requested_at: new Date(Date.now() - 80 * HOURS),
         starts_at: new Date(Date.now() - 8 * HOURS),
       },

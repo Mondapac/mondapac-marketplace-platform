@@ -31,5 +31,12 @@ export function SettingsPanel({
     canManage: canManageLimits,
     csrfToken,
   });
-  return <SettingsForm canManage={canManage} csrfToken={csrfToken} limits={limits} />;
+  return (
+    <SettingsForm
+      canManage={canManage}
+      canManageLimits={canManageLimits}
+      csrfToken={csrfToken}
+      limits={limits}
+    />
+  );
 }

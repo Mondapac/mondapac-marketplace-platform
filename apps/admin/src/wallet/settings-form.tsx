@@ -58,11 +58,14 @@ const TONE: Readonly<Record<WalletState, BadgeTone>> = {
 export function SettingsForm({
   canManage,
   csrfToken,
+  canManageLimits = false,
   limits,
 }: {
   readonly canManage: boolean;
   readonly csrfToken: string;
   /** The section of the wallet's numbers, and its dialogs, which stay outside the page's form. */
+  /** The admin may change those limits: the page then does not call itself view only. */
+  readonly canManageLimits?: boolean;
   readonly limits?: { readonly section: ReactNode; readonly overlay: ReactNode };
 }) {
   const t = useTranslations('wallet');
@@ -282,8 +285,13 @@ export function SettingsForm({
       />
     ) : null,
     canManage ? null : (
-      <SettingsViewOnlyBanner key="view-only" title={root('settings.view-only.title')}>
-        {root('settings.view-only.body')}
+      <SettingsViewOnlyBanner
+        key="view-only"
+        title={root(
+          canManageLimits ? 'settings.view-only.title-partly' : 'settings.view-only.title',
+        )}
+      >
+        {root(canManageLimits ? 'settings.view-only.body-partly' : 'settings.view-only.body')}
       </SettingsViewOnlyBanner>
     ),
     problem === null ? null : (

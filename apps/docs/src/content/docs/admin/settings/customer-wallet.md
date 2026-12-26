@@ -17,7 +17,7 @@ sources:
 This page controls store credit for every customer of a Market. You choose here whether customers can use the wallet, and you change the numbers behind it, such as the most credit one customer can hold.
 
 - <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Customer wallet**.
-- <i class="i-users"></i> **Who can use it:** admins whose role can see the wallet settings. Only a Platform Administrator can change the limits and times, see [Who can do what](#who-can-do-what).
+- <i class="i-users"></i> **Who can use it:** admins whose role can see the wallet settings. Platform Administrators can change the limits and times, see [Who can do what](#who-can-do-what).
 
 ## Change the state of the wallet
 
@@ -29,7 +29,7 @@ This page controls store credit for every customer of a Market. You choose here 
 | **Frozen** | Like Paused, for a security or legal problem |
 
 1. Under **Danger zone**, choose the **New state**. For Paused and Frozen, choose a reason too. For the others, write a note for the reviewer.
-2. Select **Review change** and confirm.
+2. Select **Review change**. For Off, Paused and Frozen, confirm in the window that opens; Active goes straight to the code.
 3. Enter the code from your authenticator app.
 
 ## Change a limit or a time
@@ -56,11 +56,11 @@ A change never touches the past. Credit that a customer already has keeps its en
 While a change waits, its row shows it under **Next change**, and **View** opens it.
 
 - **To approve:** another Platform Administrator selects **View**, reads the values and the reason, selects **Approve** and enters a code. You cannot approve a change you asked for. An admin counts 3 days after getting the role, with two-step codes switched on.
-- **To cancel:** any Platform Administrator selects **View**, then **Cancel this change**, writes a reason and enters a code. This works until one minute before the start.
+- **To cancel:** any admin who can change these selects **View**, then **Cancel this change**, writes a reason and enters a code. This works until one minute before the start.
 
 A setting has one waiting change at a time. To choose another value, cancel the waiting one first.
 
-All admins who can see this page get a notification when a change is asked for, scheduled, cancelled or starts. **View history of these numbers** shows the latest 100 changes: who, the value before and after, the reason, and who approved or cancelled it.
+All admins who can see this page get a notification when a change is asked for, scheduled, cancelled or starts. The one about a start can come about 10 minutes later; the new value counts from the exact time. **View history** shows the latest 100 changes: who, the value before and after, the reason, and who approved or cancelled it.
 
 ## Who can do what
 
@@ -68,7 +68,7 @@ All admins who can see this page get a notification when a change is asked for, 
 | --- | --- |
 | Open the page and the history | `wallet.settings.view` |
 | Change the state of the wallet | `wallet.settings.manage` |
-| Change, approve or cancel a limit or a time | `wallet.limits.manage`, which only Platform Administrators have |
+| Change, approve or cancel a limit or a time | `wallet.limits.manage`. Platform Administrators have it, and so does a custom role they give it to. Only Platform Administrators count for a second approval |
 
 Nobody can change a limit while signed in as a seller.
 
@@ -83,4 +83,4 @@ Before Christmas, Sara wants admins to give up to $75 without help. She selects 
 | "This change needs a second admin, and fewer than two Platform Administrators count." | Nobody could approve it | Give a second person the role, let them switch on two-step codes, and wait 3 days |
 | "Another admin changed this meanwhile." | Someone was faster | Select **Load again** and look at the row |
 | "This change has started, or starts within a minute" | It is too late to cancel | Make a new change back to the old value |
-| "The numbers could not be loaded." | The values could not be read. The page never shows a guess | Select **Try again** |
+| "The limits and times could not be loaded." | The values could not be read. The page never shows a guess | Select **Load again** |

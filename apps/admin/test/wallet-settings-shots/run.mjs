@@ -45,7 +45,7 @@ const shots = [
     'list',
     async (page) => {
       await change('9999')(page);
-      await page.getByRole('button', { name: 'Change now' }).click();
+      await page.getByRole('button', { name: 'Continue' }).click();
     },
   ],
   [
@@ -71,7 +71,7 @@ const shots = [
     'history',
     'list',
     async (page) => {
-      await open('View history of these numbers')(page);
+      await open('View history')(page);
       await page.getByText('More goodwill credit').first().waitFor();
     },
   ],

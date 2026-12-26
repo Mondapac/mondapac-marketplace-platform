@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp } from '../authz';
@@ -50,6 +51,8 @@ export type LimitSecondAdminIssue =
   /** Fewer than two admins count, so nobody could approve it. */
   | 'limit.second-admin-missing';
 
+const logger = new Logger('DatedLimits');
+
 const HISTORY_ROWS = 100;
 const ADMINS_NEEDED = 2;
 
@@ -64,8 +67,11 @@ export interface LimitPendingView {
   /** Null: it waits for a second admin. */
   readonly startsAt: Temporal.Instant | null;
   readonly cancellable: boolean;
-  /** What stops the admin who reads the page from approving it; null: nothing, or no approval needed. */
-  readonly blockedBy: LimitSecondAdminIssue | null;
+  /**
+   * What stops the admin who reads the page from approving it; null: nothing, or no approval needed.
+   * `access.unavailable`: who counts as a second admin could not be read.
+   */
+  readonly blockedBy: LimitSecondAdminIssue | 'access.unavailable' | null;
 }
 
 export interface LimitView<S extends string> {
@@ -85,8 +91,6 @@ export interface LimitsView<S extends string> {
 
 export interface LimitHistoryRow<S extends string> {
   readonly version: LimitVersion<S>;
-  /** The amount in force when it was asked for; null: it cannot be told any more. */
-  readonly before: bigint | null;
   readonly requestedBy: string | null;
   readonly approvedBy: string | null;
   readonly cancelledBy: string | null;
@@ -144,9 +148,10 @@ const secondAdminIssue = (
   settled: readonly Id<'Account'>[] | null,
   approver: Id<'Account'>,
   requester: Id<'Account'>,
-): LimitSecondAdminIssue | null => {
+): LimitSecondAdminIssue | 'access.unavailable' | null => {
   if (approver === requester) return 'limit.second-admin-required';
-  return settled !== null && settled.includes(approver) && settled.includes(requester)
+  if (settled === null) return 'access.unavailable';
+  return settled.includes(approver) && settled.includes(requester)
     ? null
     : 'limit.second-admin-waiting';
 };
@@ -162,6 +167,8 @@ export async function viewLimits<S extends string>(
   const { market } = context;
   const reader = adminOf(context);
   if (reader === null) return err({ code: 'access.denied' });
+  const currency = deps.currency(market);
+  if (currency === null) return err({ code: 'access.unavailable' });
   const read = await deps.unitOfWork.run<readonly LimitVersion<S>[], never>(
     market,
     async () => ok(await deps.repository.live(market)),
@@ -210,7 +217,7 @@ export async function viewLimits<S extends string>(
       },
     ];
   });
-  return ok({ currency: deps.currency(market), limits });
+  return ok({ currency, limits });
 }
 
 function peopleOf(versions: readonly LimitVersion[]): readonly Id<'Account'>[] {
@@ -229,29 +236,17 @@ export async function viewLimitHistory<S extends string>(
 ): Promise<Result<readonly LimitHistoryRow<S>[], LimitFailure>> {
   const { market } = context;
   if (adminOf(context) === null) return err({ code: 'access.denied' });
-  const read = await deps.unitOfWork.run<
-    Record<'latest' | 'live', readonly LimitVersion<S>[]>,
-    never
-  >(
+  const read = await deps.unitOfWork.run<readonly LimitVersion<S>[], never>(
     market,
-    async () => {
-      const latest = await deps.repository.latest(market, HISTORY_ROWS);
-      return ok({ latest, live: await deps.repository.live(market) });
-    },
+    async () => ok(await deps.repository.latest(market, HISTORY_ROWS)),
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { latest, live } = read.value;
-  // A change that another one follows has started, so it is never a cancelled one.
-  const amounts = new Map(live.map(({ id, amount }) => [id, amount]));
-  const beforeOf = ({ setting, supersedesId }: LimitVersion<S>) =>
-    supersedesId === null ? deps.fileAmount(market, setting) : (amounts.get(supersedesId) ?? null);
-  const names = await deps.namesOf(context, peopleOf(latest));
+  const names = await deps.namesOf(context, peopleOf(read.value));
   const nameOf = (id: Id<'Account'> | null) => (id === null ? null : (names.get(id) ?? null));
   return ok(
-    latest.map((version) => ({
+    read.value.map((version) => ({
       version,
-      before: beforeOf(version),
       requestedBy: nameOf(version.requestedBy),
       approvedBy: nameOf(version.approvedBy),
       cancelledBy: nameOf(version.cancelledBy),
@@ -279,11 +274,26 @@ async function spendCode<S extends string>(
 }
 
 /**
- * The guard trigger, the CHECKs or a unique index said no. All of it is checked here first, so they
- * answer only when two clocks differ: the admin looks again.
+ * The guard trigger or the index of the chain (`…_chain_key` in every module) said no. Both are checked
+ * here first, so they answer when another writer was faster or two clocks differ: the admin looks again,
+ * and the log says which, because a node with a wrong clock would answer so every time. Any other
+ * refusal, a CHECK above all, is a fault of this code and throws.
  */
-const refusedByDatabase = (error: unknown): boolean =>
-  ['23001', '23505', '23514'].includes(reduceDatabaseError(error)?.sqlState ?? '');
+function refusedByDatabase(error: unknown, { market, correlationId }: CallContext): boolean {
+  const refusal = reduceDatabaseError(error);
+  const outdated =
+    refusal?.sqlState === '23001' ||
+    (refusal?.sqlState === '23505' && refusal.constraint?.endsWith('_chain_key') === true);
+  if (!outdated) return false;
+  logger.warn({
+    msg: 'limits.refused-by-database',
+    sqlState: refusal.sqlState,
+    constraint: refusal.constraint,
+    marketId: market.marketId,
+    correlationId,
+  });
+  return true;
+}
 
 /** The state of the limits as one write sees it, under the Market's lock. */
 interface Writing<S extends string> {
@@ -294,9 +304,10 @@ interface Writing<S extends string> {
 /** The shared frame of a write: the unit, the lock and the refusals of the database. */
 async function writeLimits<S extends string>(
   deps: LimitDependencies<S>,
-  { market }: CallContext,
+  context: CallContext,
   change: (writing: Writing<S>) => Promise<Result<LimitVersion<S>, LimitFailure>>,
 ): Promise<Result<LimitVersion<S>, LimitFailure>> {
+  const { market } = context;
   try {
     return await deps.unitOfWork.run<LimitVersion<S>, LimitFailure>(market, async () => {
       await deps.repository.lock(market, deps.clock.now());
@@ -305,7 +316,7 @@ async function writeLimits<S extends string>(
       return change({ now: deps.clock.now(), versions });
     });
   } catch (error) {
-    if (error instanceof StaleAggregateError || refusedByDatabase(error)) {
+    if (error instanceof StaleAggregateError || refusedByDatabase(error, context)) {
       return err({ code: 'conflict.stale' });
     }
     throw error;
@@ -395,6 +406,7 @@ export async function changeLimit<S extends string>(
       id: deps.ids.next<'LimitVersion'>(),
       setting: definition.setting,
       amount,
+      amountBefore: inForce,
       supersedesId: follows,
       reason,
       requestedAt: now,
@@ -460,7 +472,6 @@ export async function approveLimit<S extends string>(
     if (version.startsAt !== null || version.cancelledAt !== null) {
       return err({ code: 'conflict.stale' });
     }
-    if (settled === null) return err({ code: 'access.unavailable' });
     const blocked = secondAdminIssue(settled, accountId, version.requestedBy);
     if (blocked !== null) return err({ code: blocked });
     // The hard limits or the Market file may have changed since the request.

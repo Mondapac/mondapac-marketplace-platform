@@ -2337,8 +2337,8 @@ const marketSchema = z
      * in the Market's time zone (AU 7). `expiringSoonDays`: promo credit expiring
      * within this many days is shown as expiring soon. These six and `confirmAboveMinor` are the
      * starting values: an admin changes them in the panel (Settings, Customer wallet), and from the
-     * first change of a value on, the file is not read for it. The hard minimum and maximum of a
-     * change are in `modules/wallet/domain/wallet-limits.ts`. Without this section the Market has no wallet
+     * first change of a value on, the file is not read for it. The maximums here are the hard
+     * limits of `modules/wallet/domain/wallet-limits.ts`, so a file cannot pass them either. Without this section the Market has no wallet
      * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
      * it at runtime (`wallet.market_settings`), off by default.
      * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
@@ -2351,12 +2351,12 @@ const marketSchema = z
      */
     wallet: z
       .strictObject({
-        balanceCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        promoExpiryMonths: z.number().int().min(1).max(60),
-        adminIssueCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        adminDailyCapMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        adminRequestExpiryDays: z.number().int().min(1).max(90),
-        expiringSoonDays: z.number().int().min(1).max(365),
+        balanceCapMinor: z.number().int().min(1).max(200_000),
+        promoExpiryMonths: z.number().int().min(3).max(60),
+        adminIssueCapMinor: z.number().int().min(1).max(50_000),
+        adminDailyCapMinor: z.number().int().min(1).max(200_000),
+        adminRequestExpiryDays: z.number().int().min(1).max(30),
+        expiringSoonDays: z.number().int().min(1).max(90),
         spendAtCheckout: z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
@@ -2364,7 +2364,7 @@ const marketSchema = z
                 'Store credit at checkout cannot be switched on before a full try with Stripe in test mode',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-            confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+            confirmAboveMinor: z.number().int().min(1).max(100_000),
           })
           .optional(),
       })

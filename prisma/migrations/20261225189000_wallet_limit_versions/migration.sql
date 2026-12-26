@@ -16,6 +16,7 @@ CREATE TABLE "wallet"."limit_versions" (
     "tenant_id" TEXT NOT NULL,
     "setting" TEXT NOT NULL,
     "amount" BIGINT NOT NULL,
+    "amount_before" BIGINT NOT NULL,
     "supersedes_id" UUID,
     "reason" TEXT NOT NULL,
     "requested_at" TIMESTAMPTZ(6) NOT NULL,
@@ -71,8 +72,18 @@ ALTER TABLE "wallet"."limit_versions"
     AND ("needs_approval" OR "approved_at" IS NULL)
     AND ("starts_at" IS NULL) = ("needs_approval" AND "approved_at" IS NULL)
     AND "approved_by" <> "requested_by" AND "approved_at" >= "requested_at"),
-  ADD CONSTRAINT "limit_versions_second_admin_check" CHECK (
-    NOT "needs_approval" OR "setting" IN ('admin-issue-cap', 'admin-daily-cap')),
+  -- The risky direction of each number: it waits, and a cap of an admin goes up only with a second one.
+  ADD CONSTRAINT "limit_versions_direction_check" CHECK (
+    "amount" <> "amount_before" AND "amount_before" >= 0
+    AND CASE
+      WHEN "setting" IN ('admin-issue-cap', 'admin-daily-cap') THEN
+        "needs_approval" = ("amount" > "amount_before")
+      WHEN "needs_approval" THEN false
+      WHEN "setting" = 'promo-expiry-months' THEN "starts_at" > "requested_at"
+      WHEN "setting" IN ('balance-cap', 'spend-confirm-above') THEN
+        "amount" < "amount_before" OR "starts_at" > "requested_at"
+      ELSE true
+    END),
   ADD CONSTRAINT "limit_versions_announced_check" CHECK (
     "announced_at" IS NULL OR ("cancelled_at" IS NULL AND "starts_at" IS NOT NULL AND "announced_at" >= "starts_at")),
   ADD CONSTRAINT "limit_versions_wait_check" CHECK (
@@ -98,7 +109,9 @@ CREATE UNIQUE INDEX "limit_versions_chain_key" ON "wallet"."limit_versions" ("ma
 -- Hand-written: what may happen to a change, for every role, the owner included. The clock of the
 -- database is asked too: "now" is the clock of the node, up to five minutes behind and a minute ahead,
 -- and nothing is cancelled in the last minute before its start, because a decision commits a little
--- after it was checked. The worker marks once that the admins were told of a start. The change that a new one follows must have started and must not be cancelled.
+-- after it was checked. The worker marks once that the admins were told of a start. The change that a
+-- new one follows must have started, must not be cancelled and has the amount the new one replaces. For
+-- the first change of a number that amount is the Market file's, which only the application knows.
 CREATE FUNCTION "wallet"."guard_limit_version"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -113,7 +126,7 @@ BEGIN
       AND (NEW."supersedes_id" IS NULL OR EXISTS (
         SELECT 1 FROM "wallet"."limit_versions" AS v
         WHERE v."market_id" = NEW."market_id" AND v."setting" = NEW."setting" AND v."id" = NEW."supersedes_id"
-          AND v."cancelled_at" IS NULL AND v."starts_at" <= latest)) THEN
+          AND v."amount" = NEW."amount_before" AND v."cancelled_at" IS NULL AND v."starts_at" <= latest)) THEN
       RETURN NEW;
     END IF;
   ELSIF TG_OP = 'UPDATE' AND OLD."cancelled_at" IS NULL THEN

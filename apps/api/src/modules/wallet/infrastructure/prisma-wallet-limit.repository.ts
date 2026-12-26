@@ -30,7 +30,7 @@ export class PrismaWalletLimitRepository
   async unannounced(market: MarketContext, at: Temporal.Instant) {
     const rows = await this.prisma.tx(market).walletLimitVersion.findMany({
       where: {
-        marketId: market.marketId,
+        ...this.known(market),
         cancelledAt: null,
         announcedAt: null,
         startsAt: {

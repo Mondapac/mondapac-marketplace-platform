@@ -161,11 +161,7 @@ export const walletLimitDependencies = (
   repository: deps.repository,
   definitions: WALLET_LIMIT_DEFINITIONS,
   fileAmount: fileAmountOf(deps.policy),
-  currency: (market) => {
-    const settings = deps.policy.settings(market);
-    if (settings === null) throw new Error('wallet: the Market has no wallet settings');
-    return settings.currency;
-  },
+  currency: (market) => deps.policy.settings(market)?.currency ?? null,
   stepUpActions: {
     change: WALLET_LIMIT_CHANGE_STEP_UP,
     approve: WALLET_LIMIT_APPROVE_STEP_UP,

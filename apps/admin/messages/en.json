@@ -11437,6 +11437,7 @@
         "assistant": "Smart assistant,chat,buyer assistant",
         "seller-assistant": "seller assistant,AI,chat,price list,quota",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
+        "wallet": "Store credit,gift credit,credit cap,balance cap,credit expiry,promotional credit",
         "refund-limits": "Seller refund caps,refund cap",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
@@ -11477,7 +11478,7 @@
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
-        "wallet": "Store credit for customers, on or off",
+        "wallet": "Store credit on or off, and its limits and times",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
         "free-delivery-areas": "The order amount for free delivery in each area",
@@ -11762,6 +11763,8 @@
     },
     "view-only": {
       "title": "View only",
+      "title-partly": "Partly view only",
+      "body-partly": "Your role can change the limits and times on this page, but not the other settings. An admin who manages roles can give you access.",
       "body": "Your role can see these settings but not change them. An admin who manages roles can give you access."
     },
     "last-changed": {
@@ -17883,7 +17886,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a number changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a number changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a customer wallet number}}). If nobody in your team meant it, open Customer wallet and look at its history",
+      "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -18224,9 +18227,9 @@
           "approve": "decide a credit request"
         },
         "limit": {
-          "change": "change this customer wallet number",
-          "approve": "approve this change of a customer wallet number",
-          "cancel": "cancel this change of a customer wallet number"
+          "change": "change this store credit limit or time",
+          "approve": "approve this change of a store credit limit or time",
+          "cancel": "cancel this change of a store credit limit or time"
         }
       },
       "ordering": {
@@ -18814,7 +18817,7 @@
         },
         "spend-confirm-above": {
           "name": "Confirm spending above",
-          "help": "A customer who spends more store credit than this in 24 hours confirms it with a code. At zero, every time."
+          "help": "A customer who spends more store credit than this in 24 hours confirms it with a code. At zero, every time. Counts only where customers can pay with store credit."
         }
       }
     }
@@ -35424,7 +35427,7 @@
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
-      "wallet-limit-changed": "A customer wallet number changed"
+      "wallet-limit-changed": "A store credit limit or time changed"
     }
   },
   "emergency-stop": {
@@ -43066,8 +43069,7 @@
   },
   "limits": {
     "loading": "Loading the limits",
-    "load-failed": "The numbers could not be loaded.",
-    "retry": "Try again",
+    "load-failed": "The limits and times could not be loaded.",
     "col": {
       "setting": "Setting",
       "now": "In force",
@@ -43075,9 +43077,12 @@
       "next": "Next change",
       "actions": "Actions"
     },
+    "view-only": "Your role can see these limits and times but not change them.",
+    "moved-title": "This changed meanwhile",
+    "moved-body": "Another admin changed it, or the change has started. Nothing you typed here was saved. The table shows how it is now.",
     "starting-value": "Starting value",
     "none": "None",
-    "next": "{amount} from {when}",
+    "next": "{amount} from <when></when>",
     "needs-approval": "Needs a second admin",
     "change-button": "Change",
     "change-of": "Change: {name}",
@@ -43116,9 +43121,10 @@
       },
       "effect": {
         "at-once": "This change is in force at once.",
-        "waits": "This change starts {hours} hours after you confirm it. Until then any Platform Administrator can cancel it.",
+        "waits": "This change starts {hours} hours after you confirm it. Until then an admin who can change these can cancel it.",
         "second-admin": "A second Platform Administrator has to approve this change. It starts {hours} hours after the approval."
       },
+      "continue": "Continue",
       "confirm": {
         "at-once": "Change now",
         "waits": "Schedule change",
@@ -43148,9 +43154,9 @@
       "back": "Back"
     },
     "history": {
-      "open": "View history of these numbers",
-      "title": "History of these numbers",
-      "empty-body": "When an admin changes one of these numbers, the change shows up here.",
+      "open": "View history",
+      "title": "History of limits and times",
+      "empty-body": "When an admin changes a limit or a time, the change shows up here.",
       "approved": "Approved by {who}, {when}",
       "starts": "Starts {when}",
       "started": "In force from {when}",
@@ -43163,8 +43169,10 @@
     },
     "error": {
       "invalid": "The change was refused. Check the value and the reason, then try again.",
-      "changed": "Another admin changed this meanwhile. Nothing was saved. Load the page again to see it.",
+      "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
       "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
+      "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",
+      "approver-unknown": "Who may approve this could not be checked just now, so it cannot be approved yet. Try again shortly.",
       "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
       "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
       "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",

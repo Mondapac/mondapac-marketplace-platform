@@ -25,4 +25,4 @@ export function limitProblemOf({ code, status }: Pick<ApiFailure, 'code' | 'stat
 
 /** The page is out of date: it is read again before the admin tries once more. */
 export const isOutdated = (problem: string | null): boolean =>
-  problem === 'changed' || problem === 'started';
+  problem === 'changed' || problem === 'started' || problem === 'reload-failed';

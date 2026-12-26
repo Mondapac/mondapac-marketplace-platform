@@ -25,6 +25,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
 import { WALLET_AUDIT_ACTIONS } from '../domain/audit';
+import type { WalletLimits } from './ports/wallet-policy';
 import { startingLimitsReader } from './testing/starting-limits';
 import { ConfigWalletPolicy } from '../infrastructure/config-wallet-policy';
 import { WalletFacadeImplementation } from '../presentation/wallet.facade';
@@ -119,6 +120,8 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
   let audit: RecordingAudit;
   let actors: FakeChangeActors;
   let deps: WalletDependencies;
+  /** The numbers an admin changed; read at every call. */
+  let changed: Partial<WalletLimits>;
   let outbox: RecordingModuleOutbox;
   let review = new RecordingReview();
   let seq = 0;
@@ -154,6 +157,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
     seq = 0;
     clock = new FixedClock(T0);
     denyKeys = false;
+    changed = {};
     gate = createUseCaseGate(markets, {
       check: (): Promise<AccessDecision> =>
         Promise.resolve(
@@ -172,7 +176,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       wallet,
       settings: setting,
       policy: new ConfigWalletPolicy(markets),
-      limits: startingLimitsReader(new ConfigWalletPolicy(markets)),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets), () => changed),
       review,
       audit,
       ids: new SequenceIdGenerator(clock),
@@ -1507,6 +1511,59 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
   });
 
   // ---- customer reads ---------------------------------------------------------------------
+
+  describe('the numbers an admin changed', () => {
+    beforeEach(open);
+
+    it('the balance cap holds from then on, and takes nothing from a customer above it', async () => {
+      expect((await grant(cap)).ok).toBe(true);
+      changed = { balanceCapMinor: cap - 100n };
+      expect(await grant(1n)).toEqual(err({ code: 'wallet.cap-exceeded' }));
+      expect((await balance()).available).toEqual(amount(cap));
+      changed = { balanceCapMinor: cap + 1n };
+      expect((await grant(1n)).ok).toBe(true);
+    });
+
+    it('the expiry of promo credit counts for the credit given after it', async () => {
+      await grant(100n);
+      changed = { promoExpiryMonths: promoMonths + 1 };
+      await grant(200n);
+      const start = T0.toZonedDateTimeISO(config.timezone);
+      expect([...wallet.lots.values()].map(({ expiresAt }) => expiresAt)).toEqual([
+        start.add({ months: promoMonths }).toInstant(),
+        start.add({ months: promoMonths + 1 }).toInstant(),
+      ]);
+    });
+
+    it('the days of "expiring soon" decide what the customer sees', async () => {
+      await grant(100n);
+      const [lot] = [...wallet.lots.values()];
+      clock.set(lot!.expiresAt!.subtract({ hours: 24 * 10 }));
+      const soon = async () => {
+        const view = await new ViewMyWallet(gate, deps).execute(customerCtx(), {});
+        if (!view.ok) throw new Error(view.error.code);
+        return view.value.expiringSoon.length;
+      };
+      changed = { expiringSoonDays: 9 };
+      expect(await soon()).toBe(0);
+      changed = { expiringSoonDays: 11 };
+      expect(await soon()).toBe(1);
+    });
+
+    it('the confirmation limit is what the customer is told', async () => {
+      changed = { spendConfirmAboveMinor: 77n };
+      expect(await new OwnSpendConfirmLimit(gate, deps).execute(customerCtx(), {})).toEqual(
+        ok(amount(77n)),
+      );
+    });
+
+    it('no credit moves while they cannot be read', async () => {
+      deps = { ...deps, limits: { inForceAt: () => Promise.reject(new Error('down')) } };
+      await expect(grant(100n)).rejects.toThrow('down');
+      expect(wallet.journals).toHaveLength(0);
+      expect(wallet.lots.size).toBe(0);
+    });
+  });
 
   describe('customer reads', () => {
     beforeEach(open);

@@ -730,6 +730,9 @@ Mechanism and reasons: ADR-0078. Not editable, on purpose: `minimumCardMinor` (t
 - **Who hears of it.** Request, approval and cancel write an audit row, which is also a security event. Those three and the start send
   `wallet.limit-changed.v1` (setting and news only, no amount); notifications tells every admin with `wallet.settings.view`.
   The start has no request, so the job `wallet.announce-limits` finds it every 10 minutes and marks `announced_at`. The new
-  number counts from its start, whether or not the job ran.
+  number counts from its start, whether or not the job ran. A start that nobody was told of for 7 days (the worker was down)
+  is no longer news and is not sent; the history shows it.
+- **Release.** API and worker nodes first, then the panel. Change no number until all of them run this version: an older node
+  reads the Market file.
 - **The page of a buyer** asks the confirmation limit through `ownSpendConfirmLimit`; checkout reads the same value.
 - The way back (`down.sql`) is refused once a change has started: it would bring back the numbers of the file unnoticed.

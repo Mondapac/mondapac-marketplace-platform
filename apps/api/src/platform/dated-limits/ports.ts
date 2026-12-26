@@ -59,7 +59,8 @@ export interface LimitDependencies<S extends string> {
   readonly definitions: readonly LimitDefinition<S>[];
   /** The amount of the Market file; null: this Market has no such limit, and it is not shown. */
   readonly fileAmount: (market: MarketContext, setting: S) => bigint | null;
-  readonly currency: (market: MarketContext) => string;
+  /** Null: the module is not set up in this Market, and its limits cannot be shown. */
+  readonly currency: (market: MarketContext) => string | null;
   /** The subject-bound, locked admin actions of the module. */
   readonly stepUpActions: {
     readonly change: string;

@@ -868,7 +868,7 @@ describe('AdminNotifications wallet notice', () => {
     const items = [
       ['admin-issue-cap', 'waiting', /a change needs a second admin.*an admin gives alone/],
       ['promo-expiry-months', 'started', /now in force.*how long promotional credit lasts/],
-      ['not-known-yet', 'cancelled', /a change was cancelled.*a customer wallet number/],
+      ['not-known-yet', 'cancelled', /a change was cancelled.*a limit or time/],
     ] as const;
     call.mockImplementation((method, path) =>
       Promise.resolve(
