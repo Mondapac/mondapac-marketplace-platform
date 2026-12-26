@@ -1,5 +1,6 @@
 import { checkEditedText, defaultEdit, mailTextWarnings } from './edited-text';
 import {
+  mailDefinition,
   MAILS_WITH_PARTS,
   mailTextsOf,
   stateIdsOf,
@@ -28,6 +29,11 @@ describe('what an edited mail text may say', () => {
   it.each(MAILS_WITH_PARTS)('never faults the default of %s', (mail) => {
     for (const state of stateIdsOf(mail)) {
       const checked = checkEditedText(mail, state, defaultEdit(mailTextsOf(mail, state)!));
+      // A view-only mail takes no edit at all, not even one that says what the default says.
+      if (mailDefinition(mail).access === 'view-only') {
+        expect(checked).toMatchObject({ fits: false, problems: [{ code: 'mail.view-only' }] });
+        continue;
+      }
       expect(checked.fits).toBe(true);
       expect(mailTextWarnings(mail, state, checked)).toEqual([]);
     }

@@ -1,5 +1,5 @@
 // The texts of the messages of `notifications` that have no typed parts yet, kept as data (Phase 6
-// package 4): a mail that nobody edits, a test and the shared footer. Every other mail of this module is made
+// package 4): a test and the shared footer. Every other mail of this module is made
 // of typed parts in platform/mail/texts (docs/modules/notifications/mail-texts.md). A template
 // is a plain string with `{name}` slots; a value is filled in one pass, so a value that itself
 // holds `{name}` is never expanded again. Texts are written per language; a Market's locale
@@ -8,7 +8,7 @@
 // transport lays every text out by the email standard (docs/design/email-standard.md). Each
 // template names its family (TEMPLATE_FAMILY).
 
-export type TemplateId = 'marketing-footer' | 'mail-text-changed' | 'campaign-push-sample';
+export type TemplateId = 'marketing-footer' | 'campaign-push-sample';
 
 /**
  * The family of the Mondapac email standard v1.0 (section 3) each mail belongs to: the pill of its
@@ -18,7 +18,6 @@ export type MessageFamily = 'account' | 'security' | 'order' | 'refund' | 'cance
 
 export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'marketing-footer': 'marketing',
-  'mail-text-changed': 'security',
   'campaign-push-sample': 'account',
 };
 
@@ -44,29 +43,6 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'You receive this email because you agreed to marketing email from {senderName}.',
         'Unsubscribe at any time: {unsubscribeUrl}',
         'Contact us: {contactEmail}',
-      ),
-    },
-  },
-  // Email texts plan PR 1.1: view-only in the panel, so that nobody can disarm it.
-  'mail-text-changed': {
-    en: {
-      subject: 'The text of an email changed ({marketId})',
-      body: lines(
-        'The text of an email changed',
-        '',
-        '{summary}',
-        '',
-        'Email: {emails}',
-        'Changed by: {changedBy}',
-        'When: {at}',
-        'Market: {marketId}',
-        '',
-        'In the admin panel, the history of the email shows the words before and after.',
-        '',
-        'If nobody in your team meant this change, put the email back on its default text now, and check who can publish email texts. If it was made with your account and not by you, change your password and sign out your other devices at once.',
-        '',
-        'You get this email because you can publish email texts in this Market.',
-        '',
       ),
     },
   },

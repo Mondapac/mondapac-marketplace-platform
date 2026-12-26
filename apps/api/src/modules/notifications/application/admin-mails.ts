@@ -1,5 +1,10 @@
+import type { Temporal } from '@mondapac/shared-kernel';
 import { englishMail, type EnglishMail } from '../../../platform/mail/texts/compose-in-force';
-import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
+import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../platform/mail/texts/mail-texts-in-force';
+import type { MailTextAction } from '../domain/mail-text';
 import type {
   OfferQueueBacklogLimits,
   OfferQueueBacklogReason,
@@ -9,8 +14,7 @@ import type { SupportMessage, SupportTopic } from '../domain/support-message';
 // The mails of this module to admins and to support (docs/modules/notifications/mail-texts.md): each
 // function gives the values of one mail; its words are in
 // platform/mail/texts/english-parts/notification-mails.ts, or are the ones an admin put in force (`edited`).
-// English in every Market, as the panels; no markup. The mail about a changed email text is view-only and
-// stays in domain/mail-text-notice.ts.
+// English in every Market, as the panels; no markup.
 
 const plural = (n: number, one: string, other: string): string => `${n} ${n === 1 ? one : other}`;
 
@@ -98,6 +102,43 @@ export const seoIndexingChangedMail = (
     },
     edited,
   );
+
+const CHANGE_SUMMARY: Readonly<Record<MailTextAction, string>> = {
+  published: 'An admin published a new text for an email. It is sent from now on.',
+  reset: 'An admin put an email back on its default text. It is sent from now on.',
+  'all-reset': 'An admin put every edited email back on its default text at once.',
+};
+
+/**
+ * To the publishers of email texts when a text in force changed. It says which email, who and when, and what
+ * to do when nobody meant it; the words themselves stay in the panel. It is view-only, so it never takes
+ * edited texts: whoever takes over an admin's account cannot disarm it.
+ */
+export function mailTextChangedMail(notice: {
+  readonly action: MailTextAction;
+  /** The email, by the name the panel gives it, or how many of them. */
+  readonly emails: string;
+  readonly changedByName: string | null;
+  readonly at: Temporal.Instant;
+  readonly timezone: string;
+  readonly marketId: string;
+}): EnglishMail {
+  const local = notice.at.toZonedDateTimeISO(notice.timezone);
+  return englishMail(
+    'notifications.mail-text-changed',
+    null,
+    {
+      summary: CHANGE_SUMMARY[notice.action],
+      emails: notice.emails,
+      // On one line whatever an admin is called, and never a link.
+      changedBy:
+        notice.changedByName?.replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').trim() || 'An admin',
+      at: `${local.toPlainDate().toString()} ${local.toPlainTime().toString({ smallestUnit: 'minute' })} (${notice.timezone})`,
+      marketId: notice.marketId,
+    },
+    NO_EDITED_TEXTS,
+  );
+}
 
 const TOPIC_LABEL: Readonly<Record<SupportTopic, string>> = {
   'order-problem': 'Order problem',

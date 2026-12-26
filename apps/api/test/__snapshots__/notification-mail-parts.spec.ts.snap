@@ -82,6 +82,96 @@ C
 }
 `;
 
+exports[`mail-text-changed:all-reset is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "797d364c943f2ae82777d0673fe880219df8bfeaf0ecdbe735103e4a6f53d759",
+  "subject": "The text of an email changed (AU)",
+  "text": "MONDAPAC
+--------------------------------------------
+
+The text of an email changed
+
+An admin put every edited email back on its default text at once.
+
+Email: All that were edited (7)
+Changed by: Zoë O Neil  at  https evil test
+When: 2027-01-10 12:00 (Australia/Brisbane)
+Market: AU
+
+In the admin panel, the history of the email shows the words before and after.
+
+If nobody in your team meant this change, put the email back on its default text now, and check who can publish email texts. If it was made with your account and not by you, change your password and sign out your other devices at once.
+
+You get this email because you can publish email texts in this Market.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`mail-text-changed:published is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "97439377ae3b8bdc1f3fe15bbfd73eae8cf7624fb3e7475a4c7a8b1ffdb553e7",
+  "subject": "The text of an email changed (AU)",
+  "text": "MONDAPAC
+--------------------------------------------
+
+The text of an email changed
+
+An admin published a new text for an email. It is sent from now on.
+
+Email: Shipped
+Changed by: Ada
+When: 2027-01-10 12:00 (Australia/Brisbane)
+Market: AU
+
+In the admin panel, the history of the email shows the words before and after.
+
+If nobody in your team meant this change, put the email back on its default text now, and check who can publish email texts. If it was made with your account and not by you, change your password and sign out your other devices at once.
+
+You get this email because you can publish email texts in this Market.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`mail-text-changed:reset is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "e6f9d4697c0195c617205384a277c91ccd4eaf4f075e1b2d96c9ebdcd97259e5",
+  "subject": "The text of an email changed (ZZ)",
+  "text": "MONDAPAC
+--------------------------------------------
+
+The text of an email changed
+
+An admin put an email back on its default text. It is sent from now on.
+
+Email: Shipped
+Changed by: An admin
+When: 2027-01-10 12:00 (Australia/Brisbane)
+Market: ZZ
+
+In the admin panel, the history of the email shows the words before and after.
+
+If nobody in your team meant this change, put the email back on its default text now, and check who can publish email texts. If it was made with your account and not by you, change your password and sign out your other devices at once.
+
+You get this email because you can publish email texts in this Market.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`new-order is what the reader got before, byte by byte 1`] = `
 {
   "htmlSha256": "de4b92372ba3087f97396fe5f9ef82993753f5356e28c7f92362a23d7063b30c",

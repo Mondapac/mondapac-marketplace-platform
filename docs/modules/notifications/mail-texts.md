@@ -3,7 +3,7 @@
 Email texts plan PRs 0.1 and 0.3 (25 December 2026), 2.2, 2.3 and 2.4 (26 December 2026). Every mail the platform sends is in one
 registry. Every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). So are the 15 mails
-of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4), and the seven of `notifications` to sellers, admins and support (2.2). No text of a mail changed. PR 0.2 added
+of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4), and the eight of `notifications` to sellers, admins and support (2.2). No text of a mail changed. PR 0.2 added
 the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
 them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
 
@@ -99,8 +99,8 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
 
-The seven mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
-(four) and `admin-mails.ts` (the two alerts and the contact form):
+The eight mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
+(four) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):
 
 - Locked (`condition`): the dispute mail's subject, heading and what is on hold, that a new order is paid, that buyers can only order what is in
   stock, where the store stands and what follows our review (`seller-no-product-yet`), what we email and how often, why an admin gets an
@@ -114,7 +114,8 @@ The seven mails of `notifications` to sellers, admins and support (PR 2.2) are c
   "Label: link" could become our button, "Label: value" a fact, and what followed a line `--` in a message was cut off, also in the plain
   text. All of it is now shown as typed. The three mails with such words have the footer line as a part, so "reply to this email" in
   them no longer changes it.
-- `mail-text-changed` (view-only) still has no parts: its text is in `domain/message-templates.ts`.
+- `mail-text-changed` (`admin-mails.ts`) has every part locked and never reads an edited text: it is view-only, so that whoever takes over an
+  admin's account cannot disarm it.
 
 ## Edited texts (ADR-0075)
 
@@ -221,7 +222,8 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 
 - `source`: `written` (the unsaved words in `text`), `saved` (the draft, else what is sent now), `in-force`, `default`. `from` in the answer says
   whose words it shows.
-- Words with problems are shown too, with `problems` and `warnings`. Locked parts always come from the code.
+- Words with problems are shown too, with `problems` and `warnings`. Locked parts always come from the code. A view-only mail can be shown and
+  tested with its default words; any other words for it have the problem `mail.view-only`.
 - `language` is one of `languages`: the Published ones for a customer mail, else only the Market's default. The answer's `language` is the one
   the mail is really in: the default when a part has no translation that follows the words shown, as in a real send.
 - `html` is a string in JSON, never a page of the API. It is null in a Market without HTML mail. **The panel must show it in a sandboxed frame without scripts.**

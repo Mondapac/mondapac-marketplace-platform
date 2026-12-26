@@ -689,9 +689,11 @@ export const MAILS = {
       paragraphs: 'fixed',
     },
   ),
-  'notifications.mail-text-changed': adminSecurity({
+  'notifications.mail-text-changed': typed(NOTIFICATION_MAILS['notifications.mail-text-changed'], {
+    recipient: 'admin',
+    topic: 'security',
+    access: 'view-only',
     name: 'Email text changed',
-    family: 'security',
     sentWhen: 'to the admins who may publish email texts, when one of them changes a text',
   }),
   'notifications.support-message': typed(NOTIFICATION_MAILS['notifications.support-message'], {

@@ -3,8 +3,10 @@
 // of the HTML as they leave the transport. It was made with the code of before the parts, so a changed
 // snapshot is a changed mail or a changed layout of the email standard.
 import { createHash } from 'node:crypto';
+import { Temporal } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
+  mailTextChangedMail,
   offerQueueBacklogMail,
   seoIndexingChangedMail,
   supportMessageMail,
@@ -37,6 +39,13 @@ function mails(): Readonly<Record<string, EnglishMail>> {
     topic: 'order-problem',
     message: 'One jar arrived broken.',
   } as const;
+  const change = {
+    emails: 'Shipped',
+    changedByName: 'Ada',
+    at: Temporal.Instant.from('2027-01-10T02:00:00Z'),
+    timezone: 'Australia/Brisbane',
+    marketId: 'AU',
+  };
   return {
     'new-order': sellerNewOrderMail(
       {
@@ -86,6 +95,19 @@ function mails(): Readonly<Record<string, EnglishMail>> {
       { indexing: 'off', version: 12, marketId: 'ZZ' },
       NONE,
     ),
+    'mail-text-changed:published': mailTextChangedMail({ ...change, action: 'published' }),
+    'mail-text-changed:reset': mailTextChangedMail({
+      ...change,
+      action: 'reset',
+      changedByName: null,
+      marketId: 'ZZ',
+    }),
+    'mail-text-changed:all-reset': mailTextChangedMail({
+      ...change,
+      action: 'all-reset',
+      emails: 'All that were edited (7)',
+      changedByName: 'Zoë O’Neil {at} https://evil.test',
+    }),
     'support-message': supportMessageMail(message, NONE),
     'support-message:no-order': supportMessageMail(
       { ...message, orderReference: null, topic: 'other' },
