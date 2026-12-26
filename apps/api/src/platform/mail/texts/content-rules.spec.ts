@@ -15,10 +15,13 @@ const problems = (mail: TypedMailId, texts: Record<string, string>) => {
 };
 const heading = (text: string) => problems(SHIPPED, { heading: text });
 
+const warningsOf = (mail: string, edit: unknown) =>
+  mailTextWarnings(mail, null, checkEditedText(mail, null, edit));
+
 describe('what an edited mail text may say', () => {
   it.each(Object.keys(TYPED_MAILS) as TypedMailId[])('never faults the default of %s', (mail) => {
     expect(checkEditedText(mail, null, defaultEdit(TYPED_MAILS[mail])).fits).toBe(true);
-    expect(mailTextWarnings(mail, null, defaultEdit(TYPED_MAILS[mail]))).toEqual([]);
+    expect(warningsOf(mail, defaultEdit(TYPED_MAILS[mail]))).toEqual([]);
   });
 
   it.each([
@@ -168,9 +171,8 @@ describe('what an edited mail text may say', () => {
   });
 
   it('warns about what may be meant', () => {
-    const warnings = mailTextWarnings(
+    const warnings = warningsOf(
       SHIPPED,
-      null,
       withTexts(SHIPPED, {
         subject: 'Your order has left the shelf of the seller and is now on its way to you',
         heading: 'On its way! 🎉',

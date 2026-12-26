@@ -135,6 +135,13 @@ describe('an edited mail text', () => {
     expect(add(twice)).toEqual([]);
     expect(add(twice, twice)).toContainEqual(['paragraph.not-allowed', 'added-1']);
     expect(add({ ...one, id: 'mine' })).toEqual([['text.unreadable', undefined]]);
+    // Too long wherever it stands, so the content rules never read it (the address would be a problem).
+    const long = { ...one, text: 'See evil.com. '.repeat(140) };
+    expect(add(long)).toEqual([
+      ['part.too-long', 'added-1'],
+      ['paragraph.misplaced', 'added-1'],
+    ]);
+    expect(add({ ...long, after: next.id })).toEqual([['part.too-long', 'added-1']]);
   });
 
   it('keeps a safety line and what it speaks of, and a shared note', () => {

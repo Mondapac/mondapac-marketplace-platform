@@ -12,8 +12,16 @@ import { MemoryMailTexts } from '../../../../test/support/mail-text-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
-import { mailPreviewer } from '../../../platform/mail/layout/laid-out-mail-transport';
-import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import {
+  LaidOutMailTransport,
+  mailLayoutSettings,
+  mailPreviewer,
+} from '../../../platform/mail/layout/laid-out-mail-transport';
+import {
+  MailSendError,
+  type MailMessage,
+  type OutgoingMail,
+} from '../../../platform/mail/mail-transport';
 import { defaultEdit, type EditedMailText } from '../../../platform/mail/texts/edited-text';
 import type { MailTexts } from '../../../platform/mail/texts/mail-parts';
 import {
@@ -26,6 +34,8 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { StoredMailText } from '../domain/mail-text';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
+import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
+import { SAMPLE_UNSUBSCRIBE_TOKEN } from './marketing-mail-flow';
 import {
   TEST_LINE,
   type MailTextPreviewDependencies,
@@ -395,6 +405,7 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
       expect(sent).toHaveLength(1);
       expect((await tested({ mail: SHIPPED })).mails[0]!.outcome).toBe('limit');
       expect([sent.length, audit.entries.length]).toEqual([1, 1]);
+      expect(logged.at(-1)).toContain('"outcome":"limit"');
     });
 
     it('says for each email whether it left, and logs no address', async () => {
@@ -429,6 +440,38 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
       expect(order).toEqual([]);
     });
 
+    it('is refused in a session that acts as a seller, and so is a preview', async () => {
+      const acting = {
+        ...admin,
+        actor: { ...admin.actor, actingAs: { adminAccountId: id<'Account'>(0xad) } },
+      } as unknown as CallContext;
+      expect(codeOf(await test([{ mail: SHIPPED }], acting))).toBe('access.denied');
+      expect(codeOf(await show({}, acting))).toBe('access.denied');
+      expect(order).toEqual([]);
+    });
+
+    it('is marked in both parts of every typed email that leaves', async () => {
+      const left: OutgoingMail[] = [];
+      const transport = new LaidOutMailTransport(
+        { send: (mail) => Promise.resolve(void left.push(mail)) },
+        (message) => mailLayoutSettings(markets, message),
+      );
+      deps = { ...deps, transport };
+      for (const mail of typedIds) await tested({ mail, state: statesOf(mail)[0]! });
+      expect(left).toHaveLength(typedIds.length);
+      for (const { subject, text, html } of left) {
+        expect(subject.startsWith('[Test] ')).toBe(true);
+        expect(text).toContain(TEST_LINE);
+        if (code === 'AU') expect(html).toBeDefined();
+        if (html !== undefined) expect(html).toContain(TEST_LINE);
+      }
+    });
+
+    it('has an unsubscribe link of nobody', () => {
+      const tokens = new HmacUnsubscribeTokens(new Uint8Array(32).fill(3));
+      expect(tokens.verify(market, SAMPLE_UNSUBSCRIBE_TOKEN)).toBeNull();
+    });
+
     it('needs the key to edit, a preview only the key to view', async () => {
       allowed = (declaration) => !declaration.includes('mail-text.edit');
       expect(codeOf(await test([{ mail: SHIPPED }]))).toBe('access.denied');
@@ -447,6 +490,8 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
         [{ ...one, to: 'x@example.test' }],
         [SHIPPED],
         [null],
+        [{ mail: JSON.parse(`${'['.repeat(30_000)}${']'.repeat(30_000)}`) as unknown }],
+        [{ mail: SHIPPED, state: {} }],
       ]) {
         expect(codeOf(await test(mails))).toBe('validation.failed');
       }

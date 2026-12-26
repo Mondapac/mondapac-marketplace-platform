@@ -243,7 +243,7 @@ export async function previewMailText(
     previewLine: composed.document.preheader,
     ...(await deps.previewer.layOut(message)),
     problems: checked === null || checked.fits ? [] : checked.problems,
-    warnings: checked === null ? [] : mailTextWarnings(mailId, stateId, words.edit),
+    warnings: checked === null ? [] : mailTextWarnings(mailId, stateId, checked),
   });
 }
 
@@ -291,7 +291,8 @@ function testedKeys(mails: unknown): readonly MailTextKey[] | null {
   for (const sent of mails as readonly unknown[]) {
     if (typeof sent !== 'object' || sent === null) return null;
     const { mail, state = null, ...rest } = sent as Readonly<Record<string, unknown>>;
-    if (Object.keys(rest).length > 0) return null;
+    if (Object.keys(rest).length > 0 || typeof mail !== 'string') return null;
+    if (state !== null && typeof state !== 'string') return null;
     keys.push({ mailId: mail, stateId: state });
   }
   const distinct = new Set(keys.map(({ mailId, stateId }) => JSON.stringify([mailId, stateId])));
@@ -419,7 +420,7 @@ export async function testMailTexts(
     if (retryAt === null) leaving.push(item);
     else outcomes.set(item, 'limit');
   }
-  if (leaving.length === 0) return ok(viewOf(prepared, outcomes, retryAt));
+  if (leaving.length === 0) return ok(logged(context, viewOf(prepared, outcomes, retryAt)));
 
   const recorded = await deps.unitOfWork.run<null, MailTextFailure>(market, async () => {
     await deps.audit.record(
@@ -457,14 +458,18 @@ export async function testMailTexts(
       }
     }),
   );
-  const view = viewOf(prepared, outcomes, retryAt);
+  return ok(logged(context, viewOf(prepared, outcomes, retryAt)));
+}
+
+/** Logs what became of each mail, also when the limit stopped them all; never the address or a word. */
+function logged(context: CallContext, view: MailTextTestView): MailTextTestView {
   logger.log({
     msg: 'notifications.mail-text-test.done',
     mails: view.mails.map(({ mailId, stateId, outcome }) => ({ mailId, stateId, outcome })),
-    marketId: market.marketId,
+    marketId: context.market.marketId,
     correlationId: context.correlationId,
   });
-  return ok(view);
+  return view;
 }
 
 const viewOf = (

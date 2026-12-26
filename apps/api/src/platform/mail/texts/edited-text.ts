@@ -168,12 +168,15 @@ function problemsOf(
   }
   const seen = new Set(byId.keys());
   for (const paragraph of edit.added) {
+    const words = wordsProblem(paragraphOf(paragraph), paragraph.text);
+    // Said beside whatever else is wrong: words above the limit are never read by the content rules.
+    if (words === 'part.too-long') report(words, paragraph.id);
     if (fixedParagraphs(mail) || seen.has(paragraph.id)) {
       report('paragraph.not-allowed', paragraph.id);
     } else if (!takesParagraphAfter(parts, paragraph.after)) {
       report('paragraph.misplaced', paragraph.id);
-    } else {
-      report(wordsProblem(paragraphOf(paragraph), paragraph.text), paragraph.id);
+    } else if (words !== 'part.too-long') {
+      report(words, paragraph.id);
     }
     seen.add(paragraph.id);
   }
@@ -302,13 +305,12 @@ export interface MailTextWarning {
   readonly part: string;
 }
 
-/** What an admin should look at again; it stops nothing. Empty for a text that does not fit. */
+/** What an admin should look at again in a checked text; it stops nothing. Empty for one that does not fit. */
 export function mailTextWarnings(
   mailId: string,
   stateId: string | null,
-  stored: unknown,
+  checked: CheckedMailText,
 ): readonly MailTextWarning[] {
   const texts = defaultMailTexts(mailId, stateId);
-  const checked = checkEditedText(mailId, stateId, stored);
   return texts === null || !checked.fits ? [] : contentWarnings(writtenParts(texts, checked.texts));
 }
