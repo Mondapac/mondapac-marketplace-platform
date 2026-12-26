@@ -1,4 +1,4 @@
--- Reverses 20261225187600_reporting_points_credits. Roll the code back first, with `loyalty.enabled` off. The rows are derived
+-- Reverses 20261225186795_reporting_points_credits. Roll the code back first, with `loyalty.enabled` off. The rows are derived
 -- data: the backfill reads them from the wallet again once the migration is applied again (its
 -- progress row is removed here, so it starts from the beginning).
 SET lock_timeout = '5s';
