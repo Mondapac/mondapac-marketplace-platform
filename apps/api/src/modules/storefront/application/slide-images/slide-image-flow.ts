@@ -11,7 +11,7 @@ import {
 import { StorefrontSlideImageUploaded } from '../../domain/audit';
 import { problem, type Problems } from '../../domain/fields';
 import { adminOf } from '../page-flow';
-import type { SlideImageShape, StoredSlideRendition } from '../ports/slide-image.store';
+import { SLIDE_IMAGE_SHAPES, type StoredSlideRendition } from '../ports/slide-image.store';
 import type {
   ProcessedSlideRendition,
   SlideImageForm,
@@ -224,7 +224,7 @@ export async function listSlideImages(
     if (key !== 'before' && key !== 'shape') problem(fields, key, 'unknown');
   }
   const asked = query['shape'];
-  const shape: SlideImageShape | null = asked === 'popup' || asked === 'mobile' ? asked : null;
+  const shape = SLIDE_IMAGE_SHAPES.find((each) => each === asked) ?? null;
   if (asked !== undefined && shape === null) problem(fields, 'shape', 'enum');
   let before: Id<'SlideImage'> | null = null;
   if (query['before'] !== undefined) {

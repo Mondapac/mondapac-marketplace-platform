@@ -443,7 +443,13 @@ describe.each([
   describe('a sign-up form (guest sign-up PR 1.1)', () => {
     const signUp = (overrides: object = {}) => ({
       internalName: 'Guest sign-up',
-      content: { layout: 'sign-up', headline: 'Make your next shop easier', benefits: ['One'] },
+      content: {
+        layout: 'sign-up',
+        headline: 'Make your next shop easier',
+        benefits: ['One'],
+        look: 'text',
+        art: null,
+      },
       targeting: { audience: 'guests', holdoutPercent: 40, pages: [{ scope: 'home' }] },
       timing: { trigger: 'page-number', pageNumber: 3, delaySeconds: 5, restDays: 14 },
       endsAt: undefined,
@@ -494,7 +500,7 @@ describe.each([
         { timing },
         { timing: { trigger: 'delay' } },
         { content: { headline: 'Card', ctaLabel: 'Go', ctaPath: '/offers' } },
-        { content: { ...signUp().content, look: 'picture' } },
+        { content: { ...signUp().content, look: 'newer' } },
       ];
       popups.popups.set(popup.id, { ...popups.popups.get(popup.id)!, state: 'paused' });
       for (const part of damaged) {
@@ -581,6 +587,111 @@ describe.each([
       await submitted(editor, signUp());
     });
 
+    describe('with pictures (guest sign-up PR 1.4)', () => {
+      const [TALL, WIDE, TALL_FA, WHOLE] = [0x71, 0x72, 0x73, 0x74].map((n) => id<'SlideImage'>(n));
+      const fa = { desktop: { ref: TALL_FA! }, phone: null, description: 'خرید هفتگی' };
+      const art = {
+        desktop: { ref: TALL! },
+        phone: { ref: WIDE! },
+        description: 'The weekly shop',
+        byLanguage: { fa },
+      };
+      const withArt = (extra: object = {}, look = 'designed') =>
+        signUp({ content: { ...signUp().content, look, art: { ...art, ...extra } } });
+      beforeEach(async () => {
+        const size = { width: 1200, height: 900 };
+        for (const image of [
+          { id: TALL, hasMobile: true },
+          { id: WIDE, hasMobile: false },
+          { id: TALL_FA, hasMobile: true },
+          { id: WHOLE, hasMobile: false, popup: size },
+        ]) {
+          await slideImages.insert(market, image as never);
+        }
+        translations.published = ['fa', 'ar'];
+      });
+      const readIn = async (language?: string) =>
+        (await askLater(buyer, language === undefined ? {} : { language })).popups[0]?.signUp;
+
+      it('answers the pictures of the language asked for, and the text look without them', async () => {
+        await approvedForm(withArt());
+        const main = await readIn();
+        expect(main).toMatchObject({
+          look: 'designed',
+          art: { desktop: { key: TALL }, phone: { key: WIDE }, description: 'The weekly shop' },
+        });
+        expect(main?.art?.desktop.url).toContain('mobile');
+        expect(main?.art?.phone?.url).toContain('desktop');
+        const persian = await readIn('fa');
+        expect(persian).toMatchObject({ look: 'designed', art: { desktop: { key: TALL_FA } } });
+        expect(persian?.art).not.toHaveProperty('phone');
+        // Nobody drew one for Arabic, and the words on the English one are not its.
+        const arabic = await readIn('ar');
+        expect(arabic).toMatchObject({ look: 'text' });
+        expect(arabic).not.toHaveProperty('art');
+        // A language buyers cannot choose reads the English page, so the English picture.
+        translations.published = ['ar'];
+        expect(await readIn('fa')).toMatchObject({ art: { desktop: { key: TALL } } });
+      });
+
+      it('shows a decorative picture in every language', async () => {
+        await approvedForm(withArt({ description: null, byLanguage: {} }, 'picture-text'));
+        expect(await readIn('ar')).toMatchObject({
+          look: 'picture-text',
+          art: { desktop: { key: TALL }, description: null },
+        });
+      });
+
+      it('falls back to the text look when the picture is gone', async () => {
+        await approvedForm(withArt());
+        slideImages.images.delete(`${market.marketId}:${WIDE}`);
+        const answer = await readIn();
+        expect(answer?.look).toBe('designed');
+        expect(answer?.art).not.toHaveProperty('phone');
+        slideImages.images.delete(`${market.marketId}:${TALL}`);
+        expect(await readIn()).toMatchObject({ look: 'text' });
+      });
+
+      it.each([
+        ['a wide one beside the form', { desktop: { ref: WIDE } }, 'desktop', 'shape'],
+        ['a tall one above it', { phone: { ref: TALL } }, 'phone', 'shape'],
+        ['a popup picture above it', { phone: { ref: WHOLE } }, 'phone', 'shape'],
+        ['a ready-made one', { desktop: { ref: 'fruits' } }, 'desktop', 'shape'],
+        ['one of another Market', { desktop: { ref: id(0x99) } }, 'desktop', 'not-found'],
+        [
+          'a wide one of a language',
+          { byLanguage: { fa: { ...fa, desktop: { ref: WIDE } } } },
+          'byLanguage.fa.desktop',
+          'shape',
+        ],
+      ])('refuses %s', async (_what, extra, field, problem) => {
+        const input = { ...body(withArt(extra)) };
+        expect(await errorOf(run(CreateStorefrontPopup, editor, input))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: `content.art.${field}.ref`, code: problem }],
+        });
+      });
+
+      it('names a blocked word of a description in any language, and refuses an offer', async () => {
+        blockedTerms = ['weekly'];
+        const popup = await made(
+          editor,
+          withArt({ byLanguage: { fa: { ...fa, description: 'weekly' } } }),
+        );
+        expect(popup.blockedFields).toEqual([
+          'content.art.description',
+          'content.art.byLanguage.fa.description',
+        ]);
+        const offer = { kind: 'first-order' };
+        const input = body(withArt());
+        expect(
+          await errorOf(
+            run(CreateStorefrontPopup, editor, { ...input, content: { ...input.content, offer } }),
+          ),
+        ).toMatchObject({ fields: [{ path: 'content.offer', code: 'not-allowed-here' }] });
+      });
+    });
+
     it('is not approved while a part of its draft is damaged', async () => {
       const popup = await submitted(editor, signUp());
       const row = popups.versionRows.get(popup.draft!.id)!;
@@ -591,7 +702,7 @@ describe.each([
         [{ targeting: { pages: [{ scope: 'home' }] } }, 'content.layout'],
         [{ timing: { trigger: 'page-number', delaySeconds: 5, restDays: 14 } }, 'timing'],
         [{ timing: { trigger: 'delay' } }, 'content.layout'],
-        [{ content: { ...signUp().content, look: 'picture' } }, 'content'],
+        [{ content: { ...signUp().content, look: 'newer' } }, 'content'],
       ] as const) {
         popups.versionRows.set(row.id, { ...row, ...part });
         expect(await approve()).toMatchObject({
@@ -622,7 +733,7 @@ describe.each([
         href: null,
         trigger: 'page-number',
         delaySeconds: 5,
-        signUp: { benefits: ['One'], pageNumber: 3, holdoutPercent: 40 },
+        signUp: { look: 'text', benefits: ['One'], pageNumber: 3, holdoutPercent: 40 },
       });
       // Alone it is in the list, and an older site still reads "no popup".
       for (const { id: each } of promos) {
@@ -682,9 +793,9 @@ describe.each([
   });
 
   // The public read keeps an answer for a few seconds, so a read after a change waits it out.
-  const askLater = () => {
+  const askLater = (context: CallContext = buyer, query: object = {}) => {
     clock.set(clock.now().add({ seconds: 11 }));
-    return ask();
+    return ask(context, query);
   };
 
   describe('the campaigns a popup belongs to (marketing plan PR 4.2)', () => {

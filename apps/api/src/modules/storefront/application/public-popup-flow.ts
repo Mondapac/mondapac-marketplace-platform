@@ -11,6 +11,7 @@ import {
   readTargeting,
   readTiming,
   showNow,
+  signUpPicturesFor,
   targetingMatches,
   waitsForArea,
   type PopupAlignment,
@@ -20,6 +21,7 @@ import {
   type PopupTargeting,
   type PopupTiming,
   type PopupTrigger,
+  type SignUpLook,
 } from '../domain/popups';
 import { plainProductName, popupTextPrefix, popupWordsIn } from '../domain/popup-texts';
 import { wireOfferLine, type WireOfferLine } from '../domain/slider-public';
@@ -131,11 +133,31 @@ export interface PublishedPopup {
  * alone knows whether somebody is signed in, keeps it from everyone else.
  */
 export interface PublishedSignUp {
+  /** `text` too where the picture is missing in the language asked for. */
+  readonly look: SignUpLook;
+  /** The pictures in the language asked for; absent with the `text` look. */
+  readonly art?: PublishedSignUpArt;
   readonly benefits: readonly string[];
   /** From which page of the visit on it may open. */
   readonly pageNumber: number;
   /** The per cent of guests whose browser does not show it; never sent back with a person. */
   readonly holdoutPercent: number;
+}
+
+/** A library picture in its two sizes. */
+export interface PublishedArtPicture {
+  readonly key: string;
+  readonly url: string;
+  readonly smallUrl: string;
+}
+
+/** The pictures of a sign-up form: the tall one beside it, and the wide one above it on phones. */
+export interface PublishedSignUpArt {
+  readonly desktop: PublishedArtPicture;
+  /** Absent: phones see the text look. */
+  readonly phone?: PublishedArtPicture;
+  /** The words and message of the picture; null: decorative. */
+  readonly description: string | null;
 }
 
 /** An offer's line as the slides carry it, with the product a special price is for. */
@@ -242,6 +264,34 @@ function publishedWhole(
   };
 }
 
+/** The look and pictures of a sign-up form in a language; the text look when a picture is gone. */
+function publishedLook(
+  marketId: string,
+  content: PopupContent,
+  language: string | null,
+  library: Library,
+): Pick<PublishedSignUp, 'look' | 'art'> {
+  const pictures = signUpPicturesFor(content, language);
+  const facts = pictures === null ? undefined : library.get(pictures.desktop.ref);
+  if (content.look === null || pictures === null || facts?.hasMobile !== true) {
+    return { look: 'text' };
+  }
+  const sized = (ref: string, size: 'mobile' | 'desktop'): PublishedArtPicture => ({
+    key: ref,
+    url: slideImagePath(marketId, ref, size),
+    smallUrl: slideImagePath(marketId, ref, `${size}-small`),
+  });
+  const { desktop, phone, description } = pictures;
+  return {
+    look: content.look,
+    art: {
+      desktop: sized(desktop.ref, 'mobile'),
+      ...(phone !== null && library.has(phone.ref) ? { phone: sized(phone.ref, 'desktop') } : {}),
+      description,
+    },
+  };
+}
+
 function publishedPicture(
   marketId: string,
   ref: string,
@@ -281,6 +331,8 @@ export function publishedPopupOf(
     readonly holdoutPercent: number | null;
     readonly offer: PopupOfferFacts | null;
     readonly library: Library;
+    /** The language it is read in, one that buyers may choose; null: the default one. */
+    readonly language: string | null;
   },
 ): PublishedPopup {
   const { content, timing } = popup;
@@ -308,6 +360,7 @@ export function publishedPopupOf(
     ...(content.layout === 'sign-up'
       ? {
           signUp: {
+            ...publishedLook(context.market.marketId, content, popup.language, popup.library),
             benefits: content.benefits,
             pageNumber: timing.pageNumber ?? PAGE_NUMBER_MIN,
             holdoutPercent: popup.holdoutPercent ?? 0,
@@ -492,6 +545,8 @@ async function readPublishedPopup(
       holdoutPercent: candidate.targeting.holdoutPercent,
       offer,
       library,
+      // No answer about the language is the English, for the pictures as for the words.
+      language: translated === null ? null : ask.language,
     }),
   );
   // A picture-only popup without its picture is nothing to show.

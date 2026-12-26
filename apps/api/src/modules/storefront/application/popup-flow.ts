@@ -20,6 +20,7 @@ import {
   storedTargeting,
   storedTiming,
   SIGN_UP_OFF,
+  artDescriptions,
   type PopupContent,
   type PopupDraftInput,
   type PopupStatus,
@@ -31,6 +32,7 @@ import { signUpFormsOn } from './guest-sign-up-forms';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
 import { libraryIdsOf } from './public-popup-flow';
+import { hasShape } from './ports/slide-image.store';
 import type {
   PopupRecord,
   PopupStamp,
@@ -318,6 +320,7 @@ export async function detailOf(
                 draft.content.benefits.map((text, index) => [`content.benefits[${index}]`, text]),
               ),
               'content.image.alt': draft.content.image?.alt,
+              ...(draft.content.art === null ? {} : artDescriptions(draft.content.art)),
               'content.picture.description': draft.content.picture?.description,
             },
             deps.blockedWords.termsFor(market),
@@ -420,8 +423,7 @@ export async function libraryImageProblems(
     if (facts === undefined) {
       return [{ path, code: libraryImageOf(ref) === null ? 'shape' : 'not-found' }];
     }
-    const fits =
-      shape === null || (shape === 'mobile' ? facts.hasMobile : (facts.popup ?? null) !== null);
+    const fits = shape === null || hasShape(facts, shape);
     return fits ? [] : [{ path, code: 'shape' }];
   });
 }

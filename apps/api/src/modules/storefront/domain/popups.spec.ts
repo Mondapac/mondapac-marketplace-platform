@@ -10,6 +10,7 @@ import {
   parseNewPopup,
   parsePopupAsk,
   picturesOf,
+  signUpPicturesFor,
   prioritiesBeside,
   readContent,
   readTargeting,
@@ -695,6 +696,8 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
   it('wants a change to name what it could put back unseen', () => {
     expect(problemsOf(form({ content: { benefits: undefined, offer: null } }), 'modal')).toEqual([
       'content.benefits:required',
+      'content.look:required',
+      'content.art:required',
       'targeting.holdoutPercent:required',
       'timing.pageNumber:required',
       'timing.delaySeconds:required',
@@ -735,7 +738,149 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
     }
     const parsed = parseNewPopup(form());
     if (!parsed.ok) throw new Error('not a form');
-    expect(unservedParts(parsed.value.content, parsed.value.targeting)).toEqual([]);
+    const { content, targeting } = parsed.value;
+    expect(unservedParts(content, targeting, true)).toEqual([]);
+    expect(unservedParts(content, targeting, false)).toEqual([
+      { path: 'content.layout', code: 'switched-off' },
+    ]);
+  });
+
+  describe('its look and pictures (guest sign-up PR 1.4)', () => {
+    const ref = (n: number) => ({ ref: `01990000-0000-7000-8000-00000000000${n}` });
+    const fa = { desktop: ref(3), phone: ref(4), description: 'خرید هفتگی' };
+    const art = {
+      desktop: ref(1),
+      phone: ref(2),
+      description: 'The weekly shop',
+      byLanguage: { fa },
+    };
+    const contentOf = (content: object) => {
+      const parsed = parseNewPopup(form({ content }));
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+      return parsed.value.content;
+    };
+
+    it('is text without a word about it, and is stored as before', () => {
+      const content = contentOf({});
+      expect(content).toMatchObject({ look: 'text', art: null });
+      expect(storedContent(content)).not.toHaveProperty('look');
+      expect(storedContent(content)).not.toHaveProperty('art');
+    });
+
+    it.each(['picture-text', 'designed'])('is stored and read back the same as %s', (look) => {
+      const content = contentOf({ look, art });
+      expect(content).toMatchObject({ look, art, image: null, picture: null });
+      expect(readContent(storedContent(content))).toEqual(content);
+      expect(picturesOf(content)).toEqual([
+        { path: 'content.art.desktop.ref', ...ref(1), shape: 'mobile' },
+        { path: 'content.art.phone.ref', ...ref(2), shape: 'wide' },
+        { path: 'content.art.byLanguage.fa.desktop.ref', ...ref(3), shape: 'mobile' },
+        { path: 'content.art.byLanguage.fa.phone.ref', ...ref(4), shape: 'wide' },
+      ]);
+    });
+
+    it('shows words on a picture only to those who read its language', () => {
+      const of = (content: object, language: string | null) =>
+        signUpPicturesFor(contentOf(content), language)?.desktop ?? 'text';
+      for (const look of ['picture-text', 'designed']) {
+        expect(of({ look, art }, null)).toEqual(ref(1));
+        expect(of({ look, art }, 'fa')).toEqual(ref(3));
+        expect(of({ look, art }, 'ar')).toBe('text');
+      }
+      // A decorative picture has no words, so it serves everyone without a picture of their own.
+      const decorative = { look: 'picture-text', art: { ...art, description: null } };
+      expect(of(decorative, 'fa')).toEqual(ref(3));
+      expect(of(decorative, 'ar')).toEqual(ref(1));
+      expect(of({}, null)).toBe('text');
+    });
+
+    const nine = Object.fromEntries([...'abcdefghi'].map((each) => [`x${each}`, fa]));
+    it.each([
+      ['a look nobody knows', { look: 'poster', art }, ['content.look:enum']],
+      ['a look without its picture', { look: 'designed' }, ['content.art:required']],
+      ['a picture with the text look', { art }, ['content.art:not-allowed-here']],
+      [
+        'a designed picture that says nothing',
+        { look: 'designed', art: { ...art, description: null } },
+        ['content.art.description:required'],
+      ],
+      [
+        'a language that says nothing',
+        { look: 'designed', art: { ...art, byLanguage: { fa: { ...fa, description: null } } } },
+        ['content.art.byLanguage.fa.description:required'],
+      ],
+      [
+        'no desktop picture, and no word about phones',
+        { look: 'picture-text', art: { description: null } },
+        ['content.art.desktop:required', 'content.art.phone:required'],
+      ],
+      [
+        'a decorative picture nobody called one',
+        { look: 'picture-text', art: { ...art, description: undefined } },
+        ['content.art.description:required'],
+      ],
+      [
+        'markup in a description',
+        { look: 'designed', art: { ...art, description: '<b>Hi</b>' } },
+        ['content.art.description:markup'],
+      ],
+      [
+        'nine languages',
+        { look: 'designed', art: { ...art, byLanguage: nine } },
+        ['content.art.byLanguage:count'],
+      ],
+      [
+        'a language that is none',
+        { look: 'designed', art: { ...art, byLanguage: { 'fa-IR': fa } } },
+        ['content.art.byLanguage:format'],
+      ],
+      [
+        'a crop or anything else',
+        { look: 'designed', art: { ...art, linkPath: '/offers' } },
+        ['content.art.linkPath:unknown-field'],
+      ],
+    ])('refuses %s', (_what, content, problems) => {
+      expect(problemsOf(form({ content }))).toEqual(problems);
+    });
+
+    it('keeps eight languages of long descriptions within what the database takes', () => {
+      const long = (text: string) => ({
+        look: 'designed',
+        art: {
+          ...art,
+          description: text,
+          byLanguage: Object.fromEntries(
+            [...'abcdefgh'].map((each) => [`x${each}`, { ...fa, description: text }]),
+          ),
+        },
+      });
+      expect(problemsOf(form({ content: long('ش'.repeat(250)) }))).toEqual([]);
+      expect(problemsOf(form({ content: long('😀'.repeat(250)) }))).toEqual([
+        'content.art:too-large',
+      ]);
+    });
+
+    it('is no part of another popup, whose read answers null for both', () => {
+      const card = (extra: object) =>
+        problemsOf(draft({ content: { ...draft().content, ...extra } }));
+      expect(card({ look: null, art: null })).toEqual([]);
+      expect(card({ look: 'text', art })).toEqual([
+        'content.look:not-allowed-here',
+        'content.art:not-allowed-here',
+      ]);
+    });
+
+    it('wants a change to name the languages too', () => {
+      const { byLanguage: _languages, ...without } = art;
+      const named = {
+        targeting: { holdoutPercent: 50 },
+        timing: { pageNumber: 3, delaySeconds: 5 },
+      };
+      const content = { look: 'designed', art: without, offer: null };
+      expect(problemsOf(form({ ...named, content }), 'modal')).toEqual([
+        'content.art.byLanguage:required',
+      ]);
+    });
   });
 
   it('has no next change at "no end", and a copy has no end either', () => {
