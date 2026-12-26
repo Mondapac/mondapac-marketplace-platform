@@ -11,6 +11,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { activityName } from './activity-name.ts';
+import { SetupLayout } from './setup-layout.tsx';
 import { StoreForm } from './store-form.tsx';
 import type { ActivityChoice, MyFile } from './types.ts';
 
@@ -336,6 +337,23 @@ describe('Your store: one button', () => {
     expect(await screen.findByText('Leave without saving?')).toBeTruthy();
     expect(screen.getByText(/unsaved change.*Your store/)).toBeTruthy();
   });
+
+  it.each([/Your business/, 'All steps', 'Back to your seller account'])(
+    'asks before %s of the page leaves typed values behind',
+    async (name) => {
+      HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+        this.open = true;
+      };
+      render(
+        <NextIntlClientProvider locale="en-AU" messages={messages}>
+          <SetupLayout steps={{ file: complete, current: 'store' }}>{form()}</SetupLayout>
+        </NextIntlClientProvider>,
+      );
+      type(NAME, 'Another Name');
+      fireEvent.click(screen.getByRole('link', { name }));
+      expect(await screen.findByText('Leave without saving?')).toBeTruthy();
+    },
+  );
 
   it('stops at a file that changed elsewhere, says so and keeps what was typed', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'conflict.stale' } });

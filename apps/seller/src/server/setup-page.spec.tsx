@@ -49,6 +49,11 @@ vi.mock('./preparing-page.tsx', async (original) => ({
   PreparingPage: () => <PreparingAccount supportEmail="" />,
 }));
 
+// Async too; setup-frame.spec.tsx shows the real one.
+vi.mock('./setup-unavailable.tsx', () => ({
+  SetupUnavailable: () => <p>{messages.sellers.page.unavailable}</p>,
+}));
+
 import StorePage from '../../app/(shell)/account-setup/store/page.tsx';
 import ContinuePage from '../../app/(shell)/account-setup/continue/page.tsx';
 import DetailsPage from '../../app/(shell)/account-setup/business-details/page.tsx';

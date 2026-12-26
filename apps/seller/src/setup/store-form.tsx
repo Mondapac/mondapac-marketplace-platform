@@ -246,7 +246,7 @@ export function StoreForm({
                 help={`${t('sellers.slug.help', limits)} ${t('sellers.slug.help-later')}`}
                 // The line keeps its place while it is empty, so that the card below stays where it is.
                 status={
-                  slugError === undefined ? <div className="min-h-5">{slugStatus}</div> : undefined
+                  slugError === undefined ? <div className="min-h-10">{slugStatus}</div> : undefined
                 }
                 error={slugError}
                 value={slug}

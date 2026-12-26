@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SetupTopbar } from './setup-topbar.tsx';
 import { StepList, StepProgress } from './step-list.tsx';
-import { stepViews } from './step-states.ts';
+import { isSubmittable, stepViews } from './step-states.ts';
 import type { SetupStepKey } from './steps.ts';
 import type { MyFile } from './types.ts';
 
@@ -32,6 +32,7 @@ export function SetupLayout({
           <StepList
             steps={stepViews(steps.file)}
             current={steps.current}
+            closed={!isSubmittable(steps.file)}
             sent={steps.file.status === 'awaiting-review'}
           />
         ) : null}

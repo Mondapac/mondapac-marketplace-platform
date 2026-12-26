@@ -197,6 +197,12 @@ export function ReviewSubmit({
   const top = (
     <>
       {waiting ? <Banner tone="attention">{t('sellers.submit.locked')}</Banner> : null}
+      {file.registerResult === 'not-matched' && sendable ? (
+        <Banner tone="attention">
+          <p>{t('sellers.number.status.not-matched')}</p>
+          <p>{t('sellers.number.status.not-matched-next')}</p>
+        </Banner>
+      ) : null}
       {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}
       {unchanged.length > 0 && sendable ? (
         <Banner tone="attention" title={t('sellers.asked.unchanged.title')}>
@@ -259,7 +265,7 @@ export function ReviewSubmit({
                       )}
                     </dd>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex shrink-0 flex-col-reverse items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                     {row.blocked ? (
                       <Badge tone="attention">{t('sellers.submit.row.blocked')}</Badge>
                     ) : row.missing ? (

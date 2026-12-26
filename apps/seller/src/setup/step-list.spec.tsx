@@ -109,6 +109,26 @@ describe('the list of steps beside a step', () => {
     ]);
   });
 
+  it('does not promise the last step to a seller who cannot send', () => {
+    const steps = stepViews({ ...complete, status: 'not-approved' });
+    render(wrap(<StepList steps={steps} current="store" closed />));
+    const last = screen.getAllByRole('listitem').at(-1);
+    expect(last?.textContent).toBe('4Check and send, Waiting');
+    expect(last?.querySelector('a')).toBeNull();
+  });
+
+  it('counts the asked change of a step that also has fields left', () => {
+    const views = stepViews({
+      ...fresh,
+      status: 'changes-needed',
+      changesRequested: {
+        requestedAt: '2026-12-20T01:00:00Z',
+        changes: [{ part: 'slug', reason: 'unclear', note: null, changed: false }],
+      },
+    });
+    expect(views[1]).toMatchObject({ state: 'needs', reason: 'asked', asked: 1, left: 2 });
+  });
+
   it('gives a phone the number of the step and the way to all of them', () => {
     render(wrap(<StepProgress current="address" />));
     expect(screen.getByText('Step 3 of 4')).toBeTruthy();

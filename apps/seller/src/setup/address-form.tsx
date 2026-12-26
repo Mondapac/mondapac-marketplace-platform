@@ -270,6 +270,7 @@ export function AddressForm({
                       onClick={() => setChoosingZone(true)}
                     >
                       {t('sellers.address.change-zone')}
+                      <span className="sr-only"> {t('sellers.address.label.zone')}</span>
                     </button>
                   ) : null}
                 </div>

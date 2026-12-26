@@ -112,8 +112,11 @@ function Row({
       <StepMark label={mark} done={state === 'done'} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium text-fg">{title}</span>
-        <span className={`text-sm ${STATE_TONE[state]}`}>{t(STATE_TEXT[state])}</span>
-        {detail ? <span className="text-sm text-fg-muted">{detail}</span> : null}
+        {/* What is left says more than "To do"; only what needs attention has both lines. */}
+        {detail === undefined || state === 'needs' ? (
+          <span className={`text-sm ${STATE_TONE[state]}`}>{t(STATE_TEXT[state])}</span>
+        ) : null}
+        {detail === undefined ? null : <span className="text-sm text-fg-muted">{detail}</span>}
       </span>
       {href ? <Icon name="chevron-right" className="text-icon-muted" /> : null}
     </>

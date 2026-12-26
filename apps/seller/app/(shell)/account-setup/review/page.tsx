@@ -1,7 +1,7 @@
-import { LoadError } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { PreparingPage } from '../../../../src/server/preparing-page.tsx';
 import { SetupFrame } from '../../../../src/server/setup-frame.tsx';
+import { SetupUnavailable } from '../../../../src/server/setup-unavailable.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { loadSetupPage } from '../../../../src/server/setup-page.ts';
 import { loadSubmitDocuments } from '../../../../src/server/submit-documents.ts';
@@ -23,16 +23,13 @@ export async function generateMetadata() {
 
 export default async function ReviewPage() {
   const page = await loadSetupPage();
-  const [t, locale, choices, mine] = await Promise.all([
-    getTranslations(),
+  const [locale, choices, mine] = await Promise.all([
     getLocale(),
     serverGet<ActivityChoices>('catalog/own/business-activities'),
     serverGet<MyActivities>('sellers/my-file/activities'),
   ]);
   if (page.kind === 'preparing') return <PreparingPage session={page.session} />;
-  if (page.kind !== 'ok') {
-    return <LoadError message={t('sellers.page.unavailable')} retryLabel={t('load.retry')} />;
-  }
+  if (page.kind !== 'ok') return <SetupUnavailable />;
   // The seller's own choice: what the application needs. A failed load costs the names, not the page.
   let activities: ReviewActivities | null = null;
   if (choices.kind === 'ok' && mine.kind === 'ok') {

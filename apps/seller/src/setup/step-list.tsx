@@ -20,11 +20,14 @@ export function StepList({
   steps,
   current,
   sent = false,
+  closed = false,
 }: {
   readonly steps: readonly StepView[];
   readonly current: SetupStepKey;
   /** The application waits for its answer. */
   readonly sent?: boolean;
+  /** The application cannot be sent whatever is filled in, so nothing opens the last step. */
+  readonly closed?: boolean;
 }) {
   const t = useTranslations('sellers');
   const locale = useLocale();
@@ -34,7 +37,7 @@ export function StepList({
     if (step.key === 'review') {
       if (sent) return t('account.badge.awaiting-review');
       if (step.state === 'todo') return t('account.badge.ready');
-      return t(step.key === current ? 'account.status-waiting' : 'step.opens-later');
+      return t(closed || step.key === current ? 'account.status-waiting' : 'step.opens-later');
     }
     return step.key === current
       ? t('step.in-progress')
