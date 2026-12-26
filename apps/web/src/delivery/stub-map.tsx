@@ -28,10 +28,18 @@ export interface DeliveryMapProps {
   readonly outside: boolean;
   /** Shows the accuracy ring of a device location. */
   readonly accuracy: boolean;
+  /**
+   * `move` (the default): the buyer moves the pin. `set`: no pin yet, a tap on the map sets one.
+   * `view`: the pin only shows a place. `none`: no pin, and a tap does nothing.
+   */
+  readonly pin?: PinMode;
   readonly onMove: (point: GeoPoint) => void;
   /** The close button over the map on narrow screens. */
   readonly children?: ReactNode;
 }
+
+/** What the map's pin is for. */
+export type PinMode = 'move' | 'set' | 'view' | 'none';
 
 const ZOOM_MAX = 4;
 const ZOOM_STEP = 1.5;
@@ -66,10 +74,12 @@ export function StubMap({
   point,
   outside,
   accuracy,
+  pin: mode = 'move',
   onMove,
   children,
 }: DeliveryMapProps) {
   const t = useTranslations('deliver');
+  const settable = mode === 'move' || mode === 'set';
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [zoom, setZoom] = useState(1);
@@ -117,6 +127,7 @@ export function StubMap({
     return fromPlane(clampToPlane({ x: at.x - grab.current.x, y: at.y - grab.current.y }), bounds);
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!settable) return;
     const target = event.target as Element;
     if (target.closest('.lmzoom, .lmx')) return;
     event.preventDefault();
@@ -138,7 +149,7 @@ export function StubMap({
   };
   const onPinKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = ARROWS[event.key];
-    if (!step) return;
+    if (!step || mode !== 'move') return;
     event.preventDefault();
     const by = KEY_STEP / zoom;
     onMove(fromPlane(clampToPlane({ x: pin.x + step[0] * by, y: pin.y + step[1] * by }), bounds));
@@ -164,7 +175,7 @@ export function StubMap({
     .join('');
   return (
     <div
-      className="lmmap"
+      className={settable ? 'lmmap' : 'lmmap still'}
       ref={box}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -177,7 +188,7 @@ export function StubMap({
         viewBox={`${vx} ${vy} ${vw} ${vh}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={t('map', { area: areaName })}
+        aria-label={t(mode === 'move' ? 'map' : 'map-area', { area: areaName })}
       >
         <rect className="mland" width={PLANE} height={PLANE} />
         <path
@@ -210,6 +221,9 @@ export function StubMap({
         className={outside ? 'lmpin out' : 'lmpin'}
         type="button"
         aria-label={t('pin')}
+        hidden={mode === 'set' || mode === 'none'}
+        disabled={mode === 'view'}
+        aria-hidden={mode === 'view' || undefined}
         style={{ left: `${(pin.x - vx) * scale}px`, top: `${(pin.y - vy) * scale}px` }}
         onKeyDown={onPinKey}
       >
@@ -218,7 +232,7 @@ export function StubMap({
           <circle cx="12" cy="10" r="2.5" />
         </svg>
       </button>
-      <div className="lmhint">{t('hint')}</div>
+      {settable ? <div className="lmhint">{t('hint')}</div> : null}
       <div className="lmzoom">
         <button
           type="button"

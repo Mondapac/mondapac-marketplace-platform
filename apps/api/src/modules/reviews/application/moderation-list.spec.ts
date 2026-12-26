@@ -201,7 +201,7 @@ describe.each([['AU'], ['ZZ']] as const)('moderation list in market %s', (code) 
       { q: 'a\u0085b' },
       { q: 'a\u202eb' },
       { sort: 'author' },
-      { page: 101, pageSize: 100 },
+      { page: 10_001, pageSize: 100 },
     ]) {
       const result = await query(input);
       expect(result.ok ? null : result.error.code).toBe('validation.failed');

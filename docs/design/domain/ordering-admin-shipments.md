@@ -42,9 +42,9 @@ already show on the admin order page). One row per seller order of a paid order.
   is counted again. The cancelled and refunded counts read the plain to-ship index; a partial index on the
   cancelled rows waits for their volume (FE-20261203-shipments-cancelled-index).
 - **Paging (List paging setting):** page numbers with a total (`page`, `pageSize`, `sort`,
-  `direction`; page x pageSize up to 10,000, else `too-deep`), or Previous/Next with `limit`
+  `direction`; page x pageSize up to 1,000,000, else `too-deep`), or Previous/Next with `limit`
   and `cursor` (`<paid-at ms>.<seller order id>`, newest payment first, no total), which also
-  reaches rows past 10,000. The two modes do not mix (`with-cursor`).
+  reaches rows past 1,000,000. The two modes do not mix (`with-cursor`).
 - **Search:** `q` is an exact seller order id, order id or tracking reference (the seller's own
   tracking rule, spaces allowed); `search` (2 to 80 characters) is resolved to customers and
   stores by their owning modules first and fails closed (`ordering.search-unavailable`).

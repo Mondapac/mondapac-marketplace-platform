@@ -27,7 +27,8 @@ export const LIST_KEY = 'admin.loyalty.members';
 export const EXPORT_MAX_ROWS = 200;
 export const NOTE_MAX = 500;
 export const PAGE_SIZES = [25, 50, 100] as const;
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 export const SEARCH_MIN = 2;
 export const SEARCH_MAX = 80;
 

@@ -158,7 +158,7 @@ export class AdminPayoutsController {
       'on the creation time, to excluded), minAmount and maxAmount (the transfer in minor units, ' +
       'both included). Page numbers (List paging `pages`, the default): `sort` created (default), ' +
       'amount, state-changed or slot, `direction` asc or desc (default desc), `page` from 1 and ' +
-      '`pageSize` 1 to 100 (default 25), at most row 10,000; the answer has `total`. Previous and ' +
+      '`pageSize` 1 to 100 (default 25), at most row 1,000,000; the answer has `total`. Previous and ' +
       'Next (List paging `prev-next`): `cursor` and `limit` (1 to 100, default 50), newest first ' +
       'only; the answer has `nextCursor`. `counts` holds the count of each view whatever the ' +
       'filter. Each row names its `actions` (open, approve, place-hold, release-hold) from the ' +
@@ -179,7 +179,7 @@ export class AdminPayoutsController {
   @ApiQuery({
     name: 'page',
     required: false,
-    description: '1 or more; page x pageSize at most 10,000.',
+    description: '1 or more; page x pageSize at most 1,000,000.',
   })
   @ApiQuery({ name: 'pageSize', required: false, description: '1 to 100; default 25.' })
   @ApiQuery(CURSOR)
@@ -412,7 +412,7 @@ export class SellerPayoutsController {
       'listed. Filters: status (scheduled, awaiting-approval, on-its-way, paid, not-sent, failed, ' +
       'settled), q (a payout id, exact), from and to (ISO instants on the payout day, slotAt), ' +
       'minAmount and maxAmount (the transfer in minor units). Page numbers: page, pageSize ' +
-      '(default 25, at most 100; page x pageSize at most 10,000), sort (slot, created, amount; ' +
+      '(default 25, at most 100; page x pageSize at most 1,000,000), sort (slot, created, amount; ' +
       'default slot, the payout day) and direction (default desc), ties by payout id. ' +
       'Previous/Next: limit (default 50) and cursor, latest payout day first, or newest created ' +
       'first with sort=created; no page, pageSize or direction, and no sort=amount ' +

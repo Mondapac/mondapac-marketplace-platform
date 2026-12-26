@@ -1,7 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { isolate, ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
 import type { GeoPoint, Place } from '../storefront/types.ts';
 import { addressLine, locality } from './geo.ts';
@@ -42,14 +43,17 @@ export function useAddressSearch({
   lookup,
   live,
   near,
+  initial = '',
   onPick,
 }: {
   readonly lookup: AddressLookup;
   readonly live: boolean;
   readonly near?: GeoPoint | undefined;
+  /** What the box starts with (a search the buyer left and came back to). */
+  readonly initial?: string;
   readonly onPick: (place: Place) => void;
 }): AddressSearch {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initial);
   const [results, setResults] = useState<readonly Place[] | null>(null);
   const [active, setActive] = useState(-1);
   const [note, setNote] = useState<SearchNote | null>(null);
@@ -154,6 +158,7 @@ export function AddressSearchField({
   readonly className?: string;
 }) {
   const t = useTranslations('deliver');
+  const locale = useLocale();
   const ids = useId();
   const listId = `${ids}-list`;
   const optionId = (i: number) => `${ids}-o${i}`;
@@ -175,6 +180,8 @@ export function AddressSearchField({
           aria-activedescendant={listOpen && active >= 0 ? optionId(active) : undefined}
           autoComplete="off"
           placeholder={t('search-placeholder')}
+          // An English address keeps its order in the box of a right-to-left page.
+          dir={query === '' ? undefined : 'auto'}
           value={query}
           onChange={(event) => search.type(event.target.value)}
           onKeyDown={search.onKey}
@@ -204,11 +211,14 @@ export function AddressSearchField({
             >
               <Icon name="pin" />
               <span>
-                <b>{place.street || place.suburb}</b>
+                <b>{isolate(place.street || place.suburb, locale)}</b>
                 <small>
                   {place.street
-                    ? locality(place)
-                    : t('suburb-line', { region: place.region, postcode: place.postcode })}
+                    ? isolate(locality(place), locale)
+                    : t('suburb-line', {
+                        region: ltr(place.region, locale),
+                        postcode: ltr(place.postcode, locale),
+                      })}
                 </small>
               </span>
             </li>

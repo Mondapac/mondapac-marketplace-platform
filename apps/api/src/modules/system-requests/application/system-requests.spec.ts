@@ -1801,6 +1801,18 @@ describe.each([['AU'], ['ZZ']] as const)('system requests in market %s', (code) 
       });
     });
 
+    it('counts an open list past the cap of the view counts, so its last page is reached', async () => {
+      const long = Object.create(requests) as InMemoryRequests;
+      long.count = (_market, _filter, cap) => Promise.resolve(Math.min(27_306, cap));
+      const read = await new ListSystemRequests(gate, { ...deps, requests: long }).execute(
+        admin(CHECKER),
+        { view: 'all', page: '1093', pageSize: '25' },
+      );
+      expect(read.ok && [read.value.total, read.value.counts.all]).toEqual([27_306, 10_000]);
+      const deep = await list(CHECKER, { view: 'all', page: '40001', pageSize: '25' });
+      expect(deep.ok).toBe(false);
+    });
+
     it('pages with numbers and a total, or with a cursor, over the same rows', async () => {
       for (let n = 0; n < 7; n += 1) {
         clock.advance(Temporal.Duration.from({ minutes: 1 }));
@@ -2449,7 +2461,7 @@ describe('the reverter registry', () => {
   it('takes a kind only in an area its module owns (the application owners)', () => {
     expect(AREA_OWNERS).toEqual({
       people: ['identity'],
-      money: ['commission-payouts', 'memberships', 'wallet'],
+      money: ['commission-payouts', 'loyalty', 'memberships', 'wallet'],
       delivery: ['shipping'],
       catalogue: ['catalog'],
       certification: ['certification'],

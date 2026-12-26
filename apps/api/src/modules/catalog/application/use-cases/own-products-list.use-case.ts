@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT, CATALOG_OWN_PRODUCT_VIEW } from '../../contracts/permissions';
 import {
+  MAX_PAGED_ROWS,
   heldKeys,
   rowActions,
   type PermissionProbe,
@@ -62,7 +63,7 @@ export const VIEW_RULES: Readonly<
 export const OWN_PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_OWN_PAGE_SIZE = 25;
 /** Page numbers stop here: a row at or past this offset is not reachable (narrow the list). */
-export const MAX_OWN_LIST_ROWS = 10_000;
+export const MAX_OWN_LIST_ROWS = MAX_PAGED_ROWS;
 export const SEARCH_MAX_LENGTH = 100;
 
 const LIST_KEYS = [
@@ -184,7 +185,7 @@ export const OWN_PRODUCT_ACTION_RULES: readonly RowActionRule<
  * list key (`view`, `q`, `status`, `categoryId`, `paused`, `typeCode`, `sort`, `direction`, `page`,
  * `pageSize`) the list mode answers one numbered page with the total and the five tab counts for
  * the same search and filters; the closed query refuses unknown keys, bad values and a page past
- * row 10,000. Rule: the key `catalog.own-product.view` and the seller population; the seller comes
+ * row 1,000,000. Rule: the key `catalog.own-product.view` and the seller population; the seller comes
  * from the actor and the reader takes it from there, so another seller's product is never read.
  * No price and no stock. Runs in one read-only unit (ADR-0025).
  */
@@ -481,7 +482,7 @@ export function parseListQuery(input: unknown): Result<ParsedOwnListQuery, Valid
     }
     pageSize = value;
   }
-  // Page numbers stop at row 10,000: past it the seller narrows the list.
+  // Page numbers stop at row 1,000,000: past it the seller narrows the list.
   if ((page - 1) * pageSize >= MAX_OWN_LIST_ROWS) return invalid('page', 'range');
   return ok({
     view: view.value as OwnProductView,

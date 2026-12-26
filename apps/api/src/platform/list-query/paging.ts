@@ -26,8 +26,16 @@ export const listQueryInvalid = (
 export const LIST_PAGING_MODES = ['pages', 'prev-next'] as const;
 export type ListPagingMode = (typeof LIST_PAGING_MODES)[number];
 
-/** Page numbers stop at this row; deeper rows are reached by narrowing the filter. */
-export const MAX_PAGED_ROWS = 10_000;
+/**
+ * Page numbers stop at this row: a bound on a request, not on a list. A page of a list is an OFFSET
+ * read beside a count of every matching row: a deep page costs a few times that count, and
+ * every row of a panel list must be reachable by its page numbers. A list that holds its rows in
+ * memory has its own, lower cap and says when it was cut.
+ */
+export const MAX_PAGED_ROWS = 1_000_000;
+
+/** The highest page number of a list: {@link MAX_PAGED_ROWS} at the panels' 25 rows a page. */
+export const MAX_LIST_PAGE = MAX_PAGED_ROWS / 25;
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -38,7 +46,7 @@ export interface ListQuerySpec<S extends string> {
   readonly defaultDirection?: (sort: S) => SortDirection;
   readonly defaultPageSize: number;
   readonly maxPageSize: number;
-  /** The highest page number; pass `Math.ceil(MAX_PAGED_ROWS / pageSize)` bounds as needed. */
+  /** The highest page number; {@link MAX_LIST_PAGE} unless the list holds its rows in memory. */
   readonly maxPage: number;
 }
 

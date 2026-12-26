@@ -963,7 +963,7 @@ The data, the API, the admin editor and a preview of every step. The form works 
 (next section). One migration (CHECKs only); no new permission key.
 
 - **Content**: `content.layout: "sign-up"` (popup window only) is `{ headline, body, benefits,
-  dismissLabel }`: the headline always, at most 3 benefits of 60 characters, none twice. Every other
+dismissLabel }`: the headline always, at most 3 benefits of 60 characters, none twice. Every other
   field must be null (`not-allowed-here`), the offer too. The email field, the button, the small
   print, the code and the Welcome step are the site's own words, never the admin's.
 - **Targeting**: `audience: "guests"` and `holdoutPercent` (0 to 50, default 50): the share of guests
@@ -2048,3 +2048,28 @@ root layouts, whatever the way: a link, `router.push`, Back, Forward or the assi
 - **Different for the buyer:** a page load on the way in and out, and an open assistant chat closes. The pages
   look the same.
 - Real browser test: `packages/storefront-e2e/checkout-document.e2e.ts`.
+
+## The delivery address on checkout (26 Dec 2026)
+
+A buyer with no saved address reads one message with one button, "Add delivery address". The button and
+"Change" (several addresses) open the same dialog, so nobody leaves checkout for the address book.
+
+- **One dialog, four views** (`src/checkout/address-modal.tsx`): the list of saved addresses, find (search, map,
+  current location), details, and manual. It opens on the list when an address is saved, otherwise on find. The
+  page holds the draft (`useAddressDraft`): a closed dialog, or a log-in again by the same account, loses nothing.
+  While an address is being saved the dialog does not close.
+- **The search and the map are those of Deliver to** (`useAddressSearch`, `DeliveryMap`, `useAreaOutline`,
+  `useDeviceLocation` in `src/delivery`). Without a search token the dialog has no map and opens on manual.
+- **A pin gives a street.** `GET /api/deliver-to/address` answers the nearest street address to a point, only to
+  a browser with a session cookie and within the same limits as the search. `/api/deliver-to/suburb`, which anyone may ask,
+  still answers no street. The buyer is asked to check the number.
+- **Only a permanent answer is saved** (Mapbox's terms, `keepUrl` in `packages/panel-server`): a picked address and a pin are asked once more with `keep`
+  before Save. The API stores the address, never the point. A name, a phone number and the delivery notes are
+  never sent to Mapbox; the dialog says what is.
+- **Outside the delivery area** the dialog says so and offers another address; it cannot be saved from here.
+- **After Save** the new address is chosen, the delivery methods load, and the focus is back on the button of the
+  section. Pay without an address moves the focus to that button.
+- **The list's map only shows** the chosen address (one search for each address chosen); its pin does not move.
+- **English addresses in a right-to-left page** stand in their own direction (isolates), here and in Deliver to.
+- In a staff language preview the map is the drawn stand-in: the preview sends no Referer, and the public map
+  token works only from known addresses (FE-20261226-language-preview-real-map).

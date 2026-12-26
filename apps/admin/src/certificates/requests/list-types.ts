@@ -1,6 +1,7 @@
 // The query, columns and saved-filter document of the Issuer requests super list (GET
 // certification/admin/issuer-requests/list and .../export). Pure, so each rule is tested alone.
 
+import { MAX_PAGED_ROWS } from '@mondapac/ui';
 import { cleanColumnIds } from '../../sales/columns.ts';
 import { isDatePreset, presetRange, type DatePreset } from '../../sales/date-presets.ts';
 import { toId } from '../../sales/search-route.ts';
@@ -22,7 +23,7 @@ export const SELECTION_MAX = 200;
 /** What the list reads at most; past it the newest open requests are not listed. */
 export const READ_CAP = 500;
 /** The rows past which the API refuses a page. */
-export const MAX_LIST_ROWS = 10_000;
+export const MAX_LIST_ROWS = MAX_PAGED_ROWS;
 export const SEARCH_MAX = 36;
 
 /** The certification type codes the API accepts in `type`. */

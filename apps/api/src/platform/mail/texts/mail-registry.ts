@@ -653,6 +653,11 @@ export const MAILS = {
     topic: 'products',
     sentWhen: 'when an admin moves its product to another category',
   }),
+  'catalog.tax-correction': sellerTyped(CATALOG_MAILS['catalog.tax-correction'], {
+    name: 'Tax category corrected',
+    topic: 'products',
+    sentWhen: 'when our team corrects the tax category of products of the seller',
+  }),
   'catalog.missing-details': sellerTyped(CATALOG_MAILS['catalog.missing-details'], {
     name: 'Products with missing details',
     topic: 'products',

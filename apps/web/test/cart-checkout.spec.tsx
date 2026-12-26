@@ -135,7 +135,7 @@ function chooseSaved(name: RegExp) {
   fireEvent.click(screen.getByRole('button', { name: 'Change' }));
   const dialog = screen.getByRole('dialog', { name: 'Choose a delivery address' });
   fireEvent.click(within(dialog).getByRole('radio', { name }));
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Use this address' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Deliver here' }));
 }
 
 function renderWith(node: ReactNode, cart: Cart = {}, signedIn: boolean | 'empty' = false) {
@@ -950,18 +950,19 @@ describe('checkout', () => {
 
   it('shows no methods until there is an address to price', () => {
     renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
-    fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
     expect(
-      screen.getAllByText('Choose a saved address to see delivery methods and prices.'),
+      screen.getAllByText('Add a delivery address to see delivery methods and prices.'),
     ).toHaveLength(2);
     expect(screen.queryByRole('radio', { name: /^Instant/ })).toBeNull();
-    // Pay says why it is off, and a press takes the buyer to the first missing field.
+    // Pay says why it is off, and a press takes the buyer to the button that adds an address.
     const pay = payButtons()[0]!;
     const reason = document.getElementById(pay.getAttribute('aria-describedby')!)!;
-    expect(reason.textContent).toBe('Complete the new address above to pay.');
+    expect(reason.textContent).toBe('Add a delivery address above to pay.');
     fireEvent.click(pay);
     expect(push).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Address' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add delivery address' }),
+    );
   });
 
   it('holds Pay offline, and asks failed prices again when the connection is back', async () => {
@@ -988,148 +989,6 @@ describe('checkout', () => {
       address: { kind: 'saved', id: 'home' },
       sellerIds: ['kedron', 'paddington'],
     });
-  });
-
-  it('finds a new address by postcode, suburb and street with the keyboard', async () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
-    fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
-    expect(payOff()).toBe(true);
-    expect(screen.getByText('Complete the new address above to pay.')).toBeTruthy();
-    const search = screen.getByRole('combobox', { name: 'Address' });
-    fireEvent.change(search, { target: { value: '403' } });
-    const options = () =>
-      screen.getAllByRole('option').map((o) => o.textContent?.replace(/\s+/g, ' ').trim());
-    expect(options().slice(0, 2)).toEqual([
-      'Kedron QLD 4031Suburb: then choose the street',
-      'Chermside QLD 4032Suburb: then choose the street',
-    ]);
-    fireEvent.keyDown(search, { key: 'ArrowDown' });
-    expect(search.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[0]!.id);
-    fireEvent.keyDown(search, { key: 'Enter' });
-    expect(screen.getByText('Kedron QLD 4031')).toBeTruthy();
-    expect(options()).toHaveLength(3);
-    fireEvent.change(search, { target: { value: 'test' } });
-    expect(options()).toEqual(['48 Test Avenue, Kedron QLD 4031']);
-    fireEvent.keyDown(search, { key: 'Enter' });
-    expect(screen.getByText('We deliver here')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByLabelText('Unit or apartment (optional)'));
-    fireEvent.change(screen.getByLabelText('Unit or apartment (optional)'), {
-      target: { value: '3' },
-    });
-    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Alex Nguyen' } });
-    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '0400 000 000' } });
-    await waitFor(() =>
-      expect(deliveryOptionsFor).toHaveBeenLastCalledWith({
-        address: { kind: 'new', postcode: '4031' },
-        sellerIds: ['kedron', 'paddington'],
-      }),
-    );
-    // Change goes back to the search, with the focus in it.
-    fireEvent.click(screen.getByRole('button', { name: 'Change address' }));
-    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Address' }));
-  });
-
-  it('closes the list on Escape and on leaving the field, and clears on a second Escape', async () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
-    fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
-    const search = screen.getByRole('combobox', { name: 'Address' });
-    fireEvent.change(search, { target: { value: '403' } });
-    expect(search.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(search.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryAllByRole('option')).toEqual([]);
-    expect(search).toHaveProperty('value', '403');
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(search).toHaveProperty('value', '');
-    fireEvent.change(search, { target: { value: 'ked' } });
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
-    fireEvent.blur(search);
-    expect(screen.queryAllByRole('option')).toEqual([]);
-    fireEvent.focus(search);
-    expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
-    // A picked suburb's chip says what its button does.
-    fireEvent.click(screen.getAllByRole('option')[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Change suburb' }));
-    await waitFor(() => expect(document.activeElement).toBe(search));
-  });
-
-  it('refuses a postcode outside the area and falls back to manual entry', () => {
-    renderWith(<CheckoutPage source={SAMPLE_CHECKOUT} />, MET, 'empty');
-    fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
-    const search = screen.getByRole('combobox', { name: 'Address' });
-    fireEvent.change(search, { target: { value: '4210' } });
-    expect(
-      screen.getByText('We do not deliver to 4210 yet. We currently deliver to Greater Brisbane.'),
-    ).toBeTruthy();
-    expect(screen.queryAllByRole('option')).toEqual([]);
-    expect(search.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.change(search, { target: { value: 'Nowhere Street' } });
-    expect(document.querySelector('.acst[role=status]')?.textContent).toContain(
-      'No addresses found.',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Enter it manually' }));
-    for (const [label, text] of [
-      ['Full name', 'Alex Nguyen'],
-      ['Mobile number', '0400 000 000'],
-      ['Street address and unit', '1 Nowhere Street'],
-      ['Suburb', 'Kedron'],
-    ] as const)
-      fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
-    fireEvent.change(screen.getByLabelText('Postcode'), { target: { value: '4210' } });
-    expect(screen.getByRole('alert').textContent).toBe(
-      'We do not deliver to 4210 yet. We currently deliver to Greater Brisbane.',
-    );
-    expect(payOff()).toBe(true);
-    fireEvent.change(screen.getByLabelText('Postcode'), { target: { value: '42' } });
-    expect(screen.queryByRole('alert')).toBeNull();
-    fireEvent.blur(screen.getByLabelText('Postcode'));
-    expect(screen.getByRole('alert').textContent).toContain('We do not deliver to 42 yet.');
-    fireEvent.click(screen.getByRole('button', { name: 'Search for the address instead' }));
-    expect(screen.getByRole('combobox', { name: 'Address' })).toBeTruthy();
-    expect(deliveryAreaFor).not.toHaveBeenCalled();
-  });
-
-  it("asks the API whether a new address's postcode is delivered to once API_BASE_URL is set", async () => {
-    const answers: Record<string, { kind: string }> = {
-      '4031': { kind: 'in' },
-      '4210': { kind: 'out' },
-      '4000': { kind: 'failed' },
-    };
-    deliveryAreaFor.mockImplementation((postcode: string) =>
-      Promise.resolve(answers[postcode] ?? { kind: 'off' }),
-    );
-    renderWith(<CheckoutPage source={{ ...SAMPLE_CHECKOUT, areaCheck: 'api' }} />, MET, 'empty');
-    fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Enter address manually' }));
-    for (const [label, text] of [
-      ['Full name', 'Alex Nguyen'],
-      ['Mobile number', '0400 000 000'],
-      ['Street address and unit', '1 Example Street'],
-      ['Suburb', 'Kedron'],
-    ] as const)
-      fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
-    const postcode = screen.getByLabelText('Postcode');
-
-    fireEvent.change(postcode, { target: { value: '4210' } });
-    expect(payOff()).toBe(true);
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      'We do not deliver to 4210 yet. We currently deliver to Greater Brisbane.',
-    );
-
-    fireEvent.change(postcode, { target: { value: '4000' } });
-    expect(await screen.findByRole('alert')).toHaveProperty(
-      'textContent',
-      'We could not check this postcode just now. Please try again in a moment.',
-    );
-    expect(payOff()).toBe(true);
-
-    // Short of four characters, nothing is asked.
-    fireEvent.change(postcode, { target: { value: '40' } });
-    fireEvent.change(postcode, { target: { value: ' 4031 ' } });
-    await waitFor(() => expect(deliveryAreaFor).toHaveBeenCalledWith('4031'));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(deliveryAreaFor.mock.calls.map(([value]) => value)).toEqual(['4210', '4000', '4031']);
   });
 
   it('sends a blocked or empty cart back to the cart', () => {

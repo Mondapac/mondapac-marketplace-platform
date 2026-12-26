@@ -34,6 +34,8 @@ The seller panel is the website where you run your store. It works on a computer
 | <i class="i-wallet"></i> **Accounting**           | Your money                                                              |
 | <i class="i-sliders"></i> **Settings**            | Your store, your team and your certificates                             |
 
+Until your store is approved, the menu shows only **Seller account** and the pages where you can already prepare something.
+
 On a phone, select the menu button at the top to open the menu.
 
 ## Read the dashboard

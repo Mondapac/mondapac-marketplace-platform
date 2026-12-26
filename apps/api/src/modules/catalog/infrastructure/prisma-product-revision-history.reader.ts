@@ -40,6 +40,8 @@ export class PrismaProductRevisionHistoryReader implements ProductRevisionHistor
         actingAdminAccountId: true,
         submittedAt: true,
         sensitiveReasons: true,
+        taxCategoryCode: true,
+        baseRevision: { select: { taxCategoryCode: true } },
         decision: {
           select: {
             outcome: true,
@@ -49,6 +51,7 @@ export class PrismaProductRevisionHistoryReader implements ProductRevisionHistor
             decidedByKind: true,
             decidedByAccountId: true,
             decidedAt: true,
+            taxReason: true,
           },
         },
       },
@@ -63,6 +66,14 @@ export class PrismaProductRevisionHistoryReader implements ProductRevisionHistor
       actingAdminAccountId: row.actingAdminAccountId,
       submittedAt: toInstant(row.submittedAt),
       sensitiveReasons: row.sensitiveReasons,
+      taxCorrection:
+        row.revisionKind === 'tax-override'
+          ? {
+              fromTaxCode: row.baseRevision?.taxCategoryCode ?? null,
+              toTaxCode: row.taxCategoryCode,
+              reason: row.decision?.taxReason ?? null,
+            }
+          : null,
       decision:
         row.decision === null
           ? null

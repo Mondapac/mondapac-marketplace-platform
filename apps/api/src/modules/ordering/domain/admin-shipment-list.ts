@@ -236,7 +236,7 @@ export interface ShipmentListPage {
   readonly counts: ShipmentStageCounts;
   /**
    * Page numbers (List paging `pages`): the total, the page and its size. Previous/Next
-   * (`prev-next`, or past row 10,000): total and page are null and `nextCursor` leads on.
+   * (`prev-next`, or past row 1,000,000): total and page are null and `nextCursor` leads on.
    */
   readonly total: number | null;
   readonly page: number | null;

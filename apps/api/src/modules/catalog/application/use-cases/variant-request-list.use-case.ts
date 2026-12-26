@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   parseNamedInstantRange,
   heldKeys,
   listPage,
@@ -36,7 +37,6 @@ import {
 
 export const VARIANT_REQUEST_PAGE_DEFAULT = 25;
 export const VARIANT_REQUEST_PAGE_MAX = 100;
-export const VARIANT_REQUEST_MAX_PAGE = 1000;
 /** One sort, by the time of the request: `asc` (default) puts the one waiting longest first. */
 export const VARIANT_REQUEST_SORTS = ['created'] as const;
 const MAX_TEXT = 100;
@@ -213,7 +213,7 @@ export class VariantRequestList extends UseCase<
       defaultDirection: () => 'asc',
       defaultPageSize: VARIANT_REQUEST_PAGE_DEFAULT,
       maxPageSize: VARIANT_REQUEST_PAGE_MAX,
-      maxPage: VARIANT_REQUEST_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
     });
     if (!paged.ok) return paged;
     const direction = paged.value.direction;

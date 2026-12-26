@@ -2,6 +2,7 @@ import 'server-only';
 import { BackLink, type Crumb } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { PREPARE_ITEM_IDS } from '../nav.ts';
 import { settingsLink } from '../settings/settings-nav.ts';
 import { SETUP_ROOT } from '../setup/steps.ts';
 import { SellerShell } from './seller-shell.tsx';
@@ -14,7 +15,7 @@ import type { SellerSession } from './session.ts';
  * below it. `linkId` is the page's id in `settingsGroups`.
  *
  * Before approval the seller has no Settings: a page that opens then (`beforeApproval`, the
- * certificates) sits in the limited shell under Account setup, and its way back is the setup.
+ * certificates, the opening hours, the store profile) sits in the limited shell under Account setup, and its way back is the setup.
  * `crumbs` are extra steps after the group (a certificate under Certificates).
  */
 export async function SettingsShell({
@@ -39,7 +40,12 @@ export async function SettingsShell({
     const setupTrail: Crumb[] = [{ label: t('nav.setup'), href: SETUP_ROOT }, ...crumbs];
     const back = backLink ?? { href: SETUP_ROOT, label: t('settings.sub.back-setup') };
     return (
-      <SellerShell session={session} activeId="s_setup" title={title} trail={setupTrail}>
+      <SellerShell
+        session={session}
+        activeId={PREPARE_ITEM_IDS[linkId] ?? 's_setup'}
+        title={title}
+        trail={setupTrail}
+      >
         <div className="mb-2">
           <BackLink href={back.href} label={back.label} />
         </div>

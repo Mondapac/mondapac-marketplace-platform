@@ -1,4 +1,5 @@
 export const adminRest = [
+  { label: 'Catalog', icon: 'package', items: ['admin/catalog/correct-tax'] },
   {
     label: 'Marketing',
     icon: 'tag',

@@ -2,6 +2,8 @@
 // answer, the query that the address keeps, and the per-viewer column choice. Ids, codes and names
 // only; the API sends no price and no stock.
 
+import { MAX_PAGED_ROWS } from '@mondapac/ui';
+
 export const VIEWS = ['all', 'drafts', 'live', 'inactive', 'in-review'] as const;
 export type View = (typeof VIEWS)[number];
 
@@ -16,7 +18,7 @@ export type Direction = 'asc' | 'desc';
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 25;
 /** The rows past which the API refuses a page (it answers validation.failed on `page`). */
-export const MAX_LIST_ROWS = 10_000;
+export const MAX_LIST_ROWS = MAX_PAGED_ROWS;
 export const SEARCH_MAX = 100;
 /** Rows that can be ticked one by one: one request's cap (the export takes 100 product ids). */
 export const SELECTION_MAX = 100;
@@ -183,7 +185,7 @@ export function queryString(query: Query): string {
   return params.toString();
 }
 
-/** The last page that can be reached: the API stops at row 10,000. */
+/** The last page that can be reached: the API stops at row 1,000,000. */
 export const lastPage = (total: number, pageSize: number): number =>
   Math.max(1, Math.ceil(Math.min(total, MAX_LIST_ROWS) / pageSize));
 

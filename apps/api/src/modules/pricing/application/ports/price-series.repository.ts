@@ -105,7 +105,7 @@ export interface PriceSeriesRepository {
 
   /**
    * One page of the pending records that meet `filter`, in `sort` (the record id breaks ties),
-   * skipping `offset` rows (page numbers and Previous/Next both read by offset, at most 10,000).
+   * skipping `offset` rows (page numbers and Previous/Next both read by offset, at most 1,000,000).
    */
   queryPendingHolds(
     market: MarketContext,
