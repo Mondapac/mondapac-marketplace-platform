@@ -1,0 +1,254 @@
+import { Logger } from '@nestjs/common';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import {
+  InMemoryBuyingGate,
+  InMemoryBuyingGateStates,
+} from '../../../../../test/support/sellers-buying-gate-fakes';
+import {
+  RecordingOutbox,
+  TransactionalUnitOfWork,
+} from '../../../../../test/support/sellers-submit-fakes';
+import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import type { BuyingGateFacts } from '../../domain/buying-gate';
+import { OwnBuyingStatus } from './own-buying-status.use-case';
+import { BUYING_GATE_SWEEP_BATCH, SweepBuyingGate } from './sweep-buying-gate.use-case';
+import { TaxReadinessRead } from './tax-readiness.use-case';
+
+// The sweep that tells search who closed or opened, the seller's own answer and the count of the Tax
+// settings page (ADR-0073 decisions 3.4, 3.6 and 3.7), in both Market fixtures. The PostgreSQL reads
+// are in test/db/sellers-tax-registration.db-spec.ts.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const NOW = Temporal.Instant.from('2026-12-26T05:00:00Z');
+const settled = { at: NOW, by: 'register' } as const;
+const SETTLED: BuyingGateFacts = { registered: true, standing: { settled, difference: null } };
+const differsUntil = (deadline: Temporal.Instant): BuyingGateFacts => ({
+  registered: true,
+  standing: { settled, difference: { since: NOW, deadline } },
+});
+
+beforeEach(() => {
+  jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => jest.restoreAllMocks());
+
+describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const clock = new FixedClock(NOW);
+  const ids = new SequenceIdGenerator(clock);
+  const system = testCallContext(market, 'system');
+  let gate: InMemoryBuyingGate;
+  let states: InMemoryBuyingGateStates;
+  let outbox: RecordingOutbox;
+  let sweep: () => ReturnType<SweepBuyingGate['execute']>;
+  const allowed = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+
+  const approve = (facts?: BuyingGateFacts) => {
+    const sellerId = ids.next<'Seller'>();
+    states.approved.set(code, [...(states.approved.get(code) ?? []), sellerId]);
+    if (facts !== undefined) gate.set(market, sellerId, facts);
+    return sellerId;
+  };
+  const reasonOf = (sellerId: Id<'Seller'>) => states.states.get(`${code}|${sellerId}`)?.reason;
+  const told = () =>
+    outbox.events.splice(0).map((event) => (event.payload as { sellerId: string }).sellerId);
+
+  beforeEach(() => {
+    gate = new InMemoryBuyingGate({ enforced: true });
+    states = new InMemoryBuyingGateStates();
+    outbox = new RecordingOutbox();
+    const useCase = new SweepBuyingGate(allowed, {
+      unitOfWork: new TransactionalUnitOfWork([outbox]),
+      ...gate.ports(),
+      buyingGateStates: states,
+      outbox,
+      ids,
+      clock,
+    });
+    sweep = () => useCase.execute(system, undefined);
+  });
+
+  describe('sellers.sweep-buying-gate', () => {
+    it('tells search once when a seller closes and once when it opens', async () => {
+      const open = approve(SETTLED);
+      const closed = approve();
+      expect(await sweep()).toEqual(ok({ sellers: 2, closed: 1, opened: 0, failed: 0 }));
+      expect(told()).toEqual([closed]);
+      expect(reasonOf(closed)).toBe('no-answer');
+      expect(reasonOf(open)).toBeUndefined();
+
+      expect(await sweep()).toEqual(ok({ sellers: 2, closed: 0, opened: 0, failed: 0 }));
+      expect(told()).toEqual([]);
+
+      gate.set(market, closed, SETTLED);
+      expect(await sweep()).toEqual(ok({ sellers: 2, closed: 0, opened: 1, failed: 0 }));
+      expect(told()).toEqual([closed]);
+      expect(reasonOf(closed)).toBeNull();
+    });
+
+    it('keeps another reason without an event: the lists do not change', async () => {
+      const seller = approve();
+      await sweep();
+      told();
+      gate.set(market, seller, { registered: true, standing: null });
+      expect(await sweep()).toEqual(ok({ sellers: 1, closed: 0, opened: 0, failed: 0 }));
+      expect(reasonOf(seller)).toBe('not-settled');
+      expect(told()).toEqual([]);
+    });
+
+    it('sees a deadline pass, the adviser`s topic open and the switch go off', async () => {
+      const late = approve(differsUntil(NOW));
+      const inTime = approve(differsUntil(NOW.add({ hours: 1 })));
+      const unregistered = approve({ ...SETTLED, registered: false });
+      await sweep();
+      expect(told()).toEqual([late, unregistered]);
+      expect(reasonOf(inTime)).toBeUndefined();
+
+      gate.topicOpen = true;
+      await sweep();
+      expect(told()).toEqual([unregistered]);
+
+      gate.on = false;
+      await sweep();
+      expect(told()).toEqual([late]);
+    });
+
+    it('writes and tells nothing while the switch is off and nobody was closed', async () => {
+      gate.on = false;
+      approve();
+      expect(await sweep()).toEqual(ok({ sellers: 1, closed: 0, opened: 0, failed: 0 }));
+      expect(states.states.size).toBe(0);
+      expect(gate.reads).toEqual([]);
+      expect(told()).toEqual([]);
+    });
+
+    it('walks every page, goes on after one seller fails and leaves a race to its winner', async () => {
+      const all = Array.from({ length: BUYING_GATE_SWEEP_BATCH + 3 }, () => approve());
+      states.failing.add(all[1]!);
+      states.raced.add(all[2]!);
+      expect(await sweep()).toEqual(
+        ok({ sellers: all.length, closed: all.length - 2, opened: 0, failed: 1 }),
+      );
+      expect(told()).toEqual(all.filter((_, index) => index !== 1 && index !== 2));
+      expect(gate.reads.map((read) => read.length)).toEqual([BUYING_GATE_SWEEP_BATCH, 3]);
+      // The next run repairs the one that failed.
+      states.failing.clear();
+      states.raced.clear();
+      await sweep();
+      expect(told()).toEqual([all[1], all[2]]);
+    });
+
+    it('fails the run, and tells nobody, when the gate cannot be read', async () => {
+      approve();
+      gate.fail = true;
+      await expect(sweep()).rejects.toThrow('read failed');
+      expect(told()).toEqual([]);
+    });
+  });
+
+  describe('sellers.own-buying-status', () => {
+    const own = (sellerId: Id<'Seller'>) =>
+      new OwnBuyingStatus(allowed, {
+        unitOfWork: new TransactionalUnitOfWork([]),
+        ...gate.ports(),
+        clock,
+      }).execute(
+        testCallContext(
+          market,
+          testAuthenticatedActor(market, {
+            population: 'seller',
+            accountId: ids.next<'Account'>(),
+            sessionId: ids.next<'Session'>(),
+            sellerId,
+          }),
+        ),
+        {},
+      );
+
+    it('says open, closing with the date, or closed with the reason, of the caller only', async () => {
+      const deadline = NOW.add({ hours: 48 });
+      const answers = {
+        open: approve(SETTLED),
+        closing: approve(differsUntil(deadline)),
+        closed: approve(differsUntil(NOW)),
+        silent: approve(),
+      };
+      expect(await own(answers.open)).toEqual(ok({ state: 'open', reason: null, closesAt: null }));
+      expect(await own(answers.closing)).toEqual(
+        ok({ state: 'closing', reason: null, closesAt: deadline }),
+      );
+      expect(await own(answers.closed)).toEqual(
+        ok({ state: 'closed', reason: 'difference-overdue', closesAt: null }),
+      );
+      expect(await own(answers.silent)).toEqual(
+        ok({ state: 'closed', reason: 'no-answer', closesAt: null }),
+      );
+      expect(gate.reads).toEqual(Object.values(answers).map((id) => [id]));
+    });
+
+    it('is open while the switch is off, and unavailable when the read fails', async () => {
+      const seller = approve();
+      gate.fail = true;
+      expect(await own(seller)).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
+      gate.on = false;
+      expect(await own(seller)).toEqual(ok({ state: 'open', reason: null, closesAt: null }));
+    });
+
+    it('refuses an admin, who has no shop', async () => {
+      const admin = testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      });
+      const refused = await new OwnBuyingStatus(allowed, {
+        unitOfWork: new TransactionalUnitOfWork([]),
+        ...gate.ports(),
+        clock,
+      }).execute(testCallContext(market, admin), {});
+      expect(refused.ok).toBe(false);
+    });
+  });
+
+  it('sellers.tax-readiness counts by the topic and says whether the count is in force', async () => {
+    const taxRecords = new InMemoryTaxRegistrations();
+    const asked: unknown[] = [];
+    const readiness = new TaxReadinessRead(allowed, {
+      unitOfWork: new TransactionalUnitOfWork([]),
+      taxRecords: {
+        readiness: (...args) => {
+          asked.push(args[2]);
+          return taxRecords.readiness();
+        },
+      },
+      ...gate.ports(),
+      clock,
+    });
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+    );
+    expect(await readiness.execute(admin, {})).toMatchObject({ value: { enforced: true } });
+    gate.topicOpen = true;
+    gate.on = false;
+    expect(await readiness.execute(admin, {})).toMatchObject({ value: { enforced: false } });
+    expect(asked).toEqual([false, true]);
+  });
+});

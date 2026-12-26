@@ -7,6 +7,7 @@ import {
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { InMemoryBuyingGate } from '../../../../../test/support/sellers-buying-gate-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
@@ -113,7 +114,10 @@ describe.each([
     return sellerId;
   };
 
+  let buyingGate: InMemoryBuyingGate;
+
   beforeEach(() => {
+    buyingGate = new InMemoryBuyingGate({ enforced: false });
     stores = [];
     facts = new Map();
     states = new Map();
@@ -190,6 +194,7 @@ describe.each([
       sellingFacts,
       accessReader,
       policy,
+      ...buyingGate.ports(),
       publishedStores,
       storeProfiles,
       minimumOrderPolicy,

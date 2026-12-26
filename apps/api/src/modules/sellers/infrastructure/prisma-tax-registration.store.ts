@@ -12,6 +12,7 @@ import type {
   TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
 import { identifierIndexKeyOf } from '../domain/business-identifier';
+import { buyingClosedReason } from '../domain/buying-gate';
 import {
   TAX_CHECK_RESULTS,
   TAX_SETTLERS,
@@ -66,6 +67,70 @@ const standingOf = (row: StandingRow): TaxRegistrationStanding => {
   };
 };
 
+/** A seller file with the business number of its approved revision. */
+export interface ApprovedFileRow {
+  readonly sellerId: string;
+  readonly approvedRevision: { readonly identifierIndex: Bytes | null } | null;
+}
+
+/**
+ * The period in force at `at` of each file and its standing for the number the seller has now; null
+ * without a number, a new standing without a stored one. A seller without a period is absent. The
+ * buying gate and the readiness count share it, so the count says what the gate does.
+ */
+export async function standingsInForce(
+  tx: ReturnType<PrismaService['tx']>,
+  market: MarketContext,
+  files: readonly ApprovedFileRow[],
+  at: Temporal.Instant,
+): Promise<
+  ReadonlyMap<
+    Id<'Seller'>,
+    { readonly registered: boolean; readonly standing: TaxRegistrationStanding | null }
+  >
+> {
+  const { marketId } = market;
+  const instant = toDate(at);
+  const periods = await tx.sellersTaxRegistrationPeriod.findMany({
+    where: {
+      marketId,
+      sellerId: { in: files.map((file) => file.sellerId) },
+      validFrom: { lte: instant },
+      replacedAt: null,
+      OR: [{ validTo: null }, { validTo: { gt: instant } }],
+    },
+    select: { id: true, sellerId: true, registeredForIndirectTax: true },
+  });
+  const standings = await tx.sellersTaxRegistrationStanding.findMany({
+    // The seller leads the key of the standings, so the read stays an index scan.
+    where: {
+      marketId,
+      sellerId: { in: periods.map((period) => period.sellerId) },
+      periodId: { in: periods.map((period) => period.id) },
+    },
+  });
+  const indexOf = new Map(
+    files.map((file) => [file.sellerId, file.approvedRevision?.identifierIndex ?? null]),
+  );
+  const rowOf = new Map(standings.map((row) => [row.periodId, row]));
+  return new Map(
+    periods.map((period) => {
+      const periodId = period.id as Id<'TaxRegistrationPeriod'>;
+      const index = indexOf.get(period.sellerId) ?? null;
+      const row = rowOf.get(period.id);
+      const stored = row === undefined ? null : standingOf(row);
+      return [
+        period.sellerId as Id<'Seller'>,
+        {
+          registered: period.registeredForIndirectTax,
+          standing:
+            index === null ? null : standingFor(stored, periodId, identifierIndexKeyOf(index)),
+        },
+      ] as const;
+    }),
+  );
+}
+
 /** {@link TaxRegistrationStore} on the tables of tax section PR 0.5; every read names the Market. */
 export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
   constructor(private readonly prisma: PrismaService) {}
@@ -82,17 +147,17 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
     return standingOf(row);
   }
 
-  async readiness(market: MarketContext, now: Temporal.Instant): Promise<TaxReadiness> {
+  async readiness(
+    market: MarketContext,
+    now: Temporal.Instant,
+    unregisteredMaySell: boolean,
+  ): Promise<TaxReadiness> {
     const tx = this.prisma.tx(market);
     const { marketId } = market;
-    const instant = toDate(now);
-    const counts = { approved: 0, differs: 0, notChecked: 0 };
+    const counts = { approved: 0, differs: 0, notChecked: 0, closed: 0 };
     let after: string | null = null;
     for (;;) {
-      const files: {
-        sellerId: string;
-        approvedRevision: { identifierIndex: Bytes | null } | null;
-      }[] = await tx.sellersSellerFile.findMany({
+      const files: ApprovedFileRow[] = await tx.sellersSellerFile.findMany({
         where: {
           marketId,
           approvedRevisionId: { not: null },
@@ -102,37 +167,13 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
         take: READINESS_BATCH,
         select: { sellerId: true, approvedRevision: { select: { identifierIndex: true } } },
       });
-      const periods = await tx.sellersTaxRegistrationPeriod.findMany({
-        where: {
-          marketId,
-          sellerId: { in: files.map((file) => file.sellerId) },
-          validFrom: { lte: instant },
-          replacedAt: null,
-          OR: [{ validTo: null }, { validTo: { gt: instant } }],
-        },
-        select: { id: true, sellerId: true },
-      });
-      const standings = await tx.sellersTaxRegistrationStanding.findMany({
-        // The seller leads the key of the standings, so the read stays an index scan.
-        where: {
-          marketId,
-          sellerId: { in: periods.map((period) => period.sellerId) },
-          periodId: { in: periods.map((period) => period.id) },
-        },
-      });
-      const periodOf = new Map(periods.map((period) => [period.sellerId, period.id]));
-      const rowOf = new Map(standings.map((row) => [row.periodId, row]));
-      for (const { sellerId, approvedRevision } of files) {
+      const inForce = await standingsInForce(tx, market, files, now);
+      for (const file of files) {
         counts.approved += 1;
-        const periodId = periodOf.get(sellerId) as Id<'TaxRegistrationPeriod'> | undefined;
-        const index = approvedRevision?.identifierIndex ?? null;
-        if (periodId === undefined || index === null) {
-          counts.notChecked += 1;
-          continue;
-        }
-        const row = rowOf.get(periodId);
-        const stored = row === undefined ? null : standingOf(row);
-        const state = standingStateOf(standingFor(stored, periodId, identifierIndexKeyOf(index)));
+        const facts = inForce.get(file.sellerId as Id<'Seller'>) ?? null;
+        if (buyingClosedReason(facts, now, unregisteredMaySell) !== null) counts.closed += 1;
+        const standing = facts?.standing ?? null;
+        const state = standing === null ? 'not-checked' : standingStateOf(standing);
         if (state === 'differs') counts.differs += 1;
         else if (state === 'not-checked') counts.notChecked += 1;
       }

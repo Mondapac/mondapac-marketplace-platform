@@ -1531,6 +1531,13 @@
     }
   },
   {
+    "type": "sellers.buying-gate-changed.v1",
+    "aggregateType": "seller-buying-gate",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.tax-registration-recorded.v1",
     "aggregateType": "seller-tax-profile",
     "fields": {

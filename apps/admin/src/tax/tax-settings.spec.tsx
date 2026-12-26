@@ -74,6 +74,7 @@ const READY: Readiness = {
   categories: { open: 12, total: 86 },
   products: { open: 0, total: 0 },
   sellers: { open: 0, total: 38 },
+  buying: { open: 0, total: 38 },
 };
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
 const fail = (status: number, code: string, details?: object) => ({
@@ -161,8 +162,15 @@ describe('the readiness list', () => {
   });
 
   it('never shows a count it does not know as done, and reads it again', async () => {
-    call.mockResolvedValue(ok({ approved: 3, differs: 1, notChecked: 1 }));
-    mount(settingsOf(), { categories: 'no-access', products: 'no-access', sellers: null });
+    call.mockResolvedValue(
+      ok({ approved: 3, differs: 1, notChecked: 1, closed: 2, enforced: true }),
+    );
+    mount(settingsOf(), {
+      categories: 'no-access',
+      products: 'no-access',
+      sellers: null,
+      buying: null,
+    });
     expect(screen.queryByText('Done')).toBeNull();
     expect(screen.getByText(/this page cannot say that tax is ready/)).toBeTruthy();
     expect(screen.getAllByText(/Your role cannot see this count/)).toHaveLength(2);
@@ -173,15 +181,44 @@ describe('the readiness list', () => {
   });
 
   it('treats an answer without the numbers as unknown, and says more checks will come', () => {
-    expect(READINESS_CHECKS.map(({ countOf }) => countOf({}))).toEqual([null, null, null]);
+    expect(READINESS_CHECKS.map(({ countOf }) => countOf({}))).toEqual([null, null, null, null]);
     const done: Readiness = {
       categories: { open: 0, total: 86 },
       products: { open: 0, total: 0 },
       sellers: { open: 0, total: 38 },
+      buying: { open: 0, total: 38 },
     };
     expect(readinessOf(done)).toEqual({ open: 0, unknown: false });
     mount(settingsOf(), done);
     expect(screen.getByText(/That does not mean tax is ready/)).toBeTruthy();
+  });
+});
+
+describe('the row of sellers closed for buying (tax section PR 0.6)', () => {
+  const buying = READINESS_CHECKS.find(({ id }) => id === 'buying');
+  const body = { approved: 3, differs: 1, notChecked: 1, closed: 2 };
+  const rowOf = (count: Readiness['buying']) => {
+    mount(settingsOf(), { ...READY, categories: { open: 0, total: 86 }, buying: count });
+    return within(screen.getByTestId('tax-check-buying'));
+  };
+
+  it('says how many are closed while the rule is on', () => {
+    const row = rowOf(buying!.countOf({ ...body, enforced: true }));
+    expect(
+      row.getByText('2 of 3 approved sellers, until their GST status is settled.'),
+    ).toBeTruthy();
+    expect(row.getByText('Needs you')).toBeTruthy();
+  });
+
+  it('never calls it done while the rule is off, also with nobody to close', () => {
+    const row = rowOf(buying!.countOf({ ...body, closed: 0, enforced: false }));
+    expect(row.getByText(/is off. If it were on, buyers couldn't buy from 0 of 3/)).toBeTruthy();
+    expect(row.queryByText('Done')).toBeNull();
+    expect(screen.getByText('Not ready for real sales. 1 check below is open.')).toBeTruthy();
+  });
+
+  it('does not know it from an API that does not send it', () => {
+    expect(buying!.countOf(body)).toBeNull();
   });
 });
 

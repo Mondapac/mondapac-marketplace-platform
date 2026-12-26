@@ -872,3 +872,9 @@ The query tokeniser (`domain/suggest-query.ts`, `WORD`) ends a word at a zero-wi
 typed with its half-space is searched as two pieces. Storefront texts and popular search words keep the half-space since PR 2160
 (docs/modules/storefront/storefront.md, "Half-space in storefront texts"); the query side is
 `FE-20261223-storefront-search-query-half-space`.
+
+## A seller closed for buying leaves the lists (tax section PR 0.6, 26 Dec 2026)
+
+Subscriber `search.index-buying-gate-changed` syncs a seller's Offers on `sellers.buying-gate-changed.v1`, as a suspension does. The
+event comes from a sweep every 5 minutes, so the index may be that late in both directions; the public reads ask `eligible` live
+and drop a closed seller's Offers at once. An opened seller comes back when the sweep has run. The full reindex repairs the rest.

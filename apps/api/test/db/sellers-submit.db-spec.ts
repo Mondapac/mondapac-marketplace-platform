@@ -1400,7 +1400,9 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         testCallContext(marketOf(other), 'system', `db-eligible-${randomUUID()}`),
         [seller],
       );
-      expect(elsewhere.ok && [...elsewhere.value]).toEqual([[seller, { eligible: false }]]);
+      expect(elsewhere.ok && [...elsewhere.value]).toEqual([
+        [seller, { eligible: false, approved: false }],
+      ]);
       expect(
         (
           await facade().allowedProductTypesOf(

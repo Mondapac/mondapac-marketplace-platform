@@ -87,7 +87,9 @@ describe.each([
         if (over.eligible === 'throw') return Promise.reject(new Error('down'));
         if (over.eligible === 'fail')
           return Promise.resolve(err({ code: 'access.denied' } as never));
-        return Promise.resolve(ok(new Map([[SELLER, { eligible: over.eligible ?? true }]])));
+        return Promise.resolve(
+          ok(new Map([[SELLER, { eligible: over.eligible ?? true, approved: true }]])),
+        );
       },
     } as unknown as SellersFacade;
     const pricing = {

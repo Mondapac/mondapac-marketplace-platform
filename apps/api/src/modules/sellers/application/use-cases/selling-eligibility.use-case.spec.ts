@@ -8,10 +8,12 @@ import {
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { InMemoryBuyingGate } from '../../../../../test/support/sellers-buying-gate-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { BuyingGateFacts } from '../../domain/buying-gate';
 import type { AccessState } from '../../domain/seller-status';
 import { SellersFacadeImplementation } from '../../presentation/sellers.facade';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
@@ -32,7 +34,8 @@ import { SellingEligibility } from './selling-eligibility.use-case';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const gate = createUseCaseGate(markets, null);
-const ids = new SequenceIdGenerator(new FixedClock(Temporal.Instant.from('2026-10-10T10:00:00Z')));
+const clock = new FixedClock(Temporal.Instant.from('2026-10-10T10:00:00Z'));
+const ids = new SequenceIdGenerator(clock);
 
 class Store implements SellingFactsRepository {
   facts = new Map<string, ApprovedSellingFacts>();
@@ -140,6 +143,7 @@ describe.each([
   const system = () => testCallContext(market(), 'system');
   let store: Store;
   let access: Access;
+  let buyingGate: InMemoryBuyingGate;
   let rule: BusinessIdentifierRule | null;
   let facade: SellersFacadeImplementation;
   let request: SellingEligibility;
@@ -173,7 +177,15 @@ describe.each([
     const policy = {
       businessIdentifier: () => rule,
     } as unknown as SellerMarketPolicy;
-    const deps = { unitOfWork, sellingFacts: store, accessReader: access, policy };
+    buyingGate = new InMemoryBuyingGate({ enforced: false });
+    const deps = {
+      unitOfWork,
+      sellingFacts: store,
+      accessReader: access,
+      policy,
+      ...buyingGate.ports(),
+      clock,
+    };
     request = new SellingEligibility(gate, deps);
     jobs = new SellingEligibilitySystem(gate, deps);
     facade = new SellersFacadeImplementation({
@@ -344,7 +356,82 @@ describe.each([
     rule = null;
     expect(await jobs.execute(system(), { sellerIds: [yes] })).toEqual({
       ok: true,
-      value: new Map([[yes, { eligible: false }]]),
+      value: new Map([[yes, { eligible: false, approved: false }]]),
+    });
+  });
+
+  describe('with the buying gate on (ADR-0073 decision 3)', () => {
+    const settled = { by: 'register', at: clock.now() } as const;
+    const both = async (use: SellingEligibility | SellingEligibilitySystem, sellerIds: string[]) =>
+      use.execute(use === jobs ? system() : anonymous(), { sellerIds });
+    const facts = (over: Partial<BuyingGateFacts> = {}): BuyingGateFacts => ({
+      registered: true,
+      standing: { settled, difference: null },
+      ...over,
+    });
+
+    beforeEach(() => {
+      buyingGate.on = true;
+    });
+
+    it('keeps an unsettled seller approved and closes it for buying, for every caller', async () => {
+      const open = approvedSeller();
+      const noAnswer = approvedSeller();
+      const notSettled = approvedSeller();
+      const notRegistered = approvedSeller();
+      const suspended = approvedSeller({}, 'suspended');
+      buyingGate.set(market(), open, facts());
+      buyingGate.set(market(), notSettled, facts({ standing: null }));
+      buyingGate.set(market(), notRegistered, facts({ registered: false }));
+      buyingGate.set(market(), suspended, facts());
+      const all = [open, noAnswer, notSettled, notRegistered, suspended];
+
+      const expected = ok(
+        new Map([
+          [open, { eligible: true, approved: true }],
+          [noAnswer, { eligible: false, approved: true }],
+          [notSettled, { eligible: false, approved: true }],
+          [notRegistered, { eligible: false, approved: true }],
+          [suspended, { eligible: false, approved: false }],
+        ]),
+      );
+      expect(await both(request, all)).toEqual(expected);
+      expect(await both(jobs, all)).toEqual(expected);
+      // The gate only narrows: it is not asked about a seller who is not approved.
+      expect(buyingGate.reads[0]).toEqual([open, noAnswer, notSettled, notRegistered]);
+
+      buyingGate.topicOpen = true;
+      expect(await eligible(anonymous(), [notRegistered])).toEqual([[notRegistered, true]]);
+    });
+
+    it('closes at the stored deadline of a difference, not before', async () => {
+      const seller = approvedSeller();
+      const difference = (deadline: Temporal.Instant) =>
+        facts({ standing: { settled, difference: { since: clock.now(), deadline } } });
+      buyingGate.set(market(), seller, difference(clock.now().add({ milliseconds: 1 })));
+      expect(await eligible(anonymous(), [seller])).toEqual([[seller, true]]);
+      buyingGate.set(market(), seller, difference(clock.now()));
+      expect(await eligible(anonymous(), [seller])).toEqual([[seller, false]]);
+    });
+
+    it('closes buying on a failed read but keeps the seller approved; the system retries', async () => {
+      const seller = approvedSeller();
+      buyingGate.set(market(), seller, facts());
+      buyingGate.fail = true;
+      expect(await both(request, [seller])).toEqual(
+        ok(new Map([[seller, { eligible: false, approved: true }]])),
+      );
+      expect(await both(jobs, [seller])).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
+    });
+
+    it('reads nothing while the Market`s switch is off', async () => {
+      buyingGate.on = false;
+      const seller = approvedSeller();
+      expect(await eligible(anonymous(), [seller])).toEqual([[seller, true]]);
+      expect(buyingGate.reads).toEqual([]);
     });
   });
 
@@ -387,8 +474,8 @@ describe.each([
 
     expect(new Set(answers).size).toBe(1);
     expect(JSON.parse(answers[0] ?? '')).toEqual([
-      [yes, { eligible: true }],
-      [no, { eligible: false }],
+      [yes, { eligible: true, approved: true }],
+      [no, { eligible: false, approved: false }],
     ]);
   });
 

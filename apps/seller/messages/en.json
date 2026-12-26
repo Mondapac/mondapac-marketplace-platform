@@ -511,6 +511,27 @@
       }
     }
   },
+  "buying": {
+    "closed": {
+      "title": "Buyers can't buy from your store right now",
+      "no-answer": "We don't have your GST status yet.",
+      "not-settled": "Your GST status is not confirmed yet.",
+      "difference-overdue": "The business register shows a different GST status from the one you gave us, and the time to settle it has passed.",
+      "not-registered": "You told us that you are not registered for GST. Buying from stores that are not registered has not started on Mondapac yet. It opens by itself when it does."
+    },
+    "closing": {
+      "title": "Settle your GST status by {date}",
+      "body": "The business register shows a different GST status from the one you gave us. If this is not settled by {date}, buyers can't buy from your store until it is."
+    },
+    "todo": {
+      "closed": "Email us your GST status with a document that shows it, for example a page of the business register or a letter from the tax office. Buying opens again when we have confirmed it.",
+      "closing": "Email us your GST status with a document that shows it, for example a page of the business register or a letter from the tax office.",
+      "registered": "If you have registered for GST since, email us a document that shows it."
+    },
+    "still": "You can still prepare products, send the orders you have and get paid.",
+    "contact": "Email {email}",
+    "subject": "GST status of my store"
+  },
   "tasks": {
     "title": "Today's tasks",
     "open": "Open all tasks{count, plural, =0 {} other { ({count, number})}}",

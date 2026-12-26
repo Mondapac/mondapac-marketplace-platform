@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { TaxRegistrationView } from '../application/use-cases/tax-registration-read.use-case';
+import { BUYING_CLOSED_REASONS } from '../domain/buying-gate';
 import { REGISTER_OUTCOMES } from '../domain/register-check';
 import { TAX_RECORDERS } from '../domain/tax-registration';
 import { TAX_CHANGE_KINDS, TAX_EVIDENCE_TYPES } from '../domain/tax-registration-change';
@@ -77,11 +78,24 @@ export class TaxChangeBody {
   @ApiProperty({ type: [TaxChangeEvidenceBody] }) evidence!: readonly TaxChangeEvidenceBody[];
 }
 
+export class TaxBuyingBody {
+  @ApiProperty({
+    description: 'False: this Market does not close sellers yet, and `reason` is what would.',
+  })
+  enforced!: boolean;
+  @ApiProperty({ enum: BUYING_CLOSED_REASONS, nullable: true, type: String })
+  reason!: string | null;
+  @ApiProperty({ ...INSTANT, nullable: true, description: 'When a difference closes the seller.' })
+  closesAt!: string | null;
+}
+
 export class TaxRegistrationBody {
   @ApiProperty() sellerId!: string;
   @ApiProperty({ enum: ['approved', 'application', 'none'] }) stage!: string;
   @ApiProperty({ type: String, nullable: true }) zone!: string | null;
   @ApiProperty({ type: TaxAnswerBody, nullable: true }) answer!: TaxAnswerBody | null;
+  @ApiProperty({ type: TaxBuyingBody, nullable: true, description: 'Approved sellers only.' })
+  buying!: TaxBuyingBody | null;
   @ApiProperty({ type: [TaxPeriodBody] }) periods!: readonly TaxPeriodBody[];
   @ApiProperty({ enum: ['configured', 'none'] }) lookup!: string;
   @ApiProperty({ type: [TaxCheckBody] }) checks!: readonly TaxCheckBody[];
@@ -114,6 +128,7 @@ export function taxRegistrationBody(view: TaxRegistrationView): TaxRegistrationB
                 : { result: answer.lastCheck.result, at: answer.lastCheck.at.toString() },
             holdsApproval: answer.holdsApproval,
           },
+    buying: view.buying === null ? null : { ...view.buying, closesAt: text(view.buying.closesAt) },
     periods: view.periods.map((period) => ({
       id: period.id,
       registered: period.registered,
@@ -207,4 +222,10 @@ export class TaxReadinessBody {
     description: 'Of them, those neither the register nor an admin has settled, and no answer yet.',
   })
   notChecked!: number;
+  @ApiProperty({
+    description: 'Of them, those closed for buying, or that would be while `enforced` is false.',
+  })
+  closed!: number;
+  @ApiProperty({ description: 'Whether this Market closes sellers without a settled answer.' })
+  enforced!: boolean;
 }

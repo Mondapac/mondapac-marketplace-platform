@@ -425,8 +425,8 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect([...result.value]).toEqual([
-          [sellerId, { eligible: false }],
-          [never, { eligible: false }],
+          [sellerId, { eligible: false, approved: false }],
+          [never, { eligible: false, approved: false }],
         ]);
       }
     }

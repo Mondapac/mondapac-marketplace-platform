@@ -120,3 +120,12 @@ an admin sets are ADR-0039, amended by ADR-0073.
 `reporting` keeps the frozen tax and the frozen registration of every paid seller order and succeeded refund of goods, on the
 seller's own day. It asks `tax` for nothing. Rules and what PRs 2.2 and 2.3 need: docs/modules/reporting/notes.md, "Sellers' tax per
 sale and refund".
+
+## Buying closes until a seller's registration is settled (tax section PR 0.6, 26 Dec 2026)
+
+- `sellers` decides it and `tax` knows nothing of it: docs/modules/sellers/notes.md, "Closed for buying until the GST status is
+  settled". Off in every Market until somebody turns `sellers.taxRegistrationGate.enforced` on.
+- **For PR 1.7:** implement `UnregisteredSellersTopic` (sellers' port) with the topic `unregistered-sellers`, bind it at start from a
+  module of its own as `seller-health.module.ts` does, remove `ClosedUnregisteredSellersTopic` and its line in
+  `test/app.e2e.spec.ts`. No event is needed when the topic changes: the sweep sees it within 5 minutes.
+- **For PR 1.2:** the monthly check writes the standing; nothing has to tell the gate.

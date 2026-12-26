@@ -27,8 +27,10 @@ import {
   type TaxSubject,
 } from './tax-registration-model.ts';
 import {
+  BUYING_REASONS,
   taxRegistrationPath,
   type TaxAnswer,
+  type TaxBuying,
   type TaxCheck,
   type TaxRegistration,
   type TaxState,
@@ -149,6 +151,7 @@ export function TaxRegistrationCard({
         {note === null ? null : (
           <Banner tone={note.critical ? 'critical' : 'attention'}>{note.text}</Banner>
         )}
+        <Buying buying={view?.buying ?? null} />
         {view === null ? (
           <LoadError message={t('unavailable')} retryLabel={t('retry')} className="p-0" />
         ) : answer === null ? (
@@ -195,6 +198,34 @@ export function TaxRegistrationCard({
         />
       )}
     </section>
+  );
+}
+
+/**
+ * Whether buyers can buy, and why not. While the Market has the rule off it only says what the rule
+ * would do, so nobody reads it as a closed shop.
+ */
+function Buying({ buying }: { readonly buying: TaxBuying | null }) {
+  const t = useTranslations('sellers.tax.buying');
+  const instant = useInstant();
+  if (buying === null) return null;
+  const { enforced, reason, closesAt } = buying;
+  if (reason === null) {
+    // A date in the past closes the shop, so it comes with a reason.
+    if (!enforced || closesAt === null) return null;
+    return <p className="m-0 text-sm text-fg">{t('closes', { date: instant(closesAt) })}</p>;
+  }
+  const known = BUYING_REASONS.includes(reason);
+  const why = known ? t(`reason.${reason}`) : '';
+  return enforced ? (
+    <Banner tone="critical" title={t('closed')}>
+      <p className="m-0">{why}</p>
+      <p className="m-0">{t('meanwhile')}</p>
+    </Banner>
+  ) : (
+    <p className="m-0 text-sm text-fg-muted">
+      {t('off')} {why}
+    </p>
   );
 }
 

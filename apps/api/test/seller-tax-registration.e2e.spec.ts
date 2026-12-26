@@ -340,7 +340,13 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
       const answer = await counts(path, headers);
       expect(answer.status).toBe(200);
       expect(answer.headers['cache-control']).toBe('no-store');
-      expect(answer.body).toEqual({ approved: 0, differs: 0, notChecked: 0 });
+      expect(answer.body).toEqual({
+        approved: 0,
+        differs: 0,
+        notChecked: 0,
+        closed: 0,
+        enforced: false,
+      });
       expect((await counts(path, sessionHeaders(code, VIEWER, 2))).status).toBe(403);
       expect((await counts(path, {})).status).toBe(401);
     });

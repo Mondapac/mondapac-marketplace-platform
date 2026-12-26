@@ -1437,6 +1437,13 @@ const sellersSchema = z
      * keeps them. 1 to 20 years.
      */
     taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
+    /**
+     * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
+     * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
+     * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
+     * Tax settings counts them).
+     */
+    taxRegistrationGate: z.strictObject({ enforced: z.boolean() }).optional(),
     /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
     storeHours: storeHoursLimitsSchema,
     /** Required, possibly empty: a Market without a checked calendar says so. */

@@ -4003,6 +4003,18 @@
         "application": "This application has no GST answer. After the approval, record it here with evidence from the seller.",
         "none": "No application is waiting for a review, so there is no GST answer to check."
       },
+      "buying": {
+        "closed": "Buyers can't buy from this seller",
+        "meanwhile": "The seller stays approved: it can prepare products, send its orders and get paid. Buyers are not told why.",
+        "closes": "Buyers can't buy from this seller after {date} unless the difference is settled.",
+        "off": "The rule that closes a store for buying is off in this market. If it were on, buyers couldn't buy from this seller.",
+        "reason": {
+          "no-answer": "There is no GST answer yet.",
+          "not-settled": "The GST answer was never matched with the register or confirmed with evidence.",
+          "difference-overdue": "The register gives a different answer, and the time to settle it has passed.",
+          "not-registered": "The seller is not registered for GST, and the tax adviser has not confirmed yet how such sellers may sell."
+        }
+      },
       "no-lookup": "This market has no register lookup, so the answer is not checked.",
       "now": "Now",
       "periods": "GST status over time",
@@ -26485,6 +26497,14 @@
       "no-access": "Your role cannot see this count. It needs: {permission}.",
       "read-again": "Try again",
       "read-again-for": "Try again: {name}",
+      "buying": {
+        "name": "Sellers closed for buying",
+        "open": "{count, plural, one {{open} of {total} approved seller, until the GST status is settled.} other {{open} of {total} approved sellers, until their GST status is settled.}}",
+        "off": "{count, plural, =0 {The rule that closes a store for buying is off. There are no approved sellers yet.} other {The rule that closes a store for buying is off. If it were on, buyers couldn't buy from {open} of {total} approved sellers.}}",
+        "done": "{count, plural, =0 {There are no approved sellers yet.} one {Buyers can buy from the only approved seller.} other {Buyers can buy from all {total} approved sellers.}}",
+        "link": "Open sellers",
+        "permission": "Sellers' GST details: view"
+      },
       "categories": {
         "name": "Categories without a tax rule",
         "open": "{count, plural, one {{open} of {total} category.} other {{open} of {total} categories.}}",

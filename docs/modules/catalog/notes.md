@@ -1526,3 +1526,9 @@ dashboard notes.
 `sellersFirstOnSale` on the catalog facade (rule `system`, at most 200 ids) answers the first time an Offer of each seller was
 published. Used only by reporting's sign-up funnel. It also reads
 deleted Offers, which no index by seller covers; the index waits for volume (`FE-20261226-sellers-first-on-sale-index`).
+
+## A seller closed for buying still prepares products (ADR-0073 decision 3.2; tax section PR 0.6, 2026-12-26)
+
+`SellersSellerEligibilityReader` reads `approved` of `sellingEligibility`: the seller's product pages, imports and the review of
+its products and Offers go on while its GST status closes it for buying. Whether a buyer sees or buys an Offer is `eligible`, which
+`search` and `cart` ask themselves, and checkout asks `cart` for its lines.

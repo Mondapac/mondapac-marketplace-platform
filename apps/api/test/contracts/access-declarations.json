@@ -1672,6 +1672,7 @@
   { "name": "sellers.operating-zones", "rule": "anonymous" },
   { "name": "sellers.operating-zones-system", "rule": "system" },
   { "name": "sellers.order-alerts-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "sellers.own-buying-status", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.own-zone-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "sellers.phone-notifications-on",
@@ -1760,6 +1761,7 @@
   { "name": "sellers.store-schedules", "rule": "anonymous" },
   { "name": "sellers.store-schedules-system", "rule": "system" },
   { "name": "sellers.store-status-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "sellers.sweep-buying-gate", "rule": "system" },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
   {
     "name": "settings.read-admin-alerts",

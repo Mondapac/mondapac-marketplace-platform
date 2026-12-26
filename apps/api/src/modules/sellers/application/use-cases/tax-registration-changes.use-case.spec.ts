@@ -23,6 +23,7 @@ import {
   RecordingOutbox,
   TransactionalUnitOfWork,
 } from '../../../../../test/support/sellers-submit-fakes';
+import { InMemoryBuyingGate } from '../../../../../test/support/sellers-buying-gate-fakes';
 import {
   InMemoryTaxEvidence,
   InMemoryTaxRegistrations,
@@ -92,6 +93,7 @@ function setUp(code: 'AU' | 'ZZ') {
   const taxProfiles = new InMemoryTaxProfiles();
   const taxRecords = new InMemoryTaxRegistrations(taxProfiles);
   const taxControls = new FakeTaxControls();
+  const buyingGate = new InMemoryBuyingGate({ enforced: false });
   const taxEvidence = new InMemoryTaxEvidence();
   const registerChecks = new InMemoryRegisterChecks();
   const flags = new InMemoryFlags();
@@ -163,6 +165,8 @@ function setUp(code: 'AU' | 'ZZ') {
         return Promise.resolve(orders.answer);
       },
     },
+    buyingGatePolicy: buyingGate,
+    unregisteredTopic: buyingGate,
     flags,
     stepUp,
     audit: {
@@ -296,6 +300,7 @@ function setUp(code: 'AU' | 'ZZ') {
     ...{ market, clock, ids, deps, gate, admin, actor, allowed, audits, codes, orders, scanner },
     ...{
       labels,
+      buyingGate,
       store,
       keys,
       flags,
@@ -365,6 +370,35 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
     expect(new Set(t.allowed)).toEqual(
       new Set(['sellers.tax-registration.manage', 'sellers.tax-registration.view']),
     );
+  });
+
+  it('says what closes the seller for buying, and whether the Market does it', async () => {
+    const t = setUp(code);
+    const none = await t.seller(true, null);
+    expect((await t.read(none.sellerId)).buying).toEqual({
+      enforced: false,
+      reason: 'no-answer',
+      closesAt: null,
+    });
+    const answered = await t.seller(true, NOT_REGISTERED);
+    expect((await t.read(answered.sellerId)).buying).toMatchObject({ reason: 'not-settled' });
+    t.buyingGate.on = true;
+    const draft = await t.prepared(answered.sellerId, {
+      kind: 'confirm',
+      targetPeriodId: answered.periodId,
+      registered: false,
+    });
+    await t.apply(answered.sellerId, draft.draftId);
+    expect((await t.read(answered.sellerId)).buying).toEqual({
+      enforced: true,
+      reason: 'not-registered',
+      closesAt: null,
+    });
+    t.buyingGate.topicOpen = true;
+    expect((await t.read(answered.sellerId)).buying).toMatchObject({ reason: null });
+    // An application is not open for buying at all, so the gate says nothing of it.
+    const applicant = await t.seller(false);
+    expect((await t.read(applicant.sellerId)).buying).toBeNull();
   });
 
   it('corrects a wrong answer: the old period stays, marked, and the row says what changed', async () => {
