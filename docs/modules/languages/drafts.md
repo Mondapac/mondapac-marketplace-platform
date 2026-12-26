@@ -12,9 +12,11 @@ those of its published pages. The manifest is built from files of the repository
 a seller or a customer. Never add anything else to a file for the translator.
 
 Page texts (kind `page`) are the published words of the Market's own pages, in the database. The tool takes them
-from the translator's file of the admin panel (step 1). It keeps only pages that have a name of their own (help,
-about, seller guidelines, home …). An admin writes landing pages, popups and showcases for a campaign, and their
-words may name a seller or a product: `prepare` counts them and leaves them to people. A page that is not
+from the translator's file of the admin panel (step 1). It keeps only the pages with the platform's own
+fixed words: help, about, seller guidelines, club and plans for sellers (`PLATFORM_PAGES` in
+`packages/translation-kit/src/page-texts.ts`; add a new system page there). The words of the home page, menus,
+the footer, landing pages, popups, sliders, mega menus and showcases are written by an admin and may name a
+seller or a product: `prepare` counts them and leaves them to people. A page that is not
 published has no texts to translate yet, and legal pages are read in English.
 
 `HUMAN_ONLY_KEYS` (`packages/translation-kit/src/human-only.ts`) lists the texts that people write (ADR-0019 R10):

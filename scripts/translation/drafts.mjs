@@ -157,11 +157,14 @@ async function prepare(dir, { language: code, kind, area, pages }) {
   if (kind === 'page') {
     if (area !== undefined) throw new UsageError('--area: page texts are drafted together');
     if (pages === undefined) throw new UsageError("--kind page needs --pages <translator's file>");
-    const { leftOut } = await readPages(pages);
+    const { texts, leftOut } = await readPages(pages);
+    // Before the copy: a wrong file must not take the place of the good one.
+    if (texts.length === 0)
+      throw new UsageError(`--pages ${pages}: no texts of the platform's pages`);
     mkdirSync(dir, { recursive: true });
     if (path.resolve(pages) !== pagesFile(dir)) copyFileSync(pages, pagesFile(dir));
     if (leftOut.length > 0) {
-      console.log(`${leftOut.length} texts of campaigns, popups and showcases left to people`);
+      console.log(`${leftOut.length} other page texts (home, menus, campaigns …) left to people`);
     }
   } else if (pages !== undefined) throw new UsageError('--pages goes with --kind page');
   const { kit, language, glossary, job } = await planOf(dir, choice);

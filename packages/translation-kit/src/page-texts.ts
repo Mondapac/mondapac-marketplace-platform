@@ -9,17 +9,30 @@ import type { TranslatableText } from './manifest';
 export const PAGE_FILE_COLUMNS = ['Type', 'Key', 'English', 'Fingerprint'] as const;
 
 /**
- * A key of one of the platform's own pages, named by the page's word (`page.help-returns.…`). The words of a
- * landing page (`page.l-<id>.`), a popup (`page.p-<id>.`) and a showcase name an id: an admin writes them for
- * a campaign and they may name a seller or a product, so no model gets them. An id holds digits, a page's
- * word does not.
+ * The pages with the platform's own fixed words, by their system key: a model may see only these
+ * (ADR-0068 decision 5). In every other page text an admin's words may name a seller or a product: the home
+ * page (banners, tiles), menus, the footer, landing pages, popups, sliders, mega menus and showcases. So a
+ * new kind of page is left to people until it is added here.
  */
-const PLATFORM_PAGE_KEY = /^page\.[a-z]+(?:-[a-z]+)*\./u;
+export const PLATFORM_PAGES = [
+  'help',
+  'help-delivery',
+  'help-returns',
+  'help-contact',
+  'help-certificates',
+  'about',
+  'seller-guidelines',
+  'club',
+  'sell-plans',
+] as const;
+
+const isPlatformPage = (key: string): boolean =>
+  PLATFORM_PAGES.some((page) => key.startsWith(`page.${page}.`));
 
 export interface PageTexts {
   /** The texts a model may see. */
   readonly texts: readonly TranslatableText[];
-  /** Keys of campaign pages, popups and showcases, left to people. */
+  /** Keys of every other page text, left to people. */
   readonly leftOut: readonly string[];
 }
 
@@ -48,7 +61,7 @@ export function pageTextsOf(rows: readonly (readonly string[])[]): PageTexts {
     }
     if (seen.has(text.key)) throw new PageFileError(`${at}: ${text.key} is there twice`);
     seen.add(text.key);
-    if (PLATFORM_PAGE_KEY.test(text.key)) {
+    if (isPlatformPage(text.key)) {
       texts.push({ ...text, fingerprint: fingerprintOf(text.english) });
     } else leftOut.push(text.key);
   });
