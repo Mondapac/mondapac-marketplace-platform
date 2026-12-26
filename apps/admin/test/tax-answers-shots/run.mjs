@@ -31,7 +31,7 @@ const menu = async (page, name, item) => {
   await page.getByRole('button', { name: `Actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: item }).click();
 };
-const PAID = 'Discounts Mondapac pays';
+const PAID = 'GST on commission';
 /** Each picture: its name, the case of main.tsx and what is opened first. */
 const shots = [
   ['start', 'start'],

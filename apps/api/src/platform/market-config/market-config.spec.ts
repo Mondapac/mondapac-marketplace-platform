@@ -2550,6 +2550,22 @@ describe('loadMarketConfigs', () => {
         expect(() => loadMarketConfigs([withRates(rates)], [QQ])).toThrow(message);
       });
 
+      it.each([
+        ['less than a year', 364],
+        ['more than twenty years', 7306],
+        ['part of a day', 365.5],
+      ])('rejects letters of the tax adviser kept for %s', (_case, adviserLetterRetentionDays) => {
+        const tax = {
+          defaultRateBps: 1000,
+          categoryRatesBps: { standard: 0 },
+          adviserLetterRetentionDays,
+        };
+        const directory = directoryWith({
+          'QQ.json': { ...VALID, catalog: VALID_CATALOG, tax },
+        });
+        expect(() => loadMarketConfigs([directory], [QQ])).toThrow(/adviserLetterRetentionDays/);
+      });
+
       it('rejects rates of a Market without a catalog section', () => {
         expect(() => loadMarketConfigs([withRates({ standard: 0 }, {})], [QQ])).toThrow(
           /names standard, which is not/,

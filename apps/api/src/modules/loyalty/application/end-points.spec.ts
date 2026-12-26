@@ -118,7 +118,10 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
       programs,
       redemptions,
       policy: {
-        program: (at) => ({ ...new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(at)!, ...settings }),
+        program: (at) => ({
+          ...new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(at)!,
+          ...settings,
+        }),
         taxConfirmed: () =>
           taxConfirmed === 'fault'
             ? Promise.reject(new Error('tax.unavailable'))

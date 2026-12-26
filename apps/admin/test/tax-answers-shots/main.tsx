@@ -39,17 +39,7 @@ const answer = (n: number, patch: Partial<AdviserAnswer> = {}): AdviserAnswer =>
 const draft = (n: number) => answer(n, { status: 'draft', version: 1, recorded: null });
 const filled: Partial<Record<Topic, Partial<AdviserTopic>>> = {
   'unregistered-sellers': { draft: draft(1) },
-  commission: { state: 'in-use', recorded: answer(2) },
-  delivery: {
-    state: 'must-change',
-    recorded: answer(3, {
-      verdict: 'must-change',
-      answer:
-        'Sample answer: split the delivery fee by the value of the goods, and show the two parts on the invoice. The long text of an answer is cut in the table and whole in View.',
-    }),
-  },
-  costs: { state: 'answered', recorded: answer(7) },
-  'platform-discounts': {
+  commission: {
     state: 'in-use',
     recorded: answer(4),
     draft: { ...draft(5), verdict: 'must-change' },
@@ -61,6 +51,19 @@ const filled: Partial<Record<Topic, Partial<AdviserTopic>>> = {
         ended: { ...step('2027-01-13T00:12:00Z'), reason: null },
       }),
     ],
+  },
+  delivery: {
+    state: 'must-change',
+    recorded: answer(3, {
+      verdict: 'must-change',
+      answer:
+        'Sample answer: split the delivery fee by the value of the goods, and show the two parts on the invoice. The long text of an answer is cut in the table and whole in View.',
+    }),
+  },
+  costs: { state: 'answered', recorded: answer(7) },
+  'platform-discounts': {
+    state: 'on-hold',
+    recorded: answer(2, { letterId: null, letterStored: false }),
   },
 };
 const answers: AdviserAnswers = {

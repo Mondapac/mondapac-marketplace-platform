@@ -85,7 +85,6 @@ const order = (n: number) => id<'Order'>(0x0de0 + n);
 describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const taxAnswered = taxAnsweredIn(market.marketId);
-  const rules = markets.get(market.marketId).promotions!;
   const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const currency = settings.currency;

@@ -182,9 +182,11 @@ stays of an earned level is in `docs/modules/memberships/notes.md`, "Months of a
 During the months purchases earn points at that level's rate. How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
 month are `freeDeliveriesPerMonth`: both are set by the admin in the published version.
 
-**ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic
-`gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding
-module. Owners check the topic of their own reward too, after the key.
+**ADR-0073:** the tax answer is the adviser topic `gifts-and-credit`, read through `ConfigLoyaltyPolicy`. Ask
+`openProgram` or `openForRequest` (`application/ports/loyalty-policy.ts`) before the unit and pass the settings
+in: units do not nest. A job throws when the answer cannot be read, so it never takes a written end of points
+off for a fault; a request of a person takes it as closed. Owners check the topic of their own reward too,
+after the key.
 
 **Before `loyalty.enabled`:** `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` set on API and worker (without it the check of
 the returned account cannot be read, so points are taken and every reward waits; seen in the browser try of
