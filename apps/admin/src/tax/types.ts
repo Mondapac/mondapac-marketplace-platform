@@ -1,67 +1,81 @@
-// Answers of the admin tax strategy routes (apps/api tax tax.controller.ts). Reading needs
-// `tax.strategy.view`; every change needs the protected `tax.strategy.manage`.
+// Answers of the admin rate version routes (apps/api tax rate-versions.controller.ts). Reading and
+// "Try an amount" need `tax.strategy.view`; every change needs the protected `tax.strategy.manage`,
+// and scheduling or cancelling a two-step code given for the version's `subject`.
 
-import { ltr } from '@mondapac/ui/format';
 import type { TaxCategory } from '../shared/tax-category-options.ts';
 
 export const TAX_VIEW_PERMISSION = 'tax.strategy.view';
 export const TAX_MANAGE_PERMISSION = 'tax.strategy.manage';
-export const TAX_STRATEGIES_PATH = 'tax/admin/strategies';
-export const TAX_ACTIVE_PATH = 'tax/admin/strategies/active';
-/** The longest strategy name and the highest rate the API accepts (rates are basis points). */
-export const STRATEGY_NAME_MAX = 80;
+export const TAX_RATE_VERSIONS_PATH = 'tax/admin/rate-versions';
+export const TAX_RATES_HREF = '/settings/tax/rates';
+export const TAX_SCHEDULE_ACTION = 'tax.rate-version.schedule';
+export const TAX_CANCEL_ACTION = 'tax.rate-version.cancel';
+/** What the API accepts (rates are basis points). */
+export const VERSION_NAME_MAX = 80;
 export const MAX_RATE_BPS = 5000;
+export const REASON_MIN = 10;
+export const REASON_MAX = 500;
 
-export type StrategyKind = 'flat-rate' | 'by-category';
+export interface RateTable {
+  readonly categoryRatesBps: Readonly<Record<string, number>>;
+  readonly deliveryRateBps: number;
+  readonly commissionRateBps: number;
+  readonly defaultRateBps: number;
+}
 
-export interface TaxStrategy {
+export interface Decision {
+  readonly at: string;
+  readonly by: string | null;
+  readonly reason: string;
+}
+
+export type VersionState = 'draft' | 'scheduled' | 'in-force' | 'ended' | 'cancelled' | 'retired';
+
+export interface RateVersion {
   readonly id: string;
+  readonly version: number;
   readonly name: string;
-  readonly kind: StrategyKind;
-  readonly rateBps: number | null;
-  readonly defaultRateBps: number | null;
-  readonly categoryRatesBps: Readonly<Record<string, number>> | null;
-  readonly active: boolean;
+  readonly state: VersionState;
+  readonly startsAt: string | null;
+  /** The day of the start in the Market's zone. */
+  readonly startsOn: string | null;
+  readonly startsNow: boolean;
+  /** Made before versions had a start. */
+  readonly takenOver: boolean;
+  readonly rates: RateTable | null;
+  /** The version in force up to its start (a null id: the built-in rates). */
+  readonly follows: { readonly versionId: string | null } | null;
+  readonly subject: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly updatedBy: string | null;
+  readonly scheduled: Decision | null;
+  readonly cancelled: Decision | null;
 }
 
-export interface TaxStrategyList {
-  /** The built-in strategy's rate for a line in no tax category, such as a delivery. */
-  readonly builtInRateBps: number;
-  /** Its rate of each tax category; absent from an older API, which taxes them all alike. */
-  readonly builtInCategoryRatesBps?: Readonly<Record<string, number>> | undefined;
-  readonly activeStrategyId: string | null;
-  readonly categoryCodes: readonly string[];
-  /** The same categories with the message key each is shown by; absent from an older API. */
-  readonly categories?: readonly TaxCategory[] | undefined;
-  readonly strategies: readonly TaxStrategy[];
+export interface RateVersionList {
+  readonly now: string;
+  readonly timeZone: string;
+  readonly currency: string;
+  readonly pricesIncludeTax: boolean;
+  readonly usualCommissionBps: number | null;
+  readonly categories: readonly TaxCategory[];
+  readonly builtIn: RateTable;
+  /** Null: the built-in rates are in force. */
+  readonly inForceId: string | null;
+  readonly versions: readonly RateVersion[];
 }
 
-/** The body of a create or an update. */
-export interface StrategyRequest {
-  readonly name: string;
-  readonly kind: StrategyKind;
-  readonly rateBps?: number;
-  readonly defaultRateBps?: number;
-  readonly categoryRatesBps?: Readonly<Record<string, number>>;
+export interface TriedAmount {
+  readonly versionId: string | null;
+  readonly rateBps: number;
+  readonly taxMinor: string;
+  readonly netMinor: string;
+  readonly grossMinor: string;
+  readonly commissionMinor: string;
 }
 
-/** Basis points as a percentage with up to two decimals ("10 %", "7.5 %"), whole on any page. */
-export function percentOf(bps: number, locale: string): string {
-  return ltr(`${Number((bps / 100).toFixed(2))} %`, locale);
+export interface TryAmountAnswer {
+  readonly current: TriedAmount;
+  readonly chosen: TriedAmount | null;
 }
-
-/**
- * A percentage typed by a person as basis points, or null when it is not a number from 0 to 50 with
- * at most two decimals. Comma and point both work as the decimal mark.
- */
-export function parsePercent(text: string): number | null {
-  const clean = text.trim().replace(',', '.');
-  if (!/^\d{1,2}(\.\d{1,2})?$/.test(clean)) return null;
-  const bps = Math.round(Number(clean) * 100);
-  return bps >= 0 && bps <= MAX_RATE_BPS ? bps : null;
-}
-
-/** Basis points as the text of an input ("7.5"). */
-export const percentInput = (bps: number): string => String(Number((bps / 100).toFixed(2)));

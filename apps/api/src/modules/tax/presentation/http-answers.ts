@@ -8,8 +8,15 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 
 export const TAX_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
-  'tax.strategy-not-found': 404,
-  'tax.strategy-active': 409,
+  'tax.rate-version-not-found': 404,
+  'conflict.stale': 409,
+  'tax.rate-version-state': 409,
+  'tax.rate-version-started': 409,
+  'tax.rate-version-start-passed': 409,
+  'tax.rate-version-start-taken': 409,
+  'tax.rate-version-too-many-drafts': 409,
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'tax.unavailable': 503,
 });
 
@@ -58,5 +65,7 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  if (error.actionKey !== undefined)
+    return fail(status, error.code, { actionKey: error.actionKey });
   return fail(status, error.code);
 }

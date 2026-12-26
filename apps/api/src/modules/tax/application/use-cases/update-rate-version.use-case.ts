@@ -2,16 +2,22 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { TAX_STRATEGY_MANAGE } from '../../contracts/permissions';
 import type { TaxDependencies } from '../tax-dependencies';
-import { updateStrategy, type StrategyFailure, type StrategyView } from '../strategy-flow';
+import {
+  updateRateVersion,
+  type DraftInput,
+  type VersionInput,
+  type RateVersionFailure,
+  type VersionChanged,
+} from '../rate-version-flow';
 
-/** `tax.update-tax-strategy`: An admin changes a tax strategy (protected key). */
-export class UpdateTaxStrategy extends UseCase<
-  { readonly strategyId: unknown; readonly body: unknown },
-  StrategyView,
-  StrategyFailure
+/** `tax.update-rate-version`: an admin changes a draft (protected key). */
+export class UpdateRateVersion extends UseCase<
+  DraftInput & VersionInput,
+  VersionChanged,
+  RateVersionFailure
 > {
   static override readonly access: AccessDeclaration = {
-    name: 'tax.update-tax-strategy',
+    name: 'tax.update-rate-version',
     rule: { kind: 'permissions', allOf: [TAX_STRATEGY_MANAGE.key] },
   };
 
@@ -22,10 +28,7 @@ export class UpdateTaxStrategy extends UseCase<
     super(gate);
   }
 
-  protected handle(
-    context: CallContext,
-    input: { readonly strategyId: unknown; readonly body: unknown },
-  ) {
-    return updateStrategy(this.deps, context, input);
+  protected handle(context: CallContext, input: DraftInput & VersionInput) {
+    return updateRateVersion(this.deps, context, input);
   }
 }

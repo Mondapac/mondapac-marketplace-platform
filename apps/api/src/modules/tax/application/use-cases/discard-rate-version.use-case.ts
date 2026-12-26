@@ -2,16 +2,17 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { TAX_STRATEGY_MANAGE } from '../../contracts/permissions';
 import type { TaxDependencies } from '../tax-dependencies';
-import { activateStrategy, type StrategyFailure, type StrategyListView } from '../strategy-flow';
+import {
+  discardRateVersion,
+  type VersionInput,
+  type RateVersionFailure,
+  type VersionChanged,
+} from '../rate-version-flow';
 
-/** `tax.activate-tax-strategy`: An admin picks the Market's active tax strategy (protected key). */
-export class ActivateTaxStrategy extends UseCase<
-  { readonly strategyId: unknown },
-  StrategyListView,
-  StrategyFailure
-> {
+/** `tax.discard-rate-version`: an admin discards a draft (protected key). */
+export class DiscardRateVersion extends UseCase<VersionInput, VersionChanged, RateVersionFailure> {
   static override readonly access: AccessDeclaration = {
-    name: 'tax.activate-tax-strategy',
+    name: 'tax.discard-rate-version',
     rule: { kind: 'permissions', allOf: [TAX_STRATEGY_MANAGE.key] },
   };
 
@@ -22,7 +23,7 @@ export class ActivateTaxStrategy extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext, input: { readonly strategyId: unknown }) {
-    return activateStrategy(this.deps, context, input);
+  protected handle(context: CallContext, input: VersionInput) {
+    return discardRateVersion(this.deps, context, input);
   }
 }

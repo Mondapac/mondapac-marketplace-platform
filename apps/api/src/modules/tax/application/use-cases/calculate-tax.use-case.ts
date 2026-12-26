@@ -5,7 +5,7 @@ import { calculateTax } from '../calculate-flow';
 import type { TaxDependencies } from '../tax-dependencies';
 
 /**
- * `tax.calculate-tax`: the tax of order lines under the Market's strategy in force, for `ordering`
+ * `tax.calculate-tax`: the tax of order lines under the Market's rates in force, for `ordering`
  * to freeze on the order at checkout (called with the signed-in customer's context). The method
  * is not exposed over HTTP.
  */

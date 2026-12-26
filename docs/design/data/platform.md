@@ -1207,7 +1207,7 @@ change in the diff).
   changed, reset; payments and shipping webhook signature failed (Stripe; Mondapac Drive, and
   Uber Direct and Zoom2u once their adapters exist).
 - **Projected audit actions**: role and permission changes, account disable and enable,
-  invitations, second-factor changes and resets, the wallet switch, tax strategy activation,
+  invitations, second-factor changes and resets, the wallet switch, scheduling and cancelling a tax rate version,
   the assistant settings, payout account changes and payout pauses, commission rates, refund
   requests and the support contact. The AuditWriter inserts the security event in the same
   unit as the audit row (type = action, payload `{ auditLogId }`), so no use case can forget it.

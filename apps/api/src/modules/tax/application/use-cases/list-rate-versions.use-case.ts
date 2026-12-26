@@ -2,18 +2,26 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { TAX_STRATEGY_VIEW } from '../../contracts/permissions';
 import type { TaxDependencies } from '../tax-dependencies';
-import { listStrategies, type StrategyFailure, type StrategyListView } from '../strategy-flow';
+import {
+  listRateVersions,
+  type RateVersionFailure,
+  type RateVersionListView,
+} from '../rate-version-flow';
 
-export type { StrategyListView };
+export type {
+  RateVersionFailure,
+  RateVersionListView,
+  RateVersionView,
+} from '../rate-version-flow';
 
-/** `tax.list-tax-strategies`: An admin reads the Market's tax strategies. */
-export class ListTaxStrategies extends UseCase<
+/** `tax.list-rate-versions`: the Market's rate versions and its built-in rates, for the Tax rates page. */
+export class ListRateVersions extends UseCase<
   Record<string, never>,
-  StrategyListView,
-  StrategyFailure
+  RateVersionListView,
+  RateVersionFailure
 > {
   static override readonly access: AccessDeclaration = {
-    name: 'tax.list-tax-strategies',
+    name: 'tax.list-rate-versions',
     rule: { kind: 'permissions', allOf: [TAX_STRATEGY_VIEW.key] },
   };
 
@@ -25,6 +33,6 @@ export class ListTaxStrategies extends UseCase<
   }
 
   protected handle(context: CallContext) {
-    return listStrategies(this.deps, context);
+    return listRateVersions(this.deps, context);
   }
 }

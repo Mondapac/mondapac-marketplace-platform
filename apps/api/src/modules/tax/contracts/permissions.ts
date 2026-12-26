@@ -1,17 +1,17 @@
 import { declarePermissions, definePermission } from '../../../platform/authz';
 
-// The permission catalogue of tax. Tax strategies decide how much tax a customer is charged, so
+// The permission catalogue of tax. The rate versions decide how much tax a customer is charged, so
 // changing them is a protected platform key (only the Platform Administrator holds it by
 // definition); so is reading them, which keeps the default roles (and their seed) unchanged.
 
-/** See the Market's tax strategies and which one is active. */
+/** See the Market's rate versions and which one is in force. The key keeps its first name. */
 export const TAX_STRATEGY_VIEW = definePermission('tax', {
   key: 'tax.strategy.view',
   scope: 'platform',
   protected: true,
 });
 
-/** Define, change, delete and activate tax strategies. */
+/** Prepare, schedule and cancel rate versions. Scheduling and cancelling also take a two-step code. */
 export const TAX_STRATEGY_MANAGE = definePermission('tax', {
   key: 'tax.strategy.manage',
   scope: 'platform',
