@@ -5,6 +5,7 @@ import { Button } from '../form/button.tsx';
 import { CheckboxRow } from '../form/checkbox-row.tsx';
 import { ROW_ACTIONS_COLUMN_ID } from '../data/card-table.ts';
 import { IconButton } from '../form/icon-button.tsx';
+import { useKitWords } from '../words/kit-words.tsx';
 
 export interface ListColumnsLabels {
   readonly title: string;
@@ -50,6 +51,7 @@ export function ListColumnsPanel({
   onSave,
   close,
 }: ListColumnsPanelProps) {
+  const words = useKitWords();
   // The row Actions column is always there: it can be neither hidden nor moved.
   const columns = shownNow.filter((column) => column !== ROW_ACTIONS_COLUMN_ID);
   const optional = optionalIn.filter((column) => column !== ROW_ACTIONS_COLUMN_ID);
@@ -137,7 +139,7 @@ export function ListColumnsPanel({
         </Button>
         {changed ? (
           <span role="status" className="text-sm text-fg-muted">
-            {labels.unsaved ?? 'Not saved yet'}
+            {labels.unsaved ?? words.unsaved}
           </span>
         ) : null}
         <Button type="submit">{labels.save}</Button>

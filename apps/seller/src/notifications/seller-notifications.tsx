@@ -11,7 +11,7 @@ import {
   type NoticeProblem,
   type NoticeTone,
 } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
@@ -51,6 +51,7 @@ import { panelChime } from './panel-chime.ts';
 import { useConfirmDevice } from '../push/use-confirm-device.ts';
 import { useShopSound } from './use-shop-sound.ts';
 import { WaitingOrdersStrip } from './waiting-orders-strip.tsx';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 const BASE = 'notifications/seller/notices';
 interface Look {
@@ -196,7 +197,7 @@ export function SellerNotifications({
   readonly seesOrders: boolean;
 }) {
   const t = useTranslations('notifications');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const router = useRouter();
   const chime = useMemo(panelChime, []);
   const speaks = useRef<() => boolean>(() => false);

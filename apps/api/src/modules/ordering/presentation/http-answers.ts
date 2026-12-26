@@ -113,7 +113,11 @@ export const couponOfferBody = ({ reward, outcome, ...offer }: CouponOffer) => (
   reward:
     reward.kind === 'percent'
       ? { kind: reward.kind, bps: reward.bps, amount: null }
-      : { kind: reward.kind, bps: null, amount: moneyBody(reward.amount) },
+      : {
+          kind: reward.kind,
+          bps: null,
+          amount: reward.kind === 'fixed' ? moneyBody(reward.amount) : null,
+        },
   cap: offer.cap === null ? null : moneyBody(offer.cap),
   endsAt: offer.endsAt?.toString() ?? null,
   timeZone: offer.timeZone,

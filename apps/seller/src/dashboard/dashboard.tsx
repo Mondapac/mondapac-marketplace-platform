@@ -15,7 +15,7 @@ import {
   type DashboardSource,
   type GridLayout,
 } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { known } from '../catalog/format.ts';
 import { formatDay } from '../certificates/format.ts';
@@ -35,6 +35,7 @@ import { GetReadyCard } from './get-ready/get-ready-card.tsx';
 import { choiceOf } from './get-ready/types.ts';
 import { GRID_CLASS, layoutOf } from './layout.ts';
 import { LISTED, type SellerDashboardSources, type Widget } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 const STOCK_STATUSES = ['low', 'out'] as const;
 const STOCK_TONE: Record<string, BadgeTone> = { low: 'attention', out: 'critical' };
@@ -64,7 +65,7 @@ const CERTIFICATE_ALERT: Readonly<Record<string, string>> = {
  */
 function CertificateAlert({ list }: { readonly list: CertificateList }) {
   const t = useTranslations('dashboard');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const row = dashboardAlertOf(list.certificates);
   if (row === null) return null;
   const words = CERTIFICATE_ALERT[row.status];

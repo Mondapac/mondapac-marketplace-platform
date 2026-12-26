@@ -32,6 +32,7 @@ const editor = (
   name = 'Amina Rahman',
   timezone: string | null = null,
   locale: string | null = null,
+  languages: readonly string[] = ['en'],
 ) =>
   render(
     wrap(
@@ -40,6 +41,7 @@ const editor = (
         timezone={timezone}
         locale={locale}
         zones={ZONES}
+        languages={languages}
         csrfToken="csrf"
       />,
     ),
@@ -165,6 +167,18 @@ describe('ProfileEditor: one save bar', () => {
     await expectToast('Your settings were saved.');
     await waitFor(() => expect(saveBar()?.textContent).toContain('1 unsaved change'));
     expect(screen.getByLabelText<HTMLInputElement>('Display name').value).toBe('Amina R.');
+  });
+
+  it('shows the page in a language another tab had saved already', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { changed: false } });
+    editor('Amina Rahman', null, null, ['en', 'fa']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), {
+      target: { value: 'fa' },
+    });
+    saveAll();
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(document.cookie).toContain('mp-language=fa');
+    document.cookie = 'mp-language=; max-age=0; path=/';
   });
 
   it('Discard puts every part back', () => {
@@ -410,7 +424,8 @@ describe('ProfileEditor: preferences', () => {
       { timezone: null, locale: null },
       'csrf',
     );
-    expect(router.refresh).not.toHaveBeenCalled();
+    // The language is another one than the page's, so the page is read again.
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('shows a refusal and keeps the form', async () => {
@@ -433,5 +448,61 @@ describe('ProfileEditor: preferences', () => {
     expect(preferencesProblemOf({ status: 503, code: 'access.unavailable' }).key).toBe(
       'unavailable',
     );
+  });
+});
+
+describe('ProfileEditor: language', () => {
+  const language = () => screen.getByLabelText<HTMLSelectElement>('Language');
+  const names = () => [...language().options].map((option) => option.text);
+  afterEach(() => {
+    document.cookie = 'mp-language=; max-age=0; path=/';
+  });
+
+  it('offers English alone, and says so, until another language is published', () => {
+    editor();
+    expect(names()).toEqual(['Default', 'English']);
+    expect(screen.getByText(/English is the only language for now/)).toBeTruthy();
+  });
+
+  it('offers the published languages by their own names and saves the choice', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { changed: true } });
+    editor('Amina Rahman', 'UTC', null, ['en', 'fa', 'de']);
+    expect(names()).toEqual(['Default', 'English', 'فارسی', 'Deutsch']);
+    fireEvent.change(language(), { target: { value: 'fa' } });
+    saveAll();
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls[0]![2]).toEqual({ timezone: 'UTC', locale: 'fa' });
+    // The sign-in page of this browser follows.
+    expect(document.cookie).toBe('mp-language=fa');
+  });
+
+  it('keeps a language that left the panel, so that saving a time zone does not drop it', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { changed: true } });
+    editor('Amina Rahman', null, 'fa', ['en']);
+    expect(language().value).toBe('fa');
+    fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'UTC' } });
+    saveAll();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls[0]![2]).toEqual({ timezone: 'UTC', locale: 'fa' });
+  });
+
+  it('follows a language chosen in the account menu, and keeps an unsaved name', () => {
+    const { rerender } = editor('Amina Rahman', null, null, ['en', 'fa']);
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Amina R.' } });
+    rerender(
+      wrap(
+        <ProfileEditor
+          name="Amina Rahman"
+          timezone={null}
+          locale="fa"
+          zones={ZONES}
+          languages={['en', 'fa']}
+          csrfToken="csrf"
+        />,
+      ),
+    );
+    expect(language().value).toBe('fa');
+    expect(screen.getByLabelText<HTMLInputElement>('Display name').value).toBe('Amina R.');
+    expect(saveBar()?.textContent).toContain('1 unsaved change');
   });
 });

@@ -8,7 +8,8 @@
     "declaration": false,
     "sourceMap": false,
     "allowImportingTsExtensions": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "@mondapac/translation-kit": ["../translation-kit/src/index.ts"] }
   },
-  "include": ["src"]
+  "include": ["src", "vitest.config.ts"]
 }

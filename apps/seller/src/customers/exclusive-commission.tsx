@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatMinor } from '../price/money.ts';
+import { dateFormat } from '@mondapac/ui/format';
 
 const PATH = 'commission-payouts/seller/exclusive-commission';
 
@@ -48,7 +49,7 @@ export function percentOf(bps: number): string {
 /** The month name of a `YYYY-MM` the API already cut in its zone (no zone shift is applied). */
 export function monthLabel(month: string, locale: string): string {
   const [year, number] = month.split('-').map(Number);
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',

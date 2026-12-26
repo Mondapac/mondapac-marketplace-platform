@@ -26,6 +26,7 @@ import type {
   PromotionRecord,
   PromotionStatus,
   SegmentKind,
+  SystemPurpose,
 } from '../domain/promotion';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -58,7 +59,8 @@ interface Row {
   readonly maxUsesPerCustomer: number | null;
   readonly budgetMinor: bigint | null;
   readonly minSpendMinor: bigint | null;
-  readonly createdByAccountId: string;
+  readonly systemPurpose: string | null;
+  readonly createdByAccountId: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly buyQty: number | null;
@@ -181,7 +183,8 @@ function toRecord(row: Row): PromotionRecord {
     segmentGroupId: row.segmentGroupId,
     refereeRewardMinor: row.refereeRewardMinor,
     hours: hoursOfRow(row),
-    createdByAccountId: row.createdByAccountId as Id<'Account'>,
+    systemPurpose: row.systemPurpose as SystemPurpose | null,
+    createdByAccountId: row.createdByAccountId as Id<'Account'> | null,
     createdAt: fromDate(row.createdAt),
     updatedAt: fromDate(row.updatedAt),
   };
@@ -381,7 +384,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
     record: PromotionRecord,
   ): Promise<'inserted' | 'duplicate-code'> {
     const tx = this.prisma.tx(market);
-    // ON CONFLICT DO NOTHING: a taken code does not abort the unit's transaction.
+    // ON CONFLICT DO NOTHING: a taken code, or purpose, does not abort the unit's transaction.
     const created = await tx.promotionsPromotion.createMany({
       data: [
         {
@@ -397,6 +400,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
           // Never updated: the application role has no grant to.
           packDateKind: record.packDate?.kind ?? null,
           packDate: record.packDate === null ? null : new Date(`${record.packDate.date}T00:00:00Z`),
+          systemPurpose: record.systemPurpose ?? null,
           createdByAccountId: record.createdByAccountId,
           createdAt: toDate(record.createdAt),
         },
@@ -460,6 +464,17 @@ export class PrismaPromotionRepository implements PromotionRepository {
   async findByCode(market: MarketContext, code: string): Promise<PromotionRecord | null> {
     const row = await this.prisma.tx(market).promotionsPromotion.findFirst({
       where: { marketId: market.marketId, code },
+      include: WITH_CHILDREN,
+    });
+    return row === null ? null : toRecord(row);
+  }
+
+  async findByPurpose(
+    market: MarketContext,
+    systemPurpose: SystemPurpose,
+  ): Promise<PromotionRecord | null> {
+    const row = await this.prisma.tx(market).promotionsPromotion.findFirst({
+      where: { marketId: market.marketId, systemPurpose },
       include: WITH_CHILDREN,
     });
     return row === null ? null : toRecord(row);

@@ -8,7 +8,12 @@ export {
   type WalletStatus,
   type WalletStatusReason,
 } from '../domain/wallet-status';
-export { WALLET_PERMISSIONS, WALLET_SETTINGS_MANAGE, WALLET_SETTINGS_VIEW } from './permissions';
+export {
+  WALLET_CREDIT_VIEW,
+  WALLET_PERMISSIONS,
+  WALLET_SETTINGS_MANAGE,
+  WALLET_SETTINGS_VIEW,
+} from './permissions';
 export { WALLET_SETTINGS_CHANGE_STEP_UP, WALLET_STEP_UP_ACTIONS } from './step-up';
 export {
   WALLET_FACADE,
@@ -44,3 +49,4 @@ export {
   type AdminCreditReportWindow,
   type WalletReportingFacade,
 } from './wallet-reporting.facade';
+export { WALLET_WORK_QUEUE_FACADE, type WalletWorkQueueFacade } from './wallet-work-queue.facade';

@@ -1,4 +1,5 @@
 import { dateFormat } from '../shared/intl.ts';
+import { numberLocaleOf } from '@mondapac/ui/format';
 
 /** The zone times fall back to when the seller's own zone could not be read. */
 export const FALLBACK_ZONE = 'UTC';
@@ -95,14 +96,21 @@ export function localOfInstant(iso: string, zone: string): string {
 }
 
 /**
- * The zone's short name at that instant in the Market locale ("AEST"). Where Intl has no
- * abbreviation and answers an offset ("GMT+10", "UTC+4"), the IANA id is used instead, so the
- * label is never an offset that could be misread; "UTC" stays "UTC".
+ * The zone's short name at that instant in the page's language ("MEZ"), else the Market's own
+ * English one ("AEST", which most languages have no word for). Where Intl has no abbreviation and
+ * answers an offset ("GMT+10", "UTC+4"), the IANA id is used instead, so the label is never an
+ * offset that could be misread; "UTC" stays "UTC".
  */
 export function zoneName(date: Date, locale: string, zone: string): string {
-  const parts = dateFormat(locale, { timeZoneName: 'short', timeZone: zone }).formatToParts(date);
-  const name = parts.find((part) => part.type === 'timeZoneName')?.value ?? zone;
-  return zone !== FALLBACK_ZONE && /^(GMT|UTC)/.test(name) ? zone : name;
+  if (zone === FALLBACK_ZONE) return zone;
+  for (const words of [locale, numberLocaleOf(locale)]) {
+    const name = dateFormat(words, { timeZoneName: 'short', timeZone: zone })
+      .formatToParts(date)
+      .find((part) => part.type === 'timeZoneName')?.value;
+    // An offset has a digit in every language ("GMT+10", "\u200e+۱۰ گرینویچ").
+    if (name !== undefined && !/^(GMT|UTC)|\p{Nd}/u.test(name)) return name;
+  }
+  return zone;
 }
 
 /** An instant from the API shown in a zone and labelled with the zone's short name. */

@@ -1,5 +1,11 @@
 import type { WeeklyHours } from '@mondapac/ui';
-import { GOODS_FIELDS, goodsKindOf, type PromotionTerms, type Reward } from './types.ts';
+import {
+  GOODS_FIELDS,
+  goodsKindOf,
+  isPointsReward,
+  type PromotionTerms,
+  type Reward,
+} from './types.ts';
 
 /** The names a rule uses, null for what is not read: it then says how many there are. */
 export interface RuleNames {
@@ -109,6 +115,7 @@ export function ruleSentences(promotion: PromotionTerms, words: RuleWords): read
     case 'FLASH_SALE':
       return [t('flash', { discount, count: promotion.flash?.unitLimit ?? 0 })];
     case 'BATCH_CODE':
+      if (isPointsReward(promotion.type, promotion.budgetMinor)) return [t('points-reward')];
       return [t(`batch-code${forGroup}`, { discount, scope, ...group })];
     case 'CUSTOMER_GROUP':
       return [
@@ -151,6 +158,11 @@ export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly 
   const { t, money, percent } = words;
   const rows: RuleRow[] = [];
   const add = (key: string, value: string) => rows.push({ key, value });
+  // Each coupon made from points has its own terms: only what holds for all of them is said.
+  if (isPointsReward(promotion.type, promotion.budgetMinor)) {
+    add('who-pays', t('pays-platform'));
+    return rows;
+  }
   const packDate = promotion.flash?.packDate ?? null;
   if (packDate !== null) add(packDate.kind, words.day(packDate.date));
   if (promotion.hours !== null) add('hours', words.hours(promotion.hours));

@@ -325,6 +325,11 @@ describe('the seller draft over HTTP (integration)', () => {
           status: 'awaiting-review',
           submission: { revisionNo: 2, submittedAt: at },
           latestWithdrawal: { cause: 'edited', byKind: 'seller', at },
+          mayApplyAgain: null,
+          changesRequested: {
+            requestedAt: at,
+            changes: [{ part: 'phone', reason: 'incorrect', note: 'Add the area code' }],
+          },
         },
       };
 
@@ -341,6 +346,11 @@ describe('the seller draft over HTTP (integration)', () => {
         status: 'awaiting-review',
         submission: { revisionNo: 2, submittedAt: '2026-10-08T10:00:00Z' },
         latestWithdrawal: { cause: 'edited', byKind: 'seller', at: '2026-10-08T10:00:00Z' },
+        mayApplyAgain: null,
+        changesRequested: {
+          requestedAt: '2026-10-08T10:00:00Z',
+          changes: [{ part: 'phone', reason: 'incorrect', note: 'Add the area code' }],
+        },
       });
       const [call] = stubs.read.calls;
       expect(call!.input).toEqual({});

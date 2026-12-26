@@ -154,6 +154,8 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
           shippingTaxRateBps: feeTax === null ? null : 1000,
           shippingTax: feeTax?.tax ?? null,
           shippingTaxInclusive: feeTax?.inclusive ?? null,
+          sellerRegistered: null,
+          registrationPeriodId: null,
           total,
           fulfilment: 'to-ship',
           carrier: null,

@@ -7,6 +7,7 @@ import { Account } from '../../domain/account';
 import { parseDisplayName } from '../../domain/display-name';
 import { parseEmailAddress } from '../../domain/email-address';
 import { signUpWindowEnd, type EmailSignInCode } from '../../domain/email-sign-in-code';
+import type { SignUpSource } from '../../domain/sign-up-source';
 import {
   openEmailCodeSession,
   recordEmailCodeAttempt,
@@ -16,7 +17,9 @@ import {
 import type { EmailCodes } from '../ports/email-code-secrets';
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { PasswordHasher } from '../ports/password-hasher';
+import type { SignUpSourceRepository } from '../ports/sign-up-source.repository';
 import type { SignInClient } from '../sign-in/sign-in-flow';
+import { signUpDayOf } from '../sign-up/sign-up-source-days';
 import type { FieldProblem } from './register-customer.use-case';
 
 export interface CompleteEmailSignUpInput {
@@ -25,6 +28,11 @@ export interface CompleteEmailSignUpInput {
   /** The browser token of this browser's code cookie; null when it sent none. */
   readonly browserToken: string | null;
   readonly client: SignInClient;
+  /**
+   * Where on the site the account is created, as the browser says (guest sign-up PR 1.2); null or
+   * absent when it said nothing or sent Global Privacy Control. Counted only; written only with a new account.
+   */
+  readonly signUpSource?: SignUpSource | null;
 }
 
 export type CompleteEmailSignUpOutput = EmailCodeSignedIn;
@@ -43,6 +51,8 @@ export interface CompleteEmailSignUpDependencies extends EmailCodeSessionDepende
   readonly emailSignInCodes: EmailSignInCodeRepository;
   readonly emailCodes: EmailCodes;
   readonly hasher: PasswordHasher;
+  /** Where new accounts were created, kept for at most 34 days. */
+  readonly signUpSources: SignUpSourceRepository;
 }
 
 type Decided =
@@ -190,6 +200,13 @@ export class CompleteEmailSignUp extends UseCase<
             });
             if (claimed) {
               await this.deps.accounts.save(market, existing);
+              // What the unconfirmed sign-up said goes too, also when this one says nothing.
+              await this.deps.signUpSources.put(
+                market,
+                existing.state.id,
+                input.signUpSource ?? null,
+                signUpDayOf(now),
+              );
               await this.deps.outbox.append(context, [...existing.pendingEvents]);
               await recordEmailCodeAttempt(
                 this.deps,
@@ -222,6 +239,14 @@ export class CompleteEmailSignUp extends UseCase<
           });
           const added = await this.deps.accounts.add(market, account);
           if (!added.ok) throw new Error(`CompleteEmailSignUp: ${added.error.code}`);
+          if (input.signUpSource != null) {
+            await this.deps.signUpSources.put(
+              market,
+              account.state.id,
+              input.signUpSource,
+              signUpDayOf(now),
+            );
+          }
           await this.deps.outbox.append(context, [...account.pendingEvents]);
           const token = await openEmailCodeSession(this.deps, context, input.client, account, now);
           return ok({ kind: 'signed-in', token, created: true });

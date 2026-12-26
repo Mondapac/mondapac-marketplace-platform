@@ -152,7 +152,7 @@ export async function OfferDetail({
             {descriptions.map(([locale, text]) => (
               <p key={locale} className="whitespace-pre-line break-words">
                 <span className="me-2 text-sm text-fg-muted">{locale}</span>
-                {text}
+                <bdi>{text}</bdi>
               </p>
             ))}
           </div>

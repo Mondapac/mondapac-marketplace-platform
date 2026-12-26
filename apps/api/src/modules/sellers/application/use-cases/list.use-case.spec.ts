@@ -115,6 +115,7 @@ class FakeListRepository implements SellerListRepository {
     const open = new Set(query.openAreaCodes);
     const rows = this.of(market)
       .filter((row) => !row.hasApprovedRevision && !row.draftComplete && row.pending === null)
+      .filter((row) => !row.changesRequested)
       .filter((row) => query.areaCode === null || row.serviceAreaCode === query.areaCode)
       .filter((row) => query.onlyIds === null || query.onlyIds.includes(row.sellerId))
       .filter(
@@ -137,13 +138,29 @@ class FakeListRepository implements SellerListRepository {
     return Promise.resolve(rows.slice(0, query.take));
   }
 
+  changesNeeded(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]> {
+    return this.newestFirst(market, query, 'changes-needed', (row) => {
+      return row.changesRequested && row.pending === null;
+    });
+  }
+
   all(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]> {
+    return this.newestFirst(market, query, 'all', () => true);
+  }
+
+  private newestFirst(
+    market: MarketContext,
+    query: ListPageQuery,
+    tab: 'all' | 'changes-needed',
+    keep: (row: ListedSeller) => boolean,
+  ): Promise<readonly ListedSeller[]> {
     const cursor = query.after;
     const rows = this.of(market)
+      .filter(keep)
       .filter((row) => query.areaCode === null || row.serviceAreaCode === query.areaCode)
       .filter((row) => query.onlyIds === null || query.onlyIds.includes(row.sellerId))
       .sort((a, b) => b.sellerId.localeCompare(a.sellerId))
-      .filter((row) => cursor?.tab !== 'all' || row.sellerId < cursor.sellerId);
+      .filter((row) => cursor?.tab !== tab || row.sellerId < cursor.sellerId);
     return Promise.resolve(rows.slice(0, query.take));
   }
 
@@ -155,8 +172,13 @@ class FakeListRepository implements SellerListRepository {
         onboarding: pending('onboarding'),
         identityChange: pending('identity-change'),
       },
+      changesNeeded: rows.filter((row) => row.changesRequested && row.pending === null).length,
       incomplete: rows.filter(
-        (row) => !row.hasApprovedRevision && !row.draftComplete && row.pending === null,
+        (row) =>
+          !row.hasApprovedRevision &&
+          !row.draftComplete &&
+          !row.changesRequested &&
+          row.pending === null,
       ).length,
       all: rows.length,
     });
@@ -187,6 +209,7 @@ function row(over: Partial<ListedSeller> = {}): ListedSeller {
     operatingTimezone: 'Australia/Brisbane',
     draftComplete: true,
     hasApprovedRevision: false,
+    changesRequested: false,
     hasAddress: true,
     createdAt: START,
     lastChangedAt: START,
@@ -344,6 +367,7 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
     ]);
     expect(listed.counts).toEqual({
       awaitingReview: { onboarding: 1, identityChange: 1 },
+      changesNeeded: 0,
       incomplete: 1,
       all: 3,
     });
@@ -674,6 +698,7 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
         'serviceAreaCode',
         'serviceAreaName',
         'mainActivityId',
+        'mayApplyAgain',
         'activityCount',
         'sellerId',
         'slug',
@@ -726,8 +751,7 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
         ['Newer', 'approved', OWNER],
       ]);
       expect(listed.stateCounts).toEqual({
-        changesNeeded: 1,
-        notApproved: 0,
+        notApproved: 1,
         approved: 3,
         suspended: 0,
       });
@@ -751,51 +775,75 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
         reapplyLimitReached: null,
       });
 
-      const changes = await t.useCase.execute(admin(), { tab: 'changes-needed' });
-      expect(changes.ok && changes.value.items.map((item) => item.status)).toEqual([
-        'changes-needed',
+      const refused = await t.useCase.execute(admin(), { tab: 'not-approved' });
+      expect(refused.ok && refused.value.items.map((item) => item.status)).toEqual([
+        'not-approved',
       ]);
       expect(logged.join('\n')).not.toMatch(/quokka/i);
     });
 
-    it('splits the rejected sellers by the re-apply limit into Changes needed and Not approved (slice 7b)', async () => {
+    it('puts every rejected seller under Not approved and the asked ones under Changes needed (ADR-0071)', async () => {
       const t = stateSetUp();
       const open = row({ storeName: 'Can try again' });
       const spent = row({ storeName: 'Out of tries' });
-      const never = ids.next<'Seller'>();
-      for (const r of [open, spent]) t.repository.add(code, r);
+      const asked = row({ storeName: 'Asked for changes', changesRequested: true });
+      const sentAgain = row({
+        storeName: 'Sent again',
+        changesRequested: true,
+        pending: pendingOf(1),
+      });
+      for (const r of [open, spent, asked, sentAgain]) t.repository.add(code, r);
       t.access.set(open.sellerId, 'rejected');
       t.access.set(spent.sellerId, 'rejected', true);
-      t.access.set(never, 'approved');
+      t.access.set(asked.sellerId, 'pending');
+      t.access.set(sentAgain.sellerId, 'pending');
 
       const changes = await t.useCase.execute(admin(), { tab: 'changes-needed' });
       const notApproved = await t.useCase.execute(admin(), { tab: 'not-approved' });
 
       expect(changes.ok && changes.value.items.map((i) => [i.storeName, i.status])).toEqual([
-        ['Can try again', 'changes-needed'],
+        ['Asked for changes', 'changes-needed'],
       ]);
-      expect(notApproved.ok && notApproved.value.items.map((i) => [i.storeName, i.status])).toEqual(
-        [['Out of tries', 'not-approved']],
-      );
+      expect(changes.ok && changes.value.counts?.changesNeeded).toBe(1);
+      expect(
+        notApproved.ok &&
+          notApproved.value.items.map((i) => [i.storeName, i.status, i.mayApplyAgain]),
+      ).toEqual([
+        ['Out of tries', 'not-approved', false],
+        ['Can try again', 'not-approved', true],
+      ]);
       expect(notApproved.ok && notApproved.value.stateCounts).toEqual({
-        changesNeeded: 1,
-        notApproved: 1,
-        approved: 1,
+        notApproved: 2,
+        approved: 0,
         suspended: 0,
       });
-      expect(t.directory.idCalls.map((c) => [c.state, c.reapplyLimitReached])).toEqual([
-        ['rejected', false],
-        ['rejected', true],
-      ]);
-      const cursor = notApproved.ok ? notApproved.value.next : 'x';
-      expect(cursor).toBeNull();
+    });
+
+    it('pages Changes needed newest first from the files, also without the identity key', async () => {
+      const t = stateSetUp();
+      const asked = [1, 2, 3].map((n) => row({ storeName: `Asked ${n}`, changesRequested: true }));
+      for (const r of asked) t.repository.add(code, r);
+      const noKey = admin(true, market, false);
+
+      const first = await t.useCase.execute(noKey, { tab: 'changes-needed', limit: 2 });
+      const next = first.ok ? first.value.next : null;
+      const second = await t.useCase.execute(noKey, {
+        tab: 'changes-needed',
+        limit: 2,
+        after: next,
+      });
+
+      expect(first.ok && first.value.items.map((i) => i.storeName)).toEqual(['Asked 3', 'Asked 2']);
+      expect(next).toBe(`changes-needed.${asked[1]!.sellerId}`);
+      expect(second.ok && second.value.items.map((i) => i.storeName)).toEqual(['Asked 1']);
+      expect(t.directory.idCalls).toHaveLength(0);
     });
 
     it('refuses a state tab without identity.seller-access.view, and never calls identity', async () => {
       const t = stateSetUp();
       t.repository.add(code, row());
 
-      for (const tab of ['changes-needed', 'not-approved', 'approved', 'suspended']) {
+      for (const tab of ['not-approved', 'approved', 'suspended']) {
         await expect(t.useCase.execute(admin(true, market, false), { tab })).resolves.toEqual({
           ok: false,
           error: { code: 'access.denied' },
@@ -843,7 +891,6 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
       });
 
       expect(first.ok && first.value.stateCounts).toEqual({
-        changesNeeded: 0,
         notApproved: 0,
         approved: 0,
         suspended: 0,
@@ -1001,6 +1048,7 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
       t.repository.candidates = { ids: [change.sellerId], overflow: false };
       const tabWide = {
         awaitingReview: { onboarding: 1, identityChange: 1 },
+        changesNeeded: 0,
         incomplete: 1,
         all: 3,
       };

@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, Select, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import type { CustomerGroup } from '../customers/groups-types.ts';
 import { useEditorLeave } from '../shared/form-save-bar.tsx';
@@ -114,8 +114,9 @@ export function EmailFormDialog({
   const stale = isStale(problem);
   const texts = form.texts[language] ?? EMPTY;
 
-  // After a save that was refused, the first wrong field takes the focus.
-  useEffect(() => {
+  // After a save that was refused, the first wrong field takes the focus, in the same commit that shows
+  // its error: a passive effect would run a task later.
+  useLayoutEffect(() => {
     if (attempts === 0) return;
     body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [attempts]);

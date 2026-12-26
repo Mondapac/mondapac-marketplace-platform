@@ -28,6 +28,41 @@ const naming = (pattern: RegExp) =>
     .map(({ file }) => file)
     .sort();
 
+describe('who may call the tax facade (tax design 5.2, H1 condition b; ADR-0073)', () => {
+  // `calculateTax` and `categoryRates` say, by a 0, that a seller is not registered: a new caller
+  // (an AI tool, a job, a controller) fails here even inside a module that may import tax.
+  it('is only these files, outside the tax module', () => {
+    const outside = (pattern: RegExp) =>
+      naming(pattern).filter((file) => !file.startsWith('modules/tax/'));
+    expect(outside(/\bTAX_FACADE\b/)).toEqual([
+      'modules/ordering/ordering.module.ts',
+      'modules/pricing/pricing.module.ts',
+      'modules/promotions/infrastructure/promotions-providers.ts',
+    ]);
+    expect(outside(/\.(calculateTax|categoryRates)\(/)).toEqual([
+      'modules/ordering/application/checkout-pricing.ts',
+      'modules/ordering/application/delivery-quotes-flow.ts',
+      'modules/pricing/infrastructure/facade-own-commission.ts',
+      'modules/promotions/infrastructure/facade-seller-campaign-reads.ts',
+    ]);
+  });
+});
+
+describe('what sellers tells tax of a registration (tax design 6.1, H4)', () => {
+  it('is a yes or no and an opaque period id: no number, name or date', () => {
+    const contract = files.find(
+      ({ file }) => file === 'modules/sellers/contracts/seller-tax-registration.contract.ts',
+    )!.text;
+    const answer = /export type SellerTaxRegistration =([\s\S]*?);\n\n/.exec(contract)![1]!;
+    expect([...answer.matchAll(/(\w+)\??:/g)].map(([, field]) => field)).toEqual([
+      'registered',
+      'periodId',
+      'registered',
+      'periodId',
+    ]);
+  });
+});
+
 describe('who may call the included-tax preview', () => {
   it('is only the cart adapter, outside the tax module', () => {
     expect(naming(PREVIEW).filter((file) => !file.startsWith('modules/tax/'))).toEqual([

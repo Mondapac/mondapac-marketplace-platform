@@ -13,8 +13,12 @@ const SUBMITTABLE: ReadonlySet<string> = new Set([
   'changes-needed',
 ]);
 
-/** Whether the file can be sent in its state; a status this panel does not know cannot. */
-export const isSubmittable = (file: MyFile): boolean => SUBMITTABLE.has(file.status);
+/**
+ * Whether the file can be sent in its state; a status this panel does not know cannot. A rejected
+ * seller can while it may apply again, whichever status it reads.
+ */
+export const isSubmittable = (file: MyFile): boolean =>
+  SUBMITTABLE.has(file.status) || (file.status === 'not-approved' && file.mayApplyAgain === true);
 
 export interface ReviewActivities {
   readonly main: string | null;
@@ -184,7 +188,7 @@ export function ReviewSubmit({
   const problems = rows.filter((row) => row.missing || row.blocked);
   const first = problems[0];
   const waiting = file.status === 'awaiting-review';
-  const again = file.status === 'changes-needed';
+  const again = file.status === 'changes-needed' || file.mayApplyAgain === true;
   return (
     <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
       <header className="flex flex-col gap-2">
@@ -207,7 +211,7 @@ export function ReviewSubmit({
                 <dt className="text-sm text-fg-muted">{row.label}</dt>
                 <dd className="break-words text-fg">
                   {row.value !== null && row.value !== '' ? (
-                    row.value
+                    <bdi>{row.value}</bdi>
                   ) : (
                     <span className="text-fg-muted">{t('sellers.submit.row.not-entered')}</span>
                   )}

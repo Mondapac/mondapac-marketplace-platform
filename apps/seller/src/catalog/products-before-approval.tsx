@@ -80,10 +80,10 @@ export async function productsBeforeApproval(
                     className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <span className="min-w-0 break-words font-medium text-link underline">
-                      {row.draftName ?? row.name ?? t('catalog.products.unnamed')}
+                      <bdi>{row.draftName ?? row.name ?? t('catalog.products.unnamed')}</bdi>
                     </span>
                     <span className="text-sm text-fg-muted">
-                      {row.productCode} · {t('catalog.col.changed')}{' '}
+                      <bdi>{row.productCode}</bdi> · {t('catalog.col.changed')}{' '}
                       {formatInstant(row.lastChangedAt, locale, zone)}
                     </span>
                   </a>

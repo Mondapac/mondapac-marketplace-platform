@@ -151,8 +151,8 @@ export const TranslationsImported = defineAuditAction({
 export const LANGUAGE_PREVIEW_TARGET = 'languages.preview';
 
 /**
- * An admin started a staff preview of a language on the buyer site (ADR-0057 decision 10). The
- * link token is never in the row: the language and the lifetime only.
+ * An admin started a staff preview of a language on the buyer site (ADR-0057 decision 10) or in a
+ * panel (`surface`; rows without it are the site's). The link token is never in the row.
  */
 export const LanguagePreviewStarted = defineAuditAction({
   action: 'languages.preview.started',
@@ -162,6 +162,7 @@ export const LanguagePreviewStarted = defineAuditAction({
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     lifetimeSeconds: auditField.integer(),
+    surface: auditField.optional(auditField.enumOf(LANGUAGE_SURFACES)),
   },
 });
 

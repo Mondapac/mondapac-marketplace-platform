@@ -578,7 +578,8 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   list, `CODE_REFUSAL_REASONS`. `not-usable` is the one answer for a code that does not exist, a group's code for
   somebody outside it, another person's code, any refused single-use code, and one that is paused, waiting for
   review, not started, in test mode or on platform money that is not allowed yet: it never says which. `ended`,
-  `own-limit-reached`, `minimum-spend` (with what is still to add) and `no-saving` are given only for a public code or
+  `own-limit-reached`, `minimum-spend` (with what is still to add), `no-saving` and `delivery-not-chosen` (a coupon for a
+  delivery, priced without a delivery charge) are given only for a public code or
   one the customer is entitled to. A new reason must keep that rule (`application/code-answer.ts`).
 - **Discounts by name**: `quote` also answers `discounts`, the buyer's view of what was taken off (`code`,
   `first-order`, `offer` with its seller, `delivery`), without promotion ids or who funds them.
@@ -780,7 +781,7 @@ subscriber reads the credit again and never applies the event as a delta. Report
 ## Free delivery settings (2026-12-26)
 
 - **One switch per Market** (`free_shipping_modes.enabled`, migration
-  `20261225187400_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
+  `20261225186798_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
   means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
   promotions and coupons and membership delivery do not depend on it.
 - **The tax ruling still comes first**: while `promotions.gstRulingConfirmed` is false no buyer gets a
@@ -990,7 +991,7 @@ own. The panel pages came with 1.4.
   use rows and the dates, never stored. A failed payment and a whole refusal by the seller give the use
   back through the release every code has, once, and with the same end. A buyer's return does not.
 - **What the owner is told** (Hassan, review of 0.1). The owner gets the real reason (`minimum-spend`,
-  `ended`, `own-limit-reached`, `no-saving`), never `not-usable`, so the attempt limit does not count the
+  `ended`, `own-limit-reached`, `no-saving`, `delivery-not-chosen`), never `not-usable`, so the attempt limit does not count the
   try. Everybody else gets `not-usable`, the same as for an unknown text, and it counts.
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` (one customer; `issueKey` makes a repeat
   answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,
@@ -1015,6 +1016,44 @@ own. The panel pages came with 1.4.
   promotion that gives the same customer several.
 - **Deploy and rollback.** An API node without this version answers a coupon as an unknown code; nothing
   is given twice. `down.sql` refuses while a coupon exists.
+
+## Coupons made from points (marketing PR 6.3 B, 2026-12-25)
+
+Migration `20261225186520_promotions_points_coupons`. `loyalty` asks through `PROMOTIONS_POINTS_FACADE`;
+there is no route, no permission and no AI tool. Nothing is made while promotions are off, while
+`gstRulingConfirmed` is false, or in a Market without `loyalty` (its `maxRewardMinor` is the most one
+coupon takes off).
+
+- **What it is.** A personal coupon with source `POINTS`, for one use. Its amount and its **own minimum
+  spend** are on the coupon (`min_spend_minor`), and it ends the promised days after the buyer asked.
+- **One free delivery** (`free_delivery`) takes one whole delivery charge of one order off, the one where
+  the buyer saves most beside the offers that apply anyway, and nothing off the goods. Where every delivery
+  is free already it is not used. In the calculation it is a code of the SHIPPING layer (`oneCharge`), so
+  it still takes the one code of the order, and it does not stack with the first-order discount (the
+  larger applies). The platform pays it; like every free delivery it is outside the commission cap.
+  A coupon that pays for nothing changes nothing. While no delivery is chosen (the cart) the answer is
+  `delivery-not-chosen`, or `minimum-spend` when the goods are below its minimum.
+  Buyers and admins read "Free delivery", never "100% off".
+- **The whole amount.** The buyer paid with points, so the amount is not cut to the order's commission
+  (`special_campaign` on the promotion; asked of the owner on 2026-12-25). The part of a line a discount may
+  take still holds, so a minimum spend close to the amount cuts it (FE-20261225-points-coupon-line-cap).
+- **The promotion behind them.** A coupon needs one, so the platform keeps one per Market, "Points
+  rewards" (`system_purpose = POINTS_REWARD`, made with the first coupon, no author and no budget: the
+  points and the limits of the loyalty program are the limit). An admin can pause and resume it and
+  change nothing else. **Pausing is the emergency stop:** no new coupon is made (the points go back), and
+  the ones buyers hold do not work until it is resumed; their end dates do not move. No person can give a
+  coupon of it or make codes for it, and no marketing campaign can hold it. Cancelling one coupon gives no
+  points back (FE-20261225-points-coupon-cancel-paused).
+- **Once per redemption.** The redemption id is the coupon's key and is looked up first, so a repeat
+  answers the coupon it made, whatever changed since. A refusal is given only when nothing was made;
+  everything unclear is an error, and loyalty asks again.
+- **Erased buyers.** After the commit the account is looked up; an erased one keeps no open coupon.
+- **Deploy.** Migration, then API and workers together, then site and admin panel, all before
+  `loyalty.enabled`. An older API node gives such a coupon 1 minor unit off the goods, without its
+  minimum, and **uses it up**; an older site leaves a free delivery out of the lists.
+- **Rollback of the code.** Press the stop of the points (`loyalty/admin/program/redemption`) and wait until
+  no redemption is HELD, pause "Points rewards", wait until no unpaid order holds such a coupon, then roll
+  back. `down.sql` refuses while such a coupon or the promotion exists.
 
 ## Coupons list and apology coupons (marketing phase 1, PR 1.4, 2026-12-25)
 

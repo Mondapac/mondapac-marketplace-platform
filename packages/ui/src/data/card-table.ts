@@ -23,5 +23,5 @@ export const CARD_TABLE = {
   actions:
     'px-4 py-3 text-end align-top max-lg:col-start-3 max-lg:row-start-1 max-lg:p-0 max-lg:ps-3 lg:sticky lg:end-0 lg:z-10 lg:w-20 lg:bg-surface',
   labelled:
-    'px-4 py-3 align-top max-lg:col-span-full max-lg:grid max-lg:grid-cols-[minmax(0,7rem)_minmax(0,1fr)] max-lg:items-baseline max-lg:justify-items-start max-lg:gap-x-2 max-lg:[&>*]:col-start-2 max-lg:p-0 max-lg:before:text-fg-muted max-lg:before:content-[attr(data-label)] sm:max-lg:grid-cols-[var(--mp-size-data-label)_minmax(0,1fr)]',
+    'px-4 py-3 align-top max-lg:col-span-full max-lg:grid max-lg:grid-cols-[minmax(0,7rem)_minmax(0,1fr)] max-lg:items-baseline max-lg:justify-items-start max-lg:gap-x-2 max-lg:[&>*]:col-start-2 max-lg:p-0 max-lg:before:min-w-0 max-lg:before:break-words max-lg:before:hyphens-auto max-lg:before:text-fg-muted max-lg:before:content-[attr(data-label)] sm:max-lg:grid-cols-[var(--mp-size-data-label)_minmax(0,1fr)]',
 } as const;

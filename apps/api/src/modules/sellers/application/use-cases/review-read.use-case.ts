@@ -44,7 +44,11 @@ import type { BusinessIdentifierSchemes } from '../ports/business-identifier-sch
 import type { OnboardingAreas } from '../ports/seller-market-formats';
 import type { ServiceAreas } from '../ports/seller-market-formats';
 import type { AreaNameSource } from '../ports/service-area-names.repository';
+import type { ChangesRequest } from '../../domain/changes-request';
+import { openChangesRequest, type ChangesRequestedView } from '../review/changes-requested-view';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
+import type { ChangeNoteCipher } from '../ports/change-note-cipher';
+import type { ChangesRequestRepository } from '../ports/changes-request.repository';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
 import type { ReviewCheckRepository } from '../ports/review-check.repository';
@@ -158,6 +162,11 @@ export interface ReviewView {
    * check are refused until it settles, within minutes.
    */
   readonly decisionInProgress: boolean;
+  /**
+   * The open changes request: what a reviewer asked for on an earlier submission, beside the new one.
+   * In a masked answer the texts are null. Null when there is none.
+   */
+  readonly changesRequested: ChangesRequestedView | null;
 }
 
 export type ReviewReadFailure =
@@ -175,6 +184,8 @@ export interface ReviewReadDependencies {
   readonly files: SellerFileRepository;
   readonly revisions: BusinessFileRevisionRepository;
   readonly sealer: RevisionContentSealer;
+  readonly changesRequests: ChangesRequestRepository;
+  readonly noteCipher: ChangeNoteCipher;
   readonly registerChecks: RegisterCheckRepository;
   readonly registerPolicy: RegisterLookupPolicy;
   readonly reviewChecks: ReviewCheckRepository;
@@ -198,6 +209,7 @@ interface Loaded {
   readonly fileChangedAt: Temporal.Instant;
   readonly fileVersion: number;
   readonly decisionInProgress: boolean;
+  readonly request: ChangesRequest | null;
 }
 
 /**
@@ -314,7 +326,26 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
           previous: previous === null ? null : maskRevision(previous),
           register: this.registerOf(market, data),
           decisionInProgress: data.decisionInProgress,
+          changesRequested:
+            data.request === null
+              ? null
+              : {
+                  requestedAt: data.request.requestedAt,
+                  changes: data.request.marks.map(({ part, reason }) => ({
+                    part,
+                    reason,
+                    note: null,
+                  })),
+                },
         });
+      }
+
+      const changesRequested =
+        data.request === null
+          ? null
+          : await openChangesRequest(this.deps.noteCipher, market, sellerId, data.request);
+      if (data.request !== null && changesRequested === null) {
+        return err({ code: 'sellers.unavailable' });
       }
 
       // The audit row, in the unit of the read: refused, nothing is returned (design 9).
@@ -341,6 +372,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         previous,
         register: this.registerOf(market, data),
         decisionInProgress: data.decisionInProgress,
+        changesRequested,
       });
     } catch {
       return err({ code: 'sellers.unavailable' });
@@ -365,6 +397,9 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     if (currentSealed === null || (previous !== null && previousSealed === null)) {
       throw new Error('review-read: a revision without its sealed content');
     }
+    const open = file.state.changesRevisionId;
+    const request =
+      open === null ? null : await this.deps.changesRequests.find(market, sellerId, open);
     const settings = registerPolicy.settingsOf(market);
     const check =
       settings.kind === 'configured' && current.identifierIndex !== null
@@ -384,6 +419,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
       fileChangedAt: file.state.lastChangedAt,
       fileVersion: file.state.version,
       decisionInProgress: file.state.decisionIntent !== null,
+      request,
     });
   }
 

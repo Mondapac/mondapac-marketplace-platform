@@ -59,4 +59,25 @@ export interface CatalogWorkQueueCountReader {
     now: Temporal.Instant,
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
+
+  /** The edits of live Offers held for review (today queue). Overdue: submitted before the age limit. */
+  offerChanges(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
+
+  /** The Offers to check after publication (review queue). Overdue: opened before the age limit. */
+  offerPostReviews(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
+
+  /** The products whose food facts wait for a check (review queue). Overdue: opened before the age limit. */
+  dietReviews(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
 }

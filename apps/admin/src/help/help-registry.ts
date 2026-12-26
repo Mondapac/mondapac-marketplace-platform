@@ -92,6 +92,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/campaigns', slug: 'campaigns' },
     { route: '/campaigns/new', slug: 'campaigns-form' },
     { route: '/campaigns/calendar', slug: 'campaigns-calendar' },
+    { route: '/campaigns/occasions', slug: 'campaigns-occasions' },
     { route: '/campaigns/[campaignId]', slug: 'campaigns-campaignId' },
     { route: '/campaigns/[campaignId]/edit', slug: 'campaigns-form' },
     { route: '/customers/groups', slug: 'customers-groups' },

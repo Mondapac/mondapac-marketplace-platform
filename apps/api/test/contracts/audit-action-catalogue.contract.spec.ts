@@ -231,6 +231,7 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.apology-coupon.requested.after.amount',
   'promotions.coupon.granted.after.amount',
   'promotions.coupon.granted.after.cap',
+  'promotions.coupon.granted.after.minSpend',
   'promotions.first-order-settings.changed.after.amount',
   'promotions.first-order-settings.changed.after.cap',
   'promotions.first-order-settings.changed.after.minSpend',

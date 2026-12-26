@@ -25,7 +25,7 @@ import {
   type ExportFormat,
   type SuperColumn,
 } from '../index.ts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cleanColumnIds, keepHiddenColumns } from './columns.ts';
 import {
   PagedSavedDialogs,
@@ -306,7 +306,7 @@ export function PagedSuperList<Row>({
   const clearSelection = selection.clear;
   const refreshed = useRef(false);
   const seenRefresh = useRef(refreshKey);
-  useEffect(() => {
+  useLayoutEffect(() => {
     clearSelection();
     if (seenRefresh.current !== refreshKey) {
       seenRefresh.current = refreshKey;

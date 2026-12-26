@@ -8,6 +8,7 @@ import {
 import { buildManifest, fingerprintOf, type Manifest } from '@mondapac/translation-kit';
 import ExcelJS from 'exceljs';
 import { Client } from 'pg';
+import { CATALOGUE_KINDS } from '../../src/modules/languages/domain/translation';
 import { fullTranslatorAccess } from '../../src/modules/languages/application/testing/in-memory-translator-scopes';
 import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
@@ -308,7 +309,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         ok: true,
         value: [
           [...(await deps.translations.reviewedTexts(market, 'fa')).keys()],
-          [...(await deps.translations.previewTexts(market, 'fa')).keys()],
+          [...(await deps.translations.previewTexts(market, 'fa', CATALOGUE_KINDS)).keys()],
         ],
       }),
       { readOnly: true },

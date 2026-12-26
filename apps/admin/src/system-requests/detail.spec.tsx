@@ -113,7 +113,7 @@ describe('RequestDetail', () => {
     expect(call).toHaveBeenCalledWith('GET', `system-requests/admin/requests/${ID}`);
     expect(screen.getAllByText('Money').length).toBeGreaterThan(0);
     expect(screen.getByText('Medium')).toBeTruthy();
-    expect(screen.getByText('Sara K.', { selector: 'dd' })).toBeTruthy();
+    expect(screen.getByText('Sara K.', { selector: 'dd > bdi' })).toBeTruthy();
     // The author's note is text, never markup.
     expect(screen.getByText(/Lower the rate/).textContent).toContain('<b>sellers</b>');
     expect(screen.queryByRole('strong')).toBeNull();
