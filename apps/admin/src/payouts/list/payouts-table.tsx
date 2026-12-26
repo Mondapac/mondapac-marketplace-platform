@@ -6,22 +6,11 @@ import type { ReactNode } from 'react';
 import { EmptyWord, ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { formatMinor } from '../../wallet/money.ts';
+import { outcomeKeyOf } from '../outcome.ts';
 import { StateBadge } from '../state-badge.tsx';
 import type { PayoutMoney } from '../types.ts';
 import type { OptionalColumn } from './payouts-columns.ts';
 import type { PayoutListRow } from './payouts-list-types.ts';
-
-/** The outcome codes the detail page explains; any other one shows as the code itself. */
-const KNOWN_OUTCOMES = [
-  'payout-unwound',
-  'transfer-failed',
-  'transfer-refused',
-  'voided-hold',
-  'voided-amount-changed',
-  'voided-access',
-  'voided-account-not-ready',
-  'voided-second-factor',
-] as const;
 
 /**
  * The payouts of one page, from one column definition (`SuperTable`): a box to select the row, the
@@ -70,11 +59,14 @@ export function PayoutsTable({
         return <TimeCell at={row.slotAt} zone={zone} />;
       case 'state-changed':
         return <TimeCell at={row.stateChangedAt} zone={zone} />;
-      case 'outcome':
+      case 'outcome': {
         if (row.outcomeCode === null) return <EmptyWord>{tl('no-outcome')}</EmptyWord>;
-        return (KNOWN_OUTCOMES as readonly string[]).includes(row.outcomeCode)
-          ? t(`outcome.${row.outcomeCode as (typeof KNOWN_OUTCOMES)[number]}`)
-          : row.outcomeCode;
+        const key = outcomeKeyOf(row.outcomeCode);
+        return key === null ? row.outcomeCode : t(`outcome.${key}`);
+      }
+      case 'part':
+        if (row.split === null) return <EmptyWord>{tl('one-transfer')}</EmptyWord>;
+        return t('parts.part', { no: row.split.partNo, count: row.split.partCount });
       case 'seller-id':
         return <ShortIdCell id={row.sellerId} />;
     }
@@ -119,7 +111,16 @@ export function PayoutsTable({
       id: 'transfer',
       header: tl('col.transfer'),
       numeric: true,
-      cell: (row) => <span className="font-medium tabular-nums">{money(row.transfer)}</span>,
+      cell: (row) => (
+        <span className="flex flex-col">
+          <span className="font-medium tabular-nums">{money(row.transfer)}</span>
+          {row.split === null || columns.includes('part') ? null : (
+            <span className="text-sm text-fg-muted">
+              {t('parts.part', { no: row.split.partNo, count: row.split.partCount })}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       id: 'created',

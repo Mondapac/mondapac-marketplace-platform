@@ -5,8 +5,8 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { Redemption } from '../../domain/redemption';
 import type { LoyaltyFailure } from '../loyalty-failure';
 import { isStopped, makeReward } from '../make-reward';
+import { openProgram } from '../ports/loyalty-policy';
 import type { DueRedemption } from '../ports/redemption.repository';
-import { openProgram } from '../redeem-flow';
 import type { MakeRewardDependencies } from '../redemption-dependencies';
 import { RunTally, type RunResult } from '../run-tally';
 

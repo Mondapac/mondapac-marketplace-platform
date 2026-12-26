@@ -66,6 +66,8 @@ import type {
   TransferReadFailure,
   TransferSnapshot,
 } from '../../src/modules/payments/application/ports/transfer-gateway';
+import type { TransferPermitStore } from '../../src/modules/payments/application/ports/transfer-permit-store';
+import type { TransferPermit } from '../../src/modules/payments/domain/transfer-permit';
 import type {
   TransferChange,
   TransferRecord,
@@ -1252,6 +1254,24 @@ export class MemoryTransferStore implements TransferStore {
         )
         .reduce((total, r) => total + (r.amountMinor ?? 0n), 0n),
     );
+  }
+}
+
+/** `payments.transfer_permits` in memory: append only, the newest of a key counts. */
+export class MemoryTransferPermitStore implements TransferPermitStore {
+  readonly rows: (TransferPermit & { readonly market: string })[] = [];
+  newestOf(market: MarketContext, instructionKey: string) {
+    const row = this.rows.findLast(
+      (permit) => permit.market === market.marketId && permit.instructionKey === instructionKey,
+    );
+    return Promise.resolve(row ?? null);
+  }
+  insert(market: MarketContext, permit: TransferPermit) {
+    if (permit.amountMinor <= permit.limitMinor) {
+      throw new Error('transfer_permits: the amount is within the limit');
+    }
+    this.rows.push({ ...permit, market: market.marketId });
+    return Promise.resolve();
   }
 }
 

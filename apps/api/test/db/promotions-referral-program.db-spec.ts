@@ -35,6 +35,7 @@ import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastr
 import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
 import { PrismaReferralFiguresReader } from '../../src/modules/promotions/infrastructure/prisma-referral-figures.reader';
 import { PrismaReferralListReader } from '../../src/modules/promotions/infrastructure/prisma-referral-list.reader';
+import { PrismaReferralPointsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-points.repository';
 import { PrismaReferralTermsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-terms.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
 import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infrastructure/prisma-review-queue.repository';
@@ -182,6 +183,7 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       redemptions: new PrismaRedemptionRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
       referralTerms: new PrismaReferralTermsRepository(db.service),
+      referralPoints: new PrismaReferralPointsRepository(db.service),
       referralList: new PrismaReferralListReader(db.service),
       customerDataProbe: { execute: () => Promise.resolve({ ok: true }) },
       sheetWriter: new ExceljsSheetWriter(),
@@ -371,10 +373,14 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
         'referrer_coupon_promotion_id',
         'referrer_coupon_amount_minor',
         'referrer_coupon_days',
+        'referrer_points',
+        'referrer_points_worth_minor',
         'referee_credit_minor',
         'referee_coupon_promotion_id',
         'referee_coupon_amount_minor',
         'referee_coupon_days',
+        'referee_points',
+        'referee_points_worth_minor',
       ];
       const values = columns.map((one) =>
         one === set ? value : one === 'version' ? 'version + 1000' : one,
@@ -401,6 +407,8 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       ['referee_coupon_amount_minor', 'NULL'],
       ['referee_coupon_days', '366'],
       ['referee_coupon_promotion_id', 'NULL'],
+      ['referrer_points', '500'],
+      ['referee_points_worth_minor', '500'],
     ] as const) {
       expect([column, await copy(column, value)]).toEqual([column, CHECK]);
     }
@@ -409,6 +417,60 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
     expect(await copy('promotion_id', unknown)).toBe(FOREIGN_KEY);
     expect(await copy('enabled', 'enabled')).toBe('allowed');
     // It took a far version number; the next test starts from it.
+  });
+
+  it('keeps points of the terms and what each side was promised, once and for good', async () => {
+    facts.invitePoints.answer = {
+      known: true,
+      open: true,
+      name: 'Mondapoint',
+      price: { points: 500, amountMinor: 400n },
+    };
+    const points = { creditMinor: null, coupon: null, points: 500 };
+    const terms = await publish({ referrer: { creditMinor: '700', points: 300 }, referee: points });
+    expect(terms.referee.points).toEqual({ count: 500, worthMinor: 400n });
+    const { current } = await valueOf(make(ViewReferralProgram).execute(as('admin'), {}));
+    expect(current).toEqual(terms);
+    for (const set of ['NULL, NULL', '0, 5', '1000001, 5', '5, 0', 'NULL, 5']) {
+      const copied = sql.query(
+        `INSERT INTO promotions.referral_terms (id, market_id, tenant_id, version, promotion_id,
+           enabled, test_mode, currency, min_first_order_minor, qualify_within_days,
+           max_rewarded_per_referrer, monthly_budget_minor, referrer_credit_minor, published_at,
+           published_by_account_id, referee_points, referee_points_worth_minor)
+         SELECT $1, market_id, tenant_id, version + 5000, promotion_id, enabled, test_mode, currency,
+           min_first_order_minor, qualify_within_days, max_rewarded_per_referrer,
+           monthly_budget_minor, referrer_credit_minor, published_at, published_by_account_id, ${set}
+         FROM promotions.referral_terms WHERE id = $2`,
+        [ids.next<'ReferralTerms'>(), terms.id],
+      );
+      expect([set, await state(copied)]).toEqual([set, CHECK]);
+    }
+    const one = await friend();
+    expect(await deliver(one)).toBe('issued');
+    expect(await deliver(one)).not.toBe('held');
+    const kept = await rows(
+      `SELECT side, account_id, points FROM promotions.referral_points
+        WHERE market_id = $1 AND referral_id = $2 ORDER BY side DESC`,
+      [mk, one.id],
+    );
+    expect(kept).toEqual([
+      { side: 'REFERRER', account_id: one.referrer, points: 300 },
+      { side: 'REFEREE', account_id: one.referee, points: 500 },
+    ]);
+    const mine = await valueOf(make(ViewMyReferral).execute(as('customer', one.referrer), {}));
+    expect(mine).toMatchObject({ earnedPoints: 300, earnedMinor: 700n });
+    const events = await rows(
+      `SELECT 1 FROM promotions.outbox
+        WHERE market_id = $1 AND type = 'promotions.referral-points-earned.v1'`,
+      [mk],
+    );
+    expect(events).toHaveLength(2);
+    for (const client of [sql, owner]) {
+      const change = 'UPDATE promotions.referral_points SET points = 1 WHERE referral_id = $1';
+      expect(await state(client.query(change, [one.id]))).toBe(
+        client === sql ? NO_PRIVILEGE : RESTRICT,
+      );
+    }
   });
 
   it('rewards both sides once, and keeps what it cost', async () => {

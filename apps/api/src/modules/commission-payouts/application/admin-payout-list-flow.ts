@@ -27,6 +27,7 @@ import {
 } from '../contracts/permissions';
 import {
   HOLDABLE_STATES,
+  LISTED_STATES,
   PAYOUT_EXPORT_COLUMNS,
   PAYOUT_LIST_VIEWS,
   PAYOUT_SORT_KEYS,
@@ -43,7 +44,7 @@ import {
 } from '../domain/admin-payout-list';
 import { PAYOUT_STATES, type Payout, type PayoutState } from '../domain/payout';
 import type { ApprovalMode } from '../domain/payout-terms';
-import type { PayoutFailure, PayoutRowView } from './payout-admin-flow';
+import { splitViewOf, type PayoutFailure, type PayoutRowView } from './payout-admin-flow';
 import type { AdminPayoutListReader } from './ports/admin-payout-list.reader';
 import type { SellerNames } from './ports/seller-names';
 import type { StoreNameSearch } from './ports/store-name-search';
@@ -376,6 +377,7 @@ const rowOf = (payout: Payout, storeName: string | null): PayoutRowView => ({
   outcomeCode: payout.outcomeCode,
   createdAt: payout.createdAt,
   stateChangedAt: payout.stateChangedAt,
+  split: splitViewOf(payout),
 });
 
 async function storeNamesOf(
@@ -401,7 +403,10 @@ async function storeNamesOf(
 export function viewTotal(filter: PayoutListFilter, counts: PayoutStateCounts): number | null {
   const { states, state, ...rest } = filter;
   if (Object.values(rest).some((value) => value !== null)) return null;
-  const shown = (states ?? PAYOUT_STATES).filter((s) => state === null || s === state);
+  // One state holds a queued part whether its split is approved or not.
+  const shown = (states ?? LISTED_STATES).filter(
+    (s) => state === null || s === state || (state === 'queued' && s === 'queued-approved'),
+  );
   return shown.reduce((total, s) => total + counts[s], 0);
 }
 
@@ -543,11 +548,13 @@ const HEADERS: Readonly<Record<PayoutExportColumn | 'base', readonly string[]>> 
   'state-changed': ['Status changed'],
   outcome: ['Outcome'],
   'seller-id': ['Seller ID'],
+  part: ['Part'],
 };
 
 const STATE_LABELS: Readonly<Record<PayoutState, string>> = Object.freeze({
   pending: 'Planned',
   'awaiting-approval': 'Awaiting approval',
+  queued: 'Waiting for the part before',
   approved: 'Approved',
   instructing: 'Sending',
   instructed: 'Sent',
@@ -586,6 +593,8 @@ function cellOf(column: PayoutExportColumn, payout: Payout): ExportCell {
       return payout.outcomeCode;
     case 'seller-id':
       return payout.sellerId;
+    case 'part':
+      return payout.split === null ? null : `${payout.split.partNo} of ${payout.split.partCount}`;
   }
 }
 

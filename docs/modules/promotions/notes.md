@@ -1158,7 +1158,7 @@ John asked for a limit on the gift coupon an admin gives, like the one of the ap
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
 
 **The program** (`promotions.referral_terms`, R13 to R17). An admin publishes what both sides get (store
-credit, a coupon, or both), the friend's least first order, the days to place it, the most rewarded friends
+credit, a coupon, points, or several of them), the friend's least first order, the days to place it, the most rewarded friends
 of one referrer and a budget for each month. Every publish is a new version that never changes; the newest
 says whether new invites are taken.
 
@@ -1171,7 +1171,7 @@ says whether new invites are taken.
   REFERRAL; friends of an older
   one without versions are still paid by its own rule and budget, and it can still be paused there. The
   carrier cannot be added to a campaign.
-- The hard cap per side (AU A$20, credit and coupon together), the most friends and the most days stay in
+- The hard cap per side (AU A$20, credit, coupon and points together), the most friends and the most days stay in
   Market config (`promotions.referral`). A cap lowered later also cuts what is paid under older terms.
 - Publishing always needs a fresh two-step code, `expectedVersion` (409 when somebody published first) and,
   for a program out of
@@ -1180,11 +1180,30 @@ says whether new invites are taken.
   `referral:<id>:referrer|referee`.
 - The cost check (`POST .../preview`) adds both rewards to what the friend's first order can cost anyway (the
   first-order discount) and says how many friends a month's budget rewards and how many example
-  orders pay one back (`promotions.referral.costCheck`: order size and card fee). Points and gift level are not
-  sold yet and add nothing; the PRs that bring them add their line.
+  orders pay one back (`promotions.referral.costCheck`: order size and card fee). Points have a line of their own. A gift of a
+  membership level is not built and adds nothing.
 - A reward that was earned but cannot be paid (`BUDGET_USED`, `REWARD_UNAVAILABLE`: its coupon promotion
   ended, paused or ran out) is held for a person instead of refused.
-- In test mode the credits are only noted and no coupon is made.
+- In test mode the credits are only noted, and no coupon and no points are given.
+
+**Points as a reward** (marketing PR 6.7). A side can get points, alone or beside credit and a coupon.
+
+- Loyalty says what points are worth (`InvitePoints`, one read outside the unit); the version keeps that worth
+  (`*_points_worth_minor`, rounded up). It counts in the hard cap per side, the month's budget and the cost check.
+- Without a price (no points reward with money in force) points cannot be published at all (`no-price`), and a
+  program out of test mode needs the points program open (`not-open`). When loyalty does not answer, a form
+  with points is refused with 503; one without points is not.
+- When a reward is paid the points are priced again. If they became dearer and the side is over the cap, the
+  points are cut first, then the coupon, the credit last. That is the only case in which a friend gets fewer
+  points than the terms say.
+- While the points program is not open an earned reward with points is held for a person
+  (`REWARD_UNAVAILABLE`), and the site offers no such program to new friends.
+- The rows of `promotions.referral_points` (insert only, one a side) and the event
+  `promotions.referral-points-earned.v1` are written in the unit that marks the referral rewarded.
+  Loyalty gives the points from the event.
+- The site shows points as a number, never as money: "A$5 and 200 points", and below
+  it what the points are called.
+  `referral/me` has `earnedPoints` beside `earnedMinor`.
 
 **The return period.** A real reward is not given at the delivery. The referral becomes `WAITING` with the seller
 order and `due_at`, the release of that order's payout (commission-payouts' anchor, as for cashback), and the job

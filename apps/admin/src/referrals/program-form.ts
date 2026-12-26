@@ -17,6 +17,8 @@ export interface SideForm {
   readonly couponAmount: string;
   /** Empty: as long as its promotion. */
   readonly couponDays: string;
+  readonly points: boolean;
+  readonly pointsCount: string;
 }
 export interface ProgramForm {
   readonly testMode: boolean;
@@ -29,13 +31,14 @@ export interface ProgramForm {
   readonly referee: SideForm;
 }
 
-type SideField = 'credit' | 'promotion' | 'couponAmount' | 'couponDays';
+type SideField = 'credit' | 'promotion' | 'couponAmount' | 'couponDays' | 'points';
 export type ProgramField =
   'minFirstOrder' | 'days' | 'maxFriends' | 'budget' | Side | `${Side}.${SideField}`;
 /** The words of a field's problem: a message id below `form.error`. */
 export type ProgramProblems = Readonly<Partial<Record<ProgramField, string>>>;
 
 const COUPON_DAYS_MAX = 365;
+const POINTS_MAX = 1_000_000;
 
 const EMPTY_SIDE: SideForm = {
   credit: false,
@@ -44,14 +47,18 @@ const EMPTY_SIDE: SideForm = {
   promotionId: '',
   couponAmount: '',
   couponDays: '',
+  points: false,
+  pointsCount: '',
 };
-const sideOf = ({ creditMinor, coupon }: RewardTerms, currency: string): SideForm => ({
+const sideOf = ({ creditMinor, coupon, points }: RewardTerms, currency: string): SideForm => ({
   credit: creditMinor !== null,
   creditAmount: creditMinor === null ? '' : decimalOf(creditMinor, currency),
   coupon: coupon !== null,
   promotionId: coupon?.promotionId ?? '',
   couponAmount: coupon === null ? '' : decimalOf(coupon.amountMinor, currency),
   couponDays: coupon?.days == null ? '' : String(coupon.days),
+  points: points !== null,
+  pointsCount: points === null ? '' : String(points),
 });
 
 /** The form as published last; before the first version it starts at the Market's own limits. */
@@ -81,7 +88,7 @@ export function programFormOf({ current, currency, limits, testModeOnly }: Progr
 
 const wholeOf = (text: string, most: number): number | null => {
   const typed = text.trim();
-  const value = /^[0-9]{1,6}$/.test(typed) ? Number(typed) : 0;
+  const value = /^[0-9]{1,7}$/.test(typed) ? Number(typed) : 0;
   return value >= 1 && value <= most ? value : null;
 };
 
@@ -120,9 +127,10 @@ export function readProgramForm(
                 : whole(one.couponDays, `${name}.couponDays`, COUPON_DAYS_MAX, 'coupon-days'),
           }
         : null,
+      points: one.points ? whole(one.pointsCount, `${name}.points`, POINTS_MAX, 'points') : null,
     };
     if (one.coupon && one.promotionId === '') problems[`${name}.promotion`] = 'promotion';
-    if (!one.credit && !one.coupon) problems[name] = 'no-reward';
+    if (!one.credit && !one.coupon && !one.points) problems[name] = 'no-reward';
     else if (
       Object.keys(problems).length === before &&
       isMore(valueOf(reward), limits.maxRewardMinor)
@@ -156,7 +164,7 @@ export function readProgramForm(
   return Object.keys(problems).length === 0 ? { ok: true, draft } : { ok: false, problems };
 }
 
-/** What a side's reward is worth at most. */
+/** The money of a side's reward. What its points are worth only the API knows: its check has the last word. */
 const valueOf = ({ creditMinor, coupon }: RewardTerms): string =>
   sumMinor(creditMinor ?? '0', coupon?.amountMinor ?? '0');
 
@@ -172,6 +180,7 @@ const FIELD_OF: Readonly<Record<string, ProgramField>> = {
       [`${side}.coupon.promotionId`, `${side}.promotion`],
       [`${side}.coupon.amountMinor`, `${side}.couponAmount`],
       [`${side}.coupon.days`, `${side}.couponDays`],
+      [`${side}.points`, `${side}.points`],
     ]),
   ),
 };
@@ -184,6 +193,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'promotion:used-up': 'promotion-used-up',
   'promotion:uses-per-customer': 'promotion-uses',
   'couponAmount:too-much': 'coupon-too-much',
+  'points:no-price': 'points-no-price',
+  'points:not-open': 'points-not-open',
   'referrer:too-much': 'reward-too-much',
   'referee:too-much': 'reward-too-much',
   'budget:below-one-reward': 'budget-below-one',

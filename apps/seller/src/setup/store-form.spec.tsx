@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { activityName } from './activity-name.ts';
+import { SetupLayout } from './setup-layout.tsx';
 import { StoreForm } from './store-form.tsx';
 import type { ActivityChoice, MyFile } from './types.ts';
 
@@ -337,6 +338,23 @@ describe('Your store: one button', () => {
     expect(screen.getByText(/unsaved change.*Your store/)).toBeTruthy();
   });
 
+  it.each([/Your business/, 'All steps', 'Back to your seller account'])(
+    'asks before %s of the page leaves typed values behind',
+    async (name) => {
+      HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+        this.open = true;
+      };
+      render(
+        <NextIntlClientProvider locale="en-AU" messages={messages}>
+          <SetupLayout steps={{ file: complete, current: 'store' }}>{form()}</SetupLayout>
+        </NextIntlClientProvider>,
+      );
+      type(NAME, 'Another Name');
+      fireEvent.click(screen.getByRole('link', { name }));
+      expect(await screen.findByText('Leave without saving?')).toBeTruthy();
+    },
+  );
+
   it('stops at a file that changed elsewhere, says so and keeps what was typed', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
     render(form());
@@ -541,5 +559,19 @@ describe('Your store: what it sells', () => {
     expect(screen.getByText('No other activities to choose from.')).toBeTruthy();
     expect(screen.queryByText('No activity matches that search.')).toBeNull();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('Your store: how customers see it', () => {
+  it('shows the name and the address while they are typed', () => {
+    render(form({ storefrontAddress: 'shop.example/store/' }));
+    const preview = within(
+      screen.getByRole('heading', { name: 'How customers see it' }).closest('section')!,
+    );
+    expect(preview.getByText('Your store name')).toBeTruthy();
+    expect(preview.getByText('shop.example/store/…')).toBeTruthy();
+    type(NAME, 'Noor Grocers');
+    expect(preview.getByText('Noor Grocers')).toBeTruthy();
+    expect(preview.getByText('shop.example/store/noor-grocers')).toBeTruthy();
   });
 });

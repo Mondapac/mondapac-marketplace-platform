@@ -2,17 +2,21 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   approve,
+  approveSplit,
   blockReasonOfRefusal,
   BLOCK_REASONS,
   canTransition,
   COUNTED_STATES,
   FREEING_STATES,
+  isAboveLimit,
   isFinal,
   isLive,
   LIVE_STATES,
   moveTo,
   openPayout,
+  openSplit,
   PAYOUT_STATES,
+  splitItems,
   type NewPayout,
   type PayoutState,
 } from './payout';
@@ -144,6 +148,8 @@ describe('the state machine (design 3.6)', () => {
     ['pending', 'voided'],
     ['awaiting-approval', 'approved'],
     ['awaiting-approval', 'voided'],
+    ['queued', 'approved'],
+    ['queued', 'voided'],
     ['approved', 'instructing'],
     ['approved', 'voided'],
     ['instructing', 'instructed'],
@@ -185,6 +191,130 @@ describe('the state machine (design 3.6)', () => {
   });
 });
 
+describe('more money than one transfer may carry', () => {
+  const LIMIT = 5000n;
+  const amounts = (values: readonly bigint[], netted = 0n, limit = LIMIT) =>
+    splitItems(
+      values.map((amount, i) => ({ sellerOrderId: order(i + 1), amount })),
+      netted,
+      limit,
+    ).map((part) => ({ items: part.items.map((item) => item.amount), netted: part.netted }));
+
+  it.each([
+    ['fills each part in the order given', [3000n, 2000n, 2000n], 0n, [[3000n, 2000n], [2000n]]],
+    [
+      'starts a new part rather than going over',
+      [3000n, 2001n, 2000n],
+      0n,
+      [[3000n], [2001n, 2000n]],
+    ],
+    [
+      'keeps an order above the limit whole, in a part of its own',
+      [1000n, 9000n, 1000n],
+      0n,
+      [[1000n], [9000n], [1000n]],
+    ],
+    [
+      'takes what is owed from the first part',
+      [4000n, 2000n, 4000n],
+      1000n,
+      [[4000n, 2000n], [4000n]],
+    ],
+    [
+      'puts a second order beside a first one that the debt takes whole',
+      [1000n, 4000n, 4000n],
+      3000n,
+      [[1000n, 4000n], [4000n]],
+    ],
+    ['is one part when one order alone is above the limit', [9000n], 0n, [[9000n]]],
+  ] as const)('%s', (_name, items, netted, expected) => {
+    const parts = amounts(items, netted);
+    expect(parts.map((part) => part.items)).toEqual(expected);
+    expect(parts.map((part) => part.netted)).toEqual([netted, ...expected.slice(1).map(() => 0n)]);
+  });
+
+  it('refuses a payout that transfers nothing', () => {
+    expect(() => amounts([1000n], 1000n)).toThrow(RangeError);
+  });
+
+  let n: number;
+  const split = (values: readonly bigint[], more: Partial<NewPayout> = {}) => {
+    n = 0x10;
+    const { id, ...plan } = base;
+    void id;
+    return openSplit({
+      ...plan,
+      items: values.map((amount, i) => ({ sellerOrderId: order(i + 1), amount })),
+      ...more,
+      splitId: '01990000-0000-7000-8000-0000000000d1' as Id<'PayoutSplit'>,
+      limit: LIMIT,
+      nextId: () => `01990000-0000-7000-8000-0000000000${(n += 1)}` as Id<'Payout'>,
+    });
+  };
+  const parts = (values: readonly bigint[]) => split(values).map((part) => part.payout);
+
+  it('makes the first part wait for an admin, whatever the terms, and queues the others', () => {
+    const made = parts([4000n, 4000n, 4000n]);
+    expect(made.map((part) => part.state)).toEqual(['awaiting-approval', 'queued', 'queued']);
+    for (const [index, part] of made.entries()) {
+      expect(part).toMatchObject({
+        approvalMode: 'MANUAL',
+        approvalReason: 'above-limit',
+        split: { partNo: index + 1, partCount: 3, total: 12000n, limit: LIMIT },
+        aboveLimitReason: null,
+      });
+      expect(isLive(part.state)).toBe(index === 0);
+    }
+    expect(split([4000n, 4000n], { firstPayout: true })[0]!.payout.approvalReason).toBe(
+      'first-payout',
+    );
+    expect(() => split([3000n, 2000n])).toThrow(RangeError);
+  });
+
+  it('writes one approval of the total on every part, and starts the first only', () => {
+    const made = parts([4000n, 4000n]);
+    const approved = approveSplit(made, 8000n, null, ADMIN, NOW);
+    if (!approved.ok) throw new Error(approved.error.code);
+    expect(approved.value.map((part) => part.state)).toEqual(['approved', 'queued']);
+    expect(approved.value.map((part) => part.approval?.approvedTransfer)).toEqual([4000n, 4000n]);
+    expect(approveSplit(approved.value, 8000n, null, ADMIN, NOW)).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    ['the amount of the first part', 4000n, 'amount-changed'],
+    ['more than the total', 8001n, 'amount-changed'],
+  ] as const)('refuses an approval that echoes %s', (_name, echoed, code) => {
+    expect(approveSplit(parts([4000n, 4000n]), echoed, null, ADMIN, NOW)).toEqual({
+      ok: false,
+      error: { code: `commission-payouts.payout.${code}` },
+    });
+  });
+
+  it('refuses an approval without every part', () => {
+    const made = parts([4000n, 4000n]);
+    for (const some of [[], [made[0]!], [made[1]!]]) {
+      expect(approveSplit(some, 8000n, null, ADMIN, NOW)).toEqual({
+        ok: false,
+        error: { code: 'commission-payouts.payout.not-awaiting-approval' },
+      });
+    }
+  });
+
+  it('asks why when a part is above the limit, and writes the reason on that part only', () => {
+    const made = parts([2000n, 9000n]);
+    expect(made.map(isAboveLimit)).toEqual([false, true]);
+    expect(approveSplit(made, 11000n, null, ADMIN, NOW)).toEqual({
+      ok: false,
+      error: { code: 'commission-payouts.payout.above-limit-reason-required' },
+    });
+    const approved = approveSplit(made, 11000n, 'buyer-confirmed', ADMIN, NOW);
+    expect(approved.ok && approved.value.map((part) => part.aboveLimitReason)).toEqual([
+      null,
+      'buyer-confirmed',
+    ]);
+  });
+});
+
 describe('what a seller is told', () => {
   it('keeps the closed list of reasons', () => {
     expect([...BLOCK_REASONS]).toEqual([
@@ -198,14 +328,14 @@ describe('what a seller is told', () => {
     ]);
   });
 
-  it('shows the two refusals a seller can act on, and a pause for the rest', () => {
+  it('shows the two refusals a seller can act on, our check above the limit, and else a pause', () => {
     expect(blockReasonOfRefusal('payments.transfer.account-not-ready')).toBe('account-not-ready');
     expect(blockReasonOfRefusal('payments.transfer.cooling-off')).toBe('cooling-off');
+    expect(blockReasonOfRefusal('payments.transfer.amount-out-of-range')).toBe('awaiting-approval');
     for (const code of [
       'payments.transfer.insufficient-platform-balance',
       'payments.transfer.provider-refused',
       'payments.transfer.account-under-review',
-      'payments.transfer.amount-out-of-range',
     ]) {
       expect(blockReasonOfRefusal(code)).toBe('payouts-paused');
     }

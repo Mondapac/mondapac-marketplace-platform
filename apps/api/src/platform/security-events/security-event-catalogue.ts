@@ -212,7 +212,8 @@ export const StripeDisputeUnmatched = defineSecurityEvent({
 /**
  * An alert of the transfer execution (package 6c): an amount above the Market's ceiling, an
  * insufficient platform balance, a day's executed total above its threshold, a transfer found for
- * a key that was abandoned (fence breach), a partial match, a stored key version whose key is
+ * a key that was abandoned (fence breach), a transfer above the limit made with an admin's permit,
+ * a partial match, a stored key version whose key is
  * missing, or a Stripe transfer payments cannot match to a stored row. Ids and a code only.
  */
 export const TransferAlert = defineSecurityEvent({
@@ -230,6 +231,7 @@ export const TransferAlert = defineSecurityEvent({
       'partial-match',
       'hmac-key-missing',
       'transfer-unmatched',
+      'above-limit-executed',
     ] as const),
   },
 });
@@ -259,7 +261,9 @@ export const DisputeOrderMismatch = defineSecurityEvent({
  * A payout that needs a person (package 6d): a seller whose operating zone is missing or still a
  * draft (no payout is made, the Market's zone is never used instead), a payout waiting for an
  * admin's approval for a long time, a transfer payments refused for a reason only the platform can
- * fix, or a transfer event that does not match the payout it names.
+ * fix, a transfer event that does not match the payout it names, a part of a split payout that
+ * was sent a day ago, is not reported paid and keeps the parts after it, or a seller the payout run
+ * could not finish because of an error (the run went on with the others).
  * The seller id only; amounts and codes stay in the payout.
  */
 export const PayoutAlert = defineSecurityEvent({
@@ -274,6 +278,8 @@ export const PayoutAlert = defineSecurityEvent({
       'approval-waiting',
       'transfer-refused',
       'transfer-unmatched',
+      'part-waiting',
+      'run-failed',
     ] as const),
   },
 });
@@ -388,6 +394,7 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['payments.payout-schedule.paused', 's2'],
   ['payments.payout-schedule.resumed', 's2'],
   ['payments.payout-pause.failed', 's2'],
+  ['payments.transfer-permit.granted', 's2'],
   ['commission-payouts.commission-rate.set', 's3'],
   ['commission-payouts.commission-rate.clear', 's3'],
   ['ordering.refund.requested', 's3'],

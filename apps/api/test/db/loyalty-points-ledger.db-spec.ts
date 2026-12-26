@@ -10,9 +10,10 @@ import {
   settlePart,
   type OrderGift,
 } from '../../src/modules/loyalty/application/points-ledger';
+import { GiveInvitePoints } from '../../src/modules/loyalty/application/use-cases/give-invite-points.use-case';
 import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cases/forget-points-buyer.use-case';
 import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
-import type { PartFacts } from '../../src/modules/loyalty/domain/ledger';
+import { endPoints, type PartFacts } from '../../src/modules/loyalty/domain/ledger';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
@@ -199,15 +200,134 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     expect(await account(order.accountId, other.marketId)).toBeUndefined();
   });
 
+  it('gives the points of an invite once a side, also when the event comes twice at once', async () => {
+    const give = new GiveInvitePoints(gate, deps);
+    const system = testCallContext(market, 'system');
+    const accountId = next<'Account'>();
+    const invite = {
+      referralId: next<'Referral'>(),
+      side: 'referrer' as const,
+      accountId,
+      points: 500,
+    };
+    const answers = await Promise.all([1, 2, 3].map(() => give.execute(system, invite)));
+    expect(answers.map((answer) => answer.ok && answer.value).sort()).toEqual([
+      'given',
+      'given-before',
+      'given-before',
+    ]);
+    await give.execute(system, { ...invite, side: 'friend', points: 70 });
+    expect(await account(accountId)).toMatchObject({ pending: '0', available: '570' });
+    const none = { version: null, plan: null, rate: null };
+    expect(await entries(accountId)).toEqual([
+      { kind: 'PENDING', delta: '500/0', step: '0', ...none },
+      { kind: 'FINAL', delta: '-500/500', step: '0', ...none },
+      { kind: 'PENDING', delta: '70/0', step: '1', ...none },
+      { kind: 'FINAL', delta: '-70/70', step: '1', ...none },
+    ]);
+    // The database takes no other step, kind or source.
+    const { rows } = await sql.query<{ name: string }>(
+      `SELECT column_name AS name FROM information_schema.columns
+        WHERE table_schema = 'loyalty' AND table_name = 'point_entries'`,
+    );
+    const names = rows.map((row) => row.name);
+    for (const [column, value] of [
+      ['source_step', '2'],
+      ['kind', "'REVERSAL'"],
+      ['award_id', 'source_id'],
+      ['rate', '1'],
+    ] as const) {
+      const other: Record<string, string> = { id: '$3', seq: 'seq + 100', [column]: value };
+      const state = await refusedWith(
+        `INSERT INTO loyalty.point_entries (${names.join(', ')})
+         SELECT ${names.map((name) => other[name] ?? name).join(', ')} FROM loyalty.point_entries
+          WHERE market_id = $1 AND account_id = $2 AND seq = 1`,
+        [code, accountId, ids.next()],
+      );
+      expect([column, state]).toEqual([column, CHECK]);
+    }
+    await erase(accountId);
+    const late = await give.execute(system, { ...invite, referralId: next<'Referral'>() });
+    expect(late).toEqual({ ok: true, value: 'account-closed' });
+  });
+
   it('never makes up for an order that was decided to give nothing', async () => {
     const order = gift();
-    expect(await decideNothing(deps, market, order.orderId, 'PROGRAM_OFF')).toBe('nothing');
-    expect(await decideNothing(deps, market, order.orderId, 'NO_RATES')).toBe('decided-before');
+    expect(await decideNothing(deps, market, order.orderId, 'PROGRAM_OFF', null)).toBe('nothing');
+    expect(await decideNothing(deps, market, order.orderId, 'NO_RATES', order)).toBe(
+      'decided-before',
+    );
     expect(await giveForOrder(deps, market, order)).toBe('decided-before');
     expect(await account(order.accountId)).toMatchObject({ pending: '0', last_seq: '0' });
     const small = gift(one(0n));
-    expect(await giveForOrder(deps, market, small)).toBe('nothing');
+    await expect(giveForOrder(deps, market, small)).rejects.toThrow('under one point');
+    // A buyer without points gets no account for it.
+    expect(await decideNothing(deps, market, small.orderId, 'BELOW_ONE_POINT', small)).toBe(
+      'nothing',
+    );
     expect(await account(small.accountId)).toBeUndefined();
+  });
+
+  it('finds the accounts whose points may end, and moves them when the buyer buys', async () => {
+    const repository = new PrismaPointsRepository(db.service, ids);
+    const long = T0.subtract({ hours: 24 * 400 });
+    const [quiet, busy, waiting] = [next<'Account'>(), next<'Account'>(), next<'Account'>()];
+    for (const accountId of [quiet, busy, waiting]) {
+      const given = gift({ accountId, placedAt: long, ...one() });
+      await giveForOrder(deps, market, given);
+      if (accountId === waiting) continue;
+      await settlePart(deps, market, given.parts[0]!.sellerOrderId, facts({ final: true }));
+    }
+    // The account was made at T0: only the purchase says since when it is quiet.
+    await sql.query('UPDATE loyalty.accounts SET active_at = $2 WHERE account_id = ANY($1)', [
+      [quiet, waiting],
+      long.toString(),
+    ]);
+    const mine = [quiet, busy, waiting] as string[];
+    const found = (before: Temporal.Instant | null, target = market) =>
+      db.unitOfWork
+        .run(target, async () => ok(await repository.mayEnd(target, before, null, 500)))
+        .then((read) =>
+          (read.ok ? read.value : []).map((row) => row.accountId).filter((id) => mine.includes(id)),
+        );
+    expect(await found(T0)).toEqual([quiet]);
+    expect(await found(null)).toEqual([]);
+    const endsAt = T0.add({ hours: 24 * 30 });
+    await db.unitOfWork.run(market, async () => {
+      const account = await repository.lockAccount(market, quiet, null);
+      await repository.saveMovement(market, { ...account!, endsAt }, [], T0);
+      return ok(undefined);
+    });
+    expect(await found(null)).toEqual([quiet]);
+    expect(await found(T0, other)).toEqual([]);
+    // An order that gives nothing keeps the points too.
+    await decideNothing(deps, market, next<'Order'>(), 'BELOW_ONE_POINT', {
+      accountId: quiet,
+      placedAt: T0,
+    });
+    expect(await found(T0)).toEqual([]);
+  });
+
+  it('undoes the end of points whose order is refunded later', async () => {
+    const accountId = next<'Account'>();
+    const given = gift({ accountId, ...one() });
+    const { sellerOrderId } = given.parts[0]!;
+    await giveForOrder(deps, market, given);
+    await settlePart(deps, market, sellerOrderId, facts({ final: true }));
+    const repository = new PrismaPointsRepository(db.service, ids);
+    await db.unitOfWork.run(market, async () => {
+      const ended = endPoints((await repository.lockAccount(market, accountId, null))!, T0);
+      await repository.saveMovement(market, ended.account, ended.entries, T0);
+      return ok(undefined);
+    });
+    expect(await account(accountId)).toMatchObject({ available: '0' });
+    await settlePart(deps, market, sellerOrderId, facts({ refundedGoods: 8000n, final: true }));
+    expect(await account(accountId)).toMatchObject({ available: '0' });
+    expect((await entries(accountId)).slice(-3).map(({ kind, delta }) => [kind, delta])).toEqual([
+      ['EXPIRY', '0/-160'],
+      ['REVERSAL', '0/-160'],
+      ['EXPIRY', '0/160'],
+    ]);
   });
 
   it('keeps two orders of one buyer apart when they come at once', async () => {

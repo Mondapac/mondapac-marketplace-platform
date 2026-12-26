@@ -36,9 +36,11 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { ExceljsSheetWriter } from '../../../platform/list-export';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { ReferralPointsEarned } from '../domain/events';
 import { parseDraft, type PromotionRecord } from '../domain/promotion';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { grantDueCredits, qualifyReferralOnDelivery } from './credit-flow';
+import type { InvitePointsNow } from './ports/invite-points';
 import type { ReferralListDependencies } from './promotions-dependencies';
 import { COMPARED_FRIENDS } from './referral-comparison';
 import {
@@ -1168,7 +1170,9 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
           referee: {
             creditMinor: 200n,
             coupon: { amountMinor: 600n, days: 10, minSpendMinor: 4000n },
+            points: null,
           },
+          pointsName: null,
           currency,
           minFirstOrderMinor: 5000n,
           qualifyWithinDays: 10,
@@ -1228,7 +1232,9 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         referee: {
           creditMinor: null,
           coupon: { amountMinor: 600n, days: 10, minSpendMinor: null },
+          points: null,
         },
+        pointsName: null,
         currency,
         minFirstOrderMinor: 5000n,
         expiresAt,
@@ -1261,6 +1267,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         'currency',
         'expiresAt',
         'minFirstOrderMinor',
+        'pointsName',
         'referee',
         'refereeRewardMinor',
         'state',
@@ -1275,6 +1282,177 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(await viewReceivedInvite(deps, admin)).toMatchObject({
         error: { code: 'access.denied' },
       });
+    });
+  });
+
+  describe('points as a reward', () => {
+    /** 500 points are worth 5.00. */
+    const OPEN: InvitePointsNow = {
+      known: true,
+      open: true,
+      name: 'Mondapoint',
+      price: { points: 500, amountMinor: 500n },
+    };
+    const CLOSED: InvitePointsNow = { ...OPEN, open: false };
+    const POINTS = {
+      referrer: { creditMinor: '700', coupon: null, points: 500 },
+      referee: { creditMinor: null, coupon: null, points: 300 },
+    };
+    const promised = () =>
+      p3.outbox.events
+        .filter(({ type }) => type === ReferralPointsEarned.type)
+        .map((e) => e.payload);
+    const visitor = testCallContext(market, 'anonymous', 'referral-visitor-abcdef');
+    beforeEach(() => {
+      p3.invitePoints.answer = OPEN;
+    });
+
+    it('counts them with their price of the day in the version, the audit and the cost check', async () => {
+      const first = await publish(POINTS);
+      expect(first).toMatchObject({
+        referrer: { creditMinor: 700n, points: { count: 500, worthMinor: 500n } },
+        referee: { creditMinor: null, points: { count: 300, worthMinor: 300n } },
+      });
+      expect(entries[0]!.after).toMatchObject({ referrerPoints: 500, refereePoints: 300 });
+      const preview = await previewReferralProgram(deps, admin, terms(POINTS));
+      expect(preview).toMatchObject({
+        ok: true,
+        value: { fields: [], cost: { friendsAMonth: 6n } },
+      });
+      // The same number at another price is another promise of money.
+      p3.invitePoints.answer = { ...OPEN, price: { points: 500, amountMinor: 400n } };
+      expect(await publish(POINTS)).toMatchObject({ version: 2 });
+    });
+
+    it('is published only with a price, and for real only while the points program is open', async () => {
+      stepUp.fresh = true;
+      p3.invitePoints.answer = CLOSED;
+      const shut = [
+        { path: 'referrer.points', code: 'not-open' },
+        { path: 'referee.points', code: 'not-open' },
+      ];
+      expect(await previewReferralProgram(deps, admin, terms(POINTS))).toMatchObject({
+        value: { fields: shut },
+      });
+      expect(await tryPublish(POINTS)).toMatchObject({ error: { fields: shut } });
+      p3.invitePoints.answer = { ...CLOSED, price: null };
+      expect(await tryPublish({ ...POINTS, testMode: true })).toMatchObject({
+        error: { fields: shut.map(({ path }) => ({ path, code: 'no-price' })) },
+      });
+      p3.invitePoints.answer = { known: false };
+      const unavailable = { ok: false, error: { code: 'promotions.unavailable' } };
+      expect(await tryPublish(POINTS)).toEqual(unavailable);
+      expect(await previewReferralProgram(deps, admin, terms(POINTS))).toEqual(unavailable);
+      expect(stepUp.spent).toHaveLength(0);
+      // A reward without points does not need the answer.
+      expect((await tryPublish()).ok).toBe(true);
+      p3.invitePoints.answer = CLOSED;
+      stepUp.fresh = true;
+      expect((await tryPublish({ ...POINTS, testMode: true })).ok).toBe(true);
+    });
+
+    it('promises each side its points once, beside the credit, and counts their cost', async () => {
+      await publish(POINTS);
+      await joined(FRIEND);
+      expect(await deliver(FRIEND)).toBe('issued');
+      const referral = referralOf(FRIEND);
+      expect(referral).toMatchObject({ status: 'QUALIFIED', costMinor: 1500n });
+      expect(wallet()).toEqual([[REFERRER, 700n]]);
+      const earned = [
+        { referralId: referral.id, side: 'referrer', accountId: REFERRER, points: 500 },
+        { referralId: referral.id, side: 'referee', accountId: FRIEND, points: 300 },
+      ];
+      expect(p3.referralPoints.rows).toMatchObject(earned);
+      expect(promised()).toMatchObject(earned);
+      await deliver(FRIEND);
+      expect(promised()).toHaveLength(2);
+      expect(await viewMyReferral(deps, as('customer', REFERRER))).toMatchObject({
+        value: { earnedMinor: 700n, earnedPoints: 500, pointsName: 'Mondapoint' },
+      });
+    });
+
+    it('tells buyers of money and points apart', async () => {
+      await publish(POINTS);
+      expect(await viewReferralOffer(deps, visitor)).toMatchObject({
+        value: {
+          refereeRewardMinor: 0n,
+          referee: { creditMinor: null, coupon: null, points: 300 },
+          pointsName: 'Mondapoint',
+        },
+      });
+      await joined(FRIEND);
+      const received = await viewReceivedInvite(deps, as('customer', FRIEND));
+      expect(received).toMatchObject({ value: { invite: { referee: { points: 300 } } } });
+    });
+
+    it('shows a rewarded friend what was given, also once points are worth more', async () => {
+      const most = Number(limits.maxRewardMinor);
+      await publish({
+        monthlyBudgetMinor: String(most * 4),
+        referee: { creditMinor: null, coupon: null, points: most },
+      });
+      await joined(FRIEND);
+      expect(await deliver(FRIEND)).toBe('issued');
+      p3.invitePoints.answer = { ...OPEN, price: { points: 500, amountMinor: 1000n } };
+      expect(await viewReceivedInvite(deps, as('customer', FRIEND))).toMatchObject({
+        value: { invite: { state: 'rewarded', referee: { points: most } } },
+      });
+    });
+
+    it('tells the name of the points only beside points', async () => {
+      await publish();
+      const unnamed = { value: { pointsName: null } };
+      expect(await viewReferralOffer(deps, visitor)).toMatchObject(unnamed);
+      expect(await viewMyReferral(deps, as('customer', REFERRER))).toMatchObject(unnamed);
+    });
+
+    it('promises nothing while points cannot be used, and holds what was promised', async () => {
+      await publish(POINTS);
+      await joined(FRIEND);
+      p3.invitePoints.answer = CLOSED;
+      const none = { ok: false, error: { code: 'promotions.not-found' } };
+      expect(await viewReferralOffer(deps, visitor)).toEqual(none);
+      expect(await viewMyReferral(deps, as('customer', REFERRER))).toEqual(none);
+      expect(await deliver(FRIEND)).toBe('held');
+      expect(referralOf(FRIEND).holdReasons).toEqual(['REWARD_UNAVAILABLE']);
+      expect(promised()).toHaveLength(0);
+      expect(wallet()).toEqual([]);
+    });
+
+    it('says and decides nothing while loyalty does not answer', async () => {
+      await publish(POINTS);
+      await joined(FRIEND);
+      p3.invitePoints.answer = { known: false };
+      const unavailable = { ok: false, error: { code: 'promotions.unavailable' } };
+      expect(await viewReferralOffer(deps, visitor)).toEqual(unavailable);
+      expect(await viewMyReferral(deps, as('customer', REFERRER))).toEqual(unavailable);
+      expect(await join(FRIEND_2).catch(() => 'no code')).toBe('no code');
+      expect(await deliver(FRIEND)).toBe('promotions.try-again');
+      expect(referralOf(FRIEND).status).toBe('PENDING');
+    });
+
+    it('gives no points in test mode', async () => {
+      await publish({ ...POINTS, testMode: true });
+      await joined(FRIEND);
+      expect(await deliver(FRIEND)).toBe('recorded');
+      expect(p3.referralPoints.rows).toHaveLength(0);
+      expect(promised()).toHaveLength(0);
+    });
+
+    it('stays in the hard cap when points became worth more, and says so beforehand', async () => {
+      const most = Number(limits.maxRewardMinor);
+      await publish({
+        monthlyBudgetMinor: String(most * 4),
+        referee: { creditMinor: null, coupon: null, points: most },
+      });
+      await joined(FRIEND);
+      p3.invitePoints.answer = { ...OPEN, price: { points: 500, amountMinor: 1000n } };
+      expect(await viewReferralOffer(deps, visitor)).toMatchObject({
+        value: { referee: { points: most / 2 } },
+      });
+      expect(await deliver(FRIEND)).toBe('issued');
+      expect(promised()).toMatchObject([{ points: most / 2 }]);
+      expect(referralOf(FRIEND).costMinor).toBe(700n + limits.maxRewardMinor);
     });
   });
 

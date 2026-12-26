@@ -2249,10 +2249,44 @@
       "state": "enumOf(awaiting-approval)"
     },
     "after": {
-      "approvalReason": "enumOf(first-payout|terms)",
+      "aboveLimitReason": "optional(enumOf(order-checked|buyer-confirmed|seller-confirmed))",
+      "approvalReason": "enumOf(first-payout|terms|above-limit)",
+      "limit": "optional(money)",
+      "partAmounts": "listOf(money, max 24)",
+      "partCount": "optional(integer)",
+      "partIds": "listOf(id, max 24)",
       "sellerId": "id",
+      "splitId": "optional(id)",
       "state": "enumOf(approved)",
+      "stepUpVerifiedAt": "instant",
       "transfer": "money"
+    }
+  },
+  {
+    "action": "commission-payouts.payout-part.released",
+    "targetType": "commission-payouts.payout",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "afterPayoutId": "id",
+      "partNo": "integer",
+      "sellerId": "id",
+      "splitId": "id"
+    }
+  },
+  {
+    "action": "commission-payouts.payout-split.stopped",
+    "targetType": "commission-payouts.payout",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "partNo": "integer",
+      "partsVoided": "integer",
+      "sellerId": "id",
+      "splitId": "id",
+      "state": "enumOf(voided|not-sent|failed)"
     }
   },
   {
@@ -4761,6 +4795,19 @@
     }
   },
   {
+    "action": "payments.transfer-permit.granted",
+    "targetType": "payments.transfer-permit",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "amount": "money",
+      "payoutId": "id",
+      "reason": "enumOf(order-checked|buyer-confirmed|seller-confirmed)",
+      "sellerId": "id"
+    }
+  },
+  {
     "action": "payments.transfer.abandoned",
     "targetType": "payments.transfer-execution",
     "targetId": "id",
@@ -5526,10 +5573,14 @@
       "refereeCouponDays": "optional(integer)",
       "refereeCouponPromotionId": "optional(id)",
       "refereeCredit": "optional(money)",
+      "refereePoints": "optional(integer)",
+      "refereePointsWorth": "optional(money)",
       "referrerCoupon": "optional(money)",
       "referrerCouponDays": "optional(integer)",
       "referrerCouponPromotionId": "optional(id)",
       "referrerCredit": "optional(money)",
+      "referrerPoints": "optional(integer)",
+      "referrerPointsWorth": "optional(money)",
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "testMode": "boolean",
@@ -7472,7 +7523,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "letterId": "id",
+      "letterId": "optional(id)",
       "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|gifts-and-credit|costs|accounting-method)",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
@@ -7484,7 +7535,7 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "letterId": "id",
+      "letterId": "optional(id)",
       "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|gifts-and-credit|costs|accounting-method)",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
@@ -7503,7 +7554,7 @@
     "after": {
       "decision": "enumOf(single-admin|second-admin)",
       "inForceAnswerId": "optional(id)",
-      "letterId": "id",
+      "letterId": "optional(id)",
       "reasonGiven": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
@@ -7520,7 +7571,7 @@
     "actors": ["authenticated"],
     "before": {
       "inForceAnswerId": "optional(id)",
-      "letterId": "id",
+      "letterId": "optional(id)",
       "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|gifts-and-credit|costs|accounting-method)",
       "topicOpen": "boolean",
       "verdict": "enumOf(confirmed|must-change)",

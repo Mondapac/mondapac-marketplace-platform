@@ -1,8 +1,9 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type {
   AbandonAnswer,
   InstructAnswer,
   PaymentsPayouts,
+  PermitAnswer,
   TransferLookup,
 } from '../application/ports/payout-gateways';
 
@@ -46,5 +47,26 @@ export class LateBoundPaymentsPayouts implements PaymentsPayouts {
     return this.#bound === null
       ? Promise.resolve('unavailable')
       : this.#bound.abandon(context, instructionKey);
+  }
+
+  permitAboveLimit(
+    context: CallContext,
+    request: Parameters<PaymentsPayouts['permitAboveLimit']>[1],
+  ): Promise<PermitAnswer | 'unavailable'> {
+    return this.#bound === null
+      ? Promise.resolve('unavailable')
+      : this.#bound.permitAboveLimit(context, request);
+  }
+
+  accountChangedSince(context: CallContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    return this.#bound === null
+      ? Promise.resolve('unavailable' as const)
+      : this.#bound.accountChangedSince(context, sellerId, since);
+  }
+
+  lastAccountChange(context: CallContext, sellerId: Id<'Seller'>) {
+    return this.#bound === null
+      ? Promise.resolve('unavailable' as const)
+      : this.#bound.lastAccountChange(context, sellerId);
   }
 }

@@ -272,6 +272,11 @@ export const MAILS = {
     topic: 'points',
     sentWhen: 'before a change of the points program that takes something away',
   }),
+  'notifications.points-ending': typed(POINTS_MAILS['notifications.points-ending'], {
+    name: 'Points about to end',
+    topic: 'points',
+    sentWhen: 'about 30 days and 7 days before unused points end',
+  }),
   // ---- customers: account and security ----
   'identity.mail.confirm-email.customer': typed(
     ACCOUNT_MAILS['identity.mail.confirm-email.customer'],

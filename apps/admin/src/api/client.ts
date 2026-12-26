@@ -23,6 +23,8 @@ export interface ApiFailure {
     readonly missing?: readonly string[];
     /** `system-requests.already-pending`: the number of the proposal that waits (SR-n). */
     readonly pendingNumber?: number;
+    /** `loyalty.correction-waiting`: the number of the request that waits (SR-n). */
+    readonly number?: number;
     /** `revision.not-ready`: what the draft still lacks. */
     readonly issues?: readonly {
       readonly path: string;

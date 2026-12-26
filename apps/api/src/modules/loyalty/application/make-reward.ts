@@ -12,7 +12,7 @@ import {
   type Redemption,
   type RedemptionRefusal,
 } from '../domain/redemption';
-import { openProgram } from './redeem-flow';
+import { openProgram } from './ports/loyalty-policy';
 import type { MakeRewardDependencies } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 

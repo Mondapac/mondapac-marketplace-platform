@@ -879,6 +879,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'abandoned_at',
+        'above_limit_reason',
         'approved_at',
         'approved_by',
         'approved_transfer_minor',
@@ -1309,6 +1310,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Marketing PR 3.3: a published version of the referral reward never changes.
     'promotions.referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'promotions.referral_points': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 4c: a waiting cashback's amount is lowered and its wait ended or put back.
     'promotions.credit_issuances': {
       table: ['INSERT', 'SELECT'],
@@ -2223,7 +2225,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.accounts': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['available', 'closed_at', 'last_seq', 'pending'],
+      columnUpdate: [
+        'active_at',
+        'available',
+        'closed_at',
+        'ended_at',
+        'ended_points',
+        'ends_at',
+        'last_seq',
+        'pending',
+      ],
     },
     'loyalty.order_points': {
       table: ['INSERT', 'SELECT'],
@@ -2662,6 +2673,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },
+    'notifications.points_end_reminders': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
+    },
     // Reviews v2 phase 5b: the count each buyer was last told about their review's helpful votes.
     'notifications.review_helpful_notices': {
       table: ['INSERT', 'SELECT'],
@@ -2860,6 +2875,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // Accounting 0.4: an admin's permit for one transfer above the limit; insert-only (a trigger too).
+    'payments.transfer_permits': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.stripe_events': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_attempt_at', 'outcome', 'processed_at'],

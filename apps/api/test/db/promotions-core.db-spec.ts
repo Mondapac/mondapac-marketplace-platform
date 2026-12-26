@@ -40,6 +40,7 @@ import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastruct
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
+import { PrismaReferralPointsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-points.repository';
 import { PrismaReferralTermsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-terms.repository';
 import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
@@ -58,6 +59,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  FakeInvitePoints,
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
@@ -202,6 +204,8 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
       referralTerms: new PrismaReferralTermsRepository(db.service),
+      referralPoints: new PrismaReferralPointsRepository(db.service),
+      invitePoints: new FakeInvitePoints(),
       stepUp,
       audit: { record: () => Promise.resolve() },
       ids,

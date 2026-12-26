@@ -31,8 +31,10 @@ import type { LedgerEntry } from '../../src/modules/commission-payouts/domain/le
 import { netBySellerOrder as pureNetBySellerOrder } from '../../src/modules/commission-payouts/domain/ledger';
 import {
   approve,
+  approveSplit,
   moveTo,
   openPayout,
+  openSplit,
   type Payout,
   type PayoutItem,
 } from '../../src/modules/commission-payouts/domain/payout';
@@ -43,10 +45,12 @@ import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/inf
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
 import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import type { VoidedPart } from '../../src/modules/commission-payouts/application/ports/payout.repository';
 import { PrismaPayoutRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { insertCommissionTaxRows } from './commission-tax-rows';
+import { migrationSql } from './migration-support';
 import {
   createPersistence,
   marketOf,
@@ -150,6 +154,193 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
   });
   const store = (payout: Payout, items: readonly PayoutItem[]) =>
     value(market, () => payouts.insert(market, payout, items));
+
+  // --- a payout in several transfers ------------------------------------------------------------
+
+  describe('the parts of a split', () => {
+    const LIMIT = 10_000n;
+    const admin = ids.next<'Account'>();
+    const splitOf = (amounts: readonly bigint[], sellerId = ids.next<'Seller'>(), at = T0) =>
+      openSplit({
+        sellerId,
+        currency,
+        items: amounts.map(item),
+        netted: 0n,
+        approvalMode: 'AUTO',
+        firstPayout: false,
+        minimum: fixture.minimum,
+        slotAt: at,
+        now: at,
+        splitId: ids.next<'PayoutSplit'>(),
+        limit: LIMIT,
+        nextId: () => ids.next<'Payout'>(),
+      });
+    type Parts = ReturnType<typeof splitOf>;
+    const storeParts = (parts: Parts) =>
+      value(market, async () => {
+        for (const part of parts) await payouts.insert(market, part.payout, part.items);
+      });
+    const change = (before: Payout, after: Payout) =>
+      value(market, () => payouts.change(market, before, after));
+    /** Stored, approved by one admin. */
+    const approvedParts = async (amounts: readonly bigint[]): Promise<readonly Payout[]> => {
+      const parts = splitOf(amounts);
+      await storeParts(parts);
+      const before = parts.map((part) => part.payout);
+      const approved = approveSplit(
+        before,
+        before[0]!.split!.total,
+        amounts.some((amount) => amount > LIMIT) ? 'order-checked' : null,
+        admin,
+        T0,
+      );
+      if (!approved.ok) throw new Error(approved.error.code);
+      await value(market, async () => {
+        for (const [i, part] of approved.value.entries()) {
+          expect(await payouts.change(market, before[i]!, part)).toBe(true);
+        }
+      });
+      return approved.value;
+    };
+    /** The part on its way to `paid`, each step in a unit of its own; the last one is not written. */
+    const upToPaid = async (part: Payout) => {
+      const instructing = moveTo(part, 'instructing', T0, { instructingAt: T0 });
+      await change(part, instructing);
+      const instructed = moveTo(instructing, 'instructed', T0, {
+        transferExecutionId: randomUUID(),
+      });
+      await change(instructing, instructed);
+      return { instructed, paid: moveTo(instructed, 'paid', T0) };
+    };
+    const raw = (payoutId: string, set: string, params: readonly unknown[] = []) =>
+      codeOf(
+        sql.query(
+          `UPDATE commission_payouts.payouts SET ${set}, version = version + 1
+            WHERE market_id = '${code}' AND id = $1`,
+          [payoutId, ...params],
+        ),
+      );
+    /** Ends what a test left waiting, so no other test meets it; in milliseconds, as the app writes. */
+    const end = async (sellerId: Id<'Seller'>) => {
+      await sql.query(
+        `UPDATE commission_payouts.payouts SET state = 'voided', outcome_code = 'voided.hold',
+                state_changed_at = date_trunc('milliseconds', now()), version = version + 1
+          WHERE market_id = $1 AND seller_id = $2
+            AND state IN ('awaiting-approval', 'queued', 'approved')`,
+        [code, sellerId],
+      );
+    };
+
+    it('stores the parts together, finds them in order and keeps every other payout out', async () => {
+      const parts = splitOf([9000n, 8000n, 12_000n]);
+      const sellerId = parts[0]!.payout.sellerId;
+      await storeParts(parts);
+      const read = await value(market, () => payouts.findSplit(market, parts[0]!.payout.split!.id));
+      expect(read.map((part) => part.payout)).toEqual(parts.map((part) => part.payout));
+      expect(await value(market, () => payouts.findLive(market, sellerId))).toEqual(
+        parts[0]!.payout,
+      );
+      expect(
+        await value(other, () => payouts.findSplit(other, parts[0]!.payout.split!.id)),
+      ).toEqual([]);
+      const more = [item(6000n)];
+      // Settled by netting is never live: only the queued parts keep it out.
+      const settled = newPayout(sellerId, more, { netted: 6000n });
+      expect(await codeOf(store(settled, more))).not.toBe('allowed');
+      expect(await value(market, () => payouts.hasStoppedSplit(market, sellerId))).toBe(false);
+      await end(sellerId);
+      expect(await value(market, () => payouts.hasStoppedSplit(market, sellerId))).toBe(true);
+      expect(await codeOf(store(settled, more))).toBe('allowed');
+    });
+
+    it('refuses a split with a part missing, or whose parts do not add up', async () => {
+      const parts = splitOf([9000n, 8000n]);
+      expect(await codeOf(storeParts([parts[0]!]))).not.toBe('allowed');
+      const [first, second] = parts;
+      const wrong = { ...second!.payout, split: { ...second!.payout.split!, total: 18_000n } };
+      expect(await codeOf(storeParts([first!, { ...second!, payout: wrong }]))).not.toBe('allowed');
+      expect(await value(market, () => payouts.find(market, first!.payout.id))).toBeNull();
+    });
+
+    it('starts a part only when all are approved and the one before it is paid', async () => {
+      const [first, second] = await approvedParts([9000n, 8000n]);
+      const release = `state = 'approved', state_changed_at = now()`;
+      expect(await raw(second!.id, release)).toBe(RESTRICT);
+      const { instructed, paid } = await upToPaid(first!);
+      expect(await raw(second!.id, release)).toBe(RESTRICT);
+      // Paid without the next part started would leave the money waiting for nothing.
+      expect(await codeOf(change(instructed, paid))).not.toBe('allowed');
+      await value(market, async () => {
+        expect(await payouts.change(market, instructed, paid)).toBe(true);
+        expect(await payouts.change(market, second!, moveTo(second!, 'approved', T0))).toBe(true);
+      });
+      expect(await value(market, () => payouts.hasStoppedSplit(market, first!.sellerId))).toBe(
+        false,
+      );
+      const last = await upToPaid(moveTo(second!, 'approved', T0));
+      await change(last.instructed, last.paid);
+      expect(await value(market, () => payouts.hasStoppedSplit(market, first!.sellerId))).toBe(
+        false,
+      );
+    });
+
+    it('covers every part with one approval, and says why above the limit', async () => {
+      const parts = splitOf([9000n, 12_000n]);
+      await storeParts(parts);
+      const [first, second] = parts.map((part) => part.payout);
+      const approval = `approved_by = $2, approved_at = now(), approved_transfer_minor = transfer_minor`;
+      // One part alone, and a part above the limit without its reason.
+      expect(
+        await raw(first!.id, `state = 'approved', state_changed_at = now(), ${approval}`, [admin]),
+      ).toBe(CHECK);
+      expect(await raw(second!.id, approval, [admin])).toBe(CHECK);
+      expect(await raw(second!.id, `above_limit_reason = 'order-checked'`)).toBe(RESTRICT);
+      await end(first!.sellerId);
+      const [, large] = await approvedParts([9000n, 12_000n]);
+      expect(large!.aboveLimitReason).toBe('order-checked');
+      expect(await raw(large!.id, `above_limit_reason = 'buyer-confirmed'`)).toBe(RESTRICT);
+      expect(await raw(large!.id, `limit_minor = 20000`)).toBe(NO_PRIVILEGE);
+      // The parts end together or not at all.
+      expect(
+        await raw(
+          large!.id,
+          `state = 'voided', outcome_code = 'voided.hold', state_changed_at = now()`,
+        ),
+      ).toBe(CHECK);
+      const since = Temporal.Now.instant().subtract({ minutes: 5 });
+      await end(large!.sellerId);
+      // Payments' permit of the large one is found by when it was voided, page by page: these
+      // parts were made at T0.
+      const voidedIn = async (target: MarketContext) => {
+        const found: VoidedPart[] = [];
+        for (;;) {
+          const page = await value(target, () =>
+            payouts.listVoidedParts(target, since, found.at(-1) ?? null, 100),
+          );
+          found.push(...page);
+          if (page.length < 100) return found;
+        }
+      };
+      const voided = await voidedIn(market);
+      expect(voided.find((part) => part.payoutId === large!.id)).toMatchObject({
+        aboveLimit: true,
+      });
+      expect(voided.some((part) => !part.aboveLimit)).toBe(true);
+      expect((await voidedIn(other)).map((part) => part.payoutId)).not.toContain(large!.id);
+      const [one] = await value(market, () => payouts.listVoidedParts(market, since, null, 1));
+      const [two] = await value(market, () => payouts.listVoidedParts(market, since, one!, 1));
+      expect(two!.payoutId).not.toBe(one!.payoutId);
+    });
+
+    it('keeps the split when the migration is asked to go down', async () => {
+      const down = migrationSql('20261225188310_payouts_above_limit_split', 'down.sql');
+      const parts = await approvedParts([9000n, 8000n]);
+      await expect(owner.query(down)).rejects.toThrow(/cannot be reversed/);
+      await owner.query('ROLLBACK');
+      expect(await value(market, () => payouts.find(market, parts[0]!.id))).not.toBeNull();
+      await end(parts[0]!.sellerId);
+    });
+  });
 
   // --- the repository ---------------------------------------------------------------------------
 
@@ -1115,6 +1306,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
     /** A seller with a delivered, eligible seller order worth `net`, in the ledger and the anchors. */
     async function seller(
       net: bigint,
+      others: readonly bigint[] = [],
     ): Promise<{ sellerId: Id<'Seller'>; sellerOrderId: Id<'SellerOrder'> }> {
       const sellerId = ids.next<'Seller'>();
       const orderId = ids.next<'Order'>();
@@ -1152,7 +1344,41 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
           recordedAt: T0,
         });
       });
+      for (const [index, more] of others.entries()) await alsoOwed(sellerId, more, index + 1);
       return { sellerId, sellerOrderId };
+    }
+    /** One more delivered seller order of this seller, paid after the ones of an earlier hour. */
+    async function alsoOwed(sellerId: Id<'Seller'>, net: bigint, hour = 1): Promise<void> {
+      const orderId = ids.next<'Order'>();
+      const sellerOrderId = ids.next<'SellerOrder'>();
+      await value(market, async () => {
+        await ledger.append(market, [
+          {
+            id: ids.next<'LedgerEntry'>(),
+            sellerId,
+            orderId,
+            sellerOrderId,
+            orderLineId: ids.next<'OrderLine'>(),
+            kind: 'sale',
+            amount: money(net, currency),
+            rateBps: null,
+            baseAmount: null,
+            sourceId: null,
+            occurredAt: T0,
+            recordedAt: T0,
+          },
+        ]);
+        await anchors.insertIfAbsent(market, {
+          sellerOrderId,
+          orderId,
+          sellerId,
+          deliveredAt: T0.subtract({ hours: 168 - hour }),
+          source: 'carrier',
+          holdDaysApplied: 7,
+          eligibleAt: T0.add({ hours: hour }),
+          recordedAt: T0,
+        });
+      });
     }
     const liveOf = (sellerId: Id<'Seller'>) =>
       value(market, () => payouts.listForSeller(market, sellerId, [], { limit: 10, after: null }));
@@ -1229,6 +1455,116 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(
         (await value(market, () => payouts.findWithItems(market, waiting!.id)))?.items,
       ).toEqual([{ sellerOrderId, amount: 16700n }]);
+    });
+
+    it('pays a seller above the limit in parts, one approval for all of them', async () => {
+      const { sellerId } = await seller(400_000n, [300_000n, 700_000n]);
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { created: 1 } });
+      const parts = async () =>
+        [...(await liveOf(sellerId))].sort((a, b) => a.split!.partNo - b.split!.partNo);
+      const [first] = await parts();
+      const approveIt = () =>
+        approvePayout(deps, admin, {
+          payoutId: first!.id,
+          amountMinor: '1400000',
+          aboveLimitReason: 'order-checked',
+        });
+      // Two admins press at once: one approval, whichever is first.
+      const answers = await Promise.all([approveIt(), approveIt()]);
+      expect(answers.filter((answer) => answer.ok)).toHaveLength(1);
+      expect(audit.entries).toHaveLength(1);
+
+      for (const [index, amount] of [400_000n, 300_000n, 700_000n].entries()) {
+        clock.advance(Temporal.Duration.from({ minutes: 15 }));
+        payments.instructAnswer = { kind: 'accepted', transferExecutionId: randomUUID() };
+        expect(await runPayouts(deps, system)).toMatchObject({
+          ok: true,
+          value: { instructed: 1 },
+        });
+        const sent = (await parts())[index]!;
+        expect(sent).toMatchObject({ state: 'instructed', transfer: amount });
+        payments.transfers.set(sent.id, {
+          instructionKey: sent.id,
+          state: 'executed',
+          transferExecutionId: sent.transferExecutionId,
+          amountMinor: sent.transfer,
+          currency: sent.currency,
+        });
+        expect(await reconcileInstructions(deps, system)).toMatchObject({
+          ok: true,
+          value: { paid: 1 },
+        });
+      }
+      expect((await parts()).map((part) => part.state)).toEqual(['paid', 'paid', 'paid']);
+    });
+
+    it('pays a seller who was already paid for more orders than one query can name', async () => {
+      // Prisma refuses a query with more than 32,766 parameters; a read that names each item or
+      // each item's payout broke at 10,922 paid orders (P2029).
+      const { sellerId, sellerOrderId } = await seller(20000n);
+      const settled = Array.from({ length: 111 }, () => ids.next<'Payout'>());
+      const perPayout = 100;
+      await sql.query(
+        `WITH made AS (INSERT INTO commission_payouts.payouts
+           (id, market_id, tenant_id, seller_id, currency, gross_minor, netted_minor, transfer_minor,
+            approval_mode, minimum_minor, slot_at, state, created_at, state_changed_at, version)
+         SELECT p, $2, $3, $4, $5, $6, $6, 0, 'AUTO', $7, $8, 'settled-by-netting', $8, $8, 1
+           FROM unnest($1::uuid[]) AS p
+         RETURNING id)
+         INSERT INTO commission_payouts.payout_items
+           (market_id, payout_id, seller_order_id, tenant_id, seller_id, currency, amount_minor)
+         SELECT $2, made.id, gen_random_uuid(), $3, $4, $5, 1000
+           FROM made, generate_series(1, $9::int)`,
+        [
+          settled,
+          market.marketId,
+          market.tenantId,
+          sellerId,
+          currency,
+          1000 * perPayout,
+          fixture.minimum,
+          new Date(T0.epochMilliseconds),
+          perPayout,
+        ],
+      );
+      const position = await value(market, () => payouts.position(market, sellerId));
+      expect(position.itemAmounts.size).toBe(settled.length * perPayout);
+      expect(position.takenAmounts.size).toBe(settled.length * perPayout);
+      expect(position.nettedTotal).toBe(BigInt(1000 * perPayout * settled.length));
+
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { failed: 0 } });
+      const next = (await liveOf(sellerId)).find((payout) => !settled.includes(payout.id));
+      expect(next).toMatchObject({ gross: 20000n, netted: 0n, transfer: 20000n });
+      expect((await value(market, () => payouts.findWithItems(market, next!.id)))?.items).toEqual([
+        { sellerOrderId, amount: 20000n },
+      ]);
+    });
+
+    it('goes on to the next seller when one cannot be worked out, and pays that one an hour later', async () => {
+      const broken = await seller(20000n);
+      const healthy = await seller(30000n);
+      const position = jest
+        .spyOn(payouts, 'position')
+        .mockImplementation((target, sellerId) =>
+          sellerId === broken.sellerId
+            ? Promise.reject(new Error('P2029'))
+            : PrismaPayoutRepository.prototype.position.call(payouts, target, sellerId),
+        );
+      try {
+        expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { failed: 1 } });
+      } finally {
+        position.mockRestore();
+      }
+      expect(await liveOf(broken.sellerId)).toEqual([]);
+      expect(await liveOf(healthy.sellerId)).toHaveLength(1);
+      expect(security.events.map((event) => event.payload)).toEqual([
+        { sellerId: broken.sellerId, reason: 'run-failed' },
+      ]);
+
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { failed: 0 } });
+      expect(await liveOf(broken.sellerId)).toHaveLength(1);
+      expect(await liveOf(healthy.sellerId)).toHaveLength(1);
     });
 
     it('makes one payout when two runs race for the same seller', async () => {

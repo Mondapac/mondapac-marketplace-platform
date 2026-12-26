@@ -118,6 +118,9 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       available,
       lastSeq: 1n,
       closedAt: null,
+      activeAt: T0,
+      endsAt: null,
+      ended: null,
     });
 
   beforeEach(() => {
@@ -304,6 +307,36 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       expect(await redeem()).toEqual(err({ code: 'loyalty.limit-reached', limit: 'YEAR' }));
     });
 
+    it('shows the last day of points that end soon, not while the rewards are stopped', async () => {
+      const seen = async () => {
+        const view = await new ViewMyPoints(gate, deps).execute(buyer, {});
+        if (!view.ok) throw new Error(view.error.code);
+        return view.value.endsOn;
+      };
+      expect(await seen()).toBeNull();
+      const { timezone } = markets.get(market.marketId);
+      const endsAt = Temporal.PlainDate.from('2027-03-13').toZonedDateTime(timezone).toInstant();
+      points.accounts.set(BUYER, {
+        ...points.accounts.get(BUYER)!,
+        activeAt: T0.subtract({ hours: 24 * 400 }),
+        endsAt,
+      });
+      expect(await seen()).toBe('2027-03-12');
+      // Over, but an order of that day may still come in.
+      points.accounts.set(BUYER, { ...points.accounts.get(BUYER)!, endsAt: clock.now() });
+      expect(await new ViewMyPoints(gate, deps).execute(buyer, {})).toMatchObject({
+        value: { available: 1000n, endIsOver: true },
+      });
+      points.accounts.set(BUYER, { ...points.accounts.get(BUYER)!, endsAt });
+      // Points that come back from a reward that failed get their 30 days again.
+      refusal = { retry: false, code: 'wallet.cap-exceeded' };
+      expect(await make(await held())).toBe('returned');
+      expect(points.accounts.get(BUYER)).toMatchObject({ available: 1000n, endsAt: null });
+      points.accounts.set(BUYER, { ...points.accounts.get(BUYER)!, endsAt });
+      redemptions.switches.push({ version: 1, on: false });
+      expect(await seen()).toBeNull();
+    });
+
     it('shows what else brings points this month, and nothing while no way is on', async () => {
       const seen = async () => {
         const view = await new ViewMyPoints(gate, deps).execute(buyer, {});
@@ -367,6 +400,8 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
         [CREDIT, 'AVAILABLE'],
       ],
       expiryMonths: 12,
+      endsOn: null,
+      endIsOver: false,
       activities: null,
       redemptions: [],
       plans: [],

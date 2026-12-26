@@ -43,4 +43,23 @@ export interface ProgramPolicy extends RewardTax {
   program(market: MarketContext): ProgramSettings | null;
 }
 
+/**
+ * The settings of a program that is open: the Market's switch is on and the tax answer is in, as for
+ * giving points (R12). Before a unit. Null: closed. Throws when the tax answer cannot be read.
+ */
+export async function openProgram(
+  { policy }: { readonly policy: ProgramPolicy },
+  context: CallContext,
+): Promise<ProgramSettings | null> {
+  const settings = policy.program(context.market);
+  if (settings === null || !settings.enabled) return null;
+  return (await policy.taxConfirmed(context)) ? settings : null;
+}
+
+/** The same for a request of a person: what cannot be read is closed. */
+export const openForRequest = (
+  deps: { readonly policy: ProgramPolicy },
+  context: CallContext,
+): Promise<ProgramSettings | null> => openProgram(deps, context).catch(() => null);
+
 export const PROGRAM_POLICY = Symbol('PROGRAM_POLICY');

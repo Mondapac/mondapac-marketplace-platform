@@ -64,6 +64,7 @@ import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructu
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
+import { PrismaReferralPointsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-points.repository';
 import { PrismaReferralTermsRepository } from '../../src/modules/promotions/infrastructure/prisma-referral-terms.repository';
 import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infrastructure/prisma-review-queue.repository';
 import {
@@ -108,6 +109,7 @@ import { testOrderingPolicy } from '../support/ordering-policy';
 import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
 import { FakeUnitOfWork } from '../support/pricing-fakes';
 import {
+  FakeInvitePoints,
   FakePriceHistory,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -269,6 +271,8 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
       referralTerms: new PrismaReferralTermsRepository(db.service),
+      referralPoints: new PrismaReferralPointsRepository(db.service),
+      invitePoints: new FakeInvitePoints(),
       redemptions,
       stepUp: new FakeStepUp(() => clock.now()),
       audit: { record: () => Promise.resolve() },

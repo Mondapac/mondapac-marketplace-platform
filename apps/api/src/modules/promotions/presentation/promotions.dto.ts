@@ -1208,6 +1208,12 @@ export const quoteBody = (result: PreviewResult): QuoteBody => ({
   draft: result.draft,
 });
 
+const POINTS_NAME = {
+  nullable: true,
+  type: String,
+  description: 'What the points are called; null when it is not known.',
+} as const;
+
 export class MyReferralRewardBody {
   @ApiProperty({ nullable: true, type: String, description: 'Minor units, digits only.' })
   creditMinor!: string | null;
@@ -1221,17 +1227,21 @@ export class MyReferralRewardBody {
     description: 'The least an order needs for the coupon, minor units; null: any order.',
   })
   couponMinSpendMinor!: string | null;
+  @ApiProperty({ nullable: true, type: Number, description: 'Points of the points program.' })
+  points!: number | null;
 }
 
 const myReferralRewardBody = ({
   creditMinor,
   coupon,
+  points,
 }: MyReferralView['referrer']): MyReferralRewardBody => ({
   creditMinor: creditMinor === null ? null : minor(creditMinor),
   couponMinor: coupon === null ? null : minor(coupon.amountMinor),
   couponDays: coupon?.days ?? null,
   couponMinSpendMinor:
     coupon === null || coupon.minSpendMinor === null ? null : minor(coupon.minSpendMinor),
+  points,
 });
 
 export class MyReferralBody {
@@ -1242,9 +1252,9 @@ export class MyReferralBody {
       "The customer's own referral code (made on the first ask). Null until their own first order is paid: only then may they invite.",
   })
   code!: string | null;
-  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  @ApiProperty({ description: 'Store credit and coupon together, 0 for points only. Minor units.' })
   referrerRewardMinor!: string;
-  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  @ApiProperty({ description: 'Store credit and coupon together, 0 for points only. Minor units.' })
   refereeRewardMinor!: string;
   @ApiProperty({ type: MyReferralRewardBody }) referrer!: MyReferralRewardBody;
   @ApiProperty({ type: MyReferralRewardBody }) referee!: MyReferralRewardBody;
@@ -1262,6 +1272,9 @@ export class MyReferralBody {
     description: 'What the customer really got for friends, credit and coupons. Minor units.',
   })
   earnedMinor!: string;
+  @ApiProperty({ description: 'The points the customer earned with friends.' })
+  earnedPoints!: number;
+  @ApiProperty(POINTS_NAME) pointsName!: string | null;
 }
 
 export function myReferralBody(view: MyReferralView): MyReferralBody {
@@ -1279,13 +1292,16 @@ export function myReferralBody(view: MyReferralView): MyReferralBody {
     pending: view.pending,
     qualified: view.qualified,
     earnedMinor: minor(view.earnedMinor),
+    earnedPoints: view.earnedPoints,
+    pointsName: view.pointsName,
   };
 }
 
 export class ReferralOfferBody {
-  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  @ApiProperty({ description: 'Store credit and coupon together, 0 for points only. Minor units.' })
   refereeRewardMinor!: string;
   @ApiProperty({ type: MyReferralRewardBody }) referee!: MyReferralRewardBody;
+  @ApiProperty(POINTS_NAME) pointsName!: string | null;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
   @ApiProperty({ description: 'The least the first order must keep, in goods; 0: any order.' })
   minFirstOrderMinor!: string;
@@ -1297,6 +1313,7 @@ export function referralOfferBody(view: ReferralOfferView): ReferralOfferBody {
   return {
     refereeRewardMinor: minor(view.refereeRewardMinor),
     referee: myReferralRewardBody(view.referee),
+    pointsName: view.pointsName,
     currency: view.currency,
     minFirstOrderMinor: minor(view.minFirstOrderMinor),
     qualifyWithinDays: view.qualifyWithinDays,
@@ -1305,9 +1322,10 @@ export function referralOfferBody(view: ReferralOfferView): ReferralOfferBody {
 
 export class ReceivedInviteItem {
   @ApiProperty({ enum: ['waiting', 'rewarded', 'ended'] }) state!: string;
-  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  @ApiProperty({ description: 'Store credit and coupon together, 0 for points only. Minor units.' })
   refereeRewardMinor!: string;
   @ApiProperty({ type: MyReferralRewardBody }) referee!: MyReferralRewardBody;
+  @ApiProperty(POINTS_NAME) pointsName!: string | null;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
   @ApiProperty({ description: 'The least the first order must keep, in goods; 0: any order.' })
   minFirstOrderMinor!: string;
@@ -1335,6 +1353,7 @@ export function receivedInviteBody({ canJoin, invite }: ReceivedInviteView): Rec
             state: invite.state,
             refereeRewardMinor: minor(invite.refereeRewardMinor),
             referee: myReferralRewardBody(invite.referee),
+            pointsName: invite.pointsName,
             currency: invite.currency,
             minFirstOrderMinor: minor(invite.minFirstOrderMinor),
             expiresAt: invite.expiresAt === null ? null : iso(invite.expiresAt),

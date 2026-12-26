@@ -4,6 +4,7 @@ import { SearchSelect, type SearchSelectOption } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { activityName } from './activity-name.ts';
+import { Pair } from './step-layout.tsx';
 import { MAX_EXTRA_ACTIVITIES, type ActivityChoices } from './types.ts';
 
 /** The chosen activities: one main one and up to nine more. */
@@ -63,7 +64,7 @@ export function ActivityFields({
     return <p className="text-sm text-fg-muted">{t('sellers.activity.none-available')}</p>;
   }
   return (
-    <>
+    <Pair>
       <SearchSelect
         name="mainActivityId"
         label={t('sellers.activity.main.label')}
@@ -96,6 +97,6 @@ export function ActivityFields({
         labels={labels}
         onChange={(next) => onChange({ ...chosen, extras: next.map((option) => option.value) })}
       />
-    </>
+    </Pair>
   );
 }

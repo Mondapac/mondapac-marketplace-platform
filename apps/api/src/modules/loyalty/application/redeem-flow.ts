@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
 import { takePoints } from '../domain/ledger';
+import { lastDayOf } from '../domain/points-life';
 import { rateFor, type ProgramVersion } from '../domain/program-terms';
 import {
   limitReached,
@@ -15,7 +16,8 @@ import {
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
-import type { ProgramPolicy, ProgramSettings } from './ports/loyalty-policy';
+import { lifeOf, writtenEnd } from './points-life-now';
+import { openForRequest, type ProgramSettings } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 
@@ -23,25 +25,6 @@ import { reasonOf } from './run-tally';
 // writes down what was promised; `make-reward.ts` makes the reward right after, as the system.
 
 const logger = new Logger('LoyaltyRedeem');
-
-/**
- * The settings of a program that is open: the Market's switch is on and the tax answer is in, as for
- * giving points (R12). Before a unit. Null: closed. Throws when the tax answer cannot be read.
- */
-export async function openProgram(
-  { policy }: { readonly policy: ProgramPolicy },
-  context: CallContext,
-): Promise<ProgramSettings | null> {
-  const settings = policy.program(context.market);
-  if (settings === null || !settings.enabled) return null;
-  return (await policy.taxConfirmed(context)) ? settings : null;
-}
-
-/** The same for a request of a person: what cannot be read is closed. */
-export const openForRequest = (
-  deps: { readonly policy: ProgramPolicy },
-  context: CallContext,
-): Promise<ProgramSettings | null> => openProgram(deps, context).catch(() => null);
 
 /**
  * Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. One
@@ -108,6 +91,10 @@ export interface MyPoints {
   readonly rewards: readonly { readonly reward: Reward; readonly standing: RewardStanding }[];
   /** Points end after this many months without a purchase; null before the program begins. */
   readonly expiryMonths: number | null;
+  /** The last day the usable points can be used, once that is near. */
+  readonly endsOn: string | null;
+  /** That day has passed: the points go within two days, unless an order of before still comes in. */
+  readonly endIsOver: boolean;
   /** Points beside those of a purchase; null: none is on. */
   readonly activities: MyActivities | null;
   /** The newest first: how a buyer who lost the id of one finds where the points went. */
@@ -181,6 +168,8 @@ export async function viewMyPoints(
       const taken = await deps.redemptions.takenSince(market, accountId, since);
       const { on } = await deps.redemptions.switchState(market);
       const available = account?.available ?? 0n;
+      const life = await lifeOf(deps, market, settings);
+      const endsAt = life && account && writtenEnd(account, life, now);
       const standingOf = (reward: Reward): RewardStanding => {
         if (!on || !offered.has(reward.id)) return 'NOT_AVAILABLE';
         const limit = limitReached(reward, taken, now, settings.timeZone);
@@ -197,6 +186,8 @@ export async function viewMyPoints(
           .sort((a, b) => a.points - b.points)
           .map((reward) => ({ reward, standing: standingOf(reward) })),
         expiryMonths: version?.expiryMonths ?? null,
+        endsOn: endsAt && lastDayOf(endsAt, settings.timeZone),
+        endIsOver: endsAt !== null && Temporal.Instant.compare(endsAt, now) <= 0,
         activities: await myActivities(deps, market, accountId, terms, now, {
           timeZone: settings.timeZone,
           hasOrdered,

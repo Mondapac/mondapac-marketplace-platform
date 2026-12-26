@@ -1906,10 +1906,11 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     const REFERRAL = id<'Referral'>(0xc201);
     const ORDER = id<'Order'>(0x0a01);
     const rewards = {
-      referrer: { creditMinor: 700n, coupon: null },
+      referrer: { creditMinor: 700n, coupon: null, points: { count: 300, worthMinor: 250n } },
       referee: {
         creditMinor: null,
         coupon: { promotionId: PROMOTION, amountMinor: 600n, days: 30 },
+        points: null,
       },
     };
     const TERMS = {
@@ -1928,10 +1929,11 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       publishedBy: ADMIN,
     };
     const REWARDS_BODY = {
-      referrer: { creditMinor: '700', coupon: null },
+      referrer: { creditMinor: '700', coupon: null, points: 300 },
       referee: {
         creditMinor: null,
         coupon: { promotionId: PROMOTION, amountMinor: '600', days: 30 },
+        points: null,
       },
     };
     const DRAFT_BODY = {

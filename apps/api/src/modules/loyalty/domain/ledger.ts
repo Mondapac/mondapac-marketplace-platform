@@ -1,4 +1,5 @@
-import type { Id, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
 import type { ActivityAward, AwardState } from './activities';
 import { keptPoints, type GivenAt, type OrderPoints } from './order-points';
 
@@ -16,6 +17,22 @@ export interface PointsAccount {
   readonly lastSeq: bigint;
   /** The buyer was erased: nothing is written any more. */
   readonly closedAt: Temporal.Instant | null;
+  /** The last purchase, or when points were last given by hand: unused points end months after it. */
+  readonly activeAt: Temporal.Instant;
+  /** When the usable points end, once that is near; see `points-life.ts`. */
+  readonly endsAt: Temporal.Instant | null;
+  /** Points that ended unused and whose purchase was not refunded since; null: none ever ended. */
+  readonly ended: { readonly points: bigint; readonly at: Temporal.Instant } | null;
+}
+
+/** The two sides of an invite: who invited, and the friend. Their place is the `sourceStep`. */
+export const INVITE_SIDES = ['referrer', 'friend'] as const;
+export type InviteSide = (typeof INVITE_SIDES)[number];
+
+/** Where the points of an invite come from: a rewarded referral of promotions. */
+export interface InviteSource {
+  readonly referralId: Id<'Referral'>;
+  readonly side: InviteSide;
 }
 
 /** Where an entry of a purchase comes from. */
@@ -34,7 +51,7 @@ export interface PointEntry {
   readonly availableAfter: bigint;
   /** Tells entries of one kind and source apart, so the same fact is never written twice. */
   readonly sourceStep: bigint;
-  /** Null, with no redemption, award or correction either: the account itself. */
+  /** Null, with no redemption, award, correction or invite either: the account itself. */
   readonly purchase: PurchaseSource | null;
   /** Of a SPEND only: what the points were turned into. */
   readonly redemptionId: Id<'LoyaltyRedemption'> | null;
@@ -42,6 +59,8 @@ export interface PointEntry {
   readonly awardId: Id<'LoyaltyActivityAward'> | null;
   /** Of a CORRECTION: what an admin did by hand. */
   readonly correctionId: Id<'LoyaltyPointCorrection'> | null;
+  /** Of a PENDING and its FINAL: one side of a rewarded invite. */
+  readonly invite: InviteSource | null;
 }
 
 interface Change {
@@ -54,6 +73,7 @@ interface Change {
   readonly redemptionId?: Id<'LoyaltyRedemption'>;
   readonly awardId?: Id<'LoyaltyActivityAward'>;
   readonly correctionId?: Id<'LoyaltyPointCorrection'>;
+  readonly invite?: InviteSource;
 }
 
 export interface Movement {
@@ -91,9 +111,28 @@ function append({ account, entries }: Movement, change: Change): Movement {
         redemptionId: change.redemptionId ?? null,
         awardId: change.awardId ?? null,
         correctionId: change.correctionId ?? null,
+        invite: change.invite ?? null,
       },
     ],
   };
+}
+
+/**
+ * Takes back usable points that were given at `givenAt`. What of them ended unused is not there any
+ * more: as much of the end is undone first, or a refund would take the same points a second time.
+ * Which points were used and which ended is not known, so the ended ones count first, for the buyer.
+ */
+function takeBack(before: Movement, change: Change, givenAt: Temporal.Instant | null): Movement {
+  const movement = append(before, change);
+  const { ended } = movement.account;
+  const taken = -(change.available ?? 0n);
+  if (ended === null || givenAt === null || Temporal.Instant.compare(givenAt, ended.at) > 0) {
+    return movement;
+  }
+  const undone = taken < ended.points ? taken : ended.points;
+  if (undone <= 0n) return movement;
+  const { account, entries } = append(movement, { kind: 'EXPIRY', available: undone });
+  return { account: { ...account, ended: { ...ended, points: ended.points - undone } }, entries };
 }
 
 const sourceOf = (part: OrderPoints): PurchaseSource => ({
@@ -162,12 +201,13 @@ export function settleOrderPoints(
 
   let movement: Movement = { account, entries: [] };
   if (taken > 0n) {
-    movement = append(movement, {
+    const reversal: Change = {
       kind: 'REVERSAL',
       ...(waiting ? { pending: -taken } : { available: -taken }),
       step: reversed,
       purchase,
-    });
+    };
+    movement = waiting ? append(movement, reversal) : takeBack(movement, reversal, part.settledAt);
   }
   if (!waiting) return { ...movement, part: { ...part, reversed } };
   if (left === 0n) {
@@ -213,7 +253,9 @@ export function moveActivityPoints(
           step: points,
         };
   return {
-    ...append(before, { ...change, awardId: award.id }),
+    ...(award.state === 'FINAL'
+      ? takeBack(before, { ...change, awardId: award.id }, award.settledAt)
+      : append(before, { ...change, awardId: award.id })),
     award: { ...award, state: standing, settledAt: now },
   };
 }
@@ -228,10 +270,10 @@ export const takePoints = (account: PointsAccount, { id, points }: Spent): Movem
     { kind: 'SPEND', available: -BigInt(points), step: 0n, redemptionId: id },
   );
 
-/** No reward could be made: its points go back. */
+/** No reward could be made: its points go back. An end that was near is written anew, 30 days ahead. */
 export const givePointsBack = (account: PointsAccount, { id, points }: Spent): Movement =>
   append(
-    { account, entries: [] },
+    { account: { ...account, endsAt: null }, entries: [] },
     { kind: 'SPEND', available: BigInt(points), step: 1n, redemptionId: id },
   );
 
@@ -245,6 +287,32 @@ export const correctPoints = (
     { kind: 'CORRECTION', available: BigInt(points), step: 0n, correctionId: id },
   );
 
+/**
+ * The points of one side of a rewarded invite, usable at once: the order they rest on can no longer be
+ * returned, so nothing takes them back.
+ */
+export function giveInvitePoints(
+  account: PointsAccount,
+  { referralId, side, points }: InviteSource & { readonly points: number },
+): Movement {
+  const given = BigInt(points);
+  const source = { step: BigInt(INVITE_SIDES.indexOf(side)), invite: { referralId, side } };
+  return append(append({ account, entries: [] }, { kind: 'PENDING', pending: given, ...source }), {
+    kind: 'FINAL',
+    pending: -given,
+    available: given,
+    ...source,
+  });
+}
+
+/** Nothing was bought for too long: the usable points end, and the account goes on. */
+export function endPoints(account: PointsAccount, now: Temporal.Instant): Movement {
+  if (account.closedAt !== null || account.available <= 0n) return { account, entries: [] };
+  const ended = append({ account, entries: [] }, { kind: 'EXPIRY', available: -account.available });
+  const points = (account.ended?.points ?? 0n) + account.available;
+  return { ...ended, account: { ...ended.account, endsAt: null, ended: { points, at: now } } };
+}
+
 /** The buyer was erased (R22): what is left ends and the account closes; a shortage stays. */
 export function closeAccount(account: PointsAccount, now: Temporal.Instant): Movement {
   if (account.closedAt !== null) return { account, entries: [] };
@@ -256,5 +324,5 @@ export function closeAccount(account: PointsAccount, now: Temporal.Instant): Mov
           { account, entries: [] },
           { kind: 'EXPIRY', pending: -account.pending, available: -available },
         );
-  return { account: { ...ended.account, closedAt: now }, entries: ended.entries };
+  return { account: { ...ended.account, closedAt: now, endsAt: null }, entries: ended.entries };
 }

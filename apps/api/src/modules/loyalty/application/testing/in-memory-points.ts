@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { PointEntry, PointsAccount } from '../../domain/ledger';
+import type { InviteSide, PointEntry, PointsAccount } from '../../domain/ledger';
 import type { OrderPoints } from '../../domain/order-points';
 import type { ProgramTerms } from '../../domain/program-terms';
 import type { DuePart, OrderDecision, PointsRepository } from '../ports/points.repository';
@@ -44,6 +44,9 @@ export class InMemoryPoints implements PointsRepository {
         available: 0n,
         lastSeq: 0n,
         closedAt: null,
+        activeAt: create.at,
+        endsAt: null,
+        ended: null,
       });
     }
     return Promise.resolve(this.accounts.get(accountId) ?? null);
@@ -51,6 +54,12 @@ export class InMemoryPoints implements PointsRepository {
 
   findAccount(_market: MarketContext, accountId: Id<'Account'>) {
     return Promise.resolve(this.accounts.get(accountId) ?? null);
+  }
+
+  hasInvite(_market: MarketContext, referralId: Id<'Referral'>, side: InviteSide) {
+    return Promise.resolve(
+      this.entries.some(({ invite }) => invite?.referralId === referralId && invite.side === side),
+    );
   }
 
   saveMovement(_market: MarketContext, account: PointsAccount, entries: readonly PointEntry[]) {
@@ -71,6 +80,27 @@ export class InMemoryPoints implements PointsRepository {
       .filter((accountId) => after === null || accountId > after)
       .sort();
     return Promise.resolve(ids.slice(0, limit));
+  }
+
+  mayEnd(
+    _market: MarketContext,
+    activeBefore: Temporal.Instant | null,
+    after: Id<'Account'> | null,
+    limit: number,
+  ) {
+    const found = [...this.accounts.values()]
+      .filter(
+        (one) =>
+          one.closedAt === null &&
+          (one.endsAt !== null ||
+            (activeBefore !== null &&
+              one.available > 0n &&
+              one.pending === 0n &&
+              Temporal.Instant.compare(one.activeAt, activeBefore) < 0)),
+      )
+      .filter(({ accountId }) => after === null || accountId > after)
+      .sort((a, b) => (a.accountId < b.accountId ? -1 : 1));
+    return Promise.resolve(found.slice(0, limit));
   }
 
   endedAmong(_market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {

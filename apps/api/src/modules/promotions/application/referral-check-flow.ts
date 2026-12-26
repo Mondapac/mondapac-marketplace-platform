@@ -35,12 +35,14 @@ import { activeSettings, isStillActive } from './market-switch';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
 import type { PayoutAnchor } from './ports/payout-anchors';
 import type { PromotionsSettings } from './ports/promotions-policy';
+import { priceOf, type InvitePointsNow } from './ports/invite-points';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { compareAccounts, type ReferralCheck } from './referral-comparison';
 import {
   capReached,
   endCouponsOfErased,
   erasedOf,
+  givesPoints,
   lockProgram,
   minFirstOrderOf,
   payFor,
@@ -241,6 +243,7 @@ interface Facts {
   readonly check: ReferralCheck;
   /** Who of the two has no account any more. */
   readonly erased: ReadonlySet<Id<'Account'>>;
+  readonly points: InvitePointsNow;
 }
 
 /** Decides in one unit: pays when a release is wanted and nothing stands against it. */
@@ -249,7 +252,7 @@ async function lookInUnit(
   context: CallContext,
   settings: PromotionsSettings | null,
   id: Id<'Referral'>,
-  { order, anchor, broughtBy, check, erased }: Facts,
+  { order, anchor, broughtBy, check, erased, points }: Facts,
   causedBy: Id<'event'>,
 ): Promise<Result<readonly CreditRecord[] | null, CreditFlowFailure>> {
   const { market } = context;
@@ -280,15 +283,18 @@ async function lookInUnit(
   const full =
     program === null || settings === null || order.goodsPaid.currency !== settings.currency
       ? null
-      : payFor(program, settings, order, now);
+      : payFor(program, settings, order, now, priceOf(points));
   const pay = full === null ? null : payThoseThere(full, referral, erased);
   if (program === null || settings === null || pay === null || pay.mode !== 'REAL') {
     findings.push('NOT_PAYABLE');
   } else {
+    if (givesPoints(pay) && !points.known) return tryAgain();
     if (await capReached(deps, context, referral, program.promotion, pay)) {
       findings.push('CAP_REACHED');
     }
-    const short = await locked(() => shortageOf(deps, context, settings, program, pay, now));
+    const short = await locked(() =>
+      shortageOf(deps, context, settings, program, pay, points, now),
+    );
     if (!short.ok) return tryAgain();
     if (short.value !== null) findings.push(short.value);
   }
@@ -415,13 +421,14 @@ export async function checkHeldReferral(
     return tryAgain();
   }
   const check = await compareAccounts(deps, context, referral, orderId);
+  const points = await deps.invitePoints.now(context);
   const looked = await deps.unitOfWork.run(market, () =>
     lookInUnit(
       deps,
       context,
       switched === 'off' ? null : switched,
       id,
-      { order: order.value, anchor: anchor.value, broughtBy, check, erased },
+      { order: order.value, anchor: anchor.value, broughtBy, check, erased, points },
       delivery.eventId,
     ),
   );

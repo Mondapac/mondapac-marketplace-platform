@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-referral-points-not-given-check",
+  "area": "users",
+  "title": "Points of an invite that never reached the ledger",
+  "desc": "A daily check that compares promotions.referral_points with the INVITE entries of the points ledger, and sends the event again or raises an alert when an event was dead.",
+  "src": "marketing PR 6.7 part 2",
+  "date": "2026-12-26",
+  "trig": "before a buyer referral program with points is published",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -6,14 +6,18 @@ import type {
   PayoutRepository,
   PayoutWithItems,
   SellerPayoutPosition,
+  VoidedPart,
 } from '../application/ports/payout.repository';
 import type { ApprovalMode } from '../domain/payout-terms';
 import {
   COUNTED_STATES,
+  FREEING_STATES,
   LIVE_STATES,
+  type AboveLimitReason,
   type ApprovalReason,
   type Payout,
   type PayoutItem,
+  type PayoutSplit,
   type PayoutState,
 } from '../domain/payout';
 
@@ -45,7 +49,29 @@ export interface PayoutRow {
   readonly createdAt: Date;
   readonly stateChangedAt: Date;
   readonly version: number;
+  readonly splitId: string | null;
+  readonly partNo: number | null;
+  readonly partCount: number | null;
+  readonly splitTotalMinor: bigint | null;
+  readonly limitMinor: bigint | null;
+  readonly aboveLimitReason: string | null;
 }
+
+/** The split columns are all set or all empty (CHECK). */
+const splitOf = (row: PayoutRow): PayoutSplit | null =>
+  row.splitId === null ||
+  row.partNo === null ||
+  row.partCount === null ||
+  row.splitTotalMinor === null ||
+  row.limitMinor === null
+    ? null
+    : {
+        id: row.splitId as PayoutSplit['id'],
+        partNo: row.partNo,
+        partCount: row.partCount,
+        total: row.splitTotalMinor,
+        limit: row.limitMinor,
+      };
 
 /** A stored payout row as the domain reads it (also used by the admin list reader). */
 export const toPayout = (row: PayoutRow): Payout => ({
@@ -75,6 +101,13 @@ export const toPayout = (row: PayoutRow): Payout => ({
   createdAt: toInstant(row.createdAt),
   stateChangedAt: toInstant(row.stateChangedAt),
   version: row.version,
+  split: splitOf(row),
+  aboveLimitReason: row.aboveLimitReason as AboveLimitReason | null,
+});
+
+const toItem = (item: { sellerOrderId: string; amountMinor: bigint }): PayoutItem => ({
+  sellerOrderId: item.sellerOrderId as Id<'SellerOrder'>,
+  amount: item.amountMinor,
 });
 
 /** Rows created before the cursor, newest first: `(created_at, id) < (cursor)`. */
@@ -119,6 +152,11 @@ export class PrismaPayoutRepository implements PayoutRepository {
         createdAt: toDate(payout.createdAt),
         stateChangedAt: toDate(payout.stateChangedAt),
         version: payout.version,
+        splitId: payout.split?.id ?? null,
+        partNo: payout.split?.partNo ?? null,
+        partCount: payout.split?.partCount ?? null,
+        splitTotalMinor: payout.split?.total ?? null,
+        limitMinor: payout.split?.limit ?? null,
       },
     });
     await tx.commissionPayoutsPayoutItem.createMany({
@@ -149,10 +187,7 @@ export class PrismaPayoutRepository implements PayoutRepository {
     if (row === null) return null;
     return {
       payout: toPayout(row),
-      items: row.items.map((item) => ({
-        sellerOrderId: item.sellerOrderId as Id<'SellerOrder'>,
-        amount: item.amountMinor,
-      })),
+      items: row.items.map(toItem),
     };
   }
 
@@ -164,10 +199,85 @@ export class PrismaPayoutRepository implements PayoutRepository {
   }
 
   async findLive(market: MarketContext, sellerId: Id<'Seller'>) {
-    const row = await this.prisma.tx(market).commissionPayoutsPayout.findFirst({
-      where: { marketId: market.marketId, sellerId, state: { in: [...LIVE_STATES] } },
-    });
+    const tx = this.prisma.tx(market);
+    const row =
+      (await tx.commissionPayoutsPayout.findFirst({
+        where: { marketId: market.marketId, sellerId, state: { in: [...LIVE_STATES] } },
+      })) ??
+      (await tx.commissionPayoutsPayout.findFirst({
+        where: { marketId: market.marketId, sellerId, state: 'queued' },
+        orderBy: { partNo: 'asc' },
+      }));
     return row === null ? null : toPayout(row);
+  }
+
+  async findSplit(market: MarketContext, splitId: PayoutSplit['id']) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, splitId },
+      include: { items: { orderBy: [{ sellerOrderId: 'asc' }] } },
+      orderBy: { partNo: 'asc' },
+    });
+    return rows.map((row) => ({ payout: toPayout(row), items: row.items.map(toItem) }));
+  }
+
+  async hasStoppedSplit(market: MarketContext, sellerId: Id<'Seller'>) {
+    const payouts = this.prisma.tx(market).commissionPayoutsPayout;
+    const latest = await payouts.findFirst({
+      where: { marketId: market.marketId, sellerId, splitId: { not: null } },
+      orderBy: NEWEST_FIRST,
+      select: { splitId: true, createdAt: true },
+    });
+    if (latest === null) return false;
+    const stopped = await payouts.count({
+      where: {
+        marketId: market.marketId,
+        splitId: latest.splitId,
+        state: { in: [...FREEING_STATES] },
+      },
+    });
+    if (stopped === 0) return false;
+    const approvedSince = await payouts.count({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        state: 'paid',
+        approvedBy: { not: null },
+        createdAt: { gt: latest.createdAt },
+      },
+    });
+    return approvedSince === 0;
+  }
+
+  async listVoidedParts(
+    market: MarketContext,
+    since: Temporal.Instant,
+    after: VoidedPart | null,
+    limit: number,
+  ) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: {
+        marketId: market.marketId,
+        state: 'voided',
+        splitId: { not: null },
+        stateChangedAt: { gte: toDate(after?.voidedAt ?? since) },
+        ...(after === null
+          ? {}
+          : {
+              OR: [
+                { stateChangedAt: { gt: toDate(after.voidedAt) } },
+                { stateChangedAt: toDate(after.voidedAt), id: { gt: after.payoutId } },
+              ],
+            }),
+      },
+      orderBy: [{ stateChangedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+      select: { id: true, stateChangedAt: true, transferMinor: true, limitMinor: true },
+    });
+    return rows.map((row) => ({
+      payoutId: row.id as Id<'Payout'>,
+      voidedAt: toInstant(row.stateChangedAt),
+      aboveLimit: row.limitMinor !== null && row.transferMinor > row.limitMinor,
+    }));
   }
 
   async change(market: MarketContext, before: Payout, after: Payout) {
@@ -183,6 +293,7 @@ export class PrismaPayoutRepository implements PayoutRepository {
         approvedBy: after.approval?.approvedBy ?? null,
         approvedAt: after.approval === null ? null : toDate(after.approval.approvedAt),
         approvedTransferMinor: after.approval?.approvedTransfer ?? null,
+        aboveLimitReason: after.aboveLimitReason,
         transferExecutionId: after.transferExecutionId,
         outcomeCode: after.outcomeCode,
         instructingAt: after.instructingAt === null ? null : toDate(after.instructingAt),
@@ -196,31 +307,30 @@ export class PrismaPayoutRepository implements PayoutRepository {
 
   async position(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPayoutPosition> {
     const tx = this.prisma.tx(market);
+    // The items without their payout: as a relation, Prisma asks for the payouts with four
+    // parameters per item and refuses the query from 10,922 items on (P2029). A seller has few
+    // payouts beside their items, so the counted ones are read as their own list, after the items.
     const items = await tx.commissionPayoutsPayoutItem.findMany({
       where: { marketId: market.marketId, sellerId, freedAt: null },
-      select: { sellerOrderId: true, amountMinor: true, payout: { select: { state: true } } },
+      select: { sellerOrderId: true, amountMinor: true, payoutId: true },
     });
+    const counted = await tx.commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, sellerId, state: { in: [...COUNTED_STATES] } },
+      select: { id: true, state: true, nettedMinor: true },
+    });
+    const countedIds = new Set(counted.map((payout) => payout.id));
     const itemAmounts = new Map<Id<'SellerOrder'>, bigint>();
     const takenAmounts = new Map<Id<'SellerOrder'>, bigint>();
     for (const item of items) {
       const key = item.sellerOrderId as Id<'SellerOrder'>;
       itemAmounts.set(key, item.amountMinor);
-      if ((COUNTED_STATES as readonly string[]).includes(item.payout.state)) {
-        takenAmounts.set(key, item.amountMinor);
-      }
+      if (countedIds.has(item.payoutId)) takenAmounts.set(key, item.amountMinor);
     }
-    const netted = await tx.commissionPayoutsPayout.aggregate({
-      where: { marketId: market.marketId, sellerId, state: { in: [...COUNTED_STATES] } },
-      _sum: { nettedMinor: true },
-    });
-    const paid = await tx.commissionPayoutsPayout.count({
-      where: { marketId: market.marketId, sellerId, state: 'paid' },
-    });
     return {
       itemAmounts,
       takenAmounts,
-      nettedTotal: netted._sum.nettedMinor ?? 0n,
-      hasPaid: paid > 0,
+      nettedTotal: counted.reduce((sum, payout) => sum + payout.nettedMinor, 0n),
+      hasPaid: counted.some((payout) => payout.state === 'paid'),
     };
   }
 

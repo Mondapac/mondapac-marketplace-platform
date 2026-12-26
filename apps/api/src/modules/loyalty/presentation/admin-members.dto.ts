@@ -5,6 +5,7 @@ import type { LiabilityAlert } from '../application/use-cases/set-liability-aler
 import type { LiabilityReport } from '../application/use-cases/view-points-liability.use-case';
 import type { MemberView } from '../application/use-cases/view-points-member.use-case';
 import { CORRECTION_NOTE_MAX, CORRECTION_REASONS } from '../domain/corrections';
+import { INVITE_SIDES } from '../domain/ledger';
 import { POINTS_MEMBER_VIEWS } from '../domain/member-points';
 
 // The HTTP shapes of the members of the points program and of the report. Points and money are strings.
@@ -81,6 +82,12 @@ class PointsEntryBody {
   @ApiProperty({ type: String, nullable: true }) orderId!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'The activity or mission' })
   activity!: string | null;
+  @ApiProperty({
+    enum: INVITE_SIDES,
+    nullable: true,
+    description: 'The points of an invite: the buyer invited (referrer) or was the friend',
+  })
+  invite!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'The kind of the reward' })
   reward!: string | null;
   @ApiProperty({ type: CorrectionBody, nullable: true }) correction!: CorrectionBody | null;
@@ -158,7 +165,11 @@ class PointsMovedBody {
   @ApiProperty(POINTS) given!: string;
   @ApiProperty(POINTS) used!: string;
   @ApiProperty({ description: 'Taken back with refunds, as a string' }) takenBack!: string;
-  @ApiProperty({ description: 'Ended unused, as a string' }) ended!: string;
+  @ApiProperty({
+    description:
+      'Ended unused, as a string, less what refunds of such points undid: it may be below zero',
+  })
+  ended!: string;
   @ApiProperty(POINTS) correctedUp!: string;
   @ApiProperty(POINTS) correctedDown!: string;
 }
@@ -243,6 +254,7 @@ export const pointsMemberViewBody = (view: MemberView): PointsMemberViewBody => 
     pendingAfter: entry.pendingAfter.toString(),
     orderId: entry.orderId,
     activity: entry.activity,
+    invite: entry.invite,
     reward: entry.reward,
     correction: entry.correction && {
       id: entry.correction.id,
