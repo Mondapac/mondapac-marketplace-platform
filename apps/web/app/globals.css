@@ -16008,6 +16008,10 @@ button.login {
   text-align: start;
   hyphens: manual;
 }
+.adm .iconbtn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .adm .lmh h2 {
   outline: 0;
 }

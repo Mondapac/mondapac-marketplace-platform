@@ -673,6 +673,8 @@ describe('live checkout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Saving…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    for (const close of screen.getAllByRole('button', { name: messages.checkout['dialog-close'] }))
+      fireEvent.click(close);
     expect(screen.getByRole('dialog')).toBeTruthy();
     answer(new Response(JSON.stringify(address(NEW_ADDRESS, true)), { status: 201 }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

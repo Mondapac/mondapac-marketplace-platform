@@ -757,6 +757,7 @@ export function AddressModal({
                 className="iconbtn"
                 type="button"
                 aria-label={t('dialog-close')}
+                aria-disabled={saving || undefined}
                 onClick={close}
               >
                 <Icon name="close" />
@@ -833,6 +834,7 @@ export function AddressModal({
                 className="iconbtn lmx"
                 type="button"
                 aria-label={t('dialog-close')}
+                aria-disabled={saving || undefined}
                 onClick={close}
               >
                 <Icon name="close" />
