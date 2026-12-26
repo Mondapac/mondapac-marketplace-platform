@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Banner } from '../form/banner.tsx';
 import { Button } from '../form/button.tsx';
 import { IconButton } from '../form/icon-button.tsx';
 import { Select, type SelectOption } from '../form/select.tsx';
@@ -13,13 +14,19 @@ export interface ListFilterField {
   readonly options: readonly SelectOption[];
   /** Its own value control in place of the select, for values that are searched (a brand). */
   readonly control?: ((control: ListFilterControl) => ReactNode) | undefined;
+  /** The label already joins the value ("Amount from"): no "is" between them. */
+  readonly omitIs?: boolean | undefined;
 }
 
 export interface ListFilterControl {
   readonly label: string;
   /** The value now, '' for none. */
   readonly value: string;
-  readonly onChange: (value: string) => void;
+  /**
+   * `invalid`: what is typed is no value. Apply then stays on the panel and goes to the control,
+   * which says what is wrong, so a filter is never dropped without a word.
+   */
+  readonly onChange: (value: string, invalid?: boolean) => void;
 }
 
 export interface ListFilterLabels {
@@ -40,6 +47,7 @@ interface Condition {
   readonly key: number;
   readonly field: string;
   readonly value: string;
+  readonly invalid?: boolean;
 }
 
 export interface ListFilterPanelProps {
@@ -47,6 +55,8 @@ export interface ListFilterPanelProps {
   /** The conditions now: a value per field id. */
   readonly values: Readonly<Record<string, string>>;
   readonly labels: ListFilterLabels;
+  /** What is wrong with the conditions together (a range that ends before it starts), or null. */
+  readonly problemOf?: ((values: Readonly<Record<string, string>>) => string | null) | undefined;
   readonly onApply: (values: Record<string, string>) => void;
   readonly close: () => void;
 }
@@ -56,7 +66,14 @@ export interface ListFilterPanelProps {
  * value), Add condition, Cancel and Apply. Every condition must hold. A field is used once, so
  * its row offers the fields no other row has taken; a row with no value yet is dropped on apply.
  */
-export function ListFilterPanel({ fields, values, labels, onApply, close }: ListFilterPanelProps) {
+export function ListFilterPanel({
+  fields,
+  values,
+  labels,
+  problemOf,
+  onApply,
+  close,
+}: ListFilterPanelProps) {
   const [rows, setRows] = useState<readonly Condition[]>(() => {
     const start = fields.flatMap((field, index) => {
       const value = values[field.id];
@@ -65,9 +82,13 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
     return start.length > 0 ? start : [{ key: 100, field: '', value: '' }];
   });
   const [next, setNext] = useState(200);
+  const [problem, setProblem] = useState<string | null>(null);
+  const items = useRef<HTMLUListElement>(null);
 
-  const change = (key: number, patch: Partial<Condition>) =>
+  const change = (key: number, patch: Partial<Condition>) => {
+    setProblem(null);
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  };
   const taken = (key: number) =>
     new Set(rows.filter((row) => row.key !== key && row.field !== '').map((row) => row.field));
   const canAdd = rows.length < fields.length;
@@ -77,9 +98,17 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
+        const wrong = rows.findIndex((row) => row.invalid === true);
+        if (wrong >= 0) {
+          items.current?.children[wrong]?.querySelector('input')?.focus();
+          return;
+        }
         const applied: Record<string, string> = {};
         for (const row of rows)
           if (row.field !== '' && row.value !== '') applied[row.field] = row.value;
+        const together = problemOf?.(applied) ?? null;
+        setProblem(together);
+        if (together !== null) return;
         onApply(applied);
         close();
       }}
@@ -88,7 +117,8 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
         <h2 className="text-lg font-semibold text-fg">{labels.title}</h2>
         <p className="text-sm text-fg-muted">{labels.matchAll}</p>
       </div>
-      <ul className="flex flex-col gap-3">
+      {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
+      <ul ref={items} className="flex flex-col gap-3">
         {rows.map((row) => {
           const used = taken(row.key);
           const field = fields.find((entry) => entry.id === row.field);
@@ -99,15 +129,19 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
                   label={labels.field}
                   value={row.field}
                   placeholder={labels.fieldPlaceholder}
-                  onChange={(event) => change(row.key, { field: event.target.value, value: '' })}
+                  onChange={(event) =>
+                    change(row.key, { field: event.target.value, value: '', invalid: false })
+                  }
                   options={fields
                     .filter((field) => !used.has(field.id))
                     .map((field) => ({ value: field.id, label: field.label }))}
                 />
               </div>
-              <span className="flex h-(--mp-size-control) items-center text-sm text-fg-muted">
-                {labels.is}
-              </span>
+              {field?.omitIs === true ? null : (
+                <span className="flex h-(--mp-size-control) items-center text-sm text-fg-muted">
+                  {labels.is}
+                </span>
+              )}
               <div className="min-w-32 flex-1">
                 {field?.control === undefined ? (
                   <Select
@@ -122,7 +156,7 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
                   field.control({
                     label: labels.value,
                     value: row.value,
-                    onChange: (value) => change(row.key, { value }),
+                    onChange: (value, invalid = false) => change(row.key, { value, invalid }),
                   })
                 )}
               </div>
@@ -130,13 +164,14 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
                 icon="x"
                 label={labels.remove}
                 disabled={rows.length === 1 && row.field === ''}
-                onClick={() =>
+                onClick={() => {
+                  setProblem(null);
                   setRows((current) =>
                     current.length === 1
                       ? [{ key: next, field: '', value: '' }]
                       : current.filter((entry) => entry.key !== row.key),
-                  )
-                }
+                  );
+                }}
               />
             </li>
           );

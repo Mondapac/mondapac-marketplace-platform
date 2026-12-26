@@ -175,6 +175,11 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
       expectedVersion: freeShipping.row?.version ?? 0,
       ...input,
     });
+  /** What a dry run of the change answers as its rows. */
+  const rowsOf = async (input: Record<string, unknown>) => {
+    const seen = await change({ ...input, dryRun: true });
+    return seen.ok ? seen.value.rowsKey : undefined;
+  };
   const outdated = { ok: false, error: { code: 'promotions.free-delivery-changed' } };
   const invalidAt = (path: string) => ({
     ok: false,
@@ -353,6 +358,8 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
       expect(await file('sellers', { format: 'xlsx' })).toMatchObject({
         name: 'free-delivery-sellers-2026-12-25.xlsx',
       });
+      const nameless = (await file('sellers', { ids: GONE })) as { text: string };
+      expect(nameless.text).toContain(`${GONE},Store 000005E4`);
       expect(await file('sellers', { columns: 'region' })).toMatchObject({
         code: 'validation.failed',
       });
@@ -409,19 +416,26 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
       });
     });
 
-    it('works out "everything that matches" itself, and refuses another count', async () => {
+    it('works out "everything that matches" itself, and refuses other rows', async () => {
       const matching = { view: 'default', region: 'North,South' };
-      expect(await change({ action: 'set', thresholdMinor: high, matching, dryRun: true })).toEqual(
-        {
-          ok: true,
-          value: { matched: 2, changed: 2, version: 0 },
-        },
-      );
       const all = { action: 'set', thresholdMinor: high, matching };
-      expect(await change({ ...all, expectedCount: 3 })).toEqual(outdated);
-      expect(await change(all)).toMatchObject(invalidAt('expectedCount'));
+      const expectedRows = await rowsOf(all);
+      expect(await change({ ...all, dryRun: true })).toEqual({
+        ok: true,
+        value: { matched: 2, changed: 2, version: 0, rowsKey: expectedRows },
+      });
+      expect(await change(all)).toMatchObject(invalidAt('expectedRows'));
+      // As many rows as before, but one is another: a region changed for one and for another.
+      const { areas } = targets;
+      targets.areas = areas!.map((one) =>
+        one.code === 'cafe-hill' ? { ...one, region: 'West' } : one,
+      );
+      targets.areas = [...targets.areas, area('new-town', 'New Town', 'South')];
+      expect(await change({ ...all, dryRun: true })).toMatchObject({ value: { matched: 2 } });
+      expect(await change({ ...all, expectedRows })).toEqual(outdated);
       expect(freeShipping.row).toBeNull();
-      expect(await change({ ...all, expectedCount: 2 })).toMatchObject({ value: { changed: 2 } });
+      targets.areas = areas;
+      expect(await change({ ...all, expectedRows })).toMatchObject({ value: { changed: 2 } });
       expect(await ids('areas', { view: 'default' })).toEqual([]);
     });
 
@@ -450,9 +464,21 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
       expect(audit).toEqual([]);
     });
 
+    it('gives no amount to an area that is archived between its reading and its lock', async () => {
+      const read = freeShipping.findForUpdate.bind(freeShipping);
+      freeShipping.findForUpdate = () => {
+        targets.areas = targets.areas!.filter((one) => one.code !== 'zone-2');
+        return read();
+      };
+      const set = { action: 'set', thresholdMinor: high, ids: ['metro', 'zone-2'] };
+      expect(await change(set)).toEqual(outdated);
+      expect(audit).toEqual([]);
+    });
+
     it('removes the amounts of unknown areas only', async () => {
       stepUp.fresh = true;
-      const remove = { action: 'remove', matching: { view: 'unknown' }, expectedCount: 1 };
+      const unknown = { action: 'remove', matching: { view: 'unknown' } };
+      const remove = { ...unknown, expectedRows: await rowsOf(unknown) };
       expect(await change(remove)).toMatchObject({ value: { changed: 1 } });
       expect([...thresholds.rows.keys()]).toEqual(['metro', 'zone-2']);
       expect(await change({ ...remove, matching: {} })).toMatchObject(invalidAt('matching.view'));
@@ -476,8 +502,9 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
         after: { sellerId: expect.any(String) as string, batchId: expect.any(String) as string },
       });
       stepUp.fresh = true;
-      const clear = { action: 'default', matching: { view: 'own' }, expectedCount: 4 };
-      expect(await change({ ...clear, kind: 'sellers' })).toMatchObject({ value: { changed: 4 } });
+      const clear = { kind: 'sellers', action: 'default', matching: { view: 'own' } };
+      const expectedRows = await rowsOf(clear);
+      expect(await change({ ...clear, expectedRows })).toMatchObject({ value: { changed: 4 } });
       expect(freeShipping.sellers.size).toBe(0);
       expect(await change({ kind: 'sellers', action: 'remove', ids: [SHOP] })).toMatchObject(
         invalidAt('action'),
@@ -496,6 +523,7 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
 
     it('takes a bounded, well-formed request only', async () => {
       const set = { action: 'set', thresholdMinor: high };
+      const KEY = '0'.repeat(64);
       const many = Array.from({ length: MAX_BULK_AMOUNTS + 1 }, (_, n) => `area-${n}`);
       for (const [input, path] of [
         [{ action: 'delete', ids: ['metro'] }, 'action'],
@@ -504,20 +532,19 @@ describe.each([['AU'], ['ZZ']] as const)('own free-delivery amounts in market %s
         [{ action: 'default', thresholdMinor: '5', ids: ['metro'] }, 'thresholdMinor'],
         [{ ...set, expectedVersion: '0', ids: ['metro'] }, 'expectedVersion'],
         [set, 'ids'],
-        [{ ...set, ids: ['metro'], matching: {}, expectedCount: undefined }, 'ids'],
+        [{ ...set, ids: ['metro'], matching: {}, expectedRows: undefined }, 'ids'],
         [{ ...set, ids: [] }, 'ids'],
         [{ ...set, ids: many }, 'ids'],
         [{ ...set, ids: ['bad code'] }, 'ids.0'],
-        [{ ...set, ids: ['metro'], expectedCount: 1 }, 'expectedCount'],
-        [{ ...set, matching: { sort: 'name' }, expectedCount: 1 }, 'matching.sort'],
+        [{ ...set, ids: ['metro'], expectedRows: KEY }, 'expectedRows'],
+        [{ ...set, matching: {}, expectedRows: 'x' }, 'expectedRows'],
+        [{ ...set, matching: { sort: 'name' }, expectedRows: KEY }, 'matching.sort'],
         [{ ...set, ids: ['metro'], dryRun: 'yes' }, 'dryRun'],
       ] as const) {
         expect(await change(input)).toMatchObject(invalidAt(path));
       }
       targets.areas = many.map((one) => area(one, one, null));
-      expect(
-        await change({ ...set, matching: { view: 'default' }, expectedCount: many.length }),
-      ).toEqual({
+      expect(await change({ ...set, matching: { view: 'default' }, expectedRows: KEY })).toEqual({
         ok: false,
         error: { code: 'batch.too-large', max: MAX_BULK_AMOUNTS, total: many.length },
       });

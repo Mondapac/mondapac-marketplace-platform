@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { err, ok, parseId, parseMinorUnits } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
@@ -30,7 +31,7 @@ import {
 } from './free-delivery-flow';
 import { activeSettings, isStillActive } from './market-switch';
 import { platformDiscountsWait, type PlatformDiscountsWait } from './platform-discounts';
-import type { FreeDeliveryArea } from './ports/free-delivery-targets';
+import type { FreeDeliveryAreas } from './ports/free-delivery-targets';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import {
   PROMOTION_EXPORT_MAX_IDS,
@@ -172,7 +173,11 @@ interface Loaded {
   readonly settings: OwnAmountSettings;
   readonly rows: readonly LoadedRow[];
   readonly regions: readonly string[];
+  /** The area that holds a full postcode; none for the sellers. */
+  readonly areaOfPostcode: FreeDeliveryAreas['areaOfPostcode'];
 }
+
+const NO_AREAS: FreeDeliveryAreas = { areas: [], areaOfPostcode: () => null };
 
 /** Lower case without accents, so "Yarra" finds "YARRA" and "cafe" finds "Café". */
 const fold = (text: string): string =>
@@ -204,7 +209,7 @@ async function load(
     {
       readonly free: FreeDeliverySettings;
       readonly stored: ReadonlyMap<string, { readonly id: string; readonly minor: bigint }>;
-      readonly areas: readonly FreeDeliveryArea[];
+      readonly directory: FreeDeliveryAreas;
     },
     PromotionsFailure
   >(
@@ -216,17 +221,22 @@ async function load(
         for (const row of await deps.thresholds.list(market)) {
           stored.set(row.zoneCode, { id: row.id, minor: row.thresholdMinor });
         }
-        return ok({ free, stored, areas: await deps.freeDeliveryTargets.areasOf(market) });
+        return ok({
+          free,
+          stored,
+          directory: await deps.freeDeliveryTargets.areaDirectory(market),
+        });
       }
       for (const row of await deps.freeShipping.listSellers(market)) {
         stored.set(row.sellerId, { id: row.id, minor: row.thresholdMinor });
       }
-      return ok({ free, stored, areas: [] });
+      return ok({ free, stored, directory: NO_AREAS });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { free, stored, areas } = read.value;
+  const { free, stored, directory } = read.value;
+  const { areas } = directory;
   const defaultMinor = kind === 'areas' ? free.defaultMinor : free.sellerDefaultMinor;
   const rows: LoadedRow[] = [];
   const add = (
@@ -286,6 +296,7 @@ async function load(
     regions: [
       ...new Set(areas.flatMap((area) => (area.region === null ? [] : [area.region]))),
     ].sort(collator.compare),
+    areaOfPostcode: directory.areaOfPostcode,
   });
 }
 
@@ -298,20 +309,14 @@ function inView(row: OwnAmountRow, view: OwnAmountView): boolean {
 }
 
 /** The rows the search and the filters match, in every tab. */
-async function matching(
-  deps: OwnAmountDependencies,
-  context: CallContext,
-  kind: OwnAmountKind,
-  rows: readonly LoadedRow[],
+function matching(
+  { rows, areaOfPostcode }: Loaded,
   selector: OwnAmountSelector,
-): Promise<readonly LoadedRow[]> {
+): readonly LoadedRow[] {
   const { q, regions, delivers, amountFrom, amountTo } = selector;
   const text = q === null ? null : fold(q);
   // A full postcode also finds the area that holds it.
-  const holder =
-    q === null || kind === 'sellers'
-      ? null
-      : await deps.freeDeliveryTargets.areaOfPostcode(context.market, q);
+  const holder = q === null ? null : areaOfPostcode(q);
   return rows.filter(
     (row) =>
       (text === null || row.id === holder || row.text.some((one) => one.includes(text))) &&
@@ -398,9 +403,7 @@ export async function listOwnAmountPage(
   const loaded = await load(deps, context, kind, open.value);
   if (!loaded.ok) return loaded;
   const { settings, regions } = loaded.value;
-  const found = (await matching(deps, context, kind, loaded.value.rows, selector)).filter((row) =>
-    inView(row, selector.view),
-  );
+  const found = matching(loaded.value, selector).filter((row) => inView(row, selector.view));
   const { sort, direction, page, pageSize, paging } = paged.value;
   const start = (page - 1) * pageSize;
   // One more row than the page tells Previous and Next whether there is a next one.
@@ -432,7 +435,7 @@ export async function countOwnAmounts(
   if (fields.length > 0) return invalid(fields);
   const loaded = await load(deps, context, kind, open.value);
   if (!loaded.ok) return loaded;
-  const found = await matching(deps, context, kind, loaded.value.rows, selector);
+  const found = matching(loaded.value, selector);
   return ok(
     Object.fromEntries(
       OWN_AMOUNT_VIEWS[kind].map((view) => [view, found.filter((row) => inView(row, view)).length]),
@@ -461,6 +464,12 @@ function cellsOf(column: OwnAmountColumn, row: OwnAmountRow, currency: string) {
       return [row.ownMinor === null ? 'Default' : 'Own amount'];
   }
 }
+
+/** The name as the panel shows it: a seller without one is "Store" and the end of its id. */
+const fileName = (kind: OwnAmountKind, row: OwnAmountRow): string =>
+  !row.known
+    ? 'Not in Service areas'
+    : (row.name ?? (kind === 'areas' ? row.id : `Store ${row.id.slice(-8).toUpperCase()}`));
 
 /** The text an export id must be: an area's code or a seller's id. */
 function readKey(kind: OwnAmountKind, raw: unknown): string | null {
@@ -513,9 +522,7 @@ export async function exportOwnAmounts(
   const { rows, settings } = loaded.value;
   const found =
     chosen === null
-      ? (await matching(deps, context, kind, rows, selector)).filter((row) =>
-          inView(row, selector.view),
-        )
+      ? matching(loaded.value, selector).filter((row) => inView(row, selector.view))
       : rows.filter((row) => chosen.has(row.id));
   if (chosen !== null && found.length !== chosen.size) return err({ code: 'promotions.not-found' });
   const size = checkExportSize(found.length, found.length);
@@ -534,7 +541,7 @@ export async function exportOwnAmounts(
         [idHeader, nameHeader, ...columns.value.flatMap((one) => HEADERS[one])],
         sorted(found, paged.value.sort, paged.value.direction).map((row): readonly ExportCell[] => [
           row.id,
-          row.known ? row.name : 'Not in Service areas',
+          fileName(kind, row),
           ...columns.value.flatMap((column) => cellsOf(column, row, settings.currency)),
         ]),
       ),
@@ -559,8 +566,8 @@ export interface ChangeOwnAmountsInput {
   /** The chosen rows, or `matching`: the tab, search and filters, as the list takes them. */
   readonly ids?: unknown;
   readonly matching?: unknown;
-  /** How many rows the admin was told `matching` holds. */
-  readonly expectedCount?: unknown;
+  /** For `matching`: the `rowsKey` of the dry run whose number the admin saw. */
+  readonly expectedRows?: unknown;
   /** Only counts: nothing changes and no code is needed. */
   readonly dryRun?: unknown;
 }
@@ -571,7 +578,16 @@ export interface OwnAmountsChanged {
   /** The rows that got another amount (for a dry run: would get). */
   readonly changed: number;
   readonly version: number;
+  /** Of a dry run on `matching`: which rows it holds, to send back as `expectedRows`. */
+  readonly rowsKey?: string;
 }
+
+/** Stands for exactly these rows: the same number of others has another key. */
+const keyOfRows = (rows: readonly LoadedRow[]): string =>
+  createHash('sha256')
+    .update(JSON.stringify(rows.map((row) => row.id).sort()))
+    .digest('hex');
+const ROWS_KEY = /^[0-9a-f]{64}$/;
 
 interface ParsedChange {
   readonly action: OwnAmountAction;
@@ -580,13 +596,13 @@ interface ParsedChange {
   readonly dryRun: boolean;
   readonly target:
     | { readonly ids: ReadonlySet<string> }
-    | { readonly selector: OwnAmountSelector; readonly expectedCount: number | null };
+    | { readonly selector: OwnAmountSelector; readonly expectedRows: string | null };
 }
 
 function parseChange(input: ChangeOwnAmountsInput): Result<ParsedChange, readonly FieldIssue[]> {
   const fields: FieldIssue[] = [];
   const bad = (path: string, code = 'value') => void fields.push({ path, code });
-  const { kind, dryRun, expectedVersion, expectedCount } = input;
+  const { kind, dryRun, expectedVersion, expectedRows } = input;
   const action = OWN_AMOUNT_ACTIONS.find((one) => one === input.action);
   if (action === undefined || (action === 'remove' && kind === 'sellers')) bad('action');
   let amount: bigint | null = null;
@@ -611,7 +627,7 @@ function parseChange(input: ChangeOwnAmountsInput): Result<ParsedChange, readonl
         else ids.add(id);
       });
     }
-    if (expectedCount !== undefined) bad('expectedCount');
+    if (expectedRows !== undefined) bad('expectedRows');
   } else if (input.matching !== undefined) {
     const inner: FieldIssue[] = [];
     const query = closedQuery(input.matching, selectorKeys(kind), inner);
@@ -620,9 +636,11 @@ function parseChange(input: ChangeOwnAmountsInput): Result<ParsedChange, readonl
       inner.push({ path: 'view', code: 'value' });
     }
     fields.push(...inner.map(({ path, code }) => ({ path: `matching.${path}`, code })));
-    // Only a dry run may ask how many there are.
-    if (!Number.isInteger(expectedCount) && !(dryRun === true && expectedCount === undefined)) {
-      bad('expectedCount', expectedCount === undefined ? 'required' : 'value');
+    // Only a dry run may ask which rows there are.
+    if (expectedRows === undefined) {
+      if (dryRun !== true) bad('expectedRows', 'required');
+    } else if (typeof expectedRows !== 'string' || !ROWS_KEY.test(expectedRows)) {
+      bad('expectedRows');
     }
   }
   if (fields.length > 0) return err(fields.slice(0, 50));
@@ -634,15 +652,15 @@ function parseChange(input: ChangeOwnAmountsInput): Result<ParsedChange, readonl
     target:
       selector === null
         ? { ids }
-        : { selector, expectedCount: (expectedCount as number | undefined) ?? null },
+        : { selector, expectedRows: (expectedRows as string | undefined) ?? null },
   });
 }
 
 /**
  * Sets, clears or removes the own amount of many rows at once, all of them or none: one version, one
  * code when any amount ends lower, one audit entry a row with a shared batch id. What "everything
- * that matches" holds is worked out here, never taken from the browser; when the settings, the count
- * or a chosen row is not what the admin saw, nothing changes and the list must be read again.
+ * that matches" holds is worked out here, never taken from the browser; when the settings
+ * or the rows are not what the admin saw, nothing changes and the list must be read again.
  */
 export async function changeOwnAmounts(
   deps: OwnAmountDependencies,
@@ -670,18 +688,20 @@ export async function changeOwnAmounts(
     chosen = rows.filter((row) => target.ids.has(row.id) && row.known === (action !== 'remove'));
     if (chosen.length !== target.ids.size) return outdated;
   } else {
-    const { selector, expectedCount } = target;
-    chosen = (await matching(deps, context, kind, rows, selector)).filter((row) =>
-      inView(row, selector.view),
-    );
-    if (expectedCount !== null && chosen.length !== expectedCount) return outdated;
+    const { selector, expectedRows } = target;
+    chosen = matching(loaded.value, selector).filter((row) => inView(row, selector.view));
     if (chosen.length > MAX_BULK_AMOUNTS) {
       return err({ code: 'batch.too-large', max: MAX_BULK_AMOUNTS, total: chosen.length });
     }
+    // Not only as many rows as the admin was told: the same ones.
+    if (expectedRows !== null && keyOfRows(chosen) !== expectedRows) return outdated;
   }
   const changing = chosen.filter((row) => row.ownMinor !== amount);
   const answer = { matched: chosen.length, changed: changing.length };
-  if (dryRun || changing.length === 0) return ok({ ...answer, version: settings.version });
+  if (dryRun || changing.length === 0) {
+    const rowsKey = dryRun && 'selector' in target ? { rowsKey: keyOfRows(chosen) } : {};
+    return ok({ ...answer, version: settings.version, ...rowsKey });
+  }
 
   const changes = changing.map((row) => ({
     key: row.id,
@@ -699,8 +719,14 @@ export async function changeOwnAmounts(
       const lock = await lockSettings(deps, context, policy, adminId, now);
       if (!lock.ok) return lock;
       const before = lock.value;
-      // Every change of these amounts raises the version, so the rows read above are still the rows.
+      // Every change of these amounts raises the version, so the amounts read above still hold.
       if (before.version !== expectedVersion) return outdated;
+      if (kind === 'areas' && action === 'set') {
+        // Archiving an area does not raise it: no amount for one that is gone since.
+        const areas = await deps.freeDeliveryTargets.areasOf(context.market);
+        const codes = new Set(areas.map((area) => area.code));
+        if (!changes.every((one) => codes.has(one.key))) return outdated;
+      }
       const wanted = { ...before, version: before.version + 1 };
       const applied = await applyFreeDeliveryChange(deps, context, {
         before,

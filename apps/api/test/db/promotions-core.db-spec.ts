@@ -974,7 +974,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
                 deliveryEnabled: true,
               })),
             ),
-          areaOfPostcode: () => Promise.resolve(null),
+          areaDirectory: () => Promise.reject(new Error('not read here')),
           approvedStoreNames: () => Promise.resolve(new Map()),
           storeNames: () => Promise.resolve(new Map()),
           unknownSellers: () => Promise.resolve([]),
@@ -1013,6 +1013,12 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
     it('changes 1000 areas at once with the real audit writer, well inside the unit', async () => {
       await make(SetPromotionsStatus).execute(admin, { status: 'active' });
       const codes = Array.from({ length: MAX_BULK_AMOUNTS }, (_, n) => `bulk-${run}-${n}`);
+      const areas = codes.map((zone) => ({
+        code: zone,
+        names: {},
+        region: null,
+        deliveryEnabled: true,
+      }));
       const catalogue = new AuditActionCatalogue();
       catalogue.register('promotions', PROMOTIONS_AUDIT_ACTIONS);
       catalogue.seal();
@@ -1027,31 +1033,28 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
           `SELECT version FROM promotions.free_shipping_modes WHERE market_id = $1`,
           [mk],
         );
-        return new ChangeOwnAmounts(gate, {
+        const useCase = new ChangeOwnAmounts(gate, {
           ...deps,
           audit,
           sheetWriter: new ExceljsSheetWriter(),
           freeDeliveryTargets: {
-            areasOf: () =>
-              Promise.resolve(
-                codes.map((zone) => ({
-                  code: zone,
-                  names: {},
-                  region: null,
-                  deliveryEnabled: true,
-                })),
-              ),
-            areaOfPostcode: () => Promise.resolve(null),
+            areasOf: () => Promise.resolve(areas),
+            areaDirectory: () => Promise.resolve({ areas, areaOfPostcode: () => null }),
             approvedStoreNames: () => Promise.resolve(new Map()),
             storeNames: () => Promise.resolve(new Map()),
             unknownSellers: () => Promise.resolve([]),
           },
-        }).execute(admin, {
-          kind: 'areas',
+        });
+        const asked = {
+          kind: 'areas' as const,
           expectedVersion: Number(row[0]?.version ?? 0),
           matching: { view: 'all', q: `bulk-${run}` },
-          expectedCount: codes.length,
           ...input,
+        };
+        const seen = await useCase.execute(admin, { ...asked, dryRun: true });
+        return useCase.execute(admin, {
+          ...asked,
+          expectedRows: seen.ok ? seen.value.rowsKey : undefined,
         });
       };
       const stored = async () =>

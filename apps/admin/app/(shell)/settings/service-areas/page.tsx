@@ -76,6 +76,7 @@ export default async function ServiceAreaNamesPage() {
       initial={read.body}
       switches={switches}
       freeDelivery={amounts?.kind === 'ok' ? areaFreeDeliveryOf(amounts.body) : null}
+      freeDeliveryFailed={amounts !== null && amounts.kind !== 'ok'}
       csrfToken={csrfToken}
     />,
   );

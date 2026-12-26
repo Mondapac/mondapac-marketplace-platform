@@ -36,12 +36,14 @@ interface TaskProps {
 interface Held {
   readonly rows: number;
   readonly own: number;
+  /** Which rows they are, for everything that matches. */
+  readonly rowsKey: string | undefined;
 }
 
 /**
  * What the two dialogs share. A selection is counted by the server first (a dry run), so the dialog
- * names the number the change will be for, on every page and also with Previous and next; the same
- * number goes back with the change, and another one changes nothing.
+ * names the number the change will be for, on every page and also with Previous and next; the key of
+ * those rows goes back with the change, and other rows change nothing.
  */
 function useAmountTask({
   kind,
@@ -57,7 +59,11 @@ function useAmountTask({
   const te = useTranslations('promotionsSettings.error');
   const guarded = useGuardedCall();
   const single = task.target.kind === 'row';
-  const [held, setHeld] = useState<Held | null>(single ? { rows: 1, own: 1 } : null);
+  const [held, setHeld] = useState<Held | null>(
+    single ? { rows: 1, own: 1, rowsKey: undefined } : null,
+  );
+  const [uncounted, setUncounted] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -96,13 +102,28 @@ function useAmountTask({
       csrfToken,
     ).then((result) => {
       if (!current) return;
-      if (result.ok) setHeld({ rows: result.body.matched, own: result.body.changed });
-      else refused.current(result.failure);
+      if (result.ok) {
+        const { matched: rows, changed: own, rowsKey } = result.body;
+        setHeld({ rows, own, rowsKey });
+        return;
+      }
+      const { failure } = result;
+      const known =
+        failure.status === 401 ||
+        failure.code === 'batch.too-large' ||
+        !['unavailable', 'unknown'].includes(promotionsProblemOf(failure));
+      if (known) refused.current(failure);
+      else setUncounted(true);
     });
     return () => {
       current = false;
     };
-  }, [single, path, csrfToken]);
+  }, [single, path, csrfToken, attempt]);
+
+  function recount() {
+    setUncounted(false);
+    setAttempt((value) => value + 1);
+  }
 
   async function run(thresholdMinor?: string) {
     if (inFlight.current || held === null) return;
@@ -110,6 +131,7 @@ function useAmountTask({
     setBusy(true);
     setProblem(null);
     const { version } = asked.current;
+    const pressed = document.activeElement;
     const rows = rowsOf(task.target);
     const result = await guarded<OwnAmountsChanged>(
       'POST',
@@ -119,7 +141,7 @@ function useAmountTask({
         ...(thresholdMinor === undefined ? {} : { thresholdMinor }),
         expectedVersion: version,
         ...rows,
-        ...(rows.matching === undefined ? {} : { expectedCount: held.rows }),
+        ...(rows.matching === undefined ? {} : { expectedRows: held.rowsKey }),
       },
       csrfToken,
       // A code is given for the amounts as the admin saw them, not for a later version.
@@ -127,24 +149,45 @@ function useAmountTask({
     );
     inFlight.current = false;
     setBusy(false);
-    // The dialog stays with what was typed, and the rows stay ticked.
-    if (isStepUpCancelled(result)) return;
     if (!result.ok) {
-      refused.current(result.failure);
+      // The dialog stays with what was typed, and the rows stay ticked. Its controls were off
+      // meanwhile, so the focus goes back to where it was.
+      if (!isStepUpCancelled(result)) refused.current(result.failure);
+      setTimeout(() => {
+        if (pressed instanceof HTMLElement && pressed.isConnected) pressed.focus();
+      }, 0);
       return;
     }
-    toast.success(t('changed', { count: result.body.changed }));
+    const { changed: count } = result.body;
+    toast.success(
+      task.action === 'remove' ? tp('remove.done', { count }) : t('changed', { count }),
+    );
     onClose();
     onChanged();
   }
 
-  return { t, tp, held, busy, problem, run };
+  return { t, tp, held, uncounted, recount, busy, problem, run };
+}
+
+/** The selected rows could not be counted: nothing can be confirmed until they are. */
+function Uncounted({ onRetry }: { readonly onRetry: () => void }) {
+  const tp = useTranslations('free-delivery-list.page');
+  return (
+    <Banner tone="critical">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span>{tp('uncounted')}</span>
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          {tp('retry')}
+        </Button>
+      </div>
+    </Banner>
+  );
 }
 
 /** One amount for the row or for every selected row. */
 export function SetAmountDialog(props: TaskProps) {
   const { task, name, settings, onClose } = props;
-  const { t, tp, held, busy, problem, run } = useAmountTask(props);
+  const { t, tp, held, uncounted, recount, busy, problem, run } = useAmountTask(props);
   const locale = useLocale();
   const own = task.target.kind === 'row' ? task.target.row.ownMinor : null;
   const [typed, setTyped] = useState(own === null ? '' : decimalOf(own, settings.currency));
@@ -205,7 +248,8 @@ export function SetAmountDialog(props: TaskProps) {
         }}
       >
         {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
-        {held === null && problem === null ? (
+        {uncounted ? <Uncounted onRetry={recount} /> : null}
+        {held === null && !uncounted && problem === null ? (
           <p role="status" className="m-0 text-sm text-fg-muted">
             {tp('counting')}
           </p>
@@ -234,7 +278,7 @@ export function SetAmountDialog(props: TaskProps) {
 /** Takes own amounts away: the rows go back to the default, or a saved unknown code is removed. */
 export function ClearAmountDialog(props: TaskProps) {
   const { task, name, settings, onClose } = props;
-  const { t, tp, held, busy, problem, run } = useAmountTask(props);
+  const { t, tp, held, uncounted, recount, busy, problem, run } = useAmountTask(props);
   const locale = useLocale();
   const step = task.action === 'remove' ? 'remove' : 'default';
   const amount = formatMinor(settings.defaultMinor, settings.currency, locale);
@@ -260,9 +304,13 @@ export function ClearAmountDialog(props: TaskProps) {
             : t(`${step}-title`, { count: held.rows })
       }
       body={
-        <p role="status" className="m-0">
-          {body}
-        </p>
+        uncounted ? (
+          <Uncounted onRetry={recount} />
+        ) : (
+          <p role="status" className="m-0">
+            {body}
+          </p>
+        )
       }
       rowName=""
       confirmLabel={tp(`${step}.confirm`)}

@@ -749,8 +749,11 @@ export class FakeFreeDeliveryTargets implements FreeDeliveryTargets {
   readonly postcodes = new Map<string, string>();
   readonly approved = new Map<Id<'Seller'>, string>();
   readonly otherNames = new Map<Id<'Seller'>, string>();
-  areaOfPostcode(_market: MarketContext, postcode: string) {
-    return Promise.resolve(this.postcodes.get(postcode) ?? null);
+  async areaDirectory() {
+    return {
+      areas: await this.areasOf(),
+      areaOfPostcode: (postcode: string) => this.postcodes.get(postcode) ?? null,
+    };
   }
   approvedStoreNames(): Promise<ReadonlyMap<Id<'Seller'>, string> | 'unavailable'> {
     return Promise.resolve(this.sellersFail ? 'unavailable' : this.approved);

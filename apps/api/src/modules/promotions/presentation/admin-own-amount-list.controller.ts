@@ -270,7 +270,7 @@ export class AdminOwnAmountListController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'promotions.free-delivery-changed (the settings, the count or a row is not what was seen: ' +
+      'promotions.free-delivery-changed (the settings or the rows are not what was seen: ' +
       'read the list again) or promotions.invalid-state',
   })
   @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max, total)' })
@@ -289,18 +289,13 @@ export class AdminOwnAmountListController {
       'expectedVersion',
       'ids',
       'matching',
-      'expectedCount',
+      'expectedRows',
       'dryRun',
     ]);
     if (malformed !== null) throw malformed;
     const input = { ...(requestBody as object), kind: kindOf(kind) };
     const result = await this.change.execute(context, input);
-    const { matched, changed, version } = this.settle(
-      'promotions.own-amount-bulk-route',
-      context,
-      result,
-    );
-    return { matched, changed, version };
+    return this.settle('promotions.own-amount-bulk-route', context, result);
   }
 
   private settle<T>(

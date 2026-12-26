@@ -112,7 +112,8 @@ export function pagedQueryString<Row>(
  * menu). The list's own words live in the namespace `config.ns`:
  * `intro`, `tabs`, `tab.<id>`, `search.label`, `search.placeholder`, `sort.field.<id>`,
  * `sort.by`, `sort.order`, `sorted`, `col.<id>`, `filter.title`, `row-name`, `loading`, `match`,
- * `error.{unavailable,refused}`, `empty.{title,body,no-match,no-match-help}`, `select.*`,
+ * `error.{unavailable,refused}`, `empty.{title,body,no-match,no-match-help}` (a tab that is empty for
+ * its own reason has `empty.view-<tab>` in place of title and body), `select.*`,
  * `selection.*`, `actions.{header,for}`, `bulk.{button,selected,all-open,export}` and
  * `export.*`. The layout, spacing, states and phone behaviour are the kit's.
  *
@@ -132,6 +133,8 @@ export function PagedSuperList<Row>({
   dialogs,
   refreshKey = 0,
   onAnswer,
+  versionOf,
+  onSelectionDropped,
   csrfToken,
   dateRange,
   runtime,
@@ -155,6 +158,13 @@ export function PagedSuperList<Row>({
   readonly refreshKey?: number;
   /** Each good answer, whole (a list route may carry more than the contract, such as locales). */
   readonly onAnswer?: (answer: PagedAnswer<Row>) => void;
+  /**
+   * The version of what the rows show, for a bulk route that is asked with one. When an answer has
+   * another version than the one before (somebody else made a change), rows ticked on an earlier page
+   * are no longer what the admin saw: nothing stays ticked, and `onSelectionDropped` is told.
+   */
+  readonly versionOf?: (answer: PagedAnswer<Row>) => number | string;
+  readonly onSelectionDropped?: () => void;
   /** The session's CSRF token: with the list's `savedKey` it turns saved filters on. */
   readonly csrfToken?: string;
   /**
@@ -218,6 +228,10 @@ export function PagedSuperList<Row>({
   const latest = useRef(0);
   const onAnswerRef = useRef(onAnswer);
   onAnswerRef.current = onAnswer;
+  const versionOfRef = useRef(versionOf);
+  versionOfRef.current = versionOf;
+  const seenVersion = useRef<number | string | null>(null);
+  const dropSelection = useRef<() => void>(() => undefined);
   const datesRef = useRef<PagedDateRanges>({ fields, resolve: () => null });
   datesRef.current = { fields, resolve: dateRange ?? (() => null) };
   const storageKey = prefsKey('admin', marketId, accountId, `${config.ns}-columns`);
@@ -254,6 +268,9 @@ export function PagedSuperList<Row>({
         return;
       }
       setAnswer(result.body);
+      const version = versionOfRef.current?.(result.body) ?? null;
+      if (seenVersion.current !== null && version !== seenVersion.current) dropSelection.current();
+      seenVersion.current = version;
       onAnswerRef.current?.(result.body);
     },
     [config, paging],
@@ -287,9 +304,20 @@ export function PagedSuperList<Row>({
   const selection = useRowSelection(pageIds, SELECTION_MAX, listKey);
   // A change the page made (a decision) leaves nothing ticked.
   const clearSelection = selection.clear;
+  const refreshed = useRef(false);
+  const seenRefresh = useRef(refreshKey);
   useEffect(() => {
     clearSelection();
+    if (seenRefresh.current !== refreshKey) {
+      seenRefresh.current = refreshKey;
+      refreshed.current = true;
+    }
   }, [refreshKey, clearSelection]);
+  dropSelection.current = () => {
+    if (!selection.allMatching && selection.selected.size === 0) return;
+    clearSelection();
+    onSelectionDropped?.();
+  };
   const status = useListLoading(loading, answer !== null);
   useEffect(() => {
     if (!status.stalled) return;
@@ -299,10 +327,15 @@ export function PagedSuperList<Row>({
   }, [status.stalled]);
 
   useEffect(() => {
-    if (!loading && focusList.current) {
+    if (loading) return;
+    if (focusList.current) {
       focusList.current = false;
       listTop.current?.focus();
+    } else if (refreshed.current && document.activeElement === document.body) {
+      // The change took away what had the focus (the selection bar, a row): on to the list.
+      listTop.current?.focus({ preventScroll: true });
     }
+    refreshed.current = false;
   }, [loading, answer]);
 
   const mode: ListPagingMode = answer === null || answer.total === null ? 'prev-next' : 'pages';
@@ -381,7 +414,7 @@ export function PagedSuperList<Row>({
         : [
             {
               key: field.id,
-              label: ts('chip', { field: field.label, value }),
+              label: field.typed === undefined ? ts('chip', { field: field.label, value }) : value,
               onRemove: () => change({ filters: withoutFilter(field.id) }),
             },
           ];
@@ -538,12 +571,20 @@ export function PagedSuperList<Row>({
   const openSavedFilter = (filter: SavedFilter) =>
     openSaved(filter.id, queryOfPayload(config, defaults, filter.payload));
 
+  const emptyView = `empty.view-${query.tab}`;
+  const ownEmpty = !filtered && t.has(emptyView);
   const empty = (
     <EmptyState
       size="compact"
       icon={filtered ? 'search' : (config.icon ?? 'package')}
-      title={filtered ? t('empty.no-match') : t('empty.title')}
-      body={filtered ? t('empty.no-match-help') : t.has('empty.body') ? t('empty.body') : undefined}
+      title={filtered ? t('empty.no-match') : t(ownEmpty ? emptyView : 'empty.title')}
+      body={
+        filtered
+          ? t('empty.no-match-help')
+          : !ownEmpty && t.has('empty.body')
+            ? t('empty.body')
+            : undefined
+      }
       action={
         filtered ? (
           <Button
@@ -739,7 +780,9 @@ export function PagedSuperList<Row>({
                     id: field.id,
                     label: field.label,
                     options: [...field.options],
-                    ...(field.typed === undefined ? {} : { control: field.typed.control }),
+                    ...(field.typed === undefined
+                      ? {}
+                      : { control: field.typed.control, omitIs: true }),
                   }))}
                   values={query.filters}
                   labels={{
@@ -755,6 +798,7 @@ export function PagedSuperList<Row>({
                     cancel: ts('filter.cancel'),
                     apply: ts('filter.apply'),
                   }}
+                  problemOf={config.filterProblem}
                   onApply={(values) => change({ filters: values })}
                   close={close}
                 />

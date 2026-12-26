@@ -43,8 +43,9 @@ export interface PagedFilterField {
    */
   readonly range?: { readonly from: string; readonly to: string };
   /**
-   * A typed value (an amount): its own control in place of the options, and the words of its chip.
-   * The control gives '' while what is typed is not a value the route can take.
+   * A typed value (an amount): its own control in place of the options, and its whole chip ("Amount
+   * from $60.00"). The field's label joins the value by itself, so no "is" stands between them. The
+   * control says `invalid` while what is typed is not a value the route can take.
    */
   readonly typed?: {
     readonly control: (control: ListFilterControl) => ReactNode;
@@ -168,6 +169,8 @@ export interface PagedListConfig<Row> {
   readonly columnTabs?: Readonly<Record<string, readonly string[]>>;
   readonly columnDefs: (id: string, header: string) => SuperColumn<Row>;
   readonly rowActions: (row: Row) => readonly MenuItem[];
+  /** What is wrong with the filters together (from above to), shown in the panel; null for nothing. */
+  readonly filterProblem?: (filters: Readonly<Record<string, string>>) => string | null;
   /** Leaves the Actions column out while no row on the page has an action. */
   readonly hideEmptyActions?: boolean;
   /** Where a click on a row goes (its page, or a dialog): the row opens without the Actions menu. */

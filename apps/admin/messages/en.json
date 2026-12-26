@@ -24910,7 +24910,8 @@
       "default": "Default",
       "per-seller": "Amounts by seller",
       "open": "{amount}, change the free delivery amount of {name}",
-      "inactive": "Buyers do not get free delivery now. The amounts apply when it starts."
+      "inactive": "Buyers do not get free delivery now. The amounts apply when it starts.",
+      "unavailable": "Free delivery amounts can't be loaded right now. Reload the page to try again."
     }
   },
   "languages": {
@@ -39813,8 +39814,8 @@
       "filter": {
         "region": "State",
         "delivers": "We deliver here",
-        "amountFrom": "Lowest amount",
-        "amountTo": "Highest amount"
+        "amountFrom": "Amount from",
+        "amountTo": "Amount up to"
       },
       "invalid": "Enter an amount above zero, for example 60.00.",
       "counting": "Counting the selected rows…",
@@ -39837,12 +39838,21 @@
         "title": "Remove the amounts?",
         "title-one": "Remove the amount of {name}?",
         "body-one": "{name} is not in Service areas, so no buyer uses this amount. This cannot be undone.",
-        "confirm": "Remove"
+        "confirm": "Remove",
+        "done": "{count, plural, one {Amount removed for # unknown area} other {Amounts removed for # unknown areas}}"
       },
       "outdated": {
-        "title": "Nothing was changed",
+        "refused": "Nothing was changed",
+        "cleared": "Your selection was cleared",
         "body": "Someone else changed free delivery or the areas meanwhile. The list now shows the current amounts. Select the rows again."
-      }
+      },
+      "chip": {
+        "amountFrom": "Amount from {amount}",
+        "amountTo": "Amount up to {amount}"
+      },
+      "range": "\"Amount from\" is above \"Amount up to\". Change one of them.",
+      "uncounted": "The selected rows can't be counted right now, so nothing can be changed.",
+      "retry": "Try again"
     },
     "areas": {
       "no-access": "You do not have access to free delivery amounts.",
@@ -39892,7 +39902,10 @@
         "title": "No areas in this view",
         "body": "Areas come from Settings → Service areas.",
         "no-match": "No areas match",
-        "no-match-help": "Change the search or the filters, or clear them."
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No area has its own amount. All use the default.",
+        "view-default": "Every area has its own amount.",
+        "view-unknown": "Every saved amount belongs to a service area."
       },
       "select": {
         "page": "Select all areas on this page",
@@ -39992,7 +40005,9 @@
         "title": "No sellers in this view",
         "body": "Approved sellers show here, and any seller with its own amount.",
         "no-match": "No sellers match",
-        "no-match-help": "Change the search or the filters, or clear them."
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No seller has its own amount. All use the default.",
+        "view-default": "Every seller has its own amount."
       },
       "select": {
         "page": "Select all sellers on this page",

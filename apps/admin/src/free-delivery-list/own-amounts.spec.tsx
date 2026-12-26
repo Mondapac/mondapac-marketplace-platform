@@ -86,7 +86,12 @@ function serve(
   });
 }
 const counted: Bulk = ({ dryRun, ids }) =>
-  ok({ matched: ids?.length ?? 40, changed: 1, version: dryRun === true ? 7 : 8 });
+  ok({
+    matched: ids?.length ?? 40,
+    changed: 1,
+    version: dryRun === true ? 7 : 8,
+    ...(dryRun === true && ids === undefined ? { rowsKey: 'these-rows' } : {}),
+  });
 
 async function mount({
   kind = 'areas',
@@ -187,8 +192,9 @@ describe('Free delivery by area', () => {
     });
     await expectToast('Amount changed for 1 area');
     await waitFor(() => expect(lists().length).toBeGreaterThan(before));
-    // Nothing stays ticked after a change.
+    // Nothing stays ticked after a change, and the focus is on the list.
     expect(screen.queryByText('2 areas selected')).toBeNull();
+    await waitFor(() => expect(document.activeElement?.querySelector('table')).toBeTruthy());
   });
 
   it.each([40, null])(
@@ -207,7 +213,7 @@ describe('Free delivery by area', () => {
         action: 'default',
         expectedVersion: 7,
         matching: { view: 'all' },
-        expectedCount: 40,
+        expectedRows: 'these-rows',
       });
     },
   );
@@ -223,6 +229,7 @@ describe('Free delivery by area', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(bulks()).toHaveLength(2));
     expect(bulks()[1]?.[2]).toEqual({ action: 'remove', expectedVersion: 7, ids: ['lgoan'] });
+    await expectToast('Amount removed for 1 unknown area');
   });
 
   it('keeps the dialog and the ticked rows when the code dialog is closed', async () => {
@@ -233,6 +240,7 @@ describe('Free delivery by area', () => {
     fireEvent.click(button('Set amount'));
     const dialog = await inDialog('Set the amount for 1 area');
     fireEvent.change(dialog.getByLabelText('Free delivery from'), { target: { value: '50' } });
+    dialog.getByRole('button', { name: 'Set amount' }).focus();
     fireEvent.click(dialog.getByRole('button', { name: 'Set amount' }));
     await waitFor(() => expect(bulks()).toHaveLength(2));
     await waitFor(() =>
@@ -241,6 +249,10 @@ describe('Free delivery by area', () => {
       ),
     );
     expect(dialog.getByLabelText<HTMLInputElement>('Free delivery from').value).toBe('50');
+    // The focus is back on what was pressed, not lost behind the dialog.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Set amount' })),
+    );
     fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByText('1 area selected')).toBeTruthy();
   });
@@ -255,8 +267,9 @@ describe('Free delivery by area', () => {
     const dialog = await inDialog('Use the default for 1 area?');
     const before = lists().length;
     fireEvent.click(dialog.getByRole('button', { name: 'Use default' }));
-    expect(await screen.findByText('Nothing was changed')).toBeTruthy();
+    const notice = await screen.findByText('Nothing was changed');
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement?.contains(notice)).toBe(true);
     await waitFor(() => expect(lists().length).toBeGreaterThan(before));
   });
 
@@ -271,6 +284,87 @@ describe('Free delivery by area', () => {
     );
   });
 
+  it('says when the rows could not be counted, and counts them again', async () => {
+    let answers = 0;
+    await mount({
+      bulk: (body) => ((answers += 1) === 1 ? refused(500, 'internal') : counted(body)),
+    });
+    tick('Select Logan');
+    fireEvent.click(button('Set amount'));
+    expect(await screen.findByText(/selected rows can't be counted right now/)).toBeTruthy();
+    const dialog = within(screen.getByRole('dialog'));
+    const confirm = () => dialog.getByRole<HTMLButtonElement>('button', { name: 'Set amount' });
+    expect(confirm().disabled).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    await inDialog('Set the amount for 1 area');
+    expect(confirm().disabled).toBe(false);
+    expect(screen.queryByText(/can't be counted/)).toBeNull();
+  });
+
+  it('keeps rows ticked over pages, but not over a change somebody else made', async () => {
+    await mount();
+    tick('Select Logan');
+    fireEvent.click(button('Page 2'));
+    await waitFor(() => expect(lists().at(-1)?.[1]).toContain('page=2'));
+    expect(screen.getByText('1 area selected')).toBeTruthy();
+    serve([LOGAN, IPSWICH], { version: 8 }, counted, 40);
+    fireEvent.click(button('Page 1'));
+    expect(await screen.findByText('Your selection was cleared')).toBeTruthy();
+    expect(screen.queryByText('1 area selected')).toBeNull();
+    expect(screen.queryByText('Nothing was changed')).toBeNull();
+  });
+
+  it('exports the ticked rows with the columns on show', async () => {
+    const file = vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve(null) });
+    vi.stubGlobal('fetch', file);
+    await mount();
+    tick('Select Logan');
+    fireEvent.click(button('Export…'));
+    const dialog = await inDialog('Export areas');
+    fireEvent.click(dialog.getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(file).toHaveBeenCalled());
+    const url = new URL(String(file.mock.calls[0]?.[0]), 'http://panel');
+    expect(url.pathname).toBe(`/api/${AREAS}/export`);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      view: 'all',
+      ids: 'logan',
+      columns: 'region,delivers,amount,source',
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [/^Own amount/, 'No area has its own amount. All use the default.'],
+    [/^Default/, 'Every area has its own amount.'],
+  ])('says why the tab %s is empty', async (tab, text) => {
+    await mount();
+    serve([], {}, counted, 0);
+    fireEvent.click(button(tab));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText(/Areas come from/)).toBeNull();
+  });
+
+  it('does not drop an amount filter that cannot be read, nor a range that ends first', async () => {
+    await mount();
+    fireEvent.click(button(/^Filter/));
+    fireEvent.change(screen.getByLabelText('Field'), { target: { value: 'amountTo' } });
+    const typed = screen.getByRole('textbox', { name: 'Value' });
+    fireEvent.change(typed, { target: { value: 'abc' } });
+    const before = lists().length;
+    fireEvent.click(button('Apply'));
+    expect(screen.getByText(/Enter an amount above zero/)).toBeTruthy();
+    expect(document.activeElement).toBe(typed);
+    fireEvent.change(typed, { target: { value: '80' } });
+    fireEvent.click(button('Add condition'));
+    fireEvent.change(screen.getAllByLabelText('Field')[1]!, { target: { value: 'amountFrom' } });
+    fireEvent.change(screen.getAllByRole('textbox', { name: 'Value' })[1]!, {
+      target: { value: '90' },
+    });
+    fireEvent.click(button('Apply'));
+    expect(screen.getByText(/is above "Amount up to"/)).toBeTruthy();
+    expect(lists()).toHaveLength(before);
+  });
+
   it('filters by an amount typed in the Market currency, with a chip', async () => {
     await mount();
     fireEvent.click(button(/^Filter/));
@@ -278,7 +372,7 @@ describe('Free delivery by area', () => {
     const typed = screen.getByRole('textbox', { name: 'Value' });
     fireEvent.change(typed, { target: { value: '80' } });
     fireEvent.click(button('Apply'));
-    expect(await screen.findByText('Highest amount is $80.00')).toBeTruthy();
+    expect(await screen.findByText('Amount up to $80.00')).toBeTruthy();
     await waitFor(() => expect(lists().at(-1)?.[1]).toContain('amountTo=8000'));
   });
 

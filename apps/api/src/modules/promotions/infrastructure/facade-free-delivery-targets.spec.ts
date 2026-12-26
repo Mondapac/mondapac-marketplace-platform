@@ -53,14 +53,16 @@ describe('FacadeFreeDeliveryTargets', () => {
     expect(await targets(read).unknownSellers(CONTEXT, [seller(1)])).toBe('unavailable');
   });
 
-  it('finds the area of a postcode in the Market asked for', async () => {
+  it('finds the area of a postcode in the Market asked for, in the same read', async () => {
     const areaFor = jest.fn((_market: string, postcode: string) =>
       postcode === '4000' ? { code: 'a' } : undefined,
     );
     const market = testMarketContext('ZZ', 'default');
-    const read = targets(jest.fn(), jest.fn(), areaFor);
-    expect(await read.areaOfPostcode(market, '4000')).toBe('a');
-    expect(await read.areaOfPostcode(market, 'yarra')).toBeNull();
+    const read = targets(jest.fn(), jest.fn().mockReturnValue([]), areaFor);
+    const directory = await read.areaDirectory(market);
+    expect(directory.areas).toEqual([]);
+    expect(directory.areaOfPostcode('4000')).toBe('a');
+    expect(directory.areaOfPostcode('yarra')).toBeNull();
     expect(areaFor).toHaveBeenCalledWith('ZZ', '4000');
   });
 

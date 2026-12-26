@@ -9,12 +9,18 @@ export interface FreeDeliveryArea {
   readonly deliveryEnabled: boolean;
 }
 
+export interface FreeDeliveryAreas {
+  readonly areas: readonly FreeDeliveryArea[];
+  /** The code of the area that holds a full postcode; null for none, or for text that is none. */
+  readonly areaOfPostcode: (postcode: string) => string | null;
+}
+
 /** What an admin may give a free-delivery amount of its own: a service area or a seller. */
 export interface FreeDeliveryTargets {
   /** The Market's areas that are not archived. Throws when they cannot be read. */
   areasOf(market: MarketContext): Promise<readonly FreeDeliveryArea[]>;
-  /** The code of the area that holds a full postcode; null for none, or for text that is none. */
-  areaOfPostcode(market: MarketContext, postcode: string): Promise<string | null>;
+  /** The same areas with their postcode lookup, in one read. */
+  areaDirectory(market: MarketContext): Promise<FreeDeliveryAreas>;
   /** The approved public store names of the Market's sellers; `unavailable` when they cannot be read. */
   approvedStoreNames(
     context: CallContext,

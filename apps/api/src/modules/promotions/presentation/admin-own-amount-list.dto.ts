@@ -87,8 +87,11 @@ export class ChangeOwnAmountsRequest {
     description: 'Instead of ids: view, q and the filters, as the list takes them.',
   })
   matching?: object;
-  @ApiProperty({ required: false, description: 'How many rows matching held on the screen.' })
-  expectedCount?: number;
+  @ApiProperty({
+    required: false,
+    description: 'Required with matching, but for a dry run: the rowsKey its dry run answered.',
+  })
+  expectedRows?: string;
   @ApiProperty({ required: false, description: 'Only counts the rows; changes nothing.' })
   dryRun?: boolean;
 }
@@ -98,6 +101,11 @@ export class OwnAmountsChangedBody {
   @ApiProperty({ description: 'The rows that got another amount than they had.' })
   changed!: number;
   @ApiProperty() version!: number;
+  @ApiProperty({
+    required: false,
+    description: 'Of a dry run with matching: stands for exactly the rows it holds.',
+  })
+  rowsKey?: string;
 }
 
 const rowBody = (row: OwnAmountRow): OwnAmountRowBody => ({

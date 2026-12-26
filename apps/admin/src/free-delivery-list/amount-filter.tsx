@@ -27,7 +27,7 @@ export function AmountFilter({
       onChange={(event) => {
         setTyped(event.target.value);
         const parsed = parseAmount(event.target.value, currency);
-        onChange(parsed.ok ? parsed.minor : '');
+        onChange(parsed.ok ? parsed.minor : '', !parsed.ok && event.target.value.trim() !== '');
       }}
     />
   );

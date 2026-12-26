@@ -825,8 +825,15 @@ promotions itself and merges by code, as `sellers` never imports `promotions`. A
   (`own-amount-list-flow.ts`) for the page, the counts, the file and "everything that matches".
 - **One bulk change** (`set`, `default`, `remove`): at most 1000 rows, all or none, one version, one
   code when any effective amount goes down, one audit row each with a shared `batchId`. The server
-  works out what "matching" holds; another version, count or row answers 409 and changes nothing. A
-  dry run counts, so the dialog names the number also with Previous and next.
+  works out what "matching" holds. A dry run counts it, so the dialog names the number also with
+  Previous and next, and answers `rowsKey` (a hash of the ids), sent back as `expectedRows`: another
+  version or other rows, also as many, answer 409 and change nothing. In the panel, rows ticked
+  before somebody else's change are cleared with a notice.
+- **Names** are the directory's. A name edited in Settings › Service areas (ADR-0041) does not show
+  or search here yet: FE-20261226-free-delivery-edited-area-names.
+- **Limits**: over 5000 approved sellers the seller list answers 503
+  (FE-20261226-free-delivery-seller-list-limit); a change of 1000 rows holds the settings row for
+  about 1.5 seconds, as audit rows are written one by one.
 - **Unknown area** (a saved amount whose code is no service area, also an archived one) has a tab of
   its own and is not in All; it can only be removed. Clearing or removing asks first.
 - A seller that is not approved is listed only while it has an amount of its own.

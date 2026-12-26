@@ -3,6 +3,7 @@ import type { ServiceAreaReader } from '../../../platform/market-config/service-
 import { readAdminStoreNames, type SellersFacade } from '../../sellers';
 import type {
   FreeDeliveryArea,
+  FreeDeliveryAreas,
   FreeDeliveryTargets,
 } from '../application/ports/free-delivery-targets';
 
@@ -20,18 +21,20 @@ export class FacadeFreeDeliveryTargets implements FreeDeliveryTargets {
   ) {}
 
   async areasOf(market: MarketContext): Promise<readonly FreeDeliveryArea[]> {
-    const directory = await this.areas.directoryOf(market);
-    return directory.areasOf(market.marketId).map((area) => ({
-      code: area.code,
-      names: area.names,
-      region: area.region ?? null,
-      deliveryEnabled: area.deliveryEnabled,
-    }));
+    return (await this.areaDirectory(market)).areas;
   }
 
-  async areaOfPostcode(market: MarketContext, postcode: string): Promise<string | null> {
+  async areaDirectory(market: MarketContext): Promise<FreeDeliveryAreas> {
     const directory = await this.areas.directoryOf(market);
-    return directory.areaFor(market.marketId, postcode)?.code ?? null;
+    return {
+      areas: directory.areasOf(market.marketId).map((area) => ({
+        code: area.code,
+        names: area.names,
+        region: area.region ?? null,
+        deliveryEnabled: area.deliveryEnabled,
+      })),
+      areaOfPostcode: (postcode) => directory.areaFor(market.marketId, postcode)?.code ?? null,
+    };
   }
 
   async approvedStoreNames(context: CallContext) {

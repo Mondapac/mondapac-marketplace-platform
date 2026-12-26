@@ -66,6 +66,8 @@ export interface OwnAmountsChanged {
   readonly matched: number;
   readonly changed: number;
   readonly version: number;
+  /** Of a dry run on `matching`: stands for exactly its rows, sent back as `expectedRows`. */
+  readonly rowsKey?: string;
 }
 
 /** One row (from its Actions menu) or what the selection bar holds. */

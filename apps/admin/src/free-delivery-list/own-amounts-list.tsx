@@ -9,7 +9,7 @@ import {
   type SuperColumn,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { shortId } from '../shared/short-id.ts';
 import { DiscountStatus } from '../promotions-settings/discount-status.tsx';
@@ -57,6 +57,8 @@ const LISTS = {
 } as const;
 /** The tabs whose rows have a default to go back to. */
 const KNOWN_VIEWS = ['all', 'own', 'default'];
+const versionOf = (answer: PagedAnswer<OwnAmountRow>) =>
+  (answer as OwnAmountAnswer).settings.version;
 const AMOUNT_FILTERS = ['amountFrom', 'amountTo'] as const;
 
 /**
@@ -91,7 +93,12 @@ export function OwnAmountsList({
   const [settings, setSettings] = useState<OwnAmountSettings>(initial.settings);
   const [regions, setRegions] = useState(initial.regions);
   const [task, setTask] = useState<OwnAmountTask | null>(null);
-  const [outdated, setOutdated] = useState(false);
+  // Somebody else's change: it `refused` ours, or it `cleared` the rows ticked before it.
+  const [outdated, setOutdated] = useState<'refused' | 'cleared' | null>(null);
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (outdated !== null) notice.current?.focus();
+  }, [outdated]);
   const [refresh, setRefresh] = useState(0);
   const { currency } = settings;
 
@@ -101,7 +108,7 @@ export function OwnAmountsList({
     [kind, tp],
   );
   const open = useCallback((next: OwnAmountTask) => {
-    setOutdated(false);
+    setOutdated(null);
     setTask(next);
   }, []);
   const openRow = useCallback(
@@ -232,6 +239,10 @@ export function OwnAmountsList({
         ...(kind === 'areas' ? [bulk('remove', [UNKNOWN_VIEW])] : []),
       ],
       bulkInBar: true,
+      filterProblem: ({ amountFrom, amountTo }) =>
+        amountFrom !== undefined && amountTo !== undefined && BigInt(amountFrom) > BigInt(amountTo)
+          ? tp('range')
+          : null,
       icon: 'search',
       savedKey: OWN_AMOUNTS_SAVED_KEY[kind],
       savedViews: true,
@@ -262,7 +273,8 @@ export function OwnAmountsList({
           control: (control: ListFilterControl) => (
             <AmountFilter {...control} key={id} currency={currency} />
           ),
-          chip: (value: string) => formatMinor(value, currency, locale),
+          chip: (value: string) =>
+            tp(`chip.${id}`, { amount: formatMinor(value, currency, locale) }),
         },
       })),
     ],
@@ -281,6 +293,7 @@ export function OwnAmountsList({
     [kind],
   );
 
+  const onSelectionDropped = useCallback(() => setOutdated('cleared'), []);
   const reload = useCallback(() => setRefresh((value) => value + 1), []);
   const usedMode = kind === 'areas' ? 'WHOLE_CART' : 'PER_SELLER';
   const other = kind === 'areas' ? 'sellers' : 'areas';
@@ -297,7 +310,7 @@ export function OwnAmountsList({
           onChanged: reload,
           onOutdated: () => {
             setTask(null);
-            setOutdated(true);
+            setOutdated('refused');
             reload();
           },
         };
@@ -322,11 +335,13 @@ export function OwnAmountsList({
           </div>
         </Banner>
       )}
-      {outdated ? (
-        <Banner tone="attention" title={tp('outdated.title')}>
-          <p className="m-0">{tp('outdated.body')}</p>
-        </Banner>
-      ) : null}
+      {outdated === null ? null : (
+        <div ref={notice} tabIndex={-1} className="outline-none">
+          <Banner tone="attention" title={tp(`outdated.${outdated}`)}>
+            <p className="m-0">{tp('outdated.body')}</p>
+          </Banner>
+        </div>
+      )}
       <p className="m-0 text-sm text-fg-secondary">
         {t('default-line', { amount: formatMinor(settings.defaultMinor, currency, locale) })}{' '}
         {canOpenRules ? (
@@ -345,6 +360,8 @@ export function OwnAmountsList({
         csrfToken={csrfToken}
         refreshKey={refresh}
         onAnswer={onAnswer}
+        versionOf={versionOf}
+        onSelectionDropped={onSelectionDropped}
         dialogs={
           taskProps === null ? null : taskProps.task.action === 'set' ? (
             <SetAmountDialog {...taskProps} />
