@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { joinCircles, radiusOf, shares, splitView, spotsOf, type Spot } from './circles.ts';
+import {
+  joinCircles,
+  namesWithRoom,
+  radiusOf,
+  shares,
+  splitView,
+  spotsOf,
+  type Spot,
+} from './circles.ts';
 import {
   boxOfView,
   fitBox,
@@ -81,6 +89,30 @@ describe('the projection', () => {
     };
     expect(mainBox([land])).toEqual([20, 10, 24, 14]);
     expect(mainBox([])).toBeNull();
+  });
+});
+
+describe('the names under the circles', () => {
+  const at = (
+    key: string,
+    x: number,
+    y: number,
+    radius = 15,
+    name: string | null = 'Ten lettrs',
+  ) => ({
+    key,
+    name,
+    x,
+    y,
+    radius,
+  });
+
+  it('gives the room to the larger circle, and covers no circle', () => {
+    // Both names would stand on one line, 50 px apart.
+    expect([...namesWithRoom([at('small', 50, 0, 12), at('large', 0, 0, 20)])]).toEqual(['large']);
+    expect(namesWithRoom([at('a', 0, 0), at('b', 200, 0)]).size).toBe(2);
+    // A circle without a name of its own stands where the name would be.
+    expect(namesWithRoom([at('a', 0, 0), at('joined', 10, 30, 15, null)]).size).toBe(0);
   });
 });
 
