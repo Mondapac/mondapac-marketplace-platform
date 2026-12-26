@@ -405,7 +405,9 @@ The admin Credit requests list (`admin.wallet.credit-requests`, key `wallet.cred
 saved filters through `lists` (`application/saved-filters/list-definitions.ts`). `requestedBy=me`
 is saved as `me`, so it means whoever opens the filter. Sharing one needs the new unprotected key
 `wallet.saved-filter.share` (with the protected view key); no role is seeded with it. See
-docs/modules/lists/notes.md.
+docs/modules/lists/notes.md. In the admin panel since accounting PR 0.1: the document keeps the
+words of the filter panel (the date as the preset `requested`, `requestedBy` only as `me`), never
+search text or an account id.
 
 ## Balances of many customers for the admin Customers list (24 Dec 2026)
 

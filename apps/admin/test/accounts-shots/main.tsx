@@ -8,7 +8,13 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
       <h1 className="mb-2 text-2xl font-semibold">{messages.payments.accounts.title}</h1>
-      <AccountsList paging="pages" accountId="shots" marketId="AU" zone="Australia/Brisbane" />
+      <AccountsList
+        paging="pages"
+        accountId="shots"
+        marketId="AU"
+        zone="Australia/Brisbane"
+        csrfToken="c"
+      />
     </main>
   </NextIntlClientProvider>,
 );

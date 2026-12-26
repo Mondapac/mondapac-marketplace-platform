@@ -6,7 +6,7 @@ import {
 import { AdminListConnectedAccounts } from '../use-cases/admin-list-connected-accounts.use-case';
 
 // The saved-filter document of the admin Seller accounts list (super list phase 4, PR10): closed
-// and versioned, no views, read by the list's own selector, stored in canonical form.
+// and versioned, in the words of the list's filter panel, with its status tab as the view.
 
 const ID = '01990000-0000-7000-8000-00000000B001';
 const [LIST] = PAYMENTS_LISTS;
@@ -27,44 +27,30 @@ describe('the payments saved-filter list', () => {
     expect(LIST.shareKey).toBe(PAYMENTS_SAVED_FILTER_SHARE.key);
   });
 
-  it('keeps a document in its canonical form: a seller id or a store-name search as q', () => {
-    const byId = LIST.parsePayload({
+  it('keeps the status tab as the view and the date as a preset', () => {
+    const document = {
       ...BASE,
-      q: ID,
-      filters: { status: 'enabled', ready: 'no', waiting: 'paused', from: '2026-11-01T00:00:00Z' },
-    });
-    expect(byId).toEqual({
-      ok: true,
-      value: {
-        ...BASE,
-        q: ID.toLowerCase(),
-        filters: {
-          status: 'enabled',
-          ready: 'no',
-          waiting: 'paused',
-          from: '2026-11-01T00:00:00Z',
-        },
-      },
-    });
-    if (byId.ok) expect(LIST.parsePayload(byId.value)).toEqual(byId);
-    expect(LIST.parsePayload({ ...BASE, q: '  Corner Store ', filters: {} })).toEqual({
-      ok: true,
-      value: { ...BASE, q: 'Corner Store', filters: {} },
-    });
+      view: 'restricted',
+      filters: { ready: 'no', requirements: 'past-due', waiting: 'paused', created: 'last-month' },
+    };
+    expect(LIST.parsePayload(document)).toEqual({ ok: true, value: document });
+    // A document that names no view opens on All.
+    expect(LIST.parsePayload({ v: 1 })).toEqual({ ok: true, value: { v: 1, view: 'all' } });
   });
 
   it.each([
-    [{ ...BASE, view: 'all' }, 'payload.view', 'unknown'],
-    [{ ...BASE, paging: 'pages' }, 'payload.paging', 'unknown'],
-    [{ ...BASE, filters: { sellerId: ID } }, 'payload.filters.sellerId', 'unknown'],
-    [{ ...BASE, v: '1' }, 'payload.v', 'value'],
-    [{ ...BASE, sort: 'amount' }, 'payload.sort', 'value'],
-    [{ ...BASE, direction: 'DESC' }, 'payload.direction', 'value'],
-    [{ ...BASE, filters: { ready: 'true' } }, 'payload.filters.ready', 'value'],
-    [{ ...BASE, filters: { requirements: 'soon' } }, 'payload.filters.requirements', 'value'],
-    [{ ...BASE, q: 'x' }, 'payload.q', 'length'],
-    [{ ...BASE, filters: { from: '2026-11-01' } }, 'payload.filters.from', 'format'],
-  ])('refuses a document that is not one the list accepts (%#)', (payload, path, code) => {
-    expect(fieldsOf(LIST.parsePayload(payload))).toContainEqual({ path, code });
+    [{ view: 'closed' }, 'payload.view', 'value'],
+    [{ paging: 'pages' }, 'payload.paging', 'unknown'],
+    [{ q: 'Corner Store' }, 'payload.q', 'unknown'],
+    [{ filters: { status: 'enabled' } }, 'payload.filters.status', 'unknown'],
+    [{ filters: { sellerId: ID } }, 'payload.filters.sellerId', 'unknown'],
+    [{ v: '1' }, 'payload.v', 'value'],
+    [{ sort: 'amount' }, 'payload.sort', 'value'],
+    [{ direction: 'DESC' }, 'payload.direction', 'value'],
+    [{ filters: { ready: 'true' } }, 'payload.filters.ready', 'value'],
+    [{ filters: { requirements: 'soon' } }, 'payload.filters.requirements', 'value'],
+    [{ filters: { created: '2026-11-01' } }, 'payload.filters.created', 'value'],
+  ])('refuses a document the panel cannot open (%#)', (part, path, code) => {
+    expect(fieldsOf(LIST.parsePayload({ ...BASE, ...part }))).toEqual([{ path, code }]);
   });
 });

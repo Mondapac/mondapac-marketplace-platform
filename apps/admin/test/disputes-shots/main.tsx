@@ -13,6 +13,7 @@ createRoot(document.getElementById('root')!).render(
         accountId="shots"
         marketId="AU"
         zone="Australia/Brisbane"
+        csrfToken="c"
         initialView="all"
       />
     </main>

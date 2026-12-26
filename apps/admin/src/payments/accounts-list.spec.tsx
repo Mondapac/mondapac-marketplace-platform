@@ -99,7 +99,13 @@ const lastParams = () => {
 function mount(paging: 'pages' | 'prev-next' = 'pages') {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <AccountsList paging={paging} accountId="acc-1" marketId="AU" zone={BRISBANE} />
+      <AccountsList
+        paging={paging}
+        accountId="acc-1"
+        marketId="AU"
+        zone={BRISBANE}
+        csrfToken="csrf-1"
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -546,5 +552,107 @@ describe('Seller accounts list: review follow-ups', () => {
     await waitFor(() => expect(lastParams()['q']).toBe('cedar lane'));
     expect(await screen.findByText('The seller accounts could not be loaded.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+});
+
+describe('Seller accounts list: saved filters', () => {
+  const SAVED = 'lists/admin/saved-filters';
+  const item = {
+    id: '0190a000-0000-7000-8000-0000000000f1',
+    listKey: 'admin.payments.connected-accounts',
+    name: 'My tab',
+    visibility: 'everyone',
+    payload: {
+      v: 1,
+      view: 'restricted',
+      filters: { requirements: 'past-due', created: 'last-month' },
+      sort: 'requirements',
+      direction: 'asc',
+    },
+    ownedByMe: true,
+    canManage: true,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+  };
+  const answer = (body: unknown) => Promise.resolve({ ok: true, status: 200, body } as never);
+  /** The list as `serve` answers it, with the saved-filter routes beside it. */
+  function serveSaved(canShare = false) {
+    serve(() => pageOf([row()]));
+    const listed = call.getMockImplementation()!;
+    let items: unknown[] = [item];
+    call.mockImplementation((method, path, body, token) => {
+      if (!path.startsWith(SAVED)) return listed(method, path, body, token);
+      if (method === 'GET') return answer({ items, canShare });
+      const made = { ...item, ...(body as object), id: '0190a000-0000-7000-8000-0000000000f2' };
+      items = [...items, made];
+      return answer(made);
+    });
+  }
+
+  it('opens a saved filter as a tab, with its view, filters and sort', async () => {
+    serveSaved();
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'My tab' }));
+    await waitFor(() =>
+      expect(lastParams()).toMatchObject({
+        status: 'restricted',
+        requirements: 'past-due',
+        sort: 'requirements',
+        direction: 'asc',
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Manage filters' })).toBeTruthy();
+    // The tab is saved already: Save filter is not offered on it.
+    expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
+    // Back on a built-in tab nothing of the saved filter is left.
+    fireEvent.click(screen.getByRole('button', { name: /^Rejected/ }));
+    await waitFor(() => expect(lastParams()).not.toHaveProperty('requirements'));
+  });
+
+  it('saves the view, filters and sort for every admin, with the date as a preset', async () => {
+    serveSaved(true);
+    mount('prev-next');
+    fireEvent.click(await screen.findByRole('button', { name: 'My tab' }));
+    await waitFor(() => expect(lastParams()).toHaveProperty('requirements'));
+    // Any change leaves the saved tab; what is on show can then be saved again.
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove filter Created/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
+    expect(dialog.textContent).toContain('Restricted');
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Another' } });
+    fireEvent.click(within(dialog).getByLabelText(/^Everyone/));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        SAVED,
+        {
+          listKey: 'admin.payments.connected-accounts',
+          name: 'Another',
+          visibility: 'everyone',
+          payload: {
+            v: 1,
+            view: 'restricted',
+            filters: { requirements: 'past-due' },
+            sort: 'requirements',
+            direction: 'asc',
+          },
+        },
+        'csrf-1',
+      ),
+    );
+    // The new filter is the tab on show.
+    const tab = await screen.findByRole('button', { name: 'Another' });
+    await waitFor(() => expect(tab.getAttribute('aria-pressed')).toBe('true'));
+  });
+
+  it('shows no saved-filter control while the route cannot answer', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByRole('table');
+    await waitFor(() =>
+      expect(call.mock.calls.some((entry) => entry[1].startsWith(SAVED))).toBe(true),
+    );
+    expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
   });
 });

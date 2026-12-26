@@ -29270,7 +29270,9 @@
         "move-down": "Move {name} down"
       },
       "summary-sort": "Sorted by {field}",
-      "summary-sort-order": "Sorted by {field}, {order}"
+      "summary-sort-order": "Sorted by {field}, {order}",
+      "not-saved-search": "The search text is not saved",
+      "not-saved-seller": "The seller is not saved"
     },
     "export": {
       "menu": "Export",

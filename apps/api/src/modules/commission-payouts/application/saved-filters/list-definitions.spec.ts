@@ -11,7 +11,7 @@ import { ListDisputes } from '../use-cases/list-disputes.use-case';
 import { ListPayouts } from '../use-cases/list-payouts.use-case';
 
 // The saved-filter documents of the admin Payouts and Disputes lists (super list phase 4, PR10):
-// closed and versioned, read by each list's own selector, stored in canonical form.
+// closed and versioned, in the words of each list's filter panel, stored in canonical form.
 
 const ID = '01990000-0000-7000-8000-00000000A001';
 const listOf = (key: string) => {
@@ -37,130 +37,68 @@ describe('the commission-payouts saved-filter lists', () => {
     }
   });
 
-  it('keeps a payouts document in its canonical form', () => {
-    const result = PAYOUTS.parsePayload({
+  it('keeps the words of the payouts filter panel, dates as presets and amounts as steps', () => {
+    const document = {
       v: 1,
       view: 'sending',
-      q: ` ${ID} `,
       filters: {
-        status: 'INSTRUCTED',
-        search: '  Halal Corner ',
-        sellerId: ID,
+        status: 'instructed',
         approvalMode: 'MANUAL',
-        from: '2026-11-01T00:00:00.000Z',
-        to: '2026-11-10T00:00:00+10:00',
-        minAmount: '0100',
-        maxAmount: '',
+        created: 'last-7-days',
+        minAmount: '100',
+        maxAmount: '5000',
       },
       sort: 'amount',
       direction: 'asc',
-    });
-
-    expect(result).toEqual({
-      ok: true,
-      value: {
-        v: 1,
-        view: 'sending',
-        q: ID.toLowerCase(),
-        filters: {
-          status: 'instructed',
-          search: 'Halal Corner',
-          sellerId: ID.toLowerCase(),
-          approvalMode: 'MANUAL',
-          from: '2026-11-01T00:00:00Z',
-          to: '2026-11-09T14:00:00Z',
-          minAmount: '100',
-        },
-        sort: 'amount',
-        direction: 'asc',
-      },
-    });
-    // The canonical form reads back to itself.
-    if (result.ok) expect(PAYOUTS.parsePayload(result.value)).toEqual(result);
+    };
+    expect(PAYOUTS.parsePayload(document)).toEqual({ ok: true, value: document });
   });
 
-  it('keeps a disputes document in its canonical form, without empty parts', () => {
+  it('keeps the words of the disputes filter panel, without empty parts', () => {
+    const document = {
+      v: 1,
+      view: 'needs-response',
+      filters: { money: 'withdrawn', evidenceDue: 'next-3-days', opened: 'this-month' },
+      sort: 'evidence-due',
+      direction: 'asc',
+    };
     expect(
-      DISPUTES.parsePayload({
-        v: 1,
-        view: 'all',
-        filters: { money: 'withdrawn', dueBefore: '2026-11-20T00:00:00Z' },
-        sort: 'evidence-due',
-        direction: 'desc',
-      }),
-    ).toEqual({
-      ok: true,
-      value: {
-        v: 1,
-        view: 'all',
-        filters: { money: 'withdrawn', dueBefore: '2026-11-20T00:00:00Z' },
-        sort: 'evidence-due',
-        direction: 'desc',
-      },
-    });
+      DISPUTES.parsePayload({ ...document, filters: { ...document.filters, status: '' } }),
+    ).toEqual({ ok: true, value: document });
+    // A document that names no view opens on All.
+    expect(DISPUTES.parsePayload({ v: 1 })).toEqual({ ok: true, value: { v: 1, view: 'all' } });
   });
 
   it.each([
-    [{ v: 1, view: 'all', sort: 'created', direction: 'desc', page: 2 }, 'payload.page', 'unknown'],
-    [
-      { v: 1, view: 'all', filters: { cursor: 'x' }, sort: 'created', direction: 'desc' },
-      'payload.filters.cursor',
-      'unknown',
-    ],
-    [{ v: 2, view: 'all', sort: 'created', direction: 'desc' }, 'payload.v', 'value'],
-    [{ v: 1, sort: 'created', direction: 'desc' }, 'payload.view', 'required'],
-    [{ v: 1, view: 'held', sort: 'created', direction: 'desc' }, 'payload.view', 'value'],
-    [{ v: 1, view: 'all', sort: 'opened', direction: 'desc' }, 'payload.sort', 'value'],
-    [{ v: 1, view: 'all', sort: 'created', direction: 'up' }, 'payload.direction', 'value'],
-    [
-      { v: 1, view: 'all', filters: { approvalMode: 'auto' }, sort: 'created', direction: 'desc' },
-      'payload.filters.approvalMode',
-      'value',
-    ],
-    [
-      { v: 1, view: 'all', filters: { minAmount: '1.5' }, sort: 'created', direction: 'desc' },
-      'payload.filters.minAmount',
-      'format',
-    ],
-    [
-      { v: 1, view: 'all', filters: { search: 'x' }, sort: 'created', direction: 'desc' },
-      'payload.filters.search',
-      'length',
-    ],
-    [
-      {
-        v: 1,
-        view: 'all',
-        filters: { from: '2026-11-02T00:00:00Z', to: '2026-11-01T00:00:00Z' },
-        sort: 'created',
-        direction: 'desc',
-      },
-      'payload.filters.to',
-      'range',
-    ],
-    [
-      { v: 1, view: 'all', q: 'not-an-id', sort: 'created', direction: 'desc' },
-      'payload.q',
-      'format',
-    ],
-    [
-      { v: 1, view: 'all', filters: { sellerId: 7 }, sort: 'created', direction: 'desc' },
-      'payload.filters.sellerId',
-      'type',
-    ],
-  ])('refuses a payouts document that is not one the list accepts (%#)', (payload, path, code) => {
-    expect(fieldsOf(PAYOUTS.parsePayload(payload))).toContainEqual({ path, code });
+    [{ page: 2 }, 'payload.page', 'unknown'],
+    [{ q: ID }, 'payload.q', 'unknown'],
+    [{ v: 2 }, 'payload.v', 'value'],
+    [{ view: 'held' }, 'payload.view', 'value'],
+    [{ sort: 'opened' }, 'payload.sort', 'value'],
+    [{ direction: 'up' }, 'payload.direction', 'value'],
+    [{ filters: { search: 'Halal' } }, 'payload.filters.search', 'unknown'],
+    [{ filters: { sellerId: ID } }, 'payload.filters.sellerId', 'unknown'],
+    [{ filters: { from: '2026-11-01T00:00:00Z' } }, 'payload.filters.from', 'unknown'],
+    [{ filters: { created: '2026-11-01' } }, 'payload.filters.created', 'value'],
+    [{ filters: { approvalMode: 'auto' } }, 'payload.filters.approvalMode', 'value'],
+    [{ filters: { minAmount: '250' } }, 'payload.filters.minAmount', 'value'],
+    [{ filters: { minAmount: '500', maxAmount: '100' } }, 'payload.filters.maxAmount', 'range'],
+    [{ view: 'paid', filters: { status: 'failed' } }, 'payload.filters.status', 'outside-view'],
+  ])('refuses a payouts document the panel cannot open (%#)', (part, path, code) => {
+    expect(fieldsOf(PAYOUTS.parsePayload({ v: 1, view: 'all', ...part }))).toEqual([
+      { path, code },
+    ]);
   });
 
-  it('refuses a disputes document with the older `filter` key or a payouts sort', () => {
-    const base = { v: 1, view: 'all', sort: 'opened', direction: 'desc' };
-    expect(fieldsOf(DISPUTES.parsePayload({ ...base, filters: { filter: 'open' } }))).toEqual([
-      { path: 'payload.filters.filter', code: 'unknown' },
+  it.each([
+    [{ filters: { filter: 'open' } }, 'payload.filters.filter', 'unknown'],
+    [{ filters: { dueBefore: '2026-11-20T00:00:00Z' } }, 'payload.filters.dueBefore', 'unknown'],
+    [{ filters: { evidenceDue: 'soon' } }, 'payload.filters.evidenceDue', 'value'],
+    [{ sort: 'slot' }, 'payload.sort', 'value'],
+  ])('refuses a disputes document the panel cannot open (%#)', (part, path, code) => {
+    expect(fieldsOf(DISPUTES.parsePayload({ v: 1, view: 'all', ...part }))).toEqual([
+      { path, code },
     ]);
-    expect(fieldsOf(DISPUTES.parsePayload({ ...base, sort: 'slot' }))).toEqual([
-      { path: 'payload.sort', code: 'value' },
-    ]);
-    expect(fieldsOf(DISPUTES.parsePayload('{}'))).toEqual([{ path: 'payload', code: 'type' }]);
   });
 
   describe('the seller Earnings › Payouts list (33)', () => {

@@ -22,7 +22,8 @@ import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../sales/cursor-paging.ts';
 import { stepStack } from '../sales/cursor-paging.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { useSavedTabs } from '../sales/use-saved-tabs.tsx';
+import { listText, numberFormat, partsText } from '../shared/intl.ts';
 import { CreditDecideDialogs, CreditDetailsDialog } from './list/credit-requests-dialogs.tsx';
 import type { DecideAsk } from './list/credit-requests-dialogs.tsx';
 import {
@@ -52,6 +53,7 @@ import {
   type ViewCounts,
 } from './list/credit-requests-list-types.ts';
 import { creditSearchRoute, queryString } from './list/credit-requests-query.ts';
+import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/credit-requests-saved.ts';
 import { CreditRequestsSortPanel } from './list/credit-requests-sort-panel.tsx';
 import { CreditRequestsTable } from './list/credit-requests-table.tsx';
 import { formatMinor } from './money.ts';
@@ -88,7 +90,8 @@ const withSearch = (current: Query, text: string): Query =>
  * numbers with a total and any sort, or Previous and Next, newest requested first. Rows can be
  * selected for the one bulk action, Export; money is never decided in bulk. Approve and Reject are
  * in the row menu and ask to confirm (Approve: a typed id and a two-step code); the list reads its
- * rows again after each, nothing is edited in place. Saved filters wait for their API (#1061).
+ * rows again after each, nothing is edited in place. Saved filters (personal and
+ * shared) are tabs after the built-in ones.
  */
 export function CreditRequestsList({
   paging,
@@ -113,14 +116,22 @@ export function CreditRequestsList({
   const ts = useTranslations('sales-lists');
   const tl = useTranslations('load');
   const locale = useLocale();
-  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } =
-    useSuperListQuery<Query>({
-      defaultQuery: { ...DEFAULT_QUERY, view: initialView },
-      forView,
-      withView,
-      searchOf,
-      withSearch,
-    });
+  const list = useSuperListQuery<Query>({
+    defaultQuery: { ...DEFAULT_QUERY, view: initialView },
+    forView,
+    withView,
+    searchOf,
+    withSearch,
+  });
+  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } = list;
+  const savedTabs = useSavedTabs({
+    listKey: LIST_KEY,
+    idPrefix: 'credit-requests',
+    csrfToken,
+    list,
+    payloadOf: (shown) => payloadOf(shown, paging),
+    queryOf,
+  });
   // A change of what is listed starts on the first page with no cursor.
   const changeList = (patch: Partial<Query>) => change({ cursors: [], ...patch });
 
@@ -324,6 +335,20 @@ export function CreditRequestsList({
   const sortOrder = t(
     `sort.${sortable ? query.sort : 'requested'}.${!sortable || query.direction === 'desc' ? 'first' : 'second'}`,
   );
+  // Save filter is offered on a built-in tab when a filter is on and the list took the query.
+  const saveLink = filterCount(query.filters) > 0 && failure !== 'refused' ? savedTabs.save : null;
+  // What a saved filter holds, in words (the save dialog shows it), and what it leaves out.
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
+      ...(sortable && sortedOtherwise(query)
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+      ...(chips.some((chip) => chip.key === 'search') ? [ts('saved.not-saved-search')] : []),
+    ],
+    locale,
+  );
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
   // After a decision (or a refusal that shows the row is out of date) the list reads its rows
@@ -449,14 +474,18 @@ export function CreditRequestsList({
         }
         views={{
           label: t('views-label'),
-          activeId: query.view,
-          onSelect: (id) => openView(id),
-          items: VIEWS.map((view) => ({
-            id: view,
-            label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view])})`}`,
-          })),
-          // Saved filters for this list arrive with their API (#1061).
-          manage: null,
+          activeId: list.savedId ?? query.view,
+          onSelect: (id) => {
+            if (!savedTabs.select(id)) openView(id);
+          },
+          items: [
+            ...VIEWS.map((view) => ({
+              id: view,
+              label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view])})`}`,
+            })),
+            ...savedTabs.items,
+          ],
+          manage: savedTabs.manage,
         }}
         search={{
           label: t('search.label'),
@@ -517,6 +546,7 @@ export function CreditRequestsList({
             ? {
                 chips,
                 clearAll: { label: ts('clear-all'), onClick: clearAll },
+                ...(saveLink === null ? {} : { save: saveLink }),
                 status: total === null || failure !== null ? '' : t('match', { count: total }),
               }
             : null
@@ -538,6 +568,7 @@ export function CreditRequestsList({
         loadingLabel={tw('loading')}
         slowLabel={tl('slow')}
         ready={answer !== null}
+        dialogs={savedTabs.dialogs(summary)}
         table={table}
         pagination={
           answer !== null && answer.entries.length > 0 && failure === null

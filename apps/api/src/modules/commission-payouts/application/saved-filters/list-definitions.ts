@@ -3,6 +3,7 @@ import {
   closedListPayloadParser,
   SAVED_DATE_PRESETS,
   savedListPayloadParser,
+  type ClosedListPayload,
   type ListDefinition,
   type ListQueryField,
 } from '../../../lists';
@@ -21,96 +22,93 @@ import {
   HOLD_SORT_KEYS,
   LEDGER_SORT_KEYS,
 } from '../../domain/seller-page-lists';
-import { DISPUTE_LIST_VIEWS, DISPUTE_SORT_KEYS } from '../../domain/admin-dispute-list';
-import { PAYOUT_LIST_VIEWS, PAYOUT_SORT_KEYS } from '../../domain/admin-payout-list';
+import {
+  DISPUTE_LIST_VIEWS,
+  DISPUTE_MONEY_STATES,
+  DISPUTE_SORT_KEYS,
+} from '../../domain/admin-dispute-list';
+import {
+  PAYOUT_LIST_VIEWS,
+  PAYOUT_SORT_KEYS,
+  PAYOUT_VIEW_STATES,
+} from '../../domain/admin-payout-list';
+import { DISPUTE_STATUSES } from '../../domain/dispute';
+import { PAYOUT_STATES } from '../../domain/payout';
+import { APPROVAL_MODES } from '../../domain/payout-terms';
 import { OWN_PAYOUT_SORT_KEYS } from '../../domain/own-payout-list';
-import { parseDisputeSelector } from '../admin-dispute-list-flow';
-import { parsePayoutSelector } from '../admin-payout-list-flow';
 import { parseOwnPayoutSelector } from '../own-payout-list-flow';
 
 // The lists commission-payouts registers with `lists` (super list phase 4, PR10) so they have
 // saved filters through the generic routes: the admin Payouts list (21) and the admin Disputes
-// list (23); and, on the seller routes, the seller Earnings › Payouts list (33). The selector
-// keys of a saved filter go through the list's own reading, so a saved value is exactly one the
-// list accepts; the keys are the ones that guard each list.
+// list (23); and, on the seller routes, the seller Earnings › Payouts list (33). The keys are the
+// ones that guard each list. The admin lists save the words of their filter panel: a date is a
+// relative preset and an amount a whole-unit step, so a shared "last 7 days" stays the last 7 days.
+// Search text and the seller of a link are never saved. The seller list still goes through its own
+// query reading.
+
+/** A lowest amount above the highest one: the list would refuse it. */
+const amountRange = (
+  filters: ClosedListPayload['filters'],
+): readonly { readonly path: string; readonly code: string }[] => {
+  const min = filters?.['minAmount'];
+  const max = filters?.['maxAmount'];
+  return typeof min === 'string' && typeof max === 'string' && Number(min) > Number(max)
+    ? [{ path: 'payload.filters.maxAmount', code: 'range' }]
+    : [];
+};
+
+/** The amounts the Payouts filter panel offers, in whole units of the Market currency. */
+const PAYOUT_AMOUNT_STEPS = ['10', '50', '100', '500', '1000', '5000'] as const;
 
 const PAYOUTS: ListDefinition = {
   listKey: 'admin.commission-payouts.payouts',
   population: 'admin',
   viewKey: COMMISSION_PAYOUTS_PAYOUT_VIEW.key,
   shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
-  parsePayload: savedListPayloadParser({
+  parsePayload: closedListPayloadParser({
     views: PAYOUT_LIST_VIEWS,
-    filterKeys: [
-      'status',
-      'search',
-      'sellerId',
-      'approvalMode',
-      'from',
-      'to',
-      'minAmount',
-      'maxAmount',
+    defaultView: 'all',
+    filters: [
+      ['status', { kind: 'word', values: PAYOUT_STATES }],
+      ['approvalMode', { kind: 'word', values: APPROVAL_MODES }],
+      ['created', { kind: 'word', values: SAVED_DATE_PRESETS }],
+      ['minAmount', { kind: 'word', values: PAYOUT_AMOUNT_STEPS }],
+      ['maxAmount', { kind: 'word', values: PAYOUT_AMOUNT_STEPS }],
     ],
     sorts: PAYOUT_SORT_KEYS,
-    read(query) {
-      const fields: ListQueryField[] = [];
-      const { filter, search } = parsePayoutSelector(query, fields);
-      return {
-        fields,
-        canonical: canonicalQuery({
-          q: filter.payoutId,
-          status: filter.state,
-          search,
-          sellerId: filter.sellerId,
-          approvalMode: filter.approvalMode,
-          from: filter.from,
-          to: filter.to,
-          minAmount: filter.minAmount,
-          maxAmount: filter.maxAmount,
-        }),
-      };
+    check: ({ view, filters }) => {
+      const states: readonly string[] =
+        PAYOUT_VIEW_STATES[view as keyof typeof PAYOUT_VIEW_STATES] ?? PAYOUT_STATES;
+      const status = filters?.['status'];
+      return [
+        // A status the view does not show would only open an empty list.
+        ...(typeof status === 'string' && !states.includes(status)
+          ? [{ path: 'payload.filters.status', code: 'outside-view' }]
+          : []),
+        ...amountRange(filters),
+      ];
     },
   }),
 };
+
+/** When the evidence is due, counted from the moment the filter is opened. */
+const EVIDENCE_DUE_PRESETS = ['overdue', 'next-24-hours', 'next-3-days', 'next-7-days'] as const;
 
 const DISPUTES: ListDefinition = {
   listKey: 'admin.commission-payouts.disputes',
   population: 'admin',
   viewKey: COMMISSION_PAYOUTS_DISPUTE_VIEW.key,
   shareKey: COMMISSION_PAYOUTS_SAVED_FILTER_SHARE.key,
-  parsePayload: savedListPayloadParser({
+  parsePayload: closedListPayloadParser({
     views: DISPUTE_LIST_VIEWS,
-    filterKeys: [
-      'status',
-      'money',
-      'search',
-      'sellerId',
-      'from',
-      'to',
-      'dueBefore',
-      'minAmount',
-      'maxAmount',
+    defaultView: 'all',
+    filters: [
+      ['status', { kind: 'word', values: DISPUTE_STATUSES }],
+      ['money', { kind: 'word', values: DISPUTE_MONEY_STATES }],
+      ['evidenceDue', { kind: 'word', values: EVIDENCE_DUE_PRESETS }],
+      ['opened', { kind: 'word', values: SAVED_DATE_PRESETS }],
     ],
     sorts: DISPUTE_SORT_KEYS,
-    read(query) {
-      const fields: ListQueryField[] = [];
-      const { filter, sellerId, search } = parseDisputeSelector(query, fields);
-      return {
-        fields,
-        canonical: canonicalQuery({
-          q: filter.caseOrOrderId,
-          status: filter.status,
-          money: filter.moneyState,
-          search,
-          sellerId,
-          from: filter.from,
-          to: filter.to,
-          dueBefore: filter.dueBefore,
-          minAmount: filter.minAmount,
-          maxAmount: filter.maxAmount,
-        }),
-      };
-    },
   }),
 };
 
@@ -169,13 +167,7 @@ const SELLER_LEDGER: ListDefinition = {
       ['maxAmount', { kind: 'word', values: AMOUNT_STEPS }],
     ],
     sorts: LEDGER_SORT_KEYS,
-    check: ({ filters }) => {
-      const min = filters?.['minAmount'];
-      const max = filters?.['maxAmount'];
-      return typeof min === 'string' && typeof max === 'string' && Number(min) > Number(max)
-        ? [{ path: 'payload.filters.maxAmount', code: 'range' }]
-        : [];
-    },
+    check: ({ filters }) => amountRange(filters),
   }),
 };
 
