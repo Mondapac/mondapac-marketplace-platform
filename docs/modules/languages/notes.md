@@ -638,8 +638,8 @@ there: the picker and the guest's cookie follow the published list. See
 - **How:** `GET languages/admin/translations/ai-draft-parts` (areas and counts), `GET …/ai-draft-sample` (at most
   5,000 texts, a sample of 20 and a digest), `POST …/approve-ai-drafts` with that digest. The digest names each text
   at its version, so nobody approves another set than the one the sample came from: any change answers
-  `translations.conflict` and the person reads a new sample. The digest also picks the sample; up to 10 of the 20
-  are doubtful or sensitive texts. More than 5,000 are approved in rounds.
+  `translations.conflict` and the person reads a new sample. The digest also picks the sample; at least 10 of the 20
+  are doubtful or sensitive texts, when there are that many. More than 5,000 are approved in rounds.
 - **What the person is told:** how many texts have a doubt, and how many are about money, certificates or claims, and
   deleting (`domain/draft-subjects.ts`; one text can count twice). It helps a person to decide and gates nothing.
 - **Two people:** for `consent.`, `cookies.` and `review-policy.` this is the first of the two approvals. The answer
@@ -652,7 +652,13 @@ there: the picker and the guest's cookie follow the published list. See
 - **The record:** each text has its own `approve` row in the history with the person's account. The audit log gets
   one row `languages.translations.approved-in-bulk` per unit of at most 200 texts, with how many were approved or
   wait, how many were doubtful and sensitive, the two-step code used, and how large the sample of the whole approval
-  was (do not add up the samples).
+  was (do not add up the samples). Each protected email text also gets the row of a single approval,
+  `languages.translation.approved`, which names the code.
+- **Load:** the checks take about 25 ms for 1,000 letters of text. They give way to other requests every 25 ms, and one
+  request reads at most 10,000 drafts. Measured on 26 Dec 2026: 3,342 texts, sample 4 to 5 s, approval 11 s; another
+  request waited 48 ms at most.
+- **A stop on the way** (a lock, a lost connection) leaves the units written so far approved, each with its audit row.
+  The panel says "Some texts may be approved already" for every failure that is not known to come before the first text.
 - **Permission:** `languages.translation.approve`, within the account's scope. In the panel: "Approve AI drafts…" on
   CMS › Translations. The server cannot know that the person read the sample; the tick is their word.
 - **Deploy:** every API node, then the panel: an older API refuses a request without an area. No migration.

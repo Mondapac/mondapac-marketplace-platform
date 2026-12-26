@@ -29,21 +29,21 @@ Some texts show **Needs second approval** after you save: claims, consent, cooki
 
 ## Approve AI drafts
 
-AI may write drafts, but people see none of them until a person approves it. The drafts stand in the view **Needs approval** with the mark **AI draft**. You can approve one from its **Actions** menu, or many together.
+AI may write drafts, but nobody sees a draft in use until a person approves it. The drafts stand in the view **Needs approval** with the mark **AI draft**. You can approve one from its **Actions** menu, or many together.
 
 ### Approve many together
 
 1. Select **Approve AI drafts…** above the list.
 2. Under **What to approve**, choose everything in the language, one place such as **All of Site**, or one area.
-3. Read what is among the texts. The window counts the ones with a doubt, and the ones about money, certificates or claims, and deleting.
-4. Read the sample of 20 texts. Up to 10 of them have a doubt or one of these subjects.
+3. Read what is among the texts. The window counts the ones with a doubt, and the ones about money, certificates or claims, and deleting. A doubt means that a check was not sure about the words, or that nothing compared them with the English.
+4. Read the sample of 20 texts. At least 10 of them have a doubt or one of these subjects, when there are that many.
 5. Tick the box and select **Approve**.
 
-One approval takes at most 5,000 texts. If there are more, do the same again for the rest.
+One approval takes at most 5,000 texts. If there are more, do the same again for the rest. The window counts every text. The list shows equal texts as one row, so its numbers can be lower.
 
 What happens then:
 
-- **Most texts become Done.** Where the language is published, people see them within seconds.
+- **Most texts become Done.** Where the language is published, people see them within seconds. This includes texts with a doubt and texts about money, certificates, claims and deleting.
 - **Texts about consent, cookies and the rules of reviews need a second person.** Yours is the first approval. Somebody else opens **Needs approval** and approves each of them.
 - **Protected email texts**, such as those about signing in, ask for your two-step code. If you close that window, nothing is approved.
 - **Drafts that a check refuses stay drafts.** Correct them in the list.

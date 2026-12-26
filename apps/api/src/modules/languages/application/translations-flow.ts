@@ -573,6 +573,31 @@ export function checkApproval(
     : err({ code: 'translations.rejected', problems: judged.error });
 }
 
+/** The audit row of one approved text: which two-step code opened it, when it is a protected one. */
+export function approvalEntry({
+  language,
+  existing,
+  status,
+  proof,
+}: {
+  readonly language: string;
+  readonly existing: Approval['existing'];
+  readonly status: TranslationStatus;
+  readonly proof: ConsumedStepUp | null;
+}) {
+  return TranslationApproved.entry(existing.id, {
+    before: { status: existing.status },
+    after: {
+      language: language as SupportedLanguageCode,
+      status,
+      version: existing.version + 1,
+      author: existing.ai === null ? 'person' : 'ai',
+      stepUpSessionId: proof?.sessionId ?? null,
+      stepUpVerifiedAt: proof?.verifiedAt ?? null,
+    },
+  });
+}
+
 /** What an approval makes of a text. The first of two people takes an AI draft over as its author. */
 export function approvedState({ key, existing, sensitive }: Approval, adminId: Id<'Account'>) {
   const first = existing.ai !== null && needsTwoPeople(key.key);
@@ -627,17 +652,7 @@ async function writeApproval(
   if (!changed) return null;
   await deps.audit.record(
     context,
-    TranslationApproved.entry(existing.id, {
-      before: { status: existing.status },
-      after: {
-        language: language as SupportedLanguageCode,
-        status: approved.status,
-        version,
-        author: existing.ai === null ? 'person' : 'ai',
-        stepUpSessionId: proof?.sessionId ?? null,
-        stepUpVerifiedAt: proof?.verifiedAt ?? null,
-      },
-    }),
+    approvalEntry({ language, existing, status: approved.status, proof }),
   );
   return rowOf(language, key, { ...existing, ...approved, version, updatedAt: now }, adminId);
 }

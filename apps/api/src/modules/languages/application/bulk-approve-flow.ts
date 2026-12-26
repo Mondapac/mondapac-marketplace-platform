@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { setImmediate } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import { recheckDraft } from '@mondapac/translation-kit';
 import { err, ok, type Temporal } from '@mondapac/shared-kernel';
@@ -21,6 +22,7 @@ import type { AiDraftPart } from './ports/translation.repository';
 import { adminAccountId, stepUpFailure, type FieldIssue } from './languages-flow';
 import type { TranslationsDependencies } from './translations-dependencies';
 import {
+  approvalEntry,
   approvedState,
   checkApproval,
   noteTextChange,
@@ -43,11 +45,15 @@ export const BULK_APPROVE_MAX = 5000;
 export const BULK_APPROVE_SAMPLE = 20;
 /** How many of the sample are doubtful or sensitive, when there are that many. */
 const SAMPLE_OF_SUBJECTS = 10;
-/**
- * Drafts read and checked between two waits, so that other requests get their turn: a check takes about a
- * millisecond a text.
- */
+/** Drafts read at once. */
 const READ_ROWS = 200;
+/** The most drafts one request reads, also when the checks refuse them all. */
+const READ_MAX = 10_000;
+/**
+ * How long the checks hold the process before other requests get their turn. Their time grows with the
+ * length of a text (about 25 ms for 1,000 letters), so it is measured and not counted in texts.
+ */
+const CHECK_MS = 25;
 /** Texts written in one unit of work. */
 const UNIT_ROWS = 200;
 
@@ -160,8 +166,11 @@ async function draftsOf(
   const drafts: Draft[] = [];
   let refused = 0;
   let after: string | null = null;
+  let read = 0;
+  let ended = false;
+  let since = performance.now();
   // Read on until there are enough: a rule that changed since the import may refuse a whole page.
-  while (drafts.length <= BULK_APPROVE_MAX) {
+  while (!ended && read < READ_MAX && drafts.length <= BULK_APPROVE_MAX) {
     const page: Awaited<ReturnType<typeof deps.translations.aiDraftPage>> =
       await deps.translations.aiDraftPage(context.market, {
         language,
@@ -171,6 +180,10 @@ async function draftsOf(
         limit: READ_ROWS,
       });
     for (const { key, row } of page) {
+      if (performance.now() - since >= CHECK_MS) {
+        await setImmediate();
+        since = performance.now();
+      }
       const checked = checkApproval({ language, plurals }, key, row, adminId);
       if (!checked.ok) {
         refused += 1;
@@ -188,12 +201,13 @@ async function draftsOf(
             : subjects,
       });
     }
-    if (page.length < READ_ROWS) break;
+    read += page.length;
+    ended = page.length < READ_ROWS;
     after = page.at(-1)?.key.key ?? null;
   }
   return {
     drafts: drafts.slice(0, BULK_APPROVE_MAX),
-    more: drafts.length > BULK_APPROVE_MAX,
+    more: !ended || drafts.length > BULK_APPROVE_MAX,
     refused,
   };
 }
@@ -290,7 +304,10 @@ async function writeUnit(
   deps: TranslationsDependencies,
   context: CallContext,
   adminId: Id<'Account'>,
-  part: BulkPart & { readonly languageId: Id<'MarketLanguage'>; readonly sample: number },
+  part: BulkPart & {
+    readonly languageId: Id<'MarketLanguage'>;
+    readonly sample: number;
+  },
   drafts: readonly Draft[],
   proof: ConsumedStepUp | null,
   now: Temporal.Instant,
@@ -332,6 +349,12 @@ async function writeUnit(
     );
     if (!done) continue;
     written.push(draft);
+    // The rows of the unit say how many; which protected texts a code opened is said one by one.
+    if (proof !== null)
+      await deps.audit.record(
+        context,
+        approvalEntry({ language: part.language, existing, status: state.status, proof }),
+      );
     changed.add(surfaceOfKey(key.key));
     if (state.status === 'needs-approval') waiting += 1;
   }
@@ -347,6 +370,7 @@ async function writeUnit(
         after: {
           language: part.entry.code as SupportedLanguageCode,
           kind: part.kind,
+          oneArea: part.area !== null,
           approved,
           waiting,
           doubtful: written.filter(({ subjects }) => subjects.includes('doubt')).length,

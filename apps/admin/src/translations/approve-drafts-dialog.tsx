@@ -2,7 +2,7 @@
 
 import { Badge, Banner, Button, CheckboxRow, Dialog, Select, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { languageLabel } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -29,6 +29,8 @@ interface Choice {
   readonly kind?: TranslationKind;
   readonly area?: string;
   readonly label: string;
+  /** The place of an area: the areas stand under it. */
+  readonly group?: string;
 }
 
 /** `doubt`: a check doubts the words. The others say what a text is about. */
@@ -55,6 +57,17 @@ interface Sample {
     readonly subjects: readonly Subject[];
   }[];
 }
+
+/** Refusals that come before the first text is written. Any other failure may have come on the way. */
+const NOTHING_APPROVED: readonly string[] = [
+  'validation.failed',
+  'access.denied',
+  'request.csrf',
+  'request.throttled',
+  'languages.not-found',
+];
+const approvedNothing = ({ code }: ApiFailure): boolean =>
+  NOTHING_APPROVED.includes(code) || code.startsWith('second-factor.');
 
 const sum = (parts: readonly DraftPart[]): number =>
   parts.reduce((total, { texts }) => total + texts, 0);
@@ -116,6 +129,7 @@ export function ApproveDraftsDialog({
   const [notice, setNotice] = useState<'changed' | 'stopped' | null>(null);
   /** Counts the reasons shown: the same one twice takes the focus twice. */
   const [raised, setRaised] = useState(0);
+  const noteId = useId();
   const cancel = useRef<HTMLButtonElement | null>(null);
   const banner = useRef<HTMLDivElement | null>(null);
   const inFlight = useRef(false);
@@ -155,11 +169,13 @@ export function ApproveDraftsDialog({
       : []),
     ...places.flatMap(({ kind, areas }): Choice[] => [
       { id: kind, kind, label: t('one-place', { place: kinds(kind), count: sum(areas) }) },
-      ...areas.map(({ area, texts }) => ({
+      // The only area of a place is the place.
+      ...(areas.length < 2 ? [] : areas).map(({ area, texts }) => ({
         id: `${kind}:${area}`,
         kind,
         area,
-        label: t('one-area', { place: kinds(kind), area: placeOf(area).area, count: texts }),
+        label: t('one-area', { area: placeOf(area).area, count: texts }),
+        group: kinds(kind),
       })),
     ]),
   ];
@@ -211,8 +227,8 @@ export function ApproveDraftsDialog({
       return;
     }
     const moved = result.failure.code === 'translations.conflict';
-    // A refusal approved nothing, and says what to do.
-    if (!moved && result.failure.status >= 400 && result.failure.status < 500) {
+    // It approved nothing, and says what to do.
+    if (approvedNothing(result.failure)) {
       fail(result.failure);
       return;
     }
@@ -231,12 +247,23 @@ export function ApproveDraftsDialog({
     if (raised > 0) banner.current?.focus();
   }, [raised]);
 
+  const note = pending ? 'wait' : sample !== null && sample.texts > 0 && !read ? 'tick' : null;
+
   return (
     <Dialog
       open
       title={t('title', { language: name })}
       onClose={pending ? () => undefined : onClose}
       initialFocus={cancel}
+      {...(note === null
+        ? {}
+        : {
+            actionsNote: (
+              <span id={noteId} role="status">
+                {t(note)}
+              </span>
+            ),
+          })}
       actions={
         <>
           <Button ref={cancel} variant="secondary" onClick={onClose} disabled={pending}>
@@ -245,7 +272,10 @@ export function ApproveDraftsDialog({
           <Button
             onClick={() => void approve()}
             loading={pending}
-            disabled={!read || sample === null}
+            loadingLabel={t('approving')}
+            disabled={sample === null || sample.texts === 0}
+            softDisabled={!read}
+            aria-describedby={note === null ? undefined : noteId}
           >
             {t('confirm', { count: sample?.texts ?? 0 })}
           </Button>
@@ -293,13 +323,17 @@ export function ApproveDraftsDialog({
             disabled={pending}
             options={[
               { value: '', label: t('choose') },
-              ...choices.map(({ id, label }) => ({ value: id, label })),
+              ...choices.map(({ id, label, group }) => ({
+                value: id,
+                label,
+                ...(group === undefined ? {} : { group }),
+              })),
             ]}
             onChange={(event) => void choose(choices.find(({ id }) => id === event.target.value))}
           />
           {part === undefined || sample !== null || problem !== null ? null : (
             <p className="text-sm text-fg-muted" role="status">
-              {t('loading')}
+              {t('counting')}
             </p>
           )}
           {sample === null ? null : sample.texts === 0 ? (
@@ -308,17 +342,17 @@ export function ApproveDraftsDialog({
             <>
               {notice === null ? null : <p>{t('again')}</p>}
               <Included sample={sample} />
-              <p role="status">
+              <p role="status" className="font-medium text-fg">
                 {t('sample', { shown: sample.sample.length, count: sample.texts })}
                 {sample.more ? ` ${t('more', { count: sample.texts })}` : ''}
               </p>
               <ul
-                className="flex max-h-80 flex-col gap-3 overflow-auto focus-visible:-outline-offset-2!"
+                className="flex max-h-80 flex-col divide-y divide-line overflow-auto rounded-md border border-line px-3 focus-visible:-outline-offset-2!"
                 tabIndex={0}
                 aria-label={t('sample-label')}
               >
                 {sample.sample.map(({ key, english, text, subjects }) => (
-                  <li key={key} className="wrap-anywhere">
+                  <li key={key} className="py-3 wrap-anywhere">
                     <span dir="ltr" lang="en" className="block whitespace-pre-wrap text-fg-muted">
                       {english}
                     </span>

@@ -1275,13 +1275,38 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           });
           expect((await row('notifications.order-shipped.heading'))?.status).toBe('draft');
           expect(audit.rows).toEqual([]);
+          // A failure on the way keeps the units before it, each with its rows, and is never an answer.
           stepUp.proofs = 1;
-          expect(ok(await approveAll(digest, mails))).toMatchObject({ approved: 2 });
+          const run = deps.unitOfWork.run.bind(deps.unitOfWork);
+          let units = 0;
+          const stops = jest.spyOn(deps.unitOfWork, 'run').mockImplementation((...args) => {
+            units += 1;
+            if (units === 3) throw new Error('lock not available');
+            return run(...args);
+          });
+          await expect(approveAll(digest, mails)).rejects.toThrow('lock not available');
+          stops.mockRestore();
           expect(stepUp.proofs).toBe(0);
+          const locked = 'notifications.order-shipped.button-note';
+          expect((await row(locked))?.status).toBe('reviewed');
+          expect((await row('notifications.order-shipped.heading'))?.status).toBe('draft');
+          const proof = { stepUpSessionId: expect.any(String) as string };
           expect(audit.rows).toMatchObject([
-            { after: { approved: 1, stepUpSessionId: expect.any(String) as string } },
-            { after: { approved: 1, stepUpSessionId: null } },
+            // Which protected text the code opened.
+            {
+              action: 'languages.translation.approved',
+              targetId: (await row(locked))?.id,
+              after: { status: 'reviewed', ...proof },
+            },
+            { after: { approved: 1, ...proof } },
           ]);
+          expect(failure(await approveAll(digest, mails)).code).toBe('translations.conflict');
+          const left = await sampleOf(mails);
+          expect(left).toMatchObject({ texts: 1, coded: 0 });
+          expect(ok(await approveAll(left.digest, mails))).toMatchObject({ approved: 1 });
+          expect(audit.rows.at(-1)).toMatchObject({
+            after: { approved: 1, stepUpSessionId: null },
+          });
         });
 
         it('approves nothing when a text changed after the sample was read', async () => {
@@ -1290,6 +1315,30 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           await importDrafts([step(3), 'گام سوم سفارش']);
           expect(failure(await approveAll(digest)).code).toBe('translations.conflict');
           expect((await row(step(0)))?.status).toBe('draft');
+        });
+
+        it('leaves a text that changes between the check and the write', async () => {
+          const { digest } = await sampleOf();
+          const holdKey = store.holdKey.bind(store);
+          const update = store.update.bind(store);
+          const held = jest
+            .spyOn(store, 'holdKey')
+            .mockImplementation((to, key, print) =>
+              key === step(3) ? Promise.resolve(false) : holdKey(to, key, print),
+            );
+          const updated = jest
+            .spyOn(store, 'update')
+            .mockImplementation((to, change, revision) =>
+              revision.key === step(4) ? Promise.resolve(false) : update(to, change, revision),
+            );
+          try {
+            expect(ok(await approveAll(digest))).toEqual({ approved: 28, waiting: 0, skipped: 2 });
+          } finally {
+            held.mockRestore();
+            updated.mockRestore();
+          }
+          for (const key of [step(3), step(4)]) expect((await row(key))?.status).toBe('draft');
+          expect(audit.rows).toMatchObject([{ after: { approved: 28, oneArea: true } }]);
         });
 
         it('looks at each text again, whatever the store says about it', async () => {

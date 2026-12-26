@@ -70,7 +70,8 @@ function open() {
 const choose = async (value: string) =>
   fireEvent.change(await screen.findByLabelText('What to approve'), { target: { value } });
 const chooseOrders = () => choose('admin:orders');
-const approve = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Approve/ });
+const approve = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Approv/ });
+const off = () => approve().disabled || approve().getAttribute('aria-disabled') === 'true';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -107,10 +108,9 @@ describe('approving the AI drafts of an area together', () => {
       'Choose what to approve',
       'Everything in Persian (361 texts)',
       'All of Site (40 texts)',
-      'Site · Cart (40 texts)',
       'All of Admin panel (321 texts)',
-      'Admin panel · Orders (312 texts)',
-      'Admin panel · Tax (9 texts)',
+      'Orders (312 texts)',
+      'Tax (9 texts)',
     ]);
     expect(await screen.findByText('سفارش‌ها')).toBeTruthy();
     expect(screen.getByText('A sample of 1 of 312 texts.')).toBeTruthy();
@@ -121,7 +121,7 @@ describe('approving the AI drafts of an area together', () => {
     expect(included).not.toContain('certificates');
     expect(screen.getByText('Doubt')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /The others are approved without/ })).toBeTruthy();
-    expect(approve().disabled).toBe(true);
+    expect(off()).toBe(true);
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(approve());
     await waitFor(() => expect(onApproved).toHaveBeenCalledWith(true));
@@ -141,7 +141,9 @@ describe('approving the AI drafts of an area together', () => {
       ok({ ...sampleOf('digest-all'), twoPeople: 2, coded: 5, refused: 1 }),
     );
     await choose('all');
-    expect(await screen.findByText(/2 texts about consent, cookies or reviews need/)).toBeTruthy();
+    expect(
+      await screen.findByText(/2 texts about consent, cookies or the review rules need/),
+    ).toBeTruthy();
     expect(screen.getByText(/asked for your two-step code/)).toBeTruthy();
     expect(screen.getByText(/1 draft is left out/)).toBeTruthy();
     expect(call.mock.calls.at(-1)?.[1]).toBe(
@@ -151,7 +153,7 @@ describe('approving the AI drafts of an area together', () => {
     // Closing the dialog of the code approves nothing and keeps the sample.
     cancelled = true;
     fireEvent.click(approve());
-    await waitFor(() => expect(approve().disabled).toBe(false));
+    await waitFor(() => expect(off()).toBe(false));
     expect(posts()).toHaveLength(0);
     expect(onApproved).not.toHaveBeenCalled();
     cancelled = false;
@@ -159,7 +161,9 @@ describe('approving the AI drafts of an area together', () => {
     fireEvent.click(approve());
     await waitFor(() => expect(onApproved).toHaveBeenCalledWith(true));
     expect(posts()[0]?.[2]).toEqual({ language: 'fa', digest: 'digest-all' });
-    expect(toast.info).toHaveBeenCalledWith('2 texts now need a second person.');
+    expect(toast.info).toHaveBeenCalledWith(
+      '2 texts now need a second person. Find them in the view “Needs approval”.',
+    );
   });
 
   it('shows the new sample, unread, when the drafts changed meanwhile', async () => {
@@ -169,7 +173,7 @@ describe('approving the AI drafts of an area together', () => {
     call.mockImplementationOnce(conflict);
     fireEvent.click(approve());
     expect(await screen.findByText(/Some of these drafts changed/)).toBeTruthy();
-    expect(approve().disabled).toBe(true);
+    expect(off()).toBe(true);
     expect(onApproved).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(approve());
@@ -187,7 +191,7 @@ describe('approving the AI drafts of an area together', () => {
     fireEvent.click(approve());
     expect(await screen.findByText(/Some texts may be approved already/)).toBeTruthy();
     expect(onApproved).toHaveBeenCalledWith(false);
-    expect(approve().disabled).toBe(true);
+    expect(off()).toBe(true);
   });
 
   it('offers another try when the sample cannot be read', async () => {
@@ -238,6 +242,9 @@ describe('approving the AI drafts of an area together', () => {
       screen.getByText(/Some texts may be approved already/).closest('[tabindex="-1"]');
     for (const [status, code] of [
       [502, 'unknown'],
+      [409, 'translations.conflict'],
+      // A lock that another writer held on the way: earlier texts are approved.
+      [409, 'conflict.retry'],
       [409, 'translations.conflict'],
     ] as const) {
       fireEvent.click(await screen.findByRole('checkbox'));

@@ -126,6 +126,7 @@ export const TranslationsApprovedInBulk = defineAuditAction({
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     kind: auditField.optional(auditField.enumOf(KEY_KINDS)),
+    oneArea: auditField.optional(auditField.boolean()),
     approved: auditField.integer(),
     waiting: auditField.optional(auditField.integer()),
     doubtful: auditField.optional(auditField.integer()),
