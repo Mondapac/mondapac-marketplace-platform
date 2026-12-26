@@ -380,7 +380,7 @@ describe('assistant widget', () => {
       '/p/free-range-chicken-0192f000-0000-7000-8000-0000000000b1',
     );
     expect(log.textContent).toContain('A$12.99');
-    expect(log.textContent).toContain('including GST');
+    expect(log.textContent).toContain('incl. any GST');
     expect(within(log).getByText('Here are two products.')).toBeTruthy();
     // The product note already says it; the notice is not repeated.
     expect(within(log).queryByText(messages.assistant['notice-see-cards'])).toBeNull();

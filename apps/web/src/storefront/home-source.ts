@@ -225,7 +225,7 @@ function saleOf(raw: unknown): Sale | undefined {
 
 /**
  * A shelf item as a card, or null when it cannot be shown: no id or name, or a price that excludes
- * tax (the card says "including GST"). Without a price (category shelves carry none yet, nor
+ * tax (the card says "incl. any GST"). Without a price (category shelves carry none yet, nor
  * does a price without a currency) the card shows no price and no add button. The seller's store
  * name, the seals and "Only N left" are shown only as the item carries them: a seal is never built
  * here (AI rule R1: only catalog's live badges, from evaluateClaim, become one).

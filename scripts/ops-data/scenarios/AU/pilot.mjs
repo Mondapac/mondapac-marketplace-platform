@@ -671,7 +671,7 @@ const CONTENT = {
     slides: [
       {
         title: 'Everyday groceries from a Brisbane store',
-        body: 'Pantry, fridge, fruit and vegetables in one cart. Every price includes GST.',
+        body: 'Pantry, fridge, fruit and vegetables in one cart. Every price includes any GST.',
         ctaLabel: 'Shop the pantry',
         link: 'pantry',
         textTone: 'dark',
@@ -692,7 +692,7 @@ const CONTENT = {
         module: 'info-strip',
         config: {
           items: [
-            { icon: 'tax', text: 'Every price includes GST' },
+            { icon: 'tax', text: 'Every price includes any GST' },
             { icon: 'local', text: 'From local sellers' },
           ],
         },

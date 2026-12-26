@@ -15,7 +15,7 @@ const SLIDER = {
   slides: [
     {
       title: 'Fresh from Brisbane sellers you can trust',
-      body: 'Butchers, bakers and pantry makers, all in one cart. Every price includes GST.',
+      body: 'Butchers, bakers and pantry makers, all in one cart. Every price includes any GST.',
       ctaLabel: 'Shop fresh produce',
       image: 'fruits',
       link: 'produce',
@@ -60,7 +60,7 @@ const HOME = {
       config: {
         items: [
           { icon: 'delivery', text: 'Delivery across Greater Brisbane' },
-          { icon: 'tax', text: 'Every price includes GST' },
+          { icon: 'tax', text: 'Every price includes any GST' },
           { icon: 'certified', text: 'Certificates checked by Mondapac' },
           { icon: 'local', text: 'From local sellers' },
         ],
@@ -154,7 +154,7 @@ const BLOG = {
           items: [
             'Browse by department or search for what you need.',
             'Add products from as many sellers as you like.',
-            'Check out once; every price already includes GST.',
+            'Check out once; every price already includes any GST.',
           ],
         },
         { type: 'seller_card', seller: 'kedron' },

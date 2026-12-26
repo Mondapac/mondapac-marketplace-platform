@@ -46,7 +46,7 @@ describe('loadFileFooterDefaults', () => {
   it("checks in the launch Market's footer (design section 5) and keeps Market words out of the built-in one", () => {
     const defaults = new FileFooterDefaults();
     const au = defaults.forMarket(market('AU'));
-    expect(au.trustBar.items.map((item) => item.title)).toContain('Prices include GST');
+    expect(au.trustBar.items.map((item) => item.title)).toContain('Prices include any GST');
     expect(au.about.text).toMatch(/^Brisbane's local food sellers/u);
     const builtIn = JSON.stringify(DEFAULT_FOOTER);
     for (const word of ['GST', 'Brisbane', 'Stripe', 'Australia', 'ABN']) {

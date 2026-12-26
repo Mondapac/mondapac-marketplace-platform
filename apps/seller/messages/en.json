@@ -9816,7 +9816,7 @@
       "none": "This sale does not get the discount. Check the minimum spend and the units.",
       "held": "Buyers get at most {percent} off until Mondapac has checked this discount, so you see the amounts for that.",
       "note": "An estimate for one sale of your products. Delivery and refunds are not included.",
-      "note-estimated": "An estimate for one sale of your products, with the usual tax rate. Delivery and refunds are not included.",
+      "note-estimated": "An estimate for one sale of your products, with the usual tax rate for your store. Delivery and refunds are not included.",
       "row": {
         "goods": "Products",
         "discount": "Discount",
@@ -9957,7 +9957,7 @@
       "none": "This sale does not get the discount.",
       "smaller": "The discount is smaller here than the campaign says, because of the limits in the terms.",
       "note": "For one unit with your commission rate. Delivery and refunds are not included.",
-      "note-estimated": "An estimate for one unit, with your commission rate and the usual tax rate. Choose a product for its own tax rate. Delivery and refunds are not included.",
+      "note-estimated": "An estimate for one unit, with your commission rate and the usual tax rate for your store. Choose a product for its own tax rate. Delivery and refunds are not included.",
       "row": {
         "price": "Price",
         "you-pay": "You pay of the discount",
