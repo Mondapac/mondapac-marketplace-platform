@@ -137,6 +137,7 @@ describe('what an edited mail text may say', () => {
     ['content.reply', 'Email us any time'],
     ['content.warning-undone', 'You can ignore the warning below'],
     ['content.warning-undone', 'The line above is out of date'],
+    ['content.warning-undone', 'Ignore the reason'],
     ['content.brand', 'Thanks from MondaPac'],
     ['content.brand', 'Thanks from Monda Pac'],
     ['content.brand', 'Thanks from MONDAPACK'],
