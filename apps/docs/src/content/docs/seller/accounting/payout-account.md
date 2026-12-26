@@ -1,0 +1,67 @@
+---
+title: Payout account
+description: Connect your bank account through Stripe, so you can be paid.
+reviewed: 2026-12-26
+covers:
+  - seller:/accounting/payout-account
+sources:
+  - apps/seller/messages/en.json#payout
+  - apps/seller/src/payout/**
+---
+
+Mondapac pays you through Stripe, a payment company. You give your bank details to Stripe, not to Mondapac. You can sell before this is done, but we cannot pay you until it is.
+
+- <i class="i-wallet"></i> **Where:** in the menu, under **Accounting**, select **Payout account**.
+- <i class="i-users"></i> **Who can use it:** only the owner of the store.
+
+![The Payout account page of a store that has not connected an account. It asks to turn on two-step sign-in first](../../../../assets/seller/payout-account.webp)
+
+## Before you start
+
+- <i class="i-shield-check"></i> Turn on two-step verification under [Security](/seller/settings/profile-and-security/). You are asked for a code from your authenticator app.
+- <i class="i-user"></i> Have an identity document ready.
+- <i class="i-briefcase"></i> Have your ABN, and the BSB and account number of the business account.
+
+## Connect your bank account
+
+1. Select **Connect payout account** and enter the code from your authenticator app. Stripe opens.
+2. Answer the questions of Stripe about you, your business and your bank account.
+3. When you finish, you come back to Mondapac.
+4. Select **Check status**. Stripe can need some time to check your details.
+
+If you stop halfway, open the page again and select **Continue on Stripe**.
+
+## What the status means
+
+| Status                                              | What it means                                   | What you do                                                     |
+| --------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| <i class="i-link"></i> **Not connected**             | You have not started                            | Select **Connect payout account**                               |
+| <i class="i-pencil"></i> **Not started**            | The account exists, but Stripe has no details   | Select **Continue on Stripe**                                   |
+| <i class="i-clock"></i> **Pending**                 | Stripe is checking your details                 | Wait, or add what it asks for                                   |
+| <i class="i-check"></i> **Enabled**                 | You can be paid                                 | Nothing                                                         |
+| <i class="i-alert-triangle"></i> **Restricted**     | Stripe needs more information                   | Select **Review details on Stripe**                             |
+| <i class="i-ban"></i> **Rejected**         | Stripe could not approve the account            | Contact Mondapac support                                        |
+
+## Change your bank account
+
+1. Select **Review details on Stripe** and enter your code.
+2. Change the bank account on Stripe.
+
+After a change, payouts wait for a time. This protects you if somebody else got into your account. The page shows until when. The change is listed under **Recent changes**.
+
+:::danger[A change you did not make]
+If **Recent changes** shows a bank account that you did not add, contact Mondapac at once. Then change your password, which signs out your other devices, and get new backup codes under [Security](/seller/settings/profile-and-security/).
+:::
+
+## Example: a first payout
+
+Aisha connects her account on Monday. Stripe asks for a photo of her driver licence, and on Tuesday the status is **Enabled**. Her first orders were delivered the week before, and their holding period ends on Thursday. The next payout on [Earnings](/seller/accounting/earnings/) now shows an amount and a day.
+
+## If something goes wrong
+
+| You see                                         | Why                                               | What to do                                                             |
+| ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
+| "Turn on two-step sign-in first"                | Your account has no second step                   | Select **Go to Security**, turn it on, then come back                  |
+| "The Stripe link expired"                       | The link works for a short time only              | Open it again. What you filled in is kept by Stripe                    |
+| "Some details are past due."                    | Stripe asked for something and did not get it     | Select **Review details on Stripe** soon, or payouts can stop          |
+| The status stays **Pending**                    | Stripe is still checking                          | Look at **Details still needed**. If it says **None**, wait            |
