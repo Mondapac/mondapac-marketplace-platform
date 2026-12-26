@@ -16,6 +16,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { createXlsxParser } from '../../../platform/xlsx-import/xlsx-import-parser';
 import { ExceljsTranslationWorkbook } from '../infrastructure/exceljs-translation-workbook';
+import { CATALOGUE_KINDS } from '../domain/translation';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { PublicCatalogueController } from '../presentation/catalogue.controller';
@@ -740,7 +741,9 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     });
 
     it('never leave through the staff preview or the page texts', async () => {
-      expect([...(await store.previewTexts(market, 'fa')).keys()]).toEqual(['header.search']);
+      expect([...(await store.previewTexts(market, 'fa', CATALOGUE_KINDS)).keys()]).toEqual([
+        'header.search',
+      ]);
       for (const prefix of ['admin-panel.', 'seller-panel.', 'admin-panel.nav.']) {
         const read = await new ReadPageTexts(gate, deps).execute(anonymous(), {
           language: 'fa',

@@ -94,6 +94,7 @@ describe('an edited mail text', () => {
       '\u2800',
       '\uFE0F',
       '\uE000',
+      '\uFFFC',
     ]) {
       expect(heading(`One${hidden}two`)).toEqual([['part.hidden-characters', 'heading']]);
     }

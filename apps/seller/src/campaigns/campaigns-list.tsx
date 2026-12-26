@@ -18,7 +18,9 @@ function CampaignCard({
   return (
     <li className="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-5">
       <div className="flex flex-col items-start gap-2">
-        <h3 className="font-semibold wrap-anywhere text-fg">{campaign.name}</h3>
+        <h3 className="font-semibold wrap-anywhere text-fg">
+          <bdi>{campaign.name}</bdi>
+        </h3>
         <CampaignBadges campaign={campaign} />
       </div>
       <p className="text-fg">{words.discount}</p>

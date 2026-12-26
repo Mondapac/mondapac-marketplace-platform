@@ -4,6 +4,9 @@ import type { SealedField } from '../domain/sealed';
 /** The label of `business_file_revisions.content_ciphertext` (data design 4.2). */
 export const REVISION_CONTENT_LABEL = fieldLabel('sellers.business-file-revision.content');
 
+/** The label of `change_request_marks.note_ciphertext` (ADR-0071 decision 1.4). */
+export const CHANGE_NOTE_LABEL = fieldLabel('sellers.change-request.note');
+
 /** The hash purpose of `business_file_revisions.content_hash` (sellers design 2.4 rule 2). */
 export const REVISION_CONTENT_HASH_PURPOSE = hashPurpose('sellers.business-file.content');
 

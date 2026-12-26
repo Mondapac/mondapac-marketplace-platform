@@ -15,6 +15,8 @@ export interface CampaignOffer {
   readonly funding: Funding;
   /** False: a seller's own promotion, which cannot belong to a platform campaign. */
   readonly platformOwned: boolean;
+  /** Kept by the platform for a purpose of its own: no campaign may count or stop it. */
+  readonly platformKept: boolean;
   readonly status: DisplayStatus;
   readonly startsAt: Temporal.Instant;
   readonly endsAt: Temporal.Instant | null;

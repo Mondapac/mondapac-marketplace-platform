@@ -1,6 +1,8 @@
 import type { MailFamily } from '../layout/email-tokens';
 import type { MailTexts } from './mail-parts';
+import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
+import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
 import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
 
 // The one list of every mail the platform sends (email texts plan PR 0.1): who gets it, when, what it
@@ -202,37 +204,32 @@ export const MAILS = {
       sentWhen: 'a week after an order was delivered, when there is no review yet',
     },
   ),
-  'notifications.welcome': customer({
+  'notifications.welcome': typed(AUTOMATIC_MAILS['notifications.welcome'], {
     name: 'Welcome',
     topic: 'offers',
-    family: 'marketing',
     sentWhen: 'soon after a customer first agrees to offers',
   }),
-  'notifications.welcome-offer': customer({
+  'notifications.welcome-offer': typed(AUTOMATIC_MAILS['notifications.welcome-offer'], {
     name: 'Welcome with a first-order discount',
     topic: 'offers',
-    family: 'marketing',
     sentWhen: 'soon after a customer who gets the first-order discount agrees to offers',
   }),
-  'notifications.coupon-ending': customer({
+  'notifications.coupon-ending': typed(AUTOMATIC_MAILS['notifications.coupon-ending'], {
     name: 'Coupon ends soon',
     topic: 'offers',
-    family: 'marketing',
     sentWhen: 'up to three days before a coupon of the customer ends',
   }),
-  'notifications.coupons-ending': customer({
+  'notifications.coupons-ending': typed(AUTOMATIC_MAILS['notifications.coupons-ending'], {
     name: 'Coupons end soon',
     topic: 'offers',
-    family: 'marketing',
     sentWhen: 'up to three days before several coupons of the customer end',
   }),
-  'notifications.win-back': customer({
+  'notifications.win-back': typed(AUTOMATIC_MAILS['notifications.win-back'], {
     name: 'It has been a while',
     topic: 'offers',
-    family: 'marketing',
     sentWhen: 'once, 60 days after the last order',
   }),
-  'notifications.points-change': customer({
+  'notifications.points-change': typed(POINTS_MAILS['notifications.points-change'], {
     name: 'Points program changes',
     topic: 'points',
     sentWhen: 'before a change of the points program that takes something away',
@@ -373,6 +370,11 @@ export const MAILS = {
       { id: 'first', sentWhen: 'when the application is submitted for the first time' },
       { id: 'again', sentWhen: 'when the application is submitted again' },
     ],
+  }),
+  'sellers.changes-requested': seller({
+    name: 'Changes needed in the application',
+    topic: 'account',
+    sentWhen: 'when an admin asks for changes in an application',
   }),
   'sellers.activity-request.approved': seller({
     name: 'Business activity change approved',
@@ -621,5 +623,10 @@ export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
 
 /** The mails that have typed parts, with them. */
-export const TYPED_MAILS = { ...ORDER_MAILS, ...REMINDER_MAILS } as const;
+export const TYPED_MAILS = {
+  ...ORDER_MAILS,
+  ...REMINDER_MAILS,
+  ...AUTOMATIC_MAILS,
+  ...POINTS_MAILS,
+} as const;
 export type TypedMailId = keyof typeof TYPED_MAILS;

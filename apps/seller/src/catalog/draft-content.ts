@@ -6,6 +6,7 @@ import {
   netQuantityValue,
   type VariantFieldValues,
 } from './variant-fields.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 // The editable parts of a working copy beside its texts: categories, tax category, attribute
 // values and variants. Pure functions: they read the saved `content` into editor state and write
@@ -71,13 +72,13 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isStringMap = (value: unknown): value is Record<string, string> =>
   isObject(value) && Object.values(value).every((item) => typeof item === 'string');
 
-/** The label of a map in `locale`, else the first locale it has, else `fallback`. */
+/** The label of a map for a reader of `locale` ({@link localizedEntry}), else `fallback`. */
 export function pickLabel(
   map: Readonly<Record<string, string>>,
   locale: string,
   fallback: string,
 ): string {
-  return map[locale] ?? Object.values(map)[0] ?? fallback;
+  return localizedEntry(map, locale)?.text ?? fallback;
 }
 
 export function categoryIdsOf(content: Readonly<Record<string, unknown>> | undefined): string[] {

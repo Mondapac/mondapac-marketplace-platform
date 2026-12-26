@@ -1,4 +1,4 @@
--- Reverses 20261225187300_notifications_mail_texts.
+-- Reverses 20261225186790_notifications_mail_texts.
 SET lock_timeout = '5s';
 
 BEGIN;

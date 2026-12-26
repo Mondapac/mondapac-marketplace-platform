@@ -31,8 +31,10 @@ export function modelMatches(tab: FileTab, row: ListedSeller, query: ListPageQue
   if (tab === 'awaiting-review') {
     return row.pending !== null && (query.kind === null || row.pending.kind === query.kind);
   }
+  if (tab === 'changes-needed') return row.changesRequested && row.pending === null;
   if (tab === 'incomplete') {
     if (row.hasApprovedRevision || row.draftComplete || row.pending !== null) return false;
+    if (row.changesRequested) return false;
     if (!query.outsideArea) return true;
     const open = new Set(query.openAreaCodes);
     return row.hasAddress && (row.serviceAreaCode === null || !open.has(row.serviceAreaCode));
@@ -68,6 +70,7 @@ export function modelCompare(
 /** The tab's own order of the older keyset list, where the model needs one without `order`. */
 const KEYSET_ORDER: Readonly<Record<FileTab, SellerListOrder>> = {
   'awaiting-review': { key: 'queue', direction: 'asc' },
+  'changes-needed': { key: 'queue', direction: 'desc' },
   incomplete: { key: 'queue', direction: 'desc' },
   all: { key: 'queue', direction: 'desc' },
 };
@@ -120,6 +123,12 @@ export class ModelSellerListRepository implements SellerListRepository {
     );
   }
 
+  changesNeeded(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]> {
+    return Promise.resolve(
+      modelPage('changes-needed', this.of(market, 'changesNeeded', query), query),
+    );
+  }
+
   incomplete(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]> {
     return Promise.resolve(modelPage('incomplete', this.of(market, 'incomplete', query), query));
   }
@@ -140,8 +149,13 @@ export class ModelSellerListRepository implements SellerListRepository {
         onboarding: pending('onboarding'),
         identityChange: pending('identity-change'),
       },
+      changesNeeded: rows.filter((row) => row.changesRequested && row.pending === null).length,
       incomplete: rows.filter(
-        (row) => !row.hasApprovedRevision && !row.draftComplete && row.pending === null,
+        (row) =>
+          !row.hasApprovedRevision &&
+          !row.draftComplete &&
+          !row.changesRequested &&
+          row.pending === null,
       ).length,
       all: rows.length,
     });

@@ -17,6 +17,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { callApi, type ApiFailure } from '../../api/client.ts';
 import { formatMinor, inputOf, minorOf } from '../../price/money.ts';
 import { SELLER_GOAL_PATH, type SellerGoal, type SellerGoalFigures } from './types.ts';
+import { dateFormat, numberFormat } from '@mondapac/ui/format';
 
 // The body of the seller's "Monthly goal" card (dashboards v2, phase 2) and its editor. The card
 // shows the current calendar month of the Market against the seller's own goal; the forecast is
@@ -47,22 +48,20 @@ export function goalProblemOf(failure: ApiFailure): string {
 }
 
 const percent = (bp: number, locale: string): string =>
-  new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(bp / 10000);
+  numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(bp / 10000);
 
 const monthName = (month: string, locale: string): string => {
   const date = new Date(`${month}-01T00:00:00Z`);
   return Number.isNaN(date.getTime())
     ? month
-    : new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
+    : dateFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
 };
 
 const monthDay = (month: string, day: number, locale: string): string => {
   const date = new Date(`${month}-${String(day).padStart(2, '0')}T00:00:00Z`);
   return Number.isNaN(date.getTime())
     ? month
-    : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-        date,
-      );
+    : dateFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
 };
 
 function Tile({

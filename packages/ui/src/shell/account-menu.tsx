@@ -35,6 +35,8 @@ export interface AccountMenuProps {
    * room for (BUG-047). Hidden from tablets up, where the bar shows them itself.
    */
   readonly phoneExtras?: ReactNode;
+  /** The language row above the theme ({@link LanguageSelect}); left out where there is one language. */
+  readonly language?: ReactNode;
   /** The theme saved in the cookie when the page was rendered. */
   readonly theme: ThemeChoice;
   readonly labels: {
@@ -93,6 +95,7 @@ export function AccountMenu({
   zone,
   links,
   phoneExtras,
+  language,
   theme: saved,
   labels,
   onSignOut,
@@ -211,13 +214,14 @@ export function AccountMenu({
             </nav>
           ) : null}
           <div className="flex flex-col gap-3 p-4">
+            {language}
             <div className="flex items-center justify-between gap-3">
               <span
                 id={themeId}
                 className="flex min-w-0 items-center gap-(--mp-space-2-5) text-sm text-fg"
               >
                 <Icon name={THEME_ICONS[theme]} className="text-icon" />
-                {labels.theme}
+                <span className="min-w-0 break-words hyphens-auto">{labels.theme}</span>
               </span>
               <div
                 role="radiogroup"

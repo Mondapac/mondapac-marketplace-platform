@@ -29,6 +29,11 @@ const OLD_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'notifications.order-shipped': { carrier: '{carrier}{tracking}' },
 };
 
+/** The optional parts that the old English did not have as lines of its own. */
+const NOT_IN_OLD_TEXT: Readonly<Record<string, readonly string[]>> = {
+  'notifications.order-shipped': ['tracking-number', 'tracking-link'],
+};
+
 /** One line of the old text: the parts that stood in it, and how its text is cut. */
 interface OldLine {
   readonly english: string;
@@ -72,7 +77,7 @@ function oldLayout(mailId: string, texts: MailTexts): readonly (readonly OldLine
   const parts = texts.parts;
   parts.forEach((part, index) => {
     if (part.type === 'subject' || part.type === 'button-note') return;
-    if (isValuePart(part) && part.optional === true) return;
+    if (NOT_IN_OLD_TEXT[mailId]?.includes(part.id) === true) return;
     const lines: OldLine[] = [];
     if (!isValuePart(part)) {
       lines.push({ english: part.text, cut: whole(part) });
@@ -97,6 +102,9 @@ function oldLayout(mailId: string, texts: MailTexts): readonly (readonly OldLine
     }
     if (part.gap === undefined || paragraphs.length === 0) {
       paragraphs.push(lines);
+      if (!isValuePart(part) && part.rows !== undefined) {
+        paragraphs.push([{ english: `{${part.rows}}`, cut: nothing }]);
+      }
       return;
     }
     const last = paragraphs.at(-1)!;

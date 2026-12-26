@@ -224,6 +224,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       code: null,
       funding: 'PLATFORM',
       platformOwned: true,
+      platformKept: false,
       status: 'SCHEDULED',
       startsAt: Temporal.Instant.from('2027-02-01T00:00:00Z'),
       endsAt: null,
@@ -468,9 +469,11 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
     const campaign = await created();
     const link = (to: CampaignRecord, promotionIds: readonly unknown[]) =>
       make(SetCampaignPromotions).execute(admin, { ...target(to), promotionIds });
-    expect(await link(campaign, [referral])).toMatchObject({
-      error: { fields: [{ path: 'promotionIds.0', code: 'not-allowed' }] },
-    });
+    for (const own of [referral, offer({ type: 'BATCH_CODE', platformKept: true })]) {
+      expect(await link(campaign, [own])).toMatchObject({
+        error: { fields: [{ path: 'promotionIds.0', code: 'not-allowed' }] },
+      });
+    }
     expect(await link(campaign, [ready, sellers, ids.next()])).toMatchObject({
       error: {
         fields: [

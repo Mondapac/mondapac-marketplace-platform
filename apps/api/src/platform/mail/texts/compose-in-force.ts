@@ -1,5 +1,5 @@
 import type { MailFamily } from '../layout/email-tokens';
-import { composeMail, type ComposedParts, type PartTexts } from './compose-mail';
+import { composeMail, type ComposedParts, type MailValues, type PartTexts } from './compose-mail';
 import { TYPED_MAILS, type TypedMailId } from './mail-registry';
 import type { EditedMailTexts } from './mail-texts-in-force';
 
@@ -20,7 +20,7 @@ export interface TypedMail extends ComposedParts {
 export function composeInForce(
   mail: TypedMailId,
   stateId: string | null,
-  values: Readonly<Record<string, string>>,
+  values: MailValues,
   translated: PartTexts | undefined,
   edited: EditedMailTexts,
 ): TypedMail {

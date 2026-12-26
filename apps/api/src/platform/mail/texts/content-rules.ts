@@ -19,7 +19,9 @@ export type ContentProblemCode =
   | 'content.warning-undone'
   | 'content.brand'
   | 'content.claim'
-  | 'content.advertising';
+  | 'content.advertising'
+  /** An amount, a percentage or, in marketing, a date typed by hand: only the platform fills those in. */
+  | 'content.fixed-offer';
 
 export type ContentWarningCode =
   'subject.long' | 'content.exclamation' | 'content.emoji' | 'content.promotional';
@@ -51,7 +53,7 @@ const holdsAddress = (text: string): boolean =>
 const MARKUP = /[<>]|&(?:#\w+|\w+);|\]\(/u;
 /** Control, format and private characters, and what is drawn as nothing (Hangul fillers, blank Braille). */
 export const HIDDEN =
-  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
+  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\uFFFC\u{1D159}]/u;
 
 /** The letters left when the accents are taken off. One that does not come apart (\u00f8) hides a word. */
 const ENGLISH_LETTER = /^[a-z]$/iu;
@@ -256,6 +258,16 @@ const ADVERTISING = compileBlockedTerms([
   'vouchers',
 ]);
 const PRICE_CUT = /[%\d]\s*off\b/iu;
+/** "$5", "5 dollars", "20%", "20 per cent", "half price". */
+const AMOUNT =
+  /\p{Sc}\s*\d|\d\s*(?:\p{Sc}|%|per\s?cent\b|dollars?\b|bucks\b|aud\b|cents\b)|\bhalf[\s-]price\b/iu;
+/** "25 December", "December 25", "25/12". */
+const MONTH =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const DATE = new RegExp(
+  `\\d(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b|\\b${MONTH}\\s+\\d|\\b\\d{1,2}[/-]\\d{1,2}\\b`,
+  'iu',
+);
 const PROMOTIONAL = compileBlockedTerms([
   'best price',
   'best prices',
@@ -360,6 +372,9 @@ function problemsAlone(sentence: Sentence, isMarketing: boolean): readonly Conte
     codes.push('content.brand');
   }
   if (holds(REPLIES, sentence)) codes.push('content.reply');
+  const figures = withoutAccents(outsideSlots);
+  if (AMOUNT.test(figures) || (isMarketing && DATE.test(figures)))
+    codes.push('content.fixed-offer');
   if (
     !isMarketing &&
     (holds(ADVERTISING, sentence) || PRICE_CUT.test(withoutAccents(outsideSlots)))

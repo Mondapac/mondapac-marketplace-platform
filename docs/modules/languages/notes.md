@@ -419,7 +419,7 @@ there: the picker and the guest's cookie follow the published list. See
   own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page is Settings › Languages › Translators.
 - **The site gate counts in the database** (`coverage`) and reads no translation, no longer a
   whole language.
-- **Publish no panel language before** FE-20261225-panel-language-draft-preview is built (with 1.3 and 1.4): someone
+- **Publish no language of the admin panel before** FE-20261225-panel-language-draft-preview is built (1.4; the seller panel has its preview since 1.3): someone
   has to see the pages first, and a panel shows only published languages. It is a separate read for staff with
   `languages.language.view`, never a flag on the routes above, and needs Hassan's review. No session carries the
   acting-as marker yet, so the seller panel needs its own way in.
@@ -639,10 +639,10 @@ there: the picker and the guest's cookie follow the published list. See
   surfaces cannot be read, the page says so and the list still works.
 - **One language, one tab per surface**: `/settings/languages/[language]?surface=seller-panel` or `admin-panel`; any
   other value opens the site's tab. English has no panel tabs, because it is always published there.
-- **Publish and "I saw the pages" stay off** on a panel tab, with the reason above the checks, and the list says "Waiting for preview" when every check is done, until the draft preview
-  (FE-20261225-panel-language-draft-preview) exists: `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`,
-  one value per panel. Plans 1.3 and 1.4 set theirs to `true` with the preview. This is only the page: the API
-  would still publish. Turn off always works.
+- **Publish and "I saw the pages" stay off** on the Admin panel tab, with the reason above the checks, and the list says
+  "Waiting for preview" when every check is done, until that panel can show a draft (plan 1.4):
+  `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`, one value per panel. The seller panel can since plan 1.3.
+  This is only the page: the API would still publish. Turn off always works.
 - **Translators**: Add, Change and Remove limit. The person comes from the team list, so the card needs
   `identity.admin-account.view` to add someone and to show names. Your own row has no actions. The confirmation of a removal says
   what follows for a translator (no access) and for a person who manages languages (no limit).
@@ -725,6 +725,38 @@ there: the picker and the guest's cookie follow the published list. See
   report and the log line have `carried`. Each text that is cut is a unit of its own. The history rows of a copied text
   are copies with the old row's time; the audit row `languages.translation.carried-over` says when the system copied
   it and from which row.
-- Today the only moves are the 19 mail bodies: docs/modules/notifications/mail-texts.md.
-- `draft-fa-ar.json` has the part keys. Pieces whose English changed since the draft (the refund note, how to
+- Today the only moves are the 25 mail bodies (PRs 0.1 and 0.3): docs/modules/notifications/mail-texts.md.
+- `draft-fa-ar.json` has the part keys of the first 19 mails (PR 0.1). Pieces whose English changed since the draft (the refund note, how to
   collect a pickup order and its button) were left out: they were refused at every import already.
+
+## The seller panel in its languages (translation plan 1.3)
+
+- **Which language**: a staff preview, else the language of the account, else the browser's choice from the sign-in
+  page (cookie `mp-language`), else English; only a language the panel has published counts. Code:
+  `apps/seller/src/i18n/panel-language.ts` on `PanelLanguageSource` of `@mondapac/panel-server/languages` (1.4 reuses both).
+- **Reads**: the public list and the sign-in texts are kept 5 s in the panel server and shared by everybody. The
+  panel's own texts are private: every page asks the API with the user's session and the known ETag, and a
+  304 answers with the kept texts. They are never sent without that session, and never put in the site's
+  catalogue. The calls carry the proved address of the visitor (ADR-0037), so the 120 a minute count per visitor.
+- **A failed read** shows the last good public answer (languages, sign-in texts, preview) for 5 minutes at most, then
+  English, with the log line `panel.languages.read-failed`; the API is asked again after 2 s. A 404 ends what is
+  kept at once, and an answer to one visitor over their limit (429) is never given to another. The signed-in
+  texts are English at once. A text without a live translation is English too; never a key.
+- **Preview of an unpublished language**: `POST languages/admin/preview {language, surface: 'seller-panel'}` answers an
+  address on `allowedOrigins.seller`. The rules are those of the site's preview above, with the surface in the row: a link
+  or a cookie of one surface is unknown to the other. The panel's side is
+  `languages/seller/preview` (`redeem`, read, end), called by the panel server only, `/language-preview` and
+  `/language-preview/exit`, and the bar on every page. It shows words only: the person signs in there with a
+  seller account as always. In Settings, Languages: a language, Seller panel, Preview.
+- **Saving preferences with "Default" failed before** (400): the body check refused `null`, which the panel sends for the
+  default time zone or language. Fixed here with a test.
+- **Stays in English or in the language of the data**: names of countries, the name of the installed app and the browser
+  tab, the bare 404 page, the licence and details statements a seller ticks when submitting (legal words of the
+  API, recorded by version) and the Seller terms themselves, which the submit page says in another language (FE-20261225-seller-panel-english-leftovers); what staff and sellers typed; names in the
+  catalogue and certificate types without a translation of their own. Errors go by their code; no page prints the
+  English sentence of the API.
+- **Deploy**: migration `20261225186515` (one column with a constant default), all API nodes, then the panels. Infrastructure
+  logs in front of the seller panel must drop the query of `/language-preview` (a one-time token, valid until used,
+  one hour at most). The Market needs `allowedOrigins.seller`, or Preview says that it is not set up.
+- **Rollback**: turn the seller panel's languages off, then the panel, then the API. An older API takes any preview row for
+  the site's, so end the running previews first (they last an hour); `down.sql` drops the column.

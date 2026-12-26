@@ -574,3 +574,10 @@ The admin panel pages (queue, detail, review policy, menu badge) are built. Left
   policy page Switch and "Awaiting review" link are 24 px tall (shared `Switch`).
 
 مواردی که به آینده موکول شده‌اند در فهرست متمرکز هم ثبت است: `docs/future-enhancements/` (بخش‌های زیرساخت، کاربران و دسترسی، پنل ادمین، محتوا و اعلان).
+
+## The dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
+
+`system-requests.count-requests-to-review` (`system-requests.request.view`) answers the
+`needs-my-review` view's count for the caller through `SystemRequestsWorkQueueFacade`: the areas
+they may review, never their own requests. The number belongs to one admin, so the dashboard reads
+it live and never caches it. Overdue is the part of that count past its review date.

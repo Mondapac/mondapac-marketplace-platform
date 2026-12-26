@@ -12,7 +12,7 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useCouponCommand } from '../coupons/coupon-commands.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
@@ -286,7 +286,7 @@ function ProgramEditor({
   const guard = useEditorLeaveGuard(dirty, t('title'));
 
   // After a review that failed, the first wrong field takes the focus.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (attempts === 0) return;
     // After the closing dialog has given the focus back, which waits for the same kind of task.
     const timer = setTimeout(
