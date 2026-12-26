@@ -399,8 +399,11 @@ function CodeStep({
   const ended = spent ?? (now >= current.codeEndsAt ? 'expired' : null);
 
   useEffect(() => {
-    // The boxes are gone: the message that says why takes the focus.
-    if (ended !== null) formRef.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus();
+    if (ended === null) return;
+    // The boxes are gone: the message that says why replaces an older one and takes the focus. A
+    // wait stays, it explains the button.
+    setProblem((old) => (old?.key === 'request.throttled' ? old : null));
+    formRef.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus();
   }, [ended]);
 
   function clearBoxes() {
@@ -512,10 +515,6 @@ function CodeStep({
     void check(code);
   }
 
-  // The code ended while a message about the boxes was shown: the boxes are gone.
-  const stale =
-    ended !== null &&
-    (problem?.key === 'email-code.invalid' || problem?.key === 'email-code.format');
   const minutes = Math.max(1, Math.ceil((current.codeEndsAt - now) / 60_000));
   const heading = (
     // The first box takes the focus on arrival; it is described by the text under this heading.
@@ -547,7 +546,7 @@ function CodeStep({
         {/* After a new request the status text says it: the API never tells that a mail was held. */}
         {ended === null && !current.askedAgain ? t('sign-up.code.works', { minutes }) : null}
       </p>
-      {problem && !stale ? (
+      {problem ? (
         <ProblemBanner message={t(`error.${problem.key}`, problem.values)} />
       ) : ended !== null ? (
         <ProblemBanner message={t(`error.email-code.${ended}`)} />

@@ -307,12 +307,15 @@ describe('the code', () => {
     await waitFor(() => expect(document.activeElement).toBe(box(1)));
   });
 
-  it('replaces the boxes when the code ends while the page is open', async () => {
+  it.each([
+    ['a wrong code', refused(400, 'code.invalid', { attemptsLeft: 4 })],
+    ['a dropped connection', refused(0, 'network')],
+  ])('replaces the boxes and the message about %s when the code ends', async (_, failure) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await toCode();
-    call.mockResolvedValueOnce(refused(400, 'code.invalid', { attemptsLeft: 4 }));
+    call.mockResolvedValueOnce(failure);
     typeCode('111111');
-    await screen.findByText(/4 tries left/);
+    await screen.findByRole('alert');
     await act(() => vi.advanceTimersByTimeAsync(301_000));
     expect(screen.queryByLabelText('Digit 1 of 6')).toBeNull();
     expect(screen.getByRole('alert').textContent).toBe('This code has ended. Send a new one.');
