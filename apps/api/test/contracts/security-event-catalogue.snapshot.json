@@ -20,7 +20,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed)",
+        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|reconcile-failed)",
         "sellerId": "id"
       }
     },

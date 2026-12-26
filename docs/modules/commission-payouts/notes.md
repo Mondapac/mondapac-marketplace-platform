@@ -105,7 +105,8 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
   and currency; any other record under the key raises PayoutAlert `transfer-unmatched` and changes
   nothing.
 - An error at one seller does not stop the run: PayoutAlert `run-failed`, the count `failed` in the
-  run's log line, and another look an hour later (design 4.7).
+  run's log line, and another look an hour later (design 4.7). The reconcile job does the same per
+  payout: `reconcile-failed`, the count `errors`, asked again in the next pass.
 - `PayoutRepository.position` reads a seller's items and payouts apart. Never read many items with
   their payout as a relation: Prisma sends the four key columns of every item and refuses the query
   from 10,922 items on (P2029).

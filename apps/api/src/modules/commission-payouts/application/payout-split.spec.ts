@@ -706,6 +706,25 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       expect(payments.abandoned).toEqual([large!.id]);
       expect(payments.abandoned).not.toContain(small!.id);
     });
+
+    it('gives up the other keys when one fails, reports the job as failed, and asks again', async () => {
+      await owe([700_000n, 600_000n]);
+      await run();
+      must(await approve(rows()[0]!.id, 1_300_000n, 'order-checked'));
+      await hold(null);
+      await nextRun();
+      expect(states()).toEqual(['voided', 'voided']);
+      const abandon = payments.abandon.bind(payments);
+      let calls = 0;
+      jest.spyOn(payments, 'abandon').mockImplementation((context, key) => {
+        calls += 1;
+        return calls === 1 ? Promise.reject(new Error('boom')) : abandon(context, key);
+      });
+      await expect(reconcile()).rejects.toMatchObject({ count: 1 });
+      expect(payments.abandoned).toHaveLength(1);
+      await reconcile();
+      expect(new Set(payments.abandoned)).toEqual(new Set(rows().map((row) => row.id)));
+    });
   });
 
   describe('what people see', () => {
