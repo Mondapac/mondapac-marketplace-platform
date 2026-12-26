@@ -419,7 +419,9 @@ describe('using points', () => {
     const refused = await says('This did not work');
     expect(refused.textContent).toContain(text);
     expect(refused.textContent).toContain('No points were used.');
-    await waitFor(() => expect(calls(POINTS)).toHaveLength(2));
+    // What is read for another account does not belong on this page.
+    const reads = code === 'request.csrf' ? 1 : 2;
+    await waitFor(() => expect(calls(POINTS)).toHaveLength(reads));
     expect(calls(REDEEM)).toHaveLength(1);
   });
 
@@ -456,6 +458,29 @@ describe('using points', () => {
     press();
     await waitFor(() => expect(calls(REDEEM)).toHaveLength(2));
     expect(calls(REDEEM)[1]!.body).toEqual(calls(REDEEM)[0]!.body);
+  });
+
+  it('keeps the key of a lost answer over refusals that say nothing about it', async () => {
+    answers[REDEEM] = { status: 0 };
+    await open();
+    press();
+    await says('We got no answer');
+    answers[REDEEM] = { status: 429, body: { code: 'request.throttled' } };
+    press('Try again');
+    await waitFor(() => expect(calls(REDEEM)).toHaveLength(2));
+    expect((await says('We got no answer')).textContent).not.toContain('No points were used');
+    answers[REDEEM] = { status: 403, body: { code: 'request.csrf' } };
+    press('Try again');
+    const refused = await says('This did not work');
+    expect(refused.textContent).toContain('Another account is logged in');
+    expect(refused.textContent).not.toContain('No points were used');
+    fireEvent.click(within(refused).getAllByRole('button', { name: 'Close' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Get A$5.00 off' }));
+    await says('Get A$5.00 off?');
+    press();
+    await waitFor(() => expect(calls(REDEEM)).toHaveLength(4));
+    const keys = calls(REDEEM).map(({ body }) => (body as { requestKey: string }).requestKey);
+    expect(new Set(keys).size).toBe(1);
   });
 
   it('says how it went also when the program goes off in between, and then goes', async () => {
@@ -514,10 +539,12 @@ describe('store credit that checkout does not take yet', () => {
   it.each([
     [false, 'Get A$5.00 off'],
     [true, 'Get A$5.00 of store credit'],
+    // Not known: the wallet could not be read.
+    [null, 'Get A$5.00 off'],
   ])('is said before the press, and is not the next step (taken: %s)', async (takes, next) => {
     answers[POINTS] = mine({ rewards: [reward(COUPON), credit] });
     answers['GET wallet/me'] = {
-      status: 200,
+      status: takes === null ? 500 : 200,
       body: {
         marketStatus: 'active',
         currency: 'AUD',

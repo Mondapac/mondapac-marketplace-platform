@@ -19,11 +19,19 @@ type Step =
   | { readonly kind: 'working' }
   | { readonly kind: 'done' }
   | { readonly kind: 'returned'; readonly reason: ReturnReason }
-  | { readonly kind: 'refused'; readonly reason: Exclude<RedeemRefusal, 'signed-out'> }
+  | {
+      readonly kind: 'refused';
+      readonly reason: Exclude<RedeemRefusal, 'signed-out'>;
+      /** An earlier press has no answer yet, so it cannot be said that no points were used. */
+      readonly isAgain: boolean;
+    }
   /** The points are taken and the reward takes longer than the window waits. */
   | { readonly kind: 'waiting' }
   /** No answer: Try again asks about the same redemption. */
   | { readonly kind: 'unknown' };
+
+/** Refusals before the API looks at the request itself. */
+const UNCLEAR: ReadonlySet<RedeemRefusal> = new Set(['busy', 'other-account', 'signed-out']);
 
 /**
  * The window before points are used (marketing plan section 11): what they become, what is left, and what
@@ -43,8 +51,15 @@ export function RedeemDialog({
   readonly available: number;
   /** Checkout does not take store credit yet. */
   readonly creditWaits: boolean;
-  /** The key of this press and the version it was made for: the same two until the answer is known. */
-  readonly request: () => { readonly key: string; readonly version: number };
+  /**
+   * The key of this press and the version it was made for: the same two until the answer is known.
+   * `isAgain`: it was sent before, and nobody knows yet if it took the points.
+   */
+  readonly request: () => {
+    readonly key: string;
+    readonly version: number;
+    readonly isAgain: boolean;
+  };
   readonly onAnswered: () => void;
   /** The points or the reward may have changed. */
   readonly onSettled: () => void;
@@ -81,13 +96,15 @@ export function RedeemDialog({
   const use = async () => {
     if (customer === null) return;
     setStep({ kind: 'working' });
-    const { key, version } = request();
+    const { key, version, isAgain } = request();
     const answer = await redeem(customer.email, reward, version, key);
     if (answer.kind === 'unknown') {
       onSettled();
       return setStep({ kind: 'unknown' });
     }
-    onAnswered();
+    // These say nothing about a request that was sent before: it keeps its key.
+    const saysNothing = answer.kind === 'refused' && UNCLEAR.has(answer.reason);
+    if (!(isAgain && saysNothing)) onAnswered();
     if (answer.kind === 'refused') {
       if (answer.reason === 'signed-out') {
         // Closed already: someone may have logged in since.
@@ -95,8 +112,10 @@ export function RedeemDialog({
         onClose();
         return setCustomer(null);
       }
-      onSettled();
-      return setStep({ kind: 'refused', reason: answer.reason });
+      // What is read now would be the other account's.
+      if (answer.reason !== 'other-account') onSettled();
+      if (isAgain && answer.reason === 'busy') return setStep({ kind: 'unknown' });
+      return setStep({ kind: 'refused', reason: answer.reason, isAgain: isAgain && saysNothing });
     }
     if (!isOpen.current) return onSettled();
     isTaken.current = true;
@@ -135,7 +154,9 @@ export function RedeemDialog({
       case 'returned':
         return `${t(`returned-${step.reason}`)} ${t('returned-body')}`;
       case 'refused':
-        return `${t(`refused-${step.reason}`)} ${t('refused-body')}`;
+        return step.isAgain
+          ? t(`refused-${step.reason}`)
+          : `${t(`refused-${step.reason}`)} ${t('refused-body')}`;
       case 'waiting':
         return t('waiting-body');
       case 'unknown':

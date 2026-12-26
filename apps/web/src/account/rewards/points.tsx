@@ -155,14 +155,14 @@ export function Points({
   const requests = useRef(new Map<string, { readonly key: string; readonly version: number }>());
   useHeld(redemptions, reload, onSettled);
   // The button that had the focus can go with a read after the window closed: the heading takes it.
-  const watchesFocus = useRef(false);
+  const watchesFocusUntil = useRef(0);
   const focusStays = () => {
     const at = document.activeElement;
     if (at === null || at === document.body) heading.current?.focus();
   };
   useEffect(() => {
-    if (!watchesFocus.current) return;
-    watchesFocus.current = false;
+    if (Date.now() > watchesFocusUntil.current) return;
+    watchesFocusUntil.current = 0;
     focusStays();
   }, [points]);
   // One that nobody can take now is not an offer.
@@ -210,7 +210,7 @@ export function Points({
                 reward={reward}
                 available={available}
                 onGet={() => {
-                  watchesFocus.current = false;
+                  watchesFocusUntil.current = 0;
                   setAsked({ reward, points });
                   onWindow(true);
                 }}
@@ -227,19 +227,17 @@ export function Points({
           creditWaits={creditWaits}
           request={() => {
             const { version } = asked.points;
-            const kept = requests.current.get(asked.reward.id) ?? {
-              key: crypto.randomUUID(),
-              version,
-            };
+            const before = requests.current.get(asked.reward.id);
+            const kept = before ?? { key: crypto.randomUUID(), version };
             requests.current.set(asked.reward.id, kept);
-            return kept;
+            return { ...kept, isAgain: before !== undefined };
           }}
           onAnswered={() => requests.current.delete(asked.reward.id)}
           onSettled={() => onSettled(asked.reward.benefit)}
           onClose={() => {
             setAsked(null);
             onWindow(false);
-            watchesFocus.current = true;
+            watchesFocusUntil.current = Date.now() + 10_000;
             requestAnimationFrame(focusStays);
           }}
         />

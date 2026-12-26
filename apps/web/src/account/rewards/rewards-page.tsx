@@ -150,7 +150,13 @@ export function RewardsPage() {
         ? lastPoints
         : null;
   // Credit that checkout does not take yet is said beside it, and is never the next step.
-  const creditWaits = walletState.kind === 'ok' && !walletState.wallet.spendsAtCheckout;
+  // The last answer counts while it is read again, and without one the note stands: points spent on
+  // credit do not come back.
+  const [spendsCredit, setSpendsCredit] = useState(false);
+  if (walletState.kind === 'ok' && walletState.wallet.spendsAtCheckout !== spendsCredit) {
+    setSpendsCredit(walletState.wallet.spendsAtCheckout);
+  }
+  const creditWaits = !spendsCredit;
   const counted = points !== null && (points.available !== 0 || points.pending > 0) ? points : null;
   const reached =
     points === null
