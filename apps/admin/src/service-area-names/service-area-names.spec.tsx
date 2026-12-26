@@ -102,6 +102,49 @@ describe('ServiceAreaNamesPanel', () => {
     expect(screen.getByText('brisbane · QLD')).toBeTruthy();
   });
 
+  it('shows the free delivery amount of each area, with the link to change it', () => {
+    const areas = data([row(), row({ code: 'logan' })]);
+    const amounts = {
+      active: true,
+      perSeller: false,
+      currency: 'JPY',
+      defaultMinor: '9900',
+      own: { logan: '6000' },
+    };
+    const panel = (freeDelivery?: typeof amounts) => {
+      cleanup();
+      render(
+        wrap(
+          <ServiceAreaNamesPanel
+            initial={areas}
+            switches={null}
+            csrfToken="csrf"
+            {...(freeDelivery === undefined ? {} : { freeDelivery })}
+          />,
+        ),
+      );
+    };
+    const inactive = /Buyers do not get free delivery now/;
+    panel(amounts);
+    const links = screen.getAllByRole('link', { name: /change the free delivery amount of/ });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/free-delivery/areas',
+      '/settings/free-delivery/areas',
+    ]);
+    expect(links.map((link) => link.parentElement?.textContent)).toEqual([
+      expect.stringMatching(/9,900Default$/),
+      expect.stringMatching(/6,000Own amount$/),
+    ]);
+    expect(screen.queryByText(inactive)).toBeNull();
+    // Off or waiting, and with an amount for each seller.
+    panel({ ...amounts, active: false, perSeller: true });
+    expect(screen.getByText(inactive)).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Amounts by seller' })).toHaveLength(2);
+    // Without the promotions key nothing is said of it.
+    panel();
+    expect(screen.queryByText('Free delivery from')).toBeNull();
+  });
+
   it('offers Edit names… in the Actions menu only, never as an in-row button', () => {
     mount(data(), switchData(undefined, false));
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();

@@ -369,13 +369,19 @@ export function PagedSuperList<Row>({
           },
         ]),
     ...fields.flatMap((field) => {
-      const value = field.options.find((option) => option.value === query.filters[field.id]);
+      const held = query.filters[field.id];
+      const value =
+        field.typed === undefined
+          ? field.options.find((option) => option.value === held)?.label
+          : held === undefined
+            ? undefined
+            : field.typed.chip(held);
       return value === undefined
         ? []
         : [
             {
               key: field.id,
-              label: ts('chip', { field: field.label, value: value.label }),
+              label: ts('chip', { field: field.label, value }),
               onRemove: () => change({ filters: withoutFilter(field.id) }),
             },
           ];
@@ -491,8 +497,9 @@ export function PagedSuperList<Row>({
   const tickedHere = selection.allMatching
     ? []
     : shown.filter((row) => selection.selected.has(config.rowId(row)));
-  const bulkItems: ActionMenuItem[] = [
-    ...(config.bulk ?? []).map((action) =>
+  const decisions: ActionMenuItem[] = (config.bulk ?? [])
+    .filter((action) => action.tabs?.includes(query.tab) !== false)
+    .map((action) =>
       action.runSelection === undefined
         ? {
             id: action.id,
@@ -512,7 +519,10 @@ export function PagedSuperList<Row>({
                   : { kind: 'ids', ids: [...selection.selected] },
               ),
           },
-    ),
+    );
+  const inBar = config.bulkInBar === true;
+  const bulkItems: ActionMenuItem[] = [
+    ...decisions,
     ...(config.exportEndpoint === undefined
       ? []
       : [{ id: 'export', label: t('bulk.export'), onSelect: () => setDialog('export') }]),
@@ -573,6 +583,21 @@ export function PagedSuperList<Row>({
         }}
         onSelectAll={selection.selectAllMatching}
         onClear={selection.clear}
+        {...(inBar
+          ? {
+              actions: decisions.map((action) => (
+                <Button
+                  key={action.id}
+                  variant="secondary"
+                  size="sm"
+                  disabled={action.disabled === true}
+                  onClick={action.onSelect}
+                >
+                  {action.label}
+                </Button>
+              )),
+            }
+          : {})}
       />
       <div ref={listTop} tabIndex={-1} className="outline-none">
         <SuperTable<Row>
@@ -626,7 +651,13 @@ export function PagedSuperList<Row>({
         actions: (
           <>
             {heading}
-            {config.readOnly === true ? null : (
+            {config.readOnly === true ? null : inBar ? (
+              config.exportEndpoint === undefined ? null : (
+                <Button variant="secondary" onClick={() => setDialog('export')}>
+                  {t('bulk.export')}
+                </Button>
+              )
+            ) : (
               <ActionMenu
                 label={t('bulk.button')}
                 title={
@@ -708,6 +739,7 @@ export function PagedSuperList<Row>({
                     id: field.id,
                     label: field.label,
                     options: [...field.options],
+                    ...(field.typed === undefined ? {} : { control: field.typed.control }),
                   }))}
                   values={query.filters}
                   labels={{

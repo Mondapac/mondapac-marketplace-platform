@@ -22,32 +22,22 @@ const draft = freeDeliveryDraftOf(saved);
 describe('the free-delivery change set', () => {
   it('has nothing to save for an untouched draft, or the same amount typed another way', () => {
     expect(draft.defaultAmount).toBe('99.00');
-    const nothing = { changed: [], invalid: [], count: 0, body: null };
+    const nothing = { changed: [], invalid: [], body: null };
     expect(freeDeliveryChanges(saved, draft)).toEqual(nothing);
     expect(freeDeliveryChanges(saved, { ...draft, defaultAmount: ' 99 ' })).toEqual(nothing);
   });
 
-  it('sends only what changed, for the version seen, and counts every area', () => {
+  it('sends only what changed, for the version seen, and never an area or a seller', () => {
     const result = freeDeliveryChanges(saved, {
       ...draft,
       enabled: true,
       defaultAmount: '89.50',
-      areas: [
-        { key: 'logan', minor: '6500' },
-        { key: 'ipswich', minor: '7000' },
-      ],
     });
-    expect(result.changed).toEqual(['enabled', 'defaultAmount', 'areas']);
-    expect(result.count).toBe(5);
+    expect(result.changed).toEqual(['enabled', 'defaultAmount']);
     expect(result.body).toEqual({
       expectedVersion: 4,
       enabled: true,
       defaultMinor: '8950',
-      zones: [
-        { zoneCode: 'logan', thresholdMinor: '6500' },
-        { zoneCode: 'ipswich', thresholdMinor: '7000' },
-        { zoneCode: 'cairns', thresholdMinor: null },
-      ],
     });
   });
 
@@ -57,25 +47,19 @@ describe('the free-delivery change set', () => {
       mode: 'PER_SELLER' as const,
       defaultAmount: '89',
       sellerDefault: '45.5',
-      sellers: [{ key: 'b', minor: '2500' }],
     };
     expect(freeDeliveryChanges(saved, both)).toEqual({
-      changed: ['mode', 'defaultAmount', 'sellerDefault', 'sellers'],
+      changed: ['mode', 'defaultAmount', 'sellerDefault'],
       invalid: [],
-      count: 5,
       body: {
         expectedVersion: 4,
         mode: 'PER_SELLER',
         defaultMinor: '8900',
         sellerDefaultMinor: '4550',
-        sellers: [
-          { sellerId: 'b', thresholdMinor: '2500' },
-          { sellerId: 'a', thresholdMinor: null },
-        ],
       },
     });
     expect(freeDeliveryChanges(saved, { ...both, defaultAmount: 'x' })).toMatchObject({
-      changed: ['mode', 'sellerDefault', 'sellers'],
+      changed: ['mode', 'sellerDefault'],
       invalid: [],
     });
     expect(freeDeliveryChanges(saved, { ...both, sellerDefault: 'x' })).toMatchObject({
@@ -105,6 +89,6 @@ describe('the free-delivery change set', () => {
 
   it('gives the smallest and the largest amount by value, not by text', () => {
     expect(amountRange([])).toBeNull();
-    expect(amountRange(draft.areas)).toEqual({ from: '6000', to: '12000' });
+    expect(amountRange(saved.zones)).toEqual({ from: '6000', to: '12000' });
   });
 });

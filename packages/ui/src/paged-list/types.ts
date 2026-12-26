@@ -2,7 +2,7 @@
 // what the API answers (the list query contract of `platform/list-query`) and the list's config.
 
 import type { ReactNode } from 'react';
-import type { MenuItem, SuperColumn, SuperTableRowLink } from '../index.ts';
+import type { ListFilterControl, MenuItem, SuperColumn, SuperTableRowLink } from '../index.ts';
 
 export type ListPagingMode = 'pages' | 'prev-next';
 export type Direction = 'asc' | 'desc';
@@ -42,6 +42,14 @@ export interface PagedFilterField {
    * (`from` at or after, `to` before), read at each load by the list's `dateRange`.
    */
   readonly range?: { readonly from: string; readonly to: string };
+  /**
+   * A typed value (an amount): its own control in place of the options, and the words of its chip.
+   * The control gives '' while what is typed is not a value the route can take.
+   */
+  readonly typed?: {
+    readonly control: (control: ListFilterControl) => ReactNode;
+    readonly chip: (value: string) => string;
+  };
 }
 
 /** The instants a date preset means: `from` at or after, `to` before (ISO 8601 with an offset). */
@@ -64,6 +72,8 @@ export type PagedSelection =
 interface PagedBulkActionBase {
   readonly id: string;
   readonly label: string;
+  /** Only on these built-in tabs (the rows of another tab cannot take it). */
+  readonly tabs?: readonly string[];
 }
 
 /** A bulk action on the ticked rows of the page on show (their versions are the ones it showed). */
@@ -168,6 +178,11 @@ export interface PagedListConfig<Row> {
    * `runSelection` runs on the whole selection.
    */
   readonly bulk?: readonly PagedBulkAction<Row>[];
+  /**
+   * The bulk actions are buttons in the bar over the ticked rows, and Export a button of its own
+   * that needs no selection, in place of the Bulk action menu.
+   */
+  readonly bulkInBar?: boolean;
   /** No row selection, no Bulk action menu and no row Actions (a seller's own read-only list). */
   readonly readOnly?: boolean;
   readonly icon?: 'package' | 'search' | 'columns';

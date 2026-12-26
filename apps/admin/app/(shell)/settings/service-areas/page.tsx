@@ -1,6 +1,12 @@
 import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import {
+  FREE_DELIVERY_PATH,
+  PROMOTIONS_MANAGE,
+  type FreeDeliveryView,
+} from '../../../../src/promotions-settings/types.ts';
+import { areaFreeDeliveryOf } from '../../../../src/service-area-names/area-free-delivery.ts';
 import { ServiceAreaNamesPanel } from '../../../../src/service-area-names/service-area-names-panel.tsx';
 import {
   AREAS_PATH,
@@ -44,9 +50,12 @@ export default async function ServiceAreaNamesPage() {
       />,
     );
   }
-  const [read, switchesRead] = await Promise.all([
+  // Free delivery belongs to promotions: its own read, merged here by area code.
+  const canSeeAmounts = permissionKeys.includes(PROMOTIONS_MANAGE);
+  const [read, switchesRead, amounts] = await Promise.all([
     serverGet<AreaNames>(AREAS_PATH),
     serverGet<AreaSwitches>(AREA_SWITCHES_PATH),
+    canSeeAmounts ? serverGet<FreeDeliveryView>(FREE_DELIVERY_PATH) : null,
   ]);
   if (read.kind === 'signed-out' || switchesRead.kind === 'signed-out') redirect('/session-ended');
   if (read.kind !== 'ok') {
@@ -63,6 +72,11 @@ export default async function ServiceAreaNamesPage() {
   // The switches are a second read: when it fails the names still show, with a notice.
   const switches = switchesRead.kind === 'ok' ? switchesRead.body : null;
   return shell(
-    <ServiceAreaNamesPanel initial={read.body} switches={switches} csrfToken={csrfToken} />,
+    <ServiceAreaNamesPanel
+      initial={read.body}
+      switches={switches}
+      freeDelivery={amounts?.kind === 'ok' ? areaFreeDeliveryOf(amounts.body) : null}
+      csrfToken={csrfToken}
+    />,
   );
 }

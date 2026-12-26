@@ -329,6 +329,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/settings',
     'promotions/admin/first-order',
     'promotions/admin/free-delivery',
+    // Free delivery by area and by seller, each a super list with its tab counts and its file.
+    'promotions/admin/free-delivery/areas',
+    'promotions/admin/free-delivery/areas/counts',
+    'promotions/admin/free-delivery/areas/export',
+    'promotions/admin/free-delivery/sellers',
+    'promotions/admin/free-delivery/sellers/counts',
+    'promotions/admin/free-delivery/sellers/export',
     // The platform offers a slide may follow (slider PR 1.5): platform-owned, of the kinds a buyer
     // is told in one line, read only (query: `owner`, `type`, `limit`, shaped and strict).
     'promotions/admin/promotions',
@@ -729,6 +736,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A budget above the Market limit asks a fresh two-step code.
     'promotions/admin/promotions',
     'promotions/admin/preview-quote',
+    // Own free-delivery amounts set, cleared or removed for many areas or sellers at once; a lower
+    // amount anywhere asks a fresh two-step code.
+    'promotions/admin/free-delivery/areas/bulk',
+    'promotions/admin/free-delivery/sellers/bulk',
     // An apology coupon for a paid order (marketing plan PR 1.4); above a limit it waits for a
     // second admin.
     'promotions/admin/apology-coupons',
@@ -2527,6 +2538,20 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'columns',
     'ids',
   ],
+  ...Object.fromEntries(
+    Object.entries({
+      areas: ['region', 'delivers', 'amountFrom', 'amountTo'],
+      sellers: ['amountFrom', 'amountTo'],
+    }).flatMap(([kind, filters]) => {
+      const path = `promotions/admin/free-delivery/${kind}`;
+      const list = ['view', 'q', ...filters, 'sort', 'direction'];
+      return [
+        [path, [...list, 'page', 'pageSize', 'paging']],
+        [`${path}/counts`, ['q', ...filters]],
+        [`${path}/export`, [...list, 'format', 'columns', 'ids']],
+      ];
+    }),
+  ),
   'promotions/admin/coupons/list/counts': ['q', 'kind', 'source', 'status', 'mode', 'customer'],
   'promotions/admin/coupons/list/export': [
     'view',
@@ -3577,6 +3602,31 @@ const COUPON_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 
+/** An amount in minor units: digits only. */
+const MINOR_AMOUNT = /^[0-9]{1,18}$/;
+const OWN_AMOUNT_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  amountFrom: MINOR_AMOUNT,
+  amountTo: MINOR_AMOUNT,
+};
+const OWN_AREA_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...OWN_AMOUNT_FILTER_SHAPES,
+  region: /^[A-Za-z0-9 _-]{1,64}(,[A-Za-z0-9 _-]{1,64}){0,49}$/,
+  delivers: /^(yes|no)$/,
+};
+const OWN_AREA_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...OWN_AREA_FILTER_SHAPES,
+  view: /^(all|own|default|unknown)$/,
+  sort: /^(name|region|amount)$/,
+  direction: /^(asc|desc)$/,
+};
+const OWN_SELLER_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...OWN_AMOUNT_FILTER_SHAPES,
+  view: /^(all|own|default)$/,
+  sort: /^(name|amount)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const REFERRAL_REASON =
   '(SAME_ADDRESS|SAME_PHONE|ADDRESS_UNKNOWN|PHONE_UNKNOWN|CARD_UNKNOWN|BUDGET_USED|REWARD_UNAVAILABLE|FRIENDS_SAME_ADDRESS|FRIENDS_SAME_PHONE|FRIENDS_SAME_CARD|FRIENDS_NOT_COMPARED)';
 const REFERRAL_REFUSAL =
@@ -3653,6 +3703,32 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^([1-9][0-9]?|100)$/,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/free-delivery/areas': {
+    ...OWN_AREA_LIST_SHAPES,
+    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/free-delivery/areas/counts': OWN_AREA_FILTER_SHAPES,
+  'promotions/admin/free-delivery/areas/export': {
+    ...OWN_AREA_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns(['region', 'delivers', 'amount', 'source']),
+    ids: /^[A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64}){0,199}$/,
+  },
+  'promotions/admin/free-delivery/sellers': {
+    ...OWN_SELLER_LIST_SHAPES,
+    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/free-delivery/sellers/counts': OWN_AMOUNT_FILTER_SHAPES,
+  'promotions/admin/free-delivery/sellers/export': {
+    ...OWN_SELLER_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns(['amount', 'source']),
+    ids: EXPORT_IDS,
   },
   'promotions/admin/coupons/list/counts': COUPON_FILTER_SHAPES,
   'promotions/admin/coupons/list/export': {
@@ -5494,6 +5570,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
   'promotions/admin/list/export:ids': 7400,
+  'promotions/admin/free-delivery/areas/export:ids': 7400,
+  'promotions/admin/free-delivery/sellers/export:ids': 7400,
   'promotions/admin/coupons/list/export:ids': 7400,
   'promotions/admin/referrals/export:ids': 7400,
   'marketing/admin/campaign-list/export:ids': 7400,
@@ -5593,6 +5671,13 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/list',
   'promotions/admin/list/counts',
   'promotions/admin/list/export',
+  // Free delivery by area and by seller, their counts and their files: the same.
+  'promotions/admin/free-delivery/areas',
+  'promotions/admin/free-delivery/areas/counts',
+  'promotions/admin/free-delivery/areas/export',
+  'promotions/admin/free-delivery/sellers',
+  'promotions/admin/free-delivery/sellers/counts',
+  'promotions/admin/free-delivery/sellers/export',
   // The Coupons list, its counts and its file: the same, one customer's coupons above all.
   'promotions/admin/coupons/list',
   'promotions/admin/coupons/list/counts',
