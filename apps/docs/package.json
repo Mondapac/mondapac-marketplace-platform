@@ -10,6 +10,7 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/serve.mjs",
     "check": "node scripts/check-docs.mjs",
+    "check:layout": "node scripts/check-layout.mjs",
     "touched": "node scripts/touched.mjs",
     "test": "node --test \"test/*.test.mjs\" && node scripts/check-docs.mjs"
   },
@@ -17,6 +18,7 @@
     "@astrojs/starlight": "0.43.4",
     "@mondapac/api": "workspace:*",
     "astro": "7.4.2",
+    "playwright": "1.63.0",
     "sharp": "^0.35.0",
     "yaml": "^2.8.0"
   }
