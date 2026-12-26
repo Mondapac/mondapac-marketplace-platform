@@ -340,7 +340,9 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
 
   /** The catalogues with one text of ja changed, or left out. */
   const withJapanese = (key: string, text: string | undefined) => {
-    const { [key]: _old, ...rest } = catalogues.messages('identity', 'ja')!;
+    const rest = Object.fromEntries(
+      Object.entries(catalogues.messages('identity', 'ja')!).filter(([name]) => name !== key),
+    );
     return new LocaleCatalogues(
       new Map([
         ['en', new Map([['identity', catalogues.messages('identity', 'en')!]])],
@@ -391,9 +393,9 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
 
   it('puts the words an admin has in force in a customer mail, and asks for them in no other', async () => {
     const au = testMarketContext('AU', 'default');
-    const id = 'identity.mail.password-changed.customer';
+    const id = 'identity.mail.existing-account.customer';
     const checked = checkEditedText(id, null, {
-      texts: { sessions: 'We signed you out on your other devices.' },
+      texts: { help: 'Lost your password? The sign-in page helps.' },
       removed: [],
       added: [],
     });
@@ -404,19 +406,30 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     const edited = new CatalogueMailComposer(markets, catalogues, { inForce });
     const notice = (population: 'customer' | 'seller') =>
       edited.compose(au, {
-        template: 'password-changed',
+        template: 'existing-account',
         population,
-        changedAt: Temporal.Instant.from('2026-10-14T01:02:03Z'),
+        url: 'https://x.test/sign-in',
       });
 
     const seller = await notice('seller');
     expect(inForce).not.toHaveBeenCalled();
     expect(seller.document).toBeUndefined();
+    // Nor does a mail of a customer that has no word to edit: a code never waits for the store.
+    await edited.compose(au, {
+      template: 'sign-in-code',
+      population: 'customer',
+      code: '482913',
+      lifetimeMinutes: 10,
+      requestedAt: Temporal.Instant.from('2026-10-14T01:02:03Z'),
+    });
+    expect(inForce).not.toHaveBeenCalled();
     const customer = await notice('customer');
     expect(inForce).toHaveBeenCalledWith(au);
-    expect(customer.text).toMatch(/was changed on .+\. We signed you out on your other devices\./u);
-    expect(customer.document?.blocks).toHaveLength(2);
-    expect(customer).toMatchObject({ mail: id, family: 'security' });
+    expect(customer.text).toContain(
+      'nothing was changed. Lost your password? The sign-in page helps.',
+    );
+    expect(customer.document?.blocks).toHaveLength(1);
+    expect(customer).toMatchObject({ mail: id, family: 'account' });
   });
 
   it('formats a lifetime as hours when whole, else minutes', () => {

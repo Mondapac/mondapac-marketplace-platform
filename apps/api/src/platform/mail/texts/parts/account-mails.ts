@@ -4,9 +4,9 @@
 // `key` when several mails say the same.
 //
 // What may be edited (owner decision, design v3): these mails can lock a customer out or be copied by a
-// swindler, so only a sentence that explains something is open. Locked are what happened, what to
-// do with the link or code, how long it works, "if this wasn't you" and, in the mails about security,
-// the subject, the heading and the button. The two codes have no sentence that is open.
+// swindler, so only a sentence that explains something is open. Locked are the subject, the heading,
+// the button, what happened or will happen, what to do with the link or code, how long it works and
+// "if this wasn't you". One sentence is left: the help for somebody who forgot the password.
 import type { MailPart, MailTexts, TextPart, ValuePart } from '../mail-parts';
 
 const subject = (text: string): TextPart => ({
@@ -23,7 +23,6 @@ const heading = (text: string): TextPart => ({
   text,
   lock: 'safety',
 });
-const open = (part: TextPart): TextPart => ({ ...part, lock: null });
 
 type Slots = readonly string[];
 const slotsOf = (slots: Slots) =>
@@ -37,14 +36,6 @@ const fixed = (id: string, name: string, text: string, ...slots: Slots): TextPar
   text,
   lock: 'safety',
   ...slotsOf(slots),
-});
-/** A sentence that explains: the only kind that may be edited. */
-const explanation = (id: string, text: string): TextPart => ({
-  id,
-  type: 'paragraph',
-  name: 'Explanation',
-  text,
-  lock: null,
 });
 /** Goes on in the paragraph of the part before it. */
 const beside = (part: TextPart): TextPart => ({ ...part, gap: 'space' });
@@ -163,8 +154,8 @@ export const MAIL_PARTS = {
   'identity.mail.confirm-email.customer': {
     family: 'account',
     parts: [
-      open(subject('Confirm your email for your Mondapac customer account')),
-      open(heading('Confirm your email')),
+      subject('Confirm your email for your Mondapac customer account'),
+      heading('Confirm your email'),
       fixed(
         'body',
         'What to do, and how long the link works',
@@ -181,16 +172,20 @@ export const MAIL_PARTS = {
   'identity.mail.existing-account.customer': {
     family: 'account',
     parts: [
-      open(subject('You already have a Mondapac customer account')),
-      open(heading('You already have an account')),
+      subject('You already have a Mondapac customer account'),
+      heading('You already have an account'),
       fixed(
         'event',
         'What happened',
         'Someone tried to create a Mondapac customer account with this email. You already have one, so nothing was changed.',
       ),
-      beside(
-        explanation('help', 'If you forgot your password, you can reset it on the sign-in page.'),
-      ),
+      beside({
+        id: 'help',
+        type: 'paragraph',
+        name: 'Explanation',
+        text: 'If you forgot your password, you can reset it on the sign-in page.',
+        lock: null,
+      }),
       button('Sign in'),
       accountLine,
       ignore,
@@ -227,7 +222,9 @@ export const MAIL_PARTS = {
         `Open the link below to choose a new password. ${EXPIRY}`,
         'duration',
       ),
-      beside(explanation('sessions', 'Choosing a new password signs you out everywhere.')),
+      beside(
+        fixed('sessions', 'What will happen', 'Choosing a new password signs you out everywhere.'),
+      ),
       button('Choose a new password'),
       accountLine,
       ignore,
@@ -246,7 +243,9 @@ export const MAIL_PARTS = {
         'The password for your customer account was changed on {time}.',
         'time',
       ),
-      beside(explanation('sessions', 'Your other open sessions have been signed out.')),
+      beside(
+        fixed('sessions', 'What else happened', 'Your other open sessions have been signed out.'),
+      ),
       creditLocked,
       accountLine,
       notYou,
@@ -265,8 +264,9 @@ export const MAIL_PARTS = {
         "Mondapac support was asked to change the sign-in email of a customer account to this address. Nothing changes until you confirm. To confirm, open the link below and enter the account's password.",
       ),
       beside(
-        explanation(
+        fixed(
           'sessions',
+          'What will happen',
           'Once confirmed, you sign in with this address and every device is signed out.',
         ),
       ),
@@ -290,7 +290,7 @@ export const MAIL_PARTS = {
         'time',
         'address',
       ),
-      beside(explanation('until-then', 'You still sign in with this address.')),
+      beside(fixed('until-then', 'Until then', 'You still sign in with this address.')),
       accountLine,
       contactSupport,
       footer,
@@ -309,7 +309,7 @@ export const MAIL_PARTS = {
         'time',
         'address',
       ),
-      beside(explanation('sessions', 'Every device was signed out.')),
+      beside(fixed('sessions', 'What else happened', 'Every device was signed out.')),
       beside(
         fixed('old-address', 'The old address', 'This address no longer signs in to the account.'),
       ),

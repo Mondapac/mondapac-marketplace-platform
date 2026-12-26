@@ -196,15 +196,15 @@ describe('an edited mail text', () => {
     );
     const open = accountMails.map((id) => [id, Object.keys(unchanged(id).texts)]);
     expect(Object.fromEntries(open)).toEqual({
-      'identity.mail.confirm-email.customer': ['subject', 'heading'],
-      'identity.mail.existing-account.customer': ['subject', 'heading', 'help'],
+      'identity.mail.confirm-email.customer': [],
+      'identity.mail.existing-account.customer': ['help'],
       'identity.mail.sign-in-code.customer': [],
       'identity.mail.credit-confirmation-code.customer': [],
-      'identity.mail.reset-password.customer': ['sessions'],
-      'identity.mail.password-changed.customer': ['sessions'],
-      'identity.mail.confirm-email-change.customer': ['sessions'],
-      'identity.mail.email-change-requested.customer': ['until-then'],
-      'identity.mail.email-changed.customer': ['sessions'],
+      'identity.mail.reset-password.customer': [],
+      'identity.mail.password-changed.customer': [],
+      'identity.mail.confirm-email-change.customer': [],
+      'identity.mail.email-change-requested.customer': [],
+      'identity.mail.email-changed.customer': [],
     });
     for (const id of accountMails) {
       const edit = unchanged(id);
@@ -230,10 +230,9 @@ describe('an edited mail text', () => {
     const closed = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter(
       (id) => !EDITABLE_MAIL_IDS.includes(id),
     );
-    expect(closed).toEqual([
-      'identity.mail.sign-in-code.customer',
-      'identity.mail.credit-confirmation-code.customer',
-    ]);
+    expect(closed).toHaveLength(8);
+    expect(closed).toContain('identity.mail.sign-in-code.customer');
+    expect(EDITABLE_MAIL_IDS).toContain('identity.mail.existing-account.customer');
   });
 
   it('has a fingerprint that follows the words of the default', () => {

@@ -73,18 +73,13 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
 `identity` composes them in `CatalogueMailComposer`, which reads `MAIL_TEXTS` for these mails only. The mails of sellers, admins
 and agents still come from `config/locales/en/identity.json`.
 
-| Mail                                         | Editable                                           |
-| -------------------------------------------- | -------------------------------------------------- |
-| Confirm email                                | Subject, heading                                   |
-| Account already exists                       | Subject, heading, "If you forgot your password…"   |
-| Reset password, Password changed             | The sentence about signed-out devices              |
-| Confirm the new email, Email changed         | The sentence about signed-out devices              |
-| Email change requested                       | "You still sign in with this address."             |
-| Sign-in code, Store credit code              | Nothing: no sentence of theirs only explains       |
+**One sentence may be edited**: "If you forgot your password, you can reset it on the sign-in page." of `existing-account`. The
+owner opened only what explains; in these mails every other sentence says what happened or will happen, what to do with the
+link or code, how long it works or "if this wasn't you". Subject, heading and button are locked too, also of the two mails with
+the topic `account`: anybody can have them sent to somebody else's address. No paragraph is added or left out in any of
+the nine. A test pins this. The parts are cut fine enough to open a sentence later by its `lock` alone.
 
-- Everything else is locked: what happened, what to do with the link or code, how long it works, "if this wasn't you", the
-  button. No paragraph is added or left out in any of the nine. A test pins this list.
-- `EDITABLE_MAIL_IDS` leaves out a mail without an open part, so a text of the two code mails is never read.
+- `EDITABLE_MAIL_IDS` leaves out a mail without an open part, and the composer does not wait for the store to send one.
 - Their English is only in the parts. A Market with another default language needs every part key in its `identity`
   catalogue: the API does not start when one is missing, has other slots, or puts a code or a reason in a subject. An edited
   text cannot do that either: the subject of a mail with a code is locked and slots are checked.
@@ -140,12 +135,13 @@ and agents still come from `config/locales/en/identity.json`.
   - "Reset to default" stores the default's words as the draft; a publish of them writes `reset`. The emergency return writes
     `meaning-changed`. A test asserts that `revision` has its history row. The note cannot be erased: its field says "no
     personal data". Add the event type to the event catalogue.
-- **1.4, the customer's language.** `composeTyped` of `CatalogueMailComposer` is the one place: it passes the
-  Market's catalogue as the translation, null for English.
-- **1.6, the panel.** Two security mails have no editable part (table above): show them, and say why.
+- **1.4, the customer's language.** `compose` needs the reader's language (the page's for a visitor); `valuesOf` must format
+  dates and durations in it, not in the Market's; `composeTyped` passes the texts of that language and hands on
+  `language` of a translated mail, which `ComposedMail` does not have yet, so that `lang` and `dir` are right.
+- **1.6, the panel.** Eight of the nine account mails have no editable part: show them, and say why.
 - **2.1, seller and agent account mails.** Their shared sentences are in `identity.json` and, for the ones customers share, in
-  `parts/account-mails.ts`: a test keeps the English equal. Invitations hold a link that signs in: `paragraphs: 'fixed'`. English-only
-  mails must not reach the translation manifest, which reads every file of `parts/`.
+  `parts/account-mails.ts`: a test keeps the English equal. Invitations hold a link that signs in: `paragraphs: 'fixed'`. `mailKeysOfStates` gives
+  the keys of a mail with states; `generate-manifest.mjs` and `body-carry-over.ts` know no states yet. English-only mails must not reach the translation manifest, which reads every file of `parts/`.
 - **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
   `version` too, so accept a version greater than the last one, not the next one.
 - **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
@@ -165,6 +161,8 @@ and agents still come from `config/locales/en/identity.json`.
 
 ## Known limits
 
+- An edited mail is English also in a Market with another default language, while its dates and `lang` stay the Market's.
+  Do not turn editing on for such a Market before 1.3 and 1.4.
 - The reason of a refund (`{reason}`) is an English phrase inside a translated mail, as before
   (FE-20261206-language-mail-reason-words).
 - The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before

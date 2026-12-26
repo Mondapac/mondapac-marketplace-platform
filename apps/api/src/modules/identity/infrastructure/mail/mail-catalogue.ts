@@ -2,14 +2,19 @@ import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
 import { composeInForce } from '../../../../platform/mail/texts/compose-in-force';
 import { isValuePart, keepsSlots, partKey } from '../../../../platform/mail/texts/compose-mail';
-import type { MailPart, MailTexts } from '../../../../platform/mail/texts/mail-parts';
+import { EDITABLE_MAIL_IDS } from '../../../../platform/mail/texts/edited-text';
+import type { MailPart } from '../../../../platform/mail/texts/mail-parts';
 import {
+  mailKeysOfStates,
   registeredMailId,
   TYPED_MAILS,
   type RegisteredMailId,
   type TypedMailId,
 } from '../../../../platform/mail/texts/mail-registry';
-import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
+import {
+  NO_EDITED_TEXTS,
+  type MailTextsReader,
+} from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../../platform/market-config/market-config';
 import {
@@ -130,8 +135,14 @@ export type MailCatalogue = Readonly<Record<MailKey, string>>;
 const CODE_LANGUAGE = 'en';
 
 /** The mails of `identity` with typed parts (docs/modules/notifications/mail-texts.md). */
-const TYPED: readonly (readonly [string, MailTexts])[] = Object.entries(TYPED_MAILS).filter(
-  ([id]) => id.startsWith('identity.mail.'),
+const TYPED_IDS = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter((id) =>
+  id.startsWith('identity.mail.'),
+);
+/** Their parts with the translation key of each, in every state of the mail. */
+const KEYED_PARTS = TYPED_IDS.flatMap((id) =>
+  mailKeysOfStates(id).flatMap((mail) =>
+    TYPED_MAILS[id].parts.map((part: MailPart) => ({ key: partKey(mail, part), part })),
+  ),
 );
 
 const isTypedMail = (id: RegisteredMailId): id is TypedMailId => Object.hasOwn(TYPED_MAILS, id);
@@ -140,12 +151,7 @@ const isTypedMail = (id: RegisteredMailId): id is TypedMailId => Object.hasOwn(T
 export const mailKeysOf = (locale: string): readonly string[] =>
   locale === CODE_LANGUAGE
     ? MAIL_KEYS
-    : [
-        ...new Set([
-          ...MAIL_KEYS,
-          ...TYPED.flatMap(([id, { parts }]) => parts.map((part) => partKey(id, part))),
-        ]),
-      ];
+    : [...new Set([...MAIL_KEYS, ...KEYED_PARTS.map(({ key }) => key)])];
 
 /** A hosted Market whose default locale lacks a mail text: refused at boot. */
 export class MissingMailCatalogueError extends Error {
@@ -168,7 +174,7 @@ export class ReasonInSubjectError extends Error {
   constructor(marketId: string, locale: string, keys: readonly string[]) {
     super(
       `identity's ${locale} catalogue, the default locale of Market ${marketId}, puts {reason} ` +
-        `in ${keys.join(', ')}: a subject never holds the reason`,
+        `or {code} in ${keys.join(', ')}: a subject never holds either`,
     );
   }
 }
@@ -230,12 +236,9 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       if (reasonInSubject.length > 0) {
         throw new ReasonInSubjectError(marketId, locale, reasonInSubject);
       }
-      const misfits = TYPED.flatMap(([id, { parts }]) =>
-        parts.flatMap((part) => {
-          const key = partKey(id, part);
-          return keepsSlots(part, messages[key] ?? part.text) ? [] : [key];
-        }),
-      );
+      const misfits = KEYED_PARTS.filter(
+        ({ key, part }) => !keepsSlots(part, messages[key] ?? part.text),
+      ).map(({ key }) => key);
       if (misfits.length > 0) throw new MailPartSlotsError(marketId, locale, [...new Set(misfits)]);
       this.#byMarket.set(marketId, messages);
     }
@@ -279,7 +282,8 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       null,
       values,
       defaultLocale === CODE_LANGUAGE ? undefined : this.catalogueOf(market.marketId),
-      await this.mailTexts.inForce(market),
+      // A mail nobody can edit does not wait for the store: a sign-in code is asked for by somebody who waits.
+      EDITABLE_MAIL_IDS.includes(id) ? await this.mailTexts.inForce(market) : NO_EDITED_TEXTS,
     );
     const { code } = values;
     if (code !== undefined && composed.subject.includes(code)) {

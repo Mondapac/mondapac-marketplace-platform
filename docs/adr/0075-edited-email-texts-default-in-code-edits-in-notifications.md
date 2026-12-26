@@ -63,7 +63,7 @@ A translation belongs to the English it was made from. Until translations follow
 edited mail is sent in English in every language. The editor (PR 1.1 on) says so before a publish.
 
 The state is part of a text's identity in the translations too: the key of a mail with states is
-`<mail id>.<state id>.<part id>`. PR 1.2, which brings the first such mail, implements it; a mail without states
+`<mail id>.<state id>.<part id>`. PR 1.2 adds the rule and PR 2.1 brings the first such mail; a mail without states
 keeps `<mail id>.<part id>`.
 
 ## Alternatives

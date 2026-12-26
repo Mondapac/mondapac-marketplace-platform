@@ -1,4 +1,5 @@
 import type { MailFamily } from '../layout/email-tokens';
+import { mailKey } from './compose-mail';
 import type { MailTexts } from './mail-parts';
 import { MAIL_PARTS as ACCOUNT_MAILS } from './parts/account-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
@@ -643,6 +644,10 @@ export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id
 /** An id put together at run time, checked: null when no mail has it. */
 export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
+
+/** What the translation keys of a mail start with, one for each of its states. */
+export const mailKeysOfStates = (id: RegisteredMailId): readonly string[] =>
+  mailDefinition(id).states?.map((state) => mailKey(id, state.id)) ?? [id];
 
 /** The mails that have typed parts, with them. */
 export const TYPED_MAILS = { ...ORDER_MAILS, ...REMINDER_MAILS, ...ACCOUNT_MAILS } as const;

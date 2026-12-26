@@ -241,7 +241,7 @@ describe('a mail made of typed parts', () => {
       expect(composeMail(ID, texts, values).text).toBe('It changed.\n');
     }
     // One that is not optional shows what was forgotten.
-    const needed = few({ ...lock, optional: undefined } as unknown as MailPart);
+    const needed = few({ ...lock, optional: undefined });
     expect(composeMail(ID, needed, {}).text).toContain('{duration}');
   });
 
@@ -325,7 +325,9 @@ describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
   it('lock the label of a value and a safety line; the words of a button may change, its link not', () => {
     for (const entry of texts.parts) {
       const label = isValuePart(entry) && entry.type !== 'button';
-      if (label || entry.type === 'security') expect(entry.lock).not.toBeNull();
+      // A shared text cannot be edited in one mail: the others say it under the same key.
+      const shared = 'key' in entry;
+      if (label || shared || entry.type === 'security') expect(entry.lock).not.toBeNull();
     }
   });
 });
