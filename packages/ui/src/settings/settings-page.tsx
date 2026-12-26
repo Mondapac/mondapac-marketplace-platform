@@ -121,6 +121,7 @@ export function SettingsPage({
       {banner}
       {onSubmit ? (
         <form
+          method="post"
           className="flex flex-col gap-4"
           noValidate
           onSubmit={(event: FormEvent) => {

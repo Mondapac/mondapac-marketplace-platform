@@ -654,11 +654,13 @@ the API: the test data loaders use them, and links in mails already sent must wo
 
 ## Forms with credentials
 
-- Every form in a file with a password, one-time code or email field says `method="post"`, in the panels, the
+- Every form in a file with a password, one-time code or email field says `method="post"`, or hands a server
+  action to `action`, which React posts: in the panels, the
   agent portal, the buyer site and `packages/ui`. Without it, a form sent before the page's script runs is a GET:
   the password lands in the address, the browser history and the access logs.
 - Such an early send does not sign in: the server answers with the same page, and the person sends it again.
-  Browser test: `packages/storefront-e2e/sign-in-before-script.e2e.ts`. The buyer site draws these forms with the
-  script, so there the rule is a second line of defence.
+  Browser test: `packages/storefront-e2e/sign-in-before-script.e2e.ts`. The buyer site draws its password and code
+  forms with the script, so there the rule is a second line of defence.
+- When the session has ended meanwhile, the page's redirect repeats the POST, so `/session-ended` answers POST too.
 - `scripts/check-credential-forms.mjs` (part of `pnpm boundaries`) enforces it. It reads each file by itself, so a
   field drawn by another file still needs a reviewer's eye.

@@ -14,6 +14,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const DIRS = [
+  'apps/admin/app',
+  'apps/agent/app',
+  'apps/seller/app',
+  'apps/web/app',
   'apps/admin/src',
   'apps/agent/src',
   'apps/seller/src',
@@ -22,30 +26,43 @@ const DIRS = [
 ];
 const SKIP = new Set(['node_modules', '.next', 'dist', 'coverage']);
 const CREDENTIAL =
-  /\btype=["'](?:password|email)["']|\bautoComplete=["'](?:username|email|one-time-code|current-password|new-password)["']|<(?:PasswordField|OtpField|CodeBoxes)\b|\buseLinkToken\(/u;
+  /\btype=["'](?:password|email)["']|\bautoComplete=["'](?:username|email|one-time-code|current-password|new-password)["']|\bname=["'](?:password|current-password|new-password)["']|<(?:PasswordField|OtpField|CodeBoxes)\b|\buseLinkToken\(/u;
 
-/** The opening tags of the forms in a file; a `>` inside braces or quotes does not end one. */
+/**
+ * The opening tags of the forms in a file, without their comments: a `>` inside braces or quotes
+ * does not end a tag, and an apostrophe in a comment opens no quote.
+ */
 export function formTags(text) {
   const tags = [];
   for (const { index } of text.matchAll(/<form(?=[\s>])/gu)) {
+    let tag = '';
     let depth = 0;
     let quote = '';
-    let end = index;
-    for (; end < text.length; end += 1) {
-      const char = text[end];
-      if (quote !== '') {
-        if (char === quote) quote = '';
-      } else if (depth === 0 && (char === '"' || char === "'")) quote = char;
-      else if (char === '{') depth += 1;
-      else if (char === '}') depth -= 1;
-      else if (char === '>' && depth === 0) break;
+    for (let at = index; at < text.length; at += 1) {
+      const char = text[at];
+      if (quote === '') {
+        const comment = text.startsWith('//', at) ? '\n' : text.startsWith('/*', at) ? '*/' : null;
+        if (comment !== null) {
+          const end = text.indexOf(comment, at + 2);
+          if (end === -1) break;
+          at = end + comment.length - 1;
+          tag += ' ';
+          continue;
+        }
+        if (char === '"' || char === "'" || char === '`') quote = char;
+        else if (char === '{') depth += 1;
+        else if (char === '}') depth -= 1;
+      } else if (char === quote) quote = '';
+      tag += char;
+      if (char === '>' && quote === '' && depth === 0) break;
     }
-    tags.push({ tag: text.slice(index, end + 1), line: text.slice(0, index).split('\n').length });
+    tags.push({ tag, line: text.slice(0, index).split('\n').length });
   }
   return tags;
 }
 
-export const posts = (tag) => /\smethod="post"/u.test(tag) || /\saction=\{/u.test(tag);
+// `action` is the name of a server action from useActionState; a path in `action={...}` is a GET.
+export const posts = (tag) => /\smethod="post"/u.test(tag) || /\saction=\{action\}/u.test(tag);
 
 function walk(dir, out) {
   for (const name of readdirSync(dir)) {
