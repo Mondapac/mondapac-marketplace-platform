@@ -3339,6 +3339,8 @@ model CatalogProductTaxCorrectionItem {
   categoryTaxCode     String?                     @map("category_tax_code")
   /// waiting | corrected | skipped | failed.
   state               String
+  /// Turns in which its unit failed; at the last one it is `failed`.
+  attempts            Int                         @default(0)
   /// Why it was skipped, a stable code; only when skipped.
   skipCode            String?                     @map("skip_code")
   /// The `tax-override` revision; exactly when corrected.

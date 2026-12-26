@@ -42,7 +42,7 @@ describe('product tax correction', () => {
 
   it.each([
     ['taxable', 'Taxable'],
-    ['gst_free', 'GST free'],
+    ['gst_free', 'GST-free'],
     ['zz_standard', 'Zz standard'],
     ['vat-reduced', 'VAT reduced'],
   ])('says %s as "%s"', (code, words) => {

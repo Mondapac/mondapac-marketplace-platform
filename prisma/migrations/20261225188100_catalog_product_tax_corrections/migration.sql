@@ -39,6 +39,7 @@ CREATE TABLE "catalog"."product_tax_correction_items" (
     "to_tax_code" TEXT NOT NULL,
     "category_tax_code" TEXT,
     "state" TEXT NOT NULL,
+    "attempts" INTEGER NOT NULL DEFAULT 0,
     "skip_code" TEXT,
     "revision_id" UUID,
     "handled_at" TIMESTAMPTZ(6),
@@ -64,13 +65,11 @@ ALTER TABLE "catalog"."product_tax_correction_items" ADD CONSTRAINT "product_tax
 
 -- Hand-written.
 
--- A wider list, so every stored row passes: NOT VALID, then validated.
+-- A wider list, checked at once: the table is one release old and holds few rows.
 ALTER TABLE "catalog"."product_tax_acceptances"
   DROP CONSTRAINT "product_tax_acceptances_source_check",
   ADD CONSTRAINT "product_tax_acceptances_source_check" CHECK (
-    "source" IN ('review', 'list', 'correction')) NOT VALID;
-ALTER TABLE "catalog"."product_tax_acceptances"
-  VALIDATE CONSTRAINT "product_tax_acceptances_source_check";
+    "source" IN ('review', 'list', 'correction'));
 
 ALTER TABLE "catalog"."product_tax_corrections"
   ADD CONSTRAINT "product_tax_corrections_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
@@ -105,6 +104,7 @@ ALTER TABLE "catalog"."product_tax_correction_items"
     AND ("skip_code" IS NULL OR "skip_code" ~ '^[a-z][a-z0-9.-]{0,63}$')),
   ADD CONSTRAINT "product_tax_correction_items_revision_check" CHECK (
     ("state" = 'corrected') = ("revision_id" IS NOT NULL)),
+  ADD CONSTRAINT "product_tax_correction_items_attempts_check" CHECK ("attempts" >= 0),
   -- The seller's mail is only about a corrected product; it is sent or given up, never both, and a
   -- retry time follows a try.
   ADD CONSTRAINT "product_tax_correction_items_notice_check" CHECK (
@@ -120,32 +120,62 @@ CREATE INDEX "product_tax_corrections_market_id_queue_idx"
   ON "catalog"."product_tax_corrections" ("market_id", "confirmed_at", "id")
   WHERE "state" IN ('queued', 'running');
 
+-- The drafts to remove when the next one is prepared.
+CREATE INDEX "product_tax_corrections_market_id_draft_idx"
+  ON "catalog"."product_tax_corrections" ("market_id", "created_at")
+  WHERE "state" = 'draft';
+
 -- No index on the item foreign keys to products and product_revisions: a published product and its
 -- revisions are never deleted, so no delete looks items up by them.
 
--- A batch and its items are the record of a bulk publish: no role deletes them, and a done batch
--- never changes.
+-- A confirmed batch and its items are the record of a bulk publish: no role deletes them, a done
+-- batch never changes, and what became of a product is written once. Only a draft can go, and only a
+-- draft gets items: the two-step code covers exactly the items of its draft.
+CREATE FUNCTION "catalog"."product_tax_correction_items_guard"() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  item "catalog"."product_tax_correction_items";
+BEGIN
+  IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM "catalog"."product_tax_corrections"
+    WHERE "market_id" = item."market_id" AND "id" = item."correction_id" AND "state" = 'draft'
+  ) THEN
+    RAISE EXCEPTION 'catalog.product_tax_correction_items: only a draft gets or loses items'
+      USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN item;
+END;
+$$;
 CREATE TRIGGER "product_tax_corrections_no_delete" BEFORE DELETE
   ON "catalog"."product_tax_corrections"
-  FOR EACH ROW EXECUTE FUNCTION "catalog"."reject_mutation"();
+  FOR EACH ROW WHEN (OLD."state" <> 'draft') EXECUTE FUNCTION "catalog"."reject_mutation"();
 CREATE TRIGGER "product_tax_corrections_done_no_update" BEFORE UPDATE
   ON "catalog"."product_tax_corrections"
   FOR EACH ROW WHEN (OLD."state" = 'done') EXECUTE FUNCTION "catalog"."reject_mutation"();
 CREATE TRIGGER "product_tax_corrections_no_truncate" BEFORE TRUNCATE
   ON "catalog"."product_tax_corrections"
   FOR EACH STATEMENT EXECUTE FUNCTION "catalog"."reject_mutation"();
-CREATE TRIGGER "product_tax_correction_items_no_delete" BEFORE DELETE
+CREATE TRIGGER "product_tax_correction_items_draft_only" BEFORE INSERT OR DELETE
   ON "catalog"."product_tax_correction_items"
-  FOR EACH ROW EXECUTE FUNCTION "catalog"."reject_mutation"();
+  FOR EACH ROW EXECUTE FUNCTION "catalog"."product_tax_correction_items_guard"();
+CREATE TRIGGER "product_tax_correction_items_settled_once" BEFORE UPDATE
+  ON "catalog"."product_tax_correction_items"
+  FOR EACH ROW WHEN (OLD."state" <> 'waiting'
+    AND (OLD."state", OLD."attempts", OLD."skip_code", OLD."revision_id", OLD."handled_at")
+      IS DISTINCT FROM
+      (NEW."state", NEW."attempts", NEW."skip_code", NEW."revision_id", NEW."handled_at"))
+  EXECUTE FUNCTION "catalog"."reject_mutation"();
 CREATE TRIGGER "product_tax_correction_items_no_truncate" BEFORE TRUNCATE
   ON "catalog"."product_tax_correction_items"
   FOR EACH STATEMENT EXECUTE FUNCTION "catalog"."reject_mutation"();
 
--- Grants: the reason, the digest, the author and the lines are written once; only the progress moves.
-GRANT SELECT, INSERT,
+-- Grants: the reason, the digest, the author and the lines are written once; only the progress
+-- moves. DELETE reaches drafts only (the triggers above).
+GRANT SELECT, INSERT, DELETE,
   UPDATE ("state", "confirmed_at", "finished_at", "lease_holder", "lease_expires_at", "version")
   ON TABLE "catalog"."product_tax_corrections" TO "mondapac_app";
-GRANT SELECT, INSERT,
-  UPDATE ("state", "skip_code", "revision_id", "handled_at", "seller_notified_at", "notice_attempts",
+GRANT SELECT, INSERT, DELETE,
+  UPDATE ("state", "attempts", "skip_code", "revision_id", "handled_at", "seller_notified_at", "notice_attempts",
     "notice_next_attempt_at", "notice_failed_at")
   ON TABLE "catalog"."product_tax_correction_items" TO "mondapac_app";

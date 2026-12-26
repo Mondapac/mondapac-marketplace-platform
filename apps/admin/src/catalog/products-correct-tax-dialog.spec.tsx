@@ -130,10 +130,12 @@ describe('Correct tax', () => {
     expect(sent('POST', API)).toEqual([
       { productIds: [ONE, TWO], target: 'category', reason: REASON },
     ]);
+    // Each step takes the focus.
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('group')));
     const text = dialog.textContent;
     expect(text).toContain('2 products: from Taxable to GST-free.');
     expect(text).toContain(
-      '2 products are left out: 1 with this tax category already, 1 owned by Mondapac.',
+      '2 products are left out: 1 already in this tax category, 1 owned by Mondapac.',
     );
     expect(text).toContain('2 sellers get one email each.');
     expect(text).toContain('1 product will differ from its category.');
@@ -146,7 +148,11 @@ describe('Correct tax', () => {
       clipboardData: { getData: () => '123456' },
     });
     await screen.findByText(/0 of 2 products handled/);
-    expect(screen.getByRole('dialog', { name: 'Correcting 2 products' })).toBeTruthy();
+    const working = screen.getByRole('dialog', { name: 'Correcting 2 products' });
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(within(working).getAllByRole('button').at(-1)),
+    );
+    expect(within(working).getByRole('status').textContent).not.toContain('close this window');
     expect(sent('POST', 'identity/admin/step-up/verify')).toEqual([
       { actionKey: 'catalog.tax-category.override', code: '123456', subject: DRAFT.subject },
     ]);
@@ -169,7 +175,7 @@ describe('Correct tax', () => {
     await fill();
     fireEvent.click(screen.getByLabelText('GST-free'));
     fireEvent.click(button('Continue'));
-    await screen.findByRole('dialog', { name: 'Correct 2 products?' });
+    await screen.findByRole('dialog', { name: 'Correct the tax category of Loose tea?' });
     expect(sent('POST', API)).toEqual([
       {
         productIds: [ONE, TWO],
@@ -181,6 +187,7 @@ describe('Correct tax', () => {
     // Back keeps the choice and the reason.
     fireEvent.click(button('Back'));
     expect(screen.getByLabelText<HTMLInputElement>('GST-free').checked).toBe(true);
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('GST-free')));
     expect(screen.getByLabelText<HTMLTextAreaElement>(/^Reason/).value).toBe(REASON);
   });
 
@@ -199,7 +206,7 @@ describe('Correct tax', () => {
     await fill();
     fireEvent.click(button('Continue'));
     expect(await screen.findByText('None of these products can be corrected.')).toBeTruthy();
-    expect(screen.getByText(/2 in a category without a tax category/)).toBeTruthy();
+    expect(screen.getByText(/2 in a product category that has no tax category set/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Correct tax' })).toBeNull();
   });
 

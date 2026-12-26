@@ -167,14 +167,20 @@ export class ProductTaxCorrectionDraft extends UseCase<
             pending: lines.filter((line) => found.get(line.productId)!.pending).length,
           };
           if (lines.length === 0) return ok({ draft: null, ...effect });
+          const now = deps.clock.now();
           const batch = {
             id: deps.ids.next<'ProductTaxCorrection'>(),
             reason,
             digest: taxCorrectionDigest(reason, lines),
             createdByAccountId: accountId,
-            createdAt: deps.clock.now(),
+            createdAt: now,
           };
-          await deps.taxCorrections.add(market, batch, lines);
+          await deps.taxCorrections.add(
+            market,
+            batch,
+            lines,
+            now.subtract({ minutes: TAX_CORRECTION_DRAFT_MINUTES }),
+          );
           return ok({
             draft: {
               id: batch.id,

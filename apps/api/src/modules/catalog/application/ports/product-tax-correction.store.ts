@@ -65,7 +65,10 @@ export interface ProductTaxCorrectionStore {
     ids: readonly Id<'Product'>[],
   ): Promise<readonly TaxCorrectionProduct[]>;
 
-  /** Stores a prepared batch (`draft`, version 1) with its lines. */
+  /**
+   * Stores a prepared batch (`draft`, version 1) with its lines. Removes this admin's earlier draft
+   * and the drafts prepared before `expired`: nobody can confirm those any more.
+   */
   add(
     market: MarketContext,
     batch: Pick<
@@ -73,6 +76,7 @@ export interface ProductTaxCorrectionStore {
       'id' | 'reason' | 'digest' | 'createdByAccountId' | 'createdAt'
     >,
     lines: readonly TaxCorrectionLine[],
+    expired: Temporal.Instant,
   ): Promise<void>;
 
   find(market: MarketContext, id: Id<'ProductTaxCorrection'>): Promise<TaxCorrectionBatch | null>;
@@ -116,8 +120,19 @@ export interface ProductTaxCorrectionStore {
     productId: Id<'Product'>,
     outcome:
       | { readonly state: 'corrected'; readonly revisionId: Id<'ProductRevision'> }
-      | { readonly state: 'skipped'; readonly skip: TaxCorrectionSkip }
-      | { readonly state: 'failed' },
+      | { readonly state: 'skipped'; readonly skip: TaxCorrectionSkip },
+    now: Temporal.Instant,
+  ): Promise<boolean>;
+
+  /**
+   * Counts a failed unit of a waiting product; at `attempts` it is settled as `failed`. True when it
+   * is given up now.
+   */
+  attemptFailed(
+    market: MarketContext,
+    id: Id<'ProductTaxCorrection'>,
+    productId: Id<'Product'>,
+    attempts: number,
     now: Temporal.Instant,
   ): Promise<boolean>;
 

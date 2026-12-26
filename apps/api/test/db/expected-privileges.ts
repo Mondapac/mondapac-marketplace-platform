@@ -2980,10 +2980,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['end_kind', 'ended_at', 'ended_by'],
     },
-    // Tax section 1.6: what a correction says is written once; only its progress moves, and it is
-    // never deleted.
+    // Tax section 1.6: what a correction says is written once; only its progress moves.
+    // DELETE reaches drafts only: triggers refuse the rest.
     'catalog.product_tax_corrections': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'confirmed_at',
         'finished_at',
@@ -2994,8 +2994,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'catalog.product_tax_correction_items': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
+        'attempts',
         'handled_at',
         'notice_attempts',
         'notice_failed_at',

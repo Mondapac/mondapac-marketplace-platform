@@ -31,6 +31,9 @@ const batchOf = (row: BatchRow): TaxCorrectionBatch => ({
   version: row.version,
 });
 
+/** The most old drafts one new draft removes; each new draft adds one, so they never pile up. */
+const OLD_DRAFTS = 20;
+
 /** {@link ProductTaxCorrectionStore} on `catalog.product_tax_corrections` and its items. */
 export class PrismaProductTaxCorrectionStore implements ProductTaxCorrectionStore {
   constructor(private readonly prisma: PrismaService) {}
@@ -77,9 +80,37 @@ export class PrismaProductTaxCorrectionStore implements ProductTaxCorrectionStor
     market: MarketContext,
     batch: Parameters<ProductTaxCorrectionStore['add']>[1],
     lines: Parameters<ProductTaxCorrectionStore['add']>[2],
+    expired: Temporal.Instant,
   ): Promise<void> {
     const tx = this.prisma.tx(market);
     const { marketId, tenantId } = market;
+    const old = await tx.catalogProductTaxCorrection.findMany({
+      where: {
+        marketId,
+        state: 'draft',
+        OR: [
+          { createdAt: { lt: toDate(expired) } },
+          { createdByAccountId: batch.createdByAccountId },
+        ],
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take: OLD_DRAFTS,
+    });
+    for (const { id } of old) {
+      // Locks the draft and voids its code: a confirmation that runs now either came first, and the
+      // batch is no draft any more, or finds another version.
+      const draft = { marketId, id, state: 'draft' };
+      const { count } = await tx.catalogProductTaxCorrection.updateMany({
+        where: draft,
+        data: { version: { increment: 1 } },
+      });
+      if (count === 0) continue;
+      await tx.catalogProductTaxCorrectionItem.deleteMany({
+        where: { marketId, correctionId: id },
+      });
+      await tx.catalogProductTaxCorrection.deleteMany({ where: draft });
+    }
     await tx.catalogProductTaxCorrection.create({
       data: {
         marketId,
@@ -154,18 +185,20 @@ export class PrismaProductTaxCorrectionStore implements ProductTaxCorrectionStor
   ): Promise<TaxCorrectionBatch | null> {
     const tx = this.prisma.tx(market);
     const { marketId } = market;
+    const open = {
+      marketId,
+      OR: [{ state: 'queued' }, { state: 'running', leaseExpiresAt: { lte: toDate(now) } }],
+    };
     const due = await tx.catalogProductTaxCorrection.findFirst({
-      where: {
-        marketId,
-        OR: [{ state: 'queued' }, { state: 'running', leaseExpiresAt: { lte: toDate(now) } }],
-      },
+      where: open,
       orderBy: [{ confirmedAt: 'asc' }, { id: 'asc' }],
     });
     if (due === null) return null;
-    // Conditional on the version read: of two runners, one updates the row.
+    // Conditional on the version read, so of two runners one updates the row, and on being open still:
+    // its holder may have renewed the lease in between.
     const version = due.version + 1;
     const { count } = await tx.catalogProductTaxCorrection.updateMany({
-      where: { marketId, id: due.id, version: due.version },
+      where: { ...open, id: due.id, version: due.version },
       data: {
         state: 'running',
         leaseHolder: holder,
@@ -204,6 +237,26 @@ export class PrismaProductTaxCorrectionStore implements ProductTaxCorrectionStor
         revisionId: outcome.state === 'corrected' ? outcome.revisionId : null,
         handledAt: toDate(now),
       },
+    });
+    return count === 1;
+  }
+
+  async attemptFailed(
+    market: MarketContext,
+    id: BatchId,
+    productId: Id<'Product'>,
+    attempts: number,
+    now: Temporal.Instant,
+  ): Promise<boolean> {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, correctionId: id, productId, state: 'waiting' };
+    await tx.catalogProductTaxCorrectionItem.updateMany({
+      where,
+      data: { attempts: { increment: 1 } },
+    });
+    const { count } = await tx.catalogProductTaxCorrectionItem.updateMany({
+      where: { ...where, attempts: { gte: attempts } },
+      data: { state: 'failed', handledAt: toDate(now) },
     });
     return count === 1;
   }

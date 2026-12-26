@@ -14,9 +14,8 @@ $$;
 
 DROP TABLE "catalog"."product_tax_correction_items";
 DROP TABLE "catalog"."product_tax_corrections";
+DROP FUNCTION "catalog"."product_tax_correction_items_guard"();
 
 ALTER TABLE "catalog"."product_tax_acceptances"
   DROP CONSTRAINT "product_tax_acceptances_source_check",
-  ADD CONSTRAINT "product_tax_acceptances_source_check" CHECK ("source" IN ('review', 'list')) NOT VALID;
-ALTER TABLE "catalog"."product_tax_acceptances"
-  VALIDATE CONSTRAINT "product_tax_acceptances_source_check";
+  ADD CONSTRAINT "product_tax_acceptances_source_check" CHECK ("source" IN ('review', 'list'));

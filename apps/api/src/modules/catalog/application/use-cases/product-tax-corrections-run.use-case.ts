@@ -7,12 +7,18 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
-import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
+import {
+  StaleAggregateError,
+  TransactionConflictError,
+} from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { ProductTaxCategoryOverriddenAudit } from '../../domain/audit';
 import { moveNoticeRetryAt } from '../../domain/category-move-notice';
 import { taxDiffers } from '../../domain/product-tax';
-import type { TaxCorrectionSkip } from '../../domain/product-tax-correction';
+import {
+  TAX_CORRECTION_ATTEMPTS,
+  type TaxCorrectionSkip,
+} from '../../domain/product-tax-correction';
 import { buildTaxOverrideContent } from '../../domain/revision-freeze';
 import type { StoredRevision } from '../../domain/stored-revision';
 import { readTaxDefaults, type TaxDefaultsDependencies } from '../categories/category-tax-rules';
@@ -30,6 +36,7 @@ import type { TagReevaluationRequestRepository } from '../ports/tag-reevaluation
 import type { WorkingCopyRepository } from '../ports/working-copy.repository';
 import { revisionContentHash } from '../revisions/revision-content-hash';
 import { taxCorrectionMail } from '../seller-mails';
+import { taxCorrectionDigest } from '../products/product-tax-corrections';
 import { markProductForReevaluation } from '../tags/publish-fan-out';
 
 /** The lease a runner holds on a batch; renewed after every product and mail. */
@@ -43,13 +50,18 @@ export interface ProductTaxCorrectionsRunInput {
   readonly budgetMs: number;
 }
 
+type TurnOutcome = 'done' | 'budget' | 'lease-lost' | 'products-pending' | 'notices-pending';
+
 export type ProductTaxCorrectionsRunOutput =
   | { readonly ran: false }
   | {
       readonly ran: true;
       readonly correctionId: Id<'ProductTaxCorrection'>;
-      /** `notices-pending`: every product is handled, a seller's mail is tried again later. */
-      readonly outcome: 'done' | 'budget' | 'lease-lost' | 'notices-pending';
+      /**
+       * `products-pending`: a product whose unit failed is tried again when the lease ran out.
+       * `notices-pending`: every product is handled, a seller's mail is tried again later.
+       */
+      readonly outcome: TurnOutcome;
       readonly corrected: number;
       readonly skipped: number;
       readonly failed: number;
@@ -77,7 +89,8 @@ export interface ProductTaxCorrectionsRunDependencies extends TaxDefaultsDepende
   readonly mailTexts: MailTextsReader;
 }
 
-type ItemOutcome = 'corrected' | 'skipped' | 'failed' | 'handled';
+/** `handled`: another runner settled it. `again`: its unit failed and is tried again next turn. */
+type ItemOutcome = 'corrected' | 'skipped' | 'failed' | 'handled' | 'again';
 
 /**
  * `catalog.run-product-tax-corrections` (catalog design 4.3; tax section PR 1.6): the job behind
@@ -90,8 +103,9 @@ type ItemOutcome = 'corrected' | 'skipped' | 'failed' | 'handled';
  * again. In the same unit: the seller's draft follows when it still held the replaced tax category
  * (else their next edit would bring it back); a product that now differs from its category on purpose
  * is accepted as such, for the category value the admin saw; the Offers' tags are asked again; the
- * audit entry and the events are stored; the item is settled. A product that fails is recorded and
- * the batch goes on. Orders keep what they were placed with.
+ * audit entry and the events are stored; the item is settled. A product whose unit fails is
+ * tried again in the next turns, a lease apart, and recorded as failed at its last attempt; the
+ * others go on. Orders keep what they were placed with.
  *
  * Then each seller gets one mail that lists their corrected products. A failed send is tried again
  * with a back-off and given up at its last attempt; at-least-once, because the mark is written after
@@ -132,7 +146,7 @@ export class ProductTaxCorrectionsRun extends UseCase<
     if (batch === null) return ok({ ran: false });
 
     const totals = { corrected: 0, skipped: 0, failed: 0 };
-    const end = (outcome: 'done' | 'budget' | 'lease-lost' | 'notices-pending') => {
+    const end = (outcome: TurnOutcome) => {
       this.#logger.log({
         msg: 'catalog.run-product-tax-corrections',
         code: outcome,
@@ -149,13 +163,29 @@ export class ProductTaxCorrectionsRun extends UseCase<
       this.#write(context, () => deps.taxCorrections.renew(market, batch.id, holder, lease()));
 
     const items = await this.#read(context, () => deps.taxCorrections.items(market, batch.id));
+    // The code covered exactly what the digest says; a batch that says something else now is given up.
+    const intact = taxCorrectionDigest(batch.reason, items) === batch.digest;
+    if (!intact) {
+      this.#logger.error({
+        msg: 'catalog.run-product-tax-corrections.digest-mismatch',
+        correctionId: batch.id,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+    }
+    let again = false;
     for (const item of items) {
       if (item.state !== 'waiting') continue;
       if (overBudget()) return end('budget');
-      const outcome = await this.#correct(context, batch, item);
-      if (outcome !== 'handled') totals[outcome] += 1;
+      const outcome = intact
+        ? await this.#correct(context, batch, item)
+        : await this.#failed(context, batch, item, 1);
+      if (outcome === 'again') again = true;
+      else if (outcome !== 'handled') totals[outcome] += 1;
       if (!(await keep())) return end('lease-lost');
     }
+    // One mail per seller: it waits until every product has its outcome.
+    if (again) return end('products-pending');
 
     const locale = deps.policy.locales(market).default;
     for (;;) {
@@ -212,8 +242,10 @@ export class ProductTaxCorrectionsRun extends UseCase<
         if (!done.ok) throw new Error('product-tax-corrections: the product unit failed');
         return done.value;
       } catch (error) {
-        // Another write of the product won: read it again once.
-        if (error instanceof StaleAggregateError && attempt === 0) continue;
+        // Another write of the product won, or held it too long: read it again once.
+        const contended =
+          error instanceof StaleAggregateError || error instanceof TransactionConflictError;
+        if (contended && attempt === 0) continue;
         this.#logger.error({
           msg: 'catalog.run-product-tax-corrections.item-failed',
           error: error instanceof Error ? error.name : 'unknown',
@@ -221,18 +253,22 @@ export class ProductTaxCorrectionsRun extends UseCase<
           marketId: context.market.marketId,
           correlationId: context.correlationId,
         });
-        const recorded = await this.#write(context, () =>
-          deps.taxCorrections.settle(
-            context.market,
-            batch.id,
-            item.productId,
-            { state: 'failed' },
-            deps.clock.now(),
-          ),
-        );
-        return recorded ? 'failed' : 'handled';
+        return this.#failed(context, batch, item, TAX_CORRECTION_ATTEMPTS);
       }
     }
+  }
+
+  async #failed(
+    context: CallContext,
+    batch: TaxCorrectionBatch,
+    item: TaxCorrectionItem,
+    attempts: number,
+  ): Promise<ItemOutcome> {
+    const { taxCorrections, clock } = this.deps;
+    const givenUp = await this.#write(context, () =>
+      taxCorrections.attemptFailed(context.market, batch.id, item.productId, attempts, clock.now()),
+    );
+    return givenUp ? 'failed' : 'again';
   }
 
   async #correctInUnit(

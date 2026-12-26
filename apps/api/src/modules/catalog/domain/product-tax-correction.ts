@@ -13,6 +13,9 @@ export const TAX_CORRECTION_MAX = 200;
 /** How long a prepared batch can still be confirmed. */
 export const TAX_CORRECTION_DRAFT_MINUTES = 30;
 
+/** Failed units of one product before it is given up; the turns are a lease apart. */
+export const TAX_CORRECTION_ATTEMPTS = 5;
+
 /** draft: prepared, waits for its code; queued, running, done: the worker's. */
 export const TAX_CORRECTION_STATES = ['draft', 'queued', 'running', 'done'] as const;
 export type TaxCorrectionState = (typeof TAX_CORRECTION_STATES)[number];
@@ -76,12 +79,13 @@ export const taxCorrectionSubject = (batch: {
 /** Abbreviations that stay in capitals when a code is shown as words. */
 const ACRONYMS: ReadonlySet<string> = new Set(['gst', 'vat']);
 
-/** A tax category code as words for a mail (`gst_free` is `GST free`); the panels hold the labels. */
+/** A tax category code as words for a mail (`gst_free` is `GST-free`, as in the panels); the panels hold the labels. */
 export function taxCodeWords(code: string): string {
   const words = code
     .split(/[-_]+/)
     .filter((word) => word !== '')
     .map((word) => (ACRONYMS.has(word) ? word.toUpperCase() : word))
-    .join(' ');
+    .join(' ')
+    .replace(/ free$/, '-free');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

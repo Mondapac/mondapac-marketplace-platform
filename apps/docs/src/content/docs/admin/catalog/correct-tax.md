@@ -33,14 +33,14 @@ To find the products that need it, filter the list by **Tax** and choose **Diffe
 | The product | A new version goes live at once. Only the tax category is different |
 | Orders | The new tax category counts from the next order. Orders already placed do not change |
 | The seller | Gets one email for all their products in this correction. The reason is in the **History** of each product |
-| A change that waits for review | The seller must send it again, because the product changed under it |
+| A change that waits for review | The seller must submit it again, because the product has a new version |
 | A product that now differs from its category | Is recorded as an accepted difference, with your reason |
 
 You cannot undo a correction. To go back, correct the product again. The seller gets another email.
 
 ## Example
 
-Ten products in **Tea** are **Taxable**, and the category gives **GST-free**. You tick all ten and choose **Same as the product's category**. The summary says "9 products: from Taxable to GST-free" and "1 product is left out: 1 with this tax category already". Four sellers own the nine products, so four emails go out.
+You have ten products in **Tea**. Nine are **Taxable** and one is **GST-free** already. The category gives **GST-free**. You tick all ten and choose **Same as the product's category**. The summary says "9 products: from Taxable to GST-free" and "1 product is left out: 1 already in this tax category". Four sellers own the nine products, so four emails go out.
 
 ## If something goes wrong
 
@@ -49,5 +49,6 @@ Ten products in **Tea** are **Taxable**, and the category gives **GST-free**. Yo
 | **Correct tax…** is not in the menu | Your role may not do it, or the product is not published or belongs to Mondapac | Ask an admin who manages roles. Change a Mondapac product on its own page |
 | "Not available with Select all" | You selected every product in the filter | Tick the products instead, up to 200 |
 | "None of these products can be corrected" | They have the tax category already, or their category gives none | Read the reasons below the message, and choose another tax category |
-| "changed since you confirmed" | The product got a new version in the meantime | Look at the product, then correct it again if it is still wrong |
+| "changed since you confirmed" | The product got a new version in the meantime | Select the same products again. The ones already corrected are left out |
+| "could not be corrected" | Something else held the product each time we tried | Select the same products again. The ones already corrected are left out |
 | "The summary is out of date" | More than 30 minutes passed, or it was used already | Select **Continue** again |

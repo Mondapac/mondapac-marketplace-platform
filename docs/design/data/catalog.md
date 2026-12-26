@@ -372,11 +372,13 @@ category of up to 200 SELLER products. The batch holds the reason, the SHA-256 `
 content, who prepared it, `state` (`draft`, `queued`, `running`, `done`), the lease of the worker and
 `version`; an item holds the product, its seller, the revision and tax category the admin saw, the
 new one, what the category gave (`category_tax_code`, null for none), `state` (`waiting`,
-`corrected`, `skipped` with `skip_code`, `failed`), the revision it published and the state of the
-seller's mail. What a batch says is written once: UPDATE is granted on the progress columns only,
-there is no DELETE grant, and triggers refuse a delete and a truncate of both tables and any change of
-a `done` batch for the owner too. A prepared batch nobody confirms stays as a `draft`; the worker's
-queue is a partial index that leaves drafts and done batches out. The source of an acceptance gains
+`corrected`, `skipped` with `skip_code`, `failed`), the failed `attempts`, the revision it published and the state of the
+seller's mail. What a batch says is written once: UPDATE is granted on the progress columns only.
+Triggers, for the owner too: only a `draft` can be deleted and only a `draft` gets or loses items,
+what became of an item is written once (its mail columns still move), a `done` batch never changes,
+and neither table is truncated. The next prepared batch removes the admin's earlier draft and the
+drafts nobody can confirm any more (partial index on the drafts); the worker's queue is a partial
+index that leaves drafts and done batches out. The source of an acceptance gains
 `correction`. Test `catalog-product-tax-corrections.db-spec.ts`.
 
 `product_links` (related products phase 5, migration `20261222165000_catalog_product_links`): the

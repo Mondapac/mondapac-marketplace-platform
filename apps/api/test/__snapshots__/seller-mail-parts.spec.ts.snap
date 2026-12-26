@@ -1115,18 +1115,18 @@ C
 
 exports[`tax-correction is what the seller got before, byte by byte 1`] = `
 {
-  "htmlSha256": "06d21868484c75a8f24ba4584dd5927d413e799e5bb88c9a201342b7a47b91d7",
+  "htmlSha256": "c697ba52d5001a5585ec60c3271d28789e9a2eed1bca05328478c533e87b823a",
   "subject": "We corrected the tax category of one of your products",
   "text": "MONDAPAC
 --------------------------------------------
 
 Our team corrected the tax category of one of your products:
 
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
 
 The new tax category counts for orders placed from now on. Orders already placed, your prices and what you have on sale do not change.
 
-To see why, open the product in the seller panel and look at its history. If you have a change waiting for our review on one of these products, send it again.
+To see why, open the product in the seller panel and look at its history. If a change to one of these products is waiting for our review, open the product and submit it for review again.
 
 Do you think this is a mistake? Reply to this email or contact seller support from your panel.
 
@@ -1140,68 +1140,68 @@ C
 
 exports[`tax-correction:many is what the seller got before, byte by byte 1`] = `
 {
-  "htmlSha256": "ac16b058a2dc6136111bee04b6568c89eff413e19907f4afbd0b17f31ec9c831",
+  "htmlSha256": "d62a670d7968ef59680b9921543a8a882b4db987d7c5b67637bbdc901415bf6e",
   "subject": "We corrected the tax category of 52 of your products",
   "text": "MONDAPAC
 --------------------------------------------
 
 Our team corrected the tax category of 52 of your products:
 
-- P-7K3D9Q: from Taxable to GST free
-- Büyük {reason} <b> & "Sons": No. 5 $& (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
-- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free
+- P-7K3D9Q: from Taxable to GST-free
+- Büyük {reason} <b> & "Sons": No. 5 $& (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
+- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free
 - and 2 more
 
 The new tax category counts for orders placed from now on. Orders already placed, your prices and what you have on sale do not change.
 
-To see why, open the product in the seller panel and look at its history. If you have a change waiting for our review on one of these products, send it again.
+To see why, open the product in the seller panel and look at its history. If a change to one of these products is waiting for our review, open the product and submit it for review again.
 
 Do you think this is a mistake? Reply to this email or contact seller support from your panel.
 

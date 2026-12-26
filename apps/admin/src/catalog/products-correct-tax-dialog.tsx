@@ -110,6 +110,9 @@ export function ProductsCorrectTaxDialog({
   const label = useTaxValueLabel('');
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
+  const progressClose = useRef<HTMLButtonElement>(null);
   const [offered, setOffered] = useState<readonly TaxCategory[] | 'failed' | null>(null);
   const options = useTaxCategoryOptions(Array.isArray(offered) ? offered : []);
   const [target, setTarget] = useState(BY_CATEGORY);
@@ -135,6 +138,21 @@ export function ProductsCorrectTaxDialog({
   useEffect(() => {
     void loadOptions();
   }, [loadOptions]);
+
+  // Each step takes the focus: the button that had it is gone with the step before. The first form
+  // takes it only from Cancel, where the dialog put it while the tax categories were loading.
+  const step = progress !== null ? 'progress' : prepared !== null ? 'summary' : 'form';
+  const loaded = Array.isArray(offered);
+  const lastStep = useRef('form');
+  useEffect(() => {
+    const from = lastStep.current;
+    lastStep.current = step;
+    if (step === 'progress') progressClose.current?.focus();
+    else if (step === 'summary') summary.current?.focus();
+    else if (loaded && (from !== 'form' || document.activeElement === cancel.current)) {
+      form.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
+    }
+  }, [step, loaded]);
 
   const reasonsOf = (skipped: readonly Counted[]): string =>
     listText(
@@ -256,7 +274,9 @@ export function ProductsCorrectTaxDialog({
     progress !== null
       ? t('progress-title', { count: prepared?.products ?? 0 })
       : prepared !== null && prepared.draft !== null
-        ? t('confirm-title', { count: prepared.products })
+        ? name === undefined
+          ? t('confirm-title', { count: prepared.products })
+          : t('confirm-title-one', { name })
         : name === undefined
           ? t('title', { count })
           : t('title-one', { name });
@@ -271,7 +291,7 @@ export function ProductsCorrectTaxDialog({
       }}
       actions={
         progress !== null ? (
-          <Button variant="secondary" onClick={() => leave.current()}>
+          <Button ref={progressClose} variant="secondary" onClick={() => leave.current()}>
             {t('close')}
           </Button>
         ) : prepared !== null ? (
@@ -289,7 +309,7 @@ export function ProductsCorrectTaxDialog({
           </>
         ) : (
           <>
-            <Button variant="secondary" disabled={busy} onClick={onClose}>
+            <Button ref={cancel} variant="secondary" disabled={busy} onClick={onClose}>
               {t('cancel')}
             </Button>
             <Button type="submit" form={formId} loading={busy} disabled={!Array.isArray(offered)}>
@@ -302,15 +322,29 @@ export function ProductsCorrectTaxDialog({
       <div className="flex flex-col gap-4">
         {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
         {progress !== null ? (
-          <div role="status" className="flex items-center gap-3">
-            <Spinner />
-            <p className="m-0">
-              {t('progress', { n: handled, count: prepared?.products ?? 0 })}{' '}
-              <span className="text-fg-muted">{t('progress-note')}</span>
-            </p>
-          </div>
+          <>
+            <div role="status" className="flex items-center gap-3">
+              <Spinner />
+              <p className="m-0">{t('progress', { n: handled, count: prepared?.products ?? 0 })}</p>
+            </div>
+            <p className="m-0 text-fg-muted">{t('progress-note')}</p>
+          </>
         ) : prepared !== null ? (
-          <Summary prepared={prepared} label={label} reasons={reasonsOf} total={totalOf} />
+          <div
+            ref={summary}
+            role="group"
+            aria-label={title}
+            tabIndex={-1}
+            className="flex flex-col gap-4 outline-none"
+          >
+            <Summary
+              prepared={prepared}
+              asked={count}
+              label={label}
+              reasons={reasonsOf}
+              total={totalOf}
+            />
+          </div>
         ) : offered === 'failed' ? (
           <LoadError
             className=""
@@ -338,7 +372,11 @@ export function ProductsCorrectTaxDialog({
               value={target}
               disabled={busy}
               options={[
-                { value: BY_CATEGORY, label: t('by-category'), help: t('by-category-help') },
+                {
+                  value: BY_CATEGORY,
+                  label: t('by-category'),
+                  help: t(name === undefined ? 'by-category-help' : 'by-category-help-one'),
+                },
                 ...options,
               ]}
               onChange={setTarget}
@@ -369,11 +407,14 @@ export function ProductsCorrectTaxDialog({
 /** What the stored batch will do, and which products it leaves out. */
 function Summary({
   prepared,
+  asked,
   label,
   reasons,
   total,
 }: {
   readonly prepared: Prepared;
+  /** How many products the admin chose. */
+  readonly asked: number;
   readonly label: (code: string | null) => string;
   readonly reasons: (skipped: readonly Counted[]) => string;
   readonly total: (skipped: readonly Counted[]) => number;
@@ -389,7 +430,7 @@ function Summary({
   if (products === 0) {
     return (
       <>
-        <p className="m-0">{t('none')}</p>
+        <p className="m-0">{t('none', { count: asked })}</p>
         {left}
       </>
     );

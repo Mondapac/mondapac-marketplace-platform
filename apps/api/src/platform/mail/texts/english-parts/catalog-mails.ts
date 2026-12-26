@@ -221,7 +221,7 @@ export const MAIL_PARTS = {
         ),
       ),
       lockedNextStep(
-        'To see why, open the product in the seller panel and look at its history. If you have a change waiting for our review on one of these products, send it again.',
+        'To see why, open the product in the seller panel and look at its history. If a change to one of these products is waiting for our review, open the product and submit it for review again.',
       ),
       {
         // Locked: the footer says that replies are read because the body has these words (render-mail.ts).
@@ -235,7 +235,7 @@ export const MAIL_PARTS = {
     {
       yourProducts: '2 of your products',
       products:
-        '- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST free\n- Mint tea, 20 bags (P-4M8T2X): from Taxable to GST free',
+        '- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free\n- Mint tea, 20 bags (P-4M8T2X): from Taxable to GST-free',
     },
   ),
   // `offersShow` is an English phrase ("3 of your offers show"), because the verb goes with the number.

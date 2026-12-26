@@ -1,4 +1,5 @@
 import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
+import { TAX_CORRECTION_ATTEMPTS } from '../../src/modules/catalog/domain/product-tax-correction';
 import type { AuditEntry, CallContext, Id, IdGenerator } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -249,8 +250,8 @@ describe.each(TEST_MARKETS)('product tax corrections in market %s (database)', (
     });
     return {
       ...{ clock, stepUp, audits, mails, failing, outbox, admin, confirm },
-      prepare: async (input: Record<string, unknown>) => {
-        const result = await draft.execute(admin(), { reason: REASON, ...input });
+      prepare: async (input: Record<string, unknown>, accountId?: Id<'Account'>) => {
+        const result = await draft.execute(admin(accountId), { reason: REASON, ...input });
         if (!result.ok) throw new Error(result.error.code);
         return result.value;
       },
@@ -436,7 +437,18 @@ describe.each(TEST_MARKETS)('product tax corrections in market %s (database)', (
     await changed.publish(newer);
     t.failing.auditOf = failed.productId;
     await t.confirmed(prepared);
-    expect(await t.turn()).toMatchObject({ corrected: 1, skipped: 1, failed: 1 });
+    const pending = { outcome: 'products-pending', failed: 0 };
+    expect(await t.turn()).toMatchObject({ ...pending, corrected: 1, skipped: 1 });
+    // Tried again in the next turns, a lease apart; the mail to the other seller waits for the end.
+    for (let turn = 2; turn < TAX_CORRECTION_ATTEMPTS; turn += 1) {
+      expect(await t.turn()).toEqual({ ran: false });
+      t.clock.set(t.clock.now().add({ minutes: 3 }));
+      expect(await t.turn()).toMatchObject({ ...pending, corrected: 0 });
+    }
+    expect(t.mails).toEqual([]);
+    t.clock.set(t.clock.now().add({ minutes: 3 }));
+    expect(await t.turn()).toMatchObject({ outcome: 'done', corrected: 0, failed: 1 });
+    expect(t.mails).toHaveLength(1);
     expect(await published(changed.productId)).toMatchObject({ id: newer, tax: last });
     // The failed unit left nothing behind.
     expect(await published(failed.productId)).toMatchObject({ id: failed.revisionId, tax: last });
@@ -448,6 +460,78 @@ describe.each(TEST_MARKETS)('product tax corrections in market %s (database)', (
         skipped: [{ code: 'product.changed', products: 1 }],
       },
     });
+  });
+
+  it('corrects a product in a later turn when another transaction held it', async () => {
+    const t = setup();
+    const held = await product({ tax: last });
+    await t.confirmed(await t.prepare({ productIds: [held.productId], target: 'category' }));
+    await owner.query('BEGIN');
+    try {
+      await owner.query('SELECT 1 FROM catalog.products WHERE id = $1 FOR UPDATE', [
+        held.productId,
+      ]);
+      expect(await t.turn()).toMatchObject({ outcome: 'products-pending', failed: 0 });
+    } finally {
+      await owner.query('ROLLBACK');
+    }
+    t.clock.set(T0.add({ minutes: 3 }));
+    expect(await t.turn()).toMatchObject({ outcome: 'done', corrected: 1 });
+    expect(await published(held.productId)).toMatchObject({ tax: first });
+  }, 30_000);
+
+  it('publishes nothing when the stored batch is not what was confirmed', async () => {
+    const t = setup();
+    const one = await product({ tax: last });
+    const prepared = await t.prepare({ productIds: [one.productId], target: 'category' });
+    await t.confirmed(prepared);
+    // Written past the application, which has no grant for it.
+    await owner.query(
+      `UPDATE catalog.product_tax_correction_items SET category_tax_code = NULL
+        WHERE correction_id = $1`,
+      [prepared.draft!.id],
+    );
+    expect(await t.turn()).toMatchObject({ outcome: 'done', corrected: 0, failed: 1 });
+    expect(await published(one.productId)).toMatchObject({ id: one.revisionId, tax: last });
+    expect(t.mails).toEqual([]);
+  });
+
+  it("removes the admin's earlier draft and the drafts out of date, nothing else", async () => {
+    const t = setup();
+    const one = await product({ tax: last });
+    const input = { productIds: [one.productId], target: 'category' };
+    const stored = async (id: string) =>
+      (await owner.query(`SELECT 1 FROM catalog.product_tax_corrections WHERE id = $1`, [id]))
+        .rowCount === 1;
+    const queued = (await t.prepare(input)).draft!;
+    await t.confirmed({ draft: queued });
+    const earlier = (await t.prepare(input)).draft!.id;
+    const someone = uuid7() as Id<'Account'>;
+    const another = (await t.prepare(input, someone)).draft!.id;
+    expect(await stored(earlier)).toBe(true);
+    const newest = (await t.prepare(input)).draft!.id;
+    const kept = async () => [await stored(earlier), await stored(another), await stored(newest)];
+    expect(await kept()).toEqual([false, true, true]);
+    t.clock.set(T0.add({ minutes: 31 }));
+    await t.prepare(input, uuid7() as Id<'Account'>);
+    expect(await kept()).toEqual([false, false, false]);
+    expect(await stored(queued.id)).toBe(true);
+    await t.turn();
+  });
+
+  it('gives a batch to one runner, also when its lease was renewed in between', async () => {
+    const t = setup();
+    const one = await product({ tax: last });
+    await t.confirmed(await t.prepare({ productIds: [one.productId], target: 'category' }));
+    const [holder, late] = [uuid7(), uuid7()];
+    const at = (minutes: number) => T0.add({ minutes });
+    const batch = await write(() => corrections.claim(market, holder, T0, at(2)));
+    expect(batch).not.toBeNull();
+    expect(await write(() => corrections.renew(market, batch!.id, holder, at(10)))).toBe(true);
+    expect(await write(() => corrections.claim(market, late, at(3), at(5)))).toBeNull();
+    expect(await write(() => corrections.renew(market, batch!.id, late, at(20)))).toBe(false);
+    t.clock.set(at(11));
+    expect(await t.turn()).toMatchObject({ outcome: 'done', corrected: 1 });
   });
 
   it('goes on after a stopped turn, and tries a mail again until it is given up', async () => {
@@ -471,7 +555,9 @@ describe.each(TEST_MARKETS)('product tax corrections in market %s (database)', (
   it('needs the code of exactly this batch, its own admin and a fresh, untouched draft', async () => {
     const t = setup();
     const one = await product({ tax: last });
-    const prepare = () => t.prepare({ productIds: [one.productId], target: 'category' });
+    const prepare = (accountId?: Id<'Account'>) =>
+      t.prepare({ productIds: [one.productId], target: 'category' }, accountId);
+    const colleague = uuid7() as Id<'Account'>;
     const prepared = await prepare();
     const { id, subject } = prepared.draft!;
     const confirm = (context: CallContext, correctionId = id) =>
@@ -479,21 +565,21 @@ describe.each(TEST_MARKETS)('product tax corrections in market %s (database)', (
     expect(subject).toMatch(new RegExp(`^${id}:1:[0-9a-f]{64}$`));
 
     // The code of another batch.
-    t.stepUp.proofs.add((await prepare()).draft!.subject);
+    t.stepUp.proofs.add((await prepare(colleague)).draft!.subject);
     expect(await confirm(t.admin())).toMatchObject({ error: { code: 'second-factor.required' } });
     t.stepUp.proofs.add(subject);
     const notFound = { error: { code: 'tax-correction.not-found' } };
     expect(await confirm(t.admin(uuid7() as Id<'Account'>))).toMatchObject(notFound);
 
     // Another content than the prepared one, even with a code: written past the application.
-    const touched = (await prepare()).draft!;
+    const touched = (await prepare(colleague)).draft!;
     await owner.query(
       `UPDATE catalog.product_tax_correction_items SET category_tax_code = NULL
         WHERE market_id = $1 AND correction_id = $2`,
       [market.marketId, touched.id],
     );
     t.stepUp.proofs.add(touched.subject);
-    expect(await confirm(t.admin(), touched.id)).toMatchObject(notFound);
+    expect(await confirm(t.admin(colleague), touched.id)).toMatchObject(notFound);
 
     t.clock.set(T0.add({ minutes: 31 }));
     expect(await confirm(t.admin())).toMatchObject(notFound);
@@ -535,5 +621,22 @@ describe.each(TEST_MARKETS)('product tax corrections in market %s (database)', (
         'Another reason, later.',
       ]),
     ).rejects.toThrow();
+    // What became of a product is written once, and a confirmed batch gets no further product.
+    await expect(
+      owner.query(
+        `UPDATE catalog.product_tax_correction_items
+            SET state = 'waiting', revision_id = NULL, handled_at = NULL,
+                seller_notified_at = NULL WHERE correction_id = $1`,
+        [id],
+      ),
+    ).rejects.toThrow('append-only');
+    const extra = await product({ tax: last });
+    await expect(
+      insert('product_tax_correction_items', {
+        ...{ ...base, correction_id: id, product_id: extra.productId, seller_id: extra.sellerId },
+        ...{ from_revision_id: extra.revisionId, from_tax_code: last, to_tax_code: first },
+        state: 'waiting',
+      }),
+    ).rejects.toThrow('only a draft gets or loses items');
   });
 });
