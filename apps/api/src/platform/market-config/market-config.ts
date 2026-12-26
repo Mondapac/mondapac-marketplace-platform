@@ -2522,7 +2522,7 @@ const marketSchema = z
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
-          windowDays: z.number().int().min(1).max(365),
+          windowDays: z.number().int().min(30).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         gstRulingConfirmed: z.boolean(),

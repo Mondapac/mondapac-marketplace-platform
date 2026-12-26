@@ -111,6 +111,7 @@ import { FakeUnitOfWork } from '../support/pricing-fakes';
 import {
   FakeInvitePoints,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeProductNames,
@@ -255,6 +256,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       flashSales: new RedemptionFlashSales(db.unitOfWork, redemptions),
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),

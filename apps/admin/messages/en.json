@@ -245,14 +245,14 @@
   "automatic-emails": {
     "title": "Automatic emails",
     "card": "Emails that go out by themselves",
-    "help": "They go only to customers who agreed to offers by email, at most two marketing emails a week together with your campaigns, and never at night. For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
+    "help": "They go only to customers who agreed to offers by email, within the limit of marketing messages they share with your campaigns, and never in quiet hours (both are under Settings > Tax settings > Rules). For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
     "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent. The setting of the market is not on this page.",
     "sender": "Nothing is sent until the business name, number and address are filled in under Settings, General, Business details, and there is a support email address.",
     "mode-test": "Automatic emails are being tried. They go to test accounts only, never to customers.",
     "view-only": "You can see this page, but not change it.",
     "no-access": "You do not have access to this page.",
     "unavailable": "The automatic emails could not be read. Try again.",
-    "weekly-limit": "{count, number} not sent: two emails in that week already",
+    "weekly-limit": "{count, number} not sent: the customer already had the most marketing messages allowed",
     "on": "On",
     "off": "Off",
     "changed": "{who}, {when}",
@@ -26303,7 +26303,7 @@
         "changes": "Changes from version {number}",
         "members": "{count, plural, =0 {Nobody is on this plan now.} other {{audience, select, buyer {{count, plural, one {# member is on this plan. They keep their terms to the end of their period.} other {# members are on this plan. They keep their terms to the end of their period.}}} other {{count, plural, one {# seller is on this plan and gets the new version when it starts.} other {# sellers are on this plan and get the new version when it starts.}}}}}}",
         "members-default": "{count, plural, =0 {Everyone without another plan is on this plan and gets the new version when it starts.} other {{count, plural, one {# member} other {# members}} and everyone without another plan are on this plan. Everyone without another plan gets the new version when it starts.}}",
-        "notice": "Part of this is worse for {audience, select, buyer {members} other {sellers}}, so it can start on {when} at the earliest: 30 days from now. Mondapac does not tell them automatically yet, so send them the change yourself.",
+        "notice": "Part of this is worse for {audience, select, buyer {members} other {sellers}}, so it can start on {when} at the earliest: {days, plural, one {# day} other {# days}} from now. Mondapac does not tell them automatically yet, so send them the change yourself.",
         "when": "When",
         "now": "Now",
         "later": "At a set time",
@@ -26315,7 +26315,7 @@
         "time-error": {
           "too-soon": "Choose a later time.",
           "too-far": "Choose a time in the next 400 days.",
-          "notice": "Members need 30 days' notice. Choose a later time.",
+          "notice": "Members need {days, plural, one {# day} other {# days}} of notice. Choose a later time.",
           "not-a-local-time": "The clocks skip this time on that day. Choose another.",
           "format": "Choose a date and time."
         },
@@ -26967,6 +26967,26 @@
         "name": "How long GST evidence is kept",
         "about": "Files sellers send as proof of their GST status, counted from the end of the period they prove.",
         "effect": "From the start, files older than this are deleted for good. A longer time keeps files that are not deleted yet."
+      },
+      "was-price": {
+        "name": "Earlier prices of discounts",
+        "about": "Shops, search and product pages cross out an earlier price only when the item sold at it on enough days.",
+        "effect": "It counts for every price already on sale, within about a minute of the start. Earlier prices that no longer qualify disappear, and the discount itself stays."
+      },
+      "marketing-mail": {
+        "name": "Marketing messages to buyers",
+        "about": "Marketing emails and phone notifications together. Emails about an order or an account do not count.",
+        "effect": "It counts from the start, also for campaigns already scheduled. A message that is due in quiet hours waits until they end."
+      },
+      "points-notice": {
+        "name": "Notice before points get worse",
+        "about": "How long before a worse points program starts its buyers are told.",
+        "effect": "It counts for programs published after the start. Buyers already told of a change keep its day."
+      },
+      "plan-notice": {
+        "name": "Notice before a plan gets worse",
+        "about": "How long before a worse membership plan starts its members are told. For buyer and seller plans.",
+        "effect": "It counts for plan versions published after the start. A version already scheduled keeps its day."
       }
     },
     "field": {
@@ -26989,11 +27009,50 @@
         "name": "Keep for",
         "label": "Keep for (days)",
         "help": "5 years is 1827 days, and 7 years is 2557 days."
+      },
+      "windowDays": {
+        "name": "Days looked back",
+        "label": "Days looked back",
+        "help": "How far back the sales at the earlier price are counted."
+      },
+      "minDaysAtPrice": {
+        "name": "Days sold at the price",
+        "label": "Days sold at the price",
+        "help": "On at least this many of those days the item was sold at the earlier price or more."
+      },
+      "maxMessages": {
+        "name": "Most messages",
+        "label": "Most messages to one buyer",
+        "help": "1 or 2. The platform remembers the last two messages of a buyer, so it cannot count more."
+      },
+      "perDays": {
+        "name": "Within",
+        "label": "Within (days)",
+        "help": "The most messages are counted over this many days."
+      },
+      "quietFrom": {
+        "name": "Quiet hours start",
+        "label": "Quiet hours start",
+        "help": "No marketing message leaves from this time, {place} time."
+      },
+      "quietUntil": {
+        "name": "Quiet hours end",
+        "label": "Quiet hours end",
+        "help": "Messages leave again from this time. An earlier time than the start means the next morning."
+      },
+      "days": {
+        "name": "Notice",
+        "label": "Notice (days)",
+        "help": "A change that takes something away starts this many days after it is published, or later."
       }
     },
+    "messages": "{count, plural, one {{number} message} other {{number} messages}}",
     "month-required": "Choose a month",
+    "time-required": "Choose a time.",
+    "time-same": "This cannot be the same as \"{name}\".",
     "value-invalid": "Enter a value from {min} to {max}.",
     "value-order": "This cannot be less than \"{name}\".",
+    "value-above": "This cannot be more than \"{name}\".",
     "day-required": "Choose the start day.",
     "day-past": "Choose a day after today.",
     "done-now": "{name}: the change is in force.",
@@ -27017,7 +27076,7 @@
       "at-once": "As soon as you confirm",
       "final-now": "It cannot be edited or cancelled. To correct it, schedule another change.",
       "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
-      "too-early": "This change takes something away, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
+      "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can still be cancelled. The earliest it can start is {day}.",
       "after-other": "Another change is scheduled first. The earliest this one can start is {day}.",
       "use-earliest": "Start on {day}",
       "reason-help": "Say why, for example which law or which letter of the tax adviser it follows. Do not write personal details.",
@@ -33375,6 +33434,7 @@
         "good": [
           "A change starts on a day and is never edited. Until one minute before its start you can cancel it.",
           "Raising an invoice limit needs 3 days' notice. Keeping GST evidence for a shorter time needs 30 days' notice.",
+          "A change that protects buyers less needs 3 days' notice: looser earlier prices, more marketing messages, shorter quiet hours or fewer days of notice.",
           "The admins who can change rules get a notice when such a change is scheduled.",
           "While a second admin is required for tax changes, rules cannot be changed."
         ],
@@ -34026,7 +34086,7 @@
         "about": "The draft of a plan: its names, who it is for, the ways in, the benefits and how long a membership lasts. Review shows all of it on one page.",
         "good": [
           "Save draft saves every tab at once. Publish takes the saved draft live, now or at a set time.",
-          "A change that is worse for members can start 30 days ahead at the earliest.",
+          "A change that is worse for members starts only after a notice. Its length is under Settings > Tax settings > Rules.",
           "Versions compares any two versions, or makes an older one the draft.",
           "The estimate on Review uses only the numbers you type."
         ],
@@ -34159,7 +34219,7 @@
         "about": "Three emails that go to a customer by themselves: a welcome, a coupon that ends soon, and a reminder after a while without an order.",
         "good": [
           "They go only to customers who agreed to offers by email.",
-          "A customer gets at most two marketing emails a week, campaigns included, and none at night.",
+          "A customer never gets more marketing messages than the limit, campaigns included, and none in quiet hours. Both are under Settings > Tax settings > Rules.",
           "A small part of the customers is left out of each email, so that its effect can be measured later.",
           "Switching one on asks for a two-step code. Switching one off does not."
         ],
@@ -34352,7 +34412,7 @@
           "Earning holds the points for every 1.00 of goods: a column for each plan of the buyers’ club, a row for each order amount.",
           "Rewards holds what buyers get for points: a coupon, store credit, a free delivery or some months of a higher plan.",
           "Rates, rewards, other ways to earn and how long points last are published together as one version, with a two-step code.",
-          "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts 60 days or more later, so buyers can use their points first.",
+          "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts only after a notice, so buyers can use their points first. Its length is under Settings > Tax settings > Rules.",
           "Taking something from the other ways to earn starts on the first day of a month. Their monthly budget is the most points they give to all buyers.",
           "Only one change can wait at a time. You can cancel it until it starts.",
           "The cost check shows what the points give back of a purchase, before you publish."
@@ -40864,7 +40924,7 @@
     "reload": "Load again",
     "review": "Review and publish",
     "first-summary": "Not published yet",
-    "applies": "A better change can start at once. Lower rates, dearer rewards and points that end sooner start 60 days or more later.",
+    "applies": "A better change can start at once. Lower rates, dearer rewards and points that end sooner start {days, plural, one {# day} other {# days}} or more later.",
     "applies-better": "A better change can start at once. Rates and rewards cannot get worse yet: the email that tells buyers is not ready.",
     "off": "The program is off in this Market, so buyers earn nothing yet.",
     "tax": "We are waiting for a tax ruling, so buyers earn nothing yet.",
@@ -40982,7 +41042,7 @@
       "remove": "Remove {reward}",
       "remove-title": "Remove {reward}?",
       "remove-draft": "Buyers do not have this reward now, so they do not notice.",
-      "remove-body": "This takes something away from buyers, so it can only start 60 days or more after you publish it.",
+      "remove-body": "This takes something away from buyers, so it can only start {days, plural, one {# day} other {# days}} or more after you publish it.",
       "remove-refused": "Buyers have this reward now, so you cannot publish without it yet: the email that tells them is not ready.",
       "remove-yes": "Remove reward",
       "remove-no": "Keep it"
@@ -41045,7 +41105,7 @@
       "reward-too-much": "One reward can give at most {most}.",
       "return-too-high": "The points would give back more than {percent}% of a purchase. Lower the rates, or raise the points of the money rewards.",
       "held-points-too-high": "Buyers still hold points from higher rates. With these rewards those points would give back more than {percent}% of what they paid. Raise the points of the money rewards.",
-      "notice": "Buyers must be told 60 days before. Choose a later day.",
+      "notice": "Buyers must be told {days, plural, one {# day} other {# days}} before. Choose a later day.",
       "too-soon": "Choose a day after today.",
       "too-far": "Choose a day within 400 days.",
       "format": "Enter a day.",
@@ -41067,7 +41127,7 @@
       "unchanged": "This is the same as what is in force now.",
       "losses": "This takes something away from buyers",
       "notice": "Buyers with points get an email first. Until the start they can use their points as before.",
-      "refused": "You cannot publish this yet: the email that tells buyers 60 days before is not ready. Keep these as they are, or make them better.",
+      "refused": "You cannot publish this yet: the email that tells buyers {days, plural, one {# day} other {# days}} before is not ready. Keep these as they are, or make them better.",
       "start": "Start",
       "now": "Now",
       "now-help": "New orders earn with it at once.",
@@ -42243,7 +42303,7 @@
     },
     "emails": {
       "title": "Emails",
-      "help": "One email to the customers who agreed to it. Nobody gets more than two marketing emails in seven days, and none at night. {part} of the customers get nothing, so you can compare later.",
+      "help": "One email to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, and none in quiet hours (Settings > Tax settings > Rules). {part} of the customers get nothing, so you can compare later.",
       "mode-off": "Sending is switched off in this market. You can write drafts, but nothing is sent.",
       "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get an email.",
       "waiting": "An email needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
@@ -42364,7 +42424,7 @@
         "body": "{count, plural, one {It goes to about # customer who agreed.} other {It goes to about # customers who agreed.}}",
         "test": "{count, plural, one {Test mode: it goes to # test account of the staff.} other {Test mode: it goes to # test accounts of the staff.}}",
         "at": "Send on",
-        "zone": "Time in {zone}. In the evening and at night no marketing email is sent.",
+        "zone": "Time in {zone}. In quiet hours no marketing email is sent.",
         "code": "A fresh sign-in code is needed.",
         "approval": "A fresh sign-in code is needed. If this email and others sent around the same days go to more than {above} customers, a second admin must approve it.",
         "action": "Schedule email"
@@ -42374,7 +42434,7 @@
         "title": "Approve “{name}”?",
         "body": "Read the email and check who gets it. After your approval it goes out at its time. A fresh sign-in code is needed.",
         "action": "Approve email",
-        "body-now": "Read the email and check who gets it. Its time has passed, so sending starts soon after you approve, but never at night. A fresh sign-in code is needed."
+        "body-now": "Read the email and check who gets it. Its time has passed, so sending starts soon after you approve, but never in quiet hours. A fresh sign-in code is needed."
       },
       "view": {
         "open": "Read",
@@ -42405,7 +42465,7 @@
       },
       "result": {
         "heldOut": "{count, number} left out to compare",
-        "weeklyLimit": "{count, number} already had two emails this week",
+        "weeklyLimit": "{count, number} already had the most messages allowed",
         "noConsent": "{count, number} no longer agree",
         "noAddress": "{count, number} without a confirmed address",
         "failed": "{count, number} refused by the mail service",
@@ -42450,7 +42510,7 @@
       },
       "push": {
         "title": "Emails and phone notifications",
-        "help": "One email or phone notification to the customers who agreed to it. Nobody gets more than two marketing messages in seven days, emails and notifications together, and none at night. {part} of the customers get nothing, so you can compare later.",
+        "help": "One email or phone notification to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, emails and notifications together, and none in quiet hours (Settings > Tax settings > Rules). {part} of the customers get nothing, so you can compare later.",
         "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get a notification.",
         "waiting": "A message needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
         "empty": "No emails or notifications yet",
@@ -42493,12 +42553,12 @@
         "sample-help": "By email to your own address, with the title, the text and the page.",
         "schedule": {
           "approval": "A fresh sign-in code is needed. If this notification and other messages sent around the same days go to more than {above} customers, a second admin must approve it.",
-          "zone": "Time in {zone}. In the evening and at night no marketing message is sent.",
+          "zone": "Time in {zone}. In quiet hours no marketing message is sent.",
           "action": "Schedule notification"
         },
         "approve": {
           "body": "Read the notification and check who gets it. After your approval it goes out at its time. A fresh sign-in code is needed.",
-          "body-now": "Read the notification and check who gets it. Its time has passed, so sending starts soon after you approve, but never at night. A fresh sign-in code is needed.",
+          "body-now": "Read the notification and check who gets it. Its time has passed, so sending starts soon after you approve, but never in quiet hours. A fresh sign-in code is needed.",
           "action": "Approve notification"
         },
         "stop": {
@@ -42508,7 +42568,7 @@
           "body": "This cannot be undone. The draft of this notification and its texts are gone."
         },
         "result": {
-          "weeklyLimit": "{count, number} already had two messages this week",
+          "weeklyLimit": "{count, number} already had the most messages allowed",
           "noAddress": "{count, number} without a device any more",
           "failed": "{count, number} refused by the notification service"
         },

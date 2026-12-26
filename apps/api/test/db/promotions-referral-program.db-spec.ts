@@ -57,6 +57,7 @@ import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import {
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeProductNames,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -167,6 +168,7 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       flashSales: new FakeFlashSales(),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),

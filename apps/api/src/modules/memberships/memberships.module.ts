@@ -119,6 +119,8 @@ import {
   MEMBERSHIPS_REWARDS_FACADE,
   type MembershipsRewardsFacade,
 } from './contracts/memberships-rewards.facade';
+import { NOTICE_PERIOD } from './application/ports/notice-period';
+import { SettingsModule } from '../settings';
 import { MEMBERSHIPS_FACADE } from './contracts/memberships.facade';
 import {
   MEMBERSHIPS_MEMBER_GRANT,
@@ -224,17 +226,20 @@ function memberUseCaseProvider<U>(
 
 const PUBLISHING_PORTS: readonly InjectionToken[] = [
   PLAN_SCHEDULES_REPOSITORY,
+  NOTICE_PERIOD,
   SYSTEM_REQUEST_RECORDER,
   ...PORTS.map(([, token]) => token),
 ];
 
 const publishingPortsOf = ([
   schedules,
+  notice,
   review,
   ...values
 ]: readonly unknown[]): PublishingDependencies => ({
   ...portsOf(values),
   schedules: schedules as PublishingDependencies['schedules'],
+  notice: notice as PublishingDependencies['notice'],
   review: review as PublishingDependencies['review'],
 });
 
@@ -275,7 +280,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * yet: nothing consumes a plan change in M1. Stripe billing, prices and commission by plan are M3.
  */
 @Module({
-  imports: [SellersModule, ListsModule],
+  imports: [SellersModule, SettingsModule, ListsModule],
   controllers: [
     AdminMembershipsController,
     AdminPlanBuilderController,

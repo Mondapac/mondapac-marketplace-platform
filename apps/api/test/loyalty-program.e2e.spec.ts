@@ -202,6 +202,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
       },
       activitiesGiven: 40,
       earliestWorseStart: Temporal.PlainDate.from('2027-05-02'),
+      noticeDays: 45,
     });
     const shown = await call('get', '');
     expect([shown.status, shown.body]).toEqual([
@@ -224,6 +225,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         },
         activitiesGiven: 40,
         earliestWorseStart: '2027-05-02',
+        noticeDays: 45,
         enabled: false,
         taxConfirmed: false,
       },

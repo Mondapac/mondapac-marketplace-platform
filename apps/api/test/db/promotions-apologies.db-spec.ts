@@ -44,6 +44,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import {
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeProductNames,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -127,6 +128,7 @@ describe.each(TEST_MARKETS)('apologies and the coupon list in market %s (databas
       flashSales: new FakeFlashSales(),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),

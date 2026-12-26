@@ -63,7 +63,6 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
       lineDiscountCapBps: promotions.lineDiscountCapBps,
       freeShippingThresholdMinor: BigInt(promotions.freeShippingThresholdMinor),
       maxActivePromotionsPerSeller: promotions.maxActivePromotionsPerSeller,
-      wasPrice: promotions.wasPrice,
       batchCodes: promotions.batchCodes ?? null,
       apologyLimits:
         promotions.apologyCoupons === undefined

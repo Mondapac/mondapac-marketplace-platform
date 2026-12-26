@@ -76,6 +76,7 @@ describe.each(TEST_MARKETS)('customer push devices in market %s (database)', (co
         },
       },
       policy: { customerPushEnabled: () => true },
+      rules: { inForce: () => Promise.resolve(null) },
       ids,
       clock,
     };

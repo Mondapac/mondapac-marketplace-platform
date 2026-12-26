@@ -39,6 +39,9 @@ import {
   PLAN_SCHEDULES_REPOSITORY,
   type PlanSchedulesRepository,
 } from '../application/ports/plan-schedules.repository';
+import { NOTICE_PERIOD, type NoticePeriod } from '../application/ports/notice-period';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { FacadeNoticePeriod } from './facade-notice-period';
 import { PURCHASE_FACTS, type PurchaseFacts } from '../application/ports/purchase-facts';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { ConfigMarketFacts } from './config-market-facts';
@@ -67,6 +70,11 @@ export const membershipsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, ID_GENERATOR],
     useFactory: (prisma: PrismaService, ids: IdGenerator): PlanBuilderRepository =>
       new PrismaPlanBuilderRepository(prisma, ids),
+  },
+  {
+    provide: NOTICE_PERIOD,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): NoticePeriod => new FacadeNoticePeriod(settings),
   },
   {
     provide: PLAN_SCHEDULES_REPOSITORY,

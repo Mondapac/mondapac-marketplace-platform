@@ -21,6 +21,9 @@ import {
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { WAS_PRICE_RULES, type WasPriceRules } from '../application/ports/was-price-rules';
+import { FacadeWasPriceRules } from './facade-was-price-rules';
 import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { TAX_FACADE, type TaxFacade } from '../../tax';
 import { WALLET_FACADE, type WalletFacade } from '../../wallet';
@@ -239,6 +242,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): FreeShippingModeRepository =>
       new PrismaFreeShippingModeRepository(prisma),
+  },
+  {
+    provide: WAS_PRICE_RULES,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): WasPriceRules => new FacadeWasPriceRules(settings),
   },
   {
     provide: PROMOTIONS_POLICY,

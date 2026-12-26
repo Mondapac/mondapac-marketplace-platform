@@ -1240,6 +1240,7 @@ describe.each(TEST_MARKETS)('publishing plans in market %s (database)', (code) =
       purchases: new PurchaseLedger(),
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       schedules: new PrismaPlanSchedulesRepository(db.service),
+      notice: { days: () => Promise.resolve(45) },
       review: {
         openReview: () => Promise.resolve(ok(null)),
         areaPolicy: () => Promise.resolve({ enabled: true, risk: 'high' }),

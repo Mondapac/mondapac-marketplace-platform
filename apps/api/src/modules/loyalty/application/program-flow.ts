@@ -36,7 +36,8 @@ import type { ProgramDependencies, ProgramFailure } from './program-dependencies
 
 // The points program as an admin sets it (marketing plan PR 6.2): rates, rewards and the life of
 // points are published together, as versions that never change. One that takes something away from
-// buyers starts 60 days or more after it is published (R20), so that they are told first. At most
+// buyers starts the days of the law and tax rule `points-notice` or more after it is published (R20),
+// so that they are told first; a later change of the rule leaves its start as it was told. At most
 // one version waits to start: every change is compared with what buyers have today.
 
 const VERSIONS_PAGE = 20;
@@ -50,9 +51,10 @@ interface Opened {
   readonly accountId: Id<'Account'>;
   readonly settings: ProgramSettings;
   readonly plans: readonly PlanColumn[];
+  readonly noticeDays: number;
 }
 
-/** Outside the unit: memberships answers in its own. */
+/** Outside the unit: memberships and settings answer in their own. */
 async function opened(
   deps: ProgramDependencies,
   context: CallContext,
@@ -61,8 +63,11 @@ async function opened(
   if (accountId === null) return err({ code: 'access.denied' });
   const settings = deps.policy.program(context.market);
   const plans = settings === null ? null : await deps.peers.plans(context);
-  if (settings === null || plans === null) return err({ code: 'loyalty.unavailable' });
-  return ok({ accountId, settings, plans });
+  const noticeDays = plans === null ? null : await deps.notice.days(context);
+  if (settings === null || plans === null || noticeDays === null) {
+    return err({ code: 'loyalty.unavailable' });
+  }
+  return ok({ accountId, settings, plans, noticeDays });
 }
 
 /** The number the admin's page was filled from; 0 before the first. */
@@ -116,6 +121,8 @@ export interface ProgramView {
   readonly activitiesGiven: number;
   /** The first day a change that takes something away may start, published now. */
   readonly earliestWorseStart: Temporal.PlainDate;
+  /** How many days before such a change buyers are told. */
+  readonly noticeDays: number;
 }
 
 export async function viewProgram(
@@ -124,7 +131,7 @@ export async function viewProgram(
 ): Promise<Result<ProgramView, ProgramFailure>> {
   const open = await opened(deps, context);
   if (!open.ok) return open;
-  const { settings, plans } = open.value;
+  const { settings, plans, noticeDays } = open.value;
   const { market } = context;
   return deps.unitOfWork.run<ProgramView, ProgramFailure>(
     market,
@@ -144,7 +151,8 @@ export async function viewProgram(
         plans,
         settings,
         activitiesGiven: await deps.activities.givenIn(market, monthOf(now, settings.timeZone)),
-        earliestWorseStart: earliestWorseStart(now, settings.timeZone),
+        earliestWorseStart: earliestWorseStart(now, settings.timeZone, noticeDays),
+        noticeDays,
       });
     },
     { readOnly: true },
@@ -275,7 +283,7 @@ const takesOf = ({ losses, activityLosses }: CheckedDraft) => ({
 export interface ProgramPreview {
   /** What must change before it can be published; empty: it can be. */
   readonly fields: readonly FieldIssue[];
-  /** What it takes away from buyers, who are told 60 days before. */
+  /** What it takes away from buyers, who are told first. */
   readonly losses: readonly ProgramLoss[];
   /** What it takes away from the missions: it then starts with a month. */
   readonly activityLosses: readonly ActivityLoss[];
@@ -299,6 +307,7 @@ export async function previewProgram(
 ): Promise<Result<ProgramPreview, ProgramFailure>> {
   const open = await opened(deps, context);
   if (!open.ok) return open;
+  const { settings, noticeDays } = open.value;
   const { market } = context;
   const now = deps.clock.now();
   const read = await deps.unitOfWork.run<Published, ProgramFailure>(
@@ -316,7 +325,7 @@ export async function previewProgram(
     losses,
     activityLosses,
     unchanged,
-    earliestStart: earliestStart(takesOf(checked), now, open.value.settings.timeZone),
+    earliestStart: earliestStart(takesOf(checked), now, settings.timeZone, noticeDays),
     cost,
     month:
       cost === null || sales === null
@@ -343,7 +352,7 @@ export async function publishProgram(
   if (!open.ok) return open;
   const expected = expectedOf(input.expectedVersion);
   if (!expected.ok) return expected;
-  const { settings, accountId } = open.value;
+  const { settings, accountId, noticeDays } = open.value;
   const { market } = context;
   return deps.unitOfWork.run<ProgramVersion, ProgramFailure>(market, async () => {
     const now = deps.clock.now();
@@ -363,7 +372,7 @@ export async function publishProgram(
     const takes = takesOf(checked);
     const { worse } = takes;
     if (worse && !settings.lossNoticeOn) return err({ code: 'loyalty.loss-notice-off' });
-    const start = readStart(input.startsOn, takes, now, settings.timeZone);
+    const start = readStart(input.startsOn, takes, now, settings.timeZone, noticeDays);
     if ('issue' in start) return invalid([start.issue]);
     const proof = await spendProof(deps, context);
     if (!proof.ok) return proof;

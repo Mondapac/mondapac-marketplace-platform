@@ -11,7 +11,14 @@ export const LAW_RULE_VERSIONS_PATH = `${LAW_RULES_PATH}/versions`;
 export const LAW_RULE_SCHEDULE_ACTION = 'settings.law-rule.schedule';
 export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 
-export type LawRuleCode = 'invoice-limits' | 'tax-year' | 'gst-evidence';
+export type LawRuleCode =
+  | 'invoice-limits'
+  | 'tax-year'
+  | 'gst-evidence'
+  | 'was-price'
+  | 'marketing-mail'
+  | 'points-notice'
+  | 'plan-notice';
 /** Whole numbers by field name; amounts in minor units of the Market's currency. */
 export type LawRuleValues = Readonly<Record<string, number>>;
 

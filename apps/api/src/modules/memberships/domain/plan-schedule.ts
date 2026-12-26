@@ -28,11 +28,9 @@ export const SCHEDULE_OUTCOMES = [
 ] as const;
 export type ScheduleOutcome = (typeof SCHEDULE_OUTCOMES)[number];
 
-/** Members are told this long before a change that is worse for them starts. */
-export const NOTICE_DAYS = 30;
 /** The return comes at least this long after the start. */
 export const MIN_LIVE_MINUTES = 60;
-/** How far ahead a start or a return may be set. */
+/** How far ahead a start or a return may be set: past the longest notice, a year. */
 export const MAX_AHEAD_DAYS = 400;
 
 const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -53,9 +51,15 @@ export function localInstant(raw: unknown, zone: string): Temporal.Instant | str
   return zoned.toPlainDateTime().equals(local) ? zoned.toInstant() : 'not-a-local-time';
 }
 
-/** The first moment a change that is worse for members may start: 30 calendar days in the zone. */
-export const earliestAfterNotice = (told: Temporal.Instant, zone: string): Temporal.Instant =>
-  told.toZonedDateTimeISO(zone).add({ days: NOTICE_DAYS }).toInstant();
+/**
+ * The first moment a change that is worse for members may start: `noticeDays` calendar days in the
+ * zone after they are told (the law and tax rule `plan-notice`).
+ */
+export const earliestAfterNotice = (
+  told: Temporal.Instant,
+  zone: string,
+  noticeDays: number,
+): Temporal.Instant => told.toZonedDateTimeISO(zone).add({ days: noticeDays }).toInstant();
 
 export interface PublishTimes {
   /** Null: now. */

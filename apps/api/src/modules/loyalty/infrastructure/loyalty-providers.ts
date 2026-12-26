@@ -5,6 +5,9 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { PROGRAM_POLICY } from '../application/ports/loyalty-policy';
+import { NOTICE_PERIOD, type NoticePeriod } from '../application/ports/notice-period';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { FacadeNoticePeriod } from './facade-notice-period';
 import { ACTIVITY_REPOSITORY } from '../application/ports/activity.repository';
 import { BUYER_PAST } from '../application/ports/buyer-past';
 import { BUYER_PLANS } from '../application/ports/buyer-plans';
@@ -41,6 +44,11 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
     provide: PROGRAM_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService) => new PrismaProgramRepository(prisma),
+  },
+  {
+    provide: NOTICE_PERIOD,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): NoticePeriod => new FacadeNoticePeriod(settings),
   },
   {
     provide: PROGRAM_POLICY,

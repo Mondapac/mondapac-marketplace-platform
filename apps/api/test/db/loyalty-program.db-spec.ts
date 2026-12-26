@@ -15,6 +15,7 @@ import {
   renameProgram,
   viewProgram,
 } from '../../src/modules/loyalty/application/program-flow';
+import { LAW_RULES } from '../../src/modules/settings/domain/law-rules';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
@@ -113,6 +114,8 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
         adminNames: () => Promise.resolve(new Map()),
       },
       policy: { program: () => ({ ...settings, lossNoticeOn: true }) },
+      // The shortest notice the rule allows: the table takes it.
+      notice: { days: () => Promise.resolve(LAW_RULES['points-notice'].fields[0]!.min) },
       stepUp: {
         consume: () =>
           Promise.resolve({

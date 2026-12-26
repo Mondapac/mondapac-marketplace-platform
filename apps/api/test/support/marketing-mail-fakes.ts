@@ -4,7 +4,12 @@ import type {
   MarketingMailSlotRepository,
   StoredMarketingMailSlots,
 } from '../../src/modules/notifications/application/ports/marketing-mail-slot.repository';
-import type { MarketingMailSlots } from '../../src/modules/notifications/domain/marketing-mail-limits';
+import type { MarketingMailRules } from '../../src/modules/notifications/application/ports/marketing-mail-rules';
+import type {
+  MarketingMailSlots,
+  QuietHours,
+} from '../../src/modules/notifications/domain/marketing-mail-limits';
+import type { MarketRegistry } from '../../src/platform/market-config/market-registry';
 
 /** The slots in memory, with the compare-and-set of the table. */
 export class MemoryMarketingMailSlots implements MarketingMailSlotRepository {
@@ -64,3 +69,17 @@ export const identifiedSender = { isIdentified: () => Promise.resolve(true) };
 
 /** An empty quiet window, for a test whose hours are about something else. */
 export const NEVER_QUIET = { from: '00:00', until: '00:00' };
+
+/** Two in seven days, as every Market starts, with these quiet hours; null hours: no rule at all. */
+export const marketingRules = (quietNow: () => QuietHours | null): MarketingMailRules => ({
+  inForce: () => {
+    const quiet = quietNow();
+    return Promise.resolve(quiet === null ? null : { perWindow: 2, windowDays: 7, quiet });
+  },
+});
+
+/** The quiet hours a Market starts with. */
+export function startingQuietHours(markets: MarketRegistry, market: MarketContext): QuietHours {
+  const { quietFrom, quietUntil } = markets.get(market.marketId).notifications!.marketingMail!;
+  return { from: quietFrom, until: quietUntil };
+}

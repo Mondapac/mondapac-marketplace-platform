@@ -75,6 +75,62 @@ describe('the law and tax rules', () => {
     expect(LAW_RULES['tax-year'].noticeHours({ startMonth: 7 }, { startMonth: 1 })).toBe(0);
   });
 
+  it('takes the limits of consumers only when they fit together', () => {
+    const night = { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 };
+    expect(lawRuleValues('marketing-mail', night)).toEqual(night);
+    for (const [rule, values, field, code] of [
+      ['was-price', { windowDays: 30, minDaysAtPrice: 31 }, 'minDaysAtPrice', 'order'],
+      ['was-price', { windowDays: 366, minDaysAtPrice: 28 }, 'windowDays', 'range'],
+      ['marketing-mail', { ...night, quietUntil: 1200 }, 'quietUntil', 'order'],
+      ['marketing-mail', { ...night, maxMessages: 3 }, 'maxMessages', 'range'],
+      ['marketing-mail', { ...night, perDays: 31 }, 'perDays', 'range'],
+      ['marketing-mail', { ...night, quietFrom: 1440 }, 'quietFrom', 'range'],
+      ['points-notice', { days: 29 }, 'days', 'range'],
+      ['plan-notice', { days: 13 }, 'days', 'range'],
+    ] as const) {
+      expect(lawRuleIssues(rule, values)).toEqual([{ path: `values.${field}`, code }]);
+    }
+  });
+
+  it('asks 72 hours of a change that is worse for buyers', () => {
+    const night = { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 };
+    const mail = (after: Partial<typeof night>, before: typeof night | null = night) =>
+      LAW_RULES['marketing-mail'].noticeHours(before, { ...night, ...after });
+    for (const stricter of [
+      { maxMessages: 1 },
+      { perDays: 14 },
+      { quietFrom: 1140 },
+      { quietUntil: 600 },
+    ]) {
+      expect(mail(stricter)).toBe(0);
+    }
+    for (const looser of [
+      { perDays: 6 },
+      { quietFrom: 1201 },
+      { quietUntil: 539 },
+      // Longer in all, and still less quiet after midnight.
+      { quietFrom: 600, quietUntil: 1439 },
+    ]) {
+      expect(mail(looser)).toBe(RISKY_NOTICE_HOURS);
+    }
+    expect(mail({}, { ...night, maxMessages: 1 })).toBe(RISKY_NOTICE_HOURS);
+    // A Market without the rule sends no marketing mail.
+    expect(mail({}, null)).toBe(RISKY_NOTICE_HOURS);
+
+    const was = (windowDays: number, minDaysAtPrice: number) =>
+      LAW_RULES['was-price'].noticeHours(
+        { windowDays: 90, minDaysAtPrice: 28 },
+        { windowDays, minDaysAtPrice },
+      );
+    expect(was(90, 29)).toBe(0);
+    expect([was(90, 27), was(89, 28), was(91, 28)]).toEqual(Array(3).fill(RISKY_NOTICE_HOURS));
+    for (const rule of ['points-notice', 'plan-notice'] as const) {
+      const notice = (before: number, after: number) =>
+        LAW_RULES[rule].noticeHours({ days: before }, { days: after });
+      expect([notice(60, 90), notice(60, 59)]).toEqual([0, RISKY_NOTICE_HOURS]);
+    }
+  });
+
   it('starts a day at its midnight in the Market`s zone, whatever the clock change', () => {
     expect(startOfDay('2027-07-01', 'Australia/Brisbane')).toEqual(at('2027-06-30T14:00:00Z'));
     // Beirut has no midnight on this day: its first moment counts.

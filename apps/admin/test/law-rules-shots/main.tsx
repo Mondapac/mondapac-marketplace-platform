@@ -77,6 +77,41 @@ const page: LawRules = {
       inForce: { ...starting, values: zz ? null : { retentionDays: 1827 } },
       lastId: history.length > 0 ? 'v1' : null,
     },
+    {
+      rule: 'was-price',
+      fields: [
+        { name: 'windowDays', min: 30, max: 365 },
+        { name: 'minDaysAtPrice', min: 1, max: 365 },
+      ],
+      inForce: { ...starting, values: { windowDays: 90, minDaysAtPrice: 28 } },
+      lastId: null,
+    },
+    {
+      rule: 'marketing-mail',
+      fields: [
+        { name: 'maxMessages', min: 1, max: 2 },
+        { name: 'perDays', min: 1, max: 30 },
+        { name: 'quietFrom', min: 0, max: 1439 },
+        { name: 'quietUntil', min: 0, max: 1439 },
+      ],
+      inForce: {
+        ...starting,
+        values: { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 },
+      },
+      lastId: null,
+    },
+    {
+      rule: 'points-notice',
+      fields: [{ name: 'days', min: 30, max: 365 }],
+      inForce: { ...starting, values: zz ? null : { days: 60 } },
+      lastId: null,
+    },
+    {
+      rule: 'plan-notice',
+      fields: [{ name: 'days', min: 14, max: 365 }],
+      inForce: { ...starting, values: { days: 30 } },
+      lastId: null,
+    },
   ],
   versions: history,
 };

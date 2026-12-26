@@ -37,6 +37,7 @@ import type { FlashSales } from './ports/flash-sales';
 import type { MarketSettingRepository } from './ports/market-setting.repository';
 import type { OptInRepository } from './ports/opt-in.repository';
 import type { PriceHistory } from './ports/price-history';
+import type { WasPriceRules } from './ports/was-price-rules';
 import type { PromotionRepository } from './ports/promotion.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
 import type { PromotionsPolicy } from './ports/promotions-policy';
@@ -84,6 +85,7 @@ export interface PromotionsDependencies {
   readonly redemptions: RedemptionRepository;
   readonly sellerActivity: SellerActivity;
   readonly priceHistory: PriceHistory;
+  readonly wasPriceRules: WasPriceRules;
   /** Seller campaigns (package PB2): the commission rate and the seller's catalogue. */
   readonly sellerCommission: SellerCommission;
   readonly sellerCatalogue: SellerCatalogue;

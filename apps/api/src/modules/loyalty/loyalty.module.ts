@@ -29,6 +29,8 @@ import {
 } from './application/ports/corrections.repository';
 import { MEMBER_PEERS } from './application/ports/member-peers';
 import { PROGRAM_POLICY } from './application/ports/loyalty-policy';
+import { NOTICE_PERIOD } from './application/ports/notice-period';
+import { SettingsModule } from '../settings';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
 import { PROGRAM_PEERS } from './application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from './application/ports/program.repository';
@@ -86,6 +88,7 @@ const PROGRAM_PORTS: readonly [keyof ProgramDependencies, InjectionToken][] = [
   ['activities', ACTIVITY_REPOSITORY],
   ['peers', PROGRAM_PEERS],
   ['policy', PROGRAM_POLICY],
+  ['notice', NOTICE_PERIOD],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
@@ -118,13 +121,13 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
 
 /**
  * The points program (marketing plan section 10; ADR-0065): its ledger, which counts points and
- * nothing else, and its published rates and rewards. A leaf: it imports no module but the lists kit,
- * because the modules it needs answers from reach the ones that will ask it. `LoyaltyOrderEventsModule` gives the
+ * nothing else, and its published rates and rewards. A leaf: it imports no module but the lists kit and
+ * `settings` (the days of notice), because the modules it needs answers from reach the ones that will ask it. `LoyaltyOrderEventsModule` gives the
  * points of a purchase; `LoyaltyProgramModule` binds what the admin side asks; here a buyer's points are
  * taken for a reward, which `LoyaltyRedemptionModule` makes.
  */
 @Module({
-  imports: [PersistenceModule, ListsModule],
+  imports: [PersistenceModule, ListsModule, SettingsModule],
   controllers: [AdminProgramController, AdminPointsMembersController, MyPointsController],
   providers: [
     PersistenceModule.auditWriterFor('loyalty'),

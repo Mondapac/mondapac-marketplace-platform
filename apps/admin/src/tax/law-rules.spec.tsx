@@ -8,7 +8,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
-import { typedValue } from './law-rules.ts';
+import { inputText, typedValue } from './law-rules.ts';
 import { LawRulesPanel } from './law-rules-panel.tsx';
 import type { LawRulePreview, LawRules, LawRuleVersion } from './law-rules-types.ts';
 
@@ -57,6 +57,29 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       rule: 'gst-evidence',
       fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
       inForce: { ...starting, values: market === 'AU' ? { retentionDays: 2557 } : null },
+      lastId: null,
+    },
+    {
+      rule: 'was-price',
+      fields: [
+        { name: 'windowDays', min: 30, max: 365 },
+        { name: 'minDaysAtPrice', min: 1, max: 365 },
+      ],
+      inForce: { ...starting, values: { windowDays: 90, minDaysAtPrice: 28 } },
+      lastId: null,
+    },
+    {
+      rule: 'marketing-mail',
+      fields: [
+        { name: 'maxMessages', min: 1, max: 2 },
+        { name: 'perDays', min: 1, max: 30 },
+        { name: 'quietFrom', min: 0, max: 1439 },
+        { name: 'quietUntil', min: 0, max: 1439 },
+      ],
+      inForce: {
+        ...starting,
+        values: { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 },
+      },
       lastId: null,
     },
   ],
@@ -122,6 +145,21 @@ describe('typed values of a rule', () => {
       expect(typedValue(days, bad, 'AUD')).toBeNull();
     }
   });
+
+  it('reads a time of day as minutes after midnight, and writes it back', () => {
+    const time = { name: 'quietFrom', min: 0, max: 1439 };
+    for (const [text, minutes] of [
+      ['00:00', 0],
+      ['20:30', 1230],
+      ['23:59', 1439],
+    ] as const) {
+      expect(typedValue(time, text, 'AUD')).toBe(minutes);
+      expect(inputText('quietFrom', minutes, 'AUD')).toBe(text);
+    }
+    for (const bad of ['', '24:00', '1200', '20:60']) {
+      expect(typedValue(time, bad, 'AUD')).toBeNull();
+    }
+  });
 });
 
 describe('the Rules page', () => {
@@ -131,7 +169,11 @@ describe('the Rules page', () => {
     expect(screen.getByText('Buyer named from: $1,000.00')).toBeTruthy();
     expect(screen.getByText('July')).toBeTruthy();
     expect(screen.getByText('2,557 days')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(3);
+    expect(screen.getByText('Days sold at the price: 28 days')).toBeTruthy();
+    expect(screen.getByText('Most messages: 2 messages')).toBeTruthy();
+    expect(screen.getByText('Quiet hours start: 8:00 pm')).toBeTruthy();
+    expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
+    expect(screen.getAllByText('Starting value')).toHaveLength(5);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -158,7 +200,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(3);
+    expect(screen.getAllByText('Not readable')).toHaveLength(5);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 
@@ -263,6 +305,39 @@ describe('the Rules page', () => {
     expect(screen.getByText('Choose a day after today.')).toBeTruthy();
     press('Check change');
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('keeps the values of one rule in line with each other', () => {
+    mount();
+    press('Change Earlier prices of discounts');
+    press('Check change');
+    type('Days sold at the price', '91');
+    expect(screen.getByText('This cannot be more than "Days looked back".')).toBeTruthy();
+    press('Close');
+    press('Change Marketing messages to buyers');
+    press('Check change');
+    expect(screen.getByText(/leaves from this time, Brisbane time/)).toBeTruthy();
+    type('Quiet hours end', '20:00');
+    expect(screen.getByText('This cannot be the same as "Quiet hours start".')).toBeTruthy();
+    type('Quiet hours end', '');
+    expect(screen.getByText('Choose a time.')).toBeTruthy();
+    type('Most messages to one buyer', '3');
+    expect(screen.getByText('Enter a value from 1 message to 2 messages.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('sends a changed time as minutes', async () => {
+    mount();
+    press('Change Marketing messages to buyers');
+    type('Quiet hours start', '19:30');
+    fireEvent.click(screen.getByRole('radio', { name: 'As soon as I confirm it' }));
+    const before = { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 };
+    const after = { ...before, quietFrom: 1170 };
+    const shown = { rule: 'marketing-mail', before, after, startsAt: null } as const;
+    call.mockResolvedValueOnce(ok(preview({ ...shown, noticeHours: 0 })));
+    press('Check change');
+    expect(await screen.findByText('Quiet hours start: from 8:00 pm to 7:30 pm.')).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: after });
   });
 
   it('starts from the change that waits, and reads the page again when another admin was first', async () => {

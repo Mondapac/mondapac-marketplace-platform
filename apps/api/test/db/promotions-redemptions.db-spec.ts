@@ -72,6 +72,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import {
   FakeInvitePoints,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeProductNames,
@@ -204,6 +205,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       flashSales: new RedemptionFlashSales(db.unitOfWork, redemptions),
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),

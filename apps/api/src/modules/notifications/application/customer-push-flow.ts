@@ -13,6 +13,7 @@ import { CUSTOMER_PUSH_DEVICE_DAYS, type CustomerPushDevice } from '../domain/cu
 import { parsePushSubscription, type PushFieldError } from '../domain/push-device';
 import { isActingAs } from './in-app-notice-flow';
 import type { CustomerPushDeviceRepository } from './ports/customer-push-devices';
+import type { MarketingMailRules } from './ports/marketing-mail-rules';
 import type { NotificationsPolicy } from './ports/notifications-policy';
 import type { PushSubscriptionSealer, PushTransport } from './ports/push-devices';
 
@@ -23,6 +24,7 @@ export interface CustomerPushDependencies {
   readonly transport: Pick<PushTransport, 'publicKey'>;
   readonly legal: Pick<LegalFacade, 'ownPushConsent' | 'setOwnPushConsent'>;
   readonly policy: Pick<NotificationsPolicy, 'customerPushEnabled'>;
+  readonly rules: MarketingMailRules;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

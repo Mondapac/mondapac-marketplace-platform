@@ -107,6 +107,8 @@ import type {
   OptInRepository,
 } from '../../src/modules/promotions/application/ports/opt-in.repository';
 import type { PriceHistory } from '../../src/modules/promotions/application/ports/price-history';
+import type { WasPriceRules } from '../../src/modules/promotions/application/ports/was-price-rules';
+import type { WasPriceRule } from '../../src/modules/promotions/domain/was-price';
 import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
@@ -821,6 +823,14 @@ export class FakePriceHistory implements PriceHistory {
   daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
     this.asked.push(asks.length);
     return Promise.resolve(asks.map(() => this.days));
+  }
+}
+
+/** The Market's starting was-price rule, until a test changes it; null: none, or unreadable. */
+export class FakeWasPriceRules implements WasPriceRules {
+  rule: WasPriceRule | null = { windowDays: 90, minDaysAtPrice: 28 };
+  inForce() {
+    return Promise.resolve(this.rule);
   }
 }
 

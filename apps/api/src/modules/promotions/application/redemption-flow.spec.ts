@@ -16,6 +16,7 @@ import type { FakeCustomerAccounts } from '../../../../test/support/promotions-f
 import {
   FakeBatchCodeCrypto,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeSellerActivity,
   FakeSellerCatalogue,
   FakeProductNames,
@@ -180,6 +181,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
       flashSales: new RedemptionFlashSales(units, redemptions),
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),

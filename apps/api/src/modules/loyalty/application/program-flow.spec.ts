@@ -68,6 +68,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   let plans: readonly PlanColumn[] | null;
   let sales: bigint | null;
   let lossNoticeOn: boolean;
+  let noticeDays: number | null;
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -79,6 +80,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     plans = [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }];
     sales = null;
     lossNoticeOn = true;
+    noticeDays = 60;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       programs,
@@ -97,6 +99,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
           return settings === null ? null : { ...settings, lossNoticeOn };
         },
       },
+      notice: { days: () => Promise.resolve(noticeDays) },
       stepUp,
       audit: {
         record: (_context, entry) => {
@@ -211,6 +214,35 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     });
     clock.set(effectiveFrom);
     expect(await view()).toMatchObject({ current: { version: 2 }, scheduled: null });
+  });
+
+  it('follows the days of notice of the rule, and an announced start keeps its own', async () => {
+    await started();
+    noticeDays = 30;
+    const shown = await view();
+    expect(shown.noticeDays).toBe(30);
+    const day = shown.earliestWorseStart;
+    expect(await publish({ ...again(50), startsOn: day.subtract({ days: 1 }).toString() })).toEqual(
+      wrong('startsOn', 'notice'),
+    );
+    expect(await publish({ ...again(50), startsOn: day.toString() })).toMatchObject({ ok: true });
+    const { effectiveFrom, publishedAt } = programs.versions[1]!;
+    const hours = effectiveFrom.since(publishedAt).total('hours');
+    expect(hours).toBeGreaterThanOrEqual(31 * 24);
+    expect(hours).toBeLessThan(33 * 24);
+    // Longer from now on: buyers were told of this start already.
+    noticeDays = 90;
+    clock.set(effectiveFrom);
+    expect(await view()).toMatchObject({ current: { version: 2 }, scheduled: null });
+  });
+
+  it('shows and publishes nothing while the days of notice cannot be read', async () => {
+    await started();
+    noticeDays = null;
+    const unavailable = err({ code: 'loyalty.unavailable' });
+    expect(await publish(again(150))).toEqual(unavailable);
+    expect(await new ViewProgram(gate, deps).execute(admin)).toEqual(unavailable);
+    expect(programs.versions).toHaveLength(1);
   });
 
   it('lets one change wait at a time, and takes it back with a code', async () => {

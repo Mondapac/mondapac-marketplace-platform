@@ -515,7 +515,11 @@ function ProgramEditor({
         dirty={dirty}
         saving={command.pending}
         saveLabel={t('review')}
-        note={t(program.limits.lossNoticeOn ? 'applies' : 'applies-better')}
+        note={
+          program.limits.lossNoticeOn
+            ? t('applies', { days: program.noticeDays })
+            : t('applies-better')
+        }
         {...(current === null ? { emptySummary: t('first-summary') } : {})}
         onDiscard={() => {
           setForm(saved);
