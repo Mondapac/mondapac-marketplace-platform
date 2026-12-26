@@ -1,5 +1,3 @@
-import type { LimitDefinition } from '../../../platform/dated-limits';
-
 // The wallet's numbers an admin sets (commission, payouts and money settings, PR 6), with the hard
 // limits no admin session can pass. `limit_versions_amount_check` holds the same ones, and
 // `limit_versions_second_admin_check` the two caps that need a second admin to go up.
@@ -29,7 +27,8 @@ export const WALLET_LIMIT_NEWS = [
 ] as const;
 export type WalletLimitNews = (typeof WALLET_LIMIT_NEWS)[number];
 
-export const WALLET_LIMIT_DEFINITIONS: readonly LimitDefinition<WalletLimitSetting>[] = [
+/** `LimitDefinition`s of platform/dated-limits, which domain/ may not import: its users check the shape. */
+export const WALLET_LIMIT_DEFINITIONS = [
   {
     setting: 'balance-cap',
     unit: 'money',
@@ -89,4 +88,4 @@ export const WALLET_LIMIT_DEFINITIONS: readonly LimitDefinition<WalletLimitSetti
     waits: 'raise',
     secondAdmin: false,
   },
-];
+] as const;
