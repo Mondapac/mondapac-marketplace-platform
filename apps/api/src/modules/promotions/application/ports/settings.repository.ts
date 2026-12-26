@@ -24,17 +24,16 @@ export interface ShippingThresholdRecord {
 export interface ShippingThresholdRepository {
   list(market: MarketContext): Promise<readonly ShippingThresholdRecord[]>;
   find(market: MarketContext, zoneCode: string): Promise<ShippingThresholdRecord | null>;
-  /** Sets the zone's threshold (inserting the row with `newId` when the zone has none). */
-  save(
+  /** Gives all these zones one threshold (inserting a row with `newId` for a zone that has none). */
+  saveMany(
     market: MarketContext,
-    newId: Id<'FreeShippingThreshold'>,
-    zoneCode: string,
+    zones: readonly { readonly newId: Id<'FreeShippingThreshold'>; readonly zoneCode: string }[],
     thresholdMinor: bigint,
     at: Temporal.Instant,
     by: Id<'Account'>,
   ): Promise<void>;
-  /** Removes the zone's row: the zone then uses the Market default. */
-  remove(market: MarketContext, zoneCode: string): Promise<void>;
+  /** Removes the zones' rows: they then use the Market default. */
+  removeMany(market: MarketContext, zoneCodes: readonly string[]): Promise<void>;
 }
 
 /**
@@ -50,6 +49,12 @@ export interface FreeShippingModeRecord {
   readonly mode: FreeShippingMode;
   /** The per-seller threshold of a seller with no number of its own, minor units (at least 1). */
   readonly sellerDefaultMinor: bigint;
+  /** Free delivery is on in the Market. */
+  readonly enabled: boolean;
+  /** The amount of a zone with none of its own; null: never saved, the config amount applies. */
+  readonly defaultThresholdMinor: bigint | null;
+  /** Raised by every change of the free-delivery settings, the zones' and sellers' included. */
+  readonly version: number;
 }
 
 export interface SellerShippingThresholdRecord {
@@ -61,7 +66,7 @@ export interface SellerShippingThresholdRecord {
 /**
  * The free-delivery mode of the Market and the per-seller thresholds
  * (`promotions.free_shipping_modes`, `promotions.seller_free_shipping_thresholds`). No mode row is
- * the whole-cart mode with the Market default from config.
+ * free delivery off, in the whole-cart mode with the Market default from config.
  */
 export interface FreeShippingModeRepository {
   find(market: MarketContext): Promise<FreeShippingModeRecord | null>;
@@ -95,17 +100,19 @@ export interface FreeShippingModeRepository {
     market: MarketContext,
     sellerId: Id<'Seller'>,
   ): Promise<SellerShippingThresholdRecord | null>;
-  /** Sets the seller's threshold (inserting the row with `newId` when the seller has none). */
-  saveSeller(
+  /** Gives all these sellers one threshold (inserting a row with `newId` for one that has none). */
+  saveSellers(
     market: MarketContext,
-    newId: Id<'SellerShippingThreshold'>,
-    sellerId: Id<'Seller'>,
+    sellers: readonly {
+      readonly newId: Id<'SellerShippingThreshold'>;
+      readonly sellerId: Id<'Seller'>;
+    }[],
     thresholdMinor: bigint,
     at: Temporal.Instant,
     by: Id<'Account'>,
   ): Promise<void>;
-  /** Removes the seller's row: the seller then uses the per-seller default. */
-  removeSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<void>;
+  /** Removes the sellers' rows: they then use the per-seller default. */
+  removeSellers(market: MarketContext, sellerIds: readonly Id<'Seller'>[]): Promise<void>;
 }
 
 export const FREE_SHIPPING_MODE_REPOSITORY = Symbol('PROMOTIONS_FREE_SHIPPING_MODE_REPOSITORY');

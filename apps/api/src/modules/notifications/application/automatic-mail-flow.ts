@@ -304,7 +304,12 @@ export async function sendAutomaticMail(
   };
   try {
     const chosen = await buyerLanguage(deps, context, accountId);
-    const mail = renderMail(moment.mail, moment.values, chosen?.messages);
+    const mail = renderMail(
+      moment.mail,
+      moment.values,
+      chosen?.messages,
+      await deps.mailTexts.inForce(market),
+    );
     outcome = await sendMarketingMail({ ...deps, transport }, context, {
       accountId,
       kind: 'offers',

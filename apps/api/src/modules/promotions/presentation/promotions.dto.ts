@@ -1,6 +1,6 @@
 import type { PreviewResult } from '../application/use-cases/preview-quote.use-case';
 import type { PromotionFormOptions } from '../application/use-cases/view-promotion-form-options.use-case';
-import type { FreeShippingModeView } from '../application/use-cases/view-free-shipping-mode.use-case';
+import type { FreeDeliveryView } from '../application/use-cases/view-free-delivery-settings.use-case';
 import type { UpcomingCashbackView } from '../application/use-cases/view-my-upcoming-cashback.use-case';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { CalculationOutput } from '../domain/calculation/types';
@@ -21,7 +21,6 @@ import type { CampaignMembers } from '../application/use-cases/view-campaign-mem
 import type { PromotionsPage } from '../application/use-cases/list-promotions.use-case';
 import type { ActivityPage } from '../application/use-cases/view-promotion-activity.use-case';
 import type { FirstOrderView } from '../application/use-cases/view-first-order-settings.use-case';
-import type { ThresholdsView } from '../application/use-cases/list-free-shipping-thresholds.use-case';
 import type { ReviewItem } from '../application/use-cases/list-promotion-reviews.use-case';
 import type { SettingsView } from '../application/use-cases/view-promotions-settings.use-case';
 import type { PromotionUsageView } from '../application/use-cases/list-promotions.use-case';
@@ -722,6 +721,12 @@ export class FirstOrderBody {
   settings!: FirstOrderSettingsBody | null;
   @ApiProperty({ enum: ['stored', 'config', 'none'] }) source!: string;
   @ApiProperty() currency!: string;
+  @ApiProperty({
+    enum: ['tax-ruling'],
+    nullable: true,
+    description: 'What keeps the discount from buyers whatever is saved here; null for nothing.',
+  })
+  waitingFor!: string | null;
 }
 
 export class FirstOrderRequest {
@@ -734,69 +739,76 @@ export class FirstOrderRequest {
   @ApiProperty() monthlyBudgetMinor!: string;
 }
 
-export class ThresholdBody {
+export class FreeDeliveryZoneBody {
   @ApiProperty() zoneCode!: string;
   @ApiProperty({ type: String }) thresholdMinor!: string;
 }
 
-export class ThresholdsBody {
-  @ApiProperty() currency!: string;
-  @ApiProperty({ type: String, description: 'Used by a zone with no threshold of its own.' })
-  defaultThresholdMinor!: string;
-  @ApiProperty({ type: [ThresholdBody] }) zones!: ThresholdBody[];
-}
-
-export class ThresholdRequest {
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'Null returns the zone to the Market default.',
-  })
-  thresholdMinor!: string | null;
-}
-
-export class ThresholdResultBody {
-  @ApiProperty() zoneCode!: string;
-  @ApiProperty({ type: String, nullable: true }) thresholdMinor!: string | null;
-}
-
-export class SellerShippingThresholdBody {
+export class FreeDeliverySellerBody {
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ type: String }) thresholdMinor!: string;
 }
 
-export class FreeShippingModeBody {
+export class FreeDeliveryAreaBody {
+  @ApiProperty() code!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  names!: Record<string, string>;
+  @ApiProperty({ type: String, nullable: true }) region!: string | null;
+  @ApiProperty() deliveryEnabled!: boolean;
+}
+
+export class FreeDeliveryBody {
   @ApiProperty() currency!: string;
+  @ApiProperty({ description: 'Sent back as expectedVersion, and the subject of a code.' })
+  version!: number;
+  @ApiProperty() enabled!: boolean;
+  @ApiProperty({
+    enum: ['tax-ruling'],
+    nullable: true,
+    description: 'What keeps free delivery from buyers whatever is saved here; null for nothing.',
+  })
+  waitingFor!: string | null;
   @ApiProperty({
     enum: ['WHOLE_CART', 'PER_SELLER'],
     description:
-      'WHOLE_CART: the zone threshold against the whole order, every delivery free. PER_SELLER: ' +
-      "each seller's goods against its own threshold, only that delivery free.",
+      "WHOLE_CART: the zone's amount against the whole order, every delivery free. PER_SELLER: " +
+      "each seller's goods against its own amount, only that delivery free.",
   })
   mode!: string;
-  @ApiProperty({
-    type: String,
-    description: 'Per-seller mode: the threshold of a seller with no number of its own.',
-  })
+  @ApiProperty({ type: String, description: 'The amount of a zone with none of its own.' })
+  defaultMinor!: string;
+  @ApiProperty({ type: String, description: 'The amount of a seller with none of its own.' })
   sellerDefaultMinor!: string;
-  @ApiProperty({ enum: ['stored', 'config'] }) source!: string;
-  @ApiProperty({ type: [SellerShippingThresholdBody] }) sellers!: SellerShippingThresholdBody[];
+  @ApiProperty({ type: [FreeDeliveryZoneBody] }) zones!: FreeDeliveryZoneBody[];
+  @ApiProperty({ type: [FreeDeliverySellerBody] }) sellers!: FreeDeliverySellerBody[];
+  @ApiProperty({ type: [FreeDeliveryAreaBody], description: 'The service areas of the Market.' })
+  areas!: FreeDeliveryAreaBody[];
 }
 
-export class FreeShippingModeRequest {
-  @ApiProperty({ enum: ['WHOLE_CART', 'PER_SELLER'] }) mode!: string;
-  @ApiProperty({ description: 'Minor units, digits only, at least 1.' })
-  sellerDefaultMinor!: string;
+export class FreeDeliveryZoneChange {
+  @ApiProperty() zoneCode!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: back to the default.' })
+  thresholdMinor!: string | null;
 }
 
-export class FreeShippingModeResultBody {
-  @ApiProperty({ enum: ['WHOLE_CART', 'PER_SELLER'] }) mode!: string;
-  @ApiProperty({ type: String }) sellerDefaultMinor!: string;
-}
-
-export class SellerShippingThresholdResultBody {
+export class FreeDeliverySellerChange {
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
-  @ApiProperty({ type: String, nullable: true }) thresholdMinor!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: back to the default.' })
+  thresholdMinor!: string | null;
+}
+
+export class FreeDeliveryRequest {
+  @ApiProperty({ description: 'The version the settings were read at.' }) expectedVersion!: number;
+  @ApiProperty({ required: false }) enabled?: boolean;
+  @ApiProperty({ required: false, enum: ['WHOLE_CART', 'PER_SELLER'] }) mode?: string;
+  @ApiProperty({ required: false, description: 'Minor units, digits only, at least 1.' })
+  defaultMinor?: string;
+  @ApiProperty({ required: false, description: 'Minor units, digits only, at least 1.' })
+  sellerDefaultMinor?: string;
+  @ApiProperty({ required: false, type: [FreeDeliveryZoneChange], maxItems: 200 })
+  zones?: FreeDeliveryZoneChange[];
+  @ApiProperty({ required: false, type: [FreeDeliverySellerChange], maxItems: 200 })
+  sellers?: FreeDeliverySellerChange[];
 }
 
 export class QuoteRequestBody {
@@ -1093,25 +1105,30 @@ export const firstOrderBody = (view: FirstOrderView): FirstOrderBody => ({
         },
   source: view.source,
   currency: view.currency,
+  waitingFor: view.waitingFor,
 });
 
-export const thresholdsBody = (view: ThresholdsView): ThresholdsBody => ({
+export const freeDeliveryBody = (view: FreeDeliveryView): FreeDeliveryBody => ({
   currency: view.currency,
-  defaultThresholdMinor: minor(view.defaultThresholdMinor),
-  zones: view.zones.map((zone) => ({
-    zoneCode: zone.zoneCode,
-    thresholdMinor: minor(zone.thresholdMinor),
-  })),
-});
-
-export const freeShippingModeBody = (view: FreeShippingModeView): FreeShippingModeBody => ({
-  currency: view.currency,
+  version: view.version,
+  enabled: view.enabled,
+  waitingFor: view.waitingFor,
   mode: view.mode,
+  defaultMinor: minor(view.defaultMinor),
   sellerDefaultMinor: minor(view.sellerDefaultMinor),
-  source: view.source,
+  zones: view.zones.map((row) => ({
+    zoneCode: row.zoneCode,
+    thresholdMinor: minor(row.thresholdMinor),
+  })),
   sellers: view.sellers.map((row) => ({
     sellerId: row.sellerId,
     thresholdMinor: minor(row.thresholdMinor),
+  })),
+  areas: view.areas.map(({ code, names, region, deliveryEnabled }) => ({
+    code,
+    names: { ...names },
+    region,
+    deliveryEnabled,
   })),
 });
 

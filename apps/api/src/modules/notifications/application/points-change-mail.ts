@@ -1,5 +1,6 @@
 import { minorUnitExponent, numberLocale, type Temporal } from '@mondapac/shared-kernel';
 import type { NoticeChange, NoticeReward, ProgramNotice } from '../../loyalty';
+import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { PointsChangeRow } from '../../../platform/mail/texts/parts/points-mails';
 import { fill, type TranslatedTexts } from '../domain/message-templates';
 import { mailAmount, plainLine } from '../domain/order-mail';
@@ -157,6 +158,8 @@ export function pointsChangeMail(input: {
   readonly locale: string;
   /** The buyer's language, when Published: the Reviewed texts; absent = English. */
   readonly translated?: TranslatedTexts | undefined;
+  /** The texts an admin put in force (`MAIL_TEXTS`). */
+  readonly edited: EditedMailTexts;
 }): TypedMail {
   const { notice, pointsUrl, locale, translated } = input;
   // The rows get their texts in the language of the whole mail, so both are in one language.
@@ -171,5 +174,6 @@ export function pointsChangeMail(input: {
       pointsUrl,
     }),
     translated,
+    input.edited,
   );
 }

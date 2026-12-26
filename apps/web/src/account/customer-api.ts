@@ -23,6 +23,7 @@ import type {
 import { linePackDatesOf } from '../storefront/pack-date.ts';
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
+import { signUpOrigin } from './sign-up-origin.ts';
 
 // The buyer's own API calls, made from the browser through the same-origin relay (`/api/...`,
 // src/storefront/session-relay.ts). Only used in live mode. Bodies, passwords and tokens are never logged.
@@ -417,11 +418,14 @@ export function verifyEmailCode(code: string): Promise<ApiResult<CodeVerified>> 
 }
 
 /** `POST identity/customer/email-code/sign-up`: "Create account" on the Welcome step. */
-export function signUpWithCode(firstName: string): Promise<ApiResult<true>> {
+export function signUpWithCode(
+  firstName: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<true>> {
   return call(
     'POST',
     'identity/customer/email-code/sign-up',
-    firstName === '' ? {} : { firstName },
+    { ...(firstName === '' ? {} : { firstName }), ...signUpOrigin(source) },
     (json) => {
       if (json.code !== 'signed-in') return undefined;
       takeToken(json);
@@ -552,9 +556,16 @@ export async function readSignInProviders(): Promise<readonly string[]> {
  * Creates a customer account (`POST identity/customer/sign-up`, email and password only, `ux.md`
  * A2). The answer is the same whether or not the address has an account: the mail differs.
  */
-export function signUp(email: string, password: string): Promise<ApiResult<true>> {
-  return call('POST', 'identity/customer/sign-up', { email, password }, (json) =>
-    json.code === 'sign-up.accepted' ? (true as const) : undefined,
+export function signUp(
+  email: string,
+  password: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<true>> {
+  return call(
+    'POST',
+    'identity/customer/sign-up',
+    { email, password, ...signUpOrigin(source) },
+    (json) => (json.code === 'sign-up.accepted' ? (true as const) : undefined),
   );
 }
 

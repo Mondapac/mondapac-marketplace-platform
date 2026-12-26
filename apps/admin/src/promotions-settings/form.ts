@@ -1,12 +1,5 @@
 import { decimalsOf, parseAmount } from '../wallet/money.ts';
-import type {
-  DiscountKind,
-  FirstOrderSettings,
-  FreeShippingMode,
-  FreeShippingModeView,
-  Thresholds,
-  ZoneThreshold,
-} from './types.ts';
+import type { DiscountKind, FirstOrderSettings } from './types.ts';
 
 // The drafts of the promotions settings page and what the checks turn them into. Pure functions:
 // no money is a float, a percentage is counted in whole basis points.
@@ -21,13 +14,6 @@ export interface FirstOrderDraft {
   readonly cap: string;
   readonly minSpend: string;
   readonly budget: string;
-}
-
-export interface ZoneDraft {
-  readonly zoneCode: string;
-  /** False: the zone uses the Market default (saved as a null threshold). */
-  readonly own: boolean;
-  readonly value: string;
 }
 
 export type FirstOrderField = 'percent' | 'amount' | 'cap' | 'minSpend' | 'budget';
@@ -163,125 +149,5 @@ export function firstOrderChanges(
   } else if (!same(draft.amount, base.amount)) out.push('amount');
   if (!same(draft.minSpend, base.minSpend)) out.push('minSpend');
   if (!same(draft.budget, base.budget)) out.push('budget');
-  return out;
-}
-
-export function zoneDraftsOf(thresholds: Thresholds): readonly ZoneDraft[] {
-  return thresholds.zones.map((zone: ZoneThreshold) => ({
-    zoneCode: zone.zoneCode,
-    own: true,
-    value: decimalOf(zone.thresholdMinor, thresholds.currency),
-  }));
-}
-
-export const ZONE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
-
-export type ZoneChange =
-  | { readonly zoneCode: string; readonly thresholdMinor: string | null }
-  | { readonly zoneCode: string; readonly invalid: true };
-
-/**
- * The zone writes the draft needs: a new or changed threshold, or null for a zone that goes back
- * to the Market default. A zone whose typed amount does not parse comes back as invalid.
- */
-export function zoneChanges(
-  saved: Thresholds,
-  drafts: readonly ZoneDraft[],
-): readonly ZoneChange[] {
-  const out: ZoneChange[] = [];
-  for (const draft of drafts) {
-    const was = saved.zones.find((zone) => zone.zoneCode === draft.zoneCode);
-    if (!draft.own) {
-      if (was !== undefined) out.push({ zoneCode: draft.zoneCode, thresholdMinor: null });
-      continue;
-    }
-    const amount = parseAmount(draft.value, saved.currency);
-    if (!amount.ok) {
-      out.push({ zoneCode: draft.zoneCode, invalid: true });
-      continue;
-    }
-    if (was === undefined || was.thresholdMinor !== amount.minor) {
-      out.push({ zoneCode: draft.zoneCode, thresholdMinor: amount.minor });
-    }
-  }
-  return out;
-}
-
-/** The free-delivery mode card as typed: the mode, the per-seller default and the sellers. */
-export interface ModeDraft {
-  readonly mode: FreeShippingMode;
-  /** A decimal amount in the Market currency, as typed. */
-  readonly sellerDefault: string;
-  readonly sellers: readonly SellerDraft[];
-}
-
-export interface SellerDraft {
-  readonly sellerId: string;
-  /** False: the seller goes back to the per-seller default (saved as a null threshold). */
-  readonly own: boolean;
-  readonly value: string;
-}
-
-export function modeDraftOf(view: FreeShippingModeView): ModeDraft {
-  return {
-    mode: view.mode,
-    sellerDefault: decimalOf(view.sellerDefaultMinor, view.currency),
-    sellers: view.sellers.map((seller) => ({
-      sellerId: seller.sellerId,
-      own: true,
-      value: decimalOf(seller.thresholdMinor, view.currency),
-    })),
-  };
-}
-
-/** The mode write: null when neither the mode nor the default changed. */
-export type ModeChange =
-  | { readonly mode: FreeShippingMode; readonly sellerDefaultMinor: string }
-  | { readonly invalid: true }
-  | null;
-
-export function modeChange(saved: FreeShippingModeView, draft: ModeDraft): ModeChange {
-  const amount = parseAmount(draft.sellerDefault, saved.currency);
-  if (!amount.ok) {
-    // An untouched default never blocks a save, even one the Market file wrote oddly.
-    if (draft.sellerDefault.trim() === decimalOf(saved.sellerDefaultMinor, saved.currency)) {
-      return draft.mode === saved.mode
-        ? null
-        : { mode: draft.mode, sellerDefaultMinor: saved.sellerDefaultMinor };
-    }
-    return { invalid: true };
-  }
-  if (draft.mode === saved.mode && amount.minor === saved.sellerDefaultMinor) return null;
-  return { mode: draft.mode, sellerDefaultMinor: amount.minor };
-}
-
-export type SellerChange =
-  | { readonly sellerId: string; readonly thresholdMinor: string | null }
-  | { readonly sellerId: string; readonly invalid: true };
-
-/**
- * The seller writes the draft needs: a new or changed number, or null for a seller that goes back
- * to the per-seller default. A seller whose typed amount does not parse comes back as invalid.
- */
-export function sellerChanges(
-  saved: FreeShippingModeView,
-  drafts: readonly SellerDraft[],
-): readonly SellerChange[] {
-  const out: SellerChange[] = [];
-  for (const draft of drafts) {
-    const was = saved.sellers.find((seller) => seller.sellerId === draft.sellerId);
-    if (!draft.own) {
-      if (was !== undefined) out.push({ sellerId: draft.sellerId, thresholdMinor: null });
-      continue;
-    }
-    const amount = parseAmount(draft.value, saved.currency);
-    if (!amount.ok) {
-      out.push({ sellerId: draft.sellerId, invalid: true });
-      continue;
-    }
-    if (was === undefined || was.thresholdMinor !== amount.minor) {
-      out.push({ sellerId: draft.sellerId, thresholdMinor: amount.minor });
-    }
-  }
   return out;
 }

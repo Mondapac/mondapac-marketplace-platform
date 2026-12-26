@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-sign-up-popup-welcome-reload",
+  "area": "storefront",
+  "title": "Sign-up popup: Welcome after a reload, and a word after Google",
+  "desc": "A reload on the Welcome step of the sign-up popup leaves the guest without an account and without a word; and a log-in at Google or Facebook that worked brings the buyer back to their page in silence, while a failed one says so. Reopen the Welcome step for a few minutes, and say once 'You're logged in' on the page.",
+  "src": "guest sign-up PR 1.3 (UI/UX review)",
+  "date": "2026-12-26",
+  "trig": "Before the sign-up popup is switched on, or the next change of the form",
+  "prio": "پایین",
+  "status": "موکول"
+}

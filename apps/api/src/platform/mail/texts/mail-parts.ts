@@ -58,6 +58,8 @@ export interface TextPart extends PartBase {
   readonly type: TextPartType | NotePartType;
   /** The text opens with a greeting before a colon ("Good news: …"), which the preview line leaves out. */
   readonly greeting?: true;
+  /** May be reworded but not left out: a locked part speaks of what it says. */
+  readonly keep?: true;
   /**
    * The slot with rows that the platform writes under the text, one a line: always locked, like the
    * value of a value part. A row "Label: value" is shown as a fact, any other as a paragraph.
@@ -73,6 +75,8 @@ export interface ValuePart extends PartBase {
   readonly optional?: true;
   /** A button on one line of the plain text ("Label: link") instead of the link on its own line. */
   readonly inline?: true;
+  /** A button to a delivery company's own tracking page. */
+  readonly tracking?: true;
 }
 
 export type MailPart = TextPart | ValuePart;

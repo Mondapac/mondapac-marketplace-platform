@@ -548,15 +548,24 @@ model PromotionsFreeShippingThreshold {
 /// WHOLE_CART: the zone's threshold against the whole order's goods, every delivery free.
 /// PER_SELLER: each seller's goods against that seller's threshold, only that delivery free. Set
 /// by an admin; platform money, so a change of mode or a lower default needs a fresh two-step code.
+/// The row is also the lock of every free-delivery setting of the Market, the zones' and the
+/// sellers' own amounts included: a change takes it first and raises `version`.
 model PromotionsFreeShippingMode {
-  marketId           String   @map("market_id") @db.VarChar(8)
-  tenantId           String   @map("tenant_id")
+  marketId              String   @map("market_id") @db.VarChar(8)
+  tenantId              String   @map("tenant_id")
   /// WHOLE_CART or PER_SELLER (CHECK).
-  mode               String
+  mode                  String
   /// The per-seller threshold of a seller with no row in seller_free_shipping_thresholds (>= 1).
-  sellerDefaultMinor BigInt   @map("seller_default_minor")
-  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
-  updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
+  sellerDefaultMinor    BigInt   @map("seller_default_minor")
+  /// The Market's free-delivery switch. Off until an admin turns it on with a fresh two-step code.
+  enabled               Boolean  @default(false)
+  /// The amount of a zone with no row in free_shipping_thresholds (>= 1); null while no admin has
+  /// saved these settings (the config amount applies). Never null while `enabled` (CHECK).
+  defaultThresholdMinor BigInt?  @map("default_threshold_minor")
+  /// Raised by every change of the free-delivery settings: what the admin saw, what a code is for.
+  version               Int      @default(0)
+  updatedAt             DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId    String   @map("updated_by_account_id") @db.Uuid
 
   @@id([marketId])
   @@map("free_shipping_modes")

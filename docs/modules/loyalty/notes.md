@@ -149,7 +149,8 @@ The buyer never ends with both or neither, by three rules:
   gives points back for a reward that a later try got. A try asks no owner in the last 30 seconds of its
   two minutes. What is left: an owner that takes longer than that, a later try that is refused, and a wallet
   that changes its answer before the first one runs. The buyer then has both; the log says
-  `loyalty.reward-made-after-return` (error), and an admin takes the credit back.
+  `loyalty.reward-made-after-return` (error). Nobody can take the credit back in the panel yet
+  (FE-20261226-points-credit-take-back).
 
 **Before the first try** the buyer is checked (`infrastructure/facade-buyer-checks.ts`): a verified email, no
 account opened again after an erasure, no refund on its way and no open dispute among the paid orders of
@@ -189,12 +190,17 @@ module. Owners check the topic of their own reward too, after the key.
 the returned account cannot be read, so points are taken and every reward waits; seen in the browser try of
 PR 6.4), the stop button, the shared card, an alert on `job.failed` and on the two
 `loyalty.reward-made-after-*` lines, the daily check of the sums, the most a free delivery may
-cost, and what a paused or cancelled coupon gives back (FE-20261225-points-stop-button,
+cost, what a paused or cancelled coupon gives back, months given to an erased account, the default plan of
+the months reward, the "?" panel on phones, and an admin's way to take a points credit back
+(FE-20261225-points-stop-button,
 FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check,
 FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused,
 FE-20261225-points-months-erased-account, FE-20261225-points-reward-default-plan,
-FE-20261225-points-closed-accounts-retention). Also the end of unused points (PR 6.7): the page says how
-long points stay, and nothing ends them yet.
+FE-20261225-points-closed-accounts-retention,
+FE-20261226-definition-hint-cut-on-phones, FE-20261226-points-credit-take-back). The release that takes points
+credits off Net revenue must be on every node, and its `points-credits` backfill ended (reporting notes,
+"Points credits, deploy").
+Also the end of unused points (PR 6.7): the page says how long points stay, and nothing ends them yet.
 
 ## The buyer's pages (PR 6.4)
 

@@ -62,6 +62,7 @@ import {
 import type { MailDocument } from '../src/platform/mail/layout/mail-document';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
 import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
+import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
 import {
   mailDefinition,
   MAILS,
@@ -157,7 +158,7 @@ function typedSamples(): Sample[] {
   const own: readonly string[] = [...Object.keys(AUTOMATIC_MAILS), ...Object.keys(POINTS_MAILS)];
   const ids = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter((id) => !own.includes(id));
   return ids.map((id) => {
-    const mail = renderMail(id, NOTIFICATION_VALUES);
+    const mail = renderMail(id, NOTIFICATION_VALUES, undefined, NO_EDITED_TEXTS);
     const marketing = mail.family === 'marketing';
     return {
       mail: id,
@@ -189,7 +190,7 @@ function automaticSamples(): Sample[] {
     'win-back': ['win-back', { shopUrl }],
   } as const;
   return Object.entries(cases).map(([name, [id, values]]) => {
-    const mail = renderMail(`notifications.${id}`, values);
+    const mail = renderMail(`notifications.${id}`, values, undefined, NO_EDITED_TEXTS);
     return {
       mail: mail.mail,
       name: `notifications-${name}`,
@@ -240,6 +241,7 @@ function pointsChangeSamples(): Sample[] {
       planNames: new Map([['gold', 'Gold']]),
     },
     pointsUrl: 'https://www.mondapac.com.au/account/rewards',
+    edited: NO_EDITED_TEXTS,
     locale: 'en-AU',
   });
   return [{ name: 'notifications-points-change', ...mail }];

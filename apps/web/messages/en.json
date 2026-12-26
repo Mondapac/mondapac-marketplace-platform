@@ -3255,7 +3255,9 @@
       "submit": "Email me a code",
       "agree": "No password needed. By continuing you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
       "keep-browsing": "Keep browsing",
-      "sent": "If a code can be sent to <address>{email}</address>, it will arrive shortly."
+      "sent": "If a code can be sent to <address>{email}</address>, it will arrive shortly.",
+      "known-title": "Log in or create an account",
+      "logged-in": "You're logged in."
     }
   },
   "preview": {

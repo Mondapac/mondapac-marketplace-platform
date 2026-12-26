@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
 import type { IdentityFacade } from '../../identity';
@@ -31,6 +32,7 @@ export interface OrderMailDependencies {
   readonly identity: IdentityFacade;
   readonly languages: LanguagesFacade;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly policy: NotificationsPolicy;
 }
 
@@ -187,9 +189,11 @@ export async function sendOrderConfirmation(
         ? ('awaiting' as const)
         : undefined;
   const chosen = await buyerLanguage(deps, context, order.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderConfirmationMail({
     reference: order.value.reference,
     translated: chosen?.messages,
+    edited,
     lines,
     orderUrl: url,
     ...(acceptance === undefined ? {} : { acceptance }),
@@ -329,9 +333,11 @@ export async function sendOrderShipped(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const chosen = await buyerLanguage(deps, context, notice.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderShippedMail({
     reference: notice.value.reference,
     translated: chosen?.messages,
+    edited,
     carrier: notice.value.carrier,
     trackingRef: notice.value.trackingRef,
     trackingUrl: notice.value.trackingUrl,
@@ -384,6 +390,7 @@ export async function sendItemUnavailableRefund(
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const locale = deps.policy.formatLocale(context.market);
   const chosen = await buyerLanguage(deps, context, notice.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed =
     notice.value.reason === SELLER_UNAVAILABLE_REASON
       ? itemUnavailableRefundMail({
@@ -393,6 +400,7 @@ export async function sendItemUnavailableRefund(
           orderUrl: url,
           locale,
           translated: chosen?.messages,
+          edited,
         })
       : cancelled
         ? orderCancelledMail({
@@ -401,6 +409,7 @@ export async function sendItemUnavailableRefund(
             orderUrl: url,
             locale,
             translated: chosen?.messages,
+            edited,
           })
         : orderRefundedMail({
             reference: notice.value.reference,
@@ -409,6 +418,7 @@ export async function sendItemUnavailableRefund(
             orderUrl: url,
             locale,
             translated: chosen?.messages,
+            edited,
           });
   // A send failure throws: the outbox retries the delivery; the refund is already made.
   await deps.transport.send({
@@ -447,9 +457,11 @@ export async function sendOrderAccepted(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const chosen = await buyerLanguage(deps, context, order.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderAcceptedMail({
     reference: order.value.reference,
     translated: chosen?.messages,
+    edited,
     orderUrl: url,
   });
   // A send failure throws: the outbox retries the delivery; the acceptance is already recorded.
@@ -488,9 +500,11 @@ export async function sendOrderReadyForPickup(
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const mail = sellerOrder.deliveryMethod === 'pickup' ? orderReadyPickupMail : orderReadyMail;
   const chosen = await buyerLanguage(deps, context, order.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = mail({
     reference: order.value.reference,
     translated: chosen?.messages,
+    edited,
     orderUrl: url,
   });
   // A send failure throws: the outbox retries the delivery; the order is already ready.

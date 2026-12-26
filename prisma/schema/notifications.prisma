@@ -398,3 +398,100 @@ model NotificationsSellerFirstDays {
   @@map("seller_first_days")
   @@schema("notifications")
 }
+
+/// The edited text of one platform email, or of one state of it (email texts PR 0.2, ADR-0075). The
+/// default text stays in code: a row exists only once somebody edited, and `published_parts` is null
+/// while the default is in force. Texts hold no personal data. The CHECKs, the null handling of the
+/// unique key, the triggers and the grants are hand-written in the migration.
+model NotificationsMailText {
+  marketId                 String    @map("market_id") @db.VarChar(8)
+  /// A UUIDv7: the aggregate id of the events in `outbox`.
+  id                       String    @db.Uuid
+  tenantId                 String    @map("tenant_id")
+  /// The mail's id in the registry (`platform/mail/texts`).
+  mailId                   String    @map("mail_id") @db.VarChar(64)
+  /// The mail's state in the registry; null when the mail has no states.
+  stateId                  String?   @map("state_id") @db.VarChar(64)
+  /// Raised by every change, of the draft too; a change names the version it read.
+  version                  Int
+  /// The parts in force, by the registry's part ids; null while the default of the code is sent.
+  publishedParts           Json?     @map("published_parts") @db.JsonB
+  /// SHA-256 (hex) of the default these parts were written against: another default marks the mail.
+  publishedBaseFingerprint String?   @map("published_base_fingerprint") @db.Char(64)
+  /// The last row of `mail_text_revisions`; 0 before the first publish.
+  revision                 Int       @default(0)
+  /// The saved draft; null when there is none.
+  draftParts               Json?     @map("draft_parts") @db.JsonB
+  draftBaseFingerprint     String?   @map("draft_base_fingerprint") @db.Char(64)
+  createdAt                DateTime  @map("created_at") @db.Timestamptz(6)
+  changedAt                DateTime  @map("changed_at") @db.Timestamptz(6)
+  /// The admin who changed it last (a plain id, no foreign key).
+  changedByAccountId       String    @map("changed_by_account_id") @db.Uuid
+
+  revisions NotificationsMailTextRevision[]
+
+  @@id([marketId, id])
+  /// One row per mail and state; NULLS NOT DISTINCT in the migration, so a mail without states has one.
+  @@unique([marketId, mailId, stateId])
+  @@map("mail_texts")
+  @@schema("notifications")
+}
+
+/// One change of the text in force of an email: a publish, or the return to the default of the code.
+/// Append-only, for every role. The CHECKs, the triggers and the grants are hand-written in the
+/// migration.
+model NotificationsMailTextRevision {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  mailTextId         String   @map("mail_text_id") @db.Uuid
+  /// 1 for the first publish of the mail's state, +1 for each later change.
+  revision           Int
+  tenantId           String   @map("tenant_id")
+  /// `published`, `reset` (one mail back to its default) or `all-reset` (every mail at once) (CHECK).
+  action             String   @db.VarChar(16)
+  /// The parts put in force; null for a return to the default.
+  parts              Json?    @db.JsonB
+  baseFingerprint    String?  @map("base_fingerprint") @db.Char(64)
+  /// `meaning-changed` or `small-fix`: what the admin said of the translations (CHECK).
+  changeKind         String   @map("change_kind") @db.VarChar(16)
+  /// The admin's own note, or null.
+  note               String?  @db.VarChar(500)
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  /// The admin who made the change (a plain id, no foreign key).
+  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+
+  mailText NotificationsMailText @relation(fields: [marketId, mailTextId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, mailTextId, revision])
+  @@map("mail_text_revisions")
+  @@schema("notifications")
+}
+
+/// Events of the notifications module (ADR-0006 decisions 1 and 2), as every module's outbox. Ids,
+/// codes and versions only: never a text or an address.
+model NotificationsOutbox {
+  /// UUIDv7 stamped by the outbox writer.
+  eventId          String    @id @map("event_id") @db.Uuid
+  /// "notifications.<subject>-<verb>.v<N>"; the CHECK refuses another module's type.
+  type             String
+  /// The instant the use case took from Clock (UTC).
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  /// Market of the unit that wrote the event (ADR-0003); stamped by the writer.
+  marketId         String    @map("market_id") @db.VarChar(8)
+  /// Tenant seam (ADR-0001); stamped by the writer, no database default.
+  tenantId         String    @map("tenant_id")
+  aggregateType    String    @map("aggregate_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  /// The aggregate's version after the change; unique per aggregate (P 10).
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String    @map("correlation_id")
+  /// The consumed event that caused this one, or null.
+  causationId      String?   @map("causation_id") @db.Uuid
+  payload          Json      @db.JsonB
+  /// Set by the relay when the event was handed to the bus; the only column that changes.
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
+  @@unique([marketId, aggregateId, aggregateVersion])
+  @@map("outbox")
+  @@schema("notifications")
+}

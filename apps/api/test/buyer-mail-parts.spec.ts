@@ -27,11 +27,16 @@ import {
   type TypedMail,
 } from '../src/modules/notifications/application/typed-mail';
 import { renderTemplate } from '../src/modules/notifications/domain/message-templates';
+import { AUSPOST_TRACKING_URL } from '../src/modules/shipping/infrastructure/auspost-carrier';
+import { DOORDASH_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/doordash-drive-carrier';
+import { UBER_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/uber-direct-carrier';
+import { ZOOM2U_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/zoom2u-carrier';
 import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-transport';
 import { readMailText } from '../src/platform/mail/layout/mail-document';
 import type { MailMessage, OutgoingMail } from '../src/platform/mail/mail-transport';
 import { MAIL_KEY_MOVES } from '../src/platform/mail/texts/body-carry-over';
 import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
+import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
 import { TYPED_MAILS } from '../src/platform/mail/texts/mail-registry';
 
 const fixture = JSON.parse(
@@ -136,22 +141,43 @@ const pointsMail = (
     pointsUrl: `${SITE}/account/rewards`,
     locale: 'en-AU',
     translated,
+    edited: NO_EDITED_TEXTS,
   });
 
 function mails(translated?: Record<string, string>): Readonly<Record<string, TypedMail>> {
-  const order = { reference: 'MP-24F7-K9Q2', orderUrl: `${SITE}/account/orders/1`, translated };
+  const order = {
+    reference: 'MP-24F7-K9Q2',
+    orderUrl: `${SITE}/account/orders/1`,
+    translated,
+    edited: NO_EDITED_TEXTS,
+  };
   const shipped = { ...order, carrier: 'Australia Post', trackingRef: null };
   const refund = (reason: string) =>
     orderRefundedMail({ ...order, locale: 'en-AU', reason, amount: aud(123456n) });
   const reminder = (id: 'cart-reminder-first' | 'cart-reminder-second') =>
-    renderMail(`notifications.${id}`, { lineCount: '3', cartUrl: `${SITE}/cart` }, translated);
+    renderMail(
+      `notifications.${id}`,
+      { lineCount: '3', cartUrl: `${SITE}/cart` },
+      translated,
+      NO_EDITED_TEXTS,
+    );
   const review = (id: 'review-request-first' | 'review-request-second') =>
-    renderMail(`notifications.${id}`, { reviewsUrl: `${SITE}/account/reviews` }, translated);
+    renderMail(
+      `notifications.${id}`,
+      { reviewsUrl: `${SITE}/account/reviews` },
+      translated,
+      NO_EDITED_TEXTS,
+    );
   const shopUrl = `${SITE}/`;
   const rewardsUrl = `${SITE}/account/rewards`;
   const endsAt = 'Sunday 3 January 2027 at 11:59 pm AEST';
   const offer = (limits: Record<string, string>) =>
-    renderMail('notifications.welcome-offer', { shopUrl, discount: '10%', ...limits }, translated);
+    renderMail(
+      'notifications.welcome-offer',
+      { shopUrl, discount: '10%', ...limits },
+      translated,
+      NO_EDITED_TEXTS,
+    );
   return {
     'order-confirmation': orderConfirmationMail({ ...order, lines: LINES }),
     'order-confirmation:no-lines': orderConfirmationMail({ ...order, lines: [] }),
@@ -193,18 +219,24 @@ function mails(translated?: Record<string, string>): Readonly<Record<string, Typ
     'cart-reminder-second': reminder('cart-reminder-second'),
     'review-request-first': review('review-request-first'),
     'review-request-second': review('review-request-second'),
-    welcome: renderMail('notifications.welcome', { shopUrl }, translated),
+    welcome: renderMail('notifications.welcome', { shopUrl }, translated, NO_EDITED_TEXTS),
     'welcome-offer': offer({ minimum: '$30.00', cap: '$15.00' }),
     'welcome-offer:minimum': offer({ minimum: '$30.00' }),
     'welcome-offer:cap': offer({ cap: '$15.00' }),
     'welcome-offer:no-limits': offer({}),
-    'coupon-ending': renderMail('notifications.coupon-ending', { rewardsUrl, endsAt }, translated),
+    'coupon-ending': renderMail(
+      'notifications.coupon-ending',
+      { rewardsUrl, endsAt },
+      translated,
+      NO_EDITED_TEXTS,
+    ),
     'coupons-ending': renderMail(
       'notifications.coupons-ending',
       { rewardsUrl, endsAt, count: '3' },
       translated,
+      NO_EDITED_TEXTS,
     ),
-    'win-back': renderMail('notifications.win-back', { shopUrl }, translated),
+    'win-back': renderMail('notifications.win-back', { shopUrl }, translated, NO_EDITED_TEXTS),
     'points-change': pointsMail(ALL_CHANGES, translated),
     'points-change:one-row': pointsMail([RATE], translated),
   };
@@ -256,6 +288,7 @@ async function layOut(message: MailMessage): Promise<OutgoingMail> {
       supportEmail: 's@x.test',
       companyLine: 'C',
       linkOrigins: [SITE],
+      trackingHosts: ['t.example'],
     }),
   ).send(message);
   return sent[0]!;
@@ -275,6 +308,20 @@ const pinned = async (message: MailMessage) => {
   };
 };
 
+it("lets the shipped mail link to the tracking page of each of the Market's fleets", () => {
+  const { mailLayout } = JSON.parse(
+    readFileSync(join(__dirname, '../../../config/markets/AU.json'), 'utf8'),
+  ) as { mailLayout: { trackingHosts: string[] } };
+  expect(mailLayout.trackingHosts).toEqual(
+    expect.arrayContaining([
+      new URL(AUSPOST_TRACKING_URL('AP1')).hostname,
+      DOORDASH_TRACKING_HOSTS.exact,
+      UBER_TRACKING_HOSTS.exact,
+      ZOOM2U_TRACKING_HOSTS.exact,
+    ]),
+  );
+});
+
 it('covers every mail with typed parts', () => {
   expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(new Set(Object.keys(TYPED_MAILS)));
 });
@@ -289,7 +336,16 @@ describe.each(ENGLISH)('%s in English', (_name, mail) => {
     expect(document).toBeDefined();
     const { family, subject, text } = message;
     expect(document!.body).toBe(readMailText(text, family, subject).body);
-    expect(await layOut({ ...message, document })).toEqual(await layOut(message));
+    const typed = await layOut({ ...message, document });
+    const read = await layOut(message);
+    expect(typed.text).toBe(read.text);
+    // Only a typed part may link to a delivery company; a text that is read never does.
+    if (document!.actions.some(({ tracking }) => tracking)) {
+      expect(typed.html).toContain('href="https://t.example/x"');
+      expect(read.html).not.toContain('href="https://t.example/x"');
+    } else {
+      expect(typed.html).toBe(read.html);
+    }
   });
 });
 

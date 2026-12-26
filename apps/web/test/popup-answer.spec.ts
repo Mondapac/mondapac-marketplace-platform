@@ -56,7 +56,7 @@ describe('the popup answer', () => {
     });
   });
 
-  it('reads up to three ranked popups, drops a bad one alone and a repeated id', () => {
+  it('reads up to four ranked popups, drops a bad one alone and a repeated id', () => {
     const id = (n: number) => `0f8fad5b-d9cb-469f-a165-7086772895${String(n).padStart(2, '0')}`;
     const list = popupsOf(
       {
@@ -70,8 +70,8 @@ describe('the popup answer', () => {
       },
       null,
     );
-    // The fifth is past the limit of three; the second fails a check; the third repeats the first.
-    expect(list.map((p) => p.id)).toEqual([id(1)]);
+    // The fifth is past the limit; the second fails a check; the third repeats the first.
+    expect(list.map((p) => p.id)).toEqual([id(1), id(3)]);
     expect(
       popupsOf({ popups: [answer({ id: id(1) }), answer({ id: id(3) })] }, null).map((p) => p.id),
     ).toEqual([id(1), id(3)]);

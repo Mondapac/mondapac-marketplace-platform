@@ -4,6 +4,7 @@ import { SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import { PopupArtFields } from './popup-art.tsx';
 import { PopupButtonPath } from './popup-button-path.tsx';
 import { CountedHelp, EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
 import { BENEFIT_FIELDS } from './popup-form.ts';
@@ -23,8 +24,8 @@ import {
  * and cannot be changed; a top bar has no small line, text, picture or "No thanks", and is the only
  * one with a choice of where its text stands. A picture-only popup has its designed picture, what
  * the picture opens and "Not now" instead of the words, and a
- * sign-up form has a title, a text and lines about what an account is good for: the form itself is the
- * site's own. `translations` stands under the fields
+ * sign-up form has a title, a text and lines about what an account is good for, and maybe pictures: the
+ * form itself is the site's own. `translations` stands under the fields
  * and stays usable where they are read-only: a translator needs no popup permission to edit.
  */
 export function PopupContentSection({
@@ -178,6 +179,14 @@ export function PopupContentSection({
             <CountedHelp text={t('keep-browsing-help')} value={form.dismissLabel} max={CTA_MAX} />
           }
           onChange={(event) => change({ dismissLabel: event.target.value }, 'dismissLabel')}
+        />
+        <PopupArtFields
+          form={form}
+          baseline={baseline}
+          errorOf={errorOf}
+          change={change}
+          disabled={disabled}
+          tools={pictures}
         />
         <p className="m-0 text-sm text-fg-muted">{t('sign-up-own')}</p>
       </ContentCard>

@@ -110,7 +110,8 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   `promotions.invalid-state`.
 - **Quote shape.** The currency and size checks of a quote run before the switch is read, so a
   mixed or foreign currency is `validation.failed` with the switch on or off.
-- **Step-up.** A fresh code is also needed for a free-shipping threshold below the Market default
+- **Step-up.** (Free delivery: replaced on 2026-12-26, see "Free delivery settings".) A fresh code is
+  also needed for a free-shipping threshold below the Market default
   and for switching the first-order discount back on with a monthly budget above the step-up
   amount. The threshold CHECK is now `>= 1`.
 - **Per-seller maximum.** Market config `maxActivePromotionsPerSeller` (AU 50, ZZ 20) bounds the
@@ -714,14 +715,16 @@ Two more since marketing plan PR 1.6 (`application/coupon-figures-flow.ts`), bot
 themselves:
 
 - `codePromotions` (`promotions.list-code-promotions`): which of at most 5,000 promotion keys are used
-  with a code, `public` (`CART_CODE`) or `generated` (`BATCH_CODE`, personal coupons too). A key that is
-  not in the answer needs no code. `discountCost` tells the same split in `codes`.
+  with a code, `public` (`CART_CODE`), `generated` (`BATCH_CODE`, personal coupons too) or, since marketing PR
+  6.3 D, `points` (the one promotion behind the coupons made from points). A key that is not in the answer
+  needs no code. `discountCost` tells the same split in `codes` and `points`, one beside the other.
 - `couponFigures` (`promotions.view-coupon-figures`): `endedUnused`, the generated codes and personal
   coupons without one use whose own end or promotion's end, whichever came first, is in the window and
   has passed; cancelled and test-mode ones are not in it. `now`: those that can be used now, and those
   of them that end within 7 days in the Market's zone; null while promotions are off or the tax ruling
   is missing, as at checkout. `apologyUses`: order, promotion key and amount of the apology coupons in
   the paid orders; null without `promotions.promotion.view`. No code and no customer leaves the module.
+  Coupons made from points are in neither `endedUnused` nor `now`: they are no part of the Coupons card.
 
 Measured with 200,000 codes, half of them personal coupons: 0.2 s for each of the three counts (they
 run one after the other in part and read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored
@@ -771,17 +774,72 @@ subscriber reads the credit again and never applies the event as a delta. Report
 - The quote still emits one free-shipping offer per zone (`free-shipping:<zone>`, so redemption
   keys and their CHECK are unchanged); `perSellerMinSpend` makes the engine compare each charge
   with its own seller's goods. A charge of the whole order (no seller) never gets it.
-- Platform money: a change of mode, a lower default, or a change that lowers a seller's effective
-  number (a number below the one in force, or clearing a number above the default) needs a fresh
-  `promotions.platform-funding.approve` code. The mode row is created with the config defaults
-  before it is locked, so two first changes queue on the lock. Both changes are audited.
+- How the settings are changed: next section.
 - Buyers: `promotions.view-free-shipping-threshold` (facade `freeShippingTerms`) answers the
   whole-cart amount or each asked seller's amount, behind the same gates (promotions on, tax ruling
   confirmed). `POST /orders/summary` answers `sellerFreeDelivery` per delivering seller in this mode
   and `freeDelivery` null.
-- Follow-ups (non-blocking review notes): the zone threshold endpoints still accept writes in
-  `PER_SELLER` mode (the admin page of PR 5 shows the active mode); a seller number is not checked
-  against the sellers module.
+
+## Free delivery settings (2026-12-26)
+
+- **One switch per Market** (`free_shipping_modes.enabled`, migration
+  `20261225186820_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
+  means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
+  promotions and coupons and membership delivery do not depend on it.
+- **The tax ruling still comes first**: while `promotions.gstRulingConfirmed` is false no buyer gets a
+  discount the platform pays for, whatever the switch says. The gate is Market config and no route
+  opens it; the views only name it (`waitingFor: 'tax-ruling'`, also on the first-order setting).
+  Free delivery that is switched on earlier starts when the gate opens.
+- **Default amount** (`default_threshold_minor`): editable, null until an admin saves (the config
+  amount applies: AU A$99.00). It is never null while the switch is on (CHECK), so a later change of
+  the Market file cannot lower a live amount. The seller default of a Market with a stored row stays
+  as it was stored; only a Market without a row takes the new config amount.
+- **One request**: `GET` and `PUT promotions/admin/free-delivery` replace the zone, mode and seller
+  routes. A PUT carries the version the admin saw and any of: switch, mode, both defaults, up to 200
+  zones and 200 sellers. All of it is saved or nothing; an old version answers
+  `promotions.free-delivery-changed` (409). The Market's row is the lock of all of it.
+- **A fresh code** (`promotions.free-delivery.change`, bound to the version) is needed when it is
+  turned on, when the mode changes, and when the default or the effective amount (own or default) of
+  any zone or seller goes down, also by clearing a higher one and also while free delivery is off. Turning promotions back on
+  while free delivery is on needs `promotions.platform-funding.approve`.
+- An amount is taken only for a zone that is a service area and a seller that exists. An older
+  unknown code stays readable (it is not in `areas`) and can be cleared.
+- Audit: the settings row with switch, mode, defaults and version; one row per zone and seller with
+  the own and the effective amount. A zone's code is free text, which the audit log does not take:
+  the row holds the area's id derived from its code (`areaTargetId`, the target of the Service areas
+  audit rows), so it names the area also after the amount is gone. Turning promotions on records the
+  code it took.
+- A PUT that changes nothing in a Market without a row still creates the row (off, with the config
+  amounts): it is the lock.
+- Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list.
+
+## Free delivery by area and by seller (2026-12-26)
+
+Settings › Marketing › Free delivery by area is a super list of every service area with the amount
+that applies; the same list for the sellers opens from the card of Promotion rules ("Manage
+sellers"). The card only counts. Service areas shows each area's amount with a link; that page reads
+promotions itself and merges by code, as `sellers` never imports `promotions`. All of it needs
+`promotions.promotion.manage`.
+
+- **Routes** (`areas` or `sellers`): `GET promotions/admin/free-delivery/<kind>` (list query contract,
+  plus the settings, their version and the regions), `/counts`, `/export` (CSV, XLSX), `POST /bulk`.
+- **No SQL join**: names belong to other modules, so the areas (or the approved sellers, at most 5000,
+  through `SellersFacade.approvedStoreNames`) are read once and searched, sorted and cut in one place
+  (`own-amount-list-flow.ts`) for the page, the counts, the file and "everything that matches".
+- **One bulk change** (`set`, `default`, `remove`): at most 1000 rows, all or none, one version, one
+  code when any effective amount goes down, one audit row each with a shared `batchId`. The server
+  works out what "matching" holds. A dry run counts it, so the dialog names the number also with
+  Previous and next, and answers `rowsKey` (a hash of the ids), sent back as `expectedRows`: another
+  version or other rows, also as many, answer 409 and change nothing. In the panel, rows ticked
+  before somebody else's change are cleared with a notice.
+- **Names** are the directory's. A name edited in Settings › Service areas (ADR-0041) does not show
+  or search here yet: FE-20261226-free-delivery-edited-area-names.
+- **Limits**: over 5000 approved sellers the seller list answers 503
+  (FE-20261226-free-delivery-seller-list-limit); a change of 1000 rows holds the settings row for
+  about 1.5 seconds, as audit rows are written one by one.
+- **Unknown area** (a saved amount whose code is no service area, also an archived one) has a tab of
+  its own and is not in All; it can only be removed. Clearing or removing asks first.
+- A seller that is not approved is listed only while it has an amount of its own.
 
 ## Which stores have an offer (storefront sellers page, phase 3, 2026-12-22)
 

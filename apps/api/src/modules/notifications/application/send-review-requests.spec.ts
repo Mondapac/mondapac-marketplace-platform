@@ -14,6 +14,7 @@ import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
@@ -233,6 +234,7 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
       languages: {
         translationCatalogue: () => Promise.resolve(null),
       } as unknown as LanguagesFacade,
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message: MailMessage) => {
           if (failSend) return Promise.reject(new MailSendError('mail.transport-refused'));

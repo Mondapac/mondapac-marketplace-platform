@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-definition-hint-cut-on-phones",
+  "area": "admin",
+  "title": "The \"?\" panel is cut off on phones",
+  "desc": "DefinitionHint (packages/ui/src/dashboard/insight-card.tsx) opens its panel from the start edge of the button, 256 px wide. On a 375 px screen the panel of a card with a longer title runs past the right edge and its text is cut (seen on Marketing cost, 26 Dec 2026). It is shared by the dashboards and Analytics of the admin and seller panels: keep the panel inside the screen on every width, and check all cards. The long definitions, Marketing cost first, could then also be set as short paragraphs.",
+  "src": "Marketing PR 6.3 D, 26 Dec 2026",
+  "date": "2026-12-26",
+  "trig": "With the next change to insight-card.tsx, or before loyalty.enabled, whichever comes first",
+  "prio": "متوسط",
+  "status": "موکول"
+}
