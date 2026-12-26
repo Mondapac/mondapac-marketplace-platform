@@ -387,8 +387,8 @@ export const SETTINGS_TAX_VIEW = definePermission('settings', {
 });
 
 /**
- * Change the Tax settings page. Protected: one setting is how long a seller with a wrong GST status
- * may go on, another whether one admin alone may approve a tax change. Those two need a stored
+ * Change the Tax settings page. Protected: one setting is how long a seller gets to settle a
+ * difference with the register, another whether one admin alone may approve a tax change. Those two need a stored
  * proposal and a two-step code for it (`settings.tax-control.change`).
  */
 export const SETTINGS_TAX_MANAGE = definePermission('settings', {

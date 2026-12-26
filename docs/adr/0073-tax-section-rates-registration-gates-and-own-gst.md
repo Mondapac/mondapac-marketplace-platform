@@ -8,6 +8,9 @@ reported apart. Every rule marked **assumption** waits for the registered tax ad
 This is architecture, not tax advice. Reviewed by Ali, Mohammad and Hassan.
 **Amends:** ADR-0007 decisions 5, 6 and 7; ADR-0022 decision 6; ADR-0039 decisions 2, 3, 4 and 6; ADR-0067
 decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change needs the register or an admin).
+**Amended:** 2026-12-26, on the lawyer's answer that the project owner confirmed as final (question 26: "We only
+show a warning, and sales stay open."): decision 3.8 is new, and a later difference with the register only warns
+unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mohammad and Reza.
 **Answers without amending:** ADR-0026 decisions 6 and 9 (decision 6 below).
 **Changes:** `docs/design/domain/tax.md` 2.3, 3.1, 4.1 to 4.5, 4.7, 4.9 to 4.11, 5 to 8,
 10, 13.1, 14 and 15.4.
@@ -91,12 +94,11 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
    answer that hides the GST status are never settled. The answer is no when:
    - the seller has no period at this instant;
    - the period was never settled;
-   - it was settled, a later check differs, and the stored deadline has passed (14 days at first, a
-     setting; a changed setting does not move a stored deadline);
    - the seller is not registered and the topic "unregistered sellers" (decision 4) is not open.
 
    A settlement holds for one period and one business identifier; a changed identifier is unsettled. The
-   first check that differs stores the deadline. Later checks that differ, fail or answer "not checked"
+   first check that differs stores a deadline (14 days at first, a setting; a changed setting does not move a
+   stored deadline), which only point 8 reads. Later checks that differ, fail or answer "not checked"
    neither move nor clear it; only a match or an admin's confirmation does.
 2. **Closed for buying is not closed for business.** The answer gets a second field, `approved`: today's
    answer without the GST conditions (identifier, zone and claim conflicts still count; it is not
@@ -113,9 +115,24 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
    `tax` implements it. Until then it is a fail-closed placeholder (ADR-0031) that answers "not open".
    A binding module of its own, not exported by `sellers`, binds it at start, as `seller-health.module.ts`
    does; unbound means not open.
-6. A deadline passes, the switch flips or a topic changes without any write on the seller. The product list
+6. A rule of the Market or a topic changes, or a deadline that closes passes, without any write on the seller. The product list
    may be late, checkout never is: cart and checkout ask live. A job tells `search` which sellers changed.
 7. The seller sees why and what to do; a buyer never learns the reason.
+8. **What a later difference does is a value of the Market: `warn` or `close`.** It starts, and stands when left
+   out, at `warn`, the lawyer's answer. Then a check that differs after the answer was settled never stops
+   buying, before or after its deadline: the seller sees a warning in its panel until a match or an admin's
+   confirmation settles it, the text changes after the deadline, and the admin's page says that the difference
+   does not stop buyers. With `close` the seller closes at the deadline while the switch of point 4 is on, and
+   both texts say so before. A Market that changes from `warn` to `close` while the switch is on closes at once
+   every seller whose deadline has passed, so its sellers are told first, and its Seller terms, which promise that sales stay open,
+   change first. The value is read in one place, a port of `sellers`, and both panels follow the
+   answer, so an admin setting can replace it without other code (owner, 26 Dec 2026: tax and legal numbers
+   and rules become settings). The warning does not wait for the switch; while that is off, a seller whose
+   answer was never settled gets it too. A seller that point 1 closes sees that reason and what to send
+   instead of the warning. The lawyer was not asked about a seller whose answer was **never** settled: that
+   seller stays closed under point 1, also when the register differs, because a difference must not open a
+   shop that "not checked" keeps closed. The hold of an approval (point 3), payouts and the admins' tasks do
+   not change.
 
 ### 4. A gate per adviser topic
 1. `tax` holds one record per **topic**, a closed list in code: `own-registration`,
@@ -290,6 +307,8 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 
 ### Costs
 - `tax` now has tables, history and files, and asks another module on every checkout.
+- With `warn`, orders can follow a wrong GST status without a time limit: after the deadline only the warning, the admin's page and
+  the count of differences are left (decision 3.8).
 - A shop can be approved and closed for buying at the same time; both panels must say so.
 - GST on the commission cannot be taken later for orders placed before it was on. If Mondapac registers
   before launch, 3.3 to 3.5 come before launch.

@@ -21,7 +21,7 @@ import { errorOf } from './my-file.answer';
 import { SellersErrorBody } from './my-file.dto';
 
 export class OwnBuyingStatusBody {
-  @ApiProperty({ enum: ['open', 'closing', 'closed'] }) state!: string;
+  @ApiProperty({ enum: ['open', 'warning', 'closed'] }) state!: string;
   @ApiProperty({
     enum: BUYING_CLOSED_REASONS,
     nullable: true,
@@ -33,9 +33,12 @@ export class OwnBuyingStatusBody {
     type: String,
     format: 'date-time',
     nullable: true,
-    description: 'When buying closes unless the difference is settled; set when `closing`.',
+    description: 'By when the difference with the register should be settled; set when `warning`.',
   })
-  closesAt!: string | null;
+  settleBy!: string | null;
+  @ApiProperty({ description: '`settleBy` has passed.' }) overdue!: boolean;
+  @ApiProperty({ description: 'Buying closes at `settleBy`; false: it is only a warning.' })
+  closes!: boolean;
 }
 
 /** The seller's own notice about its tax registration and buying (tax section PR 0.6). `no-store`. */
@@ -50,8 +53,9 @@ export class OwnBuyingStatusController {
   @ApiOperation({
     summary: 'Whether buyers can buy from me (seller)',
     description:
-      "Whether the acting seller's tax registration closes it for buying, and why. Always open " +
-      'while the Market does not enforce the rule. Approved sellers only.',
+      "Whether the acting seller's tax registration closes it for buying, and why; never `closed` " +
+      'while the Market does not enforce the rule. `warning`: the register contradicts the ' +
+      'answer, and buyers can still buy. Approved sellers only.',
   })
   @ApiOkResponse({ type: OwnBuyingStatusBody })
   @ApiUnauthorizedResponse({ type: SellersErrorBody, description: 'session.invalid' })
@@ -64,6 +68,6 @@ export class OwnBuyingStatusController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.read.execute(context, {});
     if (!result.ok) throw errorOf(result.error, response);
-    return { ...result.value, closesAt: result.value.closesAt?.toString() ?? null };
+    return { ...result.value, settleBy: result.value.settleBy?.toString() ?? null };
   }
 }

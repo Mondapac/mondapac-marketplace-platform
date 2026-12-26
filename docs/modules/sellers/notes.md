@@ -268,7 +268,9 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   fixed in code, 5 s, 64 KiB, no redirect, no retry. The quotas are the existing ones of the caller.
 - **Off by default.** AU stays on `none`. It is on for a Market only with `adapter: "abr"` and an
   `ABR_LOOKUP_GUID` for that Market; named without the key, the stack starts, warns once
-  (`sellers.register-lookup.no-access-key`) and the Market behaves as with `none`.
+  (`sellers.register-lookup.no-access-key`) and the Market behaves as with `none`. The change that sets AU to `abr` also takes
+  "The warning is not in use yet" out of the Seller terms (FE-20261226-seller-terms-gst-warning-line) and "not in use yet"
+  out of the two help pages about the GST status.
 - An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
   `indirectTaxRegisteredFrom`, for PR 2.2 and the GST comparison. Nothing stores or shows them yet.
 - Only "No records found" (the text of the register's Exceptions page) means "not found", because
@@ -563,14 +565,23 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 ## Closed for buying until the GST status is settled (ADR-0073 decision 3; tax section PR 0.6, 2026-12-26)
 
 - **What closes a seller.** `domain/buying-gate.ts`: no period in force (`no-answer`), an answer that the register never
-  matched and no admin confirmed (`not-settled`), a settled answer that a later check contradicts, once the stored deadline
-  has passed (`difference-overdue`), or a settled "not registered" while the adviser's topic is closed (`not-registered`).
+  matched and no admin confirmed (`not-settled`), or a settled "not registered" while the adviser's topic is closed
+  (`not-registered`).
+- **What a later difference does** (decision 3.8) is `sellers.taxRegistrationGate.difference` of the Market file: `warn` (AU, ZZ
+  and when left out: the lawyer's answer of 26 Dec 2026) or `close` (`difference-overdue` once the stored deadline has
+  passed, where the switch is on). It is read only through `BuyingGatePolicy.differenceCloses`, asynchronous and outside any
+  unit, so an admin setting can replace the adapter alone (it answers its last good value or `warn` on a fault, never throws: a fault
+  must not close approved sellers); the days are already the setting `tax-difference-days`. With `warn`,
+  `GET sellers/own-buying-status` answers `warning` with `settleBy` and `overdue`, whether or not the switch is on, and
+  Home shows it. With `close` the same answer says `closes`, and both panels name the closing. While the switch is off, a never-settled
+  answer that differs is warned about too; a closed seller sees the reason of the closing instead. An answer that was never
+  settled stays `not-settled`, also when the register differs.
 - **Two answers.** `sellingEligibility` gives `eligible` (may sell now) and `approved` (the answer without the GST
   conditions). Read `eligible`. Only payouts and catalog's product preparation read `approved`:
   `test/contracts/seller-approved-readers.contract.spec.ts` lists every caller. Approval is not touched: a seller
   who is not registered is approved like everybody else (john, 25 Dec 2026).
 - **The switch.** `sellers.taxRegistrationGate.enforced` in the Market file. Missing means ON; AU and ZZ say off. While it
-  is off nothing closes, the seller sees nothing, and the admin's GST card and Tax settings say what the rule would do.
+  is off nothing closes, the seller sees only the warning about a difference, and the admin's GST card and Tax settings say what the rule would do.
 - **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`, bound at start by `SellerTaxTopicsModule` to the tax adviser's topic
   `unregistered-sellers` (tax section PR 1.7, docs/modules/tax/notes.md). Closed until an admin records the answer.
 - **Faults.** A failed read of the gate gives a request `eligible: false` and keeps `approved`; a failed read of the topic alone
@@ -589,5 +600,6 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   where a business number is optional. FE-20261226-buying-gate-quick-reopen: a seller settled between two sweeps can stay out
   of the lists until the six-hourly rebuild. A closed shop also holds referral rewards for an admin's review
   (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
-- **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels. A local Market copy
+- **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
+  every node and both panels run decision 3.8. **The words of the warning need john's approval before the release**, because no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
