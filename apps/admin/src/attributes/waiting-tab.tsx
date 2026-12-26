@@ -19,6 +19,7 @@ import { useAttributeCall } from './use-attribute-call.ts';
 import {
   API_ARCHIVE_REQUESTS,
   API_RELAXATIONS,
+  textIn,
   type OpenRelaxation,
   type OpenRelaxationList,
 } from './types.ts';
@@ -32,13 +33,7 @@ type Pending = { readonly kind: 'confirm' | 'withdraw'; readonly request: OpenRe
 
 /** The attribute's name in the panel's language, else any name it has, else its code. */
 function nameOf(request: OpenRelaxation, locale: string): string {
-  const names = request.attribute.names;
-  return (
-    names[locale] ??
-    names[locale.split('-')[0] ?? locale] ??
-    Object.values(names)[0] ??
-    request.attribute.code
-  );
+  return textIn(request.attribute.names, locale, request.attribute.code);
 }
 
 /**
@@ -149,11 +144,15 @@ export function WaitingTab({
               >
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium wrap-anywhere text-fg">{name}</span>
+                    <span className="font-medium wrap-anywhere text-fg">
+                      <bdi>{name}</bdi>
+                    </span>
                     <Badge tone="attention">{t(`kind.${request.kind}`)}</Badge>
                     {request.mine ? <Badge tone="neutral">{t('mine')}</Badge> : null}
                   </div>
-                  <p className="text-sm wrap-anywhere text-fg-muted">{request.attribute.code}</p>
+                  <p className="text-sm wrap-anywhere text-fg-muted">
+                    <bdi>{request.attribute.code}</bdi>
+                  </p>
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                     <dt className="text-fg-muted">{t('requested')}</dt>
                     <dd>

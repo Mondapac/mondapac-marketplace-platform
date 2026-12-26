@@ -100,7 +100,7 @@ export function ReviewView({
         </p>
         <header className="flex flex-col gap-2">
           <h2 className="text-xl font-semibold wrap-anywhere">
-            {page.business.storeName ?? t('seller-fallback')}{' '}
+            <bdi>{page.business.storeName ?? t('seller-fallback')}</bdi>{' '}
             <a
               className="text-base font-normal text-link underline"
               href={`/sellers/${encodeURIComponent(certificate.sellerId)}`}
@@ -109,7 +109,9 @@ export function ReviewView({
             </a>
           </h2>
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span>{typeName}</span>
+            <span>
+              <bdi>{typeName}</bdi>
+            </span>
             <Badge tone="neutral">{queue(`kind.${submission.kind as 'initial'}`)}</Badge>
             <span>{queue('submission-no', { n: submission.submissionNo })}</span>
             <Badge tone={certificate.status === 'revoked' ? 'critical' : 'info'}>
@@ -150,14 +152,16 @@ export function ReviewView({
                 <span className="text-fg-muted">{t('none')}</span>
               ) : (
                 <>
-                  {submission.issuer.displayName}{' '}
+                  <bdi>{submission.issuer.displayName}</bdi>{' '}
                   <Badge tone={ISSUER_TONE[submission.issuer.state] ?? 'neutral'}>
                     {t(`issuer-state.${submission.issuer.state as 'active'}`)}
                   </Badge>
                 </>
               )}
             </Row>
-            <Row label={t('values.number')}>{submission.certificateNumber ?? t('none')}</Row>
+            <Row label={t('values.number')}>
+              <bdi>{submission.certificateNumber ?? t('none')}</bdi>
+            </Row>
             <Row label={t('values.issued')}>{submission.issueDate ?? t('none')}</Row>
             <Row label={t('values.expires')}>
               {submission.expiryDate === null ? (
@@ -175,7 +179,9 @@ export function ReviewView({
               <Row label={t('values.self-declared')}>
                 {submission.selfDeclared ? t('yes') : t('no')}
                 {submission.selfDeclarationNote === null ? null : (
-                  <span className="block text-sm">{submission.selfDeclarationNote}</span>
+                  <span className="block text-sm">
+                    <bdi>{submission.selfDeclarationNote}</bdi>
+                  </span>
                 )}
               </Row>
             )}
@@ -210,8 +216,12 @@ export function ReviewView({
         <Section id="rv-business" title={t('business.title')}>
           {page.business.status === 'ok' ? (
             <dl className="flex flex-col gap-2">
-              <Row label={t('business.name')}>{page.business.businessName ?? t('none')}</Row>
-              <Row label={t('business.store')}>{page.business.storeName ?? t('none')}</Row>
+              <Row label={t('business.name')}>
+                <bdi>{page.business.businessName ?? t('none')}</bdi>
+              </Row>
+              <Row label={t('business.store')}>
+                <bdi>{page.business.storeName ?? t('none')}</bdi>
+              </Row>
             </dl>
           ) : (
             <p className="text-fg-muted">{t(`business.${page.business.status}`)}</p>
@@ -227,8 +237,12 @@ export function ReviewView({
             <p className="mb-3 text-fg-muted">{t('scope.none')}</p>
           ) : (
             <dl className="mb-3 flex flex-col gap-2">
-              <Row label={t('scope.location')}>{page.scope.location ?? t('none')}</Row>
-              <Row label={t('scope.scope')}>{page.scope.scope ?? t('none')}</Row>
+              <Row label={t('scope.location')}>
+                <bdi>{page.scope.location ?? t('none')}</bdi>
+              </Row>
+              <Row label={t('scope.scope')}>
+                <bdi>{page.scope.scope ?? t('none')}</bdi>
+              </Row>
             </dl>
           )}
           {decided ? null : (

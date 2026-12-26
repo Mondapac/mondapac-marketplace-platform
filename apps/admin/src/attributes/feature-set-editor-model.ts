@@ -120,6 +120,7 @@ export function newSetGroups(
   source: FeatureSetDetail | null,
   defaultLocale: string,
   coreName: string,
+  pageLocale: string,
 ): NewSetGroups {
   const copied = source === null ? [] : fromDetail(source).groups;
   const status = new Map(
@@ -142,7 +143,7 @@ export function newSetGroups(
       if (coreCodes.has(code)) return [];
       // The core group takes nothing beyond its fixed members.
       if (status.get(code) !== 'active' || isCore(group)) {
-        leftOut.push(textIn(names, defaultLocale, defaultLocale, code));
+        leftOut.push(textIn(names, pageLocale, code));
         return [];
       }
       return [{ code, level }];

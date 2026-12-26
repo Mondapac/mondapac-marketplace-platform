@@ -302,10 +302,12 @@ export function RequestDetail({
               label: t('detail.subject'),
               value:
                 href === null ? (
-                  <span className="break-words">{subjectName}</span>
+                  <span className="break-words">
+                    <bdi>{subjectName}</bdi>
+                  </span>
                 ) : (
                   <a className="break-words text-link underline" href={href}>
-                    {subjectName}
+                    <bdi>{subjectName}</bdi>
                   </a>
                 ),
             },
@@ -378,7 +380,9 @@ export function RequestDetail({
         </p>
       ) : null}
       <Card title={t(approval ? 'detail.note-approval' : 'detail.note')}>
-        <p className="whitespace-pre-wrap break-words text-fg-secondary">{request.note}</p>
+        <p className="whitespace-pre-wrap break-words text-fg-secondary">
+          <bdi>{request.note}</bdi>
+        </p>
       </Card>
       <RequestImpactCard impact={request.impact} />
       {approval ? (

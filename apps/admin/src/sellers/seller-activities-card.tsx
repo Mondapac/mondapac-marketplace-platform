@@ -10,7 +10,7 @@ import {
   TextField,
   type SearchSelectOption,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { SectionResult } from '@mondapac/ui';
 import type { ApiFailure } from '../api/client.ts';
@@ -25,6 +25,7 @@ import {
   type SellerActivities,
   type SellerActivitiesChange,
 } from './activities-types.ts';
+import { listText } from '../shared/intl.ts';
 
 const PROBLEMS: Readonly<Record<string, string>> = {
   'validation.failed': 'invalid',
@@ -63,6 +64,7 @@ export function SellerActivitiesCard({
   readonly editNote?: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('sellers.activities');
   const instant = useInstant();
   const [current, setCurrent] = useState(initial);
@@ -165,7 +167,7 @@ export function SellerActivitiesCard({
   /** One confirm line: old to new, or the value unchanged. */
   function line(label: string, was: readonly string[], now: readonly string[]): string {
     const show = (names: readonly string[]) =>
-      names.length === 0 ? t('confirm-none') : names.join(', ');
+      names.length === 0 ? t('confirm-none') : listText(names, pageLocale);
     return was.join() === now.join()
       ? t('confirm-same', { label, value: show(now) })
       : t('confirm-change', { label, from: show(was), to: show(now) });
@@ -210,14 +212,16 @@ export function SellerActivitiesCard({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-fg-muted">{t('main')}:</span>
-              <strong>{nameOf(current.mainActivityId)}</strong>
+              <strong>
+                <bdi>{nameOf(current.mainActivityId)}</bdi>
+              </strong>
             </div>
             {current.extraActivityIds.length === 0 ? null : (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-fg-muted">{t('extra')}:</span>
                 {current.extraActivityIds.map((id) => (
                   <Badge key={id} tone="neutral">
-                    {nameOf(id)}
+                    <bdi>{nameOf(id)}</bdi>
                   </Badge>
                 ))}
               </div>
@@ -237,14 +241,16 @@ export function SellerActivitiesCard({
             <strong>{t('request-title')}</strong>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-fg-muted">{t('main')}:</span>
-              <strong>{nameOf(asked.mainActivityId)}</strong>
+              <strong>
+                <bdi>{nameOf(asked.mainActivityId)}</bdi>
+              </strong>
             </div>
             {asked.extraActivityIds.length === 0 ? null : (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-fg-muted">{t('extra')}:</span>
                 {asked.extraActivityIds.map((id) => (
                   <Badge key={id} tone="neutral">
-                    {nameOf(id)}
+                    <bdi>{nameOf(id)}</bdi>
                   </Badge>
                 ))}
               </div>

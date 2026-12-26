@@ -22,7 +22,7 @@ import { callApi } from '../../api/client.ts';
 import { SelectionBar } from '../../sales/selection-bar.tsx';
 import { SalesSavedViews } from '../../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../../sales/sales-saved.ts';
-import { numberFormat } from '../../shared/intl.ts';
+import { numberFormat, partsText } from '../../shared/intl.ts';
 import { shortId } from '../../shared/short-id.ts';
 import {
   DEFAULT_COLUMNS,
@@ -338,15 +338,18 @@ export function RequestsList({
   const canSave = saved !== null && savedId === null && filtered;
   const sortField = t(`sort.field.${query.sort}`);
   const sortOrder = t(`sort.${orderKey(query.sort, query.direction)}`);
-  const summary = [
-    t('tab.all'),
-    ...chips
-      .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
-      .map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t('tab.all'),
+      ...chips
+        .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
+        .map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
+        ? [ts('saved.summary-sort-order', { field: sortField, order: sortOrder })]
+        : []),
+    ],
+    locale,
+  );
 
   const rowActions = useRequestRowActions();
   const totalRows = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;

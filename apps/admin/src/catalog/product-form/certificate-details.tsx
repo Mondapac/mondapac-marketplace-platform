@@ -1,5 +1,6 @@
 'use client';
 
+import { sizeText } from '../../certificates/file-size.ts';
 import {
   Badge,
   Button,
@@ -15,7 +16,6 @@ import { callApi } from '../../api/client.ts';
 import {
   CERT_BASE,
   coverageCount,
-  fileSize,
   formatDay,
   mediaLabel,
   reasonKey,
@@ -268,7 +268,9 @@ function Fields({
         ) : (
           <ul className="flex flex-col gap-0.5">
             {names.map((variant) => (
-              <li key={variant.id}>{variant.label}</li>
+              <li key={variant.id}>
+                <bdi>{variant.label}</bdi>
+              </li>
             ))}
           </ul>
         ),
@@ -279,7 +281,7 @@ function Fields({
           ? t('details.no-document')
           : t('details.document', {
               kind: mediaLabel(document.mediaType),
-              size: fileSize(document.byteSize),
+              size: sizeText(document.byteSize, locale),
             }),
       )}
       {item.status === 'rejected'

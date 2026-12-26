@@ -39,6 +39,7 @@ import {
   type ReviewPolicy,
   type Risk,
 } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 /** The subject kind of a policy area's requests (confirmed against the API's recorder). */
 export const POLICY_AREA_KIND = 'system-requests.policy-area';
@@ -257,7 +258,7 @@ export function ReviewPolicyPanel({
         ? t('summary.risk-change', { from: riskName(row.risk), to: riskName(draft.risk) })
         : t('summary.risk', { risk: riskName(draft.risk) }),
     ];
-    return `${tr(`area.${item.area}`)}: ${parts.join(', ')}`;
+    return `${tr(`area.${item.area}`)}: ${listText(parts, locale)}`;
   };
 
   const turnsOff = (item: Item): boolean => {
@@ -545,7 +546,9 @@ export function ReviewPolicyPanel({
                 return (
                   <tr key={area} className={`${CARD_TABLE.row} ${dirty ? 'bg-selected' : ''}`}>
                     <th scope="row" className={`${cell} text-start font-normal`}>
-                      <span className="font-medium text-fg">{name}</span>
+                      <span className="font-medium text-fg">
+                        <bdi>{name}</bdi>
+                      </span>
                       {dirty ? (
                         <span className="ms-2 text-xs font-medium text-attention-fg">
                           {t('unsaved')}

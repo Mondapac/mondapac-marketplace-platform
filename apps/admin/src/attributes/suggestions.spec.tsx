@@ -134,7 +134,7 @@ describe.each(MARKETS)('value suggestions queue ($name)', ({ locales, required }
   it('shows the seller words as plain text, and asks for the oldest first', async () => {
     call.mockResolvedValue(ok(list(locales, required)));
     mount();
-    expect(await screen.findByText(`“${LABEL}”`)).toBeTruthy();
+    expect(await screen.findByText(LABEL, { selector: 'bdi' })).toBeTruthy();
     expect(document.querySelector('b')).toBeNull();
     // The Market's languages arrive with the first answer; they do not read the list again.
     expect(call.mock.calls.filter(([m]) => m === 'GET')).toHaveLength(1);
@@ -150,7 +150,7 @@ describe.each(MARKETS)('value suggestions queue ($name)', ({ locales, required }
   it('filters by when it was asked, as instants on the Brisbane day, and takes it off again', async () => {
     call.mockResolvedValue(ok(list(locales, required)));
     mount();
-    expect(await screen.findByText(`“${LABEL}”`)).toBeTruthy();
+    expect(await screen.findByText(LABEL, { selector: 'bdi' })).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Filter' }));
     fireEvent.change(await screen.findByLabelText('Field'), { target: { value: 'created' } });
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'today' } });
@@ -188,7 +188,7 @@ describe.each(MARKETS)('value suggestions queue ($name)', ({ locales, required }
     ];
     call.mockResolvedValue(ok(list(locales, required)));
     mount();
-    await screen.findByText(`“${LABEL}”`);
+    await screen.findByText(LABEL, { selector: 'bdi' });
     fireEvent.click(await screen.findByRole('button', { name: 'Honey ones' }));
     await waitFor(() => {
       const last = String(call.mock.calls.at(-1)?.[1]);
@@ -201,7 +201,7 @@ describe.each(MARKETS)('value suggestions queue ($name)', ({ locales, required }
   it('keeps every decision in the Actions menu, and only those the API names', async () => {
     call.mockResolvedValue(ok(list(locales, required, ['reject'])));
     mount();
-    await screen.findByText(`“${LABEL}”`);
+    await screen.findByText(LABEL, { selector: 'bdi' });
     expect(screen.queryByRole('button', { name: /^Approve|^Reject/ })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: `Actions for ${LABEL}` }));
     expect(await screen.findByRole('menuitem', { name: 'Reject…' })).toBeTruthy();
@@ -366,7 +366,7 @@ describe.each(MARKETS)('value suggestions queue ($name)', ({ locales, required }
     expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
     call.mockResolvedValueOnce(ok(list(locales, required)));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText(`“${LABEL}”`)).toBeTruthy();
+    expect(await screen.findByText(LABEL, { selector: 'bdi' })).toBeTruthy();
   });
 
   it('sends an ended session to sign-in, on a decision', async () => {

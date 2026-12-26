@@ -293,7 +293,7 @@ describe('CategoryTaxRuleSection', () => {
     const list = await screen.findByRole('list', { name: 'History of the tax choice' });
     expect(list.textContent).toMatch(/Version 2: Seller must choose.*Sara.*Reason of version 2/);
     fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
-    expect(await within(list).findByText(/Version 1: Taxable/)).toBeTruthy();
+    await waitFor(() => expect(list.textContent).toContain('Version 1: Taxable'));
     expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
   });
 

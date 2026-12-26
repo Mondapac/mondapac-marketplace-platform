@@ -1,7 +1,7 @@
 'use client';
 
 import { toast, type MenuItem, type SuperColumn, Select } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { languageName } from '../../attributes/types.ts';
 import { BulkDecideDialog, type BulkRow } from '../../shared/paged-list/bulk-decide-dialog.tsx';
@@ -44,6 +44,7 @@ export function ProposalsList({
   readonly tree: TreeBody;
   readonly onShelves: (sellerId: string, storeName: string | null) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.proposals');
   const tl = useTranslations('categories.proposals.list');
   const [open, setOpen] = useState<{ row: ProposalRow; decision: ProposalDecision } | null>(null);
@@ -53,10 +54,7 @@ export function ProposalsList({
   } | null>(null);
   const [bulkReason, setBulkReason] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const nameOf = useCallback(
-    (row: Proposal) => headline(row.texts, tree.defaultLocale),
-    [tree.defaultLocale],
-  );
+  const nameOf = useCallback((row: Proposal) => headline(row.texts, pageLocale), [pageLocale]);
   const storeOf = useCallback((row: Proposal) => row.storeName ?? t('unknown-store'), [t]);
 
   const rowActions = useCallback(
@@ -91,7 +89,7 @@ export function ProposalsList({
                 {row.texts.map((text) => (
                   <li key={text.locale} className="text-sm">
                     <span className="text-fg-muted">
-                      {languageName(text.locale, tree.supportedLocales)}:{' '}
+                      {languageName(text.locale, tree.supportedLocales, pageLocale)}:{' '}
                     </span>
                     <span
                       lang={text.locale}
@@ -118,14 +116,18 @@ export function ProposalsList({
           return {
             id,
             header,
-            cell: (row) => <span className="wrap-anywhere">{storeOf(row)}</span>,
+            cell: (row) => (
+              <span className="wrap-anywhere">
+                <bdi>{storeOf(row)}</bdi>
+              </span>
+            ),
           };
         case 'under': {
           return {
             id,
             header,
             cell: (row) => {
-              const path = pathText(tree.categories, row.platformParentId, tree.defaultLocale);
+              const path = pathText(tree.categories, row.platformParentId, pageLocale);
               return (
                 <span className="wrap-anywhere">{path === '' ? t('unknown-parent') : path}</span>
               );

@@ -7,10 +7,14 @@ import formatMessage from './icu-messages.ts';
 // left-to-right language do not change. An arrow from one value to the next ("{from} → {to}") turns
 // round, and a sentence that is all Latin (a name, or a text with no translation yet) stays whole. `withPanelMessages(config, { isolateValues: true })`.
 
-/** `{state, select, …}` compares the value itself. */
-const SELECTS = /\{\s*([\w-]+)\s*,\s*select\s*,/g;
-/** A sign written before a number ("+{count} more") stays with it. */
-const SIGNED = /[+\u2212]\{\s*[\w-]+\s*(?:,\s*number\s*)?\}%?/gu;
+/**
+ * `{state, select, …}` compares the value itself, and `{days, plural, …}` counts it, also when it
+ * came as text ("30").
+ */
+const USED_AS_IS = /\{\s*([\w-]+)\s*,\s*(?:select|plural|selectordinal|number)\s*[,}]/g;
+/** A sign written before a number ("+{count} more") or after it ("{age}+") stays with it. */
+const SIGNED =
+  /[+\u2212]\{\s*[\w-]+\s*(?:,\s*number\s*)?\}%?|\{\s*[\w-]+\s*(?:,\s*number\s*)?\}\+/gu;
 const LATIN = /[A-Za-z0-9]/;
 const LATIN_LETTER = /\p{Script=Latin}/u;
 const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
@@ -23,7 +27,7 @@ const isolated: typeof formatMessage = (key, message, values, options) => {
   }
   const text = message.replaceAll('→', '←').replace(SIGNED, '\u2066$&\u2069');
   if (values === undefined) return formatMessage(key, text, values, options);
-  const compared = new Set([...text.matchAll(SELECTS)].map((match) => match[1]));
+  const compared = new Set([...text.matchAll(USED_AS_IS)].map((match) => match[1]));
   const own = Object.fromEntries(
     Object.entries(values).map(([name, value]) => [
       name,

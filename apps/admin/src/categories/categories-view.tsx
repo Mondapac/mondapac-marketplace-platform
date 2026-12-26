@@ -2,7 +2,7 @@
 
 import { Banner, EmptyState, LoadError, Select, TextField, DetailSkeleton } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { API_FEATURE_SETS, type FeatureSetList } from '../attributes/types.ts';
@@ -12,7 +12,6 @@ import { CategorySummary } from './category-summary.tsx';
 import { CategoryTree } from './category-tree.tsx';
 import { TreeHeaderActions } from './tree-header-actions.tsx';
 import { dropIndex, placeOf } from './restructure-model.ts';
-import { languageName } from '../business-activities/activity-form.ts';
 import { useSentForReview } from '../shared/review-note.tsx';
 import { Button } from '@mondapac/ui';
 import {
@@ -35,6 +34,7 @@ import {
   type TreeBody,
   type WriteWrap,
 } from './types.ts';
+import { languageName } from '../shared/intl.ts';
 
 /** Where a reorder goes: one step (the row menu, Alt + arrow) or a place among the siblings. */
 type ReorderTo = { readonly direction: 'up' | 'down' } | { readonly index: number };
@@ -69,6 +69,7 @@ export function CategoriesView({
   /** The storefront's address, for View on site in the summary; null where it is not configured. */
   readonly storefrontOrigin?: string | null;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories');
   const tl = useTranslations('load');
   const router = useRouter();
@@ -296,7 +297,7 @@ export function CategoriesView({
     // A refusal stays in view with a button to read again; reading at once would clear it.
     if (answer.ok) {
       sentForReview(answer.body);
-      const name = row === undefined ? '' : nameOf(row, tree?.defaultLocale ?? '');
+      const name = row === undefined ? '' : nameOf(row, pageLocale);
       const message = undoing
         ? t('toolbar.undone')
         : 'direction' in to
@@ -426,7 +427,7 @@ export function CategoriesView({
                   ...tree.supportedLocales.map((locale) => ({
                     value: locale,
                     label: t('missing-option', {
-                      language: languageName(locale),
+                      language: languageName(locale, pageLocale),
                       count: missingByLocale[locale] ?? 0,
                     }),
                   })),
@@ -475,7 +476,7 @@ export function CategoriesView({
               <CategoryTree
                 label={t('tree-label')}
                 list={list}
-                locale={tree.defaultLocale}
+                locale={pageLocale}
                 selectedId={selectedId}
                 countText={countText}
                 onSelect={pick}

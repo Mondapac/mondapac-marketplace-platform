@@ -82,7 +82,9 @@ export function Activity({
             return (
               <li key={line.id} className="flex flex-col gap-1 text-sm">
                 <p>
-                  <span className="font-medium text-fg">{person(line.actor, line.actorName)}</span>{' '}
+                  <span className="font-medium text-fg">
+                    <bdi>{person(line.actor, line.actorName)}</bdi>
+                  </span>{' '}
                   <span>{t(`kind.${kind}`)}</span>{' '}
                   <time
                     dateTime={line.at}
@@ -93,7 +95,9 @@ export function Activity({
                   </time>
                 </p>
                 {line.body === null || line.body === '' ? null : (
-                  <p className="whitespace-pre-wrap break-words text-fg-secondary">{line.body}</p>
+                  <p className="whitespace-pre-wrap break-words text-fg-secondary">
+                    <bdi>{line.body}</bdi>
+                  </p>
                 )}
               </li>
             );

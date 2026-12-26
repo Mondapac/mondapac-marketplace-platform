@@ -1,5 +1,6 @@
 import { pickLabel, type VariantRow } from './draft-content.ts';
 import type { FormField } from './types.ts';
+import { partsText } from '../../shared/intl.ts';
 
 // The pure half of the variant grid editor (variants V3): which attributes a product varies on,
 // which options are active on each, and which combinations of them are ticked. A ticked
@@ -85,15 +86,16 @@ export function combinationTitle(
   combo: Readonly<Record<string, string>>,
   locale: string,
 ): string {
-  return axes
-    .map((axis) => {
+  return partsText(
+    axes.map((axis) => {
       const field = fields.find((item) => item.code === axis);
       const option = field?.options.find((item) => item.code === combo[axis]);
       return option === undefined
         ? (combo[axis] ?? '')
         : pickLabel(option.labels, locale, option.code);
-    })
-    .join(' · ');
+    }),
+    locale,
+  );
 }
 
 /** The cap warning starts at nine tenths of the limit. */

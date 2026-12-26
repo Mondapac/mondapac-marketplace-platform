@@ -16,6 +16,7 @@ import {
 } from './overview-model.ts';
 import type { OverviewData } from './overview-types.ts';
 import type { SellerProgress } from '../progress-types.ts';
+import { dateFormat, listText } from '../../shared/intl.ts';
 
 const BAND_TONE: Record<HealthBand, BadgeTone> = {
   healthy: 'success',
@@ -280,7 +281,7 @@ export function MoneyTiles({
       <Tile
         key="days"
         label={t('payout-days')}
-        value={weekdaysOf(effective.weekdays).join(', ')}
+        value={listText(weekdaysOf(effective.weekdays, locale), locale)}
         hint={t('payout-time', { time: effective.localTime })}
       />,
     );
@@ -337,18 +338,22 @@ export function IdentityCard({
         <span className="text-fg-muted">{t('no-owner')}</span>
       ) : (
         <span className="flex flex-col">
-          <span>{progress.owner.displayName ?? t('owner-unnamed')}</span>
-          <span className="text-fg-muted">{progress.owner.email}</span>
+          <span>
+            <bdi>{progress.owner.displayName ?? t('owner-unnamed')}</bdi>
+          </span>
+          <span className="text-fg-muted">
+            <bdi>{progress.owner.email}</bdi>
+          </span>
         </span>
       ),
     ],
     [t('area'), progress.serviceAreaName ?? '–'],
     [
       t('joined'),
-      new Date(progress.createdAt).toLocaleDateString(zoneLocale ?? locale, {
+      dateFormat(zoneLocale ?? locale, {
         dateStyle: 'medium',
         timeZone: 'UTC',
-      }),
+      }).format(new Date(progress.createdAt)),
     ],
     ...(data.rate === null
       ? []
@@ -357,10 +362,10 @@ export function IdentityCard({
             t('commission'),
             data.rate.source === 'seller'
               ? t('commission-own', {
-                  rate: percentOfBps(data.rate.rateBps),
-                  market: percentOfBps(data.rate.marketRateBps),
+                  rate: percentOfBps(data.rate.rateBps, locale),
+                  market: percentOfBps(data.rate.marketRateBps, locale),
                 })
-              : t('commission-default', { rate: percentOfBps(data.rate.rateBps) }),
+              : t('commission-default', { rate: percentOfBps(data.rate.rateBps, locale) }),
           ],
         ] as [string, ReactNode][])),
   ];
@@ -374,7 +379,9 @@ export function IdentityCard({
           {initialsOf(name)}
         </span>
         <div className="flex min-w-0 flex-col">
-          <span className="font-semibold text-fg [overflow-wrap:anywhere]">{name}</span>
+          <span className="font-semibold text-fg [overflow-wrap:anywhere]">
+            <bdi>{name}</bdi>
+          </span>
           {storeUrl === null ? null : (
             <a
               className={`${link} text-sm [overflow-wrap:anywhere]`}

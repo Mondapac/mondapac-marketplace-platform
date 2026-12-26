@@ -1,11 +1,12 @@
 'use client';
 
 import { LinkMenu, type LinkMenuItem } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { HEALTH_QUEUE_LIST_PATH, type HealthQueuePage } from './health-types.ts';
 import type { OrphanPage } from './orphaned-types.ts';
+import { ltr } from '@mondapac/ui/format';
 
 /** The page the admin is on: its item is ticked, and "All sellers" is the way back. */
 export type QueuesCurrent = 'all' | 'needs-a-look' | 'without-owner';
@@ -35,7 +36,8 @@ async function orphanCount(): Promise<Count | null> {
   return result.ok ? { value: result.body.items.length, more: result.body.next !== null } : null;
 }
 
-const show = (count: Count): string => `${count.value}${count.more ? '+' : ''}`;
+const show = (count: Count, locale: string): string =>
+  ltr(`${count.value}${count.more ? '+' : ''}`, locale);
 
 /**
  * The Queues menu in the header of the Sellers pages: "Sellers that need a look" and "Sellers
@@ -52,6 +54,7 @@ export function SellersQueuesMenu({
   readonly canHealth: boolean;
   readonly canOrphaned: boolean;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('sellers.queues');
   const th = useTranslations('sellers.health-queue');
   const to = useTranslations('sellers.orphaned');
@@ -120,7 +123,7 @@ export function SellersQueuesMenu({
     unreadable || total === 0
       ? null
       : {
-          text: show({ value: total, more }),
+          text: show({ value: total, more }, pageLocale),
           accessibleName: t(more ? 'button-count-more' : 'button-count', { count: total }),
         };
 

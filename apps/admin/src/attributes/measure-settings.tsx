@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckboxRow, Select, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   BASE_UNIT,
   MEASURE_DIMENSIONS,
@@ -23,7 +23,6 @@ import { textIn, type MarketUnit } from './types.ts';
 export function MeasureSettings({
   form,
   units,
-  defaultLocale,
   savedUnits,
   locked,
   errors,
@@ -31,7 +30,6 @@ export function MeasureSettings({
 }: {
   readonly form: EditorForm;
   readonly units: readonly MarketUnit[];
-  readonly defaultLocale: string;
   /** Units the published attribute already offers: they stay on. Empty for a draft. */
   readonly savedUnits: readonly string[];
   /** True once published: the kind of quantity cannot change. */
@@ -39,10 +37,11 @@ export function MeasureSettings({
   readonly errors: FieldErrors;
   readonly onChange: (next: Partial<EditorForm>) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.editor');
   const tm = useTranslations('attributes.editor.measure');
   const label = (code: string) =>
-    textIn(units.find((unit) => unit.code === code)?.labels, defaultLocale, defaultLocale, code);
+    textIn(units.find((unit) => unit.code === code)?.labels, pageLocale, code);
   const msg = (path: string) => {
     const reason = errors[path];
     return reason === undefined ? undefined : t(`field.${fieldKey(reason)}`);

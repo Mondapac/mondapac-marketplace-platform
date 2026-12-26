@@ -1,13 +1,15 @@
 'use client';
 
+import { isolate } from '@mondapac/ui/format';
 import { Banner, Button, Card, Select } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { axisCandidates, secondAxisChoices } from './add-sizes.ts';
 import { pickLabel, variantTitle, type VariantRow } from './draft-content.ts';
 import type { DraftSaved, FormField } from './types.ts';
 import { VariantGridSection as VariantGrid } from './variant-grid-section.tsx';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
+import { midSentence } from '../../shared/intl.ts';
 
 /**
  * The variants of a platform product. A one-size product has one fixed variant and nothing to
@@ -56,6 +58,7 @@ export function VariantsSection({
   readonly onChange: (change: { rows: VariantRow[]; axes: string[] }) => void;
   readonly onAddSizes: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm');
   const removal = useConfirmRemove();
   const [picking, setPicking] = useState(false);
@@ -68,7 +71,7 @@ export function VariantsSection({
   const second = fields.find((field) => field.code === secondCode);
   const gridAxes = secondEligible ? axes.filter((axis) => axis !== secondCode) : axes;
   const choices = secondEligible ? secondAxisChoices(publishedAxes, fields, maxAxes) : [];
-  const nameOf = (field: FormField) => pickLabel(field.names, defaultLocale, field.code);
+  const nameOf = (field: FormField) => pickLabel(field.names, pageLocale, field.code);
 
   function addSecond() {
     if (picked === '') return;
@@ -183,20 +186,20 @@ export function VariantsSection({
           <h3 className="font-medium">{t('second.values-title', { type: nameOf(second) })}</h3>
           <Banner tone="info">{t('second.review')}</Banner>
           <p className="text-sm text-fg-muted">
-            {t('second.values-help', { type: nameOf(second).toLocaleLowerCase(defaultLocale) })}
+            {t('second.values-help', { type: midSentence(nameOf(second), pageLocale) })}
           </p>
           {rows.map((row, index) => (
             <div key={row.key} className="flex flex-col gap-2">
               <p className="font-medium">
-                {variantTitle(row, fields, defaultLocale, t('variant-n', { n: index + 1 }))}
+                <bdi>{variantTitle(row, fields, pageLocale, t('variant-n', { n: index + 1 }))}</bdi>
               </p>
               <Select
                 name={`variant.${row.key}.${second.code}`}
-                label={nameOf(second)}
+                label={isolate(nameOf(second), pageLocale)}
                 placeholder={t('attribute.unset')}
                 options={second.options.map((option) => ({
                   value: option.code,
-                  label: pickLabel(option.labels, defaultLocale, option.code),
+                  label: isolate(pickLabel(option.labels, pageLocale, option.code), pageLocale),
                 }))}
                 required
                 value={row.options[second.code] ?? ''}

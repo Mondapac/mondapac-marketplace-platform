@@ -15,13 +15,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { shortId } from '../shared/short-id.ts';
-import { languageName } from './activity-form.ts';
 import {
   API_ACTIVITIES,
   type ActivityChange,
   type ActivityRevision,
   type RevisionPage,
 } from './types.ts';
+import { languageName, partsText } from '../shared/intl.ts';
 
 const PAGE = 20;
 const GROUPS: readonly RevisionGroup[] = [
@@ -118,7 +118,7 @@ export function ActivityHistory({
           group: 'translations',
           label: t('field.name'),
           item: null,
-          locale: languageName(change.locale),
+          locale: languageName(change.locale, locale),
           before: change.before ?? empty,
           after: change.after ?? empty,
         };
@@ -158,13 +158,15 @@ export function ActivityHistory({
         const summary =
           item.action === 'baseline'
             ? t('baseline')
-            : [t(`action.${item.action}`), ...parts].join(' · ');
+            : partsText([t(`action.${item.action}`), ...parts], locale);
         return {
           no: item.no,
           title: t('revision', { number: item.no }),
           summary:
-            item.reason === null ? summary : `${summary} · ${t('reason', { reason: item.reason })}`,
-          meta: `${authorOf(item)} · ${instant(item.at)}`,
+            item.reason === null
+              ? summary
+              : partsText([summary, t('reason', { reason: item.reason })], locale),
+          meta: partsText([authorOf(item), instant(item.at)], locale),
           bulk: false,
           created: item.action === 'created' || item.action === 'baseline',
           counts,

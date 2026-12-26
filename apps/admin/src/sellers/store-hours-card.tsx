@@ -3,7 +3,7 @@
 import { Badge, Banner, Button, Card, DataList } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { dateFormat } from '../shared/intl.ts';
+import { dateFormat, listText } from '../shared/intl.ts';
 import { shortInstantInZone } from '../shared/format.ts';
 import { PAUSE_REASONS, type OpenPeriod, type SellerStoreHours } from './store-hours-types.ts';
 
@@ -41,7 +41,10 @@ function useHoursWords() {
       // A line breaks between two periods, never inside one.
       all.length === 0
         ? t('closed')
-        : all.map((one) => period(one).replace(/\s/gu, '\u00a0')).join(', '),
+        : listText(
+            all.map((one) => period(one).replace(/\s/gu, '\u00a0')),
+            locale,
+          ),
     date: (date: string) => format({ weekday: 'short', ...day }).format(at(date)),
     range: (first: string, last: string) => format(day).formatRange(at(first), at(last)),
     /** "17 h 20 min": time on the clock, not days, so that totals compare at a glance. */

@@ -35,8 +35,8 @@ export function SellerAnswers({
       return choice === undefined ? text : (inLocale(choice.labels, locale) ?? text);
     }
     return (
-      <span dir="auto" className="block whitespace-pre-line">
-        {text}
+      <span className="block whitespace-pre-line">
+        <bdi>{text}</bdi>
       </span>
     );
   }
@@ -45,8 +45,8 @@ export function SellerAnswers({
     <dl className="flex flex-col gap-3">
       {requirements.map((asked) => (
         <div key={asked.key} className="flex flex-col gap-1">
-          <dt dir="auto" className="text-sm text-fg-muted wrap-anywhere">
-            {inLocale(asked.locales, locale)?.title ?? asked.key}
+          <dt className="text-sm text-fg-muted wrap-anywhere">
+            <bdi>{inLocale(asked.locales, locale)?.title ?? asked.key}</bdi>
             {asked.required ? null : <> ({t('optional')})</>}
           </dt>
           <dd className="min-w-0 wrap-anywhere">{answerOf(asked)}</dd>

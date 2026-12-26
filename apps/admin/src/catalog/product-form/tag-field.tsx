@@ -1,10 +1,10 @@
 'use client';
 
 import { SearchSelect, type SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
-import { pickLabel } from './draft-content.ts';
+import { nameIn } from '../../shared/localized.ts';
 import type { TopicIssue } from './errors.ts';
 import { API_TOPICS, TAG_PAGE, type TopicChoice, type TopicPage, type TopicRef } from './types.ts';
 
@@ -17,18 +17,18 @@ export interface KnownTag {
 }
 export type KnownTags = Map<string, KnownTag>;
 
-const nameOfChoice = (choice: TopicChoice, locale: string): string =>
-  pickLabel(choice.names, locale, choice.slug);
+const nameOfChoice = (choice: TopicChoice, locale: string, defaultLocale: string): string =>
+  nameIn(choice.names, locale, choice.names[defaultLocale]) ?? choice.slug;
 
 /**
  * The tags the page has seen, by id: those the product read names (always up to date) and those
  * the admin picked in this session. Both the field and the banner name a tag from here.
  */
-export function useKnownTags(refs: readonly TopicRef[], defaultLocale: string): KnownTags {
+export function useKnownTags(refs: readonly TopicRef[], locale: string): KnownTags {
   const known = useRef<KnownTags>(new Map());
   for (const ref of refs) {
     known.current.set(ref.id, {
-      name: pickLabel(ref.names, defaultLocale, ref.name ?? ref.slug),
+      name: nameIn(ref.names, locale, ref.name) ?? ref.slug,
       archived: ref.status === 'archived',
     });
   }
@@ -76,6 +76,7 @@ export function TagField({
 }: {
   readonly ids: readonly string[];
   readonly known: KnownTags;
+  /** The Market's default locale: a tag with neither the page's language nor English shows it. */
   readonly defaultLocale: string;
   /** The freeze refusals about tags, told as one sentence each next to the control. */
   readonly issues: readonly TopicIssue[];
@@ -83,6 +84,7 @@ export function TagField({
   readonly canRead: boolean;
   readonly onChange: (ids: string[]) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm');
   const labelId = useId();
   const [results, setResults] = useState<readonly TopicChoice[]>([]);
@@ -142,7 +144,7 @@ export function TagField({
           <ul aria-labelledby={labelId} className="flex flex-wrap gap-1.5 text-sm text-fg">
             {ids.map((id) => (
               <li key={id} className="max-w-full break-words rounded-md bg-muted px-2 py-1">
-                {chipLabel(t, known.get(id))}
+                <bdi>{chipLabel(t, known.get(id))}</bdi>
               </li>
             ))}
           </ul>
@@ -154,7 +156,7 @@ export function TagField({
 
   const optionOf = (choice: TopicChoice): SearchSelectOption => ({
     value: choice.id,
-    label: nameOfChoice(choice, defaultLocale),
+    label: nameOfChoice(choice, pageLocale, defaultLocale),
     ...(GROUPS.has(choice.group) ? { description: t(`tags.group.${choice.group}`) } : {}),
   });
   const value: SearchSelectOption[] = ids.map((id) => ({
@@ -190,7 +192,10 @@ export function TagField({
         for (const option of next) {
           const choice = results.find((item) => item.id === option.value);
           if (choice !== undefined && !known.has(choice.id)) {
-            known.set(choice.id, { name: nameOfChoice(choice, defaultLocale), archived: false });
+            known.set(choice.id, {
+              name: nameOfChoice(choice, pageLocale, defaultLocale),
+              archived: false,
+            });
           }
         }
         onChange(next.map((option) => option.value));

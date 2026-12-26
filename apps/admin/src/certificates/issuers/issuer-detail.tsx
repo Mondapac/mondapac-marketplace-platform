@@ -62,7 +62,9 @@ export function IssuerDetailView({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold wrap-anywhere">{issuer.displayName}</h2>
+          <h2 className="text-xl font-semibold wrap-anywhere">
+            <bdi>{issuer.displayName}</bdi>
+          </h2>
           <IssuerStateBadge state={issuer.state} />
         </div>
         {canEdit ? (

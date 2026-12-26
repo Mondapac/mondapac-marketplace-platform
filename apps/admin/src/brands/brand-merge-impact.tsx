@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, Icon, SkeletonRows } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { API_BRANDS, type MergeImpact } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 export type ImpactState =
   | { readonly kind: 'none' }
@@ -74,6 +75,7 @@ export function MergeImpactBox({
   readonly state: ImpactState;
   readonly onRetry: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('brands.impact');
   if (state.kind === 'none') return null;
   if (state.kind === 'loading') return <SkeletonRows label={t('loading')} rows={3} />;
@@ -93,12 +95,15 @@ export function MergeImpactBox({
   const repeats = going.filter((source) => source.repeat);
   const quoted = (names: readonly string[]): string =>
     names.length <= SHOWN
-      ? names.map((name) => `“${name}”`).join(', ')
+      ? listText(
+          names.map((name) => `“${name}”`),
+          pageLocale,
+        )
       : t('and-more', {
-          names: names
-            .slice(0, SHOWN)
-            .map((name) => `“${name}”`)
-            .join(', '),
+          names: listText(
+            names.slice(0, SHOWN).map((name) => `“${name}”`),
+            pageLocale,
+          ),
           count: names.length - SHOWN,
         });
   /** «1 slider (“Home”)»: names only when the caller may see every one of them. */
@@ -146,7 +151,7 @@ export function MergeImpactBox({
         ...(totals.content.menuPages > 0 ? [t('menu')] : []),
       ];
       if (parts.length > 0) {
-        lines.push(t('content', { parts: parts.join(', '), name: target.name }));
+        lines.push(t('content', { parts: listText(parts, pageLocale), name: target.name }));
       }
     }
     const forwards = going.flatMap((source) => (source.redirect === null ? [] : [source.redirect]));

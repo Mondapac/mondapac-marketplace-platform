@@ -1,5 +1,7 @@
 'use client';
 
+import { isolate } from '@mondapac/ui/format';
+import { sizeText } from '../../certificates/file-size.ts';
 import {
   Banner,
   Button,
@@ -11,14 +13,13 @@ import {
   SkeletonRows,
   TextField,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../../api/client.ts';
 import {
   CERT_BASE,
   FILE_TYPES,
   MAX_FILE_BYTES,
-  fileSize,
   mediaLabel,
   type CertCreated,
   type CertListItem,
@@ -28,6 +29,7 @@ import {
   type PublishedVariant,
 } from './certificate-types.ts';
 import { readable } from './types.ts';
+import { partsText } from '../../shared/intl.ts';
 
 export type CertDialogMode =
   { readonly kind: 'new' } | { readonly kind: 'finish'; readonly item: CertListItem };
@@ -131,6 +133,7 @@ export function CertificateDialog({
   onCreated,
   onSent,
 }: CertificateDialogProps) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm.certs');
   const tf = useTranslations('catalog.productForm.certs.dialog');
   const finishing = mode.kind === 'finish';
@@ -181,7 +184,10 @@ export function CertificateDialog({
     setAttached(
       d.documents[0] === undefined
         ? null
-        : { kind: mediaLabel(d.documents[0].mediaType), size: fileSize(d.documents[0].byteSize) },
+        : {
+            kind: mediaLabel(d.documents[0].mediaType),
+            size: sizeText(d.documents[0].byteSize, pageLocale),
+          },
     );
     const mine = d.coverage.filter((entry) => entry.productId === productId);
     const whole = mine.length === 0 || mine.some((entry) => entry.variantId === null);
@@ -629,12 +635,12 @@ export function CertificateDialog({
                         <div key={variant.id}>
                           {variant.group !== '' && variant.group !== variants[index - 1]?.group ? (
                             <p className="pt-2 text-xs font-semibold text-fg-muted">
-                              {variant.group}
+                              <bdi>{variant.group}</bdi>
                             </p>
                           ) : null}
                           <CheckboxRow
                             touch
-                            label={variant.label}
+                            label={isolate(variant.label, pageLocale)}
                             disabled={sending}
                             checked={picked.includes(variant.id)}
                             {...(errors.covers !== undefined && index === 0
@@ -670,7 +676,7 @@ export function CertificateDialog({
                 <Icon name="file" className="shrink-0 text-icon" />
                 <span className="min-w-0 flex-1 break-words text-sm text-fg">
                   {file !== null
-                    ? `${file.name} · ${fileSize(file.size)}`
+                    ? partsText([file.name, sizeText(file.size, pageLocale)], pageLocale)
                     : attached !== null
                       ? tf('field.attached', attached)
                       : ''}

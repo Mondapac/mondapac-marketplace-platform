@@ -1,9 +1,10 @@
 'use client';
 
 import { Button, LoadError } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { partsText } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import type { TaxRuleHistoryBody, TaxRuleVersion } from './types.ts';
 
@@ -22,6 +23,7 @@ export function CategoryTaxHistory({
   readonly labelOf: (code: string | null) => string;
 }) {
   const t = useTranslations('categories.tax');
+  const locale = useLocale();
   const instant = useInstant();
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -73,13 +75,21 @@ export function CategoryTaxHistory({
               <li key={item.version} className="flex flex-col gap-1 px-4 py-3 text-sm">
                 <span className="font-medium">
                   {t('history-version', { version: item.version })}:{' '}
-                  {item.choice === 'parent' ? t('use-parent') : labelOf(item.taxCategoryCode)}
+                  {item.choice === 'parent' ? (
+                    t('use-parent')
+                  ) : (
+                    <bdi>{labelOf(item.taxCategoryCode)}</bdi>
+                  )}
                 </span>
                 <span className="text-fg-muted">
-                  {item.by.displayName ?? t('unknown-author')}, {instant(item.at)}
+                  {partsText(
+                    [item.by.displayName ?? t('unknown-author'), instant(item.at)],
+                    locale,
+                    ', ',
+                  )}
                 </span>
-                <span dir="auto" className="break-words">
-                  {item.reason}
+                <span className="break-words">
+                  <bdi>{item.reason}</bdi>
                 </span>
               </li>
             ))}

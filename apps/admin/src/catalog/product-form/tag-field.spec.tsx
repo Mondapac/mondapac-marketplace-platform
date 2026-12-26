@@ -58,7 +58,7 @@ describe.each(MARKETS)('TagField in market $code', ({ locale, names }) => {
     canRead?: boolean;
   }) {
     const [ids, setIds] = useState<string[]>(start);
-    const known = useKnownTags(refs, locale);
+    const known = useKnownTags(refs, 'en-AU');
     return (
       <TagField
         ids={ids}

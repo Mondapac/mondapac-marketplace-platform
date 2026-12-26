@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, LoadError, SkeletonRows } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { initialsOf } from './brand-initials.ts';
@@ -12,6 +12,7 @@ import {
   type SimilarBrand,
   type SimilarBrands,
 } from './types.ts';
+import { partsText } from '../shared/intl.ts';
 
 type SimilarState =
   | { readonly kind: 'loading' }
@@ -66,6 +67,7 @@ export function SimilarBrandsCard({
   readonly dirty: boolean;
   readonly onUse: (brand: SimilarBrand) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('brands.page.similar');
   const tl = useTranslations('load');
   const { state, retry } = useSimilarBrands(brandId, reloadKey);
@@ -76,13 +78,16 @@ export function SimilarBrandsCard({
   const waits = canEdit && dirty && items.length > 0;
 
   const whyOf = (brand: SimilarBrand): string =>
-    [
-      t('products', { count: brand.productCount }),
-      brand.similarity === 'close-spelling'
-        ? t('why.close-spelling', { letters: brand.lettersApart ?? 1 })
-        : t(`why.${brand.similarity}`),
-      ...(brand.matchedAlias === null ? [] : [t('alias', { alias: brand.matchedAlias })]),
-    ].join(' · ');
+    partsText(
+      [
+        t('products', { count: brand.productCount }),
+        brand.similarity === 'close-spelling'
+          ? t('why.close-spelling', { letters: brand.lettersApart ?? 1 })
+          : t(`why.${brand.similarity}`),
+        ...(brand.matchedAlias === null ? [] : [t('alias', { alias: brand.matchedAlias })]),
+      ],
+      pageLocale,
+    );
 
   return (
     <section
@@ -132,7 +137,7 @@ export function SimilarBrandsCard({
                       className="font-semibold wrap-anywhere text-link underline"
                       href={brandPath(brand.id)}
                     >
-                      {brand.name}
+                      <bdi>{brand.name}</bdi>
                     </a>
                     <p className="m-0 text-sm wrap-anywhere text-fg-muted">{whyOf(brand)}</p>
                   </div>

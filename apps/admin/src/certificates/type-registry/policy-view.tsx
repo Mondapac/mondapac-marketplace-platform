@@ -105,7 +105,9 @@ export function PolicyView({
                 key={row.selector === 'handling' ? `h:${row.handling}` : `c:${row.categoryId}`}
                 className="flex flex-wrap items-baseline gap-x-3 wrap-anywhere"
               >
-                <span className="font-medium">{rowName(row)}</span>
+                <span className="font-medium">
+                  <bdi>{rowName(row)}</bdi>
+                </span>
                 <span>{basis(row.basis)}</span>
                 <span className="text-sm text-fg-muted">
                   {row.selector === 'handling' ? t('kind.handling') : t('kind.category')}
@@ -118,7 +120,7 @@ export function PolicyView({
         policy.published.reason.text !== undefined ? (
           <p className="wrap-anywhere">
             <span className="text-fg-muted">{t('reason')}: </span>
-            {policy.published.reason.text}
+            <bdi>{policy.published.reason.text}</bdi>
           </p>
         ) : null}
       </section>

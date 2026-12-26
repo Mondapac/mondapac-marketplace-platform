@@ -1,7 +1,7 @@
 'use client';
 
 import { ActionRow, Banner, Button, Card, Select, TextField, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -14,6 +14,7 @@ import {
 import { decisionProblemOf, type DecisionProblem } from './decision-errors.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import type { ReviewRegister } from './review-types.ts';
+import { listText } from '../shared/intl.ts';
 
 const OUTCOMES = ['active', 'not-found', 'cancelled'] as const;
 
@@ -89,6 +90,7 @@ export function DecisionPanel({
   readonly canSettleTax?: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations();
   const instant = useInstant();
   const router = useRouter();
@@ -159,11 +161,12 @@ export function DecisionPanel({
   const activityNames =
     checklist.state !== 'ready'
       ? ''
-      : checklist.groups
-          .map((group) =>
+      : listText(
+          checklist.groups.map((group) =>
             group.main ? t('sellers.decision.activities.main', { name: group.title }) : group.title,
-          )
-          .join(', ');
+          ),
+          pageLocale,
+        );
   const requestedMain =
     checklist.state === 'ready' && checklist.source === 'requested'
       ? checklist.groups.find((group) => group.main)

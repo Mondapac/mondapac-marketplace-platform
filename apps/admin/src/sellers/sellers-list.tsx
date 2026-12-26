@@ -26,7 +26,7 @@ import { callApi } from '../api/client.ts';
 import { SalesSavedViews } from '../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../sales/sales-saved.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { numberFormat, partsText } from '../shared/intl.ts';
 import { When } from '../shared/when.tsx';
 import { areaName } from './format.ts';
 import {
@@ -422,7 +422,7 @@ export function SellersList({
             ) : (
               <span className="block min-w-0">
                 <span className="block wrap-anywhere text-fg">
-                  {row.owner.displayName ?? t('owner-unnamed')}
+                  <bdi>{row.owner.displayName ?? t('owner-unnamed')}</bdi>
                 </span>
                 <span className="block wrap-anywhere text-fg-muted">
                   <EmailText address={row.owner.email} />
@@ -466,7 +466,7 @@ export function SellersList({
             const extra = row.activityCount - 1;
             return (
               <span className="block min-w-0 wrap-anywhere">
-                {main ?? t('activity-unknown')}
+                <bdi>{main ?? t('activity-unknown')}</bdi>
                 {extra > 0 ? (
                   <span className="text-fg-muted">{` ${t('activity-more', { count: extra })}`}</span>
                 ) : null}
@@ -512,10 +512,12 @@ export function SellersList({
             href={`/sellers/${encodeURIComponent(row.sellerId)}`}
             className="font-medium text-link wrap-anywhere underline focus-visible:outline-2 focus-visible:outline-focus"
           >
-            {row.storeName ?? unnamed}
+            <bdi>{row.storeName ?? unnamed}</bdi>
           </a>
           {row.slug === null ? null : (
-            <span className="text-xs text-fg-muted wrap-anywhere">{row.slug}</span>
+            <span className="text-xs text-fg-muted wrap-anywhere">
+              <bdi>{row.slug}</bdi>
+            </span>
           )}
           {row.origin === 'invitation' ? (
             <span className="text-xs text-fg-muted">{t('invited')}</span>
@@ -592,17 +594,25 @@ export function SellersList({
   );
 
   // What a saved filter holds, in words (the save dialog shows it).
-  const summary = [
-    t(`tab.${query.view}`),
-    // The search text and a postcode are never saved, so their chips are not in the summary.
-    ...chips
-      .filter((chip) => chip.key !== 'search' && chip.key !== 'postcode')
-      .map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort ||
-    query.direction !== defaultDirection(query.sort, query.view)
-      ? [ts('saved.summary-sort', { field: `${t(`sort.field.${query.sort}`)}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`tab.${query.view}`),
+      // The search text and a postcode are never saved, so their chips are not in the summary.
+      ...chips
+        .filter((chip) => chip.key !== 'search' && chip.key !== 'postcode')
+        .map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort ||
+      query.direction !== defaultDirection(query.sort, query.view)
+        ? [
+            ts('saved.summary-sort-order', {
+              field: t(`sort.field.${query.sort}`),
+              order: sortOrder,
+            }),
+          ]
+        : []),
+    ],
+    locale,
+  );
 
   const table = (
     <div className="flex flex-col gap-4">

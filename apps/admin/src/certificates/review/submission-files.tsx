@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { FileDownload } from '../file-download.tsx';
 import { sizeText } from '../file-size.ts';
 import { API_CERTIFICATES, type ReviewDocument, type ReviewRequirement } from './types.ts';
@@ -37,6 +37,7 @@ export function SubmissionFiles({
   readonly certificateId: string;
   readonly files: readonly NumberedFile[];
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('certificates.review.documents');
   return (
     <ul className="flex flex-col gap-1">
@@ -47,7 +48,7 @@ export function SubmissionFiles({
               n,
               type: FILE_TYPES[file.mediaType ?? ''] ?? file.mediaType ?? '?',
               pages: file.pageCount ?? 0,
-              size: sizeText(file.byteSize ?? 0),
+              size: sizeText(file.byteSize ?? 0, pageLocale),
             })}
           </span>
           {file.documentId === undefined ? null : (

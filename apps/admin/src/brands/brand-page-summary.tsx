@@ -72,7 +72,7 @@ function MergeStatus({
           {open.slice(0, STATUS_MERGES).map((merge) => (
             <li key={merge.mergeId} className="flex flex-col gap-1">
               <a className="wrap-anywhere text-link underline" href={brandPath(merge.source.id)}>
-                {merge.source.name}
+                <bdi>{merge.source.name}</bdi>
               </a>
               <span className="text-fg-muted">
                 {t('until', { date: day(merge.here?.undoUntil ?? merge.mergedAt) })}
@@ -209,7 +209,9 @@ export function BrandSummary({
                 className="size-10 shrink-0 rounded-md border border-line bg-surface object-contain p-0.5"
               />
             )}
-            <span className="min-w-0 font-semibold wrap-anywhere text-fg">{name}</span>
+            <span className="min-w-0 font-semibold wrap-anywhere text-fg">
+              <bdi>{name}</bdi>
+            </span>
           </div>
         </div>
         {/* No product has a proposed brand yet: the Status card says how many use its name. */}
@@ -234,7 +236,7 @@ export function BrandSummary({
               <dt className="text-fg-muted">{tb('proposed-by')}</dt>
               <dd className="m-0 break-words">
                 <a className="text-link underline" href={`/sellers/${brand.proposedBySellerId}`}>
-                  {brand.proposedBySellerName ?? tb('seller-fallback')}
+                  <bdi>{brand.proposedBySellerName ?? tb('seller-fallback')}</bdi>
                 </a>
                 {brand.unbrandedProductCount === null ? null : (
                   <span className="block text-fg-muted">
@@ -249,7 +251,7 @@ export function BrandSummary({
               <dt className="text-fg-muted">{t('status.merged-into')}</dt>
               <dd className="m-0 break-words">
                 <a className="text-link underline" href={brandPath(brand.mergedIntoId)}>
-                  {brand.mergedIntoName ?? t('another-brand')}
+                  <bdi>{brand.mergedIntoName ?? t('another-brand')}</bdi>
                 </a>
               </dd>
             </>
