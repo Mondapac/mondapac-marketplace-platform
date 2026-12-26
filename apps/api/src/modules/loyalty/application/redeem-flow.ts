@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
 import { takePoints } from '../domain/ledger';
@@ -16,7 +16,7 @@ import {
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
-import { announcedEnd, lifeOf } from './points-life-now';
+import { lifeOf, writtenEnd } from './points-life-now';
 import { isOpen } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
@@ -93,6 +93,8 @@ export interface MyPoints {
   readonly expiryMonths: number | null;
   /** The last day the usable points can be used, once that is near. */
   readonly endsOn: string | null;
+  /** That day has passed: the points go within two days, unless an order of before still comes in. */
+  readonly endIsOver: boolean;
   /** Points beside those of a purchase; null: none is on. */
   readonly activities: MyActivities | null;
   /** The newest first: how a buyer who lost the id of one finds where the points went. */
@@ -167,7 +169,7 @@ export async function viewMyPoints(
       const { on } = await deps.redemptions.switchState(market);
       const available = account?.available ?? 0n;
       const life = await lifeOf(deps, market);
-      const endsAt = life && account && announcedEnd(account, life, now);
+      const endsAt = life && account && writtenEnd(account, life, now);
       const standingOf = (reward: Reward): RewardStanding => {
         if (!on || !offered.has(reward.id)) return 'NOT_AVAILABLE';
         const limit = limitReached(reward, taken, now, settings.timeZone);
@@ -185,6 +187,7 @@ export async function viewMyPoints(
           .map((reward) => ({ reward, standing: standingOf(reward) })),
         expiryMonths: version?.expiryMonths ?? null,
         endsOn: endsAt && lastDayOf(endsAt, settings.timeZone),
+        endIsOver: endsAt !== null && Temporal.Instant.compare(endsAt, now) <= 0,
         activities: await myActivities(deps, market, accountId, terms, now, {
           timeZone: settings.timeZone,
           hasOrdered,

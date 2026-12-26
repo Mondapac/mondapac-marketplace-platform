@@ -9,7 +9,7 @@ import type { ProgramPolicy } from './ports/loyalty-policy';
 import type { PointsRepository } from './ports/points.repository';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
-import { announcedEnd, lifeOf, sameEnd } from './points-life-now';
+import { writtenEnd, lifeOf, sameEnd } from './points-life-now';
 
 // The end of points that nobody used (marketing plan section 10; PR 6.7). An end is written on the
 // account some 30 days ahead, which is what the reminders and the buyer's page read, and the points end
@@ -107,8 +107,8 @@ function endingOf(
   life: PointsLife,
   now: Temporal.Instant,
 ): EndingPoints | null {
-  const endsAt = announcedEnd(account, life, now);
-  if (endsAt === null) return null;
+  const endsAt = writtenEnd(account, life, now);
+  if (endsAt === null || Temporal.Instant.compare(endsAt, now) <= 0) return null;
   const { accountId, available } = account;
   return { accountId, points: available, endsAt, months: endOf(account.activeAt, life).months };
 }

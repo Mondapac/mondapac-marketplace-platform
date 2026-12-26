@@ -368,18 +368,22 @@ row, and the account goes on.
   comes nearer. So there is always time for both reminders.
 - **A refund after the end** takes its share back and undoes as much of the end (an EXPIRY above zero), or the
   same points would go twice. `accounts.ended_points` holds what can still be undone, of points given up to
-  `ended_at`. When some points were used and some ended, the ended ones count first, for the buyer.
-- **Points that come back** from a reward that could not be made take the end off: 30 days start again.
+  `ended_at`. When some points were used and some ended, the ended ones count first, for the buyer. All ends share one number, so with
+  a life of a month or two a refund may undo a little of an older end too; never more than really ended.
+- **Points that come back** from a reward that could not be made take the end off: 30 days start again. A buyer can repeat
+  that, and gains only time.
 - **Points on their way** stop it: they are of a purchase that is not over.
 - **A published change of `expiry_months`** counts from the day it starts. A shorter life ends nothing before.
-- **Nothing ends while a buyer could not use the points:** the program is off, the tax answer is missing, an
+- **Nothing ends while no buyer could use points:** the program is off, the tax answer is missing, an
   admin stopped the rewards, `loyalty.lossNoticeOn` is off, or no version with a reward that is
-  on is in force. The job then takes every written end off, and later the 30 days start again.
+  on is in force. The job then takes every written end off, and later the 30 days start again. A
+  reward that is on but that its owner cannot make now does not stop it (FE-20261226-points-end-reward-unavailable).
 - **An order from the platform's own shop** counts as a purchase like any other.
 - **The reminders** are sent by notifications, about 30 and 7 days before
   ([points-end-reminders.md](../notifications/points-end-reminders.md)). They ask `LOYALTY_ENDING_FACADE`.
   The points end also when a mail never left (FE-20261226-points-end-without-reminder).
-- `GET loyalty/mine` has `endsOn`, the last day, and Your rewards shows it in place of how long points stay.
+- `GET loyalty/mine` has `endsOn`, the last day, and Your rewards shows it in place of how long points stay. `endIsOver`
+  is true in the 48 hours after it.
 - For PR 6.9: "points that end within 30 days" are the accounts with `ends_at`.
 
 ## An erased buyer (R22)

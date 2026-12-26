@@ -265,6 +265,14 @@ describe('the points on the Rewards page', () => {
     expect(points.queryByText(/Your points are safe/u)).toBeNull();
   });
 
+  it('says what happens after the last day, until the points are gone', async () => {
+    answers[POINTS] = mine({ endsOn: '2027-03-12', endIsOver: true });
+    await draw();
+    const points = within(await section());
+    expect(points.getByText(/^The last day of your points was March 12, 2027\./u)).toBeTruthy();
+    expect(points.queryByText(/^Your points (stay|end)/u)).toBeNull();
+  });
+
   describe('with more ways to earn', () => {
     const way = (kind: string, over: Record<string, unknown> = {}) => ({
       kind,

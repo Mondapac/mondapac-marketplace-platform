@@ -24,11 +24,11 @@ The job `notifications.points-end-reminders` (every 15 minutes, `SendPointsEndRe
 ## The text
 
 `notifications.points-ending` in `platform/mail/texts/parts/points-mails.ts`, the same for both reminders. The
-sentences with the conditions are locked. `months` and `months-one` are phrases. When a text is missing in the
+sentences with the conditions are locked. `points`, `months` and their `-one` forms are phrases. When a text is missing in the
 buyer's language, the whole mail is English.
 
-**The owner has not approved the text yet.** It was shown to them on 26 December 2026. Do not turn
-`loyalty.enabled` on before that.
+The owner approved the text on 26 December 2026, before its second paragraph was made stricter ("place and pay
+for", "if you have enough points"). **They still have to confirm that paragraph** before `loyalty.enabled`.
 
 ## Deploy
 

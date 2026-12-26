@@ -39,8 +39,10 @@ const POINTS_CHANGE_ROWS = {
 } as const;
 export type PointsChangeRow = keyof typeof POINTS_CHANGE_ROWS;
 
-/** The `{months}` of the reminder that points end. */
+/** The `{points}` and the `{months}` of the reminder that points end. */
 const POINTS_ENDING_ROWS = {
+  points: '{count} {name} points',
+  'points-one': '1 {name} point',
   months: '{count} months',
   'months-one': '1 month',
 } as const;
@@ -137,9 +139,9 @@ export const MAIL_PARTS = {
         id: 'opening',
         type: 'paragraph',
         name: 'What ends and when',
-        text: 'You have {points} {name} points. They end at the end of {day}. Points end after {months} without an order.',
+        text: 'You have {points}. They end at the end of {day}. Points end after {months} without an order.',
         lock: 'condition',
-        slots: named('points', 'name', 'day', 'months'),
+        slots: named('points', 'day', 'months'),
       },
       {
         id: 'keep-them',
@@ -167,7 +169,7 @@ export const MAIL_PARTS = {
     phrases: Object.entries(POINTS_ENDING_ROWS).map(phrase),
     samples: {
       name: 'Mondapoint',
-      points: '1,240',
+      points: '1,240 Mondapoint points',
       day: '12 March 2027',
       months: '12 months',
       pointsUrl: 'https://www.mondapac.com.au/account/rewards',

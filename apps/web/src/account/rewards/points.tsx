@@ -145,7 +145,7 @@ export function Points({
   readonly onWindow: (isOpen: boolean) => void;
 }) {
   const { t, locale, nameOf, titleOf, termsOf, limitsOf } = usePointsWords(creditWaits);
-  const { available, pending, expiryMonths, endsOn, redemptions } = points;
+  const { available, pending, expiryMonths, endsOn, endIsOver, redemptions } = points;
   const [asked, setAsked] = useState<{
     readonly reward: PointsReward;
     readonly points: MyPoints;
@@ -189,7 +189,11 @@ export function Points({
           <p>{t('none-body')}</p>
         ) : null}
         {endsOn !== null ? (
-          <p>{t('end', { day: formatDate(endsOn, locale, { dateStyle: 'long' }) })}</p>
+          <p>
+            {t(endIsOver ? 'end-over' : 'end', {
+              day: formatDate(endsOn, locale, { dateStyle: 'long' }),
+            })}
+          </p>
         ) : expiryMonths === null ? null : (
           <p>{t('stay', { months: expiryMonths })}</p>
         )}

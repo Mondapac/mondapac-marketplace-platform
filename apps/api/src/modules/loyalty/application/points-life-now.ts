@@ -1,5 +1,4 @@
-import { Temporal } from '@mondapac/shared-kernel';
-import type { Clock, MarketContext } from '@mondapac/shared-kernel';
+import type { Clock, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PointsAccount } from '../domain/ledger';
 import { plannedEnd, type PointsLife } from '../domain/points-life';
 import { isOpen, type ProgramPolicy } from './ports/loyalty-policy';
@@ -14,8 +13,8 @@ interface LifeDependencies {
 }
 
 /**
- * How long points last now; null: nothing ends, because a buyer could not use them or would not be
- * told. Inside a unit.
+ * How long points last now; null: nothing ends, because no reward is on or a buyer would not be told.
+ * Whether an owner could make a reward right now is not asked. Inside a unit.
  */
 export async function lifeOf(
   { policy, programs, redemptions, clock }: LifeDependencies,
@@ -38,13 +37,16 @@ export async function lifeOf(
 export const sameEnd = (a: PointsAccount['endsAt'], b: PointsAccount['endsAt']) =>
   a === null || b === null ? a === b : a.equals(b);
 
-/** The end a buyer is told: null when it is over, or no longer holds and the job will take it off. */
-export function announcedEnd(
+/**
+ * The end written on the account while it holds; null when the job will take it off. Until the job takes
+ * the points it may be over.
+ */
+export function writtenEnd(
   account: PointsAccount,
   life: PointsLife,
   now: Temporal.Instant,
 ): PointsAccount['endsAt'] {
   const { endsAt } = account;
-  if (endsAt === null || Temporal.Instant.compare(endsAt, now) <= 0) return null;
+  if (endsAt === null) return null;
   return sameEnd(plannedEnd(account, life, now), endsAt) ? endsAt : null;
 }

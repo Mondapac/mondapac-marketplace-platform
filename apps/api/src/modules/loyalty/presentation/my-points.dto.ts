@@ -105,6 +105,11 @@ export class MyPointsBody {
   })
   endsOn!: string | null;
   @ApiProperty({
+    description:
+      'That day has passed. The points go within two days, unless an order of before comes in.',
+  })
+  endIsOver!: boolean;
+  @ApiProperty({
     nullable: true,
     type: MyActivitiesBody,
     description: 'Ways to earn beside purchases; null: none is on.',
@@ -188,6 +193,7 @@ export const myPointsBody = (view: MyPoints): MyPointsBody => ({
   })),
   expiryMonths: view.expiryMonths,
   endsOn: view.endsOn,
+  endIsOver: view.endIsOver,
   activities: view.activities && {
     ...view.activities,
     ways: view.activities.ways.map((way) => ({ ...way })),

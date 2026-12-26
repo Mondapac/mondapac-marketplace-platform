@@ -30,13 +30,17 @@ export function pointsEndingMail(input: {
   const { ending, pointsUrl, locale, timeZone, translated } = input;
   const count = (value: number | bigint) =>
     new Intl.NumberFormat(numberLocale(locale)).format(value);
+  const name = plainLine(input.pointsName);
   return renderMail(
     'notifications.points-ending',
     (texts) => ({
-      name: plainLine(input.pointsName),
-      points: count(ending.points),
+      name,
+      // In the language of the whole mail, so all are in one language.
+      points: fill(texts[ending.points === 1n ? 'points-one' : 'points'] ?? '', {
+        count: count(ending.points),
+        name,
+      }),
       day: lastDay(ending.endsAt, locale, timeZone),
-      // In the language of the whole mail, so both are in one language.
       months: fill(texts[ending.months === 1 ? 'months-one' : 'months'] ?? '', {
         count: count(ending.months),
       }),

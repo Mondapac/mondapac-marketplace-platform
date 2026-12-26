@@ -38,6 +38,13 @@ describe('the reminder that points end', () => {
     });
   });
 
+  it('writes one point as one', () => {
+    const endsAt = Temporal.Instant.from('2027-03-12T13:00:00Z');
+    expect(mail({ ending: { points: 1n, endsAt, months: 12 } }).text).toContain(
+      'You have 1 Mondapoint point. They end',
+    );
+  });
+
   it('writes one month as a word, the day of the Market, and a typed name on one line', () => {
     const ending = { points: 5n, endsAt: Temporal.Instant.from('2027-03-13T00:00:00Z'), months: 1 };
     const { subject, text } = mail({

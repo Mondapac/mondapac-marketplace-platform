@@ -316,6 +316,12 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
         endsAt,
       });
       expect(await seen()).toBe('2027-03-12');
+      // Over, but an order of that day may still come in.
+      points.accounts.set(BUYER, { ...points.accounts.get(BUYER)!, endsAt: clock.now() });
+      expect(await new ViewMyPoints(gate, deps).execute(buyer, {})).toMatchObject({
+        value: { available: 1000n, endIsOver: true },
+      });
+      points.accounts.set(BUYER, { ...points.accounts.get(BUYER)!, endsAt });
       // Points that come back from a reward that failed get their 30 days again.
       refusal = { retry: false, code: 'wallet.cap-exceeded' };
       expect(await make(await held())).toBe('returned');
@@ -389,6 +395,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       ],
       expiryMonths: 12,
       endsOn: null,
+      endIsOver: false,
       activities: null,
       redemptions: [],
       plans: [],

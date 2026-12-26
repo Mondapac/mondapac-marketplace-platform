@@ -104,6 +104,8 @@ export interface MyPoints {
   readonly expiryMonths: number | null;
   /** The last day with the usable points, "2027-03-12", once that is near. */
   readonly endsOn: string | null;
+  /** That day has passed; the points are taken a little later. */
+  readonly endIsOver: boolean;
   /** The cheapest first. */
   readonly rewards: readonly PointsReward[];
   /** Null: none is on. */
@@ -227,6 +229,7 @@ export function pointsOf(json: Record<string, unknown>): MyPoints | 'none' | und
     expiryMonths: isAbove0(expiryMonths) ? expiryMonths : null,
     // An API of before PR 6.7 does not send it.
     endsOn: typeof endsOn === 'string' && DAY.test(endsOn) ? endsOn : null,
+    endIsOver: json['endIsOver'] === true,
     rewards,
     activities: activitiesOf(json.activities),
     redemptions: redemptions.flatMap((entry) => redemptionOf(entry, plans) ?? []),

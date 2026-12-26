@@ -1076,6 +1076,7 @@
       "on-the-way-short": "{count, plural, other {# on the way}}",
       "stay": "{months, plural, one {Your points stay as long as you buy once a month.} other {Your points stay as long as you buy once every # months.}}",
       "end": "Your points end on {day}. To keep them, place and pay for an order by then.",
+      "end-over": "The last day of your points was {day}. If you paid for an order by then, your points stay. This can take up to 2 days to show.",
       "use-title": "Use your points",
       "nothing": "You can’t use points right now. Your points are safe.",
       "nothing-now": "You can’t use points right now.",
