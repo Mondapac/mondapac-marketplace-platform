@@ -15,7 +15,14 @@ import {
   type TaxSettler,
   type TaxStandingState,
 } from '../../domain/tax-registration-standing';
+import {
+  buyingClosedReason,
+  buyingClosesAt,
+  type BuyingClosedReason,
+  type BuyingGateFacts,
+} from '../../domain/buying-gate';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
+import type { BuyingGatePolicy, UnregisteredSellersTopic } from '../ports/buying-gate';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
 import type { TaxEvidenceRepository } from '../ports/tax-evidence';
@@ -97,6 +104,15 @@ export interface TaxChangeView {
   }[];
 }
 
+/** Whether the answer closes the seller for buying (ADR-0073 decision 3; tax section PR 0.6). */
+export interface TaxBuyingView {
+  /** False: the Market does not enforce the gate, and `reason` is what would close the seller. */
+  readonly enforced: boolean;
+  readonly reason: BuyingClosedReason | null;
+  /** When a difference closes a seller that is open. */
+  readonly closesAt: Temporal.Instant | null;
+}
+
 export interface TaxRegistrationView {
   readonly sellerId: Id<'Seller'>;
   /** `application`: a submission is under review; `none`: nothing sent in, or rejected. */
@@ -104,6 +120,8 @@ export interface TaxRegistrationView {
   /** The seller's zone, in which a date is read; null before anything was sent in. */
   readonly zone: string | null;
   readonly answer: TaxAnswerView | null;
+  /** Null for a seller that is not approved. */
+  readonly buying: TaxBuyingView | null;
   /** Newest first, corrected ones included. */
   readonly periods: readonly TaxPeriodView[];
   /** `none`: this Market has no register to ask. */
@@ -124,6 +142,8 @@ export interface TaxRegistrationReadDependencies {
   readonly registerChecks: RegisterCheckRepository;
   readonly registerPolicy: RegisterLookupPolicy;
   readonly actors: ChangeActorSource;
+  readonly buyingGatePolicy: BuyingGatePolicy;
+  readonly unregisteredTopic: UnregisteredSellersTopic;
   readonly clock: Clock;
 }
 
@@ -185,9 +205,15 @@ export class TaxRegistrationRead extends UseCase<
     const { sellerId } = who.value;
     const { market } = context;
     try {
-      const loaded = await this.deps.unitOfWork.run(market, () => this.load(context, sellerId), {
-        readOnly: true,
-      });
+      const gate = {
+        enforced: this.deps.buyingGatePolicy.enforced(market),
+        unregisteredMaySell: await this.deps.unregisteredTopic.isOpen(context),
+      };
+      const loaded = await this.deps.unitOfWork.run(
+        market,
+        () => this.load(context, sellerId, gate),
+        { readOnly: true },
+      );
       if (!loaded.ok) return loaded;
       const { sealed, ...view } = loaded.value;
       const names = await this.namesOf(
@@ -227,7 +253,11 @@ export class TaxRegistrationRead extends UseCase<
     }
   }
 
-  private async load(context: CallContext, sellerId: Id<'Seller'>) {
+  private async load(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    gate: { readonly enforced: boolean; readonly unregisteredMaySell: boolean },
+  ) {
     const { market } = context;
     const { taxRecords, taxEvidence, registerChecks, registerPolicy, clock } = this.deps;
     const subject = await taxSubjectOf(this.deps, market, sellerId);
@@ -242,7 +272,8 @@ export class TaxRegistrationRead extends UseCase<
       ...replaced.map((period) => periodView(period, period.replacedAt)),
     ].sort((a, b) => b.validFrom.epochMilliseconds - a.validFrom.epochMilliseconds);
 
-    const period = approved === null ? null : profile.asOf(clock.now());
+    const now = clock.now();
+    const period = approved === null ? null : profile.asOf(now);
     const asked = pending?.taxRegistration ?? null;
     const current =
       period !== null
@@ -259,9 +290,11 @@ export class TaxRegistrationRead extends UseCase<
             }
           : null;
     let answer: TaxAnswerView | null = null;
+    let facts: BuyingGateFacts | null = null;
     if (current !== null) {
       const stored = await taxRecords.standing(market, sellerId, current.periodId);
       const standing = index === null ? null : standingFor(stored, current.periodId, index);
+      facts = { registered: current.registered, standing };
       const holds =
         pending !== null &&
         taxHoldOf(
@@ -296,6 +329,14 @@ export class TaxRegistrationRead extends UseCase<
       stage: approved !== null ? 'approved' : pending !== null ? 'application' : 'none',
       zone: revision?.operatingTimezone ?? null,
       answer,
+      buying:
+        approved === null
+          ? null
+          : {
+              enforced: gate.enforced,
+              reason: buyingClosedReason(facts, now, gate.unregisteredMaySell),
+              closesAt: buyingClosesAt(facts),
+            },
       periods,
       lookup: registerPolicy.settingsOf(market).kind,
       checks: checks.map((entry) => ({

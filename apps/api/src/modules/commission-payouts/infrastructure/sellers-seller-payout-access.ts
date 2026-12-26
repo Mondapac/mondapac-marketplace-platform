@@ -6,8 +6,9 @@ import type { SellerPayoutAccess, SellerZone } from '../application/ports/payout
  * {@link SellerPayoutAccess} on the sellers facade. The zone is the seller's own operating zone
  * and never the Market's: for the system actor `sellerSummaries` gives the draft's zone marked
  * `provisional` (never paid on), for a seller's request `operatingZones` gives the approved
- * revision's zone only. A seller with no zone is absent. Eligibility is `sellingEligibility`: a
- * missing key, an error or anything but a clear yes is "not eligible".
+ * revision's zone only. A seller with no zone is absent. Eligibility is `approved` of
+ * `sellingEligibility`: a shop closed for buying by its tax registration is still paid for the orders
+ * it has (ADR-0073 decision 3.2). A missing key, an error or anything but a clear yes is "not eligible".
  */
 export class SellersSellerPayoutAccess implements SellerPayoutAccess {
   constructor(private readonly sellers: SellersFacade) {}
@@ -39,7 +40,7 @@ export class SellersSellerPayoutAccess implements SellerPayoutAccess {
     return new Map(
       sellerIds.map((sellerId): [Id<'Seller'>, boolean] => [
         sellerId,
-        result.value.get(sellerId)?.eligible === true,
+        result.value.get(sellerId)?.approved === true,
       ]),
     );
   }

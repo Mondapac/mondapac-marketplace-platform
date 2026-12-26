@@ -177,6 +177,7 @@ model SellersSellerFile {
   healthDays                     SellersSellerHealthDay[]
   healthSnapshots                SellersSellerHealthSnapshot[]
   healthRequests                 SellersSellerHealthRequest[]
+  buyingGateState                SellersBuyingGateState?
 
   /// The target of composite foreign keys, and the batch read of sellerSummaries (S3).
   @@unique([marketId, sellerId])
@@ -439,6 +440,24 @@ model SellersTaxRegistrationStanding {
 
   @@id([marketId, sellerId, periodId])
   @@map("tax_registration_standings")
+  @@schema("sellers")
+}
+
+/// What the last sweep saw of an approved seller's buying gate (ADR-0073 decision 3.6; tax section PR
+/// 0.6), so that a change is told to `search` once. No row: open, never closed before. It decides
+/// nothing: cart and checkout ask the gate live. The CHECKs and grants are hand-written.
+model SellersBuyingGateState {
+  marketId     String            @map("market_id") @db.VarChar(8)
+  tenantId     String            @map("tenant_id")
+  sellerId     String            @map("seller_id") @db.Uuid
+  /// no-answer | not-settled | difference-overdue | not-registered (CHECK); NULL: open again.
+  closedReason String?           @map("closed_reason")
+  changedAt    DateTime          @map("changed_at") @db.Timestamptz(6)
+  version      Int
+  sellerFile   SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sellerId])
+  @@map("buying_gate_states")
   @@schema("sellers")
 }
 

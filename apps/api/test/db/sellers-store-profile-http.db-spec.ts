@@ -516,7 +516,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         expect(JSON.stringify(list.body)).not.toContain(slug);
         expect(await facade.sellingEligibility(context, [sellerId])).toEqual({
           ok: true,
-          value: new Map([[sellerId, { eligible: false }]]),
+          value: new Map([[sellerId, { eligible: false, approved: false }]]),
         });
         expect(await facade.storeSchedulesOf(context, [sellerId])).toEqual({
           ok: true,

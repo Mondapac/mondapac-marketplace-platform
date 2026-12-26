@@ -28,7 +28,19 @@ export type StoreBreaksMap = ReadonlyMap<Id<'Seller'>, StoreBreakAnswer>;
 export type { DraftingEligibility };
 
 /** One answer per distinct requested seller (sellers design 7.2). */
-export type SellingEligibilityMap = ReadonlyMap<Id<'Seller'>, { readonly eligible: boolean }>;
+export type SellingEligibilityMap = ReadonlyMap<
+  Id<'Seller'>,
+  {
+    /** May sell now. The field to read. */
+    readonly eligible: boolean;
+    /**
+     * May do business although it may be closed for buying: `eligible` without the conditions on its
+     * tax registration (ADR-0073 decision 3.2). Only a reader on the checked-in list of
+     * `test/contracts/seller-approved-readers.contract.spec.ts` uses it.
+     */
+    readonly approved: boolean;
+  }
+>;
 
 /** How many sellers carry one business activity, and how many have it as their main one. */
 export interface SellerActivityUsageOf {
@@ -257,7 +269,9 @@ export interface SellersFacade {
    * The may-sell contract (sellers design 7.2): per distinct requested id, `eligible`. Yes only
    * when `identity` says `approved`, the seller has an approved revision in the context's Market,
    * that revision has an identifier when the Market's current rule requires one, its operating
-   * zone is a known IANA zone, and no `identifier-claim-conflict` admin flag is open. Fails
+   * zone is a known IANA zone, and no `identifier-claim-conflict` admin flag is open: that is
+   * `approved`. In a Market that enforces the buying gate `eligible` also needs a settled tax
+   * registration (ADR-0073 decision 3), so an approved seller can be closed for buying. Fails
    * closed: an unknown id, a missing record or any error is `eligible: false`, never cached, and
    * no reason leaves the facade. Callers treat any `ok: false` (`AccessDenied`,
    * `validation.failed`) and any missing key as not eligible; nothing is retried towards a yes.

@@ -358,6 +358,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'reporting.seller-order-delivered',
       'search.index-approved-seller',
       'search.index-availability-changed',
+      'search.index-buying-gate-changed',
       'search.index-category-archived',
       'search.index-category-merged',
       'search.index-certificate-approved',
@@ -582,6 +583,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('sellers.handled-allergens-changed.v1')).toEqual([
       'search.index-handled-allergens-changed',
+    ]);
+    // ... and a seller that its tax registration closed for buying or opened (tax section PR 0.6).
+    expect(subscriptions.subscribersOf('sellers.buying-gate-changed.v1')).toEqual([
+      'search.index-buying-gate-changed',
     ]);
     expect(subscriptions.subscribersOf('catalog.offer-listing-changed.v1')).toEqual([
       'search.index-listing-changed-offer',
