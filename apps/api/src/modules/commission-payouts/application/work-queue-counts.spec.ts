@@ -26,6 +26,7 @@ import {
 import type { CommissionPayoutsWorkQueueCountReader } from './ports/work-queue-count.reader';
 import { CountDisputesDue } from './use-cases/count-disputes-due.use-case';
 import { CountFailedPayouts } from './use-cases/count-failed-payouts.use-case';
+import { CountPayoutsToApprove } from './use-cases/count-payouts-to-approve.use-case';
 import { CountPayoutHolds } from './use-cases/count-payout-holds.use-case';
 import { CountDisputesOpened } from './use-cases/count-disputes-opened.use-case';
 
@@ -68,6 +69,7 @@ const record = (method: string, market: MarketContext, times: Temporal.Instant[]
 };
 const counts: CommissionPayoutsWorkQueueCountReader = {
   failedPayouts: (m, now, staleBefore) => record('failedPayouts', m, [now, staleBefore]),
+  payoutsToApprove: (m, now, staleBefore) => record('payoutsToApprove', m, [now, staleBefore]),
   payoutHolds: (m, now, staleBefore) => record('payoutHolds', m, [now, staleBefore]),
   disputesDue: (m, now) => record('disputesDue', m, [now]),
   // The seller tasks have their own spec (seller-work-queue-counts.spec.ts).
@@ -82,6 +84,12 @@ const USE_CASES = [
   {
     method: 'failedPayouts',
     make: (deps: Deps) => new CountFailedPayouts(gate, deps),
+    key: COMMISSION_PAYOUTS_PAYOUT_VIEW.key,
+    times: [NOW, STALE],
+  },
+  {
+    method: 'payoutsToApprove',
+    make: (deps: Deps) => new CountPayoutsToApprove(gate, deps),
     key: COMMISSION_PAYOUTS_PAYOUT_VIEW.key,
     times: [NOW, STALE],
   },

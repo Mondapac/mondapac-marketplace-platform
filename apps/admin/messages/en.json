@@ -1055,7 +1055,10 @@
         "pending-revisions": "Product versions awaiting review",
         "brand-merges": "Brand merge groups",
         "category-proposals": "Category proposals",
-        "photos-need-attention": "Products with a photo that needs attention"
+        "photos-need-attention": "Products with a photo that needs attention",
+        "offer-changes": "Offer edits awaiting review",
+        "offer-post-reviews": "Published offers to check",
+        "diet-reviews": "Diet reviews to do"
       },
       "security": {
         "open-alerts": "Security alerts open"
@@ -1063,7 +1066,8 @@
       "commission-payouts": {
         "disputes-due": "Disputes with a reply due within 24 hours",
         "failed-payouts": "Failed payouts (last 7 days)",
-        "payout-holds": "Active payout holds"
+        "payout-holds": "Active payout holds",
+        "payouts-to-approve": "Payouts waiting for approval"
       },
       "ordering": {
         "late-deliveries": "Orders past their delivery promise",
@@ -1071,7 +1075,8 @@
         "delivery-problems": "Deliveries with a courier problem",
         "failed-payments": "Failed customer payments (last 24 hours)",
         "pending-refunds": "Refunds pending",
-        "pickups-uncollected": "Pickups the buyer hasn't collected"
+        "pickups-uncollected": "Pickups the buyer hasn't collected",
+        "cost-over-cap": "Deliveries with a courier cost over the cap"
       },
       "payments": {
         "failed-webhooks": "Payment events not applied",
@@ -1100,6 +1105,15 @@
       },
       "marketing": {
         "seller-referrals": "Seller referrals to review"
+      },
+      "wallet": {
+        "credit-requests": "Wallet credit requests to decide"
+      },
+      "customers": {
+        "deletion-requests": "Account deletion requests"
+      },
+      "system-requests": {
+        "to-review": "System requests to review"
       }
     },
     "page": {
