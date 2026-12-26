@@ -34067,7 +34067,7 @@
         "good": [
           "Waiting points are shown apart, because their orders can still be returned.",
           "Customers below zero are not taken off what is owed to the others.",
-          "The warning level shows a warning on the points program pages. It sends no email."
+          "The warning level shows a warning on the Program and Report pages. It sends no email."
         ],
         "related": [
           {
@@ -40985,13 +40985,15 @@
           "STORE_CREDIT": "Used for store credit",
           "PLAN": "Used for a higher plan"
         },
+        "reward-back": "Given back, the reward couldn't be made",
         "given": "Given by an admin",
         "taken": "Taken by an admin",
         "other": "Points changed",
         "order": "Order {id}",
         "by": "{reason}, by {who}",
         "an-admin": "an admin",
-        "request": "Approved by a second admin",
+        "approved-by": "{reason}, approved by {who}",
+        "request": "Open the request",
         "empty": "No changes yet",
         "failed": "More changes couldn't be loaded. Try again.",
         "more": "Show older changes"
@@ -41033,10 +41035,11 @@
         "open-request": "Open the request",
         "problem": {
           "network": "The connection failed. Check it and try again. The points are never corrected twice.",
+          "done-before": "Your first try did go through, with the values you sent then. Close this to see the new balance.",
           "own-account": "You can't correct your own points. Ask another admin.",
           "not-enough": "The customer has fewer points now. Close this and load the page again.",
           "waiting": "Request SR-{number} for this customer already waits for a second admin. It must be decided first.",
-          "limit": "This is more than one correction may hold.",
+          "limit": "This is over a monthly limit, and nobody in this Market can approve more.",
           "gone": "This customer has no account any more.",
           "off": "The points program is off, so points can't be corrected.",
           "unavailable": "The points program can't be reached right now. Try again in a minute.",
@@ -41057,7 +41060,8 @@
       "points": "{points} points",
       "owed": {
         "title": "Owed to customers",
-        "help": "At the best reward in force. Without one that gives money, points have no price."
+        "help": "Counted at the best reward in force.",
+        "no-price": "No reward in force gives money, so points have no price."
       },
       "pending": {
         "title": "Waiting, not owed yet",
@@ -41073,8 +41077,9 @@
       "alert": {
         "title": "Warning level",
         "label": "Warn from ({currency})",
-        "help": "The points program pages show a warning once this much is owed. Leave it empty for no warning.",
+        "help": "The Program and Report pages show a warning once this much is owed. Leave it empty for no warning.",
         "wrong": "Enter an amount above zero in {currency}, or leave it empty.",
+        "too-high": "Enter at most {max}.",
         "save": "Save level",
         "done": "Warning level saved",
         "done-off": "No warning any more",
@@ -41091,7 +41096,7 @@
         "title": "Points by month",
         "what": "What moved",
         "so-far": "{month}, so far",
-        "given": "Ready to use",
+        "given": "Earned, waiting at first",
         "used": "Used for rewards",
         "takenBack": "Taken back after refunds",
         "ended": "Ended unused",

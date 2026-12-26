@@ -152,6 +152,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function open(this: HTMLDialogElement) {
     this.open = true;
   };
+  Element.prototype.scrollIntoView = () => undefined;
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
     this.open = false;
   };
@@ -177,7 +178,14 @@ describe('what the members list asks for', () => {
       'loyalty/admin/members?view=short&q=sara&maxPoints=-5&sort=available&direction=desc&page=1&pageSize=25&paging=prev-next',
     );
     // The search may hold a name: it is not saved.
-    expect(payloadOf(query)).toEqual({ v: 1, view: 'short', filters: { maxPoints: '-5' } });
+    // The API refuses a document without its sort, also when it is the default.
+    expect(payloadOf(query)).toEqual({
+      v: 1,
+      view: 'short',
+      filters: { maxPoints: '-5' },
+      sort: 'available',
+      direction: 'desc',
+    });
     expect(queryOf(payloadOf(query), 50)).toEqual({ ...query, q: '', pageSize: 50 });
     expect(cleanColumns(['joined', 'name', 'joined'])).toEqual(['joined']);
   });
@@ -266,6 +274,30 @@ describe('the members list', () => {
     expect(screen.getByText(/Customer names are hidden/)).toBeTruthy();
   });
 
+  it('pages without a total where the Market asks for it, and names a cut search', async () => {
+    serve({
+      'GET loyalty/admin/members': ok(
+        pageOf([SARA], { total: null, hasNext: true, searchCapped: true, names: 'unavailable' }),
+      ),
+    });
+    wrapped(
+      <PointsMembersList
+        paging="prev-next"
+        accountId="acc-1"
+        marketId="AU"
+        zone="Australia/Sydney"
+        permissionKeys={ALL}
+        csrfToken="csrf"
+      />,
+    );
+    await screen.findByRole('link', { name: 'Sara M.' });
+    expect(screen.getByText(messages['points-program'].members['names-unavailable'])).toBeTruthy();
+    click(/^Next/);
+    await waitFor(() =>
+      expect(lastPath('loyalty/admin/members?')).toContain('page=2&pageSize=25&paging=prev-next'),
+    );
+  });
+
   it('says why nothing shows: no member, no access, no answer', async () => {
     mount(pageOf([]));
     expect(await screen.findByText('No members yet')).toBeTruthy();
@@ -297,7 +329,15 @@ describe('one member', () => {
         entries: [
           ENTRY,
           { ...ENTRY, seq: '2', orderId: null, activity: 'NEW_SHOP' },
-          { ...ENTRY, seq: '1', orderId: null, kind: 'SPEND', reward: 'COUPON' },
+          {
+            ...ENTRY,
+            seq: '1',
+            orderId: null,
+            kind: 'SPEND',
+            reward: 'COUPON',
+            availableDelta: '-50',
+          },
+          { ...ENTRY, seq: '1b', orderId: null, kind: 'SPEND', reward: 'COUPON' },
           {
             ...ENTRY,
             seq: '0',
@@ -309,7 +349,7 @@ describe('one member', () => {
               id: id(9),
               points: -20,
               reason: 'MISUSE',
-              note: 'Two accounts',
+              note: null,
               byName: 'Maryam',
               systemRequestId: id(8),
             },
@@ -319,11 +359,15 @@ describe('one member', () => {
     );
     expect(screen.getByText('Worth up to $10.42 in rewards')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Order 00000007' })).toBeTruthy();
-    for (const text of ['New store, ready to use', 'Used for a coupon', 'Taken by an admin'])
+    for (const text of [
+      'New store, ready to use',
+      'Used for a coupon',
+      "Given back, the reward couldn't be made",
+      'Taken by an admin',
+    ])
       expect(screen.getByText(text)).toBeTruthy();
-    expect(screen.getByText('Misuse of the program, by Maryam')).toBeTruthy();
-    expect(screen.getByText('Two accounts')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Approved by a second admin' })).toBeTruthy();
+    expect(screen.getByText('Misuse of the program, approved by Maryam')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the request' })).toBeTruthy();
     expect(screen.getAllByText('+50').length).toBe(3);
   });
 
@@ -342,6 +386,11 @@ describe('one member', () => {
     cleanup();
     mount(viewOf({ open: false }));
     expect(screen.queryByRole('button', { name: 'Correct points…' })).toBeNull();
+    cleanup();
+    mount(viewOf({ member: LEFT, limits: null }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Deleted account 00000101');
+    expect(screen.queryByRole('button', { name: 'Correct points…' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /customer/i })).toBeNull();
   });
 
   it('corrects with a reason and a note, once for one request, and reads the page again', async () => {
@@ -371,6 +420,46 @@ describe('one member', () => {
     expect(sent[0]).toMatchObject({ points: 100, reason: 'SERVICE_PROBLEM', note: 'Late order' });
     expect(sent[1]).toEqual(sent[0]);
     expect(await screen.findByText('1,350')).toBeTruthy();
+  });
+
+  it('keeps its key after a lost answer until the balance was read again', async () => {
+    const send = (points: string, note: string) => {
+      typePoints(points);
+      fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'OTHER' } });
+      type('Note for the admins', note);
+      click('Give points');
+    };
+    const answers = {
+      [`POST ${PATH}/corrections`]: refused(0, 'network') as unknown,
+      [`GET ${PATH}`]: refused(0, 'network') as unknown,
+    };
+    serve(answers);
+    mount(undefined, { correcting: true });
+    send('100', 'one');
+    await screen.findByText(/The connection failed/);
+    type('Note for the admins', 'two');
+    click('Give points');
+    await waitFor(() => expect(bodies(`${PATH}/corrections`)).toHaveLength(2));
+    await waitFor(() => screen.getByText(/The connection failed/));
+    // Closed, and the balance could not be read: still the same key, so the API sees the first try.
+    click('Cancel');
+    const again = await screen.findByRole('button', { name: 'Correct points…' });
+    await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
+    answers[`POST ${PATH}/corrections`] = refused(409, 'idempotency.key-reused');
+    answers[`GET ${PATH}`] = ok(viewOf());
+    fireEvent.click(again);
+    send('150', 'three');
+    expect(await screen.findByText(/Your first try did go through/)).toBeTruthy();
+    click('Cancel');
+    await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(again);
+    send('150', 'four');
+    await waitFor(() => expect(bodies(`${PATH}/corrections`)).toHaveLength(4));
+    const keys = (bodies(`${PATH}/corrections`) as { requestKey: string }[]).map(
+      (sent) => sent.requestKey,
+    );
+    expect(new Set(keys.slice(0, 3)).size).toBe(1);
+    expect(keys[3]).not.toBe(keys[0]);
   });
 
   it('says before sending that a second admin decides, and names the request', async () => {
@@ -482,6 +571,9 @@ describe('the report', () => {
     type('Warn from (AUD)', '0');
     click('Save level');
     expect(screen.getByText(/Enter an amount above zero in AUD/)).toBeTruthy();
+    type('Warn from (AUD)', '1000000000.01');
+    click('Save level');
+    expect(screen.getByText('Enter at most $1,000,000,000.00.')).toBeTruthy();
     type('Warn from (AUD)', '');
     click('Save level');
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('No warning any more'));

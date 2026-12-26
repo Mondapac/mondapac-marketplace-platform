@@ -54,6 +54,8 @@ export function PointsMemberPage({
   const [view, setView] = useState(initial);
   const [entries, setEntries] = useState(initial.entries);
   const [next, setNext] = useState(initial.next);
+  // One key until the balance was read again: a correction whose answer was lost cannot count twice.
+  const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<'entries' | 'member' | null>(null);
   const { member, limits, open } = view;
@@ -78,7 +80,10 @@ export function PointsMemberPage({
     setLoading(false);
     if (result.ok) {
       const { body } = result;
-      if (before === null) setView(body);
+      if (before === null) {
+        setView(body);
+        setRequestKey(crypto.randomUUID());
+      }
       setEntries((now) => (before === null ? body.entries : [...now, ...body.entries]));
       setNext(body.next);
     } else if (result.failure.status === 401) window.location.assign('/session-ended');
@@ -134,7 +139,7 @@ export function PointsMemberPage({
           {entry.correction === null ? null : (
             <>
               <span className="text-sm text-fg-muted">
-                {te('by', {
+                {te(entry.correction.systemRequestId === null ? 'by' : 'approved-by', {
                   reason: t(`correct.reason-name.${entry.correction.reason}`),
                   who: entry.correction.byName ?? te('an-admin'),
                 })}
@@ -205,7 +210,9 @@ export function PointsMemberPage({
               </LinkButton>
             ) : null}
             {canCorrect ? (
-              <Button onClick={() => setDialog(true)}>{t('row.correct')}</Button>
+              <Button disabled={loading} onClick={() => setDialog(true)}>
+                {t('row.correct')}
+              </Button>
             ) : null}
           </>
         }
@@ -262,6 +269,7 @@ export function PointsMemberPage({
         <CorrectDialog
           member={member}
           limits={limits}
+          requestKey={requestKey}
           csrfToken={csrfToken}
           onClose={() => setDialog(false)}
           onDone={() => void read(null)}

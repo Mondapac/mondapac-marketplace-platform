@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-correction-filed-proof-audit",
+  "area": "admin",
+  "title": "Record the two-step proof of a points correction sent for approval",
+  "desc": "A correction over a monthly limit uses the two-step code of the admin who asks, but no audit row says that the code was checked: the event of the opened request (system-requests/application/request-flow.ts) does not carry it. Add the proof to that row, for every kind of request that asks for a code.",
+  "src": "Security review of PR 2580, docs/modules/loyalty/notes.md",
+  "date": "2026-12-26",
+  "trig": "Before loyalty.enabled is switched on",
+  "prio": "متوسط",
+  "status": "موکول"
+}

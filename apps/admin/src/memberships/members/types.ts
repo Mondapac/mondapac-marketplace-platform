@@ -235,8 +235,9 @@ export function payloadOf(query: Query): SavedPayload {
     v: 1,
     view: query.view,
     ...(Object.keys(filters).length === 0 ? {} : { filters }),
-    ...(query.sort === DEFAULT_QUERY.sort ? {} : { sort: query.sort }),
-    ...(query.direction === DEFAULT_QUERY.direction ? {} : { direction: query.direction }),
+    // The API requires both, also when they are the defaults.
+    sort: query.sort,
+    direction: query.direction,
   };
 }
 export const queryOf = (payload: SavedPayload, pageSize: number): Query => ({

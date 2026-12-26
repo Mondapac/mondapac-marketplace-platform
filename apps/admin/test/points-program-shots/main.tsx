@@ -188,7 +188,7 @@ const MEMBER: PointsMemberView = {
         id: id(60),
         points: 150,
         reason: 'SERVICE_PROBLEM',
-        note: 'The order came two days late and the store did not answer.',
+        note: null,
         byName: 'Maryam Hosseini',
         systemRequestId: id(61),
       },

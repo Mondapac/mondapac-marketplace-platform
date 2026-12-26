@@ -21,6 +21,7 @@ import { LiabilityBanner } from './liability-banner.tsx';
 import {
   LIABILITY_ALERT_PATH,
   LIABILITY_PATH,
+  MAX_ALERT_MINOR,
   MOVES,
   type LiabilityAlert,
   type Move,
@@ -102,7 +103,11 @@ export function PointsReport({
             <span className="text-sm font-medium text-fg-secondary">{t(`${id}.title`)}</span>
             <span className="text-2xl font-semibold tabular-nums">{money(minor)}</span>
             <span className="text-sm">{t('points', { points: text.count(points) })}</span>
-            <span className="text-sm text-fg-muted">{t(`${id}.help`)}</span>
+            <span className="text-sm text-fg-muted">
+              {id === 'pending'
+                ? t('pending.help')
+                : t(minor === null ? 'owed.no-price' : 'owed.help')}
+            </span>
           </li>
         ))}
       </ul>
@@ -173,6 +178,10 @@ function AlertCard({
     const amount = typed.trim() === '' ? null : parseAmount(typed, currency);
     if (amount?.ok === false) {
       setError(t('wrong', { currency }));
+      return;
+    }
+    if (amount !== null && BigInt(amount.minor) > BigInt(MAX_ALERT_MINOR)) {
+      setError(t('too-high', { max: formatMinor(MAX_ALERT_MINOR, currency, locale) }));
       return;
     }
     setSaving(true);

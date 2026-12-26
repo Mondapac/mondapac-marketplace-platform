@@ -51,7 +51,7 @@ To export, tick members, or all that match, then select **Bulk action** and **Ex
 
 The balance changes at once. The change stays in the list with your name, the reason and the note. You cannot delete it. If it was wrong, make a second correction the other way.
 
-There is a monthly limit for each customer and for each admin. Over it, the button says **Send for approval**. The correction then waits in **System requests**, and nothing changes until a second admin approves it.
+There is a monthly limit for each customer and for each admin. Over it, the button says **Send for approval**. The correction then waits in **System requests**, and nothing changes until a second admin approves it. After that, the change shows the name of the admin who approved it. Select **Open the request** to see who asked and the note.
 
 For example, an order came two days late and Sara asks for something in return. You give her 150 points with the reason **Service problem**. Her points to use go from 1,250 to 1,400.
 
@@ -59,7 +59,7 @@ For example, an order came two days late and Sara asks for something in return. 
 
 - <i class="i-wallet"></i> **Owed to customers** is the points customers can use, and those in rewards that are being made. The money is what they are worth at the best reward in force.
 - <i class="i-clock"></i> **Waiting, not owed yet** stands apart, because the orders can still be returned.
-- <i class="i-clipboard"></i> **Points by month** shows what became ready to use, what was used, and what admins gave or took, this month and last month.
+- <i class="i-clipboard"></i> **Points by month** shows what customers earned (these points wait at first), what was used, and what admins gave or took, this month and last month.
 
 Customers below zero are shown, but not taken off what is owed to the others.
 

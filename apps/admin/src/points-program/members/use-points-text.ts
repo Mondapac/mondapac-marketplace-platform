@@ -26,6 +26,8 @@ export function usePointsText() {
         const way = `way.${entry.activity}`;
         return te(`activity.${entry.kind}`, { way: te.has(way) ? te(way) : te('a-way') });
       }
+      // A reward that could not be made gives its points back, as a change of the same kind.
+      if (entry.reward !== null && BigInt(entry.availableDelta) > 0n) return te('reward-back');
       if (entry.reward !== null && te.has(`reward.${entry.reward}`)) {
         return te(`reward.${entry.reward}`);
       }

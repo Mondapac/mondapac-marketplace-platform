@@ -3,6 +3,8 @@
 
 export const POINTS_REPORT_HREF = '/points-program/report';
 export const LIABILITY_PATH = 'loyalty/admin/liability';
+/** The highest warning level the API takes. */
+export const MAX_ALERT_MINOR = '100000000000';
 export const LIABILITY_ALERT_PATH = `${LIABILITY_PATH}/alert`;
 
 export const MOVES = [
