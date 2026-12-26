@@ -1,3 +1,4 @@
+import { MAX_LIST_PAGE } from '../../../../platform/list-query';
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
@@ -20,7 +21,6 @@ import {
   nameKeyOf,
   UNLINKED_BATCH_MAX,
   UNLINKED_FILTER_KEYS,
-  UNLINKED_MAX_PAGE,
   UNLINKED_PAGE_DEFAULT,
   UNLINKED_PAGE_MAX,
   UNLINKED_SORTS,
@@ -148,7 +148,7 @@ export class UnlinkedBrandNamesExport extends UseCase<
         defaultDirection: (sort) => (sort === 'name' ? 'asc' : 'desc'),
         pageDefault: UNLINKED_PAGE_DEFAULT,
         pageMax: UNLINKED_PAGE_MAX,
-        maxPage: UNLINKED_MAX_PAGE,
+        maxPage: MAX_LIST_PAGE,
         cursorIdOf: () => null,
       },
     );

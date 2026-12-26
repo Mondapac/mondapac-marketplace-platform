@@ -494,7 +494,7 @@ describe('seller read routes over HTTP (integration)', () => {
         ['view=active', 'view'],
         ['page=0', 'page'],
         ['page=abc', 'page'],
-        ['page=201&pageSize=50', 'page'],
+        ['page=20001&pageSize=50', 'page'],
         ['page=1&pageSize=30', 'pageSize'],
         ['page=1&paused=yes', 'paused'],
         ['page=1&status=withdrawn', 'status'],

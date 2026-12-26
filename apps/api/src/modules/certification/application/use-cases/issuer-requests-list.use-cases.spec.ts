@@ -166,11 +166,11 @@ describe.each(['AU', 'ZZ'] as const)('issuer-request list and export in market %
     if (!prevNext.ok) throw new Error(JSON.stringify(prevNext.error));
     expect(prevNext.value).toMatchObject({ total: null, hasNext: false });
     expect(prevNext.value.items).toHaveLength(1);
-    // Past the end is an empty page; a page beyond 10,000 rows, a bad size or mode is refused.
+    // Past the end is an empty page; a page beyond 1,000,000 rows, a bad size or mode is refused.
     const past = await list.execute(admin(), { page: 9, pageSize: 2 });
     if (!past.ok) throw new Error(JSON.stringify(past.error));
     expect(past.value).toMatchObject({ items: [], hasNext: false, total: 5 });
-    for (const input of [{ page: 10_000, pageSize: 100 }, { pageSize: 101 }, { paging: 'x' }]) {
+    for (const input of [{ page: 10_001, pageSize: 100 }, { pageSize: 101 }, { paging: 'x' }]) {
       const bad = await list.execute(admin(), input);
       expect(bad).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     }

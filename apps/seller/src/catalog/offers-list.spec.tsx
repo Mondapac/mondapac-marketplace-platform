@@ -225,10 +225,11 @@ describe('seller offers list', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next' }).disabled).toBe(true);
   });
 
-  it('shows page numbers with the total, the range and the 10,000 row limit, and asks for a page size', async () => {
+  it('shows page numbers with the total, the range and the last page past row 10,000, and asks for a page size', async () => {
     mount(pageOf([row()], { total: 12_345, paging: 'pages' }), { paging: 'pages' });
     expect(screen.getByText('1 to 1 of 12,345')).toBeTruthy();
-    expect(screen.getByText(/Page numbers stop at the first 10,000 offers/)).toBeTruthy();
+    expect(screen.queryByText(/Page numbers stop at the first/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Page 494' })).toBeTruthy();
     serve((url) =>
       pageOf([row()], {
         total: 12_345,
@@ -239,6 +240,12 @@ describe('seller offers list', () => {
     );
     fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '50' } });
     await waitFor(() => expect(paramsOf(lastUrl())).toMatchObject({ pageSize: '50', page: '1' }));
+  });
+
+  it('says where page numbers stop when the total is past the cap', () => {
+    mount(pageOf([row()], { total: 1_234_567, paging: 'pages' }), { paging: 'pages' });
+    expect(screen.getByText(/Page numbers stop at the first 1,000,000 offers/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Page 40000' })).toBeTruthy();
   });
 
   it('offers Try again when a page cannot be loaded, and none for a refused query', async () => {

@@ -145,7 +145,7 @@ export class SystemRequestsController {
       'subject kind or subject key. Filters (comma lists): area, risk, status; requestedBy, ' +
       'decidedBy (account ids); appliedFrom and appliedTo (ISO instants, to exclusive); overdue ' +
       '(true); subjectKind and subjectRef (the setting page banner). `sort` is applied (default), ' +
-      'due or number; `direction` asc (default) or desc. With `page` (1 or more, row 10,000 at ' +
+      'due or number; `direction` asc (default) or desc. With `page` (1 or more, row 1,000,000 at ' +
       'most) the answer has page numbers and a total; without it, `cursor` pages forward ' +
       "(nextCursor), as the Market's List paging setting picks. `pageSize` 1 to 100 (default " +
       '25). `counts` holds every view for the same search and filters. Each row lists the ' +

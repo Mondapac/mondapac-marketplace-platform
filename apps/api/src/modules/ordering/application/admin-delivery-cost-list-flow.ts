@@ -44,11 +44,11 @@ export interface AdminDeliveryCostListDependencies {
 
 /** The query of the admin Delivery costs list; every field is optional and checked here. */
 export interface DeliveryCostListInput {
-  /** The page from 1 (default 1); page x pageSize may not pass 10,000. */
+  /** The page from 1 (default 1); page x pageSize may not pass 1,000,000. */
   readonly page?: unknown;
   readonly pageSize?: unknown;
   /**
-   * Previous/Next paging (List paging `prev-next`, and past row 10,000): `limit` rows from 1 to
+   * Previous/Next paging (List paging `prev-next`, and past row 1,000,000): `limit` rows from 1 to
    * 100, after `cursor` (the `nextCursor` of the page before). Newest payment first only; no
    * `page`, `pageSize`, `sort` or `direction` with it.
    */

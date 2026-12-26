@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   parseNamedInstantRange,
   listPage,
   pageWindow,
@@ -23,7 +24,6 @@ import type { ProductRepository } from '../ports/product.repository';
 export const SUGGESTION_PAGE_DEFAULT = 50;
 export const SUGGESTION_PAGE_MAX = 100;
 
-export const SUGGESTION_MAX_PAGE = 100;
 /** One sort, by the time of the suggestion: `asc` (default) puts the one waiting longest first. */
 export const SUGGESTION_SORTS = ['created'] as const;
 const MAX_TEXT = 100;
@@ -187,7 +187,7 @@ export class AttributeSuggestionList extends UseCase<
       defaultDirection: () => 'asc',
       defaultPageSize: SUGGESTION_PAGE_DEFAULT,
       maxPageSize: SUGGESTION_PAGE_MAX,
-      maxPage: SUGGESTION_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
     });
     if (!paged.ok) return paged;
     const window = pageWindow(paged.value);

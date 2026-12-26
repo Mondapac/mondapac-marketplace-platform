@@ -3,11 +3,12 @@
 // mix) and keeps a stack of the cursors that opened each page seen so far. Both are driven with a
 // page number, so the kit's `ListPagination` serves either.
 
+import { MAX_PAGED_ROWS } from '@mondapac/ui';
+
 export type ListPagingMode = 'pages' | 'prev-next';
 
 export const PAGE_SIZE = 25;
-/** The API stops page numbers at this row (ordering list contract); deeper rows need a filter. */
-export const MAX_PAGED_ROWS = 10_000;
+export { MAX_PAGED_ROWS };
 export const MAX_PAGE = Math.floor(MAX_PAGED_ROWS / PAGE_SIZE);
 
 /** How many page buttons a total needs, never past the API's depth limit. */
