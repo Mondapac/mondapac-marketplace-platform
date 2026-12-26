@@ -50,6 +50,12 @@ export interface FreeShippingModeRecord {
   readonly mode: FreeShippingMode;
   /** The per-seller threshold of a seller with no number of its own, minor units (at least 1). */
   readonly sellerDefaultMinor: bigint;
+  /** Free delivery is on in the Market. */
+  readonly enabled: boolean;
+  /** The amount of a zone with none of its own; null: never saved, the config amount applies. */
+  readonly defaultThresholdMinor: bigint | null;
+  /** Raised by every change of the free-delivery settings, the zones' and sellers' included. */
+  readonly version: number;
 }
 
 export interface SellerShippingThresholdRecord {
@@ -61,7 +67,7 @@ export interface SellerShippingThresholdRecord {
 /**
  * The free-delivery mode of the Market and the per-seller thresholds
  * (`promotions.free_shipping_modes`, `promotions.seller_free_shipping_thresholds`). No mode row is
- * the whole-cart mode with the Market default from config.
+ * free delivery off, in the whole-cart mode with the Market default from config.
  */
 export interface FreeShippingModeRepository {
   find(market: MarketContext): Promise<FreeShippingModeRecord | null>;

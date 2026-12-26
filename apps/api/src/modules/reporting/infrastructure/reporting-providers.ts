@@ -19,6 +19,8 @@ import {
 import { ROLLUP_STORE, type RollupStore } from '../application/ports/rollup-store';
 import { PrismaBackfillProgressStore } from './prisma-backfill-progress-store';
 import { PrismaAdminKpiReader } from './prisma-admin-kpi-reader';
+import { TODAY_READER, type TodayReader } from '../application/ports/today-reader';
+import { PrismaTodayReader } from './prisma-today-reader';
 import { PrismaFactStore } from './prisma-fact-store';
 import { SELLER_KPI_READER, type SellerKpiReader } from '../application/ports/seller-kpi-reader';
 import { PrismaSellerKpiReader } from './prisma-seller-kpi-reader';
@@ -86,6 +88,11 @@ import { PrismaLedgerKpiReader } from './prisma-ledger-kpi-reader';
 import { PrismaNetRevenueKpiReader } from './prisma-net-revenue-kpi-reader';
 import { ENGAGEMENT_STORE, type EngagementStore } from '../application/ports/engagement-store';
 import { PrismaEngagementStore } from './prisma-engagement-store';
+import {
+  GUEST_SIGN_UP_STORE,
+  type GuestSignUpStore,
+} from '../application/ports/guest-sign-up-store';
+import { PrismaGuestSignUpStore } from './prisma-guest-sign-up-store';
 import { SEARCH_STORE, type SearchStore } from '../application/ports/search-store';
 import { PrismaSearchStore } from './prisma-search-store';
 import {
@@ -184,6 +191,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): AdminKpiReader => new PrismaAdminKpiReader(prisma),
   },
   {
+    provide: TODAY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TodayReader => new PrismaTodayReader(prisma),
+  },
+  {
     provide: BACKFILL_PROGRESS_STORE,
     inject: [PrismaService, CLOCK],
     useFactory: (prisma: PrismaService, clock: Clock): BackfillProgressStore =>
@@ -245,6 +257,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: ENGAGEMENT_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): EngagementStore => new PrismaEngagementStore(prisma),
+  },
+  {
+    provide: GUEST_SIGN_UP_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): GuestSignUpStore => new PrismaGuestSignUpStore(prisma),
   },
   {
     provide: SEARCH_STORE,

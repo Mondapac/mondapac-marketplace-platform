@@ -63,7 +63,7 @@ export function draftView(
     text,
     isBaseChanged: baseFingerprint !== defaultFingerprint(texts),
     problems: checked.fits ? [] : checked.problems,
-    warnings: mailTextWarnings(mailId, stateId, text),
+    warnings: mailTextWarnings(mailId, stateId, checked),
     publishSubject: mailTextProofSubject({ mailId, stateId, version }, text),
   };
 }

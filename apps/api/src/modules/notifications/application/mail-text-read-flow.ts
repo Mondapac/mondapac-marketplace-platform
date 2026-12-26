@@ -14,6 +14,7 @@ import type { MailPart } from '../../../platform/mail/texts/mail-parts';
 import {
   mailDefinition,
   MAILS,
+  MAILS_WITH_PARTS,
   TRANSLATED_MAILS,
   type MailDefinition,
   type RegisteredMailId,
@@ -45,12 +46,16 @@ import {
   type NamedMail,
 } from './mail-text-editing';
 
-/** `not-yet`: the mail has no typed parts, so there is nothing to edit so far. */
+/**
+ * `not-yet`: the mail has no typed parts, so there is nothing to edit so far. `view-only`: nobody may edit
+ * it, or every part of it is locked.
+ */
 export type MailEditability = 'editable' | 'view-only' | 'not-yet';
 
 const editabilityOf = (id: string, { access }: MailDefinition): MailEditability => {
   if (access === 'view-only') return 'view-only';
-  return (EDITABLE_MAIL_IDS as readonly string[]).includes(id) ? 'editable' : 'not-yet';
+  if ((EDITABLE_MAIL_IDS as readonly string[]).includes(id)) return 'editable';
+  return (MAILS_WITH_PARTS as readonly string[]).includes(id) ? 'view-only' : 'not-yet';
 };
 
 const attentionOf = (

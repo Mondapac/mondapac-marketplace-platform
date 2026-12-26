@@ -36,7 +36,7 @@ const browser = await chromium.launch();
 // name, scenario, widths, what to do first (`page:<id>` opens that Analytics page), and the page of
 // a pointer or keyboard state
 const views = [
-  // The dashboard: seven cards and Analytics highlights.
+  // The dashboard: seven cards, Analytics highlights and the added cards.
   ['dashboard', 'full', [1440, 1280, 1024, 768, 390]],
   ['dashboard-thin', 'thin', [1440, 390]],
   ['dashboard-empty', 'empty', [1440]],
@@ -52,6 +52,11 @@ const views = [
   ['dashboard-queue-busy', 'na-busy', [1440, 390]],
   ['dashboard-queue-added', 'na-added', [1440, 390]],
   ['dashboard-queue-clear', 'na-clear', [1440]],
+  // The added cards below the dashboard (`dashboard` shows them full).
+  ['dashboard-added-early', 'added-early', [1440, 390]],
+  ['dashboard-added-failed', 'added-failed', [1440, 390]],
+  ['dashboard-added-long', 'added-long', [1440, 768, 390]],
+  ['dashboard-added-only', 'added-only', [1440, 390]],
   ['dashboard-custom', 'custom', [1440, 390]],
   ['dashboard-custom-refused', 'custom-bad', [1440, 390]],
   // Drill-down: keyboard focus on a status link of Orders by status, and a pointer on a day of
@@ -121,6 +126,8 @@ const views = [
   ['analytics-finance-disputes-only', 'disputes-only', [1440], 'page:finance'],
   ['analytics-marketing', 'full', [1440, 1280, 1024, 768, 375], 'page:marketing'],
   ['analytics-marketing-all', 'mk-all', [1280, 768, 375], 'page:marketing'],
+  ['analytics-marketing-points', 'mk-points', [1280, 375], 'page:marketing'],
+  ['analytics-marketing-points-few', 'mk-points-few', [1280, 375], 'page:marketing'],
   ['analytics-marketing-preparing', 'mk-preparing', [1280, 375], 'page:marketing'],
   ['analytics-marketing-empty', 'mk-empty', [1280], 'page:marketing'],
   ['analytics-marketing-held-back', 'mk-held-back', [1280, 375], 'page:marketing'],

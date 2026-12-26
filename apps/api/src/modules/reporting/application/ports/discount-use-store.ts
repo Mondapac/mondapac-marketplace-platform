@@ -26,7 +26,7 @@ export interface DiscountUseStore {
 export const DISCOUNT_USE_STORE = Symbol('reporting.DiscountUseStore');
 
 /** What the own rows of a range add up to; which promotions need a code is promotions' to say. */
-export type RecordedTotals = Omit<DiscountTotals, 'codes'> & {
+export type RecordedTotals = Omit<DiscountTotals, 'codes' | 'points'> & {
   /** The kind `promotion` of `byKind`, promotion by promotion. */
   readonly promotions: readonly PromotionTotals[];
 };

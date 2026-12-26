@@ -5,12 +5,15 @@ import type {
   RegisterCheck,
   RegisterMismatch,
   RegisterOutcome,
+  RegisterTaxAnswer,
 } from '../../domain/register-check';
 
 /** One lookup's answer, ready to be recorded (the sticky rule is applied by the repository). */
 export interface RegisterCheckWrite {
   readonly outcome: RegisterOutcome;
   readonly mismatches: readonly RegisterMismatch[];
+  /** What the register said about the indirect-tax registration; left out when it did not say. */
+  readonly tax?: RegisterTaxAnswer;
   readonly checkedAt: Temporal.Instant;
   readonly checkedBy: RegisterChecker;
   /**
@@ -44,6 +47,28 @@ export interface RegisterCheckRepository {
     index: IdentifierIndexKey,
     write: RegisterCheckWrite,
   ): Promise<RegisterCheck>;
+
+  /**
+   * Keeps one answer of the register for good, whether or not it replaced the latest one (tax
+   * section PR 0.5): the time of each check, its outcome and what it said about the registration.
+   */
+  log(market: MarketContext, sellerId: Id<'Seller'>, entry: RegisterCheckLogEntry): Promise<void>;
+
+  /** The latest entries of the log for this number, newest first. */
+  latestLog(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    index: IdentifierIndexKey,
+    limit: number,
+  ): Promise<readonly RegisterCheckLogEntry[]>;
+}
+
+export interface RegisterCheckLogEntry {
+  readonly index: IdentifierIndexKey;
+  readonly outcome: RegisterOutcome;
+  readonly tax: RegisterTaxAnswer;
+  readonly checkedAt: Temporal.Instant;
+  readonly checkedBy: RegisterChecker;
 }
 
 export const REGISTER_CHECK_REPOSITORY = Symbol('REGISTER_CHECK_REPOSITORY');

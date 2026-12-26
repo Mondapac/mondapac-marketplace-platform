@@ -96,11 +96,31 @@ export const MailTextsReturned = defineAuditAction({
   },
 });
 
+/** The most emails one request tests. */
+export const MAX_MAILS_PER_TEST = 10;
+
+/**
+ * An admin sent tests to their own address; written before they leave. `drafts`: how many had words that
+ * are not published. `textIds`: the texts that anybody ever edited; a test of a default names none.
+ */
+export const MailTextsTested = defineAuditAction({
+  action: 'notifications.mail-texts.tested',
+  targetType: 'notifications.mail-texts-test',
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    mails: auditField.integer(),
+    drafts: auditField.integer(),
+    textIds: auditField.listOf(auditField.id(), MAX_MAILS_PER_TEST),
+  },
+});
+
 export const NOTIFICATIONS_AUDIT_ACTIONS = [
   AutomaticMailSwitched,
   MailTextDraftDiscarded,
   MailTextDraftSaved,
   MailTextPublished,
   MailTextsReturned,
+  MailTextsTested,
   SupportContactChanged,
 ] as const;

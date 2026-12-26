@@ -83,10 +83,15 @@ describe('customer social sign-in over HTTP (integration)', () => {
     };
   }
 
-  function callback(code: string, query: string, cookie: string) {
+  function callback(
+    code: string,
+    query: string,
+    cookie: string,
+    headers: Record<string, string> = {},
+  ) {
     return http()
       .get(`/identity/customer/social/${fakes.provider.name}/callback?${query}`)
-      .set({ 'x-market-id': code, cookie });
+      .set({ 'x-market-id': code, cookie, ...headers });
   }
 
   /** The `social` outcome of a callback's redirect, checking it goes to the Market's page. */
@@ -248,6 +253,55 @@ describe('customer social sign-in over HTTP (integration)', () => {
       expect(outcomeOf(code, signedIn)).toBe('signed-in');
       expect([...fakes.accounts.values()].filter((a) => a.marketId === code)).toHaveLength(1);
       expect(fakes.records.filter((r) => r.outcome === 'signed-in')).toHaveLength(2);
+    });
+
+    it('carries where the sign-up started in the flow cookie, never with Sec-GPC', async () => {
+      await boot();
+      fakes.provider.configured = true;
+      const gpc = { 'sec-gpc': '1' };
+      const kept = () => [...fakes.signUpSources.values()].map((s) => [s.source, s.arm]);
+      const said = 'sign-in&source=popup&arm=A';
+      const signUpWith = async (flow: string, state: string, headers = {}) => {
+        fakes.accounts.clear();
+        fakes.externalIdentities.clear();
+        fakes.signUpSources.clear();
+        const answer = await callback(code, `code=c&state=${state}`, flow, headers);
+        expect(outcomeOf(code, answer)).toBe('signed-up');
+        return kept();
+      };
+
+      const one = await start(code, said);
+      expect(one.flow).toMatch(/=s[A-Za-z0-9_-]{43}-popup-A$/);
+      expect(await signUpWith(one.flow, one.state)).toEqual([['popup', 'A']]);
+      const noTest = await start(code, 'sign-in&source=checkout');
+      expect(await signUpWith(noTest.flow, noTest.state)).toEqual([['checkout', null]]);
+
+      // Global Privacy Control at the start: nothing is carried; at the callback: nothing is kept.
+      const quiet = await start(code, said, gpc);
+      expect(quiet.flow).toMatch(/=s[A-Za-z0-9_-]{43}$/);
+      const late = await start(code, said);
+      expect(await signUpWith(late.flow, late.state, gpc)).toEqual([]);
+      // Connecting creates no account; a part no start wrote is worth nothing.
+      expect((await start(code, 'link&source=popup')).flow).toMatch(/=l[A-Za-z0-9_-]{43}$/);
+      const forged = await start(code);
+      expect(await signUpWith(`${forged.flow}-home-A`, forged.state)).toEqual([]);
+    });
+
+    it('refuses an unknown sign-up source or group at the start, and sets no cookie', async () => {
+      await boot();
+      fakes.provider.configured = true;
+      for (const query of [
+        'source=home',
+        'source=popup&arm=C',
+        'arm=A',
+        'source=popup&source=cart',
+      ]) {
+        const refused = await http()
+          .get(`/identity/customer/social/google/start?${query}`)
+          .set({ 'x-market-id': code });
+        expect(refused.status).toBe(400);
+        expect(refused.headers['set-cookie']).toBeUndefined();
+      }
     });
 
     it("refuses another browser's state, a missing flow cookie and the other intent's cookie", async () => {

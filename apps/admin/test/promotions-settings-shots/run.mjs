@@ -33,15 +33,23 @@ const { chromium } = requireFrom(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch();
 const views = [
   ['whole', 'whole', async () => undefined],
+  ['seller', 'seller', async () => undefined],
   [
-    'seller',
-    'seller',
-    async (page) => page.getByText('Mt Gravatt Fresh Produce').first().waitFor(),
-  ],
-  [
-    'unsaved-switch',
+    'unsaved',
     'whole',
-    async (page) => page.getByLabel('Free delivery mode').selectOption('PER_SELLER'),
+    async (page) => {
+      await page.getByRole('switch', { name: 'Free delivery' }).click();
+      await page.getByLabel('Default amount').fill('0');
+    },
+  ],
+  ['areas', 'whole', async (page) => page.getByRole('button', { name: 'Manage areas' }).click()],
+  [
+    'sellers',
+    'seller',
+    async (page) => {
+      await page.getByRole('button', { name: 'Manage sellers' }).click();
+      await page.getByLabel('Mt Gravatt Fresh Produce', { exact: true }).waitFor();
+    },
   ],
 ];
 for (const scheme of ['light', 'dark']) {
@@ -59,7 +67,7 @@ for (const scheme of ['light', 'dark']) {
         scheme,
       );
       await page.getByRole('heading', { level: 1, name: 'Promotion rules' }).waitFor();
-      await page.getByRole('heading', { name: 'How free delivery is earned' }).waitFor();
+      await page.getByRole('heading', { name: 'Free delivery', exact: true }).waitFor();
       await act(page);
       await page.waitForTimeout(400);
       await page.screenshot({

@@ -7,6 +7,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'review.activity-required': 'activity-required',
   'address.outside-service-area': 'outside-area',
   'review.register-negative': 'register-negative',
+  'review.tax-registration-differs': 'tax-differs',
   'review.manual-register-check-required': 'check-required',
   'seller-access.owner-unverified': 'owner-unverified',
   'seller-access.wrong-state': 'wrong-state',
@@ -46,7 +47,7 @@ export function decisionProblemOf(failure: ApiFailure): DecisionProblem {
             : 'unknown';
   return {
     key: `sellers.decision.error.${key}`,
-    reload: ['not-current', 'wrong-state', 'in-progress', 'not-found'].includes(key),
+    reload: ['not-current', 'wrong-state', 'in-progress', 'not-found', 'tax-differs'].includes(key),
     reasonInvalid,
   };
 }

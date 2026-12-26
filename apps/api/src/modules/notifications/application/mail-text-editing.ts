@@ -24,7 +24,11 @@ import type { LanguagesFacade } from '../../languages';
 import type { MailDefinition } from '../../../platform/mail/texts/mail-registry';
 import { mailDefinition, registeredMailId } from '../../../platform/mail/texts/mail-registry';
 import type { MailTexts } from '../../../platform/mail/texts/mail-parts';
-import { defaultMailTexts, type MailTextProblem } from '../../../platform/mail/texts/edited-text';
+import {
+  defaultMailTexts,
+  EDITABLE_MAIL_IDS,
+  type MailTextProblem,
+} from '../../../platform/mail/texts/edited-text';
 import { MailTextDraftDiscarded, MailTextDraftSaved, MailTextPublished } from '../domain/audit';
 import type { MailTextRow } from '../domain/mail-text';
 import type { NotificationsDependencies } from './notifications-dependencies';
@@ -55,6 +59,10 @@ export type MailTextFailure =
   | { readonly code: 'notifications.mail-text-not-found' }
   /** Nobody edits this mail: a security mail of admins, or one that has no parts yet. */
   | { readonly code: 'notifications.mail-text-not-editable' }
+  /** It has no typed parts yet, so there is nothing to show or test. */
+  | { readonly code: 'notifications.mail-text-not-ready' }
+  /** The admin's own address is not confirmed, so a test has nowhere to go. */
+  | { readonly code: 'notifications.mail-text-test-no-address' }
   | { readonly code: 'notifications.mail-text-editing-off' }
   | { readonly code: 'notifications.mail-text-no-draft' }
   | { readonly code: 'notifications.mail-text-unchanged' }
@@ -101,14 +109,14 @@ export function namedMail({ mailId, stateId }: MailTextKey): NamedMail | null {
   return known ? { mailId: id, stateId, mail, texts: defaultMailTexts(id, stateId) } : null;
 }
 
-/** The same, for a change: the mail has parts and somebody may edit them. */
+/** The same, for a change: the mail has parts, somebody may edit it and one of them is open. */
 export function editableMail(
   key: MailTextKey,
 ): Result<NamedMail & { readonly texts: MailTexts }, MailTextFailure> {
   const named = namedMail(key);
   if (named === null) return err({ code: 'notifications.mail-text-not-found' });
   const { texts } = named;
-  return texts === null || named.mail.access === 'view-only'
+  return texts === null || !(EDITABLE_MAIL_IDS as readonly string[]).includes(named.mailId)
     ? err({ code: 'notifications.mail-text-not-editable' })
     : ok({ ...named, texts });
 }

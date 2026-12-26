@@ -1,11 +1,11 @@
 # Mail registry and typed parts
 
-Email texts plan PRs 0.1 and 0.3 (25 December 2026) and 2.3 (26 December 2026). Every mail the platform sends is in one
+Email texts plan PRs 0.1 and 0.3 (25 December 2026), 2.3 and 2.4 (26 December 2026). Every mail the platform sends is in one
 registry. Every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). So are the 15 mails
-of `catalog` to sellers (2.3). No text of a mail changed. PR 0.2 added the store of edited texts and the port that
-reads it (ADR-0075). PR 1.1 added the API to edit
-them, and PR 1.3 lets the translations follow the edited English. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
+of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4). No text of a mail changed. PR 0.2 added
+the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
+them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
 
 Code: `apps/api/src/platform/mail/texts/`.
 
@@ -54,7 +54,13 @@ mails without parts and for campaign emails.
 
 **English mails.** Mails to sellers, admins and agents are in English in every Market, so their parts are in
 `english-parts/`, which the translation kit does not read: they get no translation key. `TRANSLATED_MAILS` holds the
-mails of `parts/` (the carry-over reads it), `TYPED_MAILS` all of them.
+mails of `parts/` (the carry-over reads it), `TYPED_MAILS` all that always say the same.
+`english-parts/common.ts` has the parts that several modules use, and `englishMail` (`compose-in-force.ts`) composes such a
+mail for its module.
+
+**A mail whose states say different things** has its parts in `MailState.texts`, and `texts: null` for the mail as a whole. Ask
+`mailTextsOf(mail, state)` and `stateIdsOf(mail)` instead of reading `TYPED_MAILS`; `MAILS_WITH_PARTS` lists both kinds.
+`composeInForce` throws for a state the mail does not have.
 
 The 15 mails of `catalog` (PR 2.3) are composed in `catalog/application/seller-mails.ts`:
 
@@ -72,6 +78,27 @@ The 15 mails of `catalog` (PR 2.3) are composed in `catalog/application/seller-m
 - The layout no longer reads a reason: one with words such as "do not share" was shown as a security notice and is now a
   plain paragraph. The plain text is the same.
 
+The nine mails of `certification` (PR 2.4) are composed in `certification/application/seller-mails.ts`:
+
+- Open is only the sentence that says where the seller goes next. The subject, the heading, the decision, until when a certificate
+  counts, what the offers show and how the certification comes back are locked (`condition`): they follow the claim rules (ADR-0019).
+- `approved`, `revoked`, `expired`, `issuer-derecognised` and `issuer-added` have no open part at all, so no edit is read for them (`EDITABLE_MAIL_IDS`).
+- `paragraphs: 'fixed'` in the registry: an edit neither adds nor leaves out a paragraph, because an added one could promise a
+  badge. `catalog.certificate-expiry` is fixed as well.
+- `{submitWhen}` of `expiry.warning` is an English phrase ("by 2026-12-17", or "now" once that day has come). `{type}` is the code of the type.
+- The reason is the Market's label of the reason code. An approval and an added issuer have no line for one.
+
+The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller-mails.ts`:
+
+- `application-receipt` has two states, `first` and `again`, each edited on its own.
+- Locked (`condition`): the subject, the heading and the decision of `changes-requested` and `activity-request.*`, what we have and will do, what a change does while the seller waits, what stays saved, what the
+  store may offer, what Write with AI is, what it is given and how to have it switched off. Locked (`safety`):
+  the seller decides about the text of Write with AI and checks its claims.
+- `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
+- `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
+- An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
+  was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
+
 ## Edited texts (ADR-0075)
 
 The default stays in code. An edit is a row of `notifications.mail_texts`; no row means the default.
@@ -81,7 +108,7 @@ The default stays in code. An edit is a row of `notifications.mail_texts`; no ro
   (`added-1` to `added-3`, each `after` a part of the default). Locked parts are never in it.
 - **Checks** (`checkEditedText`): the parts and locks of today's code, the slots, 100 characters for a subject and 600 for
   a part, no line break or hidden character. A removable paragraph is unlocked, has no slot it must keep and is not marked `keep`. No
-  paragraph stands between two parts that belong together. Mails with the topic `security` neither gain nor lose one. It answers every
+  paragraph stands between two parts that belong together. Mails with the topic `security` or `paragraphs: 'fixed'` neither gain nor lose one. It answers every
   problem, so the API uses the same function. What the words may say is the next section.
 - **Reading** (`mail-texts-in-force.ts`): inject `MAIL_TEXTS`, `await mailTexts.inForce(market)` **before** opening a unit of
   work, and pass the answer to `composeInForce` (`compose-in-force.ts`; in `notifications` through `renderMail`). It never
@@ -163,6 +190,41 @@ without states.
 - **Switch**: Market configuration `notifications.mailTexts.editing`, off when it is missing. Off, no new words come in force
   (a rejected review puts the default back); what is in force is still sent.
 
+## Preview and test (PR 1.5)
+
+Code: `application/mail-text-preview-flow.ts`. Both compose with the renderer of the real mails and with the `samples` of the registry:
+nothing reads an order, a customer or a seller. Both work while the Market's switch is off.
+
+| Route                 | Key             | What it does                                                                                       |
+| --------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `POST /:mail/preview` | `view`          | Lays a mail out. Stores, sends and audits nothing. A POST because the words on the screen are in it |
+| `POST /test`          | `view` + `edit` | Sends 1 to 10 mails to the calling admin's own address                                             |
+
+**Preview.** Body `{ state, source, text, language }`.
+
+- `source`: `written` (the unsaved words in `text`), `saved` (the draft, else what is sent now), `in-force`, `default`. `from` in the answer says
+  whose words it shows.
+- Words with problems are shown too, with `problems` and `warnings`. Locked parts always come from the code.
+- `language` is one of `languages`: the Published ones for a customer mail, else only the Market's default. The answer's `language` is the one
+  the mail is really in: the default when a part has no translation that follows the words shown, as in a real send.
+- `html` is a string in JSON, never a page of the API. It is null in a Market without HTML mail. **The panel must show it in a sandboxed frame without scripts.**
+- Rows that the platform writes (`rows`, for example of the points mail) are samples in English, also in a translated preview.
+- The HTML of the "shipped" mail has no tracking button: the sample address is of no delivery company in `mailLayout.trackingHosts`. The plain text shows the link.
+- An unsubscribe page or contact address that the Market has not set up stays visible as `{unsubscribeUrl}` or `{contactEmail}`.
+
+**Test.** Body `{ mails: [{ mail, state }] }`. It takes no address: the mail goes to the confirmed address of the session's own account
+(`identity.ownAdminEmail`), and the answer does not name it.
+
+- It sends the saved draft, or what is sent now when there is none, in the default language. Unsaved words are not tested: save first.
+- The subject starts with `[Test]`, and the first line of the mail says that it is a test with examples. Codes and links are made up; the unsubscribe
+  link has the token `sample`, which is of nobody.
+- The answer is 200 with an outcome for each mail: `sent`, `problems`, `not-ready` (no typed parts yet), `sender-unconfigured` (a marketing mail
+  before Business details, the unsubscribe page and the contact address are there), `limit` (with `retryAt`), `not-sent`, or `unknown` (it may still arrive).
+- **Limit**: 20 mails an hour for one admin in one Market, counted in PostgreSQL. When the count cannot be read, nothing is sent. It uses the class
+  `campaign-email-sample` with a subject of its own, so campaign samples are counted apart and no migration was needed.
+- **Audit**: `notifications.mail-texts.tested`, written before the first mail leaves: how many mails, how many drafts, and the ids of the edited texts.
+  No address and no word of a text; the ids and outcomes of the mails are in the log line `notifications.mail-text-test.done`.
+
 ## Translations
 
 - One key per part: `<mail id>.<part id>` instead of `<mail id>.body`. The subject key did not change.
@@ -218,29 +280,36 @@ without states.
 
 ## For the next PRs of the plan
 
-- The table key and the read port of edited texts hold a **state id**, null for a mail without states. The first mail whose parts differ per state (seller welcome, 1.2) gives `MailState` its own `texts`.
+- The table key and the read port of edited texts hold a **state id**, null for a mail without states. Parts that differ per state are in `MailState.texts`.
 - `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
 - Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
-- Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. The check
-  before publishing (1.1) must cover both.
+- Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. An amount
+  typed by hand is refused in both (`content.fixed-offer`, 1.1); a date only in `welcome-offer` (marketing). In `points-change` (account) `{day}` is
+  required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive.
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
-- **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed only for the
-  topic `security`: decide for the `account` mails with a code or link (confirm email, confirm email change, existing
+- **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed for the
+  topic `security` and where the registry says `paragraphs: 'fixed'`: decide it for the `account` mails with a code or link (confirm email, confirm email change, existing
   account, invitations), and lock their safety lines.
 - **1.2 and later, a mail with states**: the key that `composeMail` uses and `translatedMailKey` (`mail-text-translations-flow.ts`) must be the
   same, `<mail id>.<state id>`. `isProtectedMailText` reads the parts of the mail: give it the parts of the state when a state has its own.
-- **1.5.** The preview (`sampleMail`) must pass the catalogue's `follows` with its texts, also for an edited mail: `composeMail` then decides by itself.
 - **1.6.** The publish dialog shows the two choices only when `translationLanguages` is above 0; with 0 or null it sends `meaning-changed`. A small fix is the choice that keeps them.
   The two-step code is for the words (`publishSubject`), not for the choice: show the choice in the same dialog. `mailLanguageCount` reads one mail: a list needs one grouped query.
-- **1.5 and 1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
+- **1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
   allow-list (`apps/admin/src/server/bff.ts`) with its guard test, the name of the email and a link to the panel notice (`textId`), and the
   page to `subjectHref` of System requests. The list has the subject only of mails with typed parts. Switch `mailTexts.editing` on only when the page and 1.3 are live.
+- **1.6 and 1.7, preview and test.** Add both routes to the panel's allow-list. Show `html` with `srcdoc` in an `iframe` whose `sandbox` is empty, and check that
+  the panel's CSP lets the frame load the logo of the mail (`assetBaseUrl`). Phone and desktop are the width of the frame. Mails are light only
+  (email standard), so dark is the surface around the frame. Take the address that a test goes to from the panel's session.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
-- **2.1, 2.2, 2.4.** Put the parts in `english-parts/` and make them `sellerTyped` (or `typed` with a recipient) in the registry. The first
-  of them moves the small builders of `catalog-mails.ts` (`kept`, `subject`, `reason`) to a file of that folder, and gives
-  `sellerMail` of `catalog` and `messageOf` of `notifications` one shared function beside `composeInForce`, with a state id.
+- **2.1, 2.2.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
+  in the registry, and compose them with `englishMail`.
 - **Seller mails** (2.x): give a part `holdsNext` when what follows belongs to it, so that no added paragraph can stand between them.
-- **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
+- **Claims in certificate mails.** The content rules do not know "Your offers now show the badge" (no certification word in it), so the
+  last sentence of `certification.decision.approved` is locked too, and no paragraph can be added. `next-step` stays open in `changes-requested`,
+  `declined`, `not-accepted`, `expiry.warning` and `catalog.certificate-expiry`: before `mailTexts.editing` goes on, make the rules refuse the word "badge"
+  in these mails, or lock them as well (FE-20261226-certificate-mails-badge-words).
+- **1.6, from 2.4.** `next-step` and the button of `sellers.changes-requested` never name a part of the application or a reason, and the
+  open parts of `sellers.application-receipt` never state an answer time or a decision (ADR-0071): say so beside their fields.
 
 ## Add or change a mail
 
@@ -248,7 +317,7 @@ without states.
 2. Add a sample to `email-standard.spec.ts` (one per state).
 3. A new customer mail gets typed parts: a file entry in `parts/`, composed with `renderMail` (`notifications`), which
    asks for the edited texts in force. A mail to a seller, an admin or an agent has its file in
-   `english-parts/` and is composed with `composeInForce` in its own module.
+   `english-parts/` and is composed with `englishMail` in its own module.
 4. Renaming a part, changing its slots or adding an editable part makes an existing edit of that mail misfit: the
    default is sent until an admin has looked. Say so in the release notes.
 5. A changed text changes the snapshot of `test/buyer-mail-parts.spec.ts`. Buyer texts need the owner's OK.
@@ -263,5 +332,5 @@ without states.
   (FE-20261206-language-mail-reason-words).
 - The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before
   (FE-20261225-mail-frame-translated).
-- A tracking button of an outside carrier has no link in the HTML, in every language, as before
-  (FE-20261225-mail-tracking-button-dead).
+- The tracking button links only to the hosts in `mailLayout.trackingHosts` of the Market. A carrier whose host is not
+  there (today Mondapac Drive, whose tracking address is not known yet: FE-20261226-mondapac-drive-tracking-host) has no button in the HTML; the plain text has the link.

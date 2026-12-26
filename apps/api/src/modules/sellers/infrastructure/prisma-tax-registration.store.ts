@@ -1,0 +1,237 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { TAX_CHANGE_KINDS, type TaxChangeKind } from '../domain/tax-registration-change';
+import type {
+  ReplacedTaxPeriod,
+  SealedTaxReason,
+  TaxRegistrationChange,
+  TaxRegistrationDraft,
+  TaxRegistrationStore,
+} from '../application/ports/tax-registration.store';
+import { identifierIndexKeyOf } from '../domain/business-identifier';
+import {
+  TAX_CHECK_RESULTS,
+  TAX_SETTLERS,
+  type TaxRegistrationStanding,
+} from '../domain/tax-registration-standing';
+import { fromLocalDate, toLocalDate } from './local-date';
+import { taxPeriodOf } from './prisma-tax-profile.repository';
+
+const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+const toInstant = (date: Date): Temporal.Instant =>
+  Temporal.Instant.fromEpochMilliseconds(date.getTime());
+
+/** A stored code outside its list: a fault of the data, never a value to use. */
+function oneOf<T extends string>(list: readonly T[], value: string, column: string): T {
+  if (!(list as readonly string[]).includes(value)) {
+    throw new Error(`sellers tax registration: an invalid ${column} is stored`);
+  }
+  return value as T;
+}
+
+/** {@link TaxRegistrationStore} on the tables of tax section PR 0.5; every read names the Market. */
+export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async standing(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    periodId: Id<'TaxRegistrationPeriod'>,
+  ): Promise<TaxRegistrationStanding | null> {
+    const row = await this.prisma.tx(market).sellersTaxRegistrationStanding.findFirst({
+      where: { marketId: market.marketId, sellerId, periodId },
+    });
+    if (row === null) return null;
+    const { settledAt, settledBy, differsSince, deadlineAt, lastResult, lastCheckedAt } = row;
+    return {
+      periodId: row.periodId as Id<'TaxRegistrationPeriod'>,
+      identifierIndex: identifierIndexKeyOf(row.identifierIndex),
+      settled:
+        settledAt === null || settledBy === null
+          ? null
+          : { at: toInstant(settledAt), by: oneOf(TAX_SETTLERS, settledBy, 'settled_by') },
+      confirmedAgainst: row.confirmedAgainst,
+      difference:
+        differsSince === null || deadlineAt === null
+          ? null
+          : { since: toInstant(differsSince), deadline: toInstant(deadlineAt) },
+      lastCheck:
+        lastResult === null || lastCheckedAt === null
+          ? null
+          : {
+              result: oneOf(TAX_CHECK_RESULTS, lastResult, 'last_result'),
+              at: toInstant(lastCheckedAt),
+            },
+      version: row.version,
+    };
+  }
+
+  async saveStanding(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    standing: TaxRegistrationStanding,
+  ): Promise<boolean> {
+    const { marketId, tenantId } = market;
+    const { periodId, settled, difference, lastCheck, version } = standing;
+    const values = {
+      identifierIndex: Uint8Array.from(standing.identifierIndex),
+      settledAt: settled === null ? null : toDate(settled.at),
+      settledBy: settled?.by ?? null,
+      confirmedAgainst: standing.confirmedAgainst,
+      differsSince: difference === null ? null : toDate(difference.since),
+      deadlineAt: difference === null ? null : toDate(difference.deadline),
+      lastResult: lastCheck?.result ?? null,
+      lastCheckedAt: lastCheck === null ? null : toDate(lastCheck.at),
+      version,
+    };
+    const table = this.prisma.tx(market).sellersTaxRegistrationStanding;
+    const { count } =
+      version === 1
+        ? await table.createMany({
+            data: [{ marketId, tenantId, sellerId, periodId, ...values }],
+            skipDuplicates: true,
+          })
+        : await table.updateMany({
+            where: { marketId, sellerId, periodId, version: version - 1 },
+            data: values,
+          });
+    return count === 1;
+  }
+
+  async addDraft(market: MarketContext, draft: TaxRegistrationDraft): Promise<void> {
+    await this.prisma.tx(market).sellersTaxRegistrationDraft.create({
+      data: {
+        id: draft.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId: draft.sellerId,
+        kind: draft.kind,
+        targetPeriodId: draft.targetPeriodId,
+        registered: draft.registered,
+        effectiveFromLocal:
+          draft.effectiveFromLocal === null ? null : fromLocalDate(draft.effectiveFromLocal),
+        effectiveZone: draft.zone,
+        profileVersion: draft.profileVersion,
+        identifierIndex:
+          draft.identifierIndex === null ? null : Uint8Array.from(draft.identifierIndex),
+        standingVersion: draft.standingVersion,
+        registerCheckedAt:
+          draft.registerCheckedAt === null ? null : toDate(draft.registerCheckedAt),
+        ordersAffected: draft.ordersAffected,
+        reasonCiphertext: draft.reason,
+        evidenceFileIds: [...draft.evidenceIds],
+        accountId: draft.accountId,
+        createdAt: toDate(draft.createdAt),
+      },
+      select: { id: true },
+    });
+  }
+
+  async draft(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    id: Id<'TaxRegistrationChange'>,
+    accountId: Id<'Account'>,
+  ): Promise<TaxRegistrationDraft | null> {
+    const row = await this.prisma.tx(market).sellersTaxRegistrationDraft.findFirst({
+      where: { marketId: market.marketId, sellerId, id, accountId },
+    });
+    if (row === null) return null;
+    return {
+      id,
+      sellerId,
+      kind: oneOf<TaxChangeKind>(TAX_CHANGE_KINDS, row.kind, 'kind'),
+      targetPeriodId: row.targetPeriodId as Id<'TaxRegistrationPeriod'> | null,
+      registered: row.registered,
+      effectiveFromLocal:
+        row.effectiveFromLocal === null ? null : toLocalDate(row.effectiveFromLocal),
+      zone: row.effectiveZone,
+      profileVersion: row.profileVersion,
+      identifierIndex:
+        row.identifierIndex === null ? null : identifierIndexKeyOf(row.identifierIndex),
+      standingVersion: row.standingVersion,
+      registerCheckedAt: row.registerCheckedAt === null ? null : toInstant(row.registerCheckedAt),
+      ordersAffected: row.ordersAffected,
+      reason: row.reasonCiphertext as SealedTaxReason,
+      evidenceIds: row.evidenceFileIds as Id<'TaxEvidenceFile'>[],
+      accountId,
+      createdAt: toInstant(row.createdAt),
+    };
+  }
+
+  async deleteDraft(market: MarketContext, id: Id<'TaxRegistrationChange'>): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).sellersTaxRegistrationDraft.deleteMany({
+      where: { marketId: market.marketId, id },
+    });
+    return count === 1;
+  }
+
+  async purgeDrafts(market: MarketContext, before: Temporal.Instant): Promise<number> {
+    const { count } = await this.prisma.tx(market).sellersTaxRegistrationDraft.deleteMany({
+      where: { marketId: market.marketId, createdAt: { lt: toDate(before) } },
+    });
+    return count;
+  }
+
+  async addChange(market: MarketContext, change: TaxRegistrationChange): Promise<void> {
+    await this.prisma.tx(market).sellersTaxRegistrationChange.create({
+      data: {
+        id: change.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId: change.sellerId,
+        kind: change.kind,
+        periodId: change.periodId,
+        replacedPeriodId: change.replacedPeriodId,
+        registered: change.registered,
+        ordersAffected: change.ordersAffected,
+        reasonCiphertext: change.reason,
+        accountId: change.accountId,
+        createdAt: toDate(change.createdAt),
+      },
+      select: { id: true },
+    });
+  }
+
+  async changes(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly TaxRegistrationChange[]> {
+    const rows = await this.prisma.tx(market).sellersTaxRegistrationChange.findMany({
+      where: { marketId: market.marketId, sellerId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'TaxRegistrationChange'>,
+      sellerId,
+      kind: oneOf<TaxChangeKind>(TAX_CHANGE_KINDS, row.kind, 'kind'),
+      periodId: row.periodId as Id<'TaxRegistrationPeriod'>,
+      replacedPeriodId: row.replacedPeriodId as Id<'TaxRegistrationPeriod'> | null,
+      registered: row.registered,
+      ordersAffected: row.ordersAffected,
+      reason: row.reasonCiphertext as SealedTaxReason,
+      accountId: row.accountId as Id<'Account'>,
+      createdAt: toInstant(row.createdAt),
+    }));
+  }
+
+  async replacedPeriods(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly ReplacedTaxPeriod[]> {
+    const rows = await this.prisma.tx(market).sellersTaxRegistrationPeriod.findMany({
+      where: { marketId: market.marketId, sellerId, replacedAt: { not: null } },
+      orderBy: [{ replacedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      ...taxPeriodOf(row),
+      replacedAt: toInstant(row.replacedAt!),
+      replacedBy: row.replacedByPeriodId as Id<'TaxRegistrationPeriod'>,
+    }));
+  }
+}

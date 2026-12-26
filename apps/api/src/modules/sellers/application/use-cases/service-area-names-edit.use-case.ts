@@ -7,7 +7,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { SELLERS_SERVICE_AREA_EDIT } from '../../contracts/permissions';
 import { ServiceAreaNamesChanged } from '../../domain/audit';
 import { parseAreaNamesEdit, type AreaNamesProblem } from '../../domain/service-area-names';
-import { areaTargetId } from '../service-areas/area-target-id';
+import { areaTargetId } from '../../../../platform/market-config/area-target-id';
 import { rowOfArea, type ServiceAreaNamesListRow } from '../service-areas/area-name-views';
 import type { OnboardingAreas } from '../ports/seller-market-formats';
 import type {

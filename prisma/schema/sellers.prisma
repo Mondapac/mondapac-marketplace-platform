@@ -156,6 +156,7 @@ model SellersSellerFile {
   taxProfile                     SellersSellerTaxProfile?
   storeProfile                   SellersStoreProfile?
   registerChecks                 SellersRegisterCheck[]
+  registerCheckLog               SellersRegisterCheckLog[]
   identifierClaim                SellersIdentifierClaim?
   adminFlags                     SellersAdminFlag[]
   businessActivities             SellersSellerBusinessActivity[]
@@ -284,13 +285,17 @@ model SellersSellerAdminSettings {
 /// The root of a seller's tax registration periods (data design 3.7; V2): it exists so that a
 /// recorded period raises one version.
 model SellersSellerTaxProfile {
-  sellerId   String                         @id @map("seller_id") @db.Uuid
-  marketId   String                         @map("market_id") @db.VarChar(8)
-  tenantId   String                         @map("tenant_id")
+  sellerId   String                           @id @map("seller_id") @db.Uuid
+  marketId   String                           @map("market_id") @db.VarChar(8)
+  tenantId   String                           @map("tenant_id")
   version    Int
-  createdAt  DateTime                       @map("created_at") @db.Timestamptz(6)
-  sellerFile SellersSellerFile              @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  createdAt  DateTime                         @map("created_at") @db.Timestamptz(6)
+  sellerFile SellersSellerFile                @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
   periods    SellersTaxRegistrationPeriod[]
+  standings  SellersTaxRegistrationStanding[]
+  drafts     SellersTaxRegistrationDraft[]
+  changes    SellersTaxRegistrationChange[]
+  evidence   SellersTaxEvidenceFile[]
 
   @@unique([marketId, sellerId])
   @@map("seller_tax_profiles")
@@ -301,7 +306,9 @@ model SellersSellerTaxProfile {
 /// ADR-0009 V2). Half-open: valid_from inclusive, valid_to exclusive, NULL = open. The no-overlap
 /// rule is `tax_registration_periods_no_overlap_excl` (EXCLUDE USING gist, hand-written in the
 /// migration: Prisma does not model it) and the CHECKs and grants are hand-written too. The
-/// application may only INSERT, close (UPDATE valid_to) and DELETE a period that has not started.
+/// application may only INSERT, close (UPDATE valid_to), mark a corrected period as replaced (ADR-0073
+/// decision 2.7: the row stays, outside the no-overlap rule and outside every read "as of") and
+/// DELETE a period that has not started; triggers refuse the rest.
 model SellersTaxRegistrationPeriod {
   id                       String                  @id @db.Uuid
   marketId                 String                  @map("market_id") @db.VarChar(8)
@@ -319,6 +326,10 @@ model SellersTaxRegistrationPeriod {
   recordedByKind           String                  @map("recorded_by_kind")
   recordedByAccountId      String                  @map("recorded_by_account_id") @db.Uuid
   recordedAt               DateTime                @map("recorded_at") @db.Timestamptz(6)
+  /// ADR-0073 decision 2.7. Set once, together, when an admin corrects the period; the second is the
+  /// id of the period that took its place (a plain id: the old row is marked first).
+  replacedAt               DateTime?               @map("replaced_at") @db.Timestamptz(6)
+  replacedByPeriodId       String?                 @map("replaced_by_period_id") @db.Uuid
   taxProfile               SellersSellerTaxProfile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
 
   /// "As of an instant" (ADR-0007 decision 7), led by market_id (C7).
@@ -355,10 +366,165 @@ model SellersRegisterCheck {
   /// Slice 5 (Hassan M1 residual): the `seller_files.version` the comparison read the draft at.
   /// An `active` result is current only while the file is still at this version. >= 1 (CHECK).
   comparedFileVersion      Int               @map("compared_file_version")
+  /// ADR-0073 decision 3.1. What the register said about the indirect-tax registration: NULL when it
+  /// did not say (hidden, or no active answer) and in rows older than the column. Never a match.
+  registerRegistered       Boolean?          @map("register_registered")
+  /// The register's own start date of that registration; only beside a yes (CHECK).
+  registerRegisteredFrom   DateTime?         @map("register_registered_from") @db.Date
+  /// The check that answer belongs to: it counts only while this equals checked_at, because an older
+  /// node replaces a check without these three columns.
+  registerAnswerAt         DateTime?         @map("register_answer_at") @db.Timestamptz(6)
   sellerFile               SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, sellerId, identifierIndex])
   @@map("register_checks")
+  @@schema("sellers")
+}
+
+/// Every answer of the register about a seller's number, one insert-only row per question (tax section
+/// PR 0.5): `register_checks` keeps only the latest one.
+model SellersRegisterCheckLog {
+  id                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  marketId               String            @map("market_id") @db.VarChar(8)
+  tenantId               String            @map("tenant_id")
+  sellerId               String            @map("seller_id") @db.Uuid
+  /// Personal (pseudonymous), S5: the value that was asked about.
+  identifierIndex        Bytes             @map("identifier_index")
+  /// active | not-found | cancelled | unavailable (CHECK).
+  outcome                String
+  registerRegistered     Boolean?          @map("register_registered")
+  registerRegisteredFrom DateTime?         @map("register_registered_from") @db.Date
+  checkedAt              DateTime          @map("checked_at") @db.Timestamptz(6)
+  /// seller | reviewer | job (CHECK).
+  checkedByKind          String            @map("checked_by_kind")
+  checkedByAccountId     String?           @map("checked_by_account_id") @db.Uuid
+  sellerFile             SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([marketId, sellerId, checkedAt])
+  @@map("register_check_log")
+  @@schema("sellers")
+}
+
+/// Whether one tax period is settled for one business number (ADR-0073 decision 3.1). One row per
+/// period, written by a register check and by an admin's confirmation. `period_id` is a plain id: at
+/// sign-up it is the id of the submitted revision, which the first period then takes. A row whose
+/// identifier_index is not the seller's number now settles nothing.
+model SellersTaxRegistrationStanding {
+  marketId         String                  @map("market_id") @db.VarChar(8)
+  tenantId         String                  @map("tenant_id")
+  sellerId         String                  @map("seller_id") @db.Uuid
+  periodId         String                  @map("period_id") @db.Uuid
+  /// Personal (pseudonymous), S5.
+  identifierIndex  Bytes                   @map("identifier_index")
+  settledAt        DateTime?               @map("settled_at") @db.Timestamptz(6)
+  /// register | admin; set exactly with settled_at (CHECK).
+  settledBy        String?                 @map("settled_by")
+  /// What the register said when an admin confirmed; the same answer again is no new difference.
+  confirmedAgainst Boolean?                @map("confirmed_against")
+  /// The first check that differed, and the deadline stored with it; cleared only by a match or an admin.
+  differsSince     DateTime?               @map("differs_since") @db.Timestamptz(6)
+  deadlineAt       DateTime?               @map("deadline_at") @db.Timestamptz(6)
+  /// matches | differs | not-checked (CHECK); NULL while no check looked at the period.
+  lastResult       String?                 @map("last_result")
+  lastCheckedAt    DateTime?               @map("last_checked_at") @db.Timestamptz(6)
+  version          Int
+  taxProfile       SellersSellerTaxProfile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sellerId, periodId])
+  @@map("tax_registration_standings")
+  @@schema("sellers")
+}
+
+/// What an admin is about to record for a seller (ADR-0073 decision 10.1), kept for 30 minutes so that
+/// the two-step code covers exactly this row. Written once, deleted when used or old.
+model SellersTaxRegistrationDraft {
+  id                 String                  @id @db.Uuid
+  marketId           String                  @map("market_id") @db.VarChar(8)
+  tenantId           String                  @map("tenant_id")
+  sellerId           String                  @map("seller_id") @db.Uuid
+  /// first | change | correct | confirm (CHECK).
+  kind               String
+  /// The period a correction replaces or a confirmation settles; NULL for the others.
+  targetPeriodId     String?                 @map("target_period_id") @db.Uuid
+  registered         Boolean
+  /// NULL: from the moment it is recorded (or, for a correction, the start stays).
+  effectiveFromLocal DateTime?               @map("effective_from_local") @db.Date
+  effectiveZone      String                  @map("effective_zone")
+  /// The version of the tax profile the admin saw; another one since makes the draft useless.
+  profileVersion     Int                     @map("profile_version")
+  /// Personal (pseudonymous), S5; NULL when the seller has no number.
+  identifierIndex    Bytes?                  @map("identifier_index")
+  /// The register's side the admin saw: a check since then makes the draft useless. 0: no standing.
+  standingVersion    Int                     @map("standing_version")
+  registerCheckedAt  DateTime?               @map("register_checked_at") @db.Timestamptz(6)
+  ordersAffected     Int                     @map("orders_affected")
+  /// Enc, label sellers.tax-registration.reason.
+  reasonCiphertext   String                  @map("reason_ciphertext")
+  evidenceFileIds    String[]                @map("evidence_file_ids") @db.Uuid
+  accountId          String                  @map("account_id") @db.Uuid
+  createdAt          DateTime                @map("created_at") @db.Timestamptz(6)
+  taxProfile         SellersSellerTaxProfile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([marketId, createdAt])
+  @@index([marketId, sellerId])
+  @@map("tax_registration_drafts")
+  @@schema("sellers")
+}
+
+/// What an admin recorded about a seller's registration: insert-only, one row per applied draft (same
+/// id), with its evidence in `tax_evidence_files`.
+model SellersTaxRegistrationChange {
+  id               String                   @id @db.Uuid
+  marketId         String                   @map("market_id") @db.VarChar(8)
+  tenantId         String                   @map("tenant_id")
+  sellerId         String                   @map("seller_id") @db.Uuid
+  /// first | change | correct | confirm (CHECK).
+  kind             String
+  /// The period that was recorded or confirmed (at sign-up the id the first period will take).
+  periodId         String                   @map("period_id") @db.Uuid
+  replacedPeriodId String?                  @map("replaced_period_id") @db.Uuid
+  registered       Boolean
+  ordersAffected   Int                      @map("orders_affected")
+  /// Enc, label sellers.tax-registration.reason.
+  reasonCiphertext String                   @map("reason_ciphertext")
+  accountId        String                   @map("account_id") @db.Uuid
+  createdAt        DateTime                 @map("created_at") @db.Timestamptz(6)
+  taxProfile       SellersSellerTaxProfile  @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  evidence         SellersTaxEvidenceFile[]
+
+  @@unique([marketId, sellerId, id])
+  @@index([marketId, sellerId, createdAt])
+  @@map("tax_registration_changes")
+  @@schema("sellers")
+}
+
+/// An evidence file of a registration change (ADR-0073 decision 10.4): private object storage,
+/// encrypted under the seller's subject key. Without a change it goes after a day; with one it stays
+/// until the retention period after the period ended, and then only this row stays.
+model SellersTaxEvidenceFile {
+  id              String                        @id @db.Uuid
+  marketId        String                        @map("market_id") @db.VarChar(8)
+  tenantId        String                        @map("tenant_id")
+  sellerId        String                        @map("seller_id") @db.Uuid
+  changeId        String?                       @map("change_id") @db.Uuid
+  objectKey       String                        @map("object_key")
+  /// The file's data key, wrapped under the seller's key; label sellers.tax-evidence.data-key.
+  dataKeyEnvelope String                        @map("data_key_envelope")
+  /// Of the stored (encrypted) bytes; checked at every read.
+  storedSha256    Bytes                         @map("stored_sha256")
+  /// application/pdf | image/jpeg (CHECK): a picture is always written anew as JPEG.
+  mediaType       String                        @map("media_type")
+  byteSize        Int                           @map("byte_size")
+  uploadedBy      String                        @map("uploaded_by") @db.Uuid
+  uploadedAt      DateTime                      @map("uploaded_at") @db.Timestamptz(6)
+  /// The file was deleted at the end of its retention period; the row says that it was there.
+  purgedAt        DateTime?                     @map("purged_at") @db.Timestamptz(6)
+  taxProfile      SellersSellerTaxProfile       @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  change          SellersTaxRegistrationChange? @relation(fields: [marketId, sellerId, changeId], references: [marketId, sellerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, objectKey])
+  @@index([marketId, sellerId, changeId])
+  @@map("tax_evidence_files")
   @@schema("sellers")
 }
 

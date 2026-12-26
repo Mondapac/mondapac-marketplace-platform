@@ -1,0 +1,38 @@
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
+import type { SellersFacade } from '../../sellers';
+import type {
+  FreeDeliveryArea,
+  FreeDeliveryTargets,
+} from '../application/ports/free-delivery-targets';
+
+/** sellers' batch limit. */
+const BATCH = 100;
+
+/** {@link FreeDeliveryTargets} on the Market's service areas and the sellers facade. */
+export class FacadeFreeDeliveryTargets implements FreeDeliveryTargets {
+  constructor(
+    private readonly areas: Pick<ServiceAreaReader, 'directoryOf'>,
+    private readonly sellers: Pick<SellersFacade, 'sellerSummaries'>,
+  ) {}
+
+  async areasOf(market: MarketContext): Promise<readonly FreeDeliveryArea[]> {
+    const directory = await this.areas.directoryOf(market);
+    return directory.areasOf(market.marketId).map((area) => ({
+      code: area.code,
+      names: area.names,
+      region: area.region ?? null,
+      deliveryEnabled: area.deliveryEnabled,
+    }));
+  }
+
+  async unknownSellers(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    const known = new Set<Id<'Seller'>>();
+    for (let at = 0; at < sellerIds.length; at += BATCH) {
+      const answer = await this.sellers.sellerSummaries(context, sellerIds.slice(at, at + BATCH));
+      if (!answer.ok) return 'unavailable' as const;
+      for (const row of answer.value) if (row.exists) known.add(row.sellerId);
+    }
+    return sellerIds.filter((sellerId) => !known.has(sellerId));
+  }
+}

@@ -33,6 +33,7 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   'promotions/admin/first-order': {
     source: 'stored',
     currency: 'AUD',
+    waitingFor: null,
     settings: {
       enabled: true,
       kind: 'FIXED',
@@ -43,17 +44,17 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
       monthlyBudgetMinor: '100000',
     },
   },
-  'promotions/admin/free-shipping': {
+  'promotions/admin/free-delivery': {
     currency: 'AUD',
-    defaultThresholdMinor: '6000',
-    zones: [],
-  },
-  'promotions/admin/free-shipping-mode': {
-    currency: 'AUD',
+    version: 1,
+    enabled: true,
+    waitingFor: null,
     mode: 'WHOLE_CART',
+    defaultMinor: '9900',
     sellerDefaultMinor: '4000',
-    source: 'config',
+    zones: [],
     sellers: [],
+    areas: [],
   },
   'sellers/admin/list': {
     items: [

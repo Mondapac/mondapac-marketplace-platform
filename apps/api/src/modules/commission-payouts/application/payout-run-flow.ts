@@ -41,7 +41,7 @@ const BATCH_SIZE = 100;
 /** Batches per run: a run never works for more than this many sellers (5 x 100). */
 const MAX_BATCHES = 5;
 /** A seller blocked by something that can clear is looked at again after this long. */
-const RETRY_AFTER = Temporal.Duration.from({ hours: 1 });
+export const RETRY_AFTER = Temporal.Duration.from({ hours: 1 });
 /** A seller whose next slot could not be worked out is looked at again after this long. */
 const REEVALUATE_AFTER = Temporal.Duration.from({ hours: 1 });
 /** An approval that has waited this long is an alert (raised once, in the run that crosses it). */

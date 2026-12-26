@@ -298,6 +298,13 @@ import { LinkSignInProvider } from './application/use-cases/link-sign-in-provide
 import { SignInWithProvider } from './application/use-cases/sign-in-with-provider.use-case';
 import { StartSocialSignIn } from './application/use-cases/start-social-sign-in.use-case';
 import { EXTERNAL_IDENTITY_REPOSITORY } from './application/ports/external-identity.repository';
+import { SIGN_UP_SOURCE_REPOSITORY } from './application/ports/sign-up-source.repository';
+import { CountedSignUpsOfDay } from './application/use-cases/counted-sign-ups-of-day.use-case';
+import { ForgetSignUpDay } from './application/use-cases/forget-sign-up-day.use-case';
+import { SignUpDaysToCount } from './application/use-cases/sign-up-days-to-count.use-case';
+import { IDENTITY_SIGN_UP_SOURCES } from './contracts/sign-up-sources.facade';
+import { signUpSourceProviders } from './infrastructure/sign-up-sources/sign-up-source-providers';
+import { SignUpSourcesFacadeImplementation } from './presentation/sign-up-sources.facade';
 import {
   SIGN_IN_PROVIDER_FLOW_SECRETS,
   SIGN_IN_PROVIDERS_PORT,
@@ -454,6 +461,7 @@ const PORT = {
   signInSwitches: SIGN_IN_METHOD_SWITCHES_PORT,
   flowSecrets: SIGN_IN_PROVIDER_FLOW_SECRETS,
   externalIdentities: EXTERNAL_IDENTITY_REPOSITORY,
+  signUpSources: SIGN_UP_SOURCE_REPOSITORY,
   emailChanges: EMAIL_CHANGE_STORE,
   review: SYSTEM_REQUEST_RECORDER,
   proposer: SYSTEM_ACTION_PROPOSER,
@@ -760,6 +768,7 @@ function useCaseProvider<D, U>(
     ...roleProviders,
     ...secondFactorProviders,
     ...socialSignInProviders,
+    ...signUpSourceProviders,
     ...emailCodeProviders,
     ...emailMarkProviders,
     ...creditConfirmationProviders,
@@ -846,6 +855,7 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       ids: true,
+      signUpSources: true,
     }),
     useCaseProvider(SignInCustomer, {
       unitOfWork: true,
@@ -888,6 +898,7 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       ids: true,
+      signUpSources: true,
     }),
     useCaseProvider(StartEmailSignIn, {
       unitOfWork: true,
@@ -930,6 +941,7 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
       ids: true,
+      signUpSources: true,
     }),
     useCaseProvider(SendEmailSignInCodeMail, {
       unitOfWork: true,
@@ -940,6 +952,19 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
     }),
+    // Guest sign-up PR 1.2: what reporting's daily roll-up reads and deletes (rule `system`).
+    useCaseProvider(SignUpDaysToCount, { unitOfWork: true, signUpSources: true, clock: true }),
+    useCaseProvider(CountedSignUpsOfDay, { unitOfWork: true, signUpSources: true, clock: true }),
+    useCaseProvider(ForgetSignUpDay, { unitOfWork: true, signUpSources: true, clock: true }),
+    {
+      provide: IDENTITY_SIGN_UP_SOURCES,
+      inject: [SignUpDaysToCount, CountedSignUpsOfDay, ForgetSignUpDay],
+      useFactory: (
+        days: SignUpDaysToCount,
+        counted: CountedSignUpsOfDay,
+        forget: ForgetSignUpDay,
+      ) => new SignUpSourcesFacadeImplementation(days, counted, forget),
+    },
     // The buyer's confirmation before spending store credit (marketing 3.1e).
     useCaseProvider(CheckCreditSpend, {
       unitOfWork: true,
@@ -1020,6 +1045,7 @@ function useCaseProvider<D, U>(
       emailSignInCodes: true,
       emailMarks: true,
       creditConfirmations: true,
+      signUpSources: true,
     }),
     // Customers admin email change (design note of 16 Nov 2026, Mohammad's and Hassan's reviews).
     useCaseProvider(AdminRequestCustomerEmailChange, {
@@ -2932,6 +2958,7 @@ function useCaseProvider<D, U>(
     IDENTITY_AGENT_INVITATIONS,
     IDENTITY_AGENT_JOIN,
     IDENTITY_CUSTOMER_LANGUAGE_COUNT,
+    IDENTITY_SIGN_UP_SOURCES,
     AUTHENTICATOR,
     AUTHORISATION_CHECK,
     JOB_CALL_CONTEXTS,

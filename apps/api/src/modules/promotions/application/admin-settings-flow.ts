@@ -1,24 +1,25 @@
 import { err, ok, parseMinorUnits } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
-import { auditCode, FirstOrderSettingsChanged, ShippingThresholdChanged } from '../domain/audit';
+import { auditCode, FirstOrderSettingsChanged } from '../domain/audit';
 import { adminAccountId } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
+import { platformDiscountsWait, type PlatformDiscountsWait } from './platform-discounts';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, locked, spendPlatformFundingProof } from './shared';
-import type { ShippingThresholdRecord } from './ports/settings.repository';
 
-// The two admin-editable settings of phase 1: the first-order discount of the Market and the
-// free-shipping threshold per delivery zone. Both are platform money, so they are admin-only, are
-// refused in an acting-as session and are audited; the first-order monthly budget above the
-// Market's threshold needs a fresh two-step code like any platform budget.
+// The first-order discount of the Market (free delivery has its own flow, free-delivery-flow.ts).
+// It is platform money, so it is admin-only, refused in an acting-as session and audited; a
+// monthly budget above the Market's threshold needs a fresh two-step code like any platform budget.
 
 export interface FirstOrderView {
   readonly settings: FirstOrderSettings | null;
   /** `stored`: an admin edited it; `config`: the Market's defaults; `none`: off, nothing configured. */
   readonly source: 'stored' | 'config' | 'none';
   readonly currency: string;
+  /** See {@link platformDiscountsWait}. */
+  readonly waitingFor: PlatformDiscountsWait | null;
 }
 
 const OFF: FirstOrderSettings = {
@@ -58,7 +59,11 @@ export async function viewFirstOrder(
     context.market,
     async () => {
       const found = await effectiveFirstOrder(deps, context, switched.value);
-      return ok({ ...found, currency: switched.value.currency });
+      return ok({
+        ...found,
+        currency: switched.value.currency,
+        waitingFor: platformDiscountsWait(switched.value),
+      });
     },
     { readOnly: true },
   );
@@ -189,94 +194,11 @@ export async function setFirstOrder(
         },
       }),
     );
-    return ok({ settings: next, source: 'stored', currency: settings.currency });
-  });
-}
-
-export interface ThresholdsView {
-  readonly currency: string;
-  /** The Market default, used by a zone with no threshold of its own. */
-  readonly defaultThresholdMinor: bigint;
-  readonly zones: readonly ShippingThresholdRecord[];
-}
-
-export async function listThresholds(
-  deps: PromotionsDependencies,
-  context: CallContext,
-): Promise<Result<ThresholdsView, PromotionsFailure>> {
-  if (adminAccountId(context) === null) return err({ code: 'access.denied' });
-  const switched = await activeSettings(deps, context);
-  if (!switched.ok) return switched;
-  return deps.unitOfWork.run<ThresholdsView, PromotionsFailure>(
-    context.market,
-    async () =>
-      ok({
-        currency: switched.value.currency,
-        defaultThresholdMinor: switched.value.freeShippingThresholdMinor,
-        zones: await deps.thresholds.list(context.market),
-      }),
-    { readOnly: true },
-  );
-}
-
-const ZONE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** Sets the free-shipping threshold of a zone; `thresholdMinor` null returns the zone to the Market default. */
-export async function setThreshold(
-  deps: PromotionsDependencies,
-  context: CallContext,
-  input: { readonly zoneCode?: unknown; readonly thresholdMinor?: unknown },
-): Promise<
-  Result<{ readonly zoneCode: string; readonly thresholdMinor: bigint | null }, PromotionsFailure>
-> {
-  const adminId = adminAccountId(context);
-  if (adminId === null) return err({ code: 'access.denied' });
-  const switched = await activeSettings(deps, context);
-  if (!switched.ok) return switched;
-  const fields: { path: string; code: string }[] = [];
-  const zone = input?.zoneCode;
-  if (typeof zone !== 'string' || !ZONE_PATTERN.test(zone))
-    fields.push({ path: 'zoneCode', code: 'value' });
-  let threshold: bigint | null = null;
-  if (input?.thresholdMinor !== null && input?.thresholdMinor !== undefined) {
-    const parsed = parseMinorUnits(input.thresholdMinor);
-    if (!parsed.ok || parsed.value < 1n) fields.push({ path: 'thresholdMinor', code: 'value' });
-    else threshold = parsed.value;
-  } else if (input?.thresholdMinor === undefined) {
-    fields.push({ path: 'thresholdMinor', code: 'required' });
-  }
-  if (fields.length > 0 || typeof zone !== 'string') {
-    return err({ code: 'validation.failed', fields });
-  }
-  const currency = switched.value.currency;
-  const now = deps.clock.now();
-
-  return deps.unitOfWork.run(context.market, async () => {
-    if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
-    const before = await deps.thresholds.find(context.market, zone);
-    if ((before?.thresholdMinor ?? null) === threshold)
-      return ok({ zoneCode: zone, thresholdMinor: threshold });
-    // Free shipping from a lower spend than the Market's default is platform money: a fresh code.
-    let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
-    if (threshold !== null && threshold < switched.value.freeShippingThresholdMinor) {
-      const spent = await spendPlatformFundingProof(deps, context);
-      if (!spent.ok) return spent;
-      proof = spent.value;
-    }
-    const rowId = before?.id ?? deps.ids.next<'FreeShippingThreshold'>();
-    if (threshold === null) await deps.thresholds.remove(context.market, zone);
-    else await deps.thresholds.save(context.market, rowId, zone, threshold, now, adminId);
-    await deps.audit.record(
-      context,
-      ShippingThresholdChanged.entry(rowId, {
-        before: { threshold: auditMoney(before?.thresholdMinor ?? null, currency) },
-        after: {
-          threshold: auditMoney(threshold, currency),
-          stepUpSessionId: proof?.sessionId ?? null,
-          stepUpVerifiedAt: proof?.verifiedAt ?? null,
-        },
-      }),
-    );
-    return ok({ zoneCode: zone, thresholdMinor: threshold });
+    return ok({
+      settings: next,
+      source: 'stored',
+      currency: settings.currency,
+      waitingFor: platformDiscountsWait(settings),
+    });
   });
 }

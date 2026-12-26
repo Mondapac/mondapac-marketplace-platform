@@ -44,6 +44,9 @@ export {
   type CommissionPayoutsWorkQueueFacade,
   type DisputesOpened,
   type DisputesOpenedQuery,
+  type MoneyToSellers,
+  type MoneyToSellersQuery,
+  PAID_WITHIN_DAYS,
 } from './commission-payouts-work-queue.facade';
 export {
   COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,

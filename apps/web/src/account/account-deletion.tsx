@@ -9,6 +9,7 @@ import { Icon } from '../icons/icon.tsx';
 import { useSupportEmail } from '../shell/support-email.tsx';
 import { AccountFrame } from './account-area.tsx';
 import { useAccount } from './account-state.tsx';
+import { forgetBeenHere } from './been-here.ts';
 import * as api from './customer-api.ts';
 
 // Account deletion on the buyer site (customers package 5a and 5b; Reza's screens review, 29 Oct
@@ -309,6 +310,7 @@ export function AccountDeleteScreen() {
       .then(async (result) => {
         if (result.kind === 'ok') {
           setFresh(true);
+          forgetBeenHere();
           deletion.setRequest(result.value);
           return;
         }

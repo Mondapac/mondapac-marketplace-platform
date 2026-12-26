@@ -11,6 +11,8 @@ import type {
   WalletBalanceView,
   WalletFailure,
 } from '../contracts/wallet.facade';
+import { POINTS_CREDIT_REASON } from '../contracts/wallet-reporting.facade';
+import { PointsCreditGiven } from '../domain/events';
 import { promoExpiry } from '../domain/expiry';
 import { allocate, notPromo } from '../domain/lots';
 import { refusalFor, type WalletOperation } from '../domain/wallet-status';
@@ -304,6 +306,17 @@ export async function grantInUnit<F = never>(
     createdAt: now,
   });
   await deps.wallet.saveBalance(context.market, next, now);
+  // Reporting takes it off net revenue. A repeated key was answered above, so this is once per grant.
+  if (kind === 'grant-promo' && plan.reasonCode === POINTS_CREDIT_REASON) {
+    await deps.outbox.append(context, [
+      PointsCreditGiven.record({
+        aggregateId: journalId,
+        aggregateVersion: 1,
+        occurredAt: now,
+        payload: { creditId: journalId },
+      }),
+    ]);
+  }
   return ok({ journalId, lotId, balance: balanceOfRecord(next, policy.currency) });
 }
 

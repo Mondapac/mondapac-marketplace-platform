@@ -76,6 +76,7 @@ export function DecisionPanel({
   decisionInProgress,
   canDecide,
   canCheck,
+  canSettleTax = false,
   csrfToken,
 }: {
   readonly sellerId: string;
@@ -84,6 +85,8 @@ export function DecisionPanel({
   readonly decisionInProgress: boolean;
   readonly canDecide: boolean;
   readonly canCheck: boolean;
+  /** This reviewer may confirm a GST answer in the GST card of the page. */
+  readonly canSettleTax?: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
@@ -305,6 +308,20 @@ export function DecisionPanel({
           {register.blocksApproval ? (
             <Banner tone="attention">{t(blockedKey(register))}</Banner>
           ) : null}
+          {register.taxHold === true ? (
+            <Banner tone="attention">
+              {canSettleTax ? (
+                <>
+                  {t('sellers.decision.blocked-tax')}{' '}
+                  <a href="#gst" className="font-medium text-link underline">
+                    {t('sellers.review.register.tax-hold-link')}
+                  </a>
+                </>
+              ) : (
+                t('sellers.decision.blocked-tax-other')
+              )}
+            </Banner>
+          ) : null}
           {activitiesLine === null ? null : noActivity ? (
             <Banner tone="attention">
               <span id={ACTIVITIES_LINE_ID}>
@@ -426,7 +443,9 @@ export function DecisionPanel({
           {step === 'idle' ? (
             <ActionRow>
               <Button
-                disabled={locked || register.blocksApproval || noActivity}
+                disabled={
+                  locked || register.blocksApproval || register.taxHold === true || noActivity
+                }
                 {...(noActivity ? { 'aria-describedby': ACTIVITIES_LINE_ID } : {})}
                 onClick={() => {
                   setProblem(null);

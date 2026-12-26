@@ -25,9 +25,12 @@ import {
   type FieldIssue,
 } from '../domain/campaign';
 import { unknownZones } from '../domain/content';
+import { isOffered } from '../domain/occasion-list';
 import type { MarketingFailure } from './failures';
 import type { MarketingDependencies } from './marketing-dependencies';
+import { occasionsOf } from './occasion-list';
 import type { OffersUnread } from './ports/campaign-offers';
+import type { MarketingSettings } from './ports/marketing-policy';
 import {
   atVersion,
   invalid,
@@ -57,8 +60,16 @@ async function zoneIssuesOf(
   return unknownZones(zones, await deps.zones.codesOf(context.market), held);
 }
 
-const occasionKeys = (settings: { readonly occasions: readonly { readonly key: string }[] }) =>
-  settings.occasions.map((occasion) => occasion.key);
+/** Serializable with the removal of an occasion: a campaign never takes one that is being removed. */
+const OCCASION_SAFE = { isolation: 'serializable' } as const;
+
+/** The keys a new choice of occasion may name: a hidden or removed one is not offered. In a unit. */
+const occasionKeys = async (
+  deps: MarketingDependencies,
+  context: CallContext,
+  settings: MarketingSettings,
+): Promise<string[]> =>
+  (await occasionsOf(deps, context, settings)).filter(isOffered).map((occasion) => occasion.key);
 
 export async function createCampaign(
   deps: MarketingDependencies,
@@ -68,30 +79,34 @@ export async function createCampaign(
   const open = opened(deps, context);
   if (!open.ok) return open;
   const { accountId, settings } = open.value;
-  const terms = parseCampaignTerms(input.terms, occasionKeys(settings));
-  if (!terms.ok) return invalid(terms.error);
   const now = deps.clock.now();
-  const campaign: CampaignRecord = {
-    ...terms.value,
-    id: deps.ids.next<'Campaign'>(),
-    status: 'DRAFT',
-    currency: settings.currency,
-    spend: NOTHING_SPENT,
-    version: 1,
-    createdByAccountId: accountId,
-    createdAt: now,
-    updatedAt: now,
-  };
-  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
-    const zones = await zoneIssuesOf(deps, context, campaign.zones);
-    if (zones.length > 0) return invalid(zones);
-    await deps.campaigns.insert(context.market, campaign);
-    await deps.audit.record(
-      context,
-      CampaignCreated.entry(campaign.id, { after: auditTermsOf(campaign) }),
-    );
-    return ok(campaign);
-  });
+  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(
+    context.market,
+    async () => {
+      const terms = parseCampaignTerms(input.terms, await occasionKeys(deps, context, settings));
+      if (!terms.ok) return invalid(terms.error);
+      const campaign: CampaignRecord = {
+        ...terms.value,
+        id: deps.ids.next<'Campaign'>(),
+        status: 'DRAFT',
+        currency: settings.currency,
+        spend: NOTHING_SPENT,
+        version: 1,
+        createdByAccountId: accountId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const zones = await zoneIssuesOf(deps, context, campaign.zones);
+      if (zones.length > 0) return invalid(zones);
+      await deps.campaigns.insert(context.market, campaign);
+      await deps.audit.record(
+        context,
+        CampaignCreated.entry(campaign.id, { after: auditTermsOf(campaign) }),
+      );
+      return ok(campaign);
+    },
+    OCCASION_SAFE,
+  );
 }
 
 /** All terms are sent again. An ended campaign is not edited: a new one is made from it. */
@@ -106,43 +121,47 @@ export async function editCampaign(
   const target = targetOf(input);
   if (!target.ok) return target;
   const now = deps.clock.now();
-  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
-    const found = await atVersion(deps, context, target.value.id, target.value.version);
-    if (!found.ok) return found;
-    const before = found.value;
-    // The occasion it already has stays allowed, also once its template left Market config.
-    const keys = occasionKeys(settings);
-    if (before.occasion !== null) keys.push(before.occasion.key);
-    const terms = parseCampaignTerms(input.terms, keys);
-    if (!terms.ok) return invalid(terms.error);
-    if (campaignStateOf(before, now) === 'ENDED') return err({ code: 'marketing.invalid-state' });
-    const locked = lockedFieldIssues(before, terms.value, now);
-    if (locked.length > 0) return invalid(locked);
-    const newZones = await zoneIssuesOf(deps, context, terms.value.zones, before.zones);
-    if (newZones.length > 0) return invalid(newZones);
-    let proof: ConsumedStepUp | null = null;
-    if (
-      before.status === 'PLANNED' &&
-      budgetGrows(before.budgetMinor, terms.value.budgetMinor) &&
-      budgetNeedsProof(terms.value.budgetMinor, settings.budgetStepUpMinor)
-    ) {
-      const spent = await spendBudgetProof(deps, context);
-      if (!spent.ok) return spent;
-      proof = spent.value;
-    }
-    const after = { ...before, ...terms.value, version: before.version + 1, updatedAt: now };
-    if (!(await deps.campaigns.update(context.market, after))) {
-      return err({ code: 'marketing.changed' });
-    }
-    await deps.audit.record(
-      context,
-      CampaignEdited.entry(after.id, {
-        before: auditTermsOf(before),
-        after: { ...auditTermsOf(after), ...proofFields(proof) },
-      }),
-    );
-    return ok(after);
-  });
+  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(
+    context.market,
+    async () => {
+      const found = await atVersion(deps, context, target.value.id, target.value.version);
+      if (!found.ok) return found;
+      const before = found.value;
+      // The occasion it already has stays allowed, also once it is hidden, removed or left the config.
+      const keys = await occasionKeys(deps, context, settings);
+      if (before.occasion !== null) keys.push(before.occasion.key);
+      const terms = parseCampaignTerms(input.terms, keys);
+      if (!terms.ok) return invalid(terms.error);
+      if (campaignStateOf(before, now) === 'ENDED') return err({ code: 'marketing.invalid-state' });
+      const locked = lockedFieldIssues(before, terms.value, now);
+      if (locked.length > 0) return invalid(locked);
+      const newZones = await zoneIssuesOf(deps, context, terms.value.zones, before.zones);
+      if (newZones.length > 0) return invalid(newZones);
+      let proof: ConsumedStepUp | null = null;
+      if (
+        before.status === 'PLANNED' &&
+        budgetGrows(before.budgetMinor, terms.value.budgetMinor) &&
+        budgetNeedsProof(terms.value.budgetMinor, settings.budgetStepUpMinor)
+      ) {
+        const spent = await spendBudgetProof(deps, context);
+        if (!spent.ok) return spent;
+        proof = spent.value;
+      }
+      const after = { ...before, ...terms.value, version: before.version + 1, updatedAt: now };
+      if (!(await deps.campaigns.update(context.market, after))) {
+        return err({ code: 'marketing.changed' });
+      }
+      await deps.audit.record(
+        context,
+        CampaignEdited.entry(after.id, {
+          before: auditTermsOf(before),
+          after: { ...auditTermsOf(after), ...proofFields(proof) },
+        }),
+      );
+      return ok(after);
+    },
+    OCCASION_SAFE,
+  );
 }
 
 /**

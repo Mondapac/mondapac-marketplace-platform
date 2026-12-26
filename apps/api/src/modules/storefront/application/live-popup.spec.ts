@@ -31,7 +31,7 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
   let clock: FixedClock;
   let unitOfWork: FakeUnitOfWork;
 
-  const add = async (over: Partial<PopupRecord> = {}, where = market) => {
+  const add = async (over: Partial<PopupRecord> = {}, where = market, content: object = {}) => {
     const window = { startsAt: T0.subtract({ hours: 1 }), endsAt: T0.add({ hours: 1 }) };
     await popups.insertPopup(where, {
       id: POPUP,
@@ -59,7 +59,7 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
         format: 'modal',
         internalName: 'Eid specials',
         endsWithOffer: false,
-        content: {},
+        content,
         targeting: {},
         timing: {},
         priority: 50,
@@ -87,8 +87,13 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
 
   it('answers the approved version, not a newer draft, in one read-only unit', async () => {
     await add();
-    expect(await read()).toEqual({ id: POPUP, versionNo: 2 });
+    expect(await read()).toEqual({ id: POPUP, versionNo: 2, signUpForm: false });
     expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
+  });
+
+  it('says when the live version is a sign-up form (guest sign-up PR 1.2)', async () => {
+    await add({}, market, { layout: 'sign-up' });
+    expect(await read()).toEqual({ id: POPUP, versionNo: 2, signUpForm: true });
   });
 
   it('answers null before and after the window of the popup', async () => {
@@ -121,7 +126,10 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
     campaignDisplay.hold(popupRef(POPUP), { start: at(1), end: at(2) });
     expect(await answer()).toEqual({ ok: true, value: null });
     clock.set(at(1));
-    expect(await answer()).toEqual({ ok: true, value: { id: POPUP, versionNo: 2 } });
+    expect(await answer()).toEqual({
+      ok: true,
+      value: { id: POPUP, versionNo: 2, signUpForm: false },
+    });
     campaignDisplay.down = true;
     expect(await answer()).toEqual({ ok: true, value: null });
   });

@@ -28,6 +28,7 @@ describe('discountCostOf', () => {
         { kind: 'FREE_SHIPPING', uses: 0, ...zero },
       ],
       codes: { ...zero, uses: 0, publicUses: 0 },
+      points: { ...zero, uses: 0 },
       released: { ...zero, orders: 0 },
     });
   });
@@ -38,6 +39,8 @@ describe('discountCostOf', () => {
       group('PROMOTION', 'CONFIRMED', 3, 0n, 90n, 'public'),
       group('PROMOTION', 'CONFIRMED', 2, 50n, 0n, 'generated'),
       group('PROMOTION', 'RELEASED', 1, 25n, 0n, 'generated'),
+      group('PROMOTION', 'CONFIRMED', 6, 80n, 0n, 'points'),
+      group('PROMOTION', 'RELEASED', 1, 10n, 0n, 'points'),
     ]);
     expect(out.codes).toEqual({
       uses: 5,
@@ -46,12 +49,13 @@ describe('discountCostOf', () => {
       platformShare: 50n,
       sellerShare: 90n,
     });
-    expect(out.byKind[0]).toMatchObject({ uses: 9, amount: 1_140n });
-    expect(['CART_CODE', 'BATCH_CODE', 'CART_DISCOUNT'].map(codeKindOf)).toEqual([
-      'public',
-      'generated',
-      null,
-    ]);
+    // Taken with points: apart from the codes, never in both.
+    expect(out.points).toEqual({ uses: 6, amount: 80n, platformShare: 80n, sellerShare: 0n });
+    expect(out.byKind[0]).toMatchObject({ uses: 15, amount: 1_220n });
+    expect(
+      ['CART_CODE', 'BATCH_CODE', 'CART_DISCOUNT'].map((type) => codeKindOf(type, null)),
+    ).toEqual(['public', 'generated', null]);
+    expect(codeKindOf('BATCH_CODE', 'POINTS_REWARD')).toBe('points');
   });
 
   it('counts the orders by their head rows and keeps the released discounts apart', () => {

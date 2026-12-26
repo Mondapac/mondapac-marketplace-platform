@@ -388,7 +388,7 @@
       "coupons": {
         "title": "Coupons",
         "action": "View coupons",
-        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
+        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. Coupons that buyers took with points are not here but in the row Points rewards. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
         "unit": "used",
         "too-few": "Shown once codes and coupons were used {minimum} or more times.",
         "public": "{count, number} of them with a code anybody can type",
@@ -542,6 +542,69 @@
       "title": "Nothing to show here yet",
       "body": "Your role has no dashboard widgets. Use the menu to open the sections you can use."
     },
+    "today": {
+      "title": "Today so far",
+      "scope": "Until {time}, against last {weekday} until the same time",
+      "compared": "vs last {weekday}",
+      "sales": "Sales",
+      "orders": "Seller orders",
+      "first-time": "First-time buyers",
+      "no-change": {
+        "too-few-orders": "Too early to compare",
+        "small-base": "Last week is too small to compare",
+        "none": "No comparison"
+      },
+      "sales-failed": "Sales could not be loaded. Reload the page to try again.",
+      "orders-failed": "Orders could not be loaded. Reload the page to try again."
+    },
+    "in-progress": {
+      "title": "Orders in progress",
+      "scope": "Paid orders not delivered yet, at {time}",
+      "stage": {
+        "awaiting-acceptance": "Waiting for the shop to accept",
+        "to-prepare": "To prepare",
+        "ready": "Ready",
+        "pickup-waiting": "Ready for pickup",
+        "shipped": "On the way"
+      },
+      "ready-note": "For the courier or pickup"
+    },
+    "to-sellers": {
+      "title": "Money to sellers",
+      "scope": "Now and the last 7 days",
+      "on-its-way": "On its way to banks",
+      "next-run": "Next payout run",
+      "no-run": "Not planned yet",
+      "paid": "Paid in the last 7 days",
+      "payouts": "{count, plural, one {# payout} other {# payouts}}",
+      "shops": "{count, plural, one {# shop scheduled} other {# shops scheduled}}"
+    },
+    "next-days": {
+      "title": "Next 7 days",
+      "scope": "In Market time",
+      "today": "Today",
+      "item": {
+        "campaign-starts": "\"{name}\" starts",
+        "campaign-ends": "\"{name}\" ends",
+        "campaign-email": "Email of \"{name}\" goes out",
+        "campaign-push": "Notification of \"{name}\" goes out",
+        "promotion-starts": "\"{name}\" starts",
+        "promotion-ends": "\"{name}\" ends",
+        "coupon-starts": "Coupon \"{name}\" starts",
+        "coupon-ends": "Coupon \"{name}\" ends",
+        "certificates-end": "{count, plural, one {# seller certificate expires} other {# seller certificates expire}}"
+      },
+      "kind": {
+        "campaign": "Campaign",
+        "email": "Campaign email",
+        "push": "Notification",
+        "discount": "Discount",
+        "certificates": "Certificates"
+      },
+      "empty": "Nothing starts, ends or goes out in the next 7 days.",
+      "more": "{count, plural, one {And # more in these days.} other {And # more in these days.}}",
+      "incomplete": "Some items could not be loaded. Reload the page to try again."
+    },
     "states": {
       "title": "Sellers by access state",
       "scope": "Seller accounts, all of them",
@@ -600,7 +663,7 @@
         "take": "Mondapac net revenue as a share of GMV without GST, both of the orders that are counted in net revenue.",
         "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
         "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
-        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Stripe's account and payout fees and fixed costs are not in it.",
+        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Credit given without an order, such as store credit taken with points, counts on the day it is given, even if it ends unused. Stripe's account and payout fees and fixed costs are not in it.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
@@ -609,7 +672,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery, but not those taken with points; Promotions are those that need no code. Points rewards are what buyers took with points, also in the total and in Mondapac funded: store credit counts on the day it is given, even if it ends unused; a coupon or free delivery counts when the order that used it is paid. Paying with store credit is not counted again. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Of these costs, Net revenue takes off only two: the discounts Mondapac paid on goods, and the store credit taken with points, which is in its row Cashback and credits. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -949,8 +1012,12 @@
           "first-order": "First-order discount",
           "free-shipping": "Free delivery",
           "coupon": "Coupons",
+          "points-reward": "Points rewards",
           "seller-referral": "Shop referrals"
         },
+        "points-reward-note": "Taken with points: store credit when given, coupons and free deliveries when used.",
+        "points-reward-uses": "{count, plural, one {# reward} other {# rewards}}",
+        "points-reward-held-back": "Fewer than 5 rewards",
         "seller-referral-note": "Not a discount: commission Mondapac did not charge, after refunds.",
         "seller-referral-uses": "{count, plural, one {# order} other {# orders}}",
         "seller-referral-held-back": "Fewer than 5 orders",
@@ -960,7 +1027,7 @@
         "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost.",
+        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost, or {minimum} or more rewards when no order had one.",
         "held": "Held back",
         "action": "View discounts",
         "of-gmv": "{share} of GMV",
@@ -1984,7 +2051,9 @@
           "yes": "Registered since {date}",
           "no": "Not registered",
           "differs": "Differs from the register"
-        }
+        },
+        "tax-hold": "Blocked until the GST answer is settled",
+        "tax-hold-link": "Open GST"
       },
       "no-access": {
         "title": "You don't have access to this application",
@@ -2061,7 +2130,8 @@
         "csrf": "Your session could not be checked. Reload the page and try again.",
         "unknown": "Something went wrong. Try again.",
         "checklist-incomplete": "Tick every item of the review checklist, then approve.",
-        "checklist-changed": "The seller's activities or their checklist changed meanwhile. They were read again: check them, then approve."
+        "checklist-changed": "The seller's activities or their checklist changed meanwhile. They were read again: check them, then approve.",
+        "tax-differs": "The business register gives a different GST answer. The seller's answer has to be confirmed with evidence first."
       },
       "checklist": {
         "loading": "Loading the review checklist…",
@@ -2077,7 +2147,9 @@
         "inactive": "The seller asked for {names}, but not every one of these is available any more. Set the business activities before you approve.",
         "main": "{name} (main)",
         "open": "Open Business activities"
-      }
+      },
+      "blocked-tax": "The business register gives a different GST answer. Confirm the seller's answer with evidence in the GST card before you approve.",
+      "blocked-tax-other": "The business register gives a different GST answer. A Platform Administrator has to confirm the seller's answer with evidence before you can approve."
     },
     "access": {
       "title": "Seller access",
@@ -2988,6 +3060,178 @@
         "submit-open": "Not blocked by the register check"
       },
       "wait": "You can't ask the register while a decision is being settled. Reload the page in a minute."
+    },
+    "tax": {
+      "title": "GST",
+      "check-now": "Check ABN now",
+      "record": "Record status",
+      "change": "Change status",
+      "correct": "Fix",
+      "correct-of": "Fix: {status} from {date}",
+      "confirm": "Confirm with evidence",
+      "unavailable": "The GST details could not be loaded.",
+      "retry": "Try again",
+      "registered": "Registered",
+      "not-registered": "Not registered",
+      "none": {
+        "approved": "This seller has no GST answer yet. Record it with evidence from the seller.",
+        "application": "This application has no GST answer. After the approval, record it here with evidence from the seller.",
+        "none": "The seller has not sent in a GST answer."
+      },
+      "no-lookup": "This market has no register lookup, so the answer is not checked.",
+      "now": "Now",
+      "periods": "GST status over time",
+      "col": {
+        "status": "GST status",
+        "from": "From",
+        "to": "To",
+        "source": "Source",
+        "last-check": "Last ABN check",
+        "actions": "Actions"
+      },
+      "source": {
+        "seller": "Seller, recorded {date}",
+        "admin": "Admin, recorded {date}",
+        "application": "Seller, in the application"
+      },
+      "state": {
+        "settled-register": "Matches the register",
+        "settled-admin": "Confirmed by an admin",
+        "differs": "Differs from the register",
+        "not-checked": "Not checked"
+      },
+      "corrected": "Corrected",
+      "check": {
+        "not-checked": "Not checked",
+        "matches-at": "{date}, matches",
+        "differs-at": "{date}, differs",
+        "not-checked-at": "{date}, not checked"
+      },
+      "differs": {
+        "title": "The business register gives a different answer",
+        "body": "Fix the seller's answer or confirm it with evidence.",
+        "until": "Fix the seller's answer or confirm it with evidence by {date}.",
+        "holds": "This application can't be approved until the seller's answer is confirmed with evidence, or the register gives the same answer.",
+        "late": "This was due by {date}. Fix the seller's answer or confirm it with evidence.",
+        "other": "A Platform Administrator has to settle this.",
+        "until-other": "A Platform Administrator has to settle this by {date}.",
+        "late-other": "This was due by {date}. A Platform Administrator has to settle this."
+      },
+      "checked": {
+        "done": "The register was checked.",
+        "unavailable": "The register couldn't be reached. The last result stays. Try again later."
+      },
+      "saved": "GST status saved",
+      "confirmed": "GST answer confirmed",
+      "dialog": {
+        "first": "Record GST status",
+        "change": "Change GST status",
+        "correct": "Fix GST status",
+        "confirm": "Confirm the seller's GST answer"
+      },
+      "change-to": "The status changes from {from} to {to}. The old status stays in the list.",
+      "confirm-body": "The seller's answer is: {status}. Confirm it only when the evidence shows that it is right.",
+      "confirm-body-differs": "The seller's answer is: {status}. Confirm it only when the evidence shows that it is right, even though the business register differs.",
+      "status": "GST status",
+      "start": "When does it start?",
+      "start-now": "Now",
+      "start-earlier": "On an earlier date",
+      "from-date": "Start date",
+      "from-help": "The day in the seller's time zone. Placed orders stay as they are.",
+      "reason": "Reason",
+      "reason-help": "Kept with the change. Say what the evidence shows. No personal data.",
+      "reason-counter": "{n} of {max}",
+      "evidence": "Evidence",
+      "evidence-help": "Up to {max} files, 5 MB each: PDF, JPG, PNG or WebP. For example, the register's page or a letter from the tax office.",
+      "evidence-choose": "Choose a file",
+      "evidence-another": "Add another file",
+      "evidence-sending": "Sending and scanning the file…",
+      "evidence-remove": "Remove",
+      "evidence-remove-of": "Remove {name}",
+      "evidence-expired": "File {n} was deleted after its retention period.",
+      "download": "Download file {n} ({type}, {size})",
+      "download-failed": {
+        "denied": "You don't have access to this file.",
+        "missing": "This file is no longer available.",
+        "unavailable": "The file could not be downloaded. Try again."
+      },
+      "field": {
+        "registered-missing": "Choose a status.",
+        "from-missing": "Enter the start date.",
+        "from-future": "Enter today or an earlier date.",
+        "nothing-changed": "Change the status or the start date.",
+        "reason-short": "Write at least 10 characters.",
+        "reason-long": "Use 500 characters or fewer.",
+        "evidence-missing": "Add at least one file."
+      },
+      "effect": {
+        "now": "{status} from now on.",
+        "from": "{status} from {date}.",
+        "correct": "The period becomes: {status} from {date}.",
+        "confirm": "The answer \"{status}\" counts as confirmed.",
+        "confirm-differs": "The answer \"{status}\" counts as confirmed, even though the business register differs.",
+        "orders": "{count, plural, =0 {No paid orders were placed in the changed time.} one {# paid order was placed in the changed time. It stays as it is.} other {# paid orders were placed in the changed time. They stay as they are.}}",
+        "old-stays": "The old entry stays in the list, marked as corrected.",
+        "register-differs": "After this change, the business register still gives a different answer for today's status."
+      },
+      "code-note": "You'll be asked for a code from your authenticator app.",
+      "cancel": "Cancel",
+      "back": "Back",
+      "next": "Next",
+      "save": "Save",
+      "save-confirm": "Confirm",
+      "reload": "Reload",
+      "register": {
+        "not-found": "Business number not found",
+        "cancelled": "Business number cancelled",
+        "unavailable": "The register couldn't be reached",
+        "silent": "The register didn't show a GST status",
+        "registered": "Registered for GST",
+        "registered-from": "Registered for GST since {date}",
+        "not-registered": "Not registered for GST"
+      },
+      "checks": "Latest ABN checks ({count})",
+      "changes": "Changes by admins ({count})",
+      "change-kind": {
+        "first": "Recorded: {status}",
+        "change": "Changed to: {status}",
+        "correct": "Corrected to: {status}",
+        "confirm": "Confirmed: {status}"
+      },
+      "change-orders": "{count, plural, =0 {No paid orders in the changed time} one {# paid order in the changed time} other {# paid orders in the changed time}}",
+      "unknown-admin": "An admin",
+      "reason-erased": "The reason was erased with the seller's data.",
+      "error": {
+        "unchanged": "The seller already has this status, or the answer is already settled. Reload and check it.",
+        "stale": "The seller's GST details changed meanwhile. Reload and check them.",
+        "expired": "This change waited too long. Go through it again.",
+        "order": "This date overlaps another period. Choose a later date, or fix the other period first.",
+        "future": "Enter today or an earlier date.",
+        "range": "This date is too far back.",
+        "evidence-gone": "A file is no longer available. Remove it and add it again.",
+        "wrong-state": "This isn't possible while the seller is in this state. Reload the page.",
+        "in-progress": "A decision on this application is being settled. Reload in a minute.",
+        "not-found": "This seller no longer exists.",
+        "no-number": "The seller has no business number to check.",
+        "no-lookup": "This market has no register lookup.",
+        "daily-limit": "You've used today's register checks. Try again tomorrow.",
+        "throttled": "Too many requests. Try again later.",
+        "file-type": "This file type can't be used. Add a PDF, JPG, PNG or WebP file.",
+        "file-size": "This file is larger than 5 MB.",
+        "file-pixels": "This picture is too large. Use one with fewer pixels.",
+        "file-unreadable": "This file could not be read. Try another one.",
+        "file-infected": "The malware scan stopped this file. It was not saved.",
+        "file-busy": "Too many files are being scanned now. Try again in a minute.",
+        "file-scan": "The file could not be scanned for malware, so it was not saved. Try again later.",
+        "denied": "You don't have access to change GST details.",
+        "csrf": "Your session could not be checked. Reload the page and try again.",
+        "invalid": "Check the values and try again.",
+        "unavailable": "The service can't be reached. Try again later.",
+        "unknown": "Something went wrong. Try again.",
+        "file-protected": "This PDF has a password. Save it without one and add it again."
+      },
+      "status-from": "{status} from {date}",
+      "change-before": "Before: {status}"
     }
   },
   "certificates": {
@@ -6990,7 +7234,8 @@
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
-          "sign-up-later": "The buyer site does not show sign-up forms yet, so this cannot be approved before its next update.",
+          "sign-up-first-title": "Before guests see a sign-up form",
+          "sign-up-first-body": "Bot protection must be on, the hourly limit of code emails must fit your traffic, and the Privacy and Cookie policies must describe the form and its comparison group.",
           "window-no-end": "It would run from {from}, with no end date ({zone})."
         },
         "problem": {
@@ -7491,8 +7736,6 @@
         "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
         "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
         "sign-up-no-offer": "A sign-up form has no offer.",
-        "sign-up-later-title": "The buyer site does not show sign-up forms yet",
-        "sign-up-later-body": "You can write it, preview every step and send it for approval. It can be approved after the next update of the buyer site.",
         "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",
@@ -7501,7 +7744,7 @@
         "page-number-help": "{min} to {max}. 3 means the third page a guest opens in a visit.",
         "frequency-note-sign-up": "After a buyer closes any popup, no other popup shows for a while.",
         "no-end": "No end date",
-        "no-end-help": "It runs until someone pauses or archives it. Turned off, it gets an end 30 days ahead.",
+        "no-end-help": "It runs until someone pauses or archives it. Turned off, it ends 30 days after its start. If that day has passed, it starts again now.",
         "window-written-no-end": "Starts {starts}, with no end date.",
         "order-no-end": "from {from}, no end date"
       },
@@ -16523,6 +16766,9 @@
       "promotions": {
         "platform-funding": {
           "approve": "approve platform promotion funding"
+        },
+        "free-delivery": {
+          "change": "change free delivery"
         }
       },
       "loyalty": {
@@ -16603,6 +16849,9 @@
         "service-area": {
           "save": "add, edit or archive a service area",
           "switch": "switch seller sign-up or delivery of a service area"
+        },
+        "tax-registration": {
+          "change": "record or change a seller's GST registration"
         }
       },
       "system-requests": {
@@ -26198,18 +26447,18 @@
   "promotionsSettings": {
     "title": "Promotion rules",
     "permission-view": "View promotion rules",
-    "intro": "Whether discounts reach carts in this market, the first-order discount, how free delivery is earned and the free-delivery thresholds.",
+    "intro": "Whether discounts reach carts in this market, the first-order discount, and how and from what amount orders get free delivery.",
     "last-changed": "Switch last changed {when}",
     "optional": "optional",
     "loading": "Loading promotion rules",
     "load-failed": "The first-order and free-delivery settings could not be loaded.",
-    "view-only-cards": "You can change the market switch. The first-order discount and the free-delivery thresholds need the promotions manage permission, so they are not shown.",
+    "view-only-cards": "You can change the market switch. The first-order discount and free delivery need the promotions manage permission, so they are not shown.",
     "state": {
       "on": "On",
       "off": "Off"
     },
     "notice": {
-      "saved": "Promotion rules saved. They apply to orders placed from now on."
+      "saved": "Promotion rules saved."
     },
     "switch": {
       "title": "Promotions in this market",
@@ -26219,7 +26468,7 @@
     },
     "off": {
       "title": "First-order discount and free delivery",
-      "body": "Promotions are off in this market. Turn them on to set the first-order discount and the free-delivery thresholds."
+      "body": "Promotions are off in this market. Turn them on to set the first-order discount and free delivery."
     },
     "first-order": {
       "title": "First-order discount",
@@ -26241,7 +26490,7 @@
         "percent": "From 0.01 to 100, up to two decimals.",
         "cap": "Leave empty for no limit per order.",
         "minSpend": "The cart must reach this amount. 0 means no minimum.",
-        "budget": "What the platform spends on this discount each month. 0 means it pays nothing. A budget above the market threshold needs a fresh sign-in code."
+        "budget": "What Mondapac spends on this discount each month. 0 means it pays nothing. A budget above the market threshold needs a fresh sign-in code."
       },
       "invalid": {
         "percent": "Enter a percentage from 0.01 to 100, for example 10 or 12.5.",
@@ -26249,47 +26498,117 @@
         "cap": "Enter an amount above zero, or leave it empty.",
         "minSpend": "Enter an amount, for example 30.00. Use 0 for no minimum.",
         "budget": "Enter an amount, for example 1000.00. 0 means the discount pays nothing."
+      },
+      "status": {
+        "waiting-off": {
+          "title": "Buyers do not get this discount yet",
+          "body": "It waits for the tax adviser's answer, and it is switched off. You can prepare the settings now."
+        },
+        "waiting-on": {
+          "title": "Buyers do not get this discount yet",
+          "body": "It is switched on. It starts by itself when the tax adviser answers."
+        },
+        "off": {
+          "title": "This discount is off."
+        },
+        "on": {
+          "title": "Buyers get this discount on their first order."
+        },
+        "unsaved": "Your switch change is not saved yet."
       }
     },
-    "mode": {
-      "title": "How free delivery is earned",
-      "intro": "Choose whether the whole order earns free delivery, or each seller's items earn free delivery from that seller. The platform pays for free delivery, so changing the mode or lowering a threshold needs a fresh sign-in code.",
-      "label": "Free delivery mode",
-      "WHOLE_CART": "Whole cart",
-      "PER_SELLER": "Per seller",
-      "help": {
-        "WHOLE_CART": "When the order's items, after discounts, reach the zone threshold below, delivery from every seller is free.",
-        "PER_SELLER": "Each seller's items, after discounts, count toward that seller's threshold. Only that seller's delivery becomes free."
+    "free-delivery": {
+      "title": "Free delivery",
+      "intro": "Buyers who spend enough get free delivery. Mondapac pays for it, with no monthly limit.",
+      "status": {
+        "waiting-off": {
+          "title": "Buyers do not get free delivery yet",
+          "body": "It waits for the tax adviser's answer, and it is switched off. You can prepare the settings now."
+        },
+        "waiting-on": {
+          "title": "Buyers do not get free delivery yet",
+          "body": "It is switched on. It starts by itself when the tax adviser answers."
+        },
+        "off": {
+          "title": "Free delivery from this setting is off."
+        },
+        "on": {
+          "title": "Free delivery is on for orders that reach the amount."
+        },
+        "unsaved": "Your switch change is not saved yet.",
+        "on-per-seller": {
+          "title": "Free delivery is on for each seller's items that reach that seller's amount."
+        }
       },
-      "default": "Default seller threshold",
-      "default-help": "Used for every seller without a threshold of their own."
-    },
-    "sellers": {
-      "uses-default": "Uses the default seller threshold.",
-      "threshold-for": "Free delivery threshold for {seller}",
-      "unknown": "Store {id}",
-      "add": "Add a seller",
-      "add-help": "Give one seller its own threshold.",
-      "add-label": "Seller"
-    },
-    "zones": {
-      "title": "Free delivery threshold",
-      "intro": "Orders at or above the threshold get free delivery. A zone uses the market default unless it has its own.",
-      "default": "Market default",
-      "default-help": "Set in the market configuration.",
-      "uses-default": "Uses the market default.",
-      "use-default": "Use default",
-      "set-own": "Set own",
-      "threshold-for": "Free delivery threshold for {zone}",
+      "field": {
+        "enabled": "Free delivery",
+        "mode": "How it is earned",
+        "defaultAmount": "Default amount",
+        "areas": "Amounts by area",
+        "sellerDefault": "Default amount per seller",
+        "sellers": "Amounts by seller"
+      },
+      "mode": {
+        "WHOLE_CART": "Whole order",
+        "PER_SELLER": "Per seller"
+      },
+      "help": {
+        "enabled": "Turning it on needs a fresh sign-in code. Free delivery coupons and promotions are separate and work while this is off.",
+        "WHOLE_CART": "When all items, after discounts, reach the amount, delivery from every seller is free. Changing this needs a fresh sign-in code.",
+        "PER_SELLER": "When one seller's items, after discounts, reach that seller's amount, delivery from that seller is free. Amounts by area are not used. Changing this needs a fresh sign-in code.",
+        "defaultAmount": "Used by areas without their own amount. If delivery costs more than Mondapac earns on an order, Mondapac loses money. A lower amount needs a fresh sign-in code.",
+        "sellerDefault": "Used by sellers without their own amount. If delivery costs more than Mondapac earns on an order, Mondapac loses money. A lower amount needs a fresh sign-in code."
+      },
+      "areas": {
+        "none": "There are no service areas yet.",
+        "all-default": "All areas use the default.",
+        "own": "{own, plural, one {# of {total} areas has its own amount} other {# of {total} areas have their own amount}}, {range}. {rest, plural, =0 {No area uses the default.} one {The other one uses the default.} other {The other # use the default.}}",
+        "unknown": "{count, plural, one {# saved amount is for an area that is not in Service areas. Remove it in Manage areas.} other {# saved amounts are for areas that are not in Service areas. Remove them in Manage areas.}}",
+        "manage": "Manage areas"
+      },
+      "sellers": {
+        "all-default": "All sellers use the default.",
+        "own": "{own, plural, one {# seller has its own amount} other {# sellers have their own amount}}, {range}. All others use the default.",
+        "manage": "Manage sellers",
+        "unknown": "Store {id}"
+      },
+      "range": {
+        "one": "{from}",
+        "many": "from {from} to {to}"
+      },
       "invalid": "Enter an amount above zero, for example 60.00.",
-      "add": "Add a zone",
-      "add-help": "The zone code, as in Service areas.",
-      "add-button": "Add",
-      "code-invalid": "Use letters, numbers, dashes and underscores only (up to 64).",
-      "per-seller-note": "Free delivery is per seller, so these zone thresholds are not used. They apply again if you switch back to whole cart."
+      "drawer": {
+        "areas-title": "Free delivery amounts by area",
+        "sellers-title": "Free delivery amounts by seller",
+        "areas-body": "Areas that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
+        "sellers-body": "Sellers that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
+        "empty-areas": "No area has its own amount.",
+        "empty-sellers": "No seller has its own amount.",
+        "use-default": "Use default",
+        "use-default-for": "Use default for {name}",
+        "ask-title": "Use the default for {name}?",
+        "ask-body": "Its own amount is removed and it uses the default, {amount}. Nothing changes until you save.",
+        "ask-cancel": "Cancel",
+        "not-an-area": "Not in Service areas",
+        "remove": "Remove",
+        "remove-for": "Remove {name}",
+        "add-area": "Add an area",
+        "add-area-choose": "Choose an area",
+        "add-area-help": "It starts at the default amount.",
+        "add-seller": "Add a seller",
+        "done": "Done",
+        "add-area-button": "Add",
+        "no-seller-view": "You need permission to view sellers to add one."
+      },
+      "state": {
+        "on": "On",
+        "off": "Off"
+      },
+      "unsaved": "Not saved yet."
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",
+      "changed": "Someone else changed the free delivery settings. Load the current settings, then make your change again. Loading discards any unsaved changes on this page.",
       "disabled": "Promotions are off in this market. Turn them on first.",
       "unavailable": "Promotions can't be saved right now. Try again in a minute.",
       "enrol": "Set up two-step verification in your profile before changing this setting.",
@@ -26297,7 +26616,8 @@
       "csrf": "The page expired. Reload it and try again.",
       "denied": "You can't change this. You may be acting as a seller; this setting is not available then.",
       "unknown": "The change could not be saved. Try again."
-    }
+    },
+    "reload": "Load current settings"
   },
   "system-requests": {
     "title": "System requests",
@@ -29087,11 +29407,12 @@
     "pages": {
       "home": {
         "title": "Dashboard",
-        "about": "The state of the business in one look: sales, orders, net revenue, the monthly target, and what needs work now.",
+        "about": "The state of the business in one look: sales, orders, net revenue, the monthly target, and what needs work now. Below them: today so far, orders in progress, money to sellers and what comes in the next 7 days.",
         "good": [
           "Each card shows only what your role can open.",
           "Key numbers show how many minutes ago they were updated.",
           "Analytics highlights shows one figure from each Analytics page. Select a tile to open that page for the same period.",
+          "The cards below the highlights do not follow the period. They show today, the last 7 days or the next 7 days, in Market time.",
           "To invite an admin or create a role, open search and type the name of the action."
         ],
         "related": [
@@ -29264,7 +29585,7 @@
         "title": "Marketing analytics",
         "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
         "good": [
-          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
+          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Store credit taken with points counts on the day it is given. Every cost is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
           "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
           "Sales by campaign link counts every order once, under one source: a partner code, then a friend's invite for a first order, then the last campaign link of the 7 days before. It needs access to campaigns.",
@@ -29290,7 +29611,7 @@
         "title": "Finance analytics",
         "about": "What Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.",
         "good": [
-          "Net revenue counts everything about an order on the day it was paid, so a month that has ended can still change.",
+          "Net revenue counts everything about an order on the day it was paid, so a month that has ended can still change. Credit given without an order counts on the day it is given.",
           "An order with a cost still to come is left out whole. The breakdown says how many are left out and why.",
           "Net revenue, the take rate and the breakdown need access to payouts, delivery costs and promotions management. Without all three you see the commission.",
           "Payouts on hold is the count right now. It does not follow the period you choose.",
@@ -31624,6 +31945,30 @@
           "Days are on the clock of your market."
         ],
         "related": [
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
+          },
+          {
+            "label": "Occasions",
+            "href": "/campaigns/occasions"
+          }
+        ]
+      },
+      "campaigns-occasions": {
+        "title": "Occasions",
+        "about": "The holidays and events your market plans campaigns for.",
+        "good": [
+          "Turn off Shown to stop offering an occasion to new campaigns. It leaves the calendar too.",
+          "Campaigns keep their occasion, dates and status when you hide it or change its dates.",
+          "Dates are used only after an admin confirms them for that year. They are never worked out for you.",
+          "Only an occasion that no campaign has can be removed."
+        ],
+        "related": [
+          {
+            "label": "Marketing calendar",
+            "href": "/campaigns/calendar"
+          },
           {
             "label": "Campaigns",
             "href": "/campaigns"
@@ -39488,7 +39833,8 @@
         "prepare": "Start preparing",
         "weeks": "{count, plural, one {# week before} other {# weeks before}}",
         "text": "Suggested text",
-        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>."
+        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>.",
+        "none": "Not set"
       },
       "time": "Time",
       "zone": "Times are in {zone}.",
@@ -39537,7 +39883,8 @@
         "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
         "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
         "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
-      }
+      },
+      "occasions-link": "Add or change occasions"
     },
     "calendar": {
       "link": "Calendar",
@@ -39575,6 +39922,74 @@
         "denied": "You do not have permission to do this.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       }
+    },
+    "occasions": {
+      "title": "Occasions",
+      "back": "Marketing calendar",
+      "list": "Occasions of this market",
+      "no-access": "You do not have permission to see occasions.",
+      "empty": "No occasions yet",
+      "add": "Add occasion",
+      "edit": "Edit {name}",
+      "switch": "Show {name}",
+      "column": {
+        "occasion": "Occasion",
+        "dates": "Dates in {year}",
+        "campaigns": "Campaigns",
+        "shown": "Shown",
+        "actions": "Actions"
+      },
+      "form": {
+        "edit-title": "Edit {name}",
+        "optional": "optional",
+        "name": "Name",
+        "renames": "Campaigns that have this occasion show the new name.",
+        "when": "Usually falls",
+        "when-help": "In words, for example: second Sunday of May.",
+        "starts": "First day in {year}",
+        "ends": "Last day in {year}",
+        "dates-later": "You can leave the dates empty and confirm them later.",
+        "weeks": "Weeks to prepare",
+        "categories": "Categories",
+        "categories-help": "Put a comma between them.",
+        "text": "Suggested text",
+        "save": "Save"
+      },
+      "done": {
+        "added": "{name} is added.",
+        "saved": "{name} is saved.",
+        "shown": "{name} is shown.",
+        "hidden": "{name} is hidden. Campaigns that have it do not change.",
+        "removed": "{name} is removed."
+      },
+      "remove": {
+        "open": "Remove {name}…",
+        "used": "{name} is in campaigns, so it can only be hidden",
+        "title": "Remove “{name}”?",
+        "body": "It leaves the list and the calendar, and its confirmed dates go too. You cannot bring it back. To keep it for later, turn off Shown instead.",
+        "action": "Remove occasion"
+      },
+      "error": {
+        "required": "Fill this in.",
+        "length": "This is too long.",
+        "taken": "Another occasion has this name.",
+        "too-many": "The list is full. Remove an occasion you do not use first.",
+        "day-required": "Choose a day.",
+        "other-year": "The first day must be in {year}.",
+        "before-start": "The last day cannot be before the first.",
+        "too-long": "An occasion can last at most 62 days.",
+        "weeks": "Use a whole number from 0 to 26.",
+        "categories-many": "Use at most 12 categories.",
+        "category-long": "A category can have at most 60 characters.",
+        "value": "Check this field.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "changed": "This occasion was changed a moment ago. The list is up to date now. Open it again and repeat your change.",
+        "in-use": "A campaign has this occasion now, so it cannot be removed. Turn off Shown instead.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      },
+      "used-help": "An occasion that campaigns have cannot be removed. Turn off Shown to hide it.",
+      "read-only": "You can view occasions but not change them."
     },
     "content": {
       "title": "Pages, popups, slides and showcases",

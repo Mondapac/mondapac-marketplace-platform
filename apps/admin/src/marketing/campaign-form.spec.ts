@@ -16,6 +16,7 @@ const AU: CampaignOptions = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   budgetStepUpMinor: '200000',
+  earlierOccasions: [],
   occasions: [
     {
       key: 'ramadan',

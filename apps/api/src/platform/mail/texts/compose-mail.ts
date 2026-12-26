@@ -191,12 +191,14 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
       const { text } = entry;
       switch (entry.part.type) {
         case 'paragraph':
-          // A value with several lines (a list of products) is a paragraph for each.
+          // A value may have line breaks (a reason somebody typed): each line is a paragraph, never read.
           text
             .split('\n')
-            .forEach((line, at) =>
-              pushParagraph(blocks, line, at === 0 ? entry.part.gap : undefined),
-            );
+            .map((line) => line.trim())
+            .filter((line) => line !== '')
+            .forEach((line, at) => {
+              pushParagraph(blocks, line, at === 0 ? entry.part.gap : undefined);
+            });
           break;
         case 'info':
         case 'security':
@@ -243,7 +245,12 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         break;
       case 'button': {
         const note = noteOf(next, 'button-note');
-        actions.push({ label, url: value, ...(note ? { note: asSentence(note.text) } : {}) });
+        actions.push({
+          label,
+          url: value,
+          ...(note ? { note: asSentence(note.text) } : {}),
+          ...(entry.part.tracking === true ? { tracking: true } : {}),
+        });
         break;
       }
     }

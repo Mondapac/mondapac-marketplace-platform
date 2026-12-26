@@ -26,7 +26,7 @@ export interface CostTotals {
 const withCodes = (
   { promotions, ...totals }: RecordedTotals,
   kinds: Parameters<typeof codeTotalsOf>[1],
-): DiscountTotals => ({ ...totals, codes: codeTotalsOf(promotions, kinds) });
+): DiscountTotals => ({ ...totals, ...codeTotalsOf(promotions, kinds) });
 
 /**
  * What the discounts of the period and of the one before came to: the one source of the Marketing

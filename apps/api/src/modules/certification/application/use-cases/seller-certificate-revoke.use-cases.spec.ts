@@ -24,6 +24,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/su
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { ConfigCertificationMailPolicy } from '../../infrastructure/config-certification-mail-policy';
@@ -524,6 +525,7 @@ describe.each(['AU', 'ZZ'] as const)('revoke and full history, Market %s', (code
         },
         reviews: r.reviews,
         contacts: { emailOf: () => Promise.resolve('owner@example.test') },
+        mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
         transport: {
           send: (message) => {
             sent.push(message);

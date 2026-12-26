@@ -15,6 +15,7 @@ import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { MailMessage, MailTransport } from '../../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { AiAccessSettingRepository } from '../ports/ai-access-setting.repository';
 import { SendAiAccessNotice } from './send-ai-access-notice.use-case';
@@ -52,6 +53,7 @@ function setUp(options: { enabled: boolean | null; address: string | null; handl
     unitOfWork,
     aiAccessSetting,
     contacts: { emailOf: () => Promise.resolve(options.address) },
+    mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
     transport,
     mailPolicy: {
       sender: () => ({ address: 'no-reply@example.test', name: 'Mondapac' }),

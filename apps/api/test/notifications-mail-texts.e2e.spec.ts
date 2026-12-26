@@ -8,9 +8,11 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { DiscardMailTextDraft } from '../src/modules/notifications/application/use-cases/discard-mail-text-draft.use-case';
 import { ListMailTexts } from '../src/modules/notifications/application/use-cases/list-mail-texts.use-case';
+import { PreviewMailText } from '../src/modules/notifications/application/use-cases/preview-mail-text.use-case';
 import { PublishMailText } from '../src/modules/notifications/application/use-cases/publish-mail-text.use-case';
 import { ReturnMailTexts } from '../src/modules/notifications/application/use-cases/return-mail-texts.use-case';
 import { SaveMailTextDraft } from '../src/modules/notifications/application/use-cases/save-mail-text-draft.use-case';
+import { TestMailTexts } from '../src/modules/notifications/application/use-cases/test-mail-texts.use-case';
 import { ViewMailTextHistory } from '../src/modules/notifications/application/use-cases/view-mail-text-history.use-case';
 import { ViewMailText } from '../src/modules/notifications/application/use-cases/view-mail-text.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
@@ -20,7 +22,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
-// The admin routes of the emails' texts over HTTP (email texts plan PR 1.1): the real guards and controller;
+// The admin routes of the emails' texts over HTTP (email texts plan PR 1.1 and 1.5): the real guards and controller;
 // the use cases are stubs. They run in mail-text-editing.spec.ts.
 
 const START = Temporal.Instant.from('2026-12-24T10:00:00Z');
@@ -56,6 +58,8 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
     ['discard', DiscardMailTextDraft],
     ['publish', PublishMailText],
     ['return', ReturnMailTexts],
+    ['preview', PreviewMailText],
+    ['test', TestMailTexts],
   ] as const;
 
   let session: Record<string, string>;
@@ -256,6 +260,53 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
     ]);
   });
 
+  it('shows a preview as data, never as a page', async () => {
+    const view = {
+      from: 'written',
+      languages: ['en', 'fa'],
+      language: 'en',
+      senderName: 'Mondapac',
+      subject: 'On its way',
+      previewLine: 'Soon',
+      text: 'Plain',
+      html: '<html></html>',
+      problems: [{ code: 'content.address', part: 'heading' }],
+      warnings: [],
+    };
+    next = ok(view);
+    const shown = await call('post', `${one}/preview`, { state: null, source: 'written', text });
+    expect([shown.status, shown.body]).toEqual([200, view]);
+    expect(shown.headers['content-type']).toMatch(/^application\/json/u);
+    expect(shown.headers['cache-control']).toBe('no-store');
+    expect(calls.at(-1)).toMatchObject({
+      name: 'preview',
+      input: { mailId: SHIPPED, stateId: null, source: 'written', text, language: null },
+    });
+    next = err({ code: 'notifications.mail-text-not-ready' });
+    expect((await call('post', `${one}/preview`, { source: 'saved' })).status).toBe(409);
+  });
+
+  it('sends tests, and takes no address', async () => {
+    const problems = [{ code: 'content.address', part: 'heading' }];
+    next = ok({
+      mails: [{ mailId: SHIPPED, stateId: null, from: 'draft', outcome: 'problems', problems }],
+      retryAt: START,
+    });
+    const mails = [{ mail: SHIPPED, state: null }];
+    const answer = await call('post', `${TEXTS}/test`, { mails });
+    expect([answer.status, answer.body]).toEqual([
+      200,
+      {
+        mails: [{ mail: SHIPPED, state: null, from: 'draft', outcome: 'problems', problems }],
+        retryAt: START.toString(),
+      },
+    ]);
+    expect(calls.at(-1)).toMatchObject({ name: 'test', input: { mails } });
+    expect((await call('post', `${TEXTS}/test`, { mails, to: 'x@example.test' })).status).toBe(400);
+    next = err({ code: 'notifications.mail-text-test-no-address' });
+    expect((await call('post', `${TEXTS}/test`, { mails })).status).toBe(409);
+  });
+
   it('refuses a change without the CSRF token, a stray field and a caller without a session', async () => {
     const { cookie } = session;
     const version = { state: null, expectedVersion: 0 };
@@ -266,6 +317,8 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
       ['post', `${one}/draft/discard`, version],
       ['post', `${one}/publish`, { ...version, changeKind: 'small-fix' }],
       ['post', `${TEXTS}/return-all`, {}],
+      ['post', `${one}/preview`, { source: 'saved' }],
+      ['post', `${TEXTS}/test`, { mails: [{ mail: SHIPPED }] }],
     ];
     for (const [method, path, body] of bodies) {
       expect((await call(method, path, body, { cookie: cookie! })).status).toBe(403);

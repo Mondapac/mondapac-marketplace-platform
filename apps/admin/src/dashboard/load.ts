@@ -10,6 +10,13 @@ import {
   WORK_QUEUE_PATH,
   type WorkQueueAnswer,
 } from '../work-queue/queues.ts';
+import {
+  addedCards,
+  AHEAD_PATH,
+  NOW_PATH,
+  type DashboardAhead,
+  type DashboardNow,
+} from './added-types.ts';
 import { KPI_ORDERS_PERMISSION, SELLER_ACCESS_PERMISSION } from './kpi-types.ts';
 import type { SellerCounts } from './seller-states.tsx';
 import type { AdminDashboardSources, Widget } from './types.ts';
@@ -43,6 +50,7 @@ function widget<T>(
  */
 export function startAdminDashboard(session: AdminSession): AdminDashboardSources {
   const keys = new Set(session.permissionKeys);
+  const added = addedCards(session.permissionKeys);
   return {
     // No key of its own: asked when the session holds a key of one queue, and absent when the API
     // shows the admin no queue the panel knows.
@@ -56,6 +64,20 @@ export function startAdminDashboard(session: AdminSession): AdminDashboardSource
     ),
     // One line of the highlights' Sellers tile, which needs the orders key.
     sellerCounts: keys.has(KPI_ORDERS_PERMISSION) ? startSellerCounts(session) : null,
+    // Each answers two cards; asked for with a key that opens one of them.
+    now: widget<DashboardNow>(
+      added.today || added.inProgress,
+      () => serverGet<DashboardNow>(NOW_PATH),
+      (answer) =>
+        answer.todaySales !== null ||
+        answer.todayOrders !== null ||
+        answer.ordersInProgress !== null,
+    ),
+    ahead: widget<DashboardAhead>(
+      added.money || added.nextDays,
+      () => serverGet<DashboardAhead>(AHEAD_PATH),
+      (answer) => answer.moneyToSellers !== null || answer.nextDays !== null,
+    ),
   };
 }
 

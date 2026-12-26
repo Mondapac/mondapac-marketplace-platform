@@ -1,6 +1,5 @@
 import type { Temporal } from '@mondapac/shared-kernel';
-import type { MailMessage } from '../../../platform/mail/mail-transport';
-import { composeInForce } from '../../../platform/mail/texts/compose-in-force';
+import { englishMail, type EnglishMail } from '../../../platform/mail/texts/compose-in-force';
 import type { TypedMailId } from '../../../platform/mail/texts/mail-registry';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { SuggestionStatus as AttributeSuggestionStatus } from '../domain/attribute-value-suggestion';
@@ -14,23 +13,13 @@ import type { VariantRequestStatus } from '../domain/variant-request';
 // ones an admin put in force (`edited`). English in every Market, as the panels; no markup. A name and
 // a reason are quoted as plain text in the body, and a reason never gets into a subject.
 
-/** What the transport is told about a mail; the sender adds the addresses and the Market. */
-export type SellerMail = Pick<MailMessage, 'mail' | 'family' | 'subject' | 'text' | 'document'>;
+export type SellerMail = EnglishMail;
 
-function sellerMail(
+const sellerMail = (
   id: TypedMailId,
   values: Readonly<Record<string, string>>,
   edited: EditedMailTexts,
-): SellerMail {
-  const { mail, family, subject, text, document } = composeInForce(
-    id,
-    null,
-    values,
-    undefined,
-    edited,
-  );
-  return { mail, family, subject, text, document };
-}
+): SellerMail => englishMail(id, null, values, edited);
 
 /** One line of plain text: no control or format characters. */
 const line = (value: string): string =>

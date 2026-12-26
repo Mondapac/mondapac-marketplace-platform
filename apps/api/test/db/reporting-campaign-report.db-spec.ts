@@ -266,6 +266,7 @@ describe.each(TEST_MARKETS)('the report of a campaign in market %s (database)', 
             orders: { ...done, finished: read.orders },
             referralCredits: done,
             adminCredits: done,
+            pointsCredits: done,
           });
         },
       },

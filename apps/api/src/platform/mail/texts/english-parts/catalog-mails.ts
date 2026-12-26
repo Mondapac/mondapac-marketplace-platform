@@ -4,66 +4,27 @@
 //
 // None of these mails has a heading of its own but the certificate one: the layout shows the subject.
 // The reason an admin wrote is a slot of a locked line and of no other part, so it never gets into a subject.
-import type { MailPart, MailTexts, TextPart } from '../mail-parts';
+import type { MailTexts, TextPart } from '../mail-parts';
+import {
+  account,
+  condition,
+  kept,
+  nextStep,
+  paragraph,
+  reason,
+  subject,
+  type Slots,
+} from './common';
 
-type Slots = NonNullable<MailPart['slots']>;
-
-/** Slots that the text may use and must keep. */
-const kept = (...slots: readonly string[]): Slots => ({ allowed: slots, required: slots });
-
-const subject = (text: string, slots?: Slots): TextPart => ({
-  id: 'subject',
-  type: 'subject',
-  name: 'Subject',
-  text,
-  lock: null,
-  ...(slots === undefined ? {} : { slots }),
-});
-const opening = (text: string, slots: Slots): TextPart => ({
-  id: 'opening',
-  type: 'paragraph',
-  name: 'Opening text',
-  text,
-  lock: null,
-  slots,
-});
-const nextStep = (text: string, slots?: Slots): TextPart => ({
-  id: 'next-step',
-  type: 'paragraph',
-  name: 'What the seller can do',
-  text,
-  lock: null,
-  ...(slots === undefined ? {} : { slots }),
-});
+const opening = (text: string, slots: Slots): TextPart =>
+  paragraph('opening', 'Opening text', text, slots);
 /** What the seller can do, with a promise or a limit of ours in the same text: nobody rewords it. */
-const lockedNextStep = (text: string, slots?: Slots): TextPart => ({
-  ...nextStep(text, slots),
-  lock: 'condition',
-});
+const lockedNextStep = (text: string, slots?: Slots): TextPart => condition(nextStep(text, slots));
 /** What was decided: may be reworded, but the mail never goes out without it. */
 const decision = (text: string): TextPart => ({
-  id: 'decision',
-  type: 'paragraph',
-  name: 'What was decided',
-  text,
-  lock: null,
+  ...paragraph('decision', 'What was decided', text),
   keep: true,
 });
-/** The words of the admin who decided; the line is left out when there are none. */
-const reason: TextPart = {
-  id: 'reason',
-  type: 'paragraph',
-  name: 'Reason of the admin',
-  text: 'Reason: {reason}',
-  lock: 'data',
-  slots: kept('reason'),
-  optional: true,
-};
-
-const account = (
-  parts: readonly MailPart[],
-  samples: Readonly<Record<string, string>>,
-): MailTexts => ({ family: 'account', parts, samples });
 
 const BRAND = { brand: 'Sunrise Dates' };
 const VALUE = { attribute: 'Origin', value: 'Kashmir' };

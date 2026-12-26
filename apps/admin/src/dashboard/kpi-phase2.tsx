@@ -557,18 +557,18 @@ export function OrdersByStateCard({ source, allowed }: CardProps) {
 function KindRow({ row }: { readonly row: DiscountKindCost }) {
   const t = useTranslations('dashboard.kpis.discounts');
   const locale = useLocale();
-  // No discount was used on it, so the row counts orders.
-  const referral = row.kind === 'seller-referral';
+  // These two are not only discounts that were used: they count something else and say what they are.
+  const own = row.kind === 'seller-referral' || row.kind === 'points-reward' ? row.kind : null;
   return (
     <li className="flex items-start justify-between gap-4 border-t border-line-row py-2 first:border-t-0 first:pt-0 last:pb-0">
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm text-fg">{t(`kind.${row.kind}`)}</span>
         <span className={MUTED}>
           {row.uses === null
-            ? t(referral ? 'seller-referral-held-back' : 'held-back')
-            : t(referral ? 'seller-referral-uses' : 'uses', { count: row.uses })}
+            ? t(own === null ? 'held-back' : `${own}-held-back`)
+            : t(own === null ? 'uses' : `${own}-uses`, { count: row.uses })}
         </span>
-        {referral ? <span className={MUTED}>{t('seller-referral-note')}</span> : null}
+        {own === null ? null : <span className={MUTED}>{t(`${own}-note`)}</span>}
       </span>
       <span className="flex shrink-0 flex-col items-end gap-0.5">
         <span className="text-sm font-semibold tabular-nums text-fg">

@@ -243,6 +243,9 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       expect(await named('identity.mail.reset-password.admin')).toBe(
         'notifications.mail-text-not-editable',
       );
+      expect(await named('certification.decision.revoked')).toBe(
+        'notifications.mail-text-not-editable',
+      );
       expect(await named('notifications.mail-text-changed')).toBe(
         'notifications.mail-text-not-editable',
       );
@@ -697,6 +700,9 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         version: 0,
       });
       expect(shown('identity.mail.reset-password.admin')!.editability).toBe('view-only');
+      // Typed parts, and every one of them locked.
+      expect(shown('certification.decision.revoked')!.editability).toBe('view-only');
+      expect(shown('certification.decision.declined')!.editability).toBe('editable');
     });
 
     it('gives the history in pages, each change with the words before it', async () => {
