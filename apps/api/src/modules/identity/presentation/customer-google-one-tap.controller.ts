@@ -46,13 +46,8 @@ import { splitSignUpSource } from './sign-up-source.request';
 
 const PROVIDER = 'google' as const;
 
-/**
- * The largest body with a credential: an ID token is about 1.2 KB. Checked on the parsed body, so it
- * holds however the request's address is written; the parser itself stops at its general limit.
- */
-const MAX_CREDENTIAL_BODY_BYTES = 4096;
-const isTooLarge = (body: unknown): boolean =>
-  Buffer.byteLength(JSON.stringify(body) ?? '') > MAX_CREDENTIAL_BODY_BYTES;
+/** The longest credential: an ID token is about 1.2 KB. The body has no other field. */
+const MAX_CREDENTIAL_BYTES = 4096;
 
 /** The secret behind this browser's nonce, and its confirm ticket: one cookie each. */
 const flowCookieName = (marketId: MarketId): string => `__Host-one-tap-customer-${marketId}`;
@@ -197,19 +192,20 @@ export class CustomerGoogleOneTapController {
       const { marketId } = context.market;
       if (hasSession(context, request)) return refused('session.exists');
       if (request.is('application/json') !== 'application/json') return notJson();
-      if (isTooLarge(body)) {
+      const fields = parseStringFields(body, ['credential'] as const);
+      if (Array.isArray(fields)) return invalid(fields as readonly FieldProblem[]);
+      const { credential } = fields as { credential: string };
+      if (Buffer.byteLength(credential) > MAX_CREDENTIAL_BYTES) {
         return {
           logged: 'request.body-too-large',
           answer: fail(413, 'request.body-too-large'),
         };
       }
-      const fields = parseStringFields(body, ['credential'] as const);
-      if (Array.isArray(fields)) return invalid(fields as readonly FieldProblem[]);
       const client = clientOf(request);
       if (client === null) return refused('access.unavailable');
       const result = await this.signInWithOneTap.execute(context, {
         provider: PROVIDER,
-        credential: (fields as { credential: string }).credential,
+        credential,
         flowSecret: cookieOf(request, flowCookieName(marketId)),
         client,
       });

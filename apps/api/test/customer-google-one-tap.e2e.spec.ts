@@ -364,6 +364,11 @@ describe('Google One Tap over HTTP (integration)', () => {
     expect(large.body).toMatchObject({ code: 'request.body-too-large' });
     const slash = await post('AU', '/?a=b', { credential: 'x'.repeat(4100) }, { cookie });
     expect(slash.status).toBe(413);
+    const nested = await request(app.getHttpServer())
+      .post(BASE)
+      .set({ 'x-market-id': 'AU', cookie, 'content-type': 'application/json' })
+      .send(`{"credential":${'['.repeat(10_000)}${']'.repeat(10_000)}}`);
+    expect(nested.status).toBe(400);
     const extra = await post('AU', '', { credential: 'x', email: EMAIL }, { cookie });
     expect(extra.status).toBe(400);
     expect(extra.body).toMatchObject({ code: 'validation.failed' });
