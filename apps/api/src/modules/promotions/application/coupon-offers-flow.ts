@@ -4,7 +4,8 @@ import type { CouponOffer, QuoteRequest, QuoteResult } from '../contracts/promot
 import {
   couponEndsAt,
   couponReference,
-  withCouponAmount,
+  shownReward,
+  withCouponTerms,
   type CouponState,
 } from '../domain/coupon';
 import type { PromotionRecord } from '../domain/promotion';
@@ -56,7 +57,7 @@ const couponEntry = ({ coupon, promotion, state }: CouponView): Entry => ({
   code: null,
   isTest: coupon.testMode || promotion.testMode,
   state,
-  promotion: withCouponAmount(promotion, coupon),
+  promotion: withCouponTerms(promotion, coupon),
   endsAt: couponEndsAt(coupon, promotion),
   entered: {
     found: {
@@ -138,10 +139,10 @@ function byEnd(a: Entry, b: Entry): number {
 const savingOf = (offer: CouponOffer): bigint =>
   offer.outcome.usable ? offer.outcome.saving.amount : 0n;
 
-/** Those that save, then those that a bigger cart makes work, then the rest. */
+/** Those that save, then those that a bigger cart or a delivery makes work, then the rest. */
 function rankOf({ outcome }: CouponOffer): number {
   if (outcome.usable) return 0;
-  return outcome.reason === 'minimum-spend' ? 1 : 2;
+  return outcome.reason === 'minimum-spend' || outcome.reason === 'delivery-not-chosen' ? 1 : 2;
 }
 
 /** The loaded cart as if the customer had entered it. Only what is good for real orders comes here. */
@@ -272,14 +273,16 @@ export async function couponOffers(
     if (!outcome.ok) return outcome;
     // A code the customer may no longer use (its group's, after they left it) says nothing at all.
     if (!outcome.value.usable && outcome.value.reason === 'not-usable') continue;
-    const { reward } = promotion;
+    const reward = shownReward(promotion);
     offers.push({
       use,
       code,
       reward:
-        reward.kind === 'PERCENT'
-          ? { kind: 'percent', bps: reward.bps }
-          : { kind: 'fixed', amount: money(reward.amount, currency) },
+        reward.kind === 'FREE_DELIVERY'
+          ? { kind: 'free-delivery' }
+          : reward.kind === 'PERCENT'
+            ? { kind: 'percent', bps: reward.bps }
+            : { kind: 'fixed', amount: money(reward.amount, currency) },
       cap: promotion.capMinor === null ? null : money(promotion.capMinor, currency),
       endsAt,
       timeZone: settings.timeZone,

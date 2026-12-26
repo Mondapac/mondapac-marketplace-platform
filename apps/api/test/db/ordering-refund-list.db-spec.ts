@@ -214,6 +214,8 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
           shippingTaxRateBps: inclusive ? 1000 : 1500,
           shippingTax,
           shippingTaxInclusive: inclusive,
+          sellerRegistered: null,
+          registrationPeriodId: null,
           total,
           fulfilment: 'to-ship',
           carrier: null,

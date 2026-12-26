@@ -99,7 +99,11 @@ model PromotionsPromotion {
   hoursUntilMinute   Int?                       @map("hours_until_minute") @db.SmallInt
   /// The IANA zone of the owning party when the promotion was saved (ADR-0005).
   hoursTimeZone      String?                    @map("hours_time_zone")
-  createdByAccountId String                     @map("created_by_account_id") @db.Uuid
+  /// POINTS_REWARD on the promotion the platform keeps for the coupons buyers make from points (one per
+  /// Market, a platform's BATCH_CODE without a budget); null on every other one (CHECK). Never updated.
+  systemPurpose      String?                    @map("system_purpose")
+  /// Null if and only if `systemPurpose` is set (CHECK): nobody made that one.
+  createdByAccountId String?                    @map("created_by_account_id") @db.Uuid
   createdAt          DateTime                   @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                   @map("updated_at") @db.Timestamptz(6)
   targets            PromotionsTarget[]
@@ -123,6 +127,8 @@ model PromotionsPromotion {
   @@unique([marketId, id])
   /// A code is unique in a Market. NULL codes are distinct.
   @@unique([marketId, code])
+  /// One promotion per purpose. NULL purposes are distinct.
+  @@unique([marketId, systemPurpose])
   /// The live promotions of a Market (quote) and the admin list.
   @@index([marketId, status, startsAt])
   /// A seller's own promotions.
@@ -260,6 +266,10 @@ model PromotionsCouponGrant {
   amountMinor          BigInt?             @map("amount_minor")
   /// The most one use takes off, whatever its promotion is edited to later; null for no own cap.
   capMinor             BigInt?             @map("cap_minor")
+  /// The coupon's own minimum spend (1 or more); null for its promotion's.
+  minSpendMinor        BigInt?             @map("min_spend_minor")
+  /// One free delivery: one delivery charge of an order, and nothing off the goods (CHECK: no amount, no cap).
+  freeDelivery         Boolean             @default(false) @map("free_delivery")
   /// Given while its promotion was in test mode: good for test orders only, for ever.
   testMode             Boolean             @map("test_mode")
   /// The coupon's own end; it never outlives its promotion. Null: only the promotion's end.
