@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
@@ -32,6 +33,8 @@ export interface PricingDependencies {
 /** How pricing fails; each is also a failure of `pay-by-card` and of the checkout summary. */
 export type PricingFailure =
   { readonly code: 'access.denied' } | { readonly code: 'ordering.check-unavailable' };
+
+const logger = new Logger('OrderingCheckoutPricing');
 
 // The prices of a checkout once its plan, delivery fees, commission rates and tax categories are
 // known (promotions package T2): the discounts promotions quotes for the cart, then the tax of
@@ -455,7 +458,10 @@ export async function priceOrder(
       lineTax.get(lineKeyOf(line))!.tax >
         line.unitPrice.amount * BigInt(line.quantity) - lineDiscount(line).amount,
   );
-  if (taxAbovePaid) return unavailable();
+  if (taxAbovePaid) {
+    logger.error({ msg: 'ordering.tax-above-paid', marketId: context.market.marketId });
+    return unavailable();
+  }
   const shippingTax = new Map(
     plan.sellers.map((seller, index) => [
       seller.sellerId,

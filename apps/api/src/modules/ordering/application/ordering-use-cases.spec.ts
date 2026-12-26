@@ -5810,6 +5810,20 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect((await goodsLine()).only.taxAmount).toBe(227n);
       });
 
+      it('taxes goods at 0 at 0, and a code paid by the platform like any other discount', async () => {
+        itemOf(true, 0n, 800n);
+        promotions.codes.add('POINTS-8');
+        const started = await startWith({ code: 'POINTS-8' });
+        if (!started.ok) throw new Error('not started');
+        const taxed = orders.rows.get(started.value.orderId)!;
+        expect(taxed.lines.find((l) => l.offerId === OFFER_1)!.taxAmount).toBe(300n);
+        orders.rows.clear();
+        const free = code === 'AU' ? 'gst_free' : 'zz_zero';
+        taxCategories.byOffer.set(OFFER_1, free);
+        tax.categoryRatesBps.set(free, 0);
+        expect((await goodsLine()).only.taxAmount).toBe(0n);
+      });
+
       it('still taxes a delivery on what the buyer pays for it', async () => {
         itemOf(true, 0n, 0n);
         promotions.shippingDiscount = () => 280n;

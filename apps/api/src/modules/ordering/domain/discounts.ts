@@ -23,29 +23,6 @@ export const ledgerLineAmount = (line: {
 }): bigint => line.lineAmount - line.discountSellerShare;
 
 /**
- * The platform's share of the discount on `units` of a line, after `before` units already refunded:
- * what the seller was paid for them less what the buyer paid, both spread as {@link netGoodsOf}
- * spreads them, so all units together give exactly the share.
- */
-export function platformShareOf(
-  line: {
-    readonly lineAmount: bigint;
-    readonly discountAmount: bigint;
-    readonly discountSellerShare: bigint;
-    readonly quantity: number;
-  },
-  before: number,
-  units: number,
-): bigint {
-  const paidToSeller = netGoodsOf(
-    { ...line, discountAmount: line.discountSellerShare },
-    before,
-    units,
-  );
-  return paidToSeller - netGoodsOf(line, before, units);
-}
-
-/**
  * The goods the buyer paid for `units` of a line, after `before` units already refunded: the
  * line's net amount (after its discount) spread over its units, floored, so the last unit takes
  * the rounding remainder and all units together give back exactly the net amount.
@@ -60,3 +37,18 @@ export function netGoodsOf(
   const upTo = (count: number) => (net * BigInt(count)) / quantity;
   return upTo(before + units) - upTo(before);
 }
+
+/**
+ * The platform's share of the discount on `units` of a line, after `before` units already refunded.
+ * The share itself is spread, never the difference of two spreads: that can be -1 on a middle unit.
+ */
+export const platformShareOf = (
+  line: { readonly discountPlatformShare: bigint; readonly quantity: number },
+  before: number,
+  units: number,
+): bigint =>
+  netGoodsOf(
+    { lineAmount: line.discountPlatformShare, discountAmount: 0n, quantity: line.quantity },
+    before,
+    units,
+  );

@@ -55,18 +55,22 @@ describe('order discounts (promotions package T2)', () => {
     expect(netGoodsOf({ lineAmount: 700n, discountAmount: 700n, quantity: 7 }, 0, 7)).toBe(0n);
   });
 
-  it("spreads the platform's share over the units so that all of them give back exactly the share", () => {
-    const line = {
-      lineAmount: 3301n,
-      discountAmount: 1000n,
-      discountSellerShare: 199n,
-      quantity: 3,
-    };
-    for (let first = 0; first <= 3; first += 1) {
-      const parts = [platformShareOf(line, 0, first), platformShareOf(line, first, 3 - first)];
-      expect(parts[0]! + parts[1]!).toBe(801n);
-      expect(parts.every((part) => part >= 0n)).toBe(true);
+  it("spreads the platform's share over the units: never negative, and all of it given back", () => {
+    for (const quantity of [1, 2, 3, 5, 7]) {
+      // A share below one minor unit a unit is what a shared discount on cheap goods leaves.
+      for (const discountPlatformShare of [0n, 1n, 2n, 6n, 801n]) {
+        const line = { discountPlatformShare, quantity };
+        const perUnit = Array.from({ length: quantity }, (_, n) => platformShareOf(line, n, 1));
+        expect(perUnit.every((unit) => unit >= 0n)).toBe(true);
+        expect(perUnit.reduce((sum, unit) => sum + unit, 0n)).toBe(discountPlatformShare);
+        for (let before = 0; before < quantity; before += 1) {
+          for (let units = 1; units <= quantity - before; units += 1) {
+            const inOne = platformShareOf(line, before, units);
+            const oneByOne = perUnit.slice(before, before + units);
+            expect(inOne).toBe(oneByOne.reduce((sum, unit) => sum + unit, 0n));
+          }
+        }
+      }
     }
-    expect(platformShareOf({ ...line, discountSellerShare: 1000n }, 1, 1)).toBe(0n);
   });
 });

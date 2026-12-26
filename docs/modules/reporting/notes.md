@@ -1497,7 +1497,7 @@ yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READ
   category or registration is looked up again.
 - **Four parts, tax included.** Goods taxed above 0 (`taxable`); at 0 because of the goods (`tax_free`, GST-free in
   Australia); at 0 because the seller was not registered (`unregistered`); with no saved tax (`unrecorded`). They add up to
-  the goods of the document, and `tax` to its saved tax, or the recorder refuses the fact
+  the goods of the document plus the discounts Mondapac paid on them (section of 26 Dec below), and `tax` to its saved tax, or the recorder refuses the fact
   (`domain/seller-tax.ts`). So a sum of facts equals the documents to the minor unit
   (`ordering-reporting-reads.db-spec.ts` compares them with the Invoices list).
 - **Unknown is never 0.** Status `unknown` is not "not registered"; its goods at 0 count as tax free. `tax_recorded` is
@@ -1568,4 +1568,7 @@ Mondapac:
   discount, on sales and on refunds. So they equal the documents' goods plus those discounts, no longer the documents alone.
 - **GMV without GST** is the goods paid less their tax, so $22.00, not $22.73. It is the base of the take rate, which is
   a little higher for such orders. GMV with GST ($25.00), commission and every part of Net revenue do not change.
-- No migration and no backfill: no paid order had such a discount before.
+- **`salesExclTax` of the seller KPIs** follows GMV: $22.00, while the seller's own sale without GST is $30.00. No seller screen shows it
+  today; define it on the seller's sale before one does.
+- No migration and no backfill: no paid order had such a discount before. **Release condition:** `gstRulingConfirmed` goes on only after
+  every API node and worker runs this version. An older worker would store the sale without Mondapac's part.
