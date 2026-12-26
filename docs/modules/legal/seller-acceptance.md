@@ -27,8 +27,9 @@
   shows a translation there also needs the language and the hash of the served text in the record.
 - Triggers refuse UPDATE and TRUNCATE for every role. DELETE is granted for one use case,
   `legal.erase-seller-acceptances` (system only): the purge of an application that was never approved (PR 0.6b).
-  `sellers` checks its lasting mark first; the use case then writes `legal.purged_sellers` (insert-only), and
-  a trigger refuses the application's DELETE for any seller without that row.
+  **The control is the caller:** `sellers.erase-purged-acceptances`, the only one (a test pins it), checks the
+  lasting mark of `sellers` first. The use case then writes `legal.purged_sellers` (insert-only); a trigger
+  refuses the application's DELETE without that row, and another a late acceptance after it.
 - `sellers` asks for the acceptance when the application is sent (PR 0.5b), before its own unit of
   work, and keeps both ids in the revision. The revision's author is the member who sent it; a second
   owner may send on the first one's acceptance. See `docs/modules/sellers/notes.md`.

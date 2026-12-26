@@ -174,6 +174,8 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
   };
   const nothing = { unfinished: 0, rejected: 0, kept: 0, failed: 0, accessNotErased: 0 };
 
+  // Reads the real Market files: it fails when a Market gets a period. Settle first what the notes of
+  // sellers list under "Before a Market gets a period" (certificates in review above all).
   it('has no period in the checked-in Market files, and then reads and deletes nothing', async () => {
     add(1, 'pending', 5000);
     add(2, 'rejected', 5000);

@@ -1028,7 +1028,9 @@ updateMany seller_files SET version = $v + 1, changes_revision_id = NULL
 with `$v` the version read at selection. No row changed means the file changed since (a submission, a
 save, a decision): the seller is skipped and stays. One row changed holds the file's row lock until commit. Every
 writer of the file raises the same version, so a concurrent submission either committed first (the
-statement then changes nothing) or waits on the lock and then fails as stale (P 10). Under the lock the unit
+statement then changes nothing) or waits on the lock and then fails as stale (P 10). The next statement locks
+`store_hours`, which a save of the hours locks before their periods. The unit waits at most 500 ms for a lock,
+less than PostgreSQL's deadlock check, so in any other cycle the purge gives way and the next run looks again. Under the lock the unit
 reads everything of 10.1 and the last work again and gives up, rolling the claim back, when anything differs.
 
 **Then the mark.** One row in `purged_applications` (`seller_id` PK, Market, tenant, `reason`, `purged_at`,
@@ -1081,7 +1083,7 @@ run twice and at once: the second runner's claim changes no row.
 | `sellers.purged_applications`, `pricing.purged_sellers`, `legal.purged_sellers` | The lasting marks: an id, a reason and times. They stop a new file and permit the deletes |
 | `reporting.seller_sign_ups` | Times and an id for its own 14 months; the id names nobody once `identity` erased the access |
 | `catalog`: the rows of discarded products and deleted Offers with their history | Append-only; FE-20261226-purge-offer-shell-text for the texts an Offer still holds |
-| `certification`: certificates a waiting seller prepared | Documents are unreadable once the seller's key is destroyed; the rows stay (FE-20261226-purge-certificates-of-abandoned-applicants) |
+| `certification`: certificates and issuer requests (with their documents) a waiting seller prepared | Documents are unreadable once the seller's key is destroyed; the rows stay (FE-20261226-purge-certificates-of-abandoned-applicants) |
 | `lists.saved_filters`, `lists.column_preferences` | List settings of a person of the seller, with names they typed: FE-20261226-purge-lists-and-marketing-rows |
 | `marketing.seller_sources`, `marketing.seller_referrals` | Where a sign-up came from and who referred it: the same item |
 | `identity.seller_sign_up_journeys` | Times and ids; gone after 35 days by its own job |

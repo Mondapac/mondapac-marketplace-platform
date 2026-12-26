@@ -87,6 +87,9 @@ export class PrismaSellerDraftPrices implements SellerDraftPrices {
       ],
       skipDuplicates: true,
     });
+    // The series first, as every writer of a series does (P7): the retirement of a deleted Offer comes
+    // from the same purge.
+    await tx.pricingPriceSeries.updateMany({ where: own, data: { version: { increment: 1 } } });
     await tx.pricingFirstPriceCheck.deleteMany({ where: own });
     // One statement: a record is the anchor of a later one of its series, and both go together.
     await tx.pricingRegularPriceRecord.deleteMany({

@@ -176,6 +176,14 @@ describe.each(TEST_MARKETS)('seller acceptances in market %s (database)', (code)
     expect(await erase(market)).toEqual({ ok: true, value: 2 });
     expect(await erase(market)).toEqual({ ok: true, value: 0 });
     expect(await rowsOf(sellerId)).toEqual([]);
+    await expect(
+      app.query(
+        `INSERT INTO legal.seller_acceptances
+         SELECT (jsonb_populate_record(a, jsonb_build_object('id', $1::uuid, 'seller_id', $2::uuid))).*
+           FROM legal.seller_acceptances a WHERE seller_id = $3 LIMIT 1`,
+        [ids.next(), sellerId, kept],
+      ),
+    ).rejects.toMatchObject({ code: '23001' });
     expect(await rowsOf(kept)).toHaveLength(2);
   });
 

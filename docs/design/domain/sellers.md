@@ -755,7 +755,9 @@ run; nobody is purged on a guess.
 **One seller, one unit.** It claims the file at the version it was selected with, checks all of the above that
 `sellers` holds again under that lock, writes the lasting mark `sellers.purged_applications`, deletes every row,
 writes the audit row and publishes `sellers.seller-file-purged.v1`. A submission or a save that was faster
-wins, and the file stays. The database holds the same line on its own: it refuses the mark for a file that is
+wins, and the file stays. One gap of milliseconds is accepted: a re-application of a rejected file past its period
+changes `identity` first, and if the purge claims the file before the submission does, the submission fails.
+The database holds the same line on its own: it refuses the mark for a file that is
 approved, waiting or being decided, refuses the application's deletes without the mark, and refuses a new
 file for a marked seller, so neither the backfill nor a late `seller-registered` event brings it back.
 

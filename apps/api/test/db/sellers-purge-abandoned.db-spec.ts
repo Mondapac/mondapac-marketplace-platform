@@ -47,6 +47,8 @@ import { MyFileWithdraw } from '../../src/modules/sellers/application/use-cases/
 import { PurgeAbandonedApplications } from '../../src/modules/sellers/application/use-cases/purge-abandoned-applications.use-case';
 import { ReviewApprove } from '../../src/modules/sellers/application/use-cases/review-approve.use-case';
 import { ReviewRecordManualCheck } from '../../src/modules/sellers/application/use-cases/review-record-manual-check.use-case';
+import { StoreHoursSave } from '../../src/modules/sellers/application/use-cases/store-hours-save.use-case';
+import { StoreProfileSaveAbout } from '../../src/modules/sellers/application/use-cases/store-profile-save-about.use-case';
 import { ReviewReject } from '../../src/modules/sellers/application/use-cases/review-reject.use-case';
 import { ReviewRequestChanges } from '../../src/modules/sellers/application/use-cases/review-request-changes.use-case';
 import { weekOfBusinessHours } from '../../src/modules/sellers/domain/store-schedule';
@@ -1016,6 +1018,52 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     );
     expect(rows).toEqual([{ files: Number(sent), purged: Number(!sent), pending: Number(sent) }]);
   });
+
+  it.each(['hours', 'profile'] as const)(
+    'one of a save of the %s and the purge at the same moment wins, never both',
+    async (what) => {
+      const seller = await waitingSeller();
+      const { sellerId, context } = seller;
+      await draftEverything(seller);
+      expect((await app.get(MyFileWithdraw).execute(context, {})).ok).toBe(true);
+      pass(200);
+      const table = what === 'hours' ? 'store_hours' : 'store_profiles';
+      const { rows: found } = await owner.query<{ version: number }>(
+        `SELECT version FROM sellers.${table} WHERE seller_id = $1`,
+        [sellerId],
+      );
+      const expectedVersion = found[0]!.version;
+      const save = () =>
+        what === 'hours'
+          ? app.get(StoreHoursSave).execute(context, {
+              expectedVersion,
+              week: [{ startDay: 2, startMinute: 600, lengthMinutes: 480 }],
+              specialDays: [],
+            })
+          : app.get(StoreProfileSaveAbout).execute(context, {
+              expectedVersion,
+              about: { [code === 'AU' ? 'en' : 'ja']: 'We bake more bread.' },
+            });
+      const [, saved] = await Promise.all([
+        purge(),
+        save().then(
+          (result) => result.ok,
+          () => false,
+        ),
+      ]);
+      await settle();
+      const { rows } = await sql.query(
+        `SELECT (SELECT count(*)::int FROM sellers.seller_files WHERE seller_id = $1) AS files,
+                (SELECT count(*)::int FROM sellers.purged_applications WHERE seller_id = $1) AS purged,
+                (SELECT count(*)::int FROM sellers.${table}
+                  WHERE seller_id = $1 AND version = $2) AS saved`,
+        [sellerId, expectedVersion + 1],
+      );
+      expect(rows).toEqual([
+        { files: Number(saved), purged: Number(!saved), saved: Number(saved) },
+      ]);
+    },
+  );
 
   it('keeps a rejected application for its own, longer period', async () => {
     const { sellerId, revisionId, slug } = await waitingSeller();

@@ -119,6 +119,8 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
       data: { version, changesRevisionId: null },
     });
     if (claimed !== 1) return null;
+    // A save of the hours locks this row before their periods, so the purge does too, or both wait.
+    await tx.sellersStoreHours.updateMany({ where: own, data: { version: { increment: 1 } } });
     const held = await tx.sellersSellerFile.findFirst({
       where: { ...purgeable(market, toDate(now)), sellerId },
       select: WORK_COLUMNS,

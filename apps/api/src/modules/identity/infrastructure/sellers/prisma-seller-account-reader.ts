@@ -257,34 +257,33 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<SellerActivityRecord[]> {
-    const newest = {
-      select: { createdAt: true },
-      orderBy: { createdAt: 'desc' },
-      take: 1,
-    } as const;
-    const rows = await this.prisma.tx(market).identitySellerAccess.findMany({
-      where: {
-        marketId: market.marketId,
-        sellerId: { in: [...sellerIds] },
-        registeredAt: { not: null },
-        erasedAt: null,
-      },
-      select: {
-        sellerId: true,
-        state: true,
-        stateChangedAt: true,
-        memberships: newest,
-        invitations: newest,
-      },
+    const tx = this.prisma.tx(market);
+    const { marketId } = market;
+    const inBatch = { in: [...sellerIds] };
+    const rows = await tx.identitySellerAccess.findMany({
+      where: { marketId, sellerId: inBatch, registeredAt: { not: null }, erasedAt: null },
+      select: { sellerId: true, state: true, stateChangedAt: true },
     });
+    const members = await tx.identitySellerMembership.groupBy({
+      by: ['sellerId'],
+      where: { marketId, sellerId: inBatch },
+      _max: { createdAt: true },
+    });
+    const invitations = await tx.identityInvitation.groupBy({
+      by: ['sellerId'],
+      where: { marketId, sellerId: inBatch },
+      _max: { createdAt: true },
+    });
+    const newest = new Map<string, number>();
+    for (const { sellerId, _max } of [...members, ...invitations]) {
+      if (sellerId === null || _max.createdAt === null) continue;
+      newest.set(sellerId, Math.max(newest.get(sellerId) ?? 0, _max.createdAt.getTime()));
+    }
     return rows.map((row) => ({
       sellerId: row.sellerId as Id<'Seller'>,
       state: row.state as SellerAccessStateCode,
       lastActivityAt: Temporal.Instant.fromEpochMilliseconds(
-        Math.max(
-          row.stateChangedAt.getTime(),
-          ...[...row.memberships, ...row.invitations].map(({ createdAt }) => createdAt.getTime()),
-        ),
+        Math.max(row.stateChangedAt.getTime(), newest.get(row.sellerId) ?? 0),
       ),
     }));
   }

@@ -519,7 +519,6 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'volume',
       ],
     },
-    // A store's hours (ADR-0064): its row stays; a save replaces the periods and special days.
     // The lasting mark of a purged application (seller sign-up PR 0.6b), as pricing.purged_sellers. The
     // DELETE of the sellers and pricing tables that carry a `_delete_only_when_purged` or `_no_delete`
     // trigger works for a marked seller only.
@@ -527,6 +526,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['access_erased_at'],
     },
+    // A store's hours (ADR-0064): its row stays; a save replaces the periods and special days.
     'sellers.store_hours': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['hours_version', 'updated_at', 'updated_by_account_id', 'version'],
@@ -2365,9 +2365,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['changed_at', 'granted', 'kinds', 'source', 'wording'],
     },
     'legal.marketing_consent_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    // Seller sign-up journey PR 0.5a: a seller's acceptances, append-only (no update for any role,
-    // reject_mutation triggers).
+    // The mark without which no acceptance is deleted (seller sign-up PR 0.6b).
     'legal.purged_sellers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Seller sign-up journey PR 0.5a: a seller's acceptances (no update for any role, reject_mutation
+    // triggers; DELETE only for a marked seller).
     'legal.seller_acceptances': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 2b, part 4: legal's outbox (consent changed), as every module's outbox.
     'legal.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },

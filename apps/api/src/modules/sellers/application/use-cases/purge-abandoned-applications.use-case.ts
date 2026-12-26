@@ -27,6 +27,12 @@ export const PURGE_APPLICATIONS_BATCH = 50;
 /** Faults after which a run stops. They do not use up the batch: old broken files hide no others. */
 export const PURGE_APPLICATIONS_MAX_FAILURES = 200;
 
+/**
+ * Below PostgreSQL's deadlock check (1 s): when the purge and a save of the seller wait for each other, the
+ * purge gives way and the next run looks again.
+ */
+const PURGE_LOCK_TIMEOUT_MS = 500;
+
 /** Files one read looks at; the other modules are asked about at most as many at once. */
 export const PURGE_APPLICATIONS_PAGE = 100;
 
@@ -208,32 +214,36 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
     const { sellerId } = application;
     const { deps } = this;
     try {
-      const unit = await deps.unitOfWork.run<PurgedApplication, 'changed'>(market, async () => {
-        const purged = await deps.abandoned.purge(
-          market,
-          application,
-          reason,
-          cutoffOf(now, keptDays),
-          now,
-        );
-        // The refusal rolls the claim back: the seller finds the file as it was.
-        if (purged === null) return { ok: false, error: 'changed' };
-        await deps.audit.record(
-          context,
-          SellerFilePurgedAudit.entry(sellerId, {
-            after: { reason, lastWorkAt: application.lastWorkAt, keptDays },
-          }),
-        );
-        await deps.outbox.append(context, [
-          SellerFilePurged.record({
-            aggregateId: sellerId,
-            aggregateVersion: purged.version,
-            occurredAt: now,
-            payload: { sellerId },
-          }),
-        ]);
-        return ok(purged);
-      });
+      const unit = await deps.unitOfWork.run<PurgedApplication, 'changed'>(
+        market,
+        async () => {
+          const purged = await deps.abandoned.purge(
+            market,
+            application,
+            reason,
+            cutoffOf(now, keptDays),
+            now,
+          );
+          // The refusal rolls the claim back: the seller finds the file as it was.
+          if (purged === null) return { ok: false, error: 'changed' };
+          await deps.audit.record(
+            context,
+            SellerFilePurgedAudit.entry(sellerId, {
+              after: { reason, lastWorkAt: application.lastWorkAt, keptDays },
+            }),
+          );
+          await deps.outbox.append(context, [
+            SellerFilePurged.record({
+              aggregateId: sellerId,
+              aggregateVersion: purged.version,
+              occurredAt: now,
+              payload: { sellerId },
+            }),
+          ]);
+          return ok(purged);
+        },
+        { lockTimeoutMs: PURGE_LOCK_TIMEOUT_MS },
+      );
       if (!unit.ok) return 'kept';
       this.#logger.log({
         msg: 'sellers.seller-file.purged',

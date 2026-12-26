@@ -265,6 +265,19 @@ END; $$;
 CREATE TRIGGER "seller_acceptances_delete_only_when_purged" BEFORE DELETE ON "legal"."seller_acceptances"
   FOR EACH ROW EXECUTE FUNCTION "legal"."seller_acceptances_guard_delete"();
 
+-- An acceptance that passed its check before the purge and commits after it.
+CREATE FUNCTION "legal"."seller_acceptances_never_after_purge"() RETURNS trigger LANGUAGE plpgsql
+  SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM "legal"."purged_sellers" p WHERE p."seller_id" = NEW."seller_id") THEN
+    RAISE EXCEPTION 'legal.seller_acceptances: a purged seller accepts nothing'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NULL;
+END; $$;
+CREATE TRIGGER "seller_acceptances_never_after_purge" AFTER INSERT ON "legal"."seller_acceptances"
+  FOR EACH ROW EXECUTE FUNCTION "legal"."seller_acceptances_never_after_purge"();
+
 -- Grants (database-designer).
 GRANT SELECT, INSERT ON TABLE "sellers"."purged_applications" TO "mondapac_app";
 GRANT UPDATE ("access_erased_at") ON TABLE "sellers"."purged_applications" TO "mondapac_app";

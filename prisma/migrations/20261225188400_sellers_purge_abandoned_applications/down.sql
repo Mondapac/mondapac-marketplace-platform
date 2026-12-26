@@ -1,6 +1,8 @@
 -- Reverts 20261225188400_sellers_purge_abandoned_applications. Lost: which sellers were purged. What
 -- was purged does not come back; until identity has erased the access of every purged seller
 -- (sellers.purged_applications.access_erased_at) the backfill could make a new, empty file for one.
+-- Each DROP TRIGGER and DROP INDEX takes ACCESS EXCLUSIVE on its table (about 24, sellers.seller_files and
+-- catalog.offers among them), held to the end: run it at a quiet time.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -31,6 +33,8 @@ REVOKE DELETE ON TABLE
   "sellers"."tax_registration_standings"
   FROM "mondapac_app";
 
+DROP TRIGGER "seller_acceptances_never_after_purge" ON "legal"."seller_acceptances";
+DROP FUNCTION "legal"."seller_acceptances_never_after_purge"();
 DROP TRIGGER "seller_acceptances_delete_only_when_purged" ON "legal"."seller_acceptances";
 DROP FUNCTION "legal"."seller_acceptances_guard_delete"();
 DROP TABLE "legal"."purged_sellers";
