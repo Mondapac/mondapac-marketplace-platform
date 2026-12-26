@@ -32,7 +32,8 @@ export interface DiscountCostAnswer {
  * 3.6) is a kind of its own, read from the seller ledger; so are rewards taken with points (PR 6.3), whose
  * store credits are read from the wallet. Keys `commission-payouts.settlement.view` and
  * `promotions.promotion.manage` (a promotions Viewer sees no spend), a platform admin acting as
- * themselves. `not-enough-data` below five discounted orders.
+ * themselves. `not-enough-data` below five discounted orders; without any, below five orders with a
+ * commission reward, and without those below five credits.
  */
 export class ViewMarketplaceDiscountCost extends UseCase<KpiInput, DiscountCostAnswer, KpiFailure> {
   static override readonly access: AccessDeclaration = {

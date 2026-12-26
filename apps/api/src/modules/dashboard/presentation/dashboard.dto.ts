@@ -492,15 +492,16 @@ export class DiscountCostKpiBody {
   @ApiProperty({
     enum: ['available', 'not-enough-data'],
     description:
-      '`not-enough-data`: fewer than `minimum` orders with a cost, or, when no order had one, ' +
-      'fewer than `minimum` store credits given for points; show no amounts.',
+      '`not-enough-data`: fewer than `minimum` discounted orders; when there are none, fewer than ' +
+      '`minimum` orders with a shop referral reward; when there are none of those either, fewer ' +
+      'than `minimum` store credits given for points; show no amounts.',
   })
   status!: string;
   @ApiProperty({
     description:
       'Orders paid in the period with at least one discount that still stands; 0 when only shop ' +
-      'referrals or points credits had a cost. When not-enough-data: the few orders with a cost, ' +
-      'or, without any, the few store credits given for points.',
+      'referrals or points credits had a cost. When not-enough-data: the count that ' +
+      'decided, in the order of `status`.',
   })
   orders!: number;
   @ApiProperty({ required: false, type: Number, description: 'Only when not-enough-data.' })

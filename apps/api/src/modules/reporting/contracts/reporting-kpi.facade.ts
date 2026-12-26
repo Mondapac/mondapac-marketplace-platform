@@ -226,8 +226,8 @@ export interface ReportingKpiFacade {
    * discounts of the orders paid in its Market days that still stand, Mondapac's and the sellers'
    * shares, by kind, and what those orders gave back since; with the commission not taken for shop
    * referrals and the store credit given for points. `not-enough-data` below five discounted orders;
-   * without any, below five such commission orders, or without those too below five credits. Keys `commission-payouts.settlement.view` and
-   * `promotions.promotion.manage`, platform admin only.
+   * without any, below five such commission orders, or without those too below five credits. Keys
+   * `commission-payouts.settlement.view` and `promotions.promotion.manage`, platform admin only.
    */
   marketplaceDiscountCost(
     context: CallContext,

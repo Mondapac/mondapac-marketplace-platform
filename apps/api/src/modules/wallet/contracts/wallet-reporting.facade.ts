@@ -81,7 +81,7 @@ export interface WalletReportingFacade {
   ): Promise<Result<AdminCreditReportPage, AdminCreditReportFailure>>;
 
   /**
-   * The store credits of the row Mondapoint rewards of the Marketing cost card. Asked by the admin who
+   * The store credits of the row Points rewards of the Marketing cost card. Asked by the admin who
    * opens the page, with the keys of that card (`commission-payouts.settlement.view` and
    * `promotions.promotion.manage`); totals only, no customer.
    */

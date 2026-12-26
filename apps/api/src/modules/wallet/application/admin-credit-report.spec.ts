@@ -151,6 +151,7 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
       { window: { from: days.to, to: days.to }, currency: 'AUD' },
       { window: { from: days.from, to: days.from.add({ hours: 24 * 401 }) }, currency: 'AUD' },
       { window: days, currency: 'aud' },
+      { window: { from: days.from, to: 'tomorrow' as never }, currency: 'AUD' },
     ]) {
       expect(await cost(admin, input)).toEqual({ ok: false, error: { code: 'validation.failed' } });
     }
