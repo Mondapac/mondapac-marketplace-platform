@@ -94,13 +94,22 @@ describe('an edited mail text', () => {
     expect(codesOf(mail, { ...same, added })).toEqual([['paragraph.not-allowed', 'added-1']]);
   });
 
-  it('never adds a paragraph to a mail about an application', () => {
-    const added = [{ id: 'added-1', after: 'decision', text: 'Usually the address is wrong.' }];
-    const mail = 'sellers.changes-requested';
-    expect(codesOf(mail, { ...unchanged(mail), added })).toEqual([
-      ['paragraph.not-allowed', 'added-1'],
-    ]);
-  });
+  it.each([
+    ['sellers.changes-requested', null, 'decision', 'next-step'],
+    ['sellers.application-receipt', 'first', 'review', 'opening'],
+    ['sellers.application-receipt', 'again', 'review', 'opening'],
+  ] as const)(
+    'never adds or leaves out a paragraph in a mail about an application: %s (state %s)',
+    (mail, state, after, open) => {
+      const same = unchanged(mail, state);
+      const added = [{ id: 'added-1', after, text: 'We answer within two days.' }];
+      expect(codesOf(mail, { ...same, added }, state)).toEqual([
+        ['paragraph.not-allowed', 'added-1'],
+      ]);
+      const left = { ...same, texts: without(same.texts, open), removed: [open] };
+      expect(codesOf(mail, left, state)).toEqual([['part.not-removable', open]]);
+    },
+  );
 
   it('is not asked for when every part of the mail is locked', () => {
     const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));

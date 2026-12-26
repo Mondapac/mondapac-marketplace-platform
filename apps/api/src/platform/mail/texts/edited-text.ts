@@ -96,7 +96,10 @@ function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null 
   return /[{}]/u.test(outsideSlots) || !keepsSlots(part, text) ? 'part.slots' : null;
 }
 
-/** The mails about sign-in and account safety: no paragraph comes or goes (owner decision, design v3). */
+/**
+ * No paragraph comes or goes in the mails about sign-in and account safety (owner decision, design v3),
+ * nor in those the registry marks as `fixed`: about a certificate or an application.
+ */
 const fixedParagraphs = (mail: MailDefinition): boolean =>
   mail.topic === 'security' || mail.paragraphs === 'fixed';
 

@@ -180,7 +180,9 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
 - **1.1, from 2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`. They
   matter for the open `next-step` of five certificate mails, and for any mail with an added paragraph. Test that "Your offers now show
   the badge" is refused in `certification.decision.approved` (an approval alone does not show a badge); if the rules cannot catch it,
-  lock that part. `next-step` of `sellers.changes-requested` never names a part of the application or a reason: say so beside its field.
+  lock that part. `next-step` and the button of `sellers.changes-requested` never name a part of the application or a reason, and the
+  open parts of `sellers.application-receipt` never state an answer time or a decision (ADR-0071): say so beside their fields.
+  `sellers.activity-request.*` and `sellers.ai-access-enabled` still take added paragraphs: the claim check covers them, or make them `fixed`.
 - **2.1, 2.2.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
 
