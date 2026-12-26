@@ -12,23 +12,30 @@ export function DiscountStatus({
   messages,
   enabled,
   waitingFor,
+  unsaved,
+  onState = 'on',
 }: {
   /** The message group with the four states. */
   readonly messages: string;
   readonly enabled: boolean;
   readonly waitingFor: DiscountsWait | null;
+  /** The switch on the page differs from the saved one. */
+  readonly unsaved: boolean;
+  /** The message of "on", for a discount that works in more than one way. */
+  readonly onState?: string;
 }) {
   // messages: by caller
   const t = useTranslations(messages);
   const state =
-    waitingFor === null ? (enabled ? 'on' : 'off') : enabled ? 'waiting-on' : 'waiting-off';
+    waitingFor === null ? (enabled ? onState : 'off') : enabled ? 'waiting-on' : 'waiting-off';
   return (
     <div className="px-5 pt-4">
       <Banner
         tone={waitingFor !== null ? 'attention' : enabled ? 'success' : 'info'}
         title={t(`${state}.title`)}
       >
-        {waitingFor === null ? null : t(`${state}.body`)}
+        {waitingFor === null ? null : <p className="m-0">{t(`${state}.body`)}</p>}
+        {unsaved ? <p className="m-0">{t('unsaved')}</p> : null}
       </Banner>
     </div>
   );

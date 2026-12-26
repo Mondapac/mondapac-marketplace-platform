@@ -38,6 +38,7 @@ import {
   withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import { areaTargetId } from '../../../platform/market-config/area-target-id';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { AccessDecision } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -4209,11 +4210,14 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         expect(freeShipping.row).toBeNull();
       });
 
-      it('is refused to a seller user', async () => {
-        expect(await send({ expectedVersion: 0, enabled: false }, seller())).toMatchObject({
-          ok: false,
-          error: { code: 'access.denied' },
-        });
+      it('is refused, read and change, to everybody but an admin, and while acting as a seller', async () => {
+        const denied = { ok: false, error: { code: 'access.denied' } };
+        for (const context of [seller(), customer, actingAs(admin())]) {
+          expect(await send({ expectedVersion: 0, enabled: false }, context)).toMatchObject(denied);
+          expect(
+            await new ViewFreeDeliverySettings(gate, full()).execute(context, {}),
+          ).toMatchObject(denied);
+        }
       });
 
       it('gives no free delivery while it is off, in a test order too', async () => {
@@ -4247,6 +4251,45 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         });
         stepUp.fresh = true;
         expect((await status('active')).ok).toBe(true);
+        expect(audit.entries.at(-1)?.after).toMatchObject({
+          status: 'active',
+          stepUpSessionId: '01990000-0000-7000-8000-000000000061',
+        });
+        // With free delivery off there is nothing to pay for: no code.
+        freeShipping.row = freeDeliveryOn({ enabled: false });
+        await status('off');
+        expect((await status('active')).ok).toBe(true);
+      });
+
+      it('names the area in the audit row, the same before and after its amount is gone', async () => {
+        await change(zone(String(marketDefault + 1n)));
+        await withCode(zone(null));
+        const [added, cleared] = audit.entries.slice(-3).filter((_entry, index) => index !== 1);
+        const areaId = areaTargetId(market, 'metro');
+        expect(added?.after).toMatchObject({ areaId });
+        expect(cleared?.before).toMatchObject({ areaId });
+      });
+
+      it('keeps the seller default a Market saved when the config amount is another', async () => {
+        freeShipping.row = freeDeliveryOn({ sellerDefaultMinor: marketDefault + 5n });
+        expect(await view()).toMatchObject({
+          value: { sellerDefaultMinor: marketDefault + 5n },
+        });
+      });
+
+      it('saves nothing when the service areas cannot be read', async () => {
+        targets.areasOf = () => Promise.reject(new Error('no directory'));
+        const count = audit.entries.length;
+        await expect(change(zone(String(marketDefault + 1n)))).rejects.toThrow('no directory');
+        expect(thresholds.rows.size).toBe(0);
+        expect(audit.entries).toHaveLength(count);
+      });
+
+      it('answers nothing while promotions are off', async () => {
+        await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+        const disabled = { ok: false, error: { code: 'promotions.disabled' } };
+        expect(await view()).toEqual(disabled);
+        expect(await change({ enabled: false })).toEqual(disabled);
       });
     });
 

@@ -803,8 +803,13 @@ subscriber reads the credit again and never applies the event as a delta. Report
   unknown code stays readable (it is not in `areas`) and can be cleared.
 - Audit: the settings row with switch, mode, defaults and version; one row per zone and seller with
   the own and the effective amount. A zone's code is free text, which the audit log does not take:
-  the log line `promotions.free-delivery.zone-changed` holds it with the audit row's target id.
-- Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list.
+  the row holds the area's id derived from its code (`areaTargetId`, the target of the Service areas
+  audit rows), so it names the area also after the amount is gone. Turning promotions on records the
+  code it took.
+- A PUT that changes nothing in a Market without a row still creates the row (off, with the config
+  amounts): it is the lock.
+- Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list,
+  FE-20261226-free-delivery-sellers-super-list.
 
 ## Which stores have an offer (storefront sellers page, phase 3, 2026-12-22)
 

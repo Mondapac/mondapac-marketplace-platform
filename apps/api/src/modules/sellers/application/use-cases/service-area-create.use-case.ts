@@ -4,7 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { SELLERS_SERVICE_AREA_MANAGE } from '../../contracts/permissions';
 import { ServiceAreaCreated } from '../../domain/audit';
 import { AREA_CODE, parseAreaForm, parseFleets } from '../service-areas/area-draft';
-import { areaTargetId } from '../service-areas/area-target-id';
+import { areaTargetId } from '../../../../platform/market-config/area-target-id';
 import type {
   ServiceAreaSaved,
   ServiceAreaEditFailure,

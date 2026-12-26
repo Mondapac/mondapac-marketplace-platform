@@ -51,21 +51,22 @@ describe('the free-delivery change set', () => {
     });
   });
 
-  it('leaves out the amounts of the way that is not chosen', () => {
+  it('saves the edits of both ways, and skips a default half typed in the hidden one', () => {
     const both = {
       ...draft,
-      defaultAmount: 'x',
-      areas: [],
+      mode: 'PER_SELLER' as const,
+      defaultAmount: '89',
       sellerDefault: '45.5',
       sellers: [{ key: 'b', minor: '2500' }],
     };
-    expect(freeDeliveryChanges(saved, { ...both, mode: 'PER_SELLER' })).toEqual({
-      changed: ['mode', 'sellerDefault', 'sellers'],
+    expect(freeDeliveryChanges(saved, both)).toEqual({
+      changed: ['mode', 'defaultAmount', 'sellerDefault', 'sellers'],
       invalid: [],
-      count: 4,
+      count: 5,
       body: {
         expectedVersion: 4,
         mode: 'PER_SELLER',
+        defaultMinor: '8900',
         sellerDefaultMinor: '4550',
         sellers: [
           { sellerId: 'b', thresholdMinor: '2500' },
@@ -73,9 +74,12 @@ describe('the free-delivery change set', () => {
         ],
       },
     });
+    expect(freeDeliveryChanges(saved, { ...both, defaultAmount: 'x' })).toMatchObject({
+      changed: ['mode', 'sellerDefault', 'sellers'],
+      invalid: [],
+    });
     expect(freeDeliveryChanges(saved, { ...both, sellerDefault: 'x' })).toMatchObject({
-      changed: ['defaultAmount', 'areas'],
-      invalid: ['defaultAmount'],
+      invalid: ['sellerDefault'],
       body: null,
     });
   });

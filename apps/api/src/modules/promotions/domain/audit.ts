@@ -45,6 +45,11 @@ export const SHIPPING_THRESHOLD_TARGET = 'promotions.free-shipping-threshold';
 export const FREE_SHIPPING_MODE_TARGET = 'promotions.free-shipping-mode';
 export const SELLER_SHIPPING_THRESHOLD_TARGET = 'promotions.seller-free-shipping-threshold';
 
+const stepUp = {
+  stepUpSessionId: auditField.optional(auditField.id()),
+  stepUpVerifiedAt: auditField.optional(auditField.instant()),
+};
+
 /** An admin moved the Market's promotions to another state. */
 export const PromotionsStatusChanged = defineAuditAction({
   action: 'promotions.market-status.changed',
@@ -52,7 +57,7 @@ export const PromotionsStatusChanged = defineAuditAction({
   targetId: auditField.enumOf(['promotions-settings'] as const),
   actors: ['authenticated'],
   before: { status: auditField.enumOf(PROMOTIONS_STATUSES) },
-  after: { status: auditField.enumOf(PROMOTIONS_STATUSES) },
+  after: { status: auditField.enumOf(PROMOTIONS_STATUSES), ...stepUp },
 });
 
 /** What an audit row says about a promotion: its terms, never its name or code. */
@@ -90,11 +95,6 @@ const terms = {
   /** A near-expiry sale only: what the pack says, and the end of that day on the seller's clock. */
   packDateKind: auditField.optional(auditField.enumOf(codesOf(PACK_DATE_KINDS))),
   packDateEndsAt: auditField.optional(auditField.instant()),
-};
-
-const stepUp = {
-  stepUpSessionId: auditField.optional(auditField.id()),
-  stepUpVerifiedAt: auditField.optional(auditField.instant()),
 };
 
 /** A promotion was created by its owner (a seller, or an admin for the platform). */
@@ -228,8 +228,13 @@ export const ShippingThresholdChanged = defineAuditAction({
   action: 'promotions.free-shipping-threshold.changed',
   targetType: SHIPPING_THRESHOLD_TARGET,
   actors: ['authenticated'],
-  before: { threshold: auditField.optional(auditField.money()), effective: auditField.money() },
+  before: {
+    areaId: auditField.id(),
+    threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
+  },
   after: {
+    areaId: auditField.id(),
     threshold: auditField.optional(auditField.money()),
     effective: auditField.money(),
     ...stepUp,

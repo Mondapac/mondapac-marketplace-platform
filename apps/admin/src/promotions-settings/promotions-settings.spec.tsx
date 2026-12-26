@@ -7,7 +7,7 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
+import { STEP_UP_CANCELLED, StepUpProvider } from '../step-up/step-up.tsx';
 import { expectToast } from '../../test/toast-spy.ts';
 import { promotionsProblemOf } from './errors.ts';
 import { PromotionsSettingsPanel } from './promotions-settings-panel.tsx';
@@ -280,16 +280,18 @@ describe('free delivery', () => {
   };
 
   it.each([
-    [true, null, 'Buyers get free delivery.'],
-    [false, null, 'Free delivery is off.'],
-    [true, 'tax-ruling', /switched on and waits for the tax adviser/],
+    [true, null, 'Free delivery is on for orders that reach the amount.'],
+    [false, null, 'Free delivery from this setting is off.'],
+    [true, 'tax-ruling', /It is switched on. It starts by itself/],
     [false, 'tax-ruling', /waits for the tax adviser's answer, and it is switched off/],
   ] as const)('says what buyers get (on: %s, waits for: %s)', async (enabled, waitingFor, text) => {
     await open(freeDelivery({ enabled, waitingFor }));
     expect(screen.getByText(text)).toBeTruthy();
     // From the saved settings, not from the draft.
+    expect(screen.queryByText('Your switch change is not saved yet.')).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Free delivery' }));
     expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText('Your switch change is not saved yet.')).toBeTruthy();
   });
 
   it('says the same of the first-order discount', async () => {
@@ -315,7 +317,7 @@ describe('free delivery', () => {
     expect(line).toContain('1 saved amount is for an area that is not in Service areas.');
   });
 
-  it('saves the switch and the default in one request, with a code for the version seen', async () => {
+  it('saves the switch and the default in one request', async () => {
     await open(freeDelivery({ enabled: false }));
     fireEvent.click(screen.getByRole('switch', { name: 'Free delivery' }));
     type('Default amount', '89');
@@ -325,8 +327,43 @@ describe('free delivery', () => {
     expect(puts()).toEqual([
       ['PUT', FREE_DELIVERY, { expectedVersion: 3, enabled: true, defaultMinor: '8900' }, 'csrf'],
     ]);
-    expect(screen.getByText('Buyers get free delivery.')).toBeTruthy();
+    expect(screen.getByText('Free delivery is on for orders that reach the amount.')).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Default amount').value).toBe('89.00');
+  });
+
+  it('asks a code for the version of the settings the admin saw', async () => {
+    serve(firstOrder(), freeDelivery({ enabled: false }));
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <StepUpProvider>
+          <PromotionsSettingsPanel
+            initial={on}
+            canManageSwitch
+            canManagePromotions
+            canFindSellers
+            csrfToken="csrf"
+          />
+        </StepUpProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('switch', { name: 'Free delivery' }));
+    const actionKey = 'promotions.free-delivery.change';
+    call.mockResolvedValueOnce(refused(403, 'second-factor.required', { actionKey }));
+    save();
+    const digits = await screen.findAllByRole('textbox', { name: /Digit \d of 6/ });
+    call.mockResolvedValueOnce(ok({}));
+    call.mockResolvedValueOnce(ok(freeDelivery({ version: 4 })));
+    digits.forEach((digit, index) =>
+      fireEvent.change(digit, { target: { value: String(index + 1) } }),
+    );
+    await waitFor(() =>
+      expect(call.mock.calls.find(([, path]) => path.endsWith('step-up/verify'))?.[2]).toEqual({
+        actionKey,
+        code: '123456',
+        subject: 'free-delivery-3',
+      }),
+    );
+    await waitFor(() => expect(puts()).toHaveLength(2));
   });
 
   it('does not send a bad default and names the field', async () => {
@@ -349,6 +386,9 @@ describe('free delivery', () => {
       'Ipswich (QLD)',
     ]);
     fireEvent.change(add, { target: { value: 'ipswich' } });
+    // Choosing alone adds nothing.
+    expect(box.queryByLabelText('Ipswich (QLD)')).toBeNull();
+    fireEvent.click(box.getByRole('button', { name: 'Add' }));
     const added = box.getByLabelText<HTMLInputElement>('Ipswich (QLD)');
     expect(added.value).toBe('99.00');
     expect(document.activeElement).toBe(added);
@@ -363,6 +403,7 @@ describe('free delivery', () => {
     fireEvent.click(box.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: areasDrawer })).toBeNull());
     expect(puts()).toHaveLength(0);
+    expect(screen.getByText(/Not saved yet\./)).toBeTruthy();
     call.mockResolvedValueOnce(ok(freeDelivery({ version: 4 })));
     save();
     await waitFor(() => expect(puts()).toHaveLength(1));
@@ -385,7 +426,7 @@ describe('free delivery', () => {
     await confirm('Remove lgoan?', 'Remove');
     await waitFor(() => expect(box.queryByText('Not in Service areas')).toBeNull());
     fireEvent.click(box.getByRole('button', { name: 'Done' }));
-    expect(screen.getByText('All areas use the default.')).toBeTruthy();
+    expect(screen.getByText('All areas use the default. Not saved yet.')).toBeTruthy();
   });
 
   it('switches to per seller with that way’s own default and sellers', async () => {
@@ -395,7 +436,7 @@ describe('free delivery', () => {
     });
     expect(screen.queryByLabelText('Default amount')).toBeNull();
     expect(screen.getByText(/Amounts by area are not used/)).toBeTruthy();
-    type('Default seller amount', '45');
+    type('Default amount per seller', '45');
     fireEvent.click(screen.getByRole('button', { name: 'Manage sellers' }));
     const box = within(await drawer('Free delivery amounts by seller'));
     fireEvent.change(await box.findByLabelText('Paddington Bakehouse'), {
@@ -430,6 +471,7 @@ describe('free delivery', () => {
     const box = within(await drawer('Free delivery amounts by seller'));
     expect(box.getByLabelText('Store 0190a000')).toBeTruthy();
     expect(box.queryByLabelText('Search stores')).toBeNull();
+    expect(box.getByText('You need permission to view sellers to add one.')).toBeTruthy();
     expect(call.mock.calls.some(([, path]) => path === 'sellers/admin/list')).toBe(false);
   });
 
@@ -448,13 +490,14 @@ describe('free delivery', () => {
     type('Default amount', '89');
     call.mockResolvedValueOnce(refused(409, 'promotions.free-delivery-changed'));
     save();
-    expect(await screen.findByText(/Somebody changed the free delivery settings/)).toBeTruthy();
+    expect(await screen.findByText(/Someone else changed the free delivery settings/)).toBeTruthy();
     serve(firstOrder(), freeDelivery({ version: 9, defaultMinor: '12000' }));
     fireEvent.click(screen.getByRole('button', { name: 'Load current settings' }));
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>('Default amount').value).toBe('120.00'),
     );
     expect(bar()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Free delivery' }));
   });
 });
 

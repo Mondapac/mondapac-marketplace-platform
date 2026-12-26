@@ -5042,10 +5042,12 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
+      "areaId": "id",
       "effective": "money",
       "threshold": "optional(money)"
     },
     "after": {
+      "areaId": "id",
       "effective": "money",
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
@@ -5121,7 +5123,9 @@
       "status": "enumOf(off|active)"
     },
     "after": {
-      "status": "enumOf(off|active)"
+      "status": "enumOf(off|active)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)"
     }
   },
   {

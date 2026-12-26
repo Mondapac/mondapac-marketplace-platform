@@ -370,14 +370,20 @@ export class AdminPromotionsController {
     description:
       'Needs promotions.settings.manage (protected); refused in an acting-as session. Audited ' +
       'with before and after. Asking for the state the Market is in changes nothing. Turning off ' +
-      'deletes nothing and a quote then carries no discount.',
+      'deletes nothing and a quote then carries no discount. Turning on while free delivery is ' +
+      'on needs a fresh two-step code (promotions.platform-funding.approve).',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: SetSettingsRequest })
   @ApiOkResponse({ type: SettingsBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, request.csrf, or second-factor.required / .enrolment-required (details.actionKey)',
+  })
+  @ApiConflictResponse({ ...ERROR, description: 'promotions.invalid-state (a parallel change)' })
   async putSettings(
     @Call() context: CallContext,
     @Req() request: Request,

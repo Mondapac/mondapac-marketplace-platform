@@ -1,6 +1,6 @@
-import { Logger } from '@nestjs/common';
 import { err, money, ok, parseId, parseMinorUnits } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { areaTargetId } from '../../../platform/market-config/area-target-id';
 import {
   auditCode,
   FreeShippingModeChanged,
@@ -30,8 +30,6 @@ import { auditMoney, locked, spendFreeDeliveryProof } from './shared';
 // version: turning it on, another way to earn it, or any amount that ends lower than it was needs a
 // fresh two-step code, whether free delivery is on at that moment or not. Admin-only, refused in an
 // acting-as session, audited.
-
-const logger = new Logger('FreeDelivery');
 
 /** The most zones, and the most sellers, one request may change. */
 export const MAX_FREE_DELIVERY_CHANGES = 200;
@@ -383,6 +381,8 @@ export async function setFreeDelivery(
     );
     for (const zone of zones) {
       const rowId = zone.stored?.id ?? deps.ids.next<'FreeShippingThreshold'>();
+      // Names the area also after its amount is gone; the audit log takes no free text.
+      const areaId = areaTargetId(context.market, zone.key);
       if (zone.next === null) await deps.thresholds.remove(context.market, zone.key);
       else {
         await deps.thresholds.save(context.market, rowId, zone.key, zone.next, now, adminId);
@@ -391,24 +391,18 @@ export async function setFreeDelivery(
         context,
         ShippingThresholdChanged.entry(rowId, {
           before: {
+            areaId,
             threshold: auditMoney(zone.stored?.thresholdMinor ?? null, currency),
             effective: money(zone.before, currency),
           },
           after: {
+            areaId,
             threshold: auditMoney(zone.next, currency),
             effective: money(zone.after, currency),
             ...stepUp,
           },
         }),
       );
-      // An audit row holds no free code, and a cleared zone keeps no row to look its id up in.
-      logger.log({
-        msg: 'promotions.free-delivery.zone-changed',
-        thresholdId: rowId,
-        zoneCode: zone.key,
-        marketId: context.market.marketId,
-        correlationId: context.correlationId,
-      });
     }
     for (const seller of sellers) {
       const rowId = seller.stored?.id ?? deps.ids.next<'SellerShippingThreshold'>();

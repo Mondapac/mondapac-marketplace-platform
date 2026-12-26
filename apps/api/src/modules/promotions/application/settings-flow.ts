@@ -1,5 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { PromotionsStatusChanged } from '../domain/audit';
 import { isPromotionsStatus, type PromotionsStatus } from '../domain/market-status';
 import { adminAccountId } from './caller';
@@ -53,12 +53,14 @@ export async function setStatus(
     const before = await deps.settings.find(context.market);
     const was = before?.status ?? 'off';
     if (was === status) return ok({ status: was, updatedAt: before?.updatedAt ?? null });
+    let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
     if (status === 'active') {
       const freeDelivery = await locked(() => deps.freeShipping.findForUpdate(context.market));
       if (!freeDelivery.ok) return freeDelivery;
       if (freeDelivery.value?.enabled === true) {
         const spent = await spendPlatformFundingProof(deps, context);
         if (!spent.ok) return spent;
+        proof = spent.value;
       }
     }
     await deps.settings.save(context.market, { status, updatedAt: now, updatedBy: adminId });
@@ -66,7 +68,11 @@ export async function setStatus(
       context,
       PromotionsStatusChanged.entry('promotions-settings', {
         before: { status: was },
-        after: { status },
+        after: {
+          status,
+          stepUpSessionId: proof?.sessionId ?? null,
+          stepUpVerifiedAt: proof?.verifiedAt ?? null,
+        },
       }),
     );
     return ok({ status, updatedAt: now });

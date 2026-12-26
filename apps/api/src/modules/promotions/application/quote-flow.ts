@@ -677,13 +677,14 @@ export async function loadCart(
     records.filter((record) => record.type === 'CO_FUNDED_CAMPAIGN').map((record) => record.id),
   );
   const firstOrder = await effectiveFirstOrder(deps, context, settings);
-  const thresholds = await deps.thresholds.list(context.market);
   const freeShipping = await loadFreeShippingTerms(
     deps,
     context.market,
     settings,
     [...new Set(request.lines.map((line) => line.sellerId))].sort(),
   );
+  // After the terms: a change that turns free delivery on and raises a zone is seen whole.
+  const thresholds = await deps.thresholds.list(context.market);
   const foundAccountUses =
     foundHash === null || accountId === null || !perCustomer
       ? 0

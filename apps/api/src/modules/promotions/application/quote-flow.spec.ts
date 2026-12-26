@@ -234,7 +234,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
       mode: 'WHOLE_CART' as const,
       defaultMinor: 9100n,
       sellerDefaultMinor: 5000n,
-      sellers: new Map<string, bigint>(),
+      sellers: new Map(),
     };
     expect(cart([], { firstOrder, zones: ['city'], freeShipping })).toHaveLength(confirmed ? 2 : 0);
   });

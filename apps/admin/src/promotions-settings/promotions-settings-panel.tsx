@@ -117,6 +117,7 @@ export function PromotionsSettingsPanel({
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
+  const refocus = useRef(false);
 
   const active = saved.status === 'active';
   const showCards = canManagePromotions && active;
@@ -214,6 +215,8 @@ export function PromotionsSettingsPanel({
   function reload() {
     setProblem(null);
     live.reset();
+    // The button is gone after it: the focus goes to the card with the settings as they are now.
+    refocus.current = true;
     void load();
   }
 
@@ -406,7 +409,11 @@ export function PromotionsSettingsPanel({
                 add(sellerId);
               }}
             />
-          ) : null
+          ) : (
+            <p className="m-0 text-sm text-fg-muted">
+              {t(`${P}.free-delivery.drawer.no-seller-view`)}
+            </p>
+          )
         }
         onDone={(sellers) => {
           patchDelivery({ sellers });
@@ -495,6 +502,7 @@ export function PromotionsSettingsPanel({
                 messages={`${P}.first-order.status`}
                 enabled={loaded.firstOrder.settings?.enabled ?? false}
                 waitingFor={loaded.firstOrder.waitingFor}
+                unsaved={firstChanged.includes('enabled')}
               />
               <SettingRow
                 settingId="first-order-enabled"
@@ -619,15 +627,27 @@ export function PromotionsSettingsPanel({
               </SettingRow>
             </SettingsSection>
 
-            <FreeDeliveryCard
-              saved={loaded.freeDelivery}
-              draft={delivery}
-              changed={freeDelivery?.changed ?? []}
-              invalid={invalidAmounts}
-              money={money}
-              onChange={patchDelivery}
-              onManage={setManaging}
-            />
+            <div
+              ref={(node) => {
+                if (node === null || !refocus.current) return;
+                refocus.current = false;
+                node.focus();
+              }}
+              role="group"
+              aria-label={t(`${P}.free-delivery.title`)}
+              tabIndex={-1}
+              className="rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <FreeDeliveryCard
+                saved={loaded.freeDelivery}
+                draft={delivery}
+                changed={freeDelivery?.changed ?? []}
+                invalid={invalidAmounts}
+                money={money}
+                onChange={patchDelivery}
+                onManage={setManaging}
+              />
+            </div>
           </>
         )}
       </SettingsPage>

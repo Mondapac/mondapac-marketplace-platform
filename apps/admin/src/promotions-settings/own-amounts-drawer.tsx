@@ -134,7 +134,7 @@ export function OwnAmountsDrawer({
           role="group"
           aria-label={t(`drawer.${kind}-title`)}
           tabIndex={-1}
-          className="flex flex-col gap-4 focus:outline-none"
+          className="flex flex-col gap-4 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
         >
           {rows.length === 0 ? (
             <p className="m-0 text-sm text-fg-muted">{t(`drawer.empty-${kind}`)}</p>
@@ -216,15 +216,32 @@ export function AreaAdder({
   readonly onAdd: (code: string) => void;
 }) {
   const t = useTranslations(P);
+  // Chosen first, added by the button: the arrow keys pass over areas nobody wants to add.
+  const [chosen, setChosen] = useState('');
   return (
-    <Select
-      label={t('drawer.add-area')}
-      help={t('drawer.add-area-help')}
-      placeholder={t('drawer.add-area-choose')}
-      options={options}
-      value=""
-      disabled={options.length === 0}
-      onChange={(event) => onAdd(event.target.value)}
-    />
+    <div className="flex flex-col items-start gap-3">
+      <div className="w-full">
+        <Select
+          label={t('drawer.add-area')}
+          help={t('drawer.add-area-help')}
+          placeholder={t('drawer.add-area-choose')}
+          options={options}
+          value={chosen}
+          disabled={options.length === 0}
+          onChange={(event) => setChosen(event.target.value)}
+        />
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={chosen === ''}
+        onClick={() => {
+          onAdd(chosen);
+          setChosen('');
+        }}
+      >
+        {t('drawer.add-area-button')}
+      </Button>
+    </div>
   );
 }

@@ -77,8 +77,8 @@ export interface FreeDeliveryChanges {
 }
 
 /**
- * The amounts of the way that is not chosen are not on the screen, so they are no part of the
- * change: the areas and their default for the whole cart, the sellers and theirs per seller.
+ * Edits of the way that is not chosen (now hidden) are saved with the rest, so changing how it is
+ * earned loses none; a default left half typed there is no edit.
  */
 export function freeDeliveryChanges(
   saved: FreeDeliveryView,
@@ -86,13 +86,14 @@ export function freeDeliveryChanges(
 ): FreeDeliveryChanges {
   const changed: FreeDeliveryField[] = [];
   const invalid: ('defaultAmount' | 'sellerDefault')[] = [];
-  const perSeller = draft.mode === 'PER_SELLER';
+  const shown = draft.mode === 'PER_SELLER' ? 'sellerDefault' : 'defaultAmount';
 
   /** The typed default in minor units, or undefined when it is as saved or wrong. */
   const amountOf = (field: 'defaultAmount' | 'sellerDefault', was: string): string | undefined => {
     if (draft[field].trim() === decimalOf(was, saved.currency)) return undefined;
     const parsed = parseAmount(draft[field], saved.currency);
     if (parsed.ok && parsed.minor === was) return undefined;
+    if (!parsed.ok && field !== shown) return undefined;
     changed.push(field);
     if (!parsed.ok) invalid.push(field);
     return parsed.ok ? parsed.minor : undefined;
@@ -100,12 +101,10 @@ export function freeDeliveryChanges(
 
   if (draft.enabled !== saved.enabled) changed.push('enabled');
   if (draft.mode !== saved.mode) changed.push('mode');
-  const defaultMinor = perSeller ? undefined : amountOf('defaultAmount', saved.defaultMinor);
-  const sellerDefaultMinor = perSeller
-    ? amountOf('sellerDefault', saved.sellerDefaultMinor)
-    : undefined;
-  const areas = perSeller ? [] : ownAmountChanges(savedAreas(saved), draft.areas);
-  const sellers = perSeller ? ownAmountChanges(savedSellers(saved), draft.sellers) : [];
+  const defaultMinor = amountOf('defaultAmount', saved.defaultMinor);
+  const sellerDefaultMinor = amountOf('sellerDefault', saved.sellerDefaultMinor);
+  const areas = ownAmountChanges(savedAreas(saved), draft.areas);
+  const sellers = ownAmountChanges(savedSellers(saved), draft.sellers);
   const single = changed.length;
   if (areas.length > 0) changed.push('areas');
   if (sellers.length > 0) changed.push('sellers');

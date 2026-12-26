@@ -18,6 +18,7 @@ import {
 import type { FreeDeliveryView, FreeShippingMode } from './types.ts';
 
 const P = 'promotionsSettings.free-delivery';
+const SUMMARY = 'free-delivery-own-amounts';
 const MODES: readonly FreeShippingMode[] = ['WHOLE_CART', 'PER_SELLER'];
 
 /** The rows an error summary links to. */
@@ -79,11 +80,11 @@ export function FreeDeliveryCard({
             rest: total - ownAreas.length,
             range: rangeOf(ownAreas),
           });
-  const summary = perSeller
-    ? sellerSummary
-    : unknown === 0
-      ? areaSummary
-      : `${areaSummary} ${t('areas.unknown', { count: unknown })}`;
+  const summary = [
+    perSeller ? sellerSummary : areaSummary,
+    ...(perSeller || unknown === 0 ? [] : [t('areas.unknown', { count: unknown })]),
+    ...(changed.includes(list) ? [t('unsaved')] : []),
+  ].join(' ');
 
   return (
     <SettingsSection title={t('title')} description={t('intro')}>
@@ -91,6 +92,8 @@ export function FreeDeliveryCard({
         messages={`${P}.status`}
         enabled={saved.enabled}
         waitingFor={saved.waitingFor}
+        unsaved={changed.includes('enabled')}
+        onState={saved.mode === 'PER_SELLER' ? 'on-per-seller' : 'on'}
       />
       <SettingRow
         settingId="free-delivery-enabled"
@@ -140,11 +143,16 @@ export function FreeDeliveryCard({
       <SettingRow
         key={list}
         label={t(`field.${list}`)}
-        help={summary}
+        help={<span id={SUMMARY}>{summary}</span>}
         changed={changed.includes(list)}
         plain
       >
-        <Button type="button" variant="secondary" onClick={() => onManage(list)}>
+        <Button
+          type="button"
+          variant="secondary"
+          aria-describedby={SUMMARY}
+          onClick={() => onManage(list)}
+        >
           {t(`${list}.manage`)}
         </Button>
       </SettingRow>

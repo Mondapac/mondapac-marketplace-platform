@@ -26217,7 +26217,7 @@
         "percent": "From 0.01 to 100, up to two decimals.",
         "cap": "Leave empty for no limit per order.",
         "minSpend": "The cart must reach this amount. 0 means no minimum.",
-        "budget": "What the platform spends on this discount each month. 0 means it pays nothing. A budget above the market threshold needs a fresh sign-in code."
+        "budget": "What Mondapac spends on this discount each month. 0 means it pays nothing. A budget above the market threshold needs a fresh sign-in code."
       },
       "invalid": {
         "percent": "Enter a percentage from 0.01 to 100, for example 10 or 12.5.",
@@ -26233,19 +26233,20 @@
         },
         "waiting-on": {
           "title": "Buyers do not get this discount yet",
-          "body": "It is switched on and waits for the tax adviser's answer. It starts by itself when the answer is in."
+          "body": "It is switched on. It starts by itself when the tax adviser answers."
         },
         "off": {
           "title": "This discount is off."
         },
         "on": {
           "title": "Buyers get this discount on their first order."
-        }
+        },
+        "unsaved": "Your switch change is not saved yet."
       }
     },
     "free-delivery": {
       "title": "Free delivery",
-      "intro": "Orders at or above the amount get free delivery. Mondapac pays for it, and there is no monthly limit.",
+      "intro": "Buyers who spend enough get free delivery. Mondapac pays for it, with no monthly limit.",
       "status": {
         "waiting-off": {
           "title": "Buyers do not get free delivery yet",
@@ -26253,13 +26254,17 @@
         },
         "waiting-on": {
           "title": "Buyers do not get free delivery yet",
-          "body": "It is switched on and waits for the tax adviser's answer. It starts by itself when the answer is in."
+          "body": "It is switched on. It starts by itself when the tax adviser answers."
         },
         "off": {
-          "title": "Free delivery is off."
+          "title": "Free delivery from this setting is off."
         },
         "on": {
-          "title": "Buyers get free delivery."
+          "title": "Free delivery is on for orders that reach the amount."
+        },
+        "unsaved": "Your switch change is not saved yet.",
+        "on-per-seller": {
+          "title": "Free delivery is on for each seller's items that reach that seller's amount."
         }
       },
       "field": {
@@ -26267,19 +26272,19 @@
         "mode": "How it is earned",
         "defaultAmount": "Default amount",
         "areas": "Amounts by area",
-        "sellerDefault": "Default seller amount",
+        "sellerDefault": "Default amount per seller",
         "sellers": "Amounts by seller"
       },
       "mode": {
-        "WHOLE_CART": "Whole cart",
+        "WHOLE_CART": "Whole order",
         "PER_SELLER": "Per seller"
       },
       "help": {
         "enabled": "Turning it on needs a fresh sign-in code. Free delivery coupons and promotions are separate and work while this is off.",
-        "WHOLE_CART": "When the items of the whole order, after discounts, reach the amount, delivery from every seller is free. Changing this needs a fresh sign-in code.",
+        "WHOLE_CART": "When all items, after discounts, reach the amount, delivery from every seller is free. Changing this needs a fresh sign-in code.",
         "PER_SELLER": "When one seller's items, after discounts, reach that seller's amount, delivery from that seller is free. Amounts by area are not used. Changing this needs a fresh sign-in code.",
-        "defaultAmount": "Used by areas without their own amount. Delivery that costs more than Mondapac earns on the order is a loss. A lower amount needs a fresh sign-in code.",
-        "sellerDefault": "Used by sellers without their own amount. Delivery that costs more than Mondapac earns on the order is a loss. A lower amount needs a fresh sign-in code."
+        "defaultAmount": "Used by areas without their own amount. If delivery costs more than Mondapac earns on an order, Mondapac loses money. A lower amount needs a fresh sign-in code.",
+        "sellerDefault": "Used by sellers without their own amount. If delivery costs more than Mondapac earns on an order, Mondapac loses money. A lower amount needs a fresh sign-in code."
       },
       "areas": {
         "none": "There are no service areas yet.",
@@ -26302,8 +26307,8 @@
       "drawer": {
         "areas-title": "Free delivery amounts by area",
         "sellers-title": "Free delivery amounts by seller",
-        "areas-body": "Areas that are not listed use the default, {amount}.",
-        "sellers-body": "Sellers that are not listed use the default, {amount}.",
+        "areas-body": "Areas that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
+        "sellers-body": "Sellers that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
         "empty-areas": "No area has its own amount.",
         "empty-sellers": "No seller has its own amount.",
         "use-default": "Use default",
@@ -26318,16 +26323,19 @@
         "add-area-choose": "Choose an area",
         "add-area-help": "It starts at the default amount.",
         "add-seller": "Add a seller",
-        "done": "Done"
+        "done": "Done",
+        "add-area-button": "Add",
+        "no-seller-view": "You need permission to view sellers to add one."
       },
       "state": {
         "on": "On",
         "off": "Off"
-      }
+      },
+      "unsaved": "Not saved yet."
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",
-      "changed": "Somebody changed the free delivery settings since you opened this page. Load the current settings, then make your change again.",
+      "changed": "Someone else changed the free delivery settings. Load the current settings, then make your change again. Loading discards any unsaved changes on this page.",
       "disabled": "Promotions are off in this market. Turn them on first.",
       "unavailable": "Promotions can't be saved right now. Try again in a minute.",
       "enrol": "Set up two-step verification in your profile before changing this setting.",

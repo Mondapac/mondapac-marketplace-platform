@@ -6,6 +6,7 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  * Market's threshold (a new budget or a larger one; Market config
  * `promotions.platformBudgetStepUpMinor`), before flagging a special campaign (the commission cap
  * does not apply to it), and before raising the first-order monthly budget above the threshold.
+ * Turning promotions back on while free delivery is on takes this code too.
  * The need depends on the amount, so no route is guarded by `@RequiresStepUp`: the use cases spend
  * the proof in their own unit (ADR-0018), as wallet's `setStatus` does.
  */
@@ -30,7 +31,7 @@ export const PROMOTIONS_PLATFORM_FUNDING_STEP_UP = 'promotions.platform-funding.
 /**
  * Turning free delivery on, or any change that gives it from a smaller order. The code covers one
  * version of the settings only ({@link freeDeliverySubject}), so a code given for a coupon or for
- * settings somebody else has changed since opens nothing here.
+ * settings somebody else has changed since does not change them.
  */
 export const PROMOTIONS_FREE_DELIVERY_STEP_UP = 'promotions.free-delivery.change';
 export const freeDeliverySubject = (version: number): string => `free-delivery-${version}`;
