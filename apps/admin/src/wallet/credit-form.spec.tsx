@@ -8,7 +8,8 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
-import { CreditForm } from './credit-form.tsx';
+import type { IssueKey } from './credit-form.tsx';
+import { GiveCreditDialog, type CreditAsk } from './give-credit-dialog.tsx';
 import type { AdminCredit, CustomerWallet } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -73,26 +74,44 @@ const credit = (over: Partial<AdminCredit> = {}): AdminCredit => ({
   ...over,
 });
 
-function mount(over: { canIssue?: boolean; settings?: boolean; requests?: boolean } = {}) {
-  render(
+const closed = vi.fn();
+const issued = vi.fn();
+const showPending = vi.fn();
+interface Options {
+  readonly canIssue?: boolean;
+  readonly settings?: boolean;
+  readonly search?: boolean;
+  readonly ask?: CreditAsk;
+  readonly issueKey?: { current: IssueKey | null };
+}
+function mount(over: Options = {}) {
+  return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <CreditForm
-        customerId={ID}
+      <GiveCreditDialog
+        ask={over.ask ?? { kind: 'customer', customer: { accountId: ID, name: null } }}
         canIssue={over.canIssue ?? true}
         canViewSettings={over.settings ?? true}
-        canViewRequests={over.requests ?? true}
+        canSearchCustomers={over.search ?? true}
         csrfToken="csrf"
+        issueKey={over.issueKey ?? { current: null }}
+        onClose={closed}
+        onIssued={issued}
+        onShowPending={showPending}
       />
     </NextIntlClientProvider>,
   );
 }
-const loaded = async (wallet: CustomerWallet) => {
+const giveButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Give credit' });
+const loaded = async (wallet: CustomerWallet, over: Options = {}) => {
   call.mockResolvedValueOnce(ok(wallet));
   // Later reads (the summary refresh after a write) see the same wallet unless a test says more.
   call.mockResolvedValue(ok(wallet));
-  mount();
-  await screen.findByRole('button', { name: 'Issue credit' });
+  mount(over);
+  await screen.findByLabelText(/^Amount \(/);
+  await waitFor(() => expect(giveButton().disabled).toBe(!usable(wallet)));
 };
+const usable = (wallet: CustomerWallet) =>
+  wallet.marketStatus === 'active' && ['none', 'active'].includes(wallet.accountStatus);
 const amountField = () => screen.getByLabelText<HTMLInputElement>(/^Amount \(/);
 const fill = (amount: string, reason = 'goodwill', note = '') => {
   fireEvent.change(amountField(), { target: { value: amount } });
@@ -101,7 +120,7 @@ const fill = (amount: string, reason = 'goodwill', note = '') => {
   if (note !== '')
     fireEvent.change(screen.getByLabelText('Note (admins only)'), { target: { value: note } });
 };
-const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Issue credit' }));
+const submit = () => fireEvent.click(giveButton());
 const lastPost = () => {
   const posts = call.mock.calls.filter((entry) => entry[0] === 'POST');
   return posts[posts.length - 1] as unknown as [string, string, Record<string, unknown>, string];
@@ -109,6 +128,17 @@ const lastPost = () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  window.matchMedia = (() => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as never;
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open');
+  };
 });
 afterEach(cleanup);
 
@@ -116,7 +146,8 @@ describe('CreditForm summary', () => {
   it('shows the wallet and the caps of the calling admin in the Market currency', async () => {
     await loaded(AUD);
     expect(call).toHaveBeenCalledWith('GET', `wallet/admin/customers/${ID}`);
-    expect(screen.getByText('000000C1')).toBeTruthy();
+    // Without a name the whole id is shown, so nobody is taken for another.
+    expect(screen.getByText(ID)).toBeTruthy();
     expect(screen.getByText('Wallet active')).toBeTruthy();
     expect(screen.getByText('$120.50')).toBeTruthy();
     expect(screen.getByText('$0.00 of $2,000.00')).toBeTruthy();
@@ -134,9 +165,7 @@ describe('CreditForm summary', () => {
   it('says there is no wallet yet for a customer who never had credit', async () => {
     await loaded({ ...AUD, accountStatus: 'none', available: '0', roomUnderCap: '1000000' });
     expect(screen.getByText('No wallet yet')).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Issue credit' }).disabled).toBe(
-      false,
-    );
+    await waitFor(() => expect(giveButton().disabled).toBe(false));
   });
 
   it('shows a loading state and a load error with retry', async () => {
@@ -146,14 +175,15 @@ describe('CreditForm summary', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     call.mockResolvedValueOnce(ok(AUD));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: 'Issue credit' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Give credit' })).toBeTruthy();
   });
 
   it('says the wallet is switched off when the summary route answers wallet.disabled', async () => {
     call.mockResolvedValueOnce(refused(404, 'wallet.disabled'));
     mount();
     expect(await screen.findByText('The wallet is switched off for this Market.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Issue credit' })).toBeNull();
+    expect(screen.queryByLabelText('Reason')).toBeNull();
+    expect(giveButton().disabled).toBe(true);
   });
 
   it.each([
@@ -164,9 +194,7 @@ describe('CreditForm summary', () => {
     call.mockResolvedValueOnce(ok({ ...AUD, marketStatus: state }));
     mount();
     expect(await screen.findByText(new RegExp(text))).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Issue credit' }).disabled).toBe(
-      true,
-    );
+    expect(giveButton().disabled).toBe(true);
     expect(screen.getByRole('link', { name: 'Open the wallet switch' }).getAttribute('href')).toBe(
       '/settings/wallet',
     );
@@ -183,9 +211,7 @@ describe('CreditForm summary', () => {
     call.mockResolvedValueOnce(ok({ ...AUD, accountStatus }));
     mount();
     expect(await screen.findByText("This customer's wallet cannot receive credit.")).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Issue credit' }).disabled).toBe(
-      true,
-    );
+    expect(giveButton().disabled).toBe(true);
   });
 
   it('shows the summary without a form to an admin who cannot issue', async () => {
@@ -193,7 +219,7 @@ describe('CreditForm summary', () => {
     mount({ canIssue: false });
     await screen.findByText('Wallet active');
     expect(screen.queryByLabelText('Reason')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Issue credit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Give credit' })).toBeNull();
   });
 });
 
@@ -203,7 +229,7 @@ describe.each(FIXTURES)('CreditForm amounts: $name', ({ wallet, typed, minor, bi
     call.mockResolvedValueOnce(ok(credit({ amount: minor, currency: wallet.currency }), 201));
     fill(typed, 'goodwill', '  A note\nsecond line  ');
     submit();
-    await screen.findByText('Credit issued');
+    await screen.findByText('Credit given');
     expect(lastPost()[1]).toBe('wallet/admin/credits');
     expect(lastPost()[2]).toMatchObject({
       customerAccountId: ID,
@@ -291,24 +317,30 @@ describe('CreditForm form rules', () => {
 });
 
 describe('CreditForm outcomes', () => {
-  it('shows a granted credit, resets the form and refreshes the summary', async () => {
+  it('shows a granted credit in place of the form, and an empty form on a new balance for Give again', async () => {
     await loaded(AUD);
     fill('25', 'goodwill', 'hello');
     call.mockResolvedValueOnce(ok(credit(), 201));
     call.mockResolvedValueOnce(ok({ ...AUD, usedToday: '2500' }));
     submit();
-    const banner = await screen.findByText('Credit issued');
+    const banner = await screen.findByText('Credit given');
     expect(banner.closest('[role="status"]')?.textContent).toContain(
       "$25.00 was added to the customer's wallet now.",
     );
     expect(screen.getByText('Reference id')).toBeTruthy();
     expect(screen.getByText('000000E1')).toBeTruthy();
+    // The result takes the form's place and the focus; the list behind reads its rows again.
+    expect(screen.queryByLabelText('Reason')).toBeNull();
+    expect(document.activeElement?.contains(banner)).toBe(true);
+    expect(issued).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Give credit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Give again' }));
+    await waitFor(() => expect(screen.getByText('$25.00 of $2,000.00')).toBeTruthy());
     expect(amountField().value).toBe('');
     expect(screen.getByLabelText<HTMLSelectElement>('Reason').value).toBe('');
-    await waitFor(() => expect(screen.getByText('$25.00 of $2,000.00')).toBeTruthy());
   });
 
-  it('shows a pending credit differently, with the cap, expiry and the approvals link', async () => {
+  it('shows a pending credit differently, with the cap, expiry and the way to Pending', async () => {
     await loaded(AUD);
     fill('900');
     call.mockResolvedValueOnce(
@@ -325,26 +357,24 @@ describe('CreditForm outcomes', () => {
     call.mockResolvedValueOnce(ok(AUD));
     submit();
     expect(await screen.findByText('Sent for approval')).toBeTruthy();
-    expect(screen.queryByText('Credit issued')).toBeNull();
+    expect(screen.queryByText('Credit given')).toBeNull();
     const banner = screen.getByText('Sent for approval').closest('[role="status"]');
     expect(banner?.textContent).toContain('$900.00 is above your limit');
     expect(banner?.textContent).toContain('Reason: more than $500.00 in one credit.');
     expect(banner?.textContent).toContain('It expires 29 Oct 2026, 1:00 am UTC if nobody decides.');
-    expect(screen.getByRole('link', { name: 'Open approvals' }).getAttribute('href')).toBe(
-      '/wallet/credit-requests',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show pending' }));
+    expect(showPending).toHaveBeenCalledTimes(1);
   });
 
-  it('names the daily cap as the reason, and hides the link without view', async () => {
+  it('names the daily cap as the reason', async () => {
     call.mockResolvedValueOnce(ok(AUD));
-    mount({ requests: false });
-    await screen.findByRole('button', { name: 'Issue credit' });
+    mount();
+    await screen.findByRole('button', { name: 'Give credit' });
     fill('100');
     call.mockResolvedValueOnce(ok(credit({ status: 'pending', approvalReason: 'daily-cap' }), 201));
     call.mockResolvedValueOnce(ok(AUD));
     submit();
     expect(await screen.findByText(/this would take you over \$2,000\.00 today/)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Open approvals' })).toBeNull();
   });
 
   it('shows a yen credit in yen', async () => {
@@ -353,7 +383,7 @@ describe('CreditForm outcomes', () => {
     call.mockResolvedValueOnce(ok(credit({ currency: 'JPY', amount: '2500' }), 201));
     call.mockResolvedValueOnce(ok(JPY));
     submit();
-    const banner = (await screen.findByText('Credit issued')).closest('[role="status"]');
+    const banner = (await screen.findByText('Credit given')).closest('[role="status"]');
     expect(banner?.textContent).toMatch(/2,500 was added/);
     expect(banner?.textContent).not.toMatch(/25\.00/);
   });
@@ -368,7 +398,7 @@ describe('CreditForm refusals', () => {
     ['wallet.account-not-active', 409, "This customer's wallet cannot receive credit."],
     ['wallet.customer-not-found', 404, 'We could not find that customer.'],
     ['idempotency.key-reused', 409, 'Reload the page to start again.'],
-    ['access.denied', 403, 'You cannot issue credit.'],
+    ['access.denied', 403, 'You cannot give credit.'],
     ['wallet.unavailable', 503, 'the same request will not be issued twice'],
     ['unknown.thing', 500, 'Something went wrong.'],
   ])('says what %s means', async (code, status, text) => {
@@ -402,12 +432,15 @@ describe('CreditForm idempotency', () => {
     call.mockResolvedValueOnce(ok(credit(), 201));
     call.mockResolvedValueOnce(ok(AUD));
     submit();
-    await screen.findByText('Credit issued');
+    await screen.findByText('Credit given');
     const posts = call.mock.calls.filter((entry) => entry[0] === 'POST');
     const first = (posts[0]?.[2] as { idempotencyKey: string }).idempotencyKey;
     const second = (posts[1]?.[2] as { idempotencyKey: string }).idempotencyKey;
     expect(first).toMatch(/^adm-[0-9a-f-]{36}$/);
     expect(second).toBe(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Give again' }));
+    await screen.findByLabelText(/^Amount \(/);
+    await waitFor(() => expect(giveButton().disabled).toBe(false));
     fill('25');
     call.mockResolvedValueOnce(ok(credit(), 201));
     call.mockResolvedValueOnce(ok(AUD));
@@ -451,7 +484,7 @@ describe('CreditForm idempotency', () => {
     submit();
     submit();
     release(ok(credit(), 201));
-    await screen.findByText('Credit issued');
+    await screen.findByText('Credit given');
     expect(call.mock.calls.filter((entry) => entry[0] === 'POST')).toHaveLength(1);
   });
 });
@@ -470,7 +503,7 @@ describe('CreditForm: keeping the key when the answer is unclear', () => {
     await screen.findByText(/Something went wrong/);
     call.mockResolvedValueOnce(ok(credit(), 201));
     submit();
-    await screen.findByText('Credit issued');
+    await screen.findByText('Credit given');
     const posts = call.mock.calls.filter((entry) => entry[0] === 'POST');
     const keys = posts.map((entry) => (entry[2] as { idempotencyKey: string }).idempotencyKey);
     expect(keys).toHaveLength(2);
@@ -496,14 +529,13 @@ describe('CreditForm: keeping the key when the answer is unclear', () => {
 });
 
 describe('CreditForm: unusual data from the server', () => {
-  it('says the customer was not found, with a way back to the lookup', async () => {
+  it('says the customer was not found, and offers the search in the dialog', async () => {
     call.mockResolvedValueOnce(refused(404, 'wallet.customer-not-found'));
     mount();
     expect(await screen.findByText('We could not find that customer.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Find a customer' }).getAttribute('href')).toBe(
-      '/customers',
-    );
+    expect(screen.getByRole('combobox', { name: 'Customer' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(giveButton().disabled).toBe(true);
   });
 
   it('links to the wallet switch from the switched-off message', async () => {
@@ -518,7 +550,8 @@ describe('CreditForm: unusual data from the server', () => {
     call.mockResolvedValueOnce(ok({ ...AUD, currency: 'ZZZ' }));
     mount();
     expect(await screen.findByText(/currency is not supported/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Issue credit' })).toBeNull();
+    expect(screen.queryByLabelText('Reason')).toBeNull();
+    expect(giveButton().disabled).toBe(true);
   });
 
   it('treats a wallet state it does not know as a load error', async () => {
@@ -532,7 +565,125 @@ describe('CreditForm: unusual data from the server', () => {
     fill('25');
     call.mockResolvedValueOnce(ok(credit({ reasonCode: 'x.y' }), 201));
     submit();
-    await screen.findByText('Credit issued');
+    await screen.findByText('Credit given');
     expect(screen.getByText('x.y')).toBeTruthy();
+  });
+});
+
+describe('Give credit dialog: who it is for', () => {
+  const OTHER_ID = '0190a000-0000-7000-8000-0000000000c2';
+  const ADA = { ...AUD, customerName: 'Ada Lovelace', customerEmail: 'ada@example.test' };
+  /** The customer list of the API beside the wallet of each customer. */
+  function serveCustomers() {
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path === 'customers/admin/list'
+          ? ok({
+              items: [
+                { accountId: ID, email: 'ada@example.test', displayName: 'Ada Lovelace' },
+                { accountId: OTHER_ID, email: 'bo@example.test', displayName: null },
+              ],
+            })
+          : path === `wallet/admin/customers/${ID}`
+            ? ok(ADA)
+            : path === `wallet/admin/customers/${OTHER_ID}`
+              ? ok({ ...AUD, customerAccountId: OTHER_ID, customerEmail: 'bo@example.test' })
+              : refused(500, method),
+      ),
+    );
+  }
+  const choose = async (name: RegExp) => {
+    fireEvent.click(screen.getByRole('combobox', { name: 'Customer' }));
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+
+  it('starts with the search alone, then shows the name and email of the customer chosen', async () => {
+    serveCustomers();
+    mount({ ask: { kind: 'choose' } });
+    expect(screen.getByRole('dialog', { name: 'Give credit' })).toBeTruthy();
+    expect(screen.queryByLabelText('Reason')).toBeNull();
+    expect(giveButton().disabled).toBe(true);
+    await choose(/Ada Lovelace/);
+    expect(await screen.findByRole('dialog', { name: 'Give credit to Ada Lovelace' })).toBeTruthy();
+    await screen.findByLabelText(/^Amount \(/);
+    expect(screen.getByText('ada@example.test')).toBeTruthy();
+    // Another customer is another form: nothing typed for the first one stays.
+    fill('25', 'goodwill', 'for Ada');
+    await choose(/bo@example\.test/);
+    expect(
+      await screen.findByRole('dialog', { name: 'Give credit to bo@example.test' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(amountField().value).toBe(''));
+    expect(screen.getByLabelText<HTMLSelectElement>('Reason').value).toBe('');
+  });
+
+  it('takes a full ID from an admin who may not see customers, and refuses anything else', async () => {
+    serveCustomers();
+    mount({ ask: { kind: 'choose' }, search: false });
+    expect(screen.queryByRole('combobox', { name: 'Customer' })).toBeNull();
+    const field = screen.getByLabelText('Customer account ID');
+    fireEvent.change(field, { target: { value: 'ada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show balance' }));
+    expect(screen.getByText('Type a full customer account ID.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: ` ${ID.toUpperCase()} ` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show balance' }));
+    await screen.findByLabelText(/^Amount \(/);
+    expect(call).not.toHaveBeenCalledWith(
+      'POST',
+      'customers/admin/list',
+      expect.anything(),
+      'csrf',
+    );
+  });
+
+  it('says a link was not valid and asks for the customer', () => {
+    serveCustomers();
+    mount({ ask: { kind: 'invalid-link' } });
+    expect(screen.getByText(/That customer link is not valid/)).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Customer' })).toBeTruthy();
+  });
+
+  it('shows only the balance and Close without the permission to issue', async () => {
+    serveCustomers();
+    mount({ canIssue: false });
+    await screen.findByText('Wallet active');
+    expect(screen.getByRole('dialog', { name: "Customer's balance" })).toBeTruthy();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Close']);
+  });
+
+  it('stays open while the credit is being sent', async () => {
+    await loaded(AUD);
+    fill('25');
+    let release: (value: ReturnType<typeof ok>) => void = () => {};
+    call.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+    submit();
+    const cancel = screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' });
+    await waitFor(() => expect(cancel.disabled).toBe(true));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    expect(closed).not.toHaveBeenCalled();
+    release(ok(credit(), 201));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the same request again after a lost answer, also from a dialog opened again', async () => {
+    const issueKey = { current: null };
+    await loaded(AUD, { issueKey });
+    fill('25');
+    call.mockResolvedValueOnce(refused(0, 'network'));
+    submit();
+    await screen.findByText(/the same request will not be issued twice/);
+    cleanup();
+    await loaded(AUD, { issueKey });
+    fill('25');
+    call.mockResolvedValueOnce(ok(credit(), 201));
+    submit();
+    await screen.findByText('Credit given');
+    const keys = call.mock.calls
+      .filter((entry) => entry[0] === 'POST')
+      .map((entry) => (entry[2] as { idempotencyKey: string }).idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
   });
 });

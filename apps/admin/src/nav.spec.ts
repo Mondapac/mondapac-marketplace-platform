@@ -203,13 +203,8 @@ describe('admin nav: Work queue', () => {
 });
 
 describe('admin nav: Wallet', () => {
-  it('lists the credit pages for wallet.credit.view; the switch is a settings page', () => {
-    expect(ids(['wallet.credit.view'])).toEqual([
-      'home',
-      'work-queue',
-      'wallet-credits',
-      'wallet-requests',
-    ]);
+  it('lists the one credit page for wallet.credit.view; the switch is a settings page', () => {
+    expect(ids(['wallet.credit.view'])).toEqual(['home', 'work-queue', 'store-credit']);
     expect(ids(['wallet.settings.view'])).toEqual(['home', 'settings']);
   });
 
@@ -225,11 +220,12 @@ describe('admin nav: Wallet', () => {
     expect(ids(['promotions.promotion.view'])).not.toContain('review-queue');
   });
 
-  it('puts the two credit items in Accounting with their routes and icons', () => {
-    const wallet = adminNav.items.filter((item) => item.id.startsWith('wallet-'));
+  it('puts the one credit item in Accounting with its route and icon', () => {
+    const wallet = adminNav.items.filter(
+      (item) => item.id !== 'work-queue' && item.anyOf?.includes('wallet.credit.view'),
+    );
     expect(wallet.map((item) => [item.id, item.href, item.icon, item.group])).toEqual([
-      ['wallet-credits', '/wallet/credits', 'receipt', 'accounting'],
-      ['wallet-requests', '/wallet/credit-requests', 'inbox', 'accounting'],
+      ['store-credit', '/store-credit', 'receipt', 'accounting'],
     ]);
   });
 });
@@ -287,8 +283,7 @@ describe('admin nav: daily work only', () => {
       'payouts',
       'payout-accounts',
       'disputes',
-      'wallet-credits',
-      'wallet-requests',
+      'store-credit',
       'membership-programs',
       'membership-plans',
       'membership-members',

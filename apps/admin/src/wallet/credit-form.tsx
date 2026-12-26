@@ -1,13 +1,9 @@
 'use client';
 
 import {
-  ActionRow,
   Badge,
   Banner,
-  Button,
-  Card,
   DataList,
-  LinkButton,
   LoadError,
   Select,
   TextAreaField,
@@ -15,13 +11,10 @@ import {
   type BadgeTone,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { callApi } from '../api/client.ts';
-import { useInstant } from '../shared/panel-zone.tsx';
-import { shortId } from '../shared/short-id.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { failedFields, isDefiniteRefusal, walletProblemOf } from './errors.ts';
-import { wordFor } from './labels.ts';
 import { decimalsOf, exampleAmount, formatMinor, isMore, parseAmount, sumMinor } from './money.ts';
 import { MoneyField } from './money-field.tsx';
 import {
@@ -47,29 +40,51 @@ type Fields = { amount?: string; reason?: string; note?: string };
 /** Control and format characters other than a line break: the API refuses a note with them. */
 const NOTE_FORBIDDEN = /[^\P{C}\n]/u;
 
+/** The form's id: the submit button stands in the dialog's footer, outside the form. */
+export const CREDIT_FORM_ID = 'give-credit';
+
+/** The idempotency key of the request that was last sent and not yet answered for certain. */
+export interface IssueKey {
+  readonly value: string;
+  readonly signature: string;
+}
+
 /**
- * Issue promo store credit to one customer. The summary (balances and the caller's caps) loads in
- * the browser so errors stay on the page. The idempotency key is made in code, kept while the same
- * request is retried and replaced after a final answer, so a double click never double-issues.
+ * The body of the Give credit dialog for one customer: who it is, the balance and the caller's
+ * caps, then the form. The summary loads in the browser so errors stay in the dialog. The
+ * idempotency key is made in code, kept while the same request is retried and replaced after a
+ * final answer, so a double click (or closing and opening again) never double-issues.
  */
 export function CreditForm({
   customerId,
   canIssue,
   canViewSettings,
-  canViewRequests,
   csrfToken,
+  issueKey,
+  onPending,
+  onReady,
+  onNamed,
+  onNotFound,
+  onIssued,
 }: {
   readonly customerId: string;
   /** wallet.credit.issue: without it the summary shows and the form is absent (the API decides). */
   readonly canIssue: boolean;
   readonly canViewSettings: boolean;
-  readonly canViewRequests: boolean;
   readonly csrfToken: string;
+  readonly issueKey: RefObject<IssueKey | null>;
+  /** A credit is being sent: nothing may close the dialog or change the customer. */
+  readonly onPending: (pending: boolean) => void;
+  /** There is a form that can be sent. */
+  readonly onReady: (ready: boolean) => void;
+  /** The customer's name (or email) as this admin may see it. */
+  readonly onNamed: (name: string) => void;
+  readonly onNotFound: () => void;
+  readonly onIssued: (credit: AdminCredit, wallet: CustomerWallet) => void;
 }) {
   const t = useTranslations('wallet');
   const tr = useTranslations('route');
   const locale = useLocale();
-  const instant = useInstant();
   const guarded = useGuardedCall();
   const [summary, setSummary] = useState<CustomerWallet | null>(null);
   // The whole Market has the wallet off: the summary route answers wallet.disabled.
@@ -81,12 +96,12 @@ export function CreditForm({
   const [note, setNote] = useState('');
   const [fields, setFields] = useState<Fields>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<AdminCredit | null>(null);
-  const [pending, setPending] = useState(false);
   const busy = useRef(false);
-  const key = useRef<{ readonly value: string; readonly signature: string } | null>(null);
   const alertRef = useRef<HTMLDivElement>(null);
 
+  // The dialog passes new functions at each render: the load must not start over for them.
+  const tell = useRef({ onNamed, onNotFound });
+  tell.current = { onNamed, onNotFound };
   const load = useCallback(async () => {
     setLoadFailed(false);
     const result = await callApi<CustomerWallet>(
@@ -106,8 +121,12 @@ export function CreditForm({
       setSummary(body);
       setMarketOff(false);
       setNotFound(false);
-    } else if (result.failure.code === 'wallet.customer-not-found') setNotFound(true);
-    else if (result.failure.status === 401) window.location.assign('/session-ended');
+      const name = body.customerName ?? body.customerEmail ?? null;
+      if (name !== null) tell.current.onNamed(name);
+    } else if (result.failure.code === 'wallet.customer-not-found') {
+      setNotFound(true);
+      tell.current.onNotFound();
+    } else if (result.failure.status === 401) window.location.assign('/session-ended');
     else if (result.failure.code === 'wallet.disabled') setMarketOff(true);
     else setLoadFailed(true);
   }, [customerId]);
@@ -121,6 +140,23 @@ export function CreditForm({
     if (problem !== null) alertRef.current?.focus();
   }, [problem, fields]);
 
+  const marketBlocked = summary !== null && summary.marketStatus !== 'active';
+  const accountBlocked =
+    summary !== null && (summary.accountStatus === 'frozen' || summary.accountStatus === 'closed');
+  const disabled = marketBlocked || accountBlocked;
+  const ready =
+    canIssue &&
+    summary !== null &&
+    !disabled &&
+    !loadFailed &&
+    !notFound &&
+    !marketOff &&
+    decimalsOf(summary.currency) !== null;
+  useEffect(() => {
+    onReady(ready);
+    return () => onReady(false);
+  }, [ready, onReady]);
+
   if (loadFailed) {
     return (
       <LoadError
@@ -132,14 +168,7 @@ export function CreditForm({
     );
   }
   if (notFound) {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <Banner tone="attention">{t('error.customer-not-found')}</Banner>
-        <LinkButton variant="secondary" href="/customers">
-          {t('credit.choose.action')}
-        </LinkButton>
-      </div>
-    );
+    return <Banner tone="attention">{t('error.customer-not-found')}</Banner>;
   }
   if (marketOff) {
     return (
@@ -162,9 +191,6 @@ export function CreditForm({
   }
   const money = (minor: string) => formatMinor(minor, summary.currency, locale);
   const marketState: WalletState = summary.marketStatus;
-  const marketBlocked = marketState !== 'active';
-  const accountBlocked = summary.accountStatus === 'frozen' || summary.accountStatus === 'closed';
-  const disabled = marketBlocked || accountBlocked;
 
   // The hint is advisory; the server decides.
   const typed = parseAmount(amount, summary.currency);
@@ -197,7 +223,6 @@ export function CreditForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy.current || disabled) return;
-    setOutcome(null);
     setProblem(null);
     const checked = validate();
     setFields(checked.fields);
@@ -215,27 +240,22 @@ export function CreditForm({
     };
     // The same request keeps its key (a retry after a lost answer); a changed one gets a new key.
     const signature = JSON.stringify(request);
-    if (key.current?.signature !== signature) {
-      key.current = { value: `adm-${crypto.randomUUID()}`, signature };
+    if (issueKey.current?.signature !== signature) {
+      issueKey.current = { value: `adm-${crypto.randomUUID()}`, signature };
     }
     busy.current = true;
-    setPending(true);
+    onPending(true);
     const result = await guarded<AdminCredit>(
       'POST',
       'wallet/admin/credits',
-      { ...request, idempotencyKey: key.current.value },
+      { ...request, idempotencyKey: issueKey.current.value },
       csrfToken,
     );
     busy.current = false;
-    setPending(false);
+    onPending(false);
     if (result.ok) {
-      key.current = null;
-      setOutcome(result.body);
-      setAmount('');
-      setReason('');
-      setNote('');
-      setFields({});
-      void load();
+      issueKey.current = null;
+      onIssued(result.body, summary!);
       return;
     }
     if (isStepUpCancelled(result)) return;
@@ -245,7 +265,7 @@ export function CreditForm({
       return;
     }
     // Only a definite refusal ends the key; a lost or ambiguous answer keeps it for the retry.
-    if (isDefiniteRefusal(failure)) key.current = null;
+    if (isDefiniteRefusal(failure)) issueKey.current = null;
     const code = walletProblemOf(failure, 'issue');
     if (code === 'validation-issue') {
       const failed = failedFields(failure);
@@ -267,48 +287,52 @@ export function CreditForm({
     setProblem(code);
   }
 
-  const resultRows = (credit: AdminCredit) => [
-    { label: t('result.amount'), value: formatMinor(credit.amount, credit.currency, locale) },
-    {
-      label: t('result.reason'),
-      value: wordFor(t, 'credit.reason', credit.reasonCode),
-    },
-    {
-      label: t('result.reference'),
-      value: <span title={credit.id}>{shortId(credit.id)}</span>,
-    },
-    { label: t('result.time'), value: instant(credit.requestedAt) },
-  ];
-
+  const name = summary.customerName ?? null;
+  const email = summary.customerEmail ?? null;
   return (
-    <div className="flex max-w-(--mp-size-form-max) flex-col gap-4">
-      <Card title={shortId(summary.customerAccountId)}>
-        <div>
-          <Badge tone={ACCOUNT_TONE[summary.accountStatus]}>
-            {t(`credit.account.${summary.accountStatus}`)}
-          </Badge>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 wrap-anywhere">
+          {name === null && email === null ? (
+            // Nobody may be mistaken for another: without a name the whole id is shown.
+            <p className="font-medium text-fg">{summary.customerAccountId}</p>
+          ) : (
+            <>
+              <p className="font-medium text-fg">
+                <bdi>{name ?? email}</bdi>
+              </p>
+              {name === null || email === null ? null : (
+                <p className="text-sm">
+                  <bdi>{email}</bdi>
+                </p>
+              )}
+            </>
+          )}
         </div>
-        <DataList
-          missing=""
-          rows={[
-            { label: t('credit.available'), value: money(summary.available) },
-            { label: t('credit.held'), value: money(summary.held) },
-            { label: t('credit.balance-cap'), value: money(summary.balanceCap) },
-            { label: t('credit.room'), value: money(summary.roomUnderCap) },
-            {
-              label: t('credit.used-today'),
-              value: t('credit.used-today-value', {
-                used: money(summary.usedToday),
-                cap: money(summary.dailyCap),
-              }),
-            },
-            {
-              label: t('credit.issue-cap'),
-              value: t('credit.issue-cap-value', { cap: money(summary.issueCap) }),
-            },
-          ]}
-        />
-      </Card>
+        <Badge tone={ACCOUNT_TONE[summary.accountStatus]}>
+          {t(`credit.account.${summary.accountStatus}`)}
+        </Badge>
+      </div>
+      <DataList
+        missing=""
+        rows={[
+          { label: t('credit.available'), value: money(summary.available) },
+          { label: t('credit.held'), value: money(summary.held) },
+          { label: t('credit.balance-cap'), value: money(summary.balanceCap) },
+          { label: t('credit.room'), value: money(summary.roomUnderCap) },
+          {
+            label: t('credit.used-today'),
+            value: t('credit.used-today-value', {
+              used: money(summary.usedToday),
+              cap: money(summary.dailyCap),
+            }),
+          },
+          {
+            label: t('credit.issue-cap'),
+            value: t('credit.issue-cap-value', { cap: money(summary.issueCap) }),
+          },
+        ]}
+      />
       {marketBlocked && canIssue ? (
         <Banner tone="attention">
           {t(`error.${marketState === 'off' ? 'disabled' : marketState}`)}{' '}
@@ -322,121 +346,64 @@ export function CreditForm({
       {!marketBlocked && accountBlocked && canIssue ? (
         <Banner tone="attention">{t('error.account-not-active')}</Banner>
       ) : null}
-      {outcome === null ? null : (
-        <div className="flex flex-col gap-3">
-          <Banner
-            tone={outcome.status === 'pending' ? 'attention' : 'success'}
-            title={t(
-              outcome.status === 'pending' ? 'result.pending.title' : 'result.granted.title',
-            )}
-          >
-            {outcome.status === 'pending' ? (
-              <>
-                <p>
-                  {t('result.pending.body', {
-                    amount: formatMinor(outcome.amount, outcome.currency, locale),
-                  })}
-                </p>
-                {outcome.approvalReason === 'issue-cap' ||
-                outcome.approvalReason === 'daily-cap' ? (
-                  <p>
-                    {t(`result.pending.${outcome.approvalReason}`, {
-                      cap: money(
-                        outcome.approvalReason === 'issue-cap'
-                          ? summary.issueCap
-                          : summary.dailyCap,
-                      ),
-                    })}
-                  </p>
-                ) : null}
-                {outcome.expiresAt === null ? null : (
-                  <p>
-                    {t('result.pending.expires', {
-                      when: instant(outcome.expiresAt),
-                    })}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p>
-                {t('result.granted.body', {
-                  amount: formatMinor(outcome.amount, outcome.currency, locale),
-                })}
-              </p>
-            )}
-          </Banner>
-          <DataList missing="" rows={resultRows(outcome)} />
-          {outcome.status === 'pending' && canViewRequests ? (
-            <ActionRow>
-              <LinkButton variant="secondary" href="/wallet/credit-requests">
-                {t('result.open-approvals')}
-              </LinkButton>
-            </ActionRow>
-          ) : null}
-        </div>
-      )}
       {canIssue ? (
-        <form onSubmit={(event) => void submit(event)} noValidate>
-          <Card title={t('credit.form-title')}>
-            {problem === null ? null : (
-              <div ref={alertRef} tabIndex={-1}>
-                <Banner tone="critical">
-                  {problem === 'check' ? t('credit.check-fields') : t(`error.${problem}`)}
-                </Banner>
-              </div>
-            )}
-            <MoneyField
-              label={t('credit.amount', { currency: summary.currency })}
-              name="amount"
-              value={amount}
-              disabled={disabled}
-              help={t('credit.amount-help', { room: money(summary.roomUnderCap) })}
-              error={fields.amount}
-              onChange={(event) => setAmount(event.target.value)}
-              status={
-                <span aria-live="polite" className="block min-h-5 text-sm">
-                  {hint === null ? null : (
-                    <span
-                      className={
-                        hint === 'needs-approval' ? 'text-attention-fg' : 'text-success-fg'
-                      }
-                    >
-                      {t(`credit.hint.${hint}`)}
-                    </span>
-                  )}
-                </span>
-              }
-            />
-            <Select
-              label={t('credit.reason-label')}
-              name="reasonCode"
-              placeholder={t('credit.reason-placeholder')}
-              value={reason}
-              disabled={disabled}
-              options={CREDIT_REASONS.map((code) => ({
-                value: code,
-                label: t(`credit.reason.${code}`),
-              }))}
-              error={fields.reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <TextAreaField
-              label={t('credit.note-label')}
-              name="note"
-              rows={4}
-              value={note}
-              disabled={disabled}
-              help={t('credit.note-help')}
-              counter={t('credit.note-counter', { count: [...note].length, max: NOTE_MAX })}
-              error={fields.note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <ActionRow>
-              <Button type="submit" loading={pending} disabled={disabled}>
-                {t('credit.submit')}
-              </Button>
-            </ActionRow>
-          </Card>
+        <form
+          id={CREDIT_FORM_ID}
+          className="flex flex-col gap-4"
+          onSubmit={(event) => void submit(event)}
+          noValidate
+        >
+          {problem === null ? null : (
+            <div ref={alertRef} tabIndex={-1}>
+              <Banner tone="critical">
+                {problem === 'check' ? t('credit.check-fields') : t(`error.${problem}`)}
+              </Banner>
+            </div>
+          )}
+          <MoneyField
+            label={t('credit.amount', { currency: summary.currency })}
+            name="amount"
+            value={amount}
+            disabled={disabled}
+            help={t('credit.amount-help', { room: money(summary.roomUnderCap) })}
+            error={fields.amount}
+            onChange={(event) => setAmount(event.target.value)}
+            status={
+              <span aria-live="polite" className="block min-h-5 text-sm">
+                {hint === null ? null : (
+                  <span
+                    className={hint === 'needs-approval' ? 'text-attention-fg' : 'text-success-fg'}
+                  >
+                    {t(`credit.hint.${hint}`)}
+                  </span>
+                )}
+              </span>
+            }
+          />
+          <Select
+            label={t('credit.reason-label')}
+            name="reasonCode"
+            placeholder={t('credit.reason-placeholder')}
+            value={reason}
+            disabled={disabled}
+            options={CREDIT_REASONS.map((code) => ({
+              value: code,
+              label: t(`credit.reason.${code}`),
+            }))}
+            error={fields.reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <TextAreaField
+            label={t('credit.note-label')}
+            name="note"
+            rows={4}
+            value={note}
+            disabled={disabled}
+            help={t('credit.note-help')}
+            counter={t('credit.note-counter', { count: [...note].length, max: NOTE_MAX })}
+            error={fields.note}
+            onChange={(event) => setNote(event.target.value)}
+          />
         </form>
       ) : null}
     </div>

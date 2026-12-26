@@ -19,7 +19,10 @@ import {
 } from '../../../../test/support/wallet-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { ScriptedProbe } from '../../../../test/support/commission-payouts-list-fakes';
-import { MemoryAdminCreditList } from '../../../../test/support/wallet-credit-list-fakes';
+import {
+  FakeCreditPeople,
+  MemoryAdminCreditList,
+} from '../../../../test/support/wallet-credit-list-fakes';
 import { ExceljsSheetWriter } from '../../../platform/list-export';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -103,6 +106,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
   let credits: MemoryAdminCredits;
   let outbox: RecordingModuleOutbox;
   let customers: FakeCustomerDirectory;
+  let people: FakeCreditPeople;
   let audit: RecordingAudit;
   let deps: AdminCreditDependencies;
   let review = new RecordingReview();
@@ -150,6 +154,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
     customers.add(MAKER, market.marketId, 'admin');
     customers.add(FOREIGN_CUSTOMER, otherMarket);
     customers.add(CLOSED_CUSTOMER, market.marketId, 'customer', 'disabled');
+    people = new FakeCreditPeople();
     audit = new RecordingAudit();
     stepUpAnswer = null;
     stepUpAsked = [];
@@ -167,6 +172,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       outbox,
       trail: unusedChangeTrail,
       identity: customers,
+      people,
       stepUp: {
         consume: (context, actionKey) => {
           stepUpAsked.push(actionKey);
@@ -747,6 +753,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       return {
         unitOfWork: new FakeUnitOfWork(),
         list: new MemoryAdminCreditList(() => [...credits.rows.values()]),
+        people,
         probes: { [approveKey]: new ScriptedProbe(true) },
         sheetWriter: new ExceljsSheetWriter(),
         clock,
@@ -768,6 +775,22 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
         error: { code: 'access.denied' },
       });
       expect(customers.asked).toEqual([]);
+    });
+
+    it('names who the credit is for, and still answers the balance without a name', async () => {
+      people.people.set(CUSTOMER, { displayName: 'Sara Karimi', email: 'sara@example.test' });
+      const read = () => viewCustomerWallet(deps, adminCtx(MAKER), { customerAccountId: CUSTOMER });
+      expect(await read()).toMatchObject({
+        ok: true,
+        value: { customerName: 'Sara Karimi', customerEmail: 'sara@example.test' },
+      });
+      for (const answer of ['denied', 'unavailable'] as const) {
+        people.customersAnswer = answer;
+        expect(await read()).toMatchObject({
+          ok: true,
+          value: { customerAccountId: CUSTOMER, customerName: null, customerEmail: null },
+        });
+      }
     });
 
     it("lists pending, decided and granted requests in the older queue's shape", async () => {
@@ -831,6 +854,8 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
         ok: true,
         value: {
           customerAccountId: CUSTOMER,
+          customerName: null,
+          customerEmail: null,
           currency,
           marketStatus: 'active',
           accountStatus: 'none',

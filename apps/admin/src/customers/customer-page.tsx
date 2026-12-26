@@ -433,11 +433,11 @@ export function CustomerPage({
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {keys.has(WALLET_ISSUE) ? (
-              <LinkButton variant="secondary" href={`/wallet/credits?customer=${id}`}>
+              <LinkButton variant="secondary" href={`/store-credit?customer=${id}`}>
                 {t('header.issue-credit')}
               </LinkButton>
             ) : keys.has(WALLET_VIEW) ? (
-              <LinkButton variant="secondary" href={`/wallet/credits?customer=${id}`}>
+              <LinkButton variant="secondary" href={`/store-credit?customer=${id}`}>
                 {t('header.view-wallet')}
               </LinkButton>
             ) : null}

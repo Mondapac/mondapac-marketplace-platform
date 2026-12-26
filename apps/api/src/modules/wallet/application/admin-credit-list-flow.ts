@@ -47,6 +47,12 @@ import {
 import { isActingAs } from './settings-flow';
 import { viewOf, type AdminCreditFailure, type AdminCreditView } from './admin-credit-flow';
 import type { AdminCreditRecord } from './ports/admin-credit.repository';
+import {
+  customerNamesState,
+  type CreditCustomerName,
+  type CreditPeople,
+  type CustomerNamesState,
+} from './ports/credit-people';
 import type { AdminCreditListReader } from './ports/admin-credit-list.reader';
 
 // The admin Credit requests list (super list phase 4, list 24) and its export. A read: nothing
@@ -57,6 +63,7 @@ import type { AdminCreditListReader } from './ports/admin-credit-list.reader';
 export interface AdminCreditListDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly list: AdminCreditListReader;
+  readonly people: CreditPeople;
   /** One probe per key of {@link CREDIT_ROW_RULES}: the gate says which ones the caller holds. */
   readonly probes: Readonly<Record<(typeof CREDIT_ROW_KEYS)[number], PermissionProbe>>;
   readonly sheetWriter: SheetWriter;
@@ -105,7 +112,7 @@ export interface CreditListInput {
   readonly status?: unknown;
   readonly reason?: unknown;
   readonly approvalReason?: unknown;
-  /** A request id or a customer account id, exact. */
+  /** A request id or a customer account id, exact, or a part of the customer's name. */
   readonly q?: unknown;
   /** The admin who asked, by account id; `me` for the caller. */
   readonly requestedBy?: unknown;
@@ -128,7 +135,16 @@ export interface CreditListInput {
   readonly limit?: unknown;
 }
 
+/** A searched name, in characters. */
+export const CREDIT_SEARCH = { min: 2, max: 80 } as const;
+
 export interface AdminCreditRow extends AdminCreditView {
+  /** The customer's own name and sign-in address; null when unknown or not for this admin. */
+  readonly customerName: string | null;
+  readonly customerEmail: string | null;
+  /** The admins' display names; null when they cannot be read. */
+  readonly requestedByName: string | null;
+  readonly decidedByName: string | null;
   readonly actions: readonly CreditRowAction[];
 }
 
@@ -141,6 +157,10 @@ export interface AdminCreditListPage {
   readonly page: number | null;
   readonly pageSize: number;
   readonly nextCursor: string | null;
+  /** `hidden`: the admin may not see customers, so nobody has a name and a name finds nobody. */
+  readonly names: CustomerNamesState;
+  /** The searched name stands for more customers than identity answers: narrow it. */
+  readonly searchCapped: boolean;
 }
 
 const AMOUNT = /^[0-9]{1,15}$/;
@@ -167,6 +187,12 @@ type Paging =
 
 export type Fields = { path: string; code: string }[];
 
+/** The filter as parsed, and the name still to be looked up (null: the search is an id or empty). */
+interface CreditSelector {
+  readonly filter: CreditListFilter;
+  readonly name: string | null;
+}
+
 /** The admin who acts; an acting-as session sees no request queue (review S4). */
 function signedInAdmin(context: CallContext): Id<'Account'> | null {
   const actor = context.actor;
@@ -176,14 +202,12 @@ function signedInAdmin(context: CallContext): Id<'Account'> | null {
   return actor.accountId;
 }
 
-/**
- * The selector keys (view, search, filters) shared by the list, the export and the saved filters.
- */
-export function parseCreditSelector(
+/** The selector keys (view, search, filters) shared by the list and the export. */
+function parseCreditSelector(
   input: CreditListInput,
   admin: Id<'Account'>,
   fields: Fields,
-): CreditListFilter {
+): CreditSelector {
   const oneOf = <T extends string>(path: string, value: unknown, list: readonly T[]): T | null => {
     if (value === undefined || value === '') return null;
     if (list.includes(value as T)) return value as T;
@@ -218,7 +242,18 @@ export function parseCreditSelector(
     return null;
   };
   // Matched, never echoed or logged.
-  const requestOrCustomerId = id<'WalletCreditRequest'>('q', input.q);
+  let requestOrCustomerId: string | null = null;
+  let name: string | null = null;
+  if (input.q !== undefined && input.q !== '') {
+    const text = typeof input.q === 'string' ? input.q.trim() : '';
+    const parsed = parseId<'WalletCreditRequest'>(text.toLowerCase());
+    const length = [...text].length;
+    if (parsed.ok) requestOrCustomerId = parsed.value;
+    else if (length < CREDIT_SEARCH.min || length > CREDIT_SEARCH.max) {
+      fields.push({ path: 'q', code: 'length' });
+    } else if (/\p{Cc}/u.test(text)) fields.push({ path: 'q', code: 'format' });
+    else name = text;
+  }
   const requestedBy =
     input.requestedBy === 'me' ? admin : id<'Account'>('requestedBy', input.requestedBy);
   const instant = (path: 'from' | 'to', value: unknown): Temporal.Instant | null => {
@@ -250,17 +285,48 @@ export function parseCreditSelector(
     fields.push({ path: 'maxAmount', code: 'range' });
   }
   return {
-    statuses: view === 'all' ? null : CREDIT_VIEW_STATUSES[view],
-    status,
-    reason,
-    approvalReason,
-    requestOrCustomerId,
-    requestedBy,
-    from,
-    to,
-    minAmount,
-    maxAmount,
+    filter: {
+      statuses: view === 'all' ? null : CREDIT_VIEW_STATUSES[view],
+      status,
+      reason,
+      approvalReason,
+      requestOrCustomerId,
+      customerIds: null,
+      requestedBy,
+      from,
+      to,
+      minAmount,
+      maxAmount,
+    },
+    name,
   };
+}
+
+/**
+ * Asks identity whose name was searched, outside any unit. A name the admin may not search matches
+ * nobody; one that cannot be looked up refuses, so no answer is ever wider than what was asked.
+ */
+async function resolved(
+  deps: Pick<AdminCreditListDependencies, 'people'>,
+  context: CallContext,
+  { filter, name }: CreditSelector,
+): Promise<
+  Result<
+    { readonly filter: CreditListFilter; readonly capped: boolean; readonly hidden: boolean },
+    AdminCreditFailure
+  >
+> {
+  if (name === null) return ok({ filter, capped: false, hidden: false });
+  const found = await deps.people.search(context, name);
+  if (found === 'unavailable') return err({ code: 'access.unavailable' });
+  if (found === 'denied') {
+    return ok({ filter: { ...filter, customerIds: [] }, capped: false, hidden: true });
+  }
+  return ok({
+    filter: { ...filter, customerIds: found.accountIds },
+    capped: found.capped,
+    hidden: false,
+  });
 }
 
 const whole = (value: unknown, min: number, max: number): number | null =>
@@ -287,11 +353,11 @@ function parse(
   input: CreditListInput,
   admin: Id<'Account'>,
 ): Result<
-  { readonly filter: CreditListFilter; readonly sort: CreditSort; readonly paging: Paging },
+  { readonly selector: CreditSelector; readonly sort: CreditSort; readonly paging: Paging },
   AdminCreditFailure
 > {
   const fields: Fields = [];
-  const filter = parseCreditSelector(input, admin, fields);
+  const selector = parseCreditSelector(input, admin, fields);
   const prevNext = input.cursor !== undefined || input.limit !== undefined;
   let paging: Paging;
   let sort: CreditSort = { key: 'requested', direction: 'desc' };
@@ -331,7 +397,7 @@ function parse(
     paging = { kind: 'pages', page, pageSize };
   }
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
-  return ok({ filter, sort, paging });
+  return ok({ selector, sort, paging });
 }
 
 /**
@@ -361,7 +427,10 @@ export async function listAdminCreditPage(
   if (admin === null) return err({ code: 'access.denied' });
   const parsed = parse(input ?? {}, admin);
   if (!parsed.ok) return parsed;
-  const { filter, sort, paging } = parsed.value;
+  const { selector, sort, paging } = parsed.value;
+  const picked = await resolved(deps, context, selector);
+  if (!picked.ok) return picked;
+  const { filter, capped, hidden } = picked.value;
   const read = await deps.unitOfWork.run<
     {
       readonly rows: readonly AdminCreditRecord[];
@@ -407,26 +476,49 @@ export async function listAdminCreditPage(
   );
   if (!read.ok) return read;
   const { rows } = read.value;
-  const granted = rows.length === 0 ? new Set<string>() : await heldKeys(context, deps.probes);
+  const [granted, customers, admins] =
+    rows.length === 0
+      ? [new Set<string>(), new Map<string, CreditCustomerName>(), new Map<string, string>()]
+      : await Promise.all([
+          heldKeys(context, deps.probes),
+          deps.people.customers(
+            context,
+            rows.map((row) => row.customerAccountId),
+          ),
+          deps.people.admins(
+            context,
+            rows.flatMap((row) => [row.requestedBy, ...(row.decidedBy ? [row.decidedBy] : [])]),
+          ),
+        ]);
   const now = deps.clock.now();
   return ok({
-    entries: rows.map((row) => ({
-      ...viewOf(row),
-      actions: rowActions(
-        {
-          status: row.status,
-          own: row.requestedBy === admin,
-          expired: isPastExpiry(row.expiresAt, now),
-        },
-        CREDIT_ROW_RULES,
-        granted,
-      ) as CreditRowAction[],
-    })),
+    entries: rows.map((row) => {
+      const customer =
+        typeof customers === 'string' ? undefined : customers.get(row.customerAccountId);
+      return {
+        ...viewOf(row),
+        customerName: customer?.displayName ?? null,
+        customerEmail: customer?.email ?? null,
+        requestedByName: admins.get(row.requestedBy) ?? null,
+        decidedByName: row.decidedBy === null ? null : (admins.get(row.decidedBy) ?? null),
+        actions: rowActions(
+          {
+            status: row.status,
+            own: row.requestedBy === admin,
+            expired: isPastExpiry(row.expiresAt, now),
+          },
+          CREDIT_ROW_RULES,
+          granted,
+        ) as CreditRowAction[],
+      };
+    }),
     counts: creditViewCounts(read.value.counts),
     total: read.value.total,
     page: paging.kind === 'pages' ? paging.page : null,
     pageSize: paging.kind === 'pages' ? paging.pageSize : paging.limit,
     nextCursor: read.value.nextCursor,
+    names: hidden ? 'hidden' : customerNamesState(customers),
+    searchCapped: capped,
   });
 }
 
@@ -590,9 +682,16 @@ export async function exportAdminCredits(
     ids = wanted;
   } else {
     const fields: Fields = [];
-    const filter = parseCreditSelector(input, admin, fields);
+    const selector = parseCreditSelector(input, admin, fields);
     const sort = parseSort(input, fields);
     if (fields.length > 0) return err({ code: 'validation.failed', fields });
+    const named = await resolved(deps, context, selector);
+    if (!named.ok) return named;
+    const { filter, capped, hidden } = named.value;
+    // A file is never silently partial: a name that is hidden or stands for too many refuses it.
+    if (hidden) return err({ code: 'access.denied' });
+    if (capped)
+      return err({ code: 'validation.failed', fields: [{ path: 'q', code: 'too-broad' }] });
     const picked = await deps.unitOfWork.run<
       { readonly found: readonly Id<'WalletCreditRequest'>[]; readonly total: number },
       AdminCreditFailure

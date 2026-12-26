@@ -1,0 +1,89 @@
+---
+title: Give store credit and approve requests
+description: Put store credit in a customer's wallet, find a credit again, and approve or reject what another admin asked for.
+reviewed: 2026-12-26
+covers:
+  - admin:/store-credit
+sources:
+  - apps/admin/messages/en.json#wallet.credit
+  - apps/admin/messages/en.json#wallet.list
+  - apps/admin/messages/en.json#wallet.result
+  - apps/admin/src/wallet/give-credit-dialog.tsx
+  - apps/admin/src/wallet/credit-requests-list.tsx
+  - apps/api/src/modules/wallet/application/admin-credit-list-flow.ts
+---
+
+Store credit is money in a customer's wallet at Mondapac. You give it, for example, to make up for a late delivery. A large credit waits until a second admin approves it. One page shows both: every credit that was given, and every request that waits.
+
+- <i class="i-receipt"></i> **Where:** in the menu of the admin panel, under **Accounting**, select **Store credit**.
+- <i class="i-users"></i> **Who can use it:** admins whose role can see store credit. Giving and approving each need a permission of their own, see [Who can do what](#who-can-do-what).
+
+## Give credit to a customer
+
+1. Select **Give credit**.
+2. Under **Customer**, search by name or email and choose the customer. You see the name, the email and the balance.
+3. Write the **Amount**. The line below it says whether the credit is granted immediately or needs a second admin.
+4. Choose the **Reason**. You can add a note. Only admins read it.
+5. Select **Give credit** and enter your two-step code.
+
+You can also start from a row of the list: open its **Actions** menu and select **Give credit…**. On the page of a customer, select **Give store credit**. The customer is then chosen already.
+
+## What happens
+
+| What you see | What it means |
+| --- | --- |
+| **Credit given** | The money is in the customer's wallet now |
+| **Sent for approval** | Nothing is in the wallet yet. Another admin must approve the request. The message says why, and when the request expires |
+
+Your own limits are in the window, next to the balance: how much one credit may be, and how much you gave today. A credit cannot be more than the wallet has room for.
+
+A credit you gave cannot be undone on this page, so check the name and the email first.
+
+## Approve or reject a request
+
+1. Open the tab **Pending**.
+2. Open the **Actions** menu of the request. **Details…** shows the note, who asked and why it needs a second admin.
+3. To approve, select **Approve…**, type the request ID the window shows, select **Approve credit** and enter your two-step code. The money goes to the wallet at once.
+4. To reject, select **Reject…**, choose a reason and select **Reject request**. No money moves.
+
+You cannot decide a request you made yourself. A request that nobody decides in time expires, and the customer gets nothing.
+
+## Find a credit
+
+| Tab | Shows |
+| --- | --- |
+| **Pending** | Requests that wait for a second admin |
+| **Decided** | Requests that were approved, rejected or expired |
+| **Granted at once** | Credits that needed no second admin |
+| **All** | Everything |
+
+Type part of the customer's name, the whole email address, or a full request or customer ID in the search box. **Filter** narrows the tab by reason, date and more. To keep a filter as a tab, see [Save a filter in the accounting lists](/admin/accounting/saved-filters/).
+
+To get a file, tick rows, or select all that match, and choose **Bulk action**, then **Export**. The file has the IDs of the customers, not their names.
+
+## Who can do what
+
+| To do this | The role needs |
+| --- | --- |
+| Open the page | `wallet.credit.view` |
+| See the names and emails in the list, and search by them | `identity.customer-account.view` |
+| Find the customer by name in **Give credit**, and open the customer's page | `customers.customers.view` |
+| Give credit | `wallet.credit.issue` |
+| Approve and reject | `wallet.credit.approve` |
+
+Without the permission to give credit, the **Actions** menu has **Customer's balance…** instead. It shows the balance and changes nothing.
+
+## Example
+
+An order of Omar arrived two days late. Sara opens **Store credit**, selects **Give credit**, searches "Omar" and checks the email. She writes 15, chooses **Service recovery** and enters her code. The window says **Credit given**, and the credit is in the tab **Granted at once** with her name under **Requested by**.
+
+## If something goes wrong
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "The wallet is switched off for this Market." or "The wallet is paused" | Store credit is not active | An admin with the permission can change it in **Settings**, then **Customer wallet** |
+| "We could not complete this. Nothing was issued if you see no confirmation" | The answer did not arrive | Select **Give credit** again with the same details. The same request is never given twice |
+| "This is more than the wallet can hold." | The balance would go over the limit of a wallet | Write a smaller amount |
+| "Many customers match, so some requests may be missing." | The name is too common | Type more of the name, or the whole email address |
+| "You cannot see customer names." | Your role may not see customer accounts | Search by ID, or ask a Platform Administrator |
+| A customer shows as eight letters and numbers | Your role may not see names, or the name could not be loaded | Reload the page. The whole ID is in **Details…** |

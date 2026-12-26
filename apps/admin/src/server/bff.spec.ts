@@ -4880,7 +4880,7 @@ describe('relay of the wallet and step-up routes', () => {
     );
     const dropped = await run(
       'GET',
-      'wallet/admin/credit-requests?view=mine&reason=gift&requestedBy=you&q=abc&sort=customer&pageSize=101&maxAmount=-1',
+      'wallet/admin/credit-requests?view=mine&reason=gift&requestedBy=you&sort=customer&pageSize=101&maxAmount=-1',
       readHeaders,
     );
     expect(dropped.upstream.mock.calls[0]?.[0]).toBe(
@@ -4909,7 +4909,20 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(tooMany.response.status).toBe(400);
     expect(tooMany.upstream).not.toHaveBeenCalled();
-    for (const bad of ['q=ada', 'from=yesterday']) {
+    // The search takes a customer's name or email too, in the list and in the file.
+    for (const path of ['wallet/admin/credit-requests', 'wallet/admin/credit-requests/export']) {
+      const named = await run('GET', `${path}?q=Zo%C3%AB%20O%27Neil`, readHeaders);
+      expect(new URL(String(named.upstream.mock.calls[0]?.[0])).searchParams.get('q')).toBe(
+        "Zoë O'Neil",
+      );
+      // One it cannot take is refused, never dropped: the answer would be the whole Market's.
+      for (const q of ['a', 'a%00b', 'x'.repeat(81), '']) {
+        const refused = await run('GET', `${path}?q=${q}`, readHeaders);
+        expect(refused.response.status, `${path} ${q}`).toBe(400);
+        expect(refused.upstream).not.toHaveBeenCalled();
+      }
+    }
+    for (const bad of ['q=a', 'from=yesterday']) {
       const refused = await run(
         'GET',
         `wallet/admin/credit-requests/export?format=csv&${bad}`,

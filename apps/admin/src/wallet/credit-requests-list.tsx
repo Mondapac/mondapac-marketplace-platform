@@ -45,6 +45,7 @@ import {
   VIEWS,
   defaultDirection,
   filterCount,
+  filtersInView,
   type CreditListPage,
   type CreditListRow,
   type FilterField,
@@ -58,7 +59,8 @@ import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/credit-req
 import { CreditRequestsSortPanel } from './list/credit-requests-sort-panel.tsx';
 import { CreditRequestsTable } from './list/credit-requests-table.tsx';
 import { formatMinor } from './money.ts';
-import type { AdminCredit } from './types.ts';
+import type { IssueKey } from './credit-form.tsx';
+import { GiveCreditDialog, type CreditAsk } from './give-credit-dialog.tsx';
 
 type Failure = 'denied' | 'refused' | 'unavailable';
 
@@ -77,22 +79,37 @@ const forView = (view: string): Query => ({ ...DEFAULT_QUERY, view: view as View
 const withView = (current: Query, view: string): Query => ({
   ...current,
   view: view as View,
+  // A status the new view does not hold would make the API refuse the whole list.
+  filters: filtersInView(current.filters, view as View),
   cursors: [],
 });
 const searchOf = (current: Query): string => current.q;
-// Text that is not an id asks for nothing: the query keeps the search it had, and the box says so.
+// Text too short to search asks for nothing: the query keeps the search it had, and the box says so.
 const withSearch = (current: Query, text: string): Query =>
-  creditSearchRoute(text).kind === 'not-id' ? current : { ...current, q: text, cursors: [] };
+  creditSearchRoute(text).kind === 'short' ? current : { ...current, q: text, cursors: [] };
+
+/** What the admin may do here beyond the list; the API decides on every call. */
+export interface StoreCreditGates {
+  /** `wallet.credit.issue`: without it the dialog shows a customer's balance only. */
+  readonly issue: boolean;
+  /** `customers.customers.view`: the customer search, and the names link to the customer. */
+  readonly customers: boolean;
+  /** `wallet.settings.view`: the way to the wallet switch. */
+  readonly settings: boolean;
+}
+const NOTHING: StoreCreditGates = { issue: false, customers: false, settings: false };
 
 /**
- * The admin Credit requests list (super list 24): the views with their counts, one search box (a
- * request id or a customer account id), the filter, sort and column panels with their chips, then
- * one page of requests with the row Actions menu. It follows the Market's List paging setting: page
+ * The admin Store credit page (super list 24): every credit an admin gave or asked for, and the
+ * Give credit dialog. The views with their counts, one search box (a customer's name or email, or a
+ * request or customer account id), the filter, sort and column panels with their chips, then one
+ * page of requests with the row Actions menu. It follows the Market's List paging setting: page
  * numbers with a total and any sort, or Previous and Next, newest requested first. Rows can be
  * selected for the one bulk action, Export; money is never decided in bulk. Approve and Reject are
  * in the row menu and ask to confirm (Approve: a typed id and a two-step code); the list reads its
- * rows again after each, nothing is edited in place. Saved filters (personal and
- * shared) are tabs after the built-in ones.
+ * rows again after each, nothing is edited in place. Saved filters (personal and shared) are tabs
+ * after the built-in ones. Give credit opens from the page's button, a row's menu and a link
+ * (`?customer=`).
  */
 export function CreditRequestsList({
   paging,
@@ -101,6 +118,8 @@ export function CreditRequestsList({
   marketId,
   zone,
   initialView = 'pending',
+  initialAsk = null,
+  can = NOTHING,
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
   readonly paging: ListPagingMode;
@@ -111,6 +130,9 @@ export function CreditRequestsList({
   readonly zone: string;
   /** The view a link opens (`?view=`), Pending by default. */
   readonly initialView?: View;
+  /** The Give credit dialog a link opens with the page (`?customer=`). */
+  readonly initialAsk?: CreditAsk | null;
+  readonly can?: StoreCreditGates;
 }) {
   const t = useTranslations('wallet.list');
   const tw = useTranslations('wallet');
@@ -144,8 +166,13 @@ export function CreditRequestsList({
   const [hinted, setHinted] = useState(false);
   const [columns, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
   const [decide, setDecide] = useState<DecideAsk>(null);
-  const [details, setDetails] = useState<AdminCredit | null>(null);
+  const [details, setDetails] = useState<CreditListRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [giving, setGiving] = useState<CreditAsk | null>(initialAsk);
+  // The key of a credit whose answer was lost: kept here, so opening the dialog again and sending
+  // the same credit is the same request.
+  const issueKey = useRef<IssueKey | null>(null);
+  const giveButton = useRef<HTMLButtonElement>(null);
   const latest = useRef(0);
   const storageKey = prefsKey('admin', marketId, accountId, 'credit-requests-columns');
   // After a page change or a decision the focus moves to the top of the list, so a keyboard or
@@ -242,7 +269,7 @@ export function CreditRequestsList({
 
   // Not while a dialog is open, and one task later than the dialog that just closed: it gives the
   // focus back to its opener in a timeout of its own, and the list takes it after that.
-  const dialogOpen = decide !== null || details !== null;
+  const dialogOpen = decide !== null || details !== null || giving !== null;
   useEffect(() => {
     if (loading || dialogOpen || !focusList.current) return;
     const timer = setTimeout(() => {
@@ -251,6 +278,32 @@ export function CreditRequestsList({
     }, 0);
     return () => clearTimeout(timer);
   }, [loading, answer, dialogOpen]);
+
+  // The dialog gives the focus back to what opened it. A link opened it, or the row is gone: then
+  // the page's own button takes it, else the list.
+  const wasGiving = useRef(false);
+  useEffect(() => {
+    if (giving !== null) {
+      wasGiving.current = true;
+      return;
+    }
+    if (!wasGiving.current) return;
+    wasGiving.current = false;
+    const timer = setTimeout(() => {
+      const active = document.activeElement;
+      if (active !== null && active !== document.body) return;
+      (giveButton.current ?? listTop.current)?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [giving]);
+  const closeGiving = () => {
+    setGiving(null);
+    // The address stops naming the customer; the tab and the filters stay as they are.
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('customer')) return;
+    url.searchParams.delete('customer');
+    window.history.replaceState(window.history.state, '', url);
+  };
 
   // The API answers with a total only for page numbers: its answer, not the setting, says which
   // footer fits the rows on show.
@@ -280,7 +333,7 @@ export function CreditRequestsList({
   const draftRoute = creditSearchRoute(draft);
   // The hint about the typed text waits for the box to lose focus or Enter, so it is not read out
   // at the first keystroke of every search.
-  const showHint = hinted && draftRoute.kind === 'not-id';
+  const showHint = hinted && draftRoute.kind === 'short';
 
   const saveColumns = (next: readonly OptionalColumn[]) => {
     setColumns(next);
@@ -307,11 +360,11 @@ export function CreditRequestsList({
     }
   };
   const chips = [
-    ...(route.kind === 'id'
+    ...(route.kind === 'id' || route.kind === 'text'
       ? [
           {
             key: 'search',
-            label: t('chip-id', { text: route.value }),
+            label: t(route.kind === 'id' ? 'chip-id' : 'chip-customer', { text: route.value }),
             onRemove: () => reset({ q: '', cursors: [] }),
           },
         ]
@@ -360,8 +413,9 @@ export function CreditRequestsList({
 
   // Exactly the actions the row names (the API decides per caller and state), in the menu's order;
   // an id this panel does not know is ignored. Each opens a dialog; none acts at once.
-  const rowActions = (row: CreditListRow): readonly MenuItem[] =>
-    ROW_ACTIONS.filter((action) => row.actions.includes(action)).map((action) => ({
+  // The last item is the page's own: the Give credit dialog for the row's customer.
+  const rowActions = (row: CreditListRow): readonly MenuItem[] => [
+    ...ROW_ACTIONS.filter((action) => row.actions.includes(action)).map((action) => ({
       id: action,
       label: t(`actions.${action}`),
       onSelect: () => {
@@ -369,7 +423,34 @@ export function CreditRequestsList({
         if (action === 'open') setDetails(row);
         else setDecide({ kind: action, row });
       },
-    }));
+    })),
+    {
+      id: 'give',
+      label: t(can.issue ? 'actions.give' : 'actions.balance'),
+      onSelect: () => {
+        setNotice(null);
+        setGiving({
+          kind: 'customer',
+          customer: {
+            accountId: row.customerAccountId,
+            name: row.customerName ?? row.customerEmail ?? null,
+          },
+        });
+      },
+    },
+  ];
+
+  // What the last answer says about the names: under the search box, while it matters.
+  const names = failure === null ? (answer?.names ?? 'shown') : 'shown';
+  const searchNote = showHint
+    ? t('search.short')
+    : route.kind === 'text' && names === 'hidden'
+      ? t('search.hidden')
+      : names === 'unavailable'
+        ? t('search.unavailable')
+        : route.kind === 'text' && failure === null && answer?.searchCapped === true
+          ? t('search.capped')
+          : null;
 
   const empty = (
     <EmptyState
@@ -436,6 +517,7 @@ export function CreditRequestsList({
           columns={columns}
           zone={zone}
           accountId={accountId}
+          canOpenCustomers={can.customers}
           empty={empty}
           skeletonRows={skeleton ? listSkeletonRowCount(query.pageSize) : undefined}
           // Rows kept after a failed refresh belong to another list than the query: no actions.
@@ -451,18 +533,25 @@ export function CreditRequestsList({
       <SuperList
         heading={{
           actions: (
-            <CreditRequestsBulk
-              selection={{
-                ids: [...selection.selected],
-                allMatching: selection.allMatching,
-                total,
-              }}
-              query={query}
-              paging={paging}
-              zone={zone}
-              columns={columns}
-              now={readAt ?? undefined}
-            />
+            <>
+              <CreditRequestsBulk
+                selection={{
+                  ids: [...selection.selected],
+                  allMatching: selection.allMatching,
+                  total,
+                }}
+                query={query}
+                paging={paging}
+                zone={zone}
+                columns={columns}
+                now={readAt ?? undefined}
+              />
+              {can.issue ? (
+                <Button ref={giveButton} onClick={() => setGiving({ kind: 'choose' })}>
+                  {tw('credit.title')}
+                </Button>
+              ) : null}
+            </>
           ),
         }}
         notice={
@@ -500,20 +589,22 @@ export function CreditRequestsList({
           onBlur: () => setHinted(true),
           onSubmit: (value) => {
             setHinted(true);
-            if (creditSearchRoute(value).kind === 'not-id') return;
+            if (creditSearchRoute(value).kind === 'short') return;
             changeList({ q: value.trim() });
           },
-          extra: showHint ? (
-            <p role="status" className="w-full text-sm text-fg-muted">
-              {t('search.not-id')}
-            </p>
-          ) : null,
+          extra:
+            searchNote === null ? null : (
+              <p role="status" className="w-full text-sm text-fg-muted">
+                {searchNote}
+              </p>
+            ),
         }}
         filter={{
           label: ts('filter.button'),
           count: filterCount(query.filters),
           panel: (close) => (
             <CreditRequestsFilterPanel
+              view={query.view}
               filters={query.filters}
               onApply={(filters) => changeList({ filters })}
               close={close}
@@ -618,6 +709,23 @@ export function CreditRequestsList({
             : null
         }
       />
+      {giving === null ? null : (
+        <GiveCreditDialog
+          ask={giving}
+          canIssue={can.issue}
+          canViewSettings={can.settings}
+          canSearchCustomers={can.customers}
+          csrfToken={csrfToken}
+          issueKey={issueKey}
+          onClose={closeGiving}
+          onIssued={() => readAgain(false)}
+          onShowPending={() => {
+            closeGiving();
+            focusList.current = true;
+            reset({ view: 'pending', q: '', filters: {}, cursors: [] });
+          }}
+        />
+      )}
       <CreditDetailsDialog
         row={details}
         accountId={accountId}
