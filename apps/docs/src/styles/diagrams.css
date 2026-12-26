@@ -1,0 +1,474 @@
+/* The diagrams of the architecture pages (src/components/diagrams). Boxes and lines are HTML, so they
+   follow the theme, can be read aloud and searched, and fold into a list on a narrow page. The
+   container is `.sl-markdown-content` (docs.css). */
+.mp-diagram {
+  margin-block: 1.5rem 2rem;
+  padding: 1.25rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 12px;
+  background: var(--sl-color-gray-7, var(--sl-color-black));
+  line-height: 1.5;
+}
+:where(.mp-diagram) :where(ul, ol, dl, dd, p, h4, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mp-diagram figcaption {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  color: var(--sl-color-gray-3);
+}
+.mp-diagram h4 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sl-color-gray-3);
+}
+.mp-diagram i[class^='i-'] {
+  color: var(--sl-color-text-accent);
+}
+
+/* Layers */
+.mp-layers > li:not(:has(.mp-arrow)) + li {
+  margin-top: 0.75rem;
+}
+.mp-layer {
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--sl-color-gray-6);
+}
+.mp-layer ul {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+.mp-box {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 8px;
+  background: var(--sl-color-black);
+  font-size: 0.875rem;
+}
+.mp-box strong {
+  color: var(--sl-color-white);
+}
+.mp-box i + strong {
+  margin-inline-start: 0.35rem;
+}
+.mp-box > span {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--sl-color-gray-2);
+}
+.mp-box em {
+  display: inline-block;
+  margin-inline-start: 0.4rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--mp-attention-border);
+  border-radius: 999px;
+  background: var(--mp-attention-bg);
+  font-size: 0.75rem;
+  font-style: normal;
+}
+.mp-box-main {
+  border-color: var(--sl-color-accent);
+  background: var(--sl-color-accent-low);
+}
+.mp-box-planned {
+  border-style: dashed;
+  border-color: var(--sl-color-gray-4);
+}
+.mp-arrow {
+  position: relative;
+  min-height: 2.75rem;
+  margin-inline-start: 50%;
+  padding-block: 0.65rem;
+  padding-inline-start: 1.25rem;
+  font-size: 0.8125rem;
+  color: var(--sl-color-gray-2);
+}
+.mp-arrow::before,
+.mp-arrow::after {
+  position: absolute;
+  inset-inline-start: 0;
+  content: '';
+}
+.mp-arrow::before {
+  inset-block: 0.3rem;
+  width: 0;
+  border-inline-start: 2px solid var(--sl-color-text-accent);
+}
+.mp-arrow::after {
+  bottom: 0.3rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-start: -3px;
+  border: solid var(--sl-color-text-accent);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+/* Sequence */
+.mp-sequence {
+  position: relative;
+}
+.mp-parties {
+  display: grid;
+  grid-template-columns: repeat(var(--parties), 1fr);
+  gap: 0.5rem;
+}
+.mp-parties li {
+  z-index: 1;
+  padding: 0.4rem 0.25rem;
+  border: 1px solid var(--sl-color-accent);
+  border-radius: 8px;
+  background: var(--sl-color-accent-low);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--sl-color-white);
+}
+.mp-lines {
+  position: absolute;
+  inset: 2rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(var(--parties), 1fr);
+}
+.mp-lines span {
+  justify-self: center;
+  border-inline-start: 1px dashed var(--sl-color-gray-4);
+}
+.mp-sequence ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--parties), 1fr);
+  row-gap: 0.75rem;
+  padding-block: 1rem 0.25rem;
+  counter-reset: step;
+}
+.mp-step {
+  position: relative;
+  grid-column: var(--start) / span var(--span);
+  padding-bottom: 0.6rem;
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--sl-color-gray-2);
+  counter-increment: step;
+}
+.mp-what::before {
+  content: counter(step) '. ';
+  font-weight: 700;
+  color: var(--sl-color-text-accent);
+}
+.mp-what {
+  display: inline-block;
+  max-width: calc(100% - 100% / var(--span) + 1.5rem);
+  padding: 0.1rem 0.4rem;
+  border-radius: 6px;
+  background: var(--sl-color-gray-7, var(--sl-color-black));
+}
+.mp-who {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The arrow: from the middle of the first column to the middle of the last one. */
+.mp-step-right::before,
+.mp-step-left::before {
+  position: absolute;
+  inset-inline: calc(50% / var(--span));
+  bottom: 0.25rem;
+  border-top: 2px solid var(--sl-color-text-accent);
+  content: '';
+}
+.mp-step-right::after,
+.mp-step-left::after {
+  position: absolute;
+  bottom: calc(0.25rem - 3px);
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--sl-color-text-accent);
+  border-width: 2px 2px 0 0;
+  content: '';
+}
+.mp-step-right::after {
+  inset-inline-end: calc(50% / var(--span));
+  rotate: 45deg;
+}
+.mp-step-left::after {
+  inset-inline-start: calc(50% / var(--span));
+  rotate: -135deg;
+}
+.mp-step-self .mp-what {
+  max-width: 100%;
+  border: 1px solid var(--sl-color-gray-5);
+  background: var(--sl-color-black);
+}
+@container (max-width: 40rem) {
+  .mp-layer ul {
+    grid-template-columns: 1fr;
+  }
+  .mp-parties,
+  .mp-lines,
+  .mp-step::before,
+  .mp-step::after {
+    display: none;
+  }
+  .mp-sequence ol {
+    display: block;
+    padding: 0;
+  }
+  .mp-step {
+    padding: 0 0 1rem 1.25rem;
+    border-inline-start: 2px solid var(--sl-color-accent);
+    text-align: start;
+  }
+  .mp-step:last-child {
+    padding-bottom: 0;
+  }
+  .mp-step .mp-who {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+  .mp-step .mp-what {
+    display: block;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+
+/* Modules in their areas */
+mp-module-map {
+  display: block;
+}
+.mp-areas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+.mp-area {
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--sl-color-gray-6);
+}
+.mp-area h4 i {
+  margin-inline-end: 0.4rem;
+}
+.mp-area ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.mp-area button,
+.mp-chip,
+.mp-key {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 999px;
+  background: var(--sl-color-black);
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--sl-color-white);
+}
+.mp-area button {
+  min-height: 2rem;
+  /* The sticky panel below must not cover the button that has the focus. */
+  scroll-margin-bottom: 16rem;
+  cursor: pointer;
+}
+.mp-area button:hover {
+  border-color: var(--sl-color-text-accent);
+}
+.mp-area button[aria-pressed='true'] {
+  border-color: var(--sl-color-white);
+  background: var(--sl-color-white);
+  color: var(--sl-color-black);
+}
+/* The kind of line says the same as the colour. */
+.mp-is-uses:is(button, .mp-key) {
+  padding: calc(0.25rem - 1px) calc(0.6rem - 1px);
+  border: 2px solid var(--sl-color-text-accent);
+}
+.mp-is-used-by:is(button, .mp-key) {
+  padding: calc(0.25rem - 1px) calc(0.6rem - 1px);
+  border: 2px dashed var(--mp-back);
+}
+.mp-is-both:is(button, .mp-key) {
+  padding: calc(0.25rem - 3px) calc(0.6rem - 3px);
+  border: 4px double var(--mp-both);
+}
+:root {
+  --mp-back: #d9a441;
+  --mp-both: #4fb286;
+}
+:root[data-theme='light'] {
+  --mp-back: #8a5a00;
+  --mp-both: #1d7a50;
+}
+.mp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.mp-module {
+  position: sticky;
+  bottom: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--sl-color-accent);
+  border-radius: 10px;
+  background: var(--sl-color-accent-low);
+  font-size: 0.875rem;
+}
+.mp-module strong {
+  font-size: 1rem;
+  color: var(--sl-color-white);
+}
+.mp-module dl,
+.mp-events dl > div {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  gap: 0.15rem 0.75rem;
+}
+.mp-module dl {
+  margin-top: 0.35rem;
+}
+.mp-module dt {
+  font-weight: 600;
+}
+
+@media (max-height: 30rem) {
+  .mp-module {
+    position: static;
+  }
+}
+
+/* Events */
+.mp-events > li + li {
+  border-top: 1px solid var(--sl-color-gray-5);
+}
+.mp-events summary {
+  display: grid;
+  position: relative;
+  grid-template-columns: 11rem 2.5rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  padding-block: 0.6rem;
+  padding-inline-end: 1.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.mp-events summary::after {
+  position: absolute;
+  inset-inline-end: 0.6rem;
+  top: calc(50% - 0.35rem);
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--sl-color-gray-2);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  content: '';
+}
+.mp-events details[open] > summary::after {
+  rotate: -135deg;
+}
+.mp-events summary:hover {
+  background: var(--sl-color-gray-6);
+}
+.mp-events summary:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
+}
+.mp-events summary::-webkit-details-marker {
+  display: none;
+}
+.mp-chip-main {
+  width: fit-content;
+  border-color: var(--sl-color-accent);
+  background: var(--sl-color-accent-low);
+  font-weight: 600;
+}
+.mp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.mp-event-arrow {
+  position: relative;
+  border-top: 2px solid var(--sl-color-text-accent);
+}
+.mp-event-arrow > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mp-event-arrow::after {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--sl-color-text-accent);
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+  content: '';
+}
+.mp-events details > dl {
+  padding: 0.25rem 0 1rem;
+  font-size: 0.8125rem;
+}
+.mp-events dl > div {
+  grid-template-columns: 1fr 1fr;
+  padding-block: 0.25rem;
+}
+.mp-events dt {
+  color: var(--sl-color-white);
+}
+.mp-events dt::first-letter {
+  text-transform: uppercase;
+}
+@container (max-width: 40rem) {
+  .mp-diagram {
+    padding: 0.85rem;
+  }
+  .mp-areas {
+    grid-template-columns: 1fr;
+  }
+  .mp-events summary {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+  }
+  .mp-event-arrow {
+    border-top: 0;
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+  }
+  .mp-event-arrow > span {
+    position: static;
+    clip-path: none;
+  }
+  .mp-event-arrow::after {
+    content: none;
+  }
+  .mp-module {
+    max-height: 35vh;
+    overflow: auto;
+  }
+  .mp-area button {
+    scroll-margin-bottom: 40vh;
+  }
+}

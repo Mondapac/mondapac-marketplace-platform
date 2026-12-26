@@ -1,0 +1,186 @@
+---
+title: Backend
+description: The layers inside a module, the way of a request, events and the worker, with a diagram of each.
+reviewed: 2026-12-26
+sources:
+  - apps/api/src/main.ts
+  - apps/api/src/platform/worker/worker-runtime.ts
+  - docs/adr/0006-*.md
+  - docs/adr/0008-*.md
+---
+
+import Layers from '../../../../components/diagrams/Layers.astro';
+import Sequence from '../../../../components/diagrams/Sequence.astro';
+
+The backend is one NestJS application in `apps/api`, written in TypeScript. It is a **modular monolith**: one program to build and start, with strict walls between its modules.
+
+## Three roles, one program
+
+The same build starts in one of three roles. The variable `APP_ROLE` chooses it, and there is no default.
+
+<Layers
+  caption="All three roles have the same modules and the same database."
+  layers={[
+    {
+      title: 'One build of apps/api',
+      boxes: [
+        {
+          icon: 'globe',
+          title: 'api',
+          tone: 'main',
+          text: 'Answers HTTP requests. Slow work and almost all emails go to the worker.',
+        },
+        {
+          icon: 'clock',
+          title: 'worker',
+          tone: 'main',
+          text: 'Delivers events and runs timed jobs. It opens no port.',
+        },
+        {
+          icon: 'image',
+          title: 'photo-worker',
+          tone: 'main',
+          text: 'Works through the photo studio’s queue. It opens no port.',
+        },
+      ],
+    },
+  ]}
+/>
+
+## The layers of a module
+
+Every module is a folder in `apps/api/src/modules` with the same shape. A request comes in at the top; the rules are in the middle and know nothing about the web or the database.
+
+<Layers
+  caption="The parts of one module. The domain imports nothing from the other layers."
+  layers={[
+    {
+      title: 'presentation: the ways in',
+      boxes: [
+        { title: 'Controllers', text: 'HTTP addresses and the check of the input' },
+        { title: 'Subscribers', text: 'React to events' },
+        { title: 'Jobs', text: 'Run at a set time' },
+      ],
+      arrow: 'calls one use case',
+    },
+    {
+      title: 'application: what can be done',
+      boxes: [
+        {
+          title: 'Use cases',
+          text: 'One action each. It says who may do it, and checks that the thing belongs to that person.',
+        },
+        { title: 'Ports', text: 'What the use case needs from outside, as an interface' },
+      ],
+      arrow: 'asks the rules',
+    },
+    {
+      title: 'domain: the rules',
+      boxes: [
+        {
+          title: 'Rules and states',
+          tone: 'main',
+          text: 'Plain TypeScript. No NestJS, no database, no network.',
+        },
+        { title: 'Events', tone: 'main', text: 'What has happened, in the past tense' },
+      ],
+      arrow: 'then the use case saves and calls out, through its ports',
+    },
+    {
+      title: 'infrastructure: the ways out',
+      boxes: [
+        { title: 'Repositories', text: 'Read and write the module’s own tables with Prisma' },
+        { title: 'Adapters', text: 'Stripe, couriers and other services' },
+      ],
+    },
+  ]}
+/>
+
+Beside them is `contracts/`: the public door. It holds the functions, the events and the permissions that other modules may use. Everything else is private.
+
+For example, **Accept order** is a use case of `ordering`. The controller reads the order number, the use case checks that the order belongs to this store and that the person may accept it, and the domain decides whether the order can still be accepted.
+
+## The way of a request
+
+<Sequence
+  caption="What happens when a seller presses Mark ready."
+  parties={['Controller', 'Use case', 'Domain', 'Database']}
+  steps={[
+    { from: 'Controller', text: 'Finds the Market and the signed-in person, and checks the input' },
+    { from: 'Controller', to: 'Use case', text: 'Mark this order ready' },
+    { from: 'Use case', text: 'Checks the permission and that the order is this store’s own' },
+    { from: 'Use case', to: 'Domain', text: 'May this order become ready?' },
+    { from: 'Domain', to: 'Use case', text: 'Yes: the new state and an event' },
+    { from: 'Use case', to: 'Database', text: 'Saves the state and the event together' },
+    { from: 'Use case', to: 'Controller', text: 'The order is ready' },
+  ]}
+/>
+
+The last save is one transaction. Either the new state **and** the event are saved, or neither is. So an event is never lost, and none is sent for something that did not happen.
+
+## Events and the worker
+
+An event says that something has happened, such as "seller order ready". The module that says it does not know who listens.
+
+<Sequence
+  caption="From one saved event to an email. The buyer’s request does not wait for any of this."
+  parties={['ordering', 'Database', 'Worker', 'notifications']}
+  steps={[
+    { from: 'ordering', to: 'Database', text: 'Saves the order and the event in its outbox' },
+    { from: 'Worker', to: 'Database', text: 'Reads the new events' },
+    { from: 'Worker', to: 'notifications', text: 'Seller order ready' },
+    { from: 'notifications', text: 'Notes that it has seen this event, and sends the email' },
+    { from: 'notifications', to: 'Worker', text: 'Done, or it failed' },
+    { from: 'Worker', text: 'Tries again later when it failed; an alert after the last try' },
+  ]}
+/>
+
+An event can arrive twice, or in another order. Most listeners keep a list of what they have seen (the **inbox**) and do nothing the second time. The others read the current state again, so a repeat changes nothing.
+
+## The database
+
+There is one PostgreSQL database, and each module has a **schema** of its own in it: a separate room for its tables.
+
+<Layers
+  caption="A module reads only its own tables."
+  layers={[
+    {
+      title: 'Modules',
+      boxes: [
+        { title: 'ordering', text: 'reads ordering.*' },
+        { title: 'catalog', text: 'reads catalog.*' },
+        { title: 'payments', text: 'reads payments.*' },
+        { title: '…', text: 'one schema each' },
+      ],
+      arrow: 'each through its own repositories',
+    },
+    {
+      title: 'One PostgreSQL database',
+      boxes: [
+        {
+          icon: 'columns',
+          title: 'Module tables',
+          tone: 'main',
+          text: 'Almost every table has market_id, so no country sees the data of another',
+        },
+        {
+          icon: 'list-checks',
+          title: 'platform schema',
+          text: 'Event deliveries and the audit log: who changed what, and when',
+        },
+      ],
+    },
+  ]}
+/>
+
+When `ordering` needs the name of a product, it asks `catalog`. It never joins the tables. `pnpm boundaries` fails when code breaks this rule, on your computer and in CI.
+
+## What every module gets for free
+
+The folder `apps/api/src/platform` holds what is not business: the Market of a request, permissions, transactions, events, timed jobs, files, email, AI, logs and the audit log. It never imports a module.
+
+## Read next
+
+- [Modules and events](/developers/architecture/domains/): which modules there are
+- [Permissions](/developers/architecture/reference/permissions/): every permission and what it allows
+- [Environment variables](/developers/get-started/reference/environment-variables/): what each role reads at its start

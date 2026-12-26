@@ -2,6 +2,7 @@
 // Opens every page of the built team edition in a browser, at the width of a desktop, a laptop,
 // a small window and a phone, and fails when
 //   - a page or a table scrolls sideways,
+//   - a part of a diagram does not fit in it,
 //   - a column is squeezed: its text runs over many lines while another column has room to spare,
 //   - a column is too narrow to read, or breaks a short code name into three lines.
 //
@@ -45,6 +46,17 @@ function problemsOfPage() {
   const content = document.querySelector('.sl-markdown-content');
   if (!content) return problems;
   const edge = content.getBoundingClientRect().right;
+
+  for (const diagram of content.querySelectorAll('.mp-diagram')) {
+    const name = `the diagram "${diagram.querySelector('figcaption')?.textContent.trim()}"`;
+    const right = diagram.getBoundingClientRect().right;
+    const part = [...diagram.querySelectorAll('*')].find((one) => {
+      // Text for a screen reader only is one pixel wide, and an inline element has no box of its own.
+      if (one.offsetWidth <= 1 || getComputedStyle(one).display === 'inline') return false;
+      return one.getBoundingClientRect().right > right + 1 || one.scrollWidth > one.clientWidth + 4;
+    });
+    if (part) problems.push(`${name}: "${part.textContent.trim().slice(0, 40)}" does not fit`);
+  }
 
   for (const table of content.querySelectorAll('table')) {
     const heads = [...table.querySelectorAll('th')].map((one) => one.textContent.trim());

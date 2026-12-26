@@ -95,6 +95,19 @@ Select <i class="i-sliders"></i> **Filter**.
 
 The names are in `packages/ui/src/icon/icon.tsx`. A name that is not there fails the check. The icon beside the title of a page comes from its group in `apps/docs/src/nav/`.
 
+## Diagrams
+
+A page with a diagram ends in `.mdx` and imports one of the two components of `src/components/diagrams`:
+
+| Component  | Use it for                                   | Example                                                                              |
+| ---------- | -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Layers`   | Parts, and what lies on top of what          | [The whole platform](/developers/architecture/overview/#the-whole-platform)          |
+| `Sequence` | Who asks whom, in order                      | [One order, step by step](/developers/architecture/order-journey/)                   |
+
+You write only the words, and the component draws the boxes and arrows. So a diagram follows the light and dark theme, becomes a list on a phone and can be read aloud. Do not add a picture of a diagram: it cannot do these things, and nobody can correct it.
+
+The maps in [Modules and events](/developers/architecture/domains/) are made from the code. A new module needs one line in `scripts/lib/architecture.mjs`; the build says so if it is missing.
+
 ## Two editions
 
 The site is built twice. The **public** edition has the Home pages, the Seller guide and the Buyer guide. The **team** edition has everything. A seller or buyer page must not link to a team page: the build stops when it does.

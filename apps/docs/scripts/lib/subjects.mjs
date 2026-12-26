@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DOCS, REPO, walk } from './repo.mjs';
-import { moduleNames } from './repo-pages.mjs';
+import { moduleNames } from './architecture.mjs';
 
 const APPS = { seller: 'apps/seller/app', admin: 'apps/admin/app', web: 'apps/web/app' };
 

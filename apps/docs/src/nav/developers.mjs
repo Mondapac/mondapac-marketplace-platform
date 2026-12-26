@@ -11,6 +11,12 @@ export const developers = [
     label: 'Architecture',
     icon: 'layout',
     items: [
+      'developers/architecture/overview',
+      'developers/architecture/backend',
+      'developers/architecture/frontend',
+      'developers/architecture/domains',
+      'developers/architecture/order-journey',
+      'developers/architecture/growth',
       'developers/architecture/reference/modules',
       'developers/architecture/reference/permissions',
       'developers/architecture/reference/decision-records',

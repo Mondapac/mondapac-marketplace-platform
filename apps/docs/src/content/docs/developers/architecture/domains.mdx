@@ -1,0 +1,68 @@
+---
+title: Modules and events
+description: The map of all modules, what each one is for, how they are connected and which events they hear.
+reviewed: 2026-12-26
+sources:
+  - apps/api/src/modules/index.ts
+  - docs/adr/0008-*.md
+---
+
+import Layers from '../../../../components/diagrams/Layers.astro';
+import EventMap from '../../../../components/diagrams/EventMap.astro';
+import ModuleMap from '../../../../components/diagrams/ModuleMap.astro';
+
+A **module** owns one part of the business: its rules, its tables and its words. The maps on this page are made from the code at every build, so they are always the state of today.
+
+## The map of the modules
+
+<ModuleMap />
+
+Read it like this: `ordering` uses `inventory`, because checkout holds the stock. `notifications` uses `ordering`, because an email needs the number of the order. The full table with tables, addresses and permissions is in [Modules](/developers/architecture/reference/modules/).
+
+## The two ways to talk
+
+<Layers
+  caption="Anything else, such as reading the tables of another module, fails the check of the boundaries."
+  layers={[
+    {
+      title: 'A module needs something from another module',
+      boxes: [
+        {
+          icon: 'help',
+          title: 'It needs an answer now',
+          tone: 'main',
+          text: 'It calls the public door (facade) of the other module. Checkout asks tax: how much is the tax?',
+        },
+        {
+          icon: 'bell',
+          title: 'It wants to know when something happens',
+          tone: 'main',
+          text: 'It listens to an event. When an order is paid, loyalty counts the points.',
+        },
+      ],
+      arrow: 'both only through',
+    },
+    {
+      title: 'The contracts of the other module',
+      boxes: [
+        { title: 'contracts/ and index.ts', text: 'The only files another module may import' },
+      ],
+    },
+  ]}
+/>
+
+How to choose: if the work cannot go on without the answer, ask. If it can happen a moment later, or if others may want to react too, publish an event.
+
+## Who hears whose events
+
+<EventMap />
+
+For example, open **ordering** and find "order paid". One payment starts the emails, the points, the coupon that was used and the numbers of the reports, and `ordering` does not need to know who listens.
+
+## When you add a module
+
+1. Create the folder in `apps/api/src/modules` with the [layers of a module](/developers/architecture/backend/#the-layers-of-a-module), and add it to `modules/index.ts`.
+2. Give it a file in `prisma/schema` for its tables.
+3. Export only `contracts/` and the NestJS module from `index.ts`.
+4. Put it in an area in `apps/docs/scripts/lib/architecture.mjs` with one line about its purpose. Without that this site does not build.
+5. Run `pnpm boundaries`.
