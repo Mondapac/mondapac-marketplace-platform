@@ -168,9 +168,11 @@ describe.each(TEST_MARKETS)('seller acceptances in market %s (database)', (code)
     // The purge of an application that was never approved (seller sign-up PR 0.6b).
     const kept = ids.next<'Seller'>();
     await accept.execute(member(kept), { sellerTerms: 1, licenceStatement: 1 });
+    await expect(app.query('DELETE FROM legal.seller_acceptances')).rejects.toMatchObject({
+      code: '23001',
+    });
     const erase = (target: typeof market) =>
-      db.unitOfWork.run(target, async () => ok(await acceptances.deleteOf(target, sellerId)));
-    expect(await erase(other)).toEqual({ ok: true, value: 0 });
+      db.unitOfWork.run(target, async () => ok(await acceptances.deleteOf(target, sellerId, T0)));
     expect(await erase(market)).toEqual({ ok: true, value: 2 });
     expect(await erase(market)).toEqual({ ok: true, value: 0 });
     expect(await rowsOf(sellerId)).toEqual([]);

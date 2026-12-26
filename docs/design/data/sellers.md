@@ -812,7 +812,7 @@ its `DELETE` works only for a purged seller (10.2). It also covers `register_che
 | `tax_registration_periods` | `SELECT, INSERT`, `UPDATE (valid_to, replaced_at, replaced_by_period_id)` | 3 | `DELETE` is granted in slice 3 because the repository's cancellation path ships in this slice (the cancel use case comes later). V2: a period is only closed; a future period may be cancelled (3.7, Q-M13) |
 | `store_profiles` | `SELECT, INSERT, UPDATE` | 18 | |
 | `store_profile_revisions` | `SELECT, INSERT` | 18 | Insert-only (3.8) |
-| `contact_detail_history` | `SELECT, INSERT` | 18 | V4 append-only |
+| `contact_detail_history` | `SELECT, INSERT` | With the purge, when built (slice 10) | V4 append-only |
 | `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
 | `store_hours` | `SELECT, INSERT`, `UPDATE (version, hours_version, updated_at, updated_by_account_id)` | 18 | The lock row of a store; deleted only by the purge |
 | `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the hours whole; no row is updated |
@@ -850,7 +850,7 @@ Aligned with D 11.1 as revised at G2 (slices P1 and P2, 7a-read, 7a-decide, 7a-a
 | 12 | 11 | `sellers_register_recheck` | `(market_id, checked_at)` on `register_checks`; `register-recheck` added to the `admin_flags` code CHECK |
 | 13 | 12 | `sellers_store_profile_revisions` | `store_profile_revisions`; `store_profiles.published_revision_id` and its FK |
 | 14 | 14 | `sellers_allowed_product_types` | `seller_allowed_product_types` |
-| 15 | 18 (sign-up 0.6b) | `sellers_purge_abandoned_applications` | **Implemented:** the two mark tables, the triggers of 10.2, the `DELETE` grants of section 8 marked "18", and those of `pricing` and `legal` |
+| 15 | 18 (sign-up 0.6b) | `sellers_purge_abandoned_applications` | **Implemented:** the three mark tables, the triggers of 10.2, the `DELETE` grants of section 8 marked "18", those of `pricing` and `legal`, and five indexes on `(market_id, seller_id)`: `catalog.offers`, `pricing.price_series`, `cost_series`, `first_price_checks`, `sellers.admin_flags`. Replacing two triggers takes `ACCESS EXCLUSIVE` on `regular_price_records` and `first_price_checks`, held to the end: deploy at a quiet time |
 | 16 | 20 (D 18; for Mojtaba's sign-off) | `sellers_minimum_order` | The four nullable columns of 3.8 (`ADD COLUMN`, no default, no rewrite) and their five CHECKs, each `ADD CONSTRAINT … NOT VALID` then `VALIDATE` (9.3), under `lock_timeout`; no backfill (null = none); no grant change (`UPDATE` already granted). Down: drop the five CHECKs, then the four columns |
 | 17 | Sign-up 0.3 (D 11.8) | `sellers_tax_registration_answer` | The tax answer: two nullable columns on `seller_files`, three on `business_file_revisions`, a CHECK on each; `tax-registration-missing` in the `admin_flags` code CHECK; `draft_complete` recomputed for the open drafts; no grant change |
 | 18 | Sign-up 0.5b (D 11.9) | `sellers_submission_agreement` | What the seller agreed to: three nullable columns on `business_file_revisions` and one CHECK; no backfill (null = older than the ticks); no grant change |
@@ -1011,8 +1011,9 @@ ORDER BY last_changed_at, seller_id LIMIT 100
 
 served by the partial index of A4. The Market configuration `sellers.applicationRetention` waits for counsel
 (D 16.1 item 3); without a value the job reads and deletes nothing, and its absence is never read as zero.
-The use case then asks `identity`, `catalog` and `pricing`, outside any unit (D 8.4). A run reads at most
-100 pages and purges at most 50 sellers, so files that are kept never hide the ones behind them.
+The use case then asks `identity`, `catalog` and `pricing`, outside any unit (D 8.4): for the page, and again
+for the one seller just before its unit. A run reads at most 100 pages, purges at most 50 sellers and stops
+after 200 faults, which are counted apart: neither kept nor broken files hide the ones behind them.
 
 ### 10.2 What one purge deletes (one unit per seller, re-validated under the root version)
 
@@ -1035,8 +1036,8 @@ reads everything of 10.1 and the last work again and gives up, rolling the claim
 
 | Trigger | Refuses | For |
 |---|---|---|
-| `purged_applications_never_approved` | A mark without a file, or for one with an approved revision, a decision intent or a pending, approved or superseded revision | Every role |
-| `<table>_delete_only_when_purged` (18 tables) | A `DELETE` of a seller without the mark in that Market | `mondapac_app`; the owner keeps repairs by hand |
+| `purged_applications_never_approved` | A mark without a file, or for one with an approved revision, a decision intent or a pending, approved or superseded revision. It locks the file (`FOR NO KEY UPDATE`), so an approval or a submission cannot run beside it | Every role |
+| `<table>_delete_only_when_purged` (18 tables) | A `DELETE` of a seller without the mark in that Market | `mondapac_app`. A repair by hand runs as `mondapac_migrator`: a superuser counts as a member of `mondapac_app`, so it is refused too |
 | `seller_files_never_after_purge` | A new file of a marked seller. AFTER, not BEFORE: an insert that waited for the purge sees the mark only then | Every role |
 
 **Then the rows**, in foreign-key order, each statement with `market_id` and `seller_id` at the top level (P 4):
@@ -1045,11 +1046,17 @@ reads everything of 10.1 and the last work again and gives up, rolling the claim
 `tax_registration_periods`, `seller_tax_profiles`; `admin_flags`; the activities, their history and requests;
 `seller_cultures`; `seller_order_alerts`; special days, hours and status; the health tables;
 `buying_gate_states`; `store_images` (renditions by cascade), `store_profile_revisions`, `store_profiles`;
-`seller_admin_settings` (its product types by cascade); the **held** `shop_slugs` row, which frees the address;
+`seller_admin_settings`; the **held** `shop_slugs` row, which frees the address;
 `seller_files` where `version = $v + 1`. A row of the seller's own work that does not raise the file's
 version goes only when it is older than the cut-off: one written meanwhile stays, holds the file by its foreign
-key and rolls the unit back. **A new table with a `seller_id` must be added here**: the test
-`sellers-purge-abandoned.db-spec.ts` counts the rows of a purged seller in every table of every module.
+key and rolls the unit back; `seller_cultures` counts by `requested_at`. The renditions are read through
+`store_images`, whose index leads with the seller. Not built yet, so not in the list: `contact_detail_history`
+(slice 10) and `seller_allowed_product_types` (slice 14, by cascade).
+
+**A new table that names a seller must be added here.** `sellers-purge-abandoned.db-spec.ts` fails for a new
+table of `sellers` that has neither the trigger nor a place in its reviewed list. For the other modules it counts
+the rows of the purged sellers it made, in every table with a uuid column ending in `seller_id`: it sees only
+tables its scenario fills, so 10.3 is kept by review.
 
 In the same unit: the audit row `sellers.seller-file.purged` (reason, last work, days kept) and
 `sellers.seller-file-purged.v1` with aggregate version `$v + 1`. Pictures and evidence objects go after the
@@ -1071,10 +1078,15 @@ run twice and at once: the second runner's claim changes no row.
 | `outbox`, `inbox`, `event_delivery` rows with the seller id | Ids only; pruned by their own jobs |
 | `platform.audit_log` rows | Append-only, ids and codes only (platform.md 3.3) |
 | Rate-counter rows of the seller's accounts and file | Keyed hashes only; gone within 48 hours (3.11) |
-| `sellers.purged_applications`, `pricing.purged_sellers` | The lasting marks: an id, a reason and times. They stop a new file and permit the deletes |
+| `sellers.purged_applications`, `pricing.purged_sellers`, `legal.purged_sellers` | The lasting marks: an id, a reason and times. They stop a new file and permit the deletes |
 | `reporting.seller_sign_ups` | Times and an id for its own 14 months; the id names nobody once `identity` erased the access |
 | `catalog`: the rows of discarded products and deleted Offers with their history | Append-only; FE-20261226-purge-offer-shell-text for the texts an Offer still holds |
 | `certification`: certificates a waiting seller prepared | Documents are unreadable once the seller's key is destroyed; the rows stay (FE-20261226-purge-certificates-of-abandoned-applicants) |
+| `lists.saved_filters`, `lists.column_preferences` | List settings of a person of the seller, with names they typed: FE-20261226-purge-lists-and-marketing-rows |
+| `marketing.seller_sources`, `marketing.seller_referrals` | Where a sign-up came from and who referred it: the same item |
+| `identity.seller_sign_up_journeys` | Times and ids; gone after 35 days by its own job |
+| `catalog`: the master of a photo an admin took down | The evidence of the takedown, never served; a takedown on a draft of a never-approved seller is the only case |
+| Encrypted certificate files | Unreadable once the seller's key is destroyed; with the certificates above |
 | `identity`: the marked `seller_access` row and its decisions | Ids and codes; the key of the reasons is destroyed (R-9) |
 | Backups | The data counts as erased once backup retention has passed (ADR-0009 decision 6) |
 

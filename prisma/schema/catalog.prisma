@@ -1014,6 +1014,8 @@ model CatalogOffer {
   @@unique([marketId, id])
   /// The target of the same-seller tag foreign key (3.15).
   @@unique([marketId, id, sellerId])
+  /// The purge of abandoned applications (seller sign-up PR 0.6b).
+  @@index([marketId, sellerId])
   @@map("offers")
   @@schema("catalog")
 }

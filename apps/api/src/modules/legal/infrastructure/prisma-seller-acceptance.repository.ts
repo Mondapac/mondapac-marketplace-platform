@@ -77,8 +77,14 @@ export class PrismaSellerAcceptanceRepository implements SellerAcceptanceReposit
     return rows.map(toRecord);
   }
 
-  async deleteOf(market: MarketContext, sellerId: Id<'Seller'>) {
-    const { count } = await this.prisma.tx(market).legalSellerAcceptance.deleteMany({
+  async deleteOf(market: MarketContext, sellerId: Id<'Seller'>, at: Temporal.Instant) {
+    const tx = this.prisma.tx(market);
+    const { marketId, tenantId } = market;
+    await tx.legalPurgedSeller.createMany({
+      data: [{ sellerId, marketId, tenantId, purgedAt: toDate(at) }],
+      skipDuplicates: true,
+    });
+    const { count } = await tx.legalSellerAcceptance.deleteMany({
       where: { marketId: market.marketId, sellerId },
     });
     return count;

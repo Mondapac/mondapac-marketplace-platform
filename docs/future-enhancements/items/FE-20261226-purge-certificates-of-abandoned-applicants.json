@@ -6,6 +6,6 @@
   "src": "docs/design/data/sellers.md 10.3 (seller sign-up PR 0.6b)",
   "date": "2026-12-26",
   "trig": "Before a Market gets a retention period (sellers.applicationRetention)",
-  "prio": "پایین",
+  "prio": "بالا",
   "status": "موکول"
 }

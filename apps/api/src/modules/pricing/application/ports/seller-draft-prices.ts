@@ -11,7 +11,7 @@ export interface SellerDraftPrices {
   /**
    * Marks the seller as purged, which alone lets the database delete, and deletes its series with their
    * regular prices and first-price checks; answers how many series. The database refuses the mark for a
-   * seller with a special price or a cost. The unit is `serializable`, like every retirement.
+   * seller with a special price, a cost, or a price that was measured or held. The unit is `serializable`, like every retirement.
    */
   purge(
     market: MarketContext,

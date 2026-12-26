@@ -44,6 +44,7 @@ export {
   type BusinessMatchFailure,
   type SellersBusinessMatchFacade,
 } from './sellers-business-match.facade';
+export { SELLER_PURGE_MARK, type SellerPurgeMark } from './seller-purge-mark.contract';
 export { readAdminStoreNames } from './admin-store-names';
 export type {
   PublishedStore,

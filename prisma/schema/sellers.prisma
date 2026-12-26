@@ -874,6 +874,8 @@ model SellersAdminFlag {
   clearedByAccountId String?           @map("cleared_by_account_id") @db.Uuid
   sellerFile         SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
 
+  /// The purge of abandoned applications (seller sign-up PR 0.6b).
+  @@index([marketId, sellerId])
   @@map("admin_flags")
   @@schema("sellers")
 }

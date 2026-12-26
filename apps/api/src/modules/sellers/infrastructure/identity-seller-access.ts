@@ -8,7 +8,11 @@ import {
   type SellerAccountEntry,
   type SellerStateCounts,
 } from '../application/ports/seller-account-directory';
-import type { SellerAccessEraser } from '../application/ports/abandoned-applications';
+import type {
+  SellerAccessEraser,
+  SellerStanding,
+  SellerStandingReader,
+} from '../application/ports/abandoned-applications';
 import type { SellerAccessReader } from '../application/ports/seller-access-reader';
 import type { AccessState } from '../domain/seller-status';
 
@@ -78,6 +82,26 @@ export class IdentitySellerAccessEraser implements SellerAccessEraser {
     if (result.ok || result.error.code === 'seller.unknown') return 'done';
     if (result.error.code === 'seller-access.not-erasable') return 'not-erasable';
     throw new Error(`identity.eraseSellerAccess refused: ${result.error.code}`);
+  }
+}
+
+/** {@link SellerStandingReader} on the same contract; an id absent from the answer is unknown. */
+export class IdentitySellerStanding implements SellerStandingReader {
+  constructor(private readonly identity: SellerAccessContract) {}
+
+  async standingsOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, SellerStanding>> {
+    if (sellerIds.length === 0) return new Map();
+    const result = await this.identity.sellerLastActivity(context, sellerIds);
+    if (!result.ok) throw refusal('sellerLastActivity', result.error.code);
+    return new Map(
+      result.value.map(({ sellerId, state, lastActivityAt }) => [
+        sellerId,
+        { state, lastActivityAt },
+      ]),
+    );
   }
 }
 

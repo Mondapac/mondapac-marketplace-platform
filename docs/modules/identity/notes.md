@@ -454,6 +454,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - Kept: the `seller_access` row (`erased_at` set) and its decisions, as ids and codes, their reasons
   unreadable; the step-up rules and team access steps of the seller (ids and switches only); the
   sign-in records until their own retention ends; the audit rows.
+- `sellerLastActivity(context, sellerIds)`, system only: the state of each seller and when it last
+  changed, a member joined or an invitation was made. The purge counts that as work on the application.
 - **What `sellers` checks.** `identity` knows neither the period nor the activity on the file, and a seller that
   applied again is `pending`, so still erasable here: `sellers` checks both and deletes the file in
   its own unit first. What is sealed under the seller's key is unreadable afterwards, so nothing

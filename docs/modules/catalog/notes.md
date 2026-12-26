@@ -1511,7 +1511,7 @@ FE-20261222-related-products-picked-follow-match.
   period, FE-20261225-price-review-flag-of-drafts-before-approval and
   FE-20261225-was-price-counts-unpublished-days.
 - **After a rejection** the drafts stay readable and cannot be changed or deleted until the purge.
-- **The purge (PR 0.6b).** `catalog.purge-seller-drafts` listens to `sellers.seller-file-purged.v1` and discards every draft
+- **The purge (PR 0.6b).** `catalog.purge-seller-drafts` listens to `sellers.seller-file-purged.v1`, asks `sellers` for the lasting mark and discards every draft
   of the seller as `own-product.delete` does, each in its own unit, with its photos; a product discarded before loses
   what was left of its content. It never touches a product that was submitted. `sellerDraftWork` (system only) tells
   the purge when the seller last worked on a product and whether anything is beyond a draft. The rows of discarded

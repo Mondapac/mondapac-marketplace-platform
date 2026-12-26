@@ -412,6 +412,7 @@ import { SellingEligibilitySystem } from './application/use-cases/selling-eligib
 import { SellingEligibility } from './application/use-cases/selling-eligibility.use-case';
 import { SELLERS_PERMISSIONS } from './contracts/permissions';
 import { SELLERS_STEP_UP_ACTIONS } from './contracts/step-up';
+import { SELLER_PURGE_MARK, type SellerPurgeMark } from './contracts/seller-purge-mark.contract';
 import { APPROVED_SELLER_ZONES } from './contracts/approved-seller-zones.contract';
 import {
   SELLER_SETUP_PROGRESS,
@@ -490,7 +491,9 @@ import {
   APPLICATION_RETENTION_POLICY,
   SELLER_ACCESS_ERASER,
   SELLER_DRAFT_WORK,
+  SELLER_STANDING_READER,
 } from './application/ports/abandoned-applications';
+import { SellerWasPurged } from './application/use-cases/seller-was-purged.use-case';
 import { ErasePurgedSellerAcceptances } from './application/use-cases/erase-purged-seller-acceptances.use-case';
 import { ErasePurgedSellerAccess } from './application/use-cases/erase-purged-seller-access.use-case';
 import { PurgeAbandonedApplications } from './application/use-cases/purge-abandoned-applications.use-case';
@@ -538,6 +541,7 @@ const PORT = {
   retention: APPLICATION_RETENTION_POLICY,
   draftWork: SELLER_DRAFT_WORK,
   accessEraser: SELLER_ACCESS_ERASER,
+  standings: SELLER_STANDING_READER,
   buyingGate: BUYING_GATE_READER,
   buyingGatePolicy: BUYING_GATE_POLICY,
   buyingGateStates: BUYING_GATE_STATES,
@@ -2442,7 +2446,7 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       abandoned: true,
       retention: true,
-      accessReader: true,
+      standings: true,
       draftWork: true,
       objectStore: true,
       taxEvidenceVault: true,
@@ -2450,6 +2454,18 @@ const REVIEW_DECISION_PORTS = {
       outbox: true,
       clock: true,
     }),
+    useCaseProvider(SellerWasPurged, { unitOfWork: true, abandoned: true }),
+    {
+      provide: SELLER_PURGE_MARK,
+      inject: [SellerWasPurged],
+      useFactory: (mark: SellerWasPurged): SellerPurgeMark => ({
+        wasPurged: async (context, sellerId) => {
+          const answer = await mark.execute(context, { sellerId });
+          if (!answer.ok) throw new Error(`sellers.wasPurged refused: ${answer.error.code}`);
+          return answer.value;
+        },
+      }),
+    },
     useCaseProvider(ErasePurgedSellerAccess, {
       unitOfWork: true,
       abandoned: true,
@@ -2560,6 +2576,7 @@ const REVIEW_DECISION_PORTS = {
     SELLERS_FACADE,
     SELLER_PLACED_ORDERS,
     SELLER_DRAFT_WORK,
+    SELLER_PURGE_MARK,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,

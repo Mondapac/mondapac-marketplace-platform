@@ -395,11 +395,13 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **What stays.** Data design 10.3.
 - **Before a Market gets a period:** every API and worker node runs this version (an old node has no
   subscriber, and its backfill meets the trigger); FE-20261226-purge-certificates-of-abandoned-applicants (work on a
-  certificate does not count as work yet) and FE-20261226-purge-offer-shell-text; the period from counsel.
+  certificate does not count as work yet), FE-20261226-purge-lists-and-marketing-rows and
+  FE-20261226-purge-offer-shell-text; the period from counsel.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
-- **A new table with a `seller_id`** joins the purge in the same PR: `test/db/sellers-purge-abandoned.db-spec.ts`
-  counts the rows of a purged seller in every table of every module and fails when one is left.
+- **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.
+  `test/db/sellers-purge-abandoned.db-spec.ts` fails for a new table of `sellers`; in another module it only sees
+  a table that its scenario fills.
 
 ## Asking a seller for changes (ADR-0071 decision 1; seller sign-up PR 2.3, 2026-12-25)
 

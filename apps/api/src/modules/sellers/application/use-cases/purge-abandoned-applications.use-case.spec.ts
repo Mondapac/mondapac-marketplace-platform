@@ -24,13 +24,14 @@ import type {
   ApplicationRetention,
   DraftWork,
   PurgeReason,
+  SellerStanding,
 } from '../ports/abandoned-applications';
-import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { TaxEvidenceVault } from '../ports/tax-evidence';
 import { ErasePurgedSellerAcceptances } from './erase-purged-seller-acceptances.use-case';
 import { ErasePurgedSellerAccess } from './erase-purged-seller-access.use-case';
 import {
   PURGE_APPLICATIONS_BATCH,
+  PURGE_APPLICATIONS_MAX_FAILURES,
   PURGE_APPLICATIONS_PAGE,
   PurgeAbandonedApplications,
 } from './purge-abandoned-applications.use-case';
@@ -90,6 +91,8 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
   const clock = new FixedClock(NOW);
   let files: Files;
   let states: Map<string, string>;
+  let activity: Map<string, Temporal.Instant>;
+  let asked: number[];
   let drafts: Map<Id<'Seller'>, DraftWork>;
   let retention: ApplicationRetention;
   let accessFails: boolean;
@@ -108,6 +111,8 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     files = new Files();
     states = new Map();
+    activity = new Map();
+    asked = [];
     drafts = new Map();
     retention = { unfinished: 180, rejected: 365 };
     accessFails = draftsFail = false;
@@ -119,14 +124,21 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
       unitOfWork: new FakeUnitOfWork(),
       abandoned: files,
       retention: { retentionOf: () => retention },
-      accessReader: {
-        accessOfMany: (_context: CallContext, ids: readonly Id<'Seller'>[]) =>
-          accessFails
-            ? Promise.reject(new Error('identity'))
-            : Promise.resolve(
-                new Map(ids.flatMap((id) => (states.has(id) ? [[id, states.get(id)]] : []))),
-              ),
-      } as unknown as SellerAccessReader,
+      standings: {
+        standingsOf: (_context, ids) => {
+          if (accessFails) return Promise.reject(new Error('identity'));
+          asked.push(ids.length);
+          return Promise.resolve(
+            new Map(
+              ids.flatMap((id) => {
+                const state = states.get(id) as SellerStanding['state'] | undefined;
+                const lastActivityAt = activity.get(id) ?? daysAgo(9999);
+                return state === undefined ? [] : [[id, { state, lastActivityAt }] as const];
+              }),
+            ),
+          );
+        },
+      },
       draftWork: {
         workOf: () => (draftsFail ? Promise.reject(new Error('catalog')) : Promise.resolve(drafts)),
       },
@@ -226,6 +238,28 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     expect([...files.purged.keys()]).toEqual([seller(4), seller(5)]);
   });
 
+  it('counts what identity knows as work: a new application, a new member, an invitation', async () => {
+    activity.set(add(1, 'pending'), daysAgo(180));
+    activity.set(add(2, 'pending'), daysAgo(181));
+    activity.set(add(3, 'rejected'), daysAgo(364));
+    expect(await run()).toEqual({ ...nothing, unfinished: 1, kept: 2 });
+    expect([...files.purged.keys()]).toEqual([seller(2)]);
+  });
+
+  it('asks the other modules again just before each deletion', async () => {
+    for (const n of [1, 2, 3]) add(n, 'pending');
+    const purge = files.purge;
+    files.purge = (...input) => {
+      // While the first one is deleted, the second is approved and the third gets a draft.
+      states.set(seller(2), 'approved');
+      drafts.set(seller(3), { lastWorkAt: NOW, beyondDraft: false });
+      return purge(...input);
+    };
+    expect(await run()).toEqual({ ...nothing, unfinished: 1, kept: 2 });
+    expect([...files.purged.keys()]).toEqual([seller(1)]);
+    expect(asked).toEqual([3, 1, 1, 1]);
+  });
+
   it('keeps a seller with anything that was sent, sold or published', async () => {
     drafts.set(add(1, 'pending', 5000), { lastWorkAt: daysAgo(5000), beyondDraft: true });
     drafts.set(add(2, 'rejected', 5000), { lastWorkAt: null, beyondDraft: true });
@@ -261,6 +295,17 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     expect(await run()).toMatchObject({ unfinished: PURGE_APPLICATIONS_BATCH });
     expect(await run()).toMatchObject({ unfinished: 5 });
     expect(await run()).toMatchObject({ unfinished: 0 });
+  });
+
+  it('is not held up by broken files, and stops when there are too many', async () => {
+    for (let n = 1; n <= PURGE_APPLICATIONS_BATCH + 1; n += 1) files.broken.add(add(n, 'pending'));
+    add(1000, 'pending');
+    expect(await run()).toMatchObject({ unfinished: 1, failed: PURGE_APPLICATIONS_BATCH + 1 });
+    for (let n = 1; n <= PURGE_APPLICATIONS_MAX_FAILURES; n += 1) {
+      files.broken.add(add(2000 + n, 'pending'));
+    }
+    add(9000, 'pending');
+    expect(await run()).toMatchObject({ unfinished: 0, failed: PURGE_APPLICATIONS_MAX_FAILURES });
   });
 
   it('reports an access that identity has not erased within a day, also without a period', async () => {

@@ -326,7 +326,7 @@ import { OFFER_NAMES_READER } from './application/ports/offer-names.reader';
 import { OfferNamesSystemQuery } from './application/use-cases/offer-names-system.use-case';
 import { OFFER_SELL_UNITS_READER } from './application/ports/offer-sell-units.reader';
 import { MembershipsModule } from '../memberships';
-import { SellersModule } from '../sellers';
+import { SELLER_PURGE_MARK, SellersModule } from '../sellers';
 import { PHOTO_STUDIO_ENTITLEMENTS } from './application/ports/photo-studio-entitlements';
 import { PRODUCT_REPOSITORY } from './application/ports/product.repository';
 import { RATE_COUNTER_KEYS } from './application/ports/rate-counter-keys';
@@ -991,6 +991,7 @@ const NO_SAVE_BUDGET = { reserveSaves: (): Promise<null> => Promise.resolve(null
 
 const PORT = {
   unitOfWork: UNIT_OF_WORK,
+  purgeMark: SELLER_PURGE_MARK,
   aiSuggestions: AI_LISTING_SUGGESTION_REPOSITORY,
   model: DESCRIPTION_WRITER_MODEL,
   switches: DESCRIPTION_WRITER_SWITCHES,
@@ -3631,6 +3632,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     },
     useCaseProvider(PurgeSellerDrafts, {
       unitOfWork: true,
+      purgeMark: true,
       sellerDrafts: true,
       products: true,
       offers: true,

@@ -39,8 +39,11 @@ export interface SellerAcceptanceRepository {
     ids: readonly Id<'SellerAcceptance'>[],
   ): Promise<readonly SellerAcceptanceRecord[]>;
 
-  /** Deletes every acceptance of the seller: only for a purged application. Answers how many. */
-  deleteOf(market: MarketContext, sellerId: Id<'Seller'>): Promise<number>;
+  /**
+   * Marks the seller as purged, which alone lets the database delete, and deletes every acceptance of
+   * it. Answers how many. Safe to repeat.
+   */
+  deleteOf(market: MarketContext, sellerId: Id<'Seller'>, at: Temporal.Instant): Promise<number>;
 }
 
 export const SELLER_ACCEPTANCE_REPOSITORY = Symbol('SELLER_ACCEPTANCE_REPOSITORY');

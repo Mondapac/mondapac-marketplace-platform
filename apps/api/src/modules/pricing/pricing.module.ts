@@ -32,7 +32,7 @@ import {
 } from '../commission-payouts';
 import { TAX_FACADE, TaxModule, type TaxFacade } from '../tax';
 import { ListsModule, registerLists } from '../lists';
-import { SellersModule } from '../sellers';
+import { SELLER_PURGE_MARK, SellersModule } from '../sellers';
 import { SettingsModule } from '../settings';
 import { FIRST_PRICE_REFERENCE } from './application/reference/variant-reference';
 import { HELD_UNIT_LABELS, SELLER_STORE_NAMES } from './application/ports/held-labels';
@@ -119,6 +119,7 @@ import { PRICING_SELLER_ASSISTANT_FACADE } from './contracts/pricing-seller-assi
  */
 const PORT = {
   unitOfWork: UNIT_OF_WORK,
+  purgeMark: SELLER_PURGE_MARK,
   series: PRICE_SERIES_REPOSITORY,
   costs: COST_SERIES_REPOSITORY,
   throttles: WRITE_REFUSAL_THROTTLE_REPOSITORY,
@@ -462,7 +463,12 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
         sellerDraftWork: (context, sellerIds) => work.execute(context, { sellerIds }),
       }),
     },
-    useCaseProvider(PurgeSellerPrices, { unitOfWork: true, draftPrices: true, clock: true }),
+    useCaseProvider(PurgeSellerPrices, {
+      unitOfWork: true,
+      purgeMark: true,
+      draftPrices: true,
+      clock: true,
+    }),
     registerSubscriptionsFrom('pricing', [PurgeSellerPrices], (purge: PurgeSellerPrices) =>
       sellerFilePurgedSubscriptions(purge),
     ),

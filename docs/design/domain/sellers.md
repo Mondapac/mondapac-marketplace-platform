@@ -747,8 +747,9 @@ answer keeps the file: `approved`, `suspended`, unknown, or a state that does no
 anything beyond a draft in `catalog` or `pricing` is kept too, with a warning.
 
 **What counts as work** (ADR-0071). The period starts at the last work of the seller: the file, hours, status,
-order alerts, requested activities, store text and pictures, and, asked through the late-bound port
-`SellerDraftWork`, product drafts, their photos and their prices. A module that cannot answer ends the
+order alerts, requested activities and cultures, store text and pictures; asked of `identity`
+(`sellerLastActivity`), a change of its state (so a rejection or a new application), a member that joined or an
+invitation; and, asked through the late-bound port `SellerDraftWork`, product drafts, their photos and prices. A module that cannot answer ends the
 run; nobody is purged on a guess.
 
 **One seller, one unit.** It claims the file at the version it was selected with, checks all of the above that
@@ -767,7 +768,9 @@ file for a marked seller, so neither the backfill nor a late `seller-registered`
 | `catalog.purge-seller-drafts` | Draft content, photos and their files, the Offer's SKUs; what an earlier discard left |
 | `pricing.purge-seller-prices` | Price series, regular price records and first-price checks |
 
-The first two check the mark themselves. `identity` refuses again unless the state is `pending` or `rejected`
+Each handler checks the lasting mark and never relies on the event alone: `catalog` and `pricing` ask through the
+system-only contract `SELLER_PURGE_MARK`. `pricing` and `legal` keep a mark of their own, without which the
+database refuses their deletes. `identity` refuses again unless the state is `pending` or `rejected`
 and no `approved` decision ever existed (Hassan M7). Each run logs an error when an access is not erased a day
 after its purge. **Before a Market gets a period:** every API and worker node runs this version, and the
 open items in `docs/modules/sellers/notes.md`, "The purge of abandoned applications", are settled.

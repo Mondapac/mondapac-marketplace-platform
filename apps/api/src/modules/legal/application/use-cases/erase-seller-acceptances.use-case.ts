@@ -31,7 +31,7 @@ export class EraseSellerAcceptances extends UseCase<
   ): Promise<Result<{ readonly erased: number }, { readonly code: 'access.denied' }>> {
     if (actor.kind !== 'system') return err({ code: 'access.denied' });
     return this.deps.unitOfWork.run(market, async () =>
-      ok({ erased: await this.deps.acceptances.deleteOf(market, sellerId) }),
+      ok({ erased: await this.deps.acceptances.deleteOf(market, sellerId, this.deps.clock.now()) }),
     );
   }
 }

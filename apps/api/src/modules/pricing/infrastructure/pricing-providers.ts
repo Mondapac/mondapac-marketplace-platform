@@ -53,6 +53,7 @@ import {
   SELLER_DRAFT_PRICES,
   type SellerDraftPrices,
 } from '../application/ports/seller-draft-prices';
+import { PrismaSellerCostPresence } from './cost/prisma-seller-cost-presence';
 import { PrismaSellerDraftPrices } from './prisma-seller-draft-prices';
 import { PrismaWriteRateCounterRepository } from './prisma-write-rate-counter.repository';
 import { PrismaWriteRefusalThrottleRepository } from './prisma-write-refusal-throttle.repository';
@@ -97,7 +98,8 @@ export const pricingProviders: readonly FactoryProvider[] = [
   {
     provide: SELLER_DRAFT_PRICES,
     inject: [PrismaService],
-    useFactory: (prisma: PrismaService): SellerDraftPrices => new PrismaSellerDraftPrices(prisma),
+    useFactory: (prisma: PrismaService): SellerDraftPrices =>
+      new PrismaSellerDraftPrices(prisma, new PrismaSellerCostPresence(prisma)),
   },
   {
     provide: RETIREMENT_TOMBSTONE_REPOSITORY,

@@ -9,6 +9,7 @@ import {
   type OwnerlessSeller,
   type SellerAccessStateRecord,
   type SellerAccountReader,
+  type SellerActivityRecord,
   type SellerAccountRecord,
   type ReapplyFilter,
   type SellerStateCounts,
@@ -249,6 +250,42 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       sellerId: row.sellerId as Id<'Seller'>,
       state: row.state as SellerAccessStateRecord['state'],
       stateChangedAt: toInstant(row.stateChangedAt),
+    }));
+  }
+
+  async lastActivityOf(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<SellerActivityRecord[]> {
+    const newest = {
+      select: { createdAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 1,
+    } as const;
+    const rows = await this.prisma.tx(market).identitySellerAccess.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        registeredAt: { not: null },
+        erasedAt: null,
+      },
+      select: {
+        sellerId: true,
+        state: true,
+        stateChangedAt: true,
+        memberships: newest,
+        invitations: newest,
+      },
+    });
+    return rows.map((row) => ({
+      sellerId: row.sellerId as Id<'Seller'>,
+      state: row.state as SellerAccessStateCode,
+      lastActivityAt: Temporal.Instant.fromEpochMilliseconds(
+        Math.max(
+          row.stateChangedAt.getTime(),
+          ...[...row.memberships, ...row.invitations].map(({ createdAt }) => createdAt.getTime()),
+        ),
+      ),
     }));
   }
 

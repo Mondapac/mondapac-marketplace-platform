@@ -31,6 +31,18 @@ REVOKE DELETE ON TABLE
   "sellers"."tax_registration_standings"
   FROM "mondapac_app";
 
+DROP TRIGGER "seller_acceptances_delete_only_when_purged" ON "legal"."seller_acceptances";
+DROP FUNCTION "legal"."seller_acceptances_guard_delete"();
+DROP TABLE "legal"."purged_sellers";
+
+DROP INDEX "catalog"."offers_market_id_seller_id_idx";
+DROP INDEX "pricing"."price_series_market_id_seller_id_idx";
+DROP INDEX "pricing"."cost_series_market_id_seller_id_idx";
+DROP INDEX "pricing"."first_price_checks_market_id_seller_id_idx";
+DROP INDEX "sellers"."admin_flags_market_id_seller_id_idx";
+
+DROP TRIGGER "price_series_never_after_purge" ON "pricing"."price_series";
+DROP FUNCTION "pricing"."price_series_never_after_purge"();
 DROP TRIGGER "price_series_delete_only_when_purged" ON "pricing"."price_series";
 DROP TRIGGER "first_price_checks_no_delete" ON "pricing"."first_price_checks";
 CREATE TRIGGER "first_price_checks_no_delete" BEFORE DELETE ON "pricing"."first_price_checks"

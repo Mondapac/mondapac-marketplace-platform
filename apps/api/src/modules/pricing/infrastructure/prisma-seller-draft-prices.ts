@@ -3,11 +3,15 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { SellerDraftPrices } from '../application/ports/seller-draft-prices';
 import { assertSerializableUnit } from '../application/serializable-unit';
+import type { PrismaSellerCostPresence } from './cost/prisma-seller-cost-presence';
 import type { SellerPriceDraftWork } from '../contracts/pricing-seller-drafts.facade';
 
 /** {@link SellerDraftPrices} on `pricing.price_series` and its records, scoped by `market_id`. */
 export class PrismaSellerDraftPrices implements SellerDraftPrices {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly costs: PrismaSellerCostPresence,
+  ) {}
 
   async workOf(
     market: MarketContext,
@@ -29,7 +33,17 @@ export class PrismaSellerDraftPrices implements SellerDraftPrices {
         specialRecords: { select: { id: true }, take: 1 },
       },
     });
-    const costs = await tx.pricingCostSeries.groupBy({ by: ['sellerId'], where });
+    // A price set before the approval has no anchor and is never held (pricing design 2.4).
+    const measured = await tx.pricingPriceSeries.groupBy({
+      by: ['sellerId'],
+      where: {
+        ...where,
+        regularRecords: {
+          some: { OR: [{ anchorRecordId: { not: null } }, { status: { not: 'accepted' } }] },
+        },
+      },
+    });
+    const costs = await this.costs.sellersWithCost(market, sellerIds);
     const work = new Map<Id<'Seller'>, SellerPriceDraftWork>();
     for (const row of series) {
       const sellerId = row.sellerId as Id<'Seller'>;
@@ -44,8 +58,8 @@ export class PrismaSellerDraftPrices implements SellerDraftPrices {
         beyondDraft: known?.beyondDraft === true || row.specialRecords.length > 0,
       });
     }
-    for (const row of costs) {
-      const sellerId = row.sellerId as Id<'Seller'>;
+    const selling = [...measured.map((row) => row.sellerId as Id<'Seller'>), ...costs];
+    for (const sellerId of selling) {
       work.set(sellerId, {
         lastWorkAt: work.get(sellerId)?.lastWorkAt ?? null,
         beyondDraft: true,

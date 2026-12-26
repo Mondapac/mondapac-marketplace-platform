@@ -1,4 +1,5 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { AccessState } from '../../domain/seller-status';
 
 /** Why an application was purged: never finished, or finally rejected. */
 export const PURGE_REASONS = ['unfinished', 'rejected'] as const;
@@ -17,7 +18,7 @@ export interface AbandonedApplication {
   /** The version the deleting unit claims. */
   readonly version: number;
   readonly lastChangedAt: Temporal.Instant;
-  /** The last work on anything `sellers` holds: the file, hours, pictures, profile, activities. */
+  /** The last work on anything `sellers` holds: the file, hours, pictures, profile, activities, cultures. */
   readonly lastWorkAt: Temporal.Instant;
 }
 
@@ -92,6 +93,21 @@ export interface SellerDraftWork {
   ): Promise<ReadonlyMap<Id<'Seller'>, DraftWork>>;
 }
 
+/** What `identity` says of a seller the purge looks at. */
+export interface SellerStanding {
+  readonly state: AccessState;
+  /** The last change of its state (a rejection, a new application), a member that joined, an invitation. */
+  readonly lastActivityAt: Temporal.Instant;
+}
+
+export interface SellerStandingReader {
+  /** At most 100 sellers; an unknown one is absent. Throws on a fault: nobody is purged on a guess. */
+  standingsOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, SellerStanding>>;
+}
+
 /** `identity`'s erasure of a seller that was never approved (R-9; ADR-0022). */
 export interface SellerAccessEraser {
   /** `done` also when it was erased before or `identity` does not know the seller. Throws on a fault. */
@@ -101,4 +117,5 @@ export interface SellerAccessEraser {
 export const APPLICATION_RETENTION_POLICY = Symbol('APPLICATION_RETENTION_POLICY');
 export const ABANDONED_APPLICATION_STORE = Symbol('ABANDONED_APPLICATION_STORE');
 export const SELLER_DRAFT_WORK = Symbol('SELLER_DRAFT_WORK');
+export const SELLER_STANDING_READER = Symbol('SELLER_STANDING_READER');
 export const SELLER_ACCESS_ERASER = Symbol('SELLER_ACCESS_ERASER');

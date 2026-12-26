@@ -17,12 +17,15 @@ import type {
   PurgedApplication,
   PurgeReason,
   SellerDraftWork,
+  SellerStandingReader,
 } from '../ports/abandoned-applications';
-import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { TaxEvidenceVault } from '../ports/tax-evidence';
 
 /** Applications one run purges at most (data design 10.1); the next run takes the rest. */
 export const PURGE_APPLICATIONS_BATCH = 50;
+
+/** Faults after which a run stops. They do not use up the batch: old broken files hide no others. */
+export const PURGE_APPLICATIONS_MAX_FAILURES = 200;
 
 /** Files one read looks at; the other modules are asked about at most as many at once. */
 export const PURGE_APPLICATIONS_PAGE = 100;
@@ -37,7 +40,7 @@ export interface PurgeAbandonedApplicationsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly abandoned: AbandonedApplicationStore;
   readonly retention: ApplicationRetentionPolicy;
-  readonly accessReader: SellerAccessReader;
+  readonly standings: SellerStandingReader;
   readonly draftWork: SellerDraftWork;
   readonly objectStore: ObjectStore;
   readonly taxEvidenceVault: TaxEvidenceVault;
@@ -63,7 +66,8 @@ export interface PurgedApplications {
  *
  * It never touches a seller that is approved, suspended, waiting for a decision or being decided, one
  * `identity` does not know, or one with anything beyond a draft in `catalog` or `pricing`. Work on a
- * draft, an opening hour or a picture counts as work on the application. A module that cannot answer
+ * draft, an opening hour or a picture counts as work on the application, and so does a new application
+ * after a rejection, a member that joined or an invitation. A module that cannot answer
  * ends the run: nothing is deleted on a guess. Each seller has a unit of its own, which claims the file
  * and checks again; whatever the seller did meanwhile wins. The other modules delete their part from
  * `sellers.seller-file-purged.v1`. Files are deleted after the unit; the daily sweep of store pictures
@@ -122,7 +126,19 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
           done.kept += 1;
           continue;
         }
-        if (done.unfinished + done.rejected + done.failed >= PURGE_APPLICATIONS_BATCH) return;
+        if (done.unfinished + done.rejected >= PURGE_APPLICATIONS_BATCH) return;
+        if (done.failed >= PURGE_APPLICATIONS_MAX_FAILURES) return;
+        // The page was read some purges ago: the other modules are asked again just before.
+        const [[, still] = [application, null]] = await this.#due(
+          context,
+          [application],
+          retention,
+          now,
+        );
+        if (still !== reason) {
+          done.kept += 1;
+          continue;
+        }
         const outcome = await this.#purge(context, application, reason, retention[reason]!, now);
         done[outcome === 'purged' ? reason : outcome] += 1;
       }
@@ -138,18 +154,21 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
     retention: ApplicationRetention,
     now: Temporal.Instant,
   ): Promise<readonly (readonly [AbandonedApplication, PurgeReason | null])[]> {
-    const access = await this.deps.accessReader.accessOfMany(
+    const standings = await this.deps.standings.standingsOf(
       context,
       applications.map((application) => application.sellerId),
     );
     const old = applications.map((application) => {
-      const state = access.get(application.sellerId);
+      const standing = standings.get(application.sellerId);
+      const state = standing?.state;
       const reason: PurgeReason | null =
         state === 'rejected' ? 'rejected' : state === 'pending' ? 'unfinished' : null;
       const days = reason === null ? null : retention[reason];
       if (days === null) return { application, reason: null, cutoff: now };
       const cutoff = cutoffOf(now, days);
-      const before = Temporal.Instant.compare(application.lastWorkAt, cutoff) < 0;
+      const before =
+        Temporal.Instant.compare(application.lastWorkAt, cutoff) < 0 &&
+        Temporal.Instant.compare(standing!.lastActivityAt, cutoff) < 0;
       return { application, reason: before ? reason : null, cutoff };
     });
     const asked = old.filter((entry) => entry.reason !== null);

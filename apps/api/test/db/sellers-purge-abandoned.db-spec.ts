@@ -500,13 +500,13 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     return result.value;
   };
 
-  /** Every table with a column that names a seller, with the number of this seller's rows. */
+  /** Every table with a uuid column whose name ends in `seller_id`, with the number of this seller's rows. */
   async function rowsOf(sellerId: string): Promise<Record<string, number>> {
     const { rows: columns } = await owner.query<{ name: string; col: string }>(
       `SELECT format('%I.%I', c.table_schema, c.table_name) AS name, c.column_name AS col
          FROM information_schema.columns c
          JOIN information_schema.tables t USING (table_schema, table_name)
-        WHERE c.column_name IN ('seller_id', 'owner_seller_id') AND c.data_type = 'uuid'
+        WHERE c.column_name LIKE '%seller\\_id' AND c.data_type = 'uuid'
           AND t.table_type = 'BASE TABLE' ORDER BY 1`,
     );
     const { rows } = await owner.query<{ name: string; n: number }>(
@@ -518,8 +518,19 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         .join(' UNION ALL '),
       [sellerId],
     );
-    return Object.fromEntries(rows.filter((row) => row.n > 0).map((row) => [row.name, row.n]));
+    const counts: Record<string, number> = {};
+    rows.sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const { name, n } of rows) if (n > 0) counts[name] = (counts[name] ?? 0) + n;
+    return counts;
   }
+
+  /** A culture request of today: a row of its own, the file does not change. */
+  const askCulture = (sellerId: string) =>
+    owner.query(
+      `INSERT INTO sellers.seller_cultures (market_id, tenant_id, seller_id, culture_id, culture_code, status, requested_at, version, updated_at)
+       VALUES ($1, 'default', $2, $3, 'afghan', 'requested', $4, 1, $4)`,
+      [code, sellerId, v7(), clock.now().toString()],
+    );
 
   /** Hours, a profile with a logo, and one priced product draft with a photo, over HTTP. */
   async function draftEverything({ headers }: { readonly headers: Record<string, string> }) {
@@ -586,10 +597,38 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       .toPlainDate()
       .toString();
 
+  /**
+   * The tables of `sellers` whose DELETE needs no mark: ordinary work deletes from them, they go with
+   * their parent, or only an approved seller has a row (then the seller is kept).
+   */
+  const WITHOUT_THE_TRIGGER = [
+    'change_request_marks',
+    'change_requests',
+    'identifier_claims',
+    'offer_review_flag_changes',
+    'purged_applications',
+    'review_checks',
+    'seller_business_activities',
+    'seller_health_days',
+    'seller_health_requests',
+    'seller_health_snapshots',
+    'shop_slugs',
+    'store_hours_periods',
+    'store_image_renditions',
+    'store_images',
+    'store_special_day_periods',
+    'store_special_days',
+    'tax_evidence_files',
+    'tax_registration_changes',
+    'tax_registration_drafts',
+    'tax_registration_periods',
+  ];
+
   /** Tables whose rows of a purged seller stay, each for a reason the data design gives. */
   const LEFT_AFTER_A_PURGE = [
     'catalog.offers',
     'catalog.products',
+    'legal.purged_sellers',
     'pricing.purged_sellers',
     'sellers.purged_applications',
   ];
@@ -678,6 +717,15 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     ]) {
       expect(again.ok).toBe(true);
     }
+    // A first price that commits after the purge is refused.
+    await expect(
+      owner.query(
+        `INSERT INTO pricing.price_series
+           (id, market_id, tenant_id, offer_id, variant_id, product_id, seller_id, currency, version, created_at)
+         VALUES ($1, $2, 'default', $1, $1, $1, $3, 'AUD', 1, now())`,
+        [v7(), code, sellerId],
+      ),
+    ).rejects.toMatchObject({ code: '23001' });
     await settle();
     expect(await rowsOf(sellerId)).toEqual(left);
 
@@ -739,7 +787,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
 
   it('is refused by the database for an approved, waiting or decided seller, and without the mark', async () => {
     const approved = await waitingSeller();
-    await draftEverything(approved);
+    const { offerId } = await draftEverything(approved);
     await approve(approved);
     const waiting = await waitingSeller();
     const draft = await waitingSeller();
@@ -759,7 +807,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
          JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE t.tgname LIKE '%_delete_only_when_purged' ORDER BY 1`,
     );
-    expect(guarded).toHaveLength(19);
+    expect(guarded).toHaveLength(20);
     let met = 0;
     for (const { name } of guarded) {
       for (const { sellerId } of [approved, waiting, draft]) {
@@ -787,9 +835,60 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
       'DELETE FROM sellers.purged_applications',
       `UPDATE sellers.purged_applications SET reason = 'rejected'`,
       'DELETE FROM pricing.purged_sellers',
+      'DELETE FROM legal.purged_sellers',
     ]) {
       await expect(sql.query(change)).rejects.toMatchObject({ code: '42501' });
     }
+
+    // Without the mark of sellers the handlers of the other modules delete nothing either.
+    const rows = await rowsOf(approved.sellerId);
+    const { sellerId } = approved;
+    expect(
+      await app.get(PurgeSellerPrices).execute(system(), { sellerId, causeEventId: v7() }),
+    ).toEqual({ ok: true, value: { code: 'not-purged' } });
+    expect((await app.get(PurgeSellerDrafts).execute(system(), { sellerId })).ok).toBe(true);
+    await app.get(ErasePurgedSellerAcceptances).execute(system(), { sellerId });
+    await app.get(ErasePurgedSellerAccess).execute(system(), { sellerId });
+    expect(await rowsOf(sellerId)).toEqual(rows);
+
+    // Pricing's own mark: refused once a price was measured against an earlier one, as after the approval.
+    const { rows: series } = await owner.query<{ id: string; variant_id: string }>(
+      'SELECT id, variant_id FROM pricing.price_series WHERE seller_id = $1',
+      [sellerId],
+    );
+    const { currency } = (
+      await http().get(`/pricing/seller/offers/${offerId}/prices`).set(approved.headers)
+    ).body as { currency: string };
+    const { rows: versions } = await owner.query<{ version: number }>(
+      'SELECT version FROM pricing.price_series WHERE id = $1',
+      [series[0]!.id],
+    );
+    const changed = await http()
+      .put(`/pricing/seller/offers/${offerId}/variants/${series[0]!.variant_id}/regular-price`)
+      .set(approved.headers)
+      .send({ amount: '910', currency, expectedVersion: versions[0]!.version });
+    expect(changed.status).toBe(200);
+    await expect(
+      sql.query(
+        `INSERT INTO pricing.purged_sellers (seller_id, market_id, tenant_id, purged_at, cause_event_id)
+         VALUES ($1, $2, 'default', now(), $3)`,
+        [sellerId, code, v7()],
+      ),
+    ).rejects.toMatchObject(refused);
+  });
+
+  it('has a reviewed answer for every table of sellers that names a seller', async () => {
+    const { rows } = await owner.query<{ name: string }>(
+      `SELECT DISTINCT c.table_name AS name FROM information_schema.columns c
+         JOIN information_schema.tables t USING (table_schema, table_name)
+        WHERE c.table_schema = 'sellers' AND c.column_name LIKE '%seller\\_id'
+          AND t.table_type = 'BASE TABLE'
+          AND NOT EXISTS (SELECT 1 FROM pg_trigger g
+                           WHERE g.tgname = c.table_name || '_delete_only_when_purged')
+        ORDER BY 1`,
+    );
+    // A new table gets the trigger and a delete in the purge, or a place in this list (data design 10.2).
+    expect(rows.map((row) => row.name)).toEqual(WITHOUT_THE_TRIGGER);
   });
 
   it('lets the seller win when it acts between the selection and the deletion', async () => {
@@ -828,6 +927,10 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     );
     await tryPurge(found);
     await owner.query('DELETE FROM sellers.store_hours WHERE seller_id = $1', [sellerId]);
+    await askCulture(sellerId);
+    await tryPurge(found);
+    expect((await select())!.lastWorkAt.equals(now)).toBe(true);
+    await owner.query('DELETE FROM sellers.seller_cultures WHERE seller_id = $1', [sellerId]);
 
     // A submission: the version of the selection is gone.
     const again = (await select())!;
@@ -836,6 +939,56 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     ).toBe(true);
     await tryPurge(again);
     expect(await select()).toBeUndefined();
+  });
+
+  it('counts a culture request and what identity knows as work, then purges', async () => {
+    const { sellerId, context } = await waitingSeller();
+    expect((await app.get(MyFileWithdraw).execute(context, {})).ok).toBe(true);
+    pass(200);
+    const now = clock.now().toString();
+    const purged = async () => {
+      expect(await purge()).toMatchObject({ failed: 0 });
+      const { rows } = await sql.query(
+        'SELECT 1 FROM sellers.purged_applications WHERE seller_id = $1',
+        [sellerId],
+      );
+      return rows.length === 1;
+    };
+    await askCulture(sellerId);
+    expect(await purged()).toBe(false);
+    // An old request goes with the file.
+    await owner.query(`UPDATE sellers.seller_cultures SET requested_at = $2 WHERE seller_id = $1`, [
+      sellerId,
+      T0,
+    ]);
+    // A new application after a rejection, whose file did not change; then a member that joined.
+    for (const [table, column] of [
+      ['seller_access', 'state_changed_at'],
+      ['seller_memberships', 'created_at'],
+    ] as const) {
+      const { rows } = await owner.query<{ was: string }>(
+        `SELECT ${column}::text AS was FROM identity.${table} WHERE seller_id = $1`,
+        [sellerId],
+      );
+      const set = (at: string) =>
+        owner.query(`UPDATE identity.${table} SET ${column} = $2 WHERE seller_id = $1`, [
+          sellerId,
+          at,
+        ]);
+      await set(now);
+      expect(await purged()).toBe(false);
+      await set(rows[0]!.was);
+    }
+    const invitation = v7();
+    await owner.query(
+      `INSERT INTO identity.invitations (id, market_id, tenant_id, kind, role_id, seller_id, state, decided_at, version, created_at)
+       VALUES ($1, $2, 'default', 'seller-owner', $1, $3, 'revoked', $4, 1, $4)`,
+      [invitation, code, sellerId, now],
+    );
+    expect(await purged()).toBe(false);
+    await owner.query('DELETE FROM identity.invitations WHERE id = $1', [invitation]);
+    expect(await purged()).toBe(true);
+    await settle();
   });
 
   it('one of a submission and the purge at the same moment wins, never both', async () => {
@@ -877,6 +1030,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     await settle();
     const left = await rowsOf(sellerId);
     expect(Object.keys(left).filter((name) => !name.startsWith('identity.'))).toEqual([
+      'legal.purged_sellers',
       'pricing.purged_sellers',
       'sellers.purged_applications',
     ]);

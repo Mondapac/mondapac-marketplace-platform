@@ -30,6 +30,8 @@ const WORK_COLUMNS = {
   orderAlerts: { select: { updatedAt: true } },
   activityRequest: { select: { requestedAt: true } },
   activityChangeRequests: newest('requestedAt'),
+  // Not `updatedAt`: that also moves when an admin or the system decides.
+  cultures: newest('requestedAt'),
   storeProfile: {
     select: {
       minimumOrderChangedAt: true,
@@ -124,8 +126,12 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
     if (held === null || held.version !== version) return null;
     if (Temporal.Instant.compare(toApplication(held).lastWorkAt, before) >= 0) return null;
 
-    const [renditions, evidence] = [
-      await tx.sellersStoreImageRendition.findMany({ where: own, select: { objectKey: true } }),
+    const [images, evidence] = [
+      // Through the picture, whose index leads with the seller; the renditions have none.
+      await tx.sellersStoreImage.findMany({
+        where: own,
+        select: { renditions: { select: { objectKey: true } } },
+      }),
       await tx.sellersTaxEvidenceFile.findMany({ where: own, select: { objectKey: true } }),
     ];
     await tx.sellersPurgedApplication.create({
@@ -154,7 +160,7 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
     await tx.sellersSellerActivityChangeRequest.deleteMany({
       where: { ...own, requestedAt: { lt: cutoff } },
     });
-    await tx.sellersSellerCulture.deleteMany({ where: own });
+    await tx.sellersSellerCulture.deleteMany({ where: { ...own, requestedAt: { lt: cutoff } } });
     await tx.sellersSellerOrderAlerts.deleteMany({ where: { ...own, updatedAt: { lt: cutoff } } });
     await tx.sellersStoreSpecialDayPeriod.deleteMany({ where: own });
     await tx.sellersStoreSpecialDay.deleteMany({ where: own });
@@ -181,7 +187,7 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
 
     return {
       version,
-      imageKeys: renditions.map((row) => row.objectKey),
+      imageKeys: images.flatMap((row) => row.renditions.map(({ objectKey }) => objectKey)),
       evidenceKeys: evidence.map((row) => row.objectKey),
     };
   }
@@ -226,6 +232,7 @@ interface WorkRow {
   readonly orderAlerts: { readonly updatedAt: Date } | null;
   readonly activityRequest: { readonly requestedAt: Date } | null;
   readonly activityChangeRequests: readonly { readonly requestedAt: Date }[];
+  readonly cultures: readonly { readonly requestedAt: Date }[];
   readonly storeProfile: {
     readonly minimumOrderChangedAt: Date | null;
     readonly handledAllergensChangedAt: Date | null;
@@ -242,6 +249,7 @@ function toApplication(row: WorkRow): AbandonedApplication {
     row.orderAlerts?.updatedAt,
     row.activityRequest?.requestedAt,
     row.activityChangeRequests[0]?.requestedAt,
+    row.cultures[0]?.requestedAt,
     row.storeProfile?.minimumOrderChangedAt,
     row.storeProfile?.handledAllergensChangedAt,
     row.storeProfile?.revisions[0]?.createdAt,

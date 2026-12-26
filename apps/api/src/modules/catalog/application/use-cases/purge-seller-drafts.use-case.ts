@@ -9,6 +9,7 @@ import {
   removeDraftContent,
   type DiscardDraftDependencies,
 } from '../products/discard-own-draft';
+import type { SellerPurgeMark } from '../../../sellers';
 import type { SellerDraftsReader } from '../ports/seller-drafts.reader';
 
 const PRODUCTS_PER_READ = 100;
@@ -16,6 +17,7 @@ const PRODUCTS_PER_READ = 100;
 export interface PurgeSellerDraftsDependencies extends DiscardDraftDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly sellerDrafts: SellerDraftsReader;
+  readonly purgeMark: SellerPurgeMark;
   readonly objectStore: ObjectStore;
   readonly clock: Clock;
 }
@@ -31,7 +33,7 @@ export interface PurgedSellerDrafts {
 /**
  * The handler `catalog.purge-seller-drafts` (seller sign-up PR 0.6b; ADR-0071). Rule `system`, from
  * the subscription on `sellers.seller-file-purged.v1`: every product draft of a seller whose
- * application was purged goes the way of `own-product.delete`, by the system, each in a unit of its own:
+ * application was purged, by `sellers`' lasting mark and not by the event alone, goes the way of `own-product.delete`, by the system, each in a unit of its own:
  * draft content, photos with their files, the Offer and its SKUs. Products discarded before lose what
  * was left of their content. A product that was ever submitted is never touched: `sellers` purges no
  * such seller, so one found here is logged as an error. Safe to repeat: a repeat finds only discarded
@@ -63,6 +65,15 @@ export class PurgeSellerDrafts extends UseCase<
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
     const { market } = context;
     const done = { discarded: 0, tidied: 0, left: 0 };
+    if (!(await this.deps.purgeMark.wasPurged(context, sellerId))) {
+      this.#logger.error({
+        msg: 'catalog.purge-seller-drafts.not-purged',
+        sellerId,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+      return ok(done);
+    }
     let after: Id<'Product'> | null = null;
     for (;;) {
       const place: Id<'Product'> | null = after;

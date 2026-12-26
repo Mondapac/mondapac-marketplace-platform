@@ -276,6 +276,7 @@ import { AdminSendCustomerPasswordReset } from './application/use-cases/admin-se
 import { EndAllCustomerSessions } from './application/use-cases/end-all-customer-sessions.use-case';
 import { EndOtherCustomerSessions } from './application/use-cases/end-other-customer-sessions.use-case';
 import { EraseCustomerAccount } from './application/use-cases/erase-customer-account.use-case';
+import { SellerLastActivity } from './application/use-cases/seller-last-activity.use-case';
 import { EraseSellerAccess } from './application/use-cases/erase-seller-access.use-case';
 import { PurgeUnverifiedAccounts } from './application/use-cases/purge-unverified-accounts.use-case';
 import { RegisterCustomer } from './application/use-cases/register-customer.use-case';
@@ -1898,6 +1899,7 @@ function useCaseProvider<D, U>(
       emailMarks: true,
       clock: true,
     }),
+    useCaseProvider(SellerLastActivity, { unitOfWork: true, sellerAccounts: true }),
     useCaseProvider(EraseSellerAccess, {
       unitOfWork: true,
       accounts: true,
@@ -3065,6 +3067,7 @@ function useCaseProvider<D, U>(
         ListSellerAccessDecisions,
         FindAccessDecisionsByBasis,
         EraseSellerAccess,
+        SellerLastActivity,
       ],
       useFactory: (
         sellerAccessOf: SellerAccessOf,
@@ -3081,6 +3084,7 @@ function useCaseProvider<D, U>(
         listSellerAccessDecisions: ListSellerAccessDecisions,
         findAccessDecisionsByBasis: FindAccessDecisionsByBasis,
         eraseSellerAccess: EraseSellerAccess,
+        sellerLastActivity: SellerLastActivity,
       ) =>
         new SellerAccessContractImplementation({
           sellerAccessOf,
@@ -3097,6 +3101,7 @@ function useCaseProvider<D, U>(
           listSellerAccessDecisions,
           findAccessDecisionsByBasis,
           eraseSellerAccess,
+          sellerLastActivity,
         }),
     },
     registerJobsFrom(

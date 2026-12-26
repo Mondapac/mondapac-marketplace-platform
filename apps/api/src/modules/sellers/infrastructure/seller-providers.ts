@@ -190,9 +190,11 @@ import {
   APPLICATION_RETENTION_POLICY,
   SELLER_ACCESS_ERASER,
   SELLER_DRAFT_WORK,
+  SELLER_STANDING_READER,
   type AbandonedApplicationStore,
   type ApplicationRetentionPolicy,
   type SellerAccessEraser,
+  type SellerStandingReader,
 } from '../application/ports/abandoned-applications';
 import { LateBoundSellerDraftWork } from './late-bound-seller-draft-work';
 import { MarketConfigApplicationRetention } from './market-config-application-retention';
@@ -388,6 +390,7 @@ import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/r
 import {
   IdentitySellerAccess,
   IdentitySellerAccessEraser,
+  IdentitySellerStanding,
   IdentitySellerAccessStates,
   IdentitySellerAccountDirectory,
 } from './identity-seller-access';
@@ -570,6 +573,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SELLER_ACCESS_CONTRACT],
     useFactory: (identity: SellerAccessContract): SellerAccessEraser =>
       new IdentitySellerAccessEraser(identity),
+  },
+  {
+    provide: SELLER_STANDING_READER,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerStandingReader =>
+      new IdentitySellerStanding(identity),
   },
   // Bound to ordering at start by SellerTaxRegistrationModule.
   { provide: SELLER_PLACED_ORDERS, useFactory: () => new LateBoundSellerPlacedOrders() },
