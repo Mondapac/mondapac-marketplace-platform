@@ -56,10 +56,12 @@ export function PopupReviewDialog({
   const [previewing, setPreviewing] = useState(false);
   const checksId = useId();
   const sureErrorId = useId();
-  const ownId = useId();
+  const whyOffId = useId();
   const own = popup.ownDraft;
   const draft = draftToApprove(popup);
   const signUp = draft?.content?.layout === 'sign-up';
+  // The Market's switch (config `guestSignUpForms`): the API refuses the approval while it is off.
+  const off = signUp && popup.signUpForms === false;
   const design = draft?.content?.picture ?? null;
   const draftRef = draft?.content?.offer ?? null;
   const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
@@ -107,8 +109,8 @@ export function PopupReviewDialog({
               </Button>
               <Button
                 loading={command.pending}
-                softDisabled={own || draft === null}
-                aria-describedby={own ? ownId : undefined}
+                softDisabled={own || off || draft === null}
+                aria-describedby={own || off ? whyOffId : undefined}
                 onClick={() => void approve()}
               >
                 {t('action')}
@@ -116,7 +118,11 @@ export function PopupReviewDialog({
             </>
           )
         }
-        actionsNote={own && !stale ? <span id={ownId}>{t('own')}</span> : null}
+        actionsNote={
+          (own || off) && !stale ? (
+            <span id={whyOffId}>{t(own ? 'own' : 'sign-up-off-note')}</span>
+          ) : null
+        }
       >
         {draft === null ? (
           <Banner tone="info">{t('no-draft')}</Banner>
@@ -173,11 +179,11 @@ export function PopupReviewDialog({
               <p className="text-sm">{t('checks-body')}</p>
             </section>
             {signUp ? (
-              <Banner tone="attention" title={t('sign-up-first-title')}>
-                {t('sign-up-first-body')}
+              <Banner tone="attention" title={t(off ? 'sign-up-off-title' : 'sign-up-first-title')}>
+                {t(off ? 'sign-up-off-body' : 'sign-up-first-body')}
               </Banner>
             ) : null}
-            {own ? null : (
+            {own || off ? null : (
               <div className="flex flex-col gap-1">
                 <CheckboxRow
                   label={t('confirm')}

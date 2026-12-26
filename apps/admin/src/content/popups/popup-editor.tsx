@@ -415,6 +415,11 @@ export function PopupEditor({
           {t('pending-body')}
         </Banner>
       ) : null}
+      {detail?.signUpForms === false && !archived && form.layout === 'sign-up' ? (
+        <Banner tone="attention" title={t('sign-up-off-title')}>
+          {t(detail.live === null ? 'sign-up-off-body' : 'sign-up-off-live')}
+        </Banner>
+      ) : null}
       {detail !== null && detail.attention.includes('target-not-served') ? (
         <Banner tone="attention" title={t('not-served-title')}>
           {t('not-served-body')}

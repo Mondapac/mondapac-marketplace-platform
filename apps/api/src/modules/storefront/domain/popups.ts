@@ -1058,11 +1058,21 @@ export function unservedTargets(targeting: PopupTargeting): Problems {
   return found;
 }
 
-/** All a version has that the buyer site cannot show: its layout, and {@link unservedTargets}. */
+/** The code of {@link unservedParts} for a sign-up form of a Market where they are turned off. */
+export const SIGN_UP_OFF = 'switched-off';
+
+/**
+ * All a version has that the buyer site cannot show: its layout, a sign-up form while the Market has
+ * them turned off (`signUpForms` false; code {@link SIGN_UP_OFF}), and {@link unservedTargets}.
+ */
 export const unservedParts = (
   content: PopupContent | null,
   targeting: PopupTargeting | null,
+  signUpForms: boolean,
 ): Problems => [
+  ...(content?.layout === 'sign-up' && !signUpForms
+    ? [{ path: 'content.layout', code: SIGN_UP_OFF }]
+    : []),
   ...(content !== null && UNSERVED_LAYOUTS.includes(content.layout)
     ? [{ path: 'content.layout', code: 'not-served' }]
     : []),

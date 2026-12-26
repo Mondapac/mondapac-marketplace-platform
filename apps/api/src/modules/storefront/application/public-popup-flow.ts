@@ -25,6 +25,7 @@ import { plainProductName, popupTextPrefix, popupWordsIn } from '../domain/popup
 import { wireOfferLine, type WireOfferLine } from '../domain/slider-public';
 import type { PopupOfferFacts } from './ports/popup-offers';
 import { campaignShowings, popupRef } from './campaign-display';
+import { signUpFormsOn } from './guest-sign-up-forms';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
@@ -332,6 +333,7 @@ async function readPublishedPopup(
   if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
   const ask = parsed.value;
   const now = deps.clock.now();
+  const signUpForms = signUpFormsOn(deps, context);
 
   // 1. Our own rows, in one read-only unit of the request's Market.
   const read = await deps.unitOfWork.run<
@@ -367,6 +369,8 @@ async function readPublishedPopup(
         // A row that no longer passes the checks is not served.
         if (content === null || targeting === null || timing === null) continue;
         if (!partsFit(content, targeting, timing)) continue;
+        // Turned off in the Market, a sign-up form is not shown, approved before or not.
+        if (content.layout === 'sign-up' && !signUpForms) continue;
         candidates.push({ record, versionNo: version.versionNo, content, targeting, timing });
       }
       return ok({ settings, all, candidates });

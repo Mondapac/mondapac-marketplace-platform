@@ -45,6 +45,7 @@ export class PopupSummaryBody {
     type: [String],
     enum: [
       'target-not-served',
+      'sign-up-off',
       'target-gone',
       'offer-missing',
       'offer-ended',
@@ -57,7 +58,7 @@ export class PopupSummaryBody {
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
       'live version is aimed, in part or in whole, at a delivery area saved before areas ' +
-      'had codes, which the buyer site cannot use. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
+      'had codes, which the buyer site cannot use. sign-up-off: a sign-up form while the Market has them turned off, so nobody sees it. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
       'over, or on hold, not started or without a special now, so it is hidden. ' +
       'offer-extended: it ends with its offer, which now ends later. no-translation: a word of it ' +
       'has no Reviewed translation in a Published language, whose buyers read it in English. Only in the list ' +
@@ -251,6 +252,13 @@ export class PopupDetailBody extends PopupSummaryBody {
       'Fields of the draft with a blocked word (a warning; the draft is saved all the same).',
   })
   blockedFields!: string[];
+  @ApiProperty({
+    description:
+      'Whether this Market may show sign-up forms (Market configuration). False: approve and resume ' +
+      'refuse one (storefront.popup-target-not-served, `content.layout`: `switched-off`) and ' +
+      'buyers see none.',
+  })
+  signUpForms!: boolean;
   @ApiProperty({ description: 'The draft was sent for approval.' }) pending!: boolean;
   @ApiProperty({
     type: Object,
@@ -479,6 +487,7 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     draft: view.draft === null ? null : popupVersionBody(view.draft),
     live: view.live === null ? null : popupVersionBody(view.live),
     blockedFields: [...view.blockedFields],
+    signUpForms: view.signUpForms,
     pending: view.pending,
     offers: Object.fromEntries(
       Object.entries(view.offers).map(([key, offer]) => [key, popupOfferBody(offer)]),

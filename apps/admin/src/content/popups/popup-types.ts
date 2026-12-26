@@ -81,6 +81,7 @@ export const SCOPES_WITH_ID: readonly PopupPageScope[] = [
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
 export const POPUP_ATTENTION = [
   'target-not-served',
+  'sign-up-off',
   'target-gone',
   'offer-missing',
   'offer-ended',
@@ -338,6 +339,8 @@ export interface PopupDetail extends PopupSummary {
   readonly offers: Readonly<Record<string, PopupOfferView>>;
   /** Who sent the draft that waits for approval; null when none waits. */
   readonly submittedBy: PopupStaff | null;
+  /** Whether the Market may show sign-up forms; absent: an API of before the switch. */
+  readonly signUpForms?: boolean;
   /** The signed-in admin wrote or sent the draft that waits, so a second one must approve it. */
   readonly ownDraft: boolean;
   /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */

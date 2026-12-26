@@ -244,6 +244,8 @@ describe.each([
   let deps: PublishedPopupDependencies;
   let blockedTerms: readonly string[];
   let areasDown: boolean;
+  /** The Markets that have sign-up forms turned on. */
+  let formsOn: Set<string>;
   let outbox: RecordingOutbox;
   let translations: MemoryPageTranslations;
   /** What the owners of a popup's targets and numbers answer; null: they do not. */
@@ -254,6 +256,7 @@ describe.each([
   let statsAsked: [readonly string[], string][];
   beforeEach(() => {
     areasDown = false;
+    formsOn = new Set([code]);
     tree = [
       { id: MEAT, parentId: null, slug: 'meat', name: 'Meat' },
       { id: CATEGORY, parentId: MEAT, slug: 'lamb', name: 'Lamb' },
@@ -322,6 +325,7 @@ describe.each([
       offers,
       terms: new IntlPopupTerms(markets),
       blockedWords: { termsFor: () => blockedTerms },
+      guestSignUpForms: { enabledIn: (marketId) => formsOn.has(marketId) },
       slides: undefined as never,
       links: {
         categories: () =>
@@ -542,6 +546,39 @@ describe.each([
       expect((await askLater()).popups).toEqual([]);
       await value(run(ResumeStorefrontPopup, admin, { popup: popup.id }));
       expect((await askLater()).popups.map(({ id: each }) => each)).toEqual([popup.id]);
+    });
+
+    it.each([
+      ['turned off in this Market', () => (formsOn = new Set([otherCode]))],
+      ['without a switch at all', () => (deps = { ...deps, guestSignUpForms: undefined })],
+    ])('is neither approved, resumed nor shown while the forms are %s', async (_name, turnOff) => {
+      const running = await approvedForm();
+      const waiting = await submitted(editor, signUp());
+      const promo = await live();
+      expect(running.signUpForms).toBe(true);
+      const off = {
+        code: 'storefront.popup-target-not-served',
+        fields: [{ path: 'content.layout', code: 'switched-off' }],
+      };
+      turnOff();
+      expect(
+        await errorOf(
+          run(ApproveStorefrontPopup, admin, { popup: waiting.id, body: { versionNo: 1 } }),
+        ),
+      ).toEqual(off);
+      // One approved before is hidden, says so, and can still be paused; every other popup goes on.
+      expect((await askLater()).popups.map(({ id: each }) => each)).toEqual([promo.id]);
+      expect(await value(run(ViewStorefrontPopup, reader, { popup: running.id }))).toMatchObject({
+        signUpForms: false,
+        attention: ['sign-up-off'],
+      });
+      expect(
+        await value(run(ListStorefrontPopups, reader, { query: { kind: 'sign-up' } })),
+      ).toMatchObject({ items: [{ attention: ['sign-up-off'] }, { attention: [] }] });
+      await value(run(PauseStorefrontPopup, pauser, { popup: running.id }));
+      expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: running.id }))).toEqual(off);
+      // Writing and sending one goes on, so it can be ready before the switch.
+      await submitted(editor, signUp());
     });
 
     it('is not approved while a part of its draft is damaged', async () => {

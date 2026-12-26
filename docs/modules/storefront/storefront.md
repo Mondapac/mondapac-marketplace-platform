@@ -1049,6 +1049,15 @@ second person approves it, and it must not be approved before the list at the en
   earlier must be changed by hand). Source totals leave out browsers without a letter, so compare by arm. A test that a used-up popup share leaves checkout sign-in
   working is in `customer-email-code.e2e.spec.ts`.
 
+## Guest sign-up PR 1.4: the Market switch, and pictures (26 Dec 2026)
+
+- **Switch**: Market config `guestSignUpForms.enabled`, off when false or absent (AU: false). While it is
+  off approve and resume refuse a sign-up form (`storefront.popup-target-not-served`, `content.layout`:
+  `switched-off`), the public answer has none, one approved before gets the attention `sign-up-off`, and
+  `signUpForms: false` in the popup's detail lets the panel say why. Writing, previewing, sending for
+  approval, pausing and archiving go on. It is configuration, not a panel setting: turning it on is a
+  reviewed change and a restart, after the list "Before a sign-up form is approved" above.
+
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
 - Ten system pages with the template `system.info` (slots `body`: text-block / image-text, 1-10;
