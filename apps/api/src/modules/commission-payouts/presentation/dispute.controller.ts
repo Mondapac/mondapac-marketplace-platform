@@ -69,7 +69,13 @@ const SELECTOR_QUERIES = [
   { name: 'view', required: false, enum: DISPUTE_LIST_VIEWS },
   { name: 'status', required: false, enum: DISPUTE_STATUSES, description: "Stripe's status." },
   { name: 'money', required: false, enum: DISPUTE_MONEY_STATES },
-  { name: 'q', required: false, description: 'A dispute id or an order id, exact.' },
+  {
+    name: 'q',
+    required: false,
+    description:
+      'A dispute id or an order id, exact, or an order reference (MP-7K3D-9QXA, the seller part ' +
+      'optional), which needs ordering.order.view (else `q` `not-allowed`).',
+  },
   { name: 'search', required: false, description: 'Store name, 2 to 80 characters.' },
   { name: 'sellerId', required: false, description: 'The cases with a seller order of it.' },
   { name: 'from', required: false, description: `Opened at or after. ${ISO}` },
@@ -179,7 +185,7 @@ export class AdminDisputesController {
     description:
       'Needs commission-payouts.dispute.view. `format` is csv (default) or xlsx. `columns` is ' +
       `the comma-separated optional columns in the order shown (${DISPUTE_EXPORT_COLUMNS.join(', ')}); ` +
-      'dispute id, order id, sellers, stage, amount, currency and opened are always there; ' +
+      'dispute id, order id, order reference (empty without ordering.order.view), sellers, stage, amount, currency and opened are always there; ' +
       "amounts are decimals of the currency. Stripe's dispute id is never written. The cases " +
       'are `ids` (comma-separated, at most 200; an id that is not a case of the Market refuses ' +
       'the whole file as not found) or the selector keys of the list, at most 10,000 (more: ' +

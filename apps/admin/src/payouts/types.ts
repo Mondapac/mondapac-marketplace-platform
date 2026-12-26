@@ -81,10 +81,17 @@ export interface PayoutLimits {
 export interface PayoutDetail extends PayoutRow {
   readonly approval: {
     readonly approvedBy: string;
+    readonly approvedByName: string | null;
     readonly approvedAt: string;
     readonly approvedTransfer: PayoutMoney;
   } | null;
-  readonly items: readonly { readonly sellerOrderId: string; readonly amount: PayoutMoney }[];
+  readonly items: readonly {
+    readonly sellerOrderId: string;
+    /** The order and `MP-7K3D-9QXA-2`; null when the admin may not see orders. */
+    readonly orderId: string | null;
+    readonly reference: string | null;
+    readonly amount: PayoutMoney;
+  }[];
   readonly accountReadiness: 'ready' | 'not-ready' | 'unknown';
   readonly lastBankChangeAt: string | null;
   /** False when nobody could say, or this admin may not see it: the null above says nothing. */

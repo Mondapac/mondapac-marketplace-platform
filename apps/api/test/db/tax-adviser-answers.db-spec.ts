@@ -240,7 +240,7 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
     const actingAs = {
       ...admin,
       actor: { ...admin.actor, actingAs: { adminAccountId: randomUUID() } },
-    } as CallContext;
+    } as unknown as CallContext;
     expect(await listAdviserAnswers(deps, actingAs)).toEqual(denied);
     expect(await recordAdviserAnswer(deps, actingAs, recording)).toEqual(denied);
 

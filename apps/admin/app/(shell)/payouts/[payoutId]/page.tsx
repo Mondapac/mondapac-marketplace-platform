@@ -7,6 +7,8 @@ import {
   VIEW_PERMISSION,
   type PayoutDetail,
 } from '../../../../src/payouts/types.ts';
+import { ORDER_VIEW_PERMISSION } from '../../../../src/sales/order-name.tsx';
+import { SELLER_VIEW_PERMISSION } from '../../../../src/offer-review/standing.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
@@ -71,6 +73,8 @@ export default async function PayoutPage({
       initial={result.body}
       zone={localZone(session.timezone, session.marketTimezone)}
       canApprove={session.permissionKeys.includes(APPROVE_PERMISSION)}
+      canOpenOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}
+      canOpenSellers={session.permissionKeys.includes(SELLER_VIEW_PERMISSION)}
       accountId={session.accountId}
       csrfToken={session.csrfToken}
     />,

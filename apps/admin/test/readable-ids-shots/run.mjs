@@ -37,6 +37,7 @@ const pages = [
   ['review', 'Open seller'],
   ['request', 'Open seller'],
   ['dispute', 'Cedar Lane Halal Meats'],
+  ['payout', 'Cedar Lane Halal Meats'],
   ['policy', 'first rules'],
 ];
 for (const [name, ready] of pages) {

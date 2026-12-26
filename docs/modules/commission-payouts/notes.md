@@ -105,7 +105,8 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
   and currency; any other record under the key raises PayoutAlert `transfer-unmatched` and changes
   nothing.
 - An error at one seller does not stop the run: PayoutAlert `run-failed`, the count `failed` in the
-  run's log line, and another look an hour later (design 4.7).
+  run's log line, and another look an hour later (design 4.7). The reconcile job does the same per
+  payout: `reconcile-failed`, the count `errors`, asked again in the next pass.
 - `PayoutRepository.position` reads a seller's items and payouts apart. Never read many items with
   their payout as a relation: Prisma sends the four key columns of every item and refuses the query
   from 10,922 items on (P2029).
@@ -369,6 +370,22 @@ a new state after `paid` must keep the moment of payment somewhere else first.
 
 `SellersSellerPayoutAccess.eligible` reads `approved` of `sellingEligibility`, not `eligible`: a seller whose GST status closes it
 for buying keeps getting the money of the orders it has. Suspension, a missing number and a claim conflict still stop a payout.
+
+## Order references and admin names on the admin pages (accounting PR 0.2, 2026-12-26)
+
+The payout page, the Disputes list, its export and the case page name an order by its reference (`MP-7K3D-9QXA`, a
+seller's part `MP-7K3D-9QXA-2`) and an admin by the display name.
+
+- **Order references** come from ordering through the port `OrderLabels`. Ordering imports this module, so
+  `CommissionPayoutsDisputesModule` binds the port at start, as with payments. The read runs as the admin
+  (`ordering.order.view`), outside this module's unit of work, in calls of at most 500 ids. A missing key or a failed
+  read gives no references: the fields are null and the panel shows the short id. Reading a page never fails for it.
+- **A search by reference** is the opposite and fails closed: see
+  docs/design/domain/commission-payouts-admin-disputes-list.md.
+- **Admin names** (`approvedByName`, `decidedByName`) come from identity's `changeActors`, 100 accounts a call; an account
+  without a name is null.
+- **Logs** name neither references, search text nor names.
+- **Release:** API before the admin panel. The other way round the new panel reads missing fields.
 
 ## Speed of the accounting lists (accounting 0.6, 2026-12-26)
 

@@ -10,6 +10,8 @@ import { Client } from 'pg';
 import type { AuditEntry } from '@mondapac/shared-kernel';
 import { AllowingStepUp } from '../support/commission-payouts-fakes';
 import {
+  FakeAdminNames,
+  FakeOrderLabels,
   FakeSellerNames,
   RecordingSecurityEvents,
 } from '../support/commission-payouts-dispute-fakes';
@@ -1295,6 +1297,8 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         prerequisites: new ScriptedPrerequisites(),
         payments,
         sellerNames: new FakeSellerNames(),
+        orderLabels: new FakeOrderLabels(),
+        adminNames: new FakeAdminNames(),
         securityEvents: security,
         stepUp,
         audit,

@@ -24,6 +24,12 @@ export class LateBoundProgramPeers implements ProgramPeers {
     return this.#bound === null ? Promise.resolve(null) : this.#bound.planNames(context);
   }
 
+  memberLevels(context: CallContext, accountIds: readonly Id<'Account'>[]) {
+    return this.#bound === null
+      ? Promise.resolve(null)
+      : this.#bound.memberLevels(context, accountIds);
+  }
+
   adminNames(context: CallContext, accountIds: readonly Id<'Account'>[]) {
     return this.#bound === null
       ? Promise.resolve(new Map<string, string>())

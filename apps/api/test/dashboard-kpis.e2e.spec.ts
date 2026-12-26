@@ -132,6 +132,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       campaignLinkSales: null,
       friendReferrals: null,
       shopReferrals: null,
+      pointsProgram: null,
       deliveryCosts: null,
       deliveryCostsToCheck: null,
       netRevenue: null,
@@ -242,9 +243,15 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
     next = err({ code: 'access.denied' });
     await get('?period=30d&sections=finance,dispute-rate');
     await get('?period=30d&sections=finance%2Cdispute-rate');
+    await get('?period=30d&sections=points-program');
     await get('?period=30d');
     const named = { period: '30d', sections: new Set(['finance', 'dispute-rate']) };
-    expect(calls).toEqual([named, named, { period: '30d', sections: null }]);
+    expect(calls).toEqual([
+      named,
+      named,
+      { period: '30d', sections: new Set(['points-program']) },
+      { period: '30d', sections: null },
+    ]);
   });
 
   it('answers an error section without numbers', async () => {
@@ -266,6 +273,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       campaignLinkSales: { status: 'error' },
       friendReferrals: { status: 'error' },
       shopReferrals: { status: 'error' },
+      pointsProgram: null,
       deliveryCosts: { status: 'error' },
       netRevenue: { status: 'error' },
       sellerSignUps: { status: 'error' },
@@ -300,6 +308,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       campaignLinkSales: { status: 'error' },
       friendReferrals: { status: 'error' },
       shopReferrals: { status: 'error' },
+      pointsProgram: null,
       abandonedCarts: { status: 'error' },
       finance: null,
     });
@@ -325,6 +334,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       campaignLinkSales: null,
       friendReferrals: null,
       shopReferrals: null,
+      pointsProgram: null,
       shoppingFunnel: null,
       reviews: null,
       guestSignUps: null,

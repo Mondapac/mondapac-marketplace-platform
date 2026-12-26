@@ -512,6 +512,20 @@ own "Try again". There is no sum of the two rewards: a held-back half could be w
 
 Deploy: the API first, then the panel; on a rollback the panel first, for the same reason as Coupons.
 
+### The points program (marketing plan PR 6.9)
+
+The section `pointsProgram` (`?sections=points-program`, read only by name): the keys of `discountCost` and
+`loyalty.program.view`, null without one of them. What it counts is in reporting's notes. States: `available`,
+`not-enough-data` and `off`. Points are digit strings.
+
+The panel: the last row of the page, titled with the name of the points, or "Points program" before they have
+one and when the card failed. The words are those of the points report. "View members" needs
+`loyalty.member.view`; "Open the report" needs no key beyond the card's. On a phone the label of the warning
+level has a line of its own. Both pages come with PR 6.6.
+
+Deploy: the API first, then the panel; on a rollback the panel first: an older API refuses the name of the
+section and the whole page fails.
+
 ### Delivery costs (delivery cost report, PR 1.4)
 
 `GET dashboard/admin/kpis` gains the section `deliveryCosts` (key `reporting.delivery-report.view`,

@@ -17,7 +17,7 @@ in light and dark, at the widths named in `run.mjs` (1440, 1280, 1024, 768 and 3
 - Analytics > Sellers adds `sign-ups-few` (fewer sign-ups than a share or a time needs).
 - Analytics > Marketing: `full` is phase 0 (nothing Mondapac pays for is on), `mk-all` everything on,
   `mk-points` and `mk-points-few` rewards taken with points,
-  `mk-preparing` older orders still being read, `mk-empty`, `mk-held-back` (sales by campaign link), `mk-ref-few`, `mk-ref-one`, `mk-ref-failed` (referrals: few, one half off, one half failed), and the shared `p2-thin`, `p2-failed`, `loading`.
+  `mk-preparing` older orders still being read, `mk-empty`, `mk-held-back` (sales by campaign link), `mk-ref-few`, `mk-ref-one`, `mk-ref-failed` (referrals: few, one half off, one half failed), `mk-pp-held`, `mk-pp-closed`, `mk-pp-owed-held`, `mk-pp-few`, `mk-pp-closed-few`, `mk-pp-failed` (the points program), and the shared `p2-thin`, `p2-failed`, `loading`.
 - The run prints whether a page scrolls sideways and any headline figure on two lines; both must be none.
 - Drill-down: `analytics-orders-drill-focus` (keyboard focus on a status link), `dashboard-drill-hover`
   (a pointer on a day of the revenue chart) and `dashboard-drill-tap` (the first tap on a phone); the

@@ -279,7 +279,7 @@ export async function listMembers(
   });
 }
 
-const NO_FILTER: PointsMemberFilter = {
+export const NO_FILTER: PointsMemberFilter = {
   view: 'all',
   minPoints: null,
   maxPoints: null,
