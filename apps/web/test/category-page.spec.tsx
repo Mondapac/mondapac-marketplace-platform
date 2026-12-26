@@ -105,7 +105,7 @@ vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
   },
 }));
 
-const { default: CategoryPage, generateMetadata } = await import('../app/c/[slug]/page.tsx');
+const { default: CategoryPage, generateMetadata } = await import('../app/(shop)/c/[slug]/page.tsx');
 
 const props = (slug: string, query: Record<string, string> = {}) => ({
   params: Promise.resolve({ slug }),

@@ -46,7 +46,7 @@ vi.mock('../src/storefront/api.ts', () => ({
   apiGetBytes: () => Promise.resolve({ kind: 'failed' }),
 }));
 
-const { default: StorePage, generateMetadata } = await import('../app/s/[slug]/page.tsx');
+const { default: StorePage, generateMetadata } = await import('../app/(shop)/s/[slug]/page.tsx');
 
 afterEach(() => {
   reads.length = 0;

@@ -64,6 +64,11 @@ export interface NavigationProgressProps {
   /** The bar's track and fill. The default is the panels' 2 px accent line (styles.css). */
   readonly className?: string;
   readonly barClassName?: string;
+  /**
+   * A navigation that a button started, not a link: the bar shows as for a link's click, until this
+   * is false again, the route changes or {@link PROGRESS_GIVE_UP_MS}. Only for a move to another page.
+   */
+  readonly active?: boolean;
 }
 
 /**
@@ -82,15 +87,28 @@ export function NavigationProgress({
   label,
   className = 'mp-nav-progress',
   barClassName = 'mp-nav-progress-bar',
+  active = false,
 }: NavigationProgressProps) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [reduced, setReduced] = useState(false);
   const timers = useRef<{ show?: number; giveUp?: number }>({});
+  /** The bar that runs is a link's, so the end of `active` leaves it. */
+  const byLink = useRef(false);
 
   const clearTimers = () => {
     window.clearTimeout(timers.current.show);
     window.clearTimeout(timers.current.giveUp);
     timers.current = {};
+  };
+  const start = () => {
+    clearTimers();
+    setPhase('waiting');
+    timers.current.show = window.setTimeout(() => setPhase('shown'), PROGRESS_DELAY_MS);
+    timers.current.giveUp = window.setTimeout(end, PROGRESS_GIVE_UP_MS);
+  };
+  const end = () => {
+    clearTimers();
+    setPhase('idle');
   };
 
   useEffect(() => {
@@ -105,13 +123,8 @@ export function NavigationProgress({
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (navigationTarget(event, new URL(window.location.href)) === null) return;
-      clearTimers();
-      setPhase('waiting');
-      timers.current.show = window.setTimeout(() => setPhase('shown'), PROGRESS_DELAY_MS);
-      timers.current.giveUp = window.setTimeout(() => {
-        clearTimers();
-        setPhase('idle');
-      }, PROGRESS_GIVE_UP_MS);
+      byLink.current = true;
+      start();
     };
     // Capture on window: before React's handlers on the document, which may stop the event.
     window.addEventListener('click', onClick, { capture: true });
@@ -122,10 +135,15 @@ export function NavigationProgress({
   }, []);
 
   // The new route has rendered: the bar goes away (or never shows, when it was fast).
+  useEffect(end, [route]);
   useEffect(() => {
-    clearTimers();
-    setPhase('idle');
-  }, [route]);
+    if (!active) return undefined;
+    byLink.current = false;
+    start();
+    return () => {
+      if (!byLink.current) end();
+    };
+  }, [active]);
 
   const shown = phase === 'shown';
   return (

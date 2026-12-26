@@ -54,7 +54,7 @@ const OFFER = {
 };
 
 const page = async (code: string) => {
-  const module = await import('../app/invite/friend/[code]/page.tsx');
+  const module = await import('../app/(shop)/invite/friend/[code]/page.tsx');
   return module.default({ params: Promise.resolve({ code }) });
 };
 
@@ -115,7 +115,7 @@ describe('/invite/friend/<code>', () => {
   });
 
   it('is not indexed, and its address is not printed, passed on or asked a menu for', async () => {
-    const { generateMetadata } = await import('../app/invite/friend/[code]/page.tsx');
+    const { generateMetadata } = await import('../app/(shop)/invite/friend/[code]/page.tsx');
     const head = await generateMetadata();
     expect(head).toMatchObject({
       name: 'friend.title store.title',

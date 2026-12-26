@@ -25,10 +25,10 @@ import { ReviewReminder } from '../reviews/review-reminder.tsx';
 import { Dock } from './dock.tsx';
 import { Footer } from './footer.tsx';
 import { Header } from './header.tsx';
-import { NavigationProgress } from './navigation-progress.tsx';
 import { PageFrame } from './page-frame.tsx';
 import { Rail } from './rail.tsx';
 import { SearchView } from './search-view.tsx';
+import { ShellProgress } from './shell-progress.tsx';
 import type { MegaMenuAnswer } from '../storefront/mega-menu.ts';
 import type { Departments, LiveCart } from '../cart/live-cart.ts';
 import { StoreProvider, type PhotoBase } from './store-context.tsx';
@@ -49,6 +49,7 @@ export function StoreShell({
   analyticsAvailable = false,
   campaignsAvailable = false,
   signIn,
+  customer = null,
   live = false,
   assistant = null,
   megaMenu,
@@ -73,6 +74,8 @@ export function StoreShell({
   readonly campaignsAvailable?: boolean;
   /** The account the sample log-in signs in to, until customer sessions are wired. */
   readonly signIn: CheckoutCustomer;
+  /** The signed-in customer when this page's server read it; null: the browser asks. */
+  readonly customer?: CheckoutCustomer | null;
   /** The storefront talks to the API: sign-in, sign-out and the session are real. */
   readonly live?: boolean;
   /** What the server knows of the buyer assistant; null (off) renders nothing. The browser asks the rest. */
@@ -91,11 +94,12 @@ export function StoreShell({
       departments={departments}
       initialDeliverTo={deliverTo}
       deliverGuess={deliverGuess}
+      initialCustomer={customer}
       live={live}
     >
       <SupportEmailProvider email={content.supportEmail ?? null}>
         <div className="page">
-          <NavigationProgress />
+          <ShellProgress />
           <BrowsePanel
             categories={content.categories}
             shortcuts={content.shortcuts}

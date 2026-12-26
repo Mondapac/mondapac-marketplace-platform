@@ -465,7 +465,7 @@ describe('Routes', () => {
   });
 
   const productRoute = async (id: string, query?: { v?: string | string[] }) => {
-    const { default: route } = await import('../app/p/[id]/page.tsx');
+    const { default: route } = await import('../app/(shop)/p/[id]/page.tsx');
     const shell = (await route({
       params: Promise.resolve({ id }),
       ...(query === undefined ? {} : { searchParams: Promise.resolve(query) }),
@@ -478,7 +478,7 @@ describe('Routes', () => {
     return content.type(content.props);
   };
   const categoryRoute = async (params: { slug: string }, query = {}) => {
-    const { default: route } = await import('../app/c/[slug]/page.tsx');
+    const { default: route } = await import('../app/(shop)/c/[slug]/page.tsx');
     return route({ params: Promise.resolve(params), searchParams: Promise.resolve(query) });
   };
 
@@ -519,7 +519,7 @@ describe('Routes', () => {
     const otherPage = (other as ReactElement<{ children: ReactElement[] }>).props
       .children[1] as ReactElement<{ initialVariantId?: string }>;
     expect(otherPage.props.initialVariantId).toBeUndefined();
-    const { generateMetadata } = await import('../app/p/[id]/page.tsx');
+    const { generateMetadata } = await import('../app/(shop)/p/[id]/page.tsx');
     const meta = await generateMetadata({ params: Promise.resolve({ id: 'rice' }) });
     expect(JSON.stringify(meta.alternates)).not.toContain('v=');
   });
@@ -540,7 +540,7 @@ describe('Routes', () => {
   });
 
   const brandRoute = async (slug: string, query = {}) => {
-    const { default: route } = await import('../app/brands/[slug]/page.tsx');
+    const { default: route } = await import('../app/(shop)/brands/[slug]/page.tsx');
     return route({ params: Promise.resolve({ slug }), searchParams: Promise.resolve(query) });
   };
 
@@ -562,7 +562,7 @@ describe('Routes', () => {
   });
 
   it('gives the brands page its crumbs, and nothing for the full list, an unknown host or sample data', async () => {
-    const { default: brands } = await import('../app/brands/page.tsx');
+    const { default: brands } = await import('../app/(shop)/brands/page.tsx');
     expect(scriptOf(jsonLdOf(await brands()))).toMatchObject({
       '@type': 'BreadcrumbList',
       itemListElement: [
@@ -636,7 +636,7 @@ describe('Routes', () => {
   });
 
   it('gives the home page WebSite and OnlineStore on a listed host only', async () => {
-    const { default: home } = await import('../app/(home)/page.tsx');
+    const { default: home } = await import('../app/(shop)/(home)/page.tsx');
     const data = scriptOf(jsonLdOf(await home()))!;
     expect((data['@graph'] as Node[]).map((n) => n['@type'])).toEqual(['WebSite', 'OnlineStore']);
     expect(JSON.stringify(data)).not.toMatch(/legalName|taxID|address|contactPoint/u);

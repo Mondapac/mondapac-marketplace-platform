@@ -26,7 +26,7 @@ vi.mock('next-intl/server', () => ({
     Promise.resolve(createTranslator({ locale: 'en', messages, namespace: namespace as 'store' })),
 }));
 
-const { default: CategoryPage } = await import('../app/c/[slug]/page.tsx');
+const { default: CategoryPage } = await import('../app/(shop)/c/[slug]/page.tsx');
 
 const html = async (slug: string, query: Record<string, string> = {}) =>
   renderToStaticMarkup(

@@ -29,7 +29,7 @@ vi.mock('next-intl/server', () => ({
 
 const { indexingOn } = await import('../src/seo/indexing.ts');
 const { proxy } = await import('../proxy.ts');
-const { generateMetadata } = await import('../app/layout.tsx');
+const { generateMetadata } = await import('../app/(shop)/layout.tsx');
 const { default: robots } = await import('../app/robots.ts');
 const source = await vi.importActual<{ SAMPLE_DATA: boolean }>('../src/storefront/source.ts');
 

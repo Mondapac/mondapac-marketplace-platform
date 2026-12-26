@@ -1030,17 +1030,27 @@ export async function loadAccountOrder(id: string): Promise<AccountOrder | null 
   return withPickupAddresses(order, addresses.kind === 'ok' ? addresses.body : null);
 }
 
+/** What the page Stripe returns to knows of the order in its address. */
+export interface ReturnedOrder {
+  readonly reference: string | null;
+  /** The order's id while its payment event has not come: the API still has the cart it was made of. */
+  readonly waiting: string | null;
+}
+const NOT_READ: ReturnedOrder = { reference: null, waiting: null };
+
 /**
- * The reference the API gave one of the buyer's own orders, for a page that only knows its id (the
- * page Stripe returns to). Null on sample data, for a key that is not an order id and when the read
+ * One of the buyer's own orders, for a page that only knows its id. Nothing on sample data, for a key that is not an order id and when the read
  * fails: the page then says the number shows in the buyer's orders.
  */
-export async function loadOrderReference(id: string): Promise<string | null> {
-  if (!storefrontIsLive() || !isOrderId(id)) return null;
+export async function loadReturnedOrder(id: string): Promise<ReturnedOrder> {
+  if (!storefrontIsLive() || !isOrderId(id)) return NOT_READ;
   const read = await sessionGet(`orders/${id.toLowerCase()}`);
-  return read.kind === 'ok' && read.body !== null && typeof read.body === 'object'
-    ? (orderReferencesOf(read.body as Record<string, unknown>)?.reference ?? null)
-    : null;
+  if (read.kind !== 'ok' || read.body === null || typeof read.body !== 'object') return NOT_READ;
+  const body = read.body as Record<string, unknown>;
+  return {
+    reference: orderReferencesOf(body)?.reference ?? null,
+    waiting: body.status === 'pending-payment' ? id.toLowerCase() : null,
+  };
 }
 
 /**

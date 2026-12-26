@@ -6,11 +6,15 @@ vi.mock('../src/seo/metadata.ts', () => ({ pageMetadata: () => ({}), seoDescript
 const ORDER = '16fd2706-8baf-433b-82eb-8c7fada847da';
 // The API's own reference for the order; any other key has none to read.
 vi.mock('../src/storefront/source.ts', () => ({
-  loadOrderReference: (id: string) =>
-    Promise.resolve(id === '16fd2706-8baf-433b-82eb-8c7fada847da' ? 'MP-7K3D-9QXA' : null),
+  loadReturnedOrder: (id: string) =>
+    Promise.resolve(
+      id === '16fd2706-8baf-433b-82eb-8c7fada847da'
+        ? { reference: 'MP-7K3D-9QXA', waiting: id }
+        : { reference: null, waiting: null },
+    ),
 }));
 
-const { default: PaymentReturnRoute } = await import('../app/checkout/success/page.tsx');
+const { default: PaymentReturnRoute } = await import('../app/(checkout)/checkout/success/page.tsx');
 const { PaymentReturned, PaymentNotCompleted } = await import('../src/checkout/payment-result.tsx');
 
 const route = (params: Record<string, string>) =>
@@ -20,7 +24,7 @@ describe("Stripe's return URL after a bank check", () => {
   it('shows the order reference while the payment is confirmed', async () => {
     const page = await route({ order: ORDER });
     expect(page.type).toBe(PaymentReturned);
-    expect(page.props).toEqual({ reference: 'MP-7K3D-9QXA' });
+    expect(page.props).toEqual({ reference: 'MP-7K3D-9QXA', orderId: ORDER });
     expect((await route({ order: ORDER, redirect_status: 'succeeded' })).type).toBe(
       PaymentReturned,
     );
@@ -34,6 +38,6 @@ describe("Stripe's return URL after a bank check", () => {
   });
 
   it('shows no reference for an id that is not an order id', async () => {
-    expect((await route({ order: '<script>' })).props).toEqual({ reference: null });
+    expect((await route({ order: '<script>' })).props).toEqual({ reference: null, orderId: null });
   });
 });

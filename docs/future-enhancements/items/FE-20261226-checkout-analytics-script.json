@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-checkout-analytics-script",
+  "area": "storefront",
+  "title": "Google Analytics also loads on the checkout page",
+  "desc": "With analytics consent GA4 loads on every page, checkout with the card fields included, as before guest sign-up PR 4.1a. Checkout is a document of its own now, so it can be left out there alone, at the cost of the checkout steps in GA4. Ask the PCI adviser whether it may stay, and list it in the script inventory (PCI DSS 6.4.3).",
+  "src": "guest sign-up PR 4.1a",
+  "date": "2026-12-26",
+  "trig": "Before launch, with the PCI adviser",
+  "prio": "متوسط",
+  "status": "موکول"
+}

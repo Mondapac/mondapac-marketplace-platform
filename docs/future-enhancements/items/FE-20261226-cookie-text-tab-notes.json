@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-cookie-text-tab-notes",
+  "area": "storefront",
+  "title": "Name the notes kept in the browser tab in the cookie text",
+  "desc": "The AU cookie text (config/storefront-page-seeds/AU.json, section 6) does not name sf-checkout-draft (delivery, notes to sellers, discount code) or the notes of PR 4.1a: sf-stock-changes, sf-guest-lists, sf-placed-order, sf-cart-moving. All are in sessionStorage, needed for the cart and checkout, and go with the tab; none holds an address, an email or card data. The lawyer decides the words.",
+  "src": "guest sign-up PR 4.1a",
+  "date": "2026-12-26",
+  "trig": "Before launch, with the other cookie text changes",
+  "prio": "متوسط",
+  "status": "موکول"
+}

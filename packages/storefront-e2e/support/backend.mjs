@@ -279,13 +279,30 @@ export async function sellerSale(sellerKey, productName, bps) {
     (entry) => entry.status === 'ACTIVE' && (entry.productIds ?? []).includes(productId),
   );
   if (other) throw new Error(`${productName} already has an active sale (${other.id})`);
-  const created = await seller.ok('POST', '/promotions/seller/promotions', {
+  return runningPromotion(seller, {
     type: 'SELLER_SALE',
     name: `E2E sale ${Date.now().toString(36)}`,
-    funding: 'SELLER',
-    startsAt: new Date(Date.now() - 60_000).toISOString(),
     reward: { kind: 'PERCENT', bps },
     productIds: [productId],
+  });
+}
+
+/** A discount code of a seller (CART_CODE), a percentage off their part of the cart, running now. */
+export async function sellerCode(sellerKey, code, bps) {
+  return runningPromotion(await sellerSession(sellerKey), {
+    type: 'CART_CODE',
+    name: `E2E code ${code}`,
+    code,
+    reward: { kind: 'PERCENT', bps },
+  });
+}
+
+/** Makes a seller-funded promotion that runs from now, approved by the admin where it must be. */
+async function runningPromotion(seller, fields) {
+  const created = await seller.ok('POST', '/promotions/seller/promotions', {
+    funding: 'SELLER',
+    startsAt: new Date(Date.now() - 60_000).toISOString(),
+    ...fields,
   });
   const end = async () => {
     await seller.request('POST', `/promotions/seller/promotions/${created.id}/pause`, {});
@@ -294,7 +311,7 @@ export async function sellerSale(sellerKey, productName, bps) {
     if (created.status === 'PENDING_APPROVAL') {
       const queue = await (await admin()).ok('GET', '/promotions/admin/reviews');
       const item = queue.items.find((entry) => entry.promotion.id === created.id);
-      if (!item) throw new Error(`The sale ${created.id} is not in the admin review queue`);
+      if (!item) throw new Error(`The promotion ${created.id} is not in the admin review queue`);
       await (
         await admin()
       ).ok('PUT', `/promotions/admin/reviews/${item.review.id}`, {
@@ -303,8 +320,8 @@ export async function sellerSale(sellerKey, productName, bps) {
       });
     }
     const own = await seller.ok('GET', '/promotions/seller/promotions');
-    const sale = (own.items ?? []).find((entry) => entry.id === created.id);
-    if (sale?.status !== 'ACTIVE') throw new Error(`The sale is ${sale?.status}, not ACTIVE`);
+    const made = (own.items ?? []).find((entry) => entry.id === created.id);
+    if (made?.status !== 'ACTIVE') throw new Error(`${fields.name} is ${made?.status}, not ACTIVE`);
   } catch (error) {
     await end().catch(() => undefined);
     throw error;
