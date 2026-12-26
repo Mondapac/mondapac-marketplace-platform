@@ -96,9 +96,9 @@ export const defaultFingerprint = (texts: MailTexts): string =>
 
 function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null {
   if (text.trim() === '') return 'part.blank';
-  if (text.length > (part.type === 'subject' ? MAX_SUBJECT_LENGTH : MAX_PART_LENGTH)) {
-    return 'part.too-long';
-  }
+  const limit = part.type === 'subject' ? MAX_SUBJECT_LENGTH : MAX_PART_LENGTH;
+  // Also as the content rules read it: NFKC writes some letters out as up to eighteen.
+  if (text.length > limit || text.normalize('NFKC').length > limit) return 'part.too-long';
   if (HIDDEN.test(text)) return 'part.hidden-characters';
   const outsideSlots = text.replace(/\{\w+\}/gu, '');
   return /[{}]/u.test(outsideSlots) || !keepsSlots(part, text) ? 'part.slots' : null;

@@ -81,6 +81,7 @@ describe('an edited mail text', () => {
     expect(heading('  ')).toEqual([['part.blank', 'heading']]);
     expect(heading('x'.repeat(MAX_PART_LENGTH))).toEqual([]);
     expect(heading('x'.repeat(MAX_PART_LENGTH + 1))).toEqual([['part.too-long', 'heading']]);
+    expect(heading('\ufdfa'.repeat(MAX_PART_LENGTH))).toEqual([['part.too-long', 'heading']]);
     // A line break could start a header or a new part; a direction override or zero-width sign hides.
     for (const hidden of [
       '\r\n',
@@ -142,6 +143,11 @@ describe('an edited mail text', () => {
       ['paragraph.misplaced', 'added-1'],
     ]);
     expect(add({ ...long, after: next.id })).toEqual([['part.too-long', 'added-1']]);
+    // One letter that the content rules read as eighteen.
+    const ligatures = '\ufdfa'.repeat(MAX_PART_LENGTH);
+    expect(add({ ...long, after: next.id, text: ligatures })).toEqual([
+      ['part.too-long', 'added-1'],
+    ]);
   });
 
   it('keeps a safety line and what it speaks of, and a shared note', () => {
