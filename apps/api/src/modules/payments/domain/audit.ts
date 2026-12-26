@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { CHANGE_KINDS } from './payout-change';
+import { TRANSFER_PERMIT_REASONS } from './transfer-permit';
 
 // The audited actions of payments' payout-account safety (Phase 5 package 3 leftovers),
 // registered at boot with `registerAuditActions('payments', PAYMENTS_AUDIT_ACTIONS)`. Ids, kinds
@@ -77,6 +78,22 @@ export const TransferAbandoned = defineAuditAction({
   after: { sellerId: auditField.optional(auditField.id()) },
 });
 
+/** The audit target type of a permit for a transfer above the limit; the target id is its id. */
+export const TRANSFER_PERMIT_TARGET = 'payments.transfer-permit';
+
+/** An admin permitted one transfer above the Market's limit (accounting 0.4). */
+export const TransferPermitGranted = defineAuditAction({
+  action: 'payments.transfer-permit.granted',
+  targetType: TRANSFER_PERMIT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    sellerId: auditField.id(),
+    payoutId: auditField.id(),
+    amount: auditField.money(),
+    reason: auditField.enumOf(TRANSFER_PERMIT_REASONS),
+  },
+});
+
 /** The audit target type of a customer's data an admin exported; the target id is the account id. */
 export const CUSTOMER_ACCOUNT_TARGET = 'payments.customer-account';
 
@@ -111,6 +128,7 @@ export const PAYMENTS_AUDIT_ACTIONS = [
   TransferExecuted,
   TransferFenceBreached,
   TransferAbandoned,
+  TransferPermitGranted,
   CustomerPaymentsExported,
   CustomerDisputesExported,
 ] as const;

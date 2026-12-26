@@ -1,16 +1,13 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import {
-  blockReasonOfRefusal,
-  type BlockReason,
-  type Payout,
-  type PayoutState,
-} from '../domain/payout';
+import { blockReasonOfRefusal, type BlockReason, type Payout } from '../domain/payout';
+import { listedState, type ListedState } from '../domain/admin-payout-list';
 import { sellerVisibleHoldReason, type SellerVisibleHoldReason } from '../domain/payout-hold';
 import { isKnownZone, latestSlot, nextSlotAfter } from '../domain/payout-schedule';
 import type { MoneyView } from './payout-admin-flow';
 import type { PayoutDependencies } from './payout-dependencies';
 import { planSeller } from './payout-planning';
+import { stillToGo } from './split-flow';
 import { sellerIdOf } from './rate-flow';
 
 // What a seller sees of its payouts (package 6d; design 5.4): the estimated next payout with a
@@ -94,10 +91,13 @@ export async function viewNextPayout(
       const slotAt =
         due !== null ? (cursor?.nextSlotAt ?? now) : nextSlotAfter(schedule, zone, now);
       if (live !== null) {
+        // A payout in several transfers: what is still to come of it, and never how it is cut.
+        const { payouts } = await stillToGo(deps, market, live, []);
+        const coming = payouts.reduce((sum, part) => sum + part.transfer, 0n);
         return ok({
           slotAt,
           zone,
-          estimatedAmount: live.transfer > 0n ? moneyOf(live.transfer, live.currency) : null,
+          estimatedAmount: coming > 0n ? moneyOf(coming, live.currency) : null,
           blockReason: live.state === 'awaiting-approval' ? 'awaiting-approval' : null,
         });
       }
@@ -148,9 +148,12 @@ export interface OwnPayoutView {
   readonly reason: BlockReason | null;
 }
 
-export const SELLER_STATUS: Readonly<Record<PayoutState, SellerPayoutState | null>> = {
+export const SELLER_STATUS: Readonly<Record<ListedState, SellerPayoutState | null>> = {
   pending: 'scheduled',
   'awaiting-approval': 'awaiting-approval',
+  // A later part of a payout in several transfers waits for our check with the first one.
+  queued: 'awaiting-approval',
+  'queued-approved': 'scheduled',
   approved: 'scheduled',
   instructing: 'on-its-way',
   instructed: 'on-its-way',
@@ -164,7 +167,7 @@ export const SELLER_STATUS: Readonly<Record<PayoutState, SellerPayoutState | nul
 
 export const ownView = (payout: Payout): OwnPayoutView => ({
   payoutId: payout.id,
-  status: SELLER_STATUS[payout.state] ?? 'scheduled',
+  status: SELLER_STATUS[listedState(payout)] ?? 'scheduled',
   gross: moneyOf(payout.gross, payout.currency),
   netted: moneyOf(payout.netted, payout.currency),
   transfer: moneyOf(payout.transfer, payout.currency),

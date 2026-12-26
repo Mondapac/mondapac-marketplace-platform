@@ -6620,7 +6620,7 @@
       "note": "The amount can change before payout day if an order is refunded or disputed.",
       "block": {
         "below-minimum": "Your balance is under the minimum payout, so it moves to next week.",
-        "awaiting-approval": "Your first payout is waiting for a check by Mondapac.",
+        "awaiting-approval": "Your payout is waiting for a check by Mondapac.",
         "account-not-ready": "Your payout account is not ready, so nothing can be paid out yet.",
         "cooling-off": "You changed your bank account recently. Payouts start again once the waiting period ends.",
         "payouts-paused": "Payouts are paused for your store. Contact support if you need help.",
@@ -6685,7 +6685,7 @@
         "settled": "Settled",
         "unknown": "Unknown"
       },
-      "first-note": "First payout, checked by our team.",
+      "check-note": "Our team checks it before it is sent.",
       "not-sent-note": "Nothing was sent. It is proposed again.",
       "failed-note": "We will contact you.",
       "settled-note": "{amount} kept against what you owed.",

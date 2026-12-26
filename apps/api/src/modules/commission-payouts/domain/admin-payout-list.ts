@@ -1,5 +1,5 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
-import type { PayoutState } from './payout';
+import { PAYOUT_STATES, type Payout, type PayoutState } from './payout';
 import type { ApprovalMode } from './payout-terms';
 
 // The admin Payouts list (super list phase 4, list 21; CLAUDE.md rule 14): every payout of the
@@ -10,8 +10,19 @@ import type { ApprovalMode } from './payout-terms';
 // action exists: the only bulk action is Export.
 
 /**
- * The views (tabs) of the list and the states each one shows. A voided payout never happened and
- * a payout settled by netting sent no transfer: they show under `all` only.
+ * How a payout is listed: its state, and for a queued part of a split also whether an admin has
+ * approved the split. Before that it waits like the first part; after it, it is on its way.
+ */
+export type ListedState = PayoutState | 'queued-approved';
+export const LISTED_STATES: readonly ListedState[] = [...PAYOUT_STATES, 'queued-approved'];
+
+export const listedState = (payout: Pick<Payout, 'state' | 'approval'>): ListedState =>
+  payout.state === 'queued' && payout.approval !== null ? 'queued-approved' : payout.state;
+
+/**
+ * The views (tabs) of the list and the states each one shows. A voided payout never happened, a
+ * payout settled by netting sent no transfer, and a part that waits for its split to be approved is
+ * approved with the first part: they show under `all` only.
  */
 export const PAYOUT_LIST_VIEWS = [
   'all',
@@ -24,10 +35,10 @@ export const PAYOUT_LIST_VIEWS = [
 export type PayoutListView = (typeof PAYOUT_LIST_VIEWS)[number];
 
 export const PAYOUT_VIEW_STATES: Readonly<
-  Record<Exclude<PayoutListView, 'all'>, readonly PayoutState[]>
+  Record<Exclude<PayoutListView, 'all'>, readonly ListedState[]>
 > = Object.freeze({
   'awaiting-approval': ['awaiting-approval'],
-  sending: ['approved', 'instructing', 'instructed'],
+  sending: ['queued-approved', 'approved', 'instructing', 'instructed'],
   paid: ['paid'],
   failed: ['failed'],
   'not-sent': ['not-sent'],
@@ -56,7 +67,7 @@ export interface PayoutSlotCursor {
 /** Every field is an AND; null leaves it out. */
 export interface PayoutListFilter {
   /** The states of the view (null: every state). */
-  readonly states: readonly PayoutState[] | null;
+  readonly states: readonly ListedState[] | null;
   /** One state, inside the view. */
   readonly state: PayoutState | null;
   /** A payout id the admin pasted, exact. */
@@ -89,14 +100,19 @@ export interface PayoutActionSubject {
 }
 
 /** A hold stops a payout that has not reached payments yet. */
-export const HOLDABLE_STATES: readonly PayoutState[] = ['pending', 'awaiting-approval', 'approved'];
+export const HOLDABLE_STATES: readonly PayoutState[] = [
+  'pending',
+  'awaiting-approval',
+  'queued',
+  'approved',
+];
 
 /** The Market's payouts per state, whatever the filter: the counts of the views. */
-export type PayoutStateCounts = Readonly<Record<PayoutState, number>>;
+export type PayoutStateCounts = Readonly<Record<ListedState, number>>;
 
 /** The count of each view, from the per-state counts. */
 export function viewCounts(counts: PayoutStateCounts): Readonly<Record<PayoutListView, number>> {
-  const sum = (states: readonly PayoutState[]) =>
+  const sum = (states: readonly ListedState[]) =>
     states.reduce((total, state) => total + counts[state], 0);
   return {
     all: Object.values(counts).reduce((total, count) => total + count, 0),
@@ -118,5 +134,6 @@ export const PAYOUT_EXPORT_COLUMNS = [
   'state-changed',
   'outcome',
   'seller-id',
+  'part',
 ] as const;
 export type PayoutExportColumn = (typeof PAYOUT_EXPORT_COLUMNS)[number];

@@ -13,6 +13,8 @@ import type { PaymentsDependencies } from './payments-dependencies';
 
 export type TransferAlertKind =
   | 'amount-out-of-range'
+  /** Not a fault: money left above the limit, on an admin's permit. */
+  | 'above-limit-executed'
   | 'insufficient-platform-balance'
   | 'daily-total-over-threshold'
   | 'fence-breached'

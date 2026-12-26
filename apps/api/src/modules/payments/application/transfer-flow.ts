@@ -22,6 +22,7 @@ import {
   type TransferRequest,
   type TransferState,
 } from '../domain/transfer';
+import { permitsTransfer } from '../domain/transfer-permit';
 import { decideHmac } from './external-account-check';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { TransferRecord } from './ports/transfer-store';
@@ -166,10 +167,11 @@ function appendChanged(
 // instructTransfer
 
 /**
- * `payments.instruct-transfer`. In order: validation and the Market's currency, the Market's
- * ceiling (an alert when exceeded), a key stored already, the stored account (ready, not cooling
- * off, hash stamped), the live re-read of the account outside any unit and the hash compared (a
- * different account starts a cooling-off), the reserving unit under the account row lock, the one
+ * `payments.instruct-transfer`. In order: validation and the Market's currency, a key stored
+ * already, the Market's ceiling (above it an admin's permit for this key, seller, amount and bank
+ * account, or a refusal with an alert), the stored account (ready, not cooling off, hash stamped),
+ * the live re-read of the account outside any unit and the hash compared (a different account
+ * starts a cooling-off), the reserving unit under the account row lock, the one
  * send outside any unit, and the answer recorded. A send whose answer is unknown stays `sending`
  * and is never sent again.
  */
@@ -194,15 +196,18 @@ export async function instructTransfer(
   if (request.currency !== marketCurrency) return refused('payments.transfer.currency-mismatch');
   // No ceiling, no transfer (HP-9): a policy that cannot be read fails closed.
   if (limits === null) return unavailable();
-  if (request.amountMinor > limits.maxTransferAmount.amount) {
-    await raiseTransferAlert(deps, context, 'amount-out-of-range', sellerId);
-    return refused('payments.transfer.amount-out-of-range');
-  }
 
+  // Before the ceiling: a transfer that was sent stays sent when the limit is lowered.
   const existing = await readOnly(deps, context, () =>
     deps.transfers.findByKey(market, instructionKey),
   );
   if (existing !== null) return answerForExisting(existing, request);
+  // Above the ceiling only an admin's permit for this very transfer lets it go (accounting 0.4).
+  const aboveLimit = request.amountMinor > limits.maxTransferAmount.amount;
+  const permit = aboveLimit
+    ? await readOnly(deps, context, () => deps.permits.newestOf(market, instructionKey))
+    : null;
+  if (aboveLimit && permit === null) return refuseAboveLimit(deps, context, sellerId);
   // Without a Stripe key or a hash key nothing can be checked or sent.
   if (!deps.transferGateway.available() || deps.keyring.currentVersion() === null) {
     return unavailable();
@@ -218,6 +223,9 @@ export async function instructTransfer(
   }
   // Rule (i): a hash that was never stamped never matches.
   if (account.externalAccountHmac === null) return refused('payments.transfer.account-not-ready');
+  if (permit !== null && !permitsTransfer(permit, request, account.accountRef)) {
+    return refuseAboveLimit(deps, context, sellerId);
+  }
 
   // The live check, outside any unit. A failed read never falls back to the stored state.
   const live = await deps.connect.readAccount(account.accountRef);
@@ -264,6 +272,21 @@ export async function instructTransfer(
       break;
     case 'same':
       break;
+  }
+  if (permit !== null) {
+    // The bank account the admin permitted, against the one Stripe shows now.
+    const permitted = decideHmac(
+      deps.keyring,
+      permit.externalAccountHmac,
+      snapshot.defaultExternalAccountId,
+    );
+    if (permitted.kind === 'key-missing') {
+      await raiseTransferAlert(deps, context, 'hmac-key-missing', sellerId);
+      return unavailable();
+    }
+    if (permitted.kind !== 'same' && permitted.kind !== 'restamp') {
+      return refuseAboveLimit(deps, context, sellerId);
+    }
   }
 
   // The reserving unit: under the account row lock the account is read again, with the Clock.
@@ -336,6 +359,16 @@ export async function instructTransfer(
   if (sent.kind === 'refused') return settleRefused(deps, context, row, sent.code);
   const settled = await recordTransfer(deps, context, instructionKey, sent.ref, 'send');
   return settled === null || settled.kind === 'anomaly' ? unavailable() : accepted(row.id);
+}
+
+/** A transfer above the Market's ceiling with no permit for it: nothing is sent, and it is alerted. */
+async function refuseAboveLimit(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  sellerId: string,
+): Promise<Result<TransferAnswer, never>> {
+  await raiseTransferAlert(deps, context, 'amount-out-of-range', sellerId);
+  return refused('payments.transfer.amount-out-of-range');
 }
 
 /** The live hash differs from the one on record: a changed bank account, a waiting period, no transfer. */
@@ -477,7 +510,7 @@ export async function settleFound(
           after: { sellerId: sellerId as Id<'Seller'>, path },
         }),
       );
-      await alertDailyTotal(deps, context, row);
+      await alertAmounts(deps, context, row);
       return ok({ kind: 'executed', transferExecutionId: row.id });
     }
     case 'abandoned': {
@@ -498,7 +531,7 @@ export async function settleFound(
         }),
       );
       await recordTransferAlert(deps, context, 'fence-breached', sellerId);
-      await alertDailyTotal(deps, context, row);
+      await alertAmounts(deps, context, row);
       return ok({ kind: 'breached', transferExecutionId: row.id });
     }
     case 'executed':
@@ -512,8 +545,11 @@ export async function settleFound(
   }
 }
 
-/** The day's executed total (in the Market's zone) above the threshold raises an alert; in the unit. */
-async function alertDailyTotal(
+/**
+ * In the unit: a transfer above the Market's limit is told to the people who watch the money, and
+ * so is a day's executed total (in the Market's zone) above the threshold.
+ */
+async function alertAmounts(
   deps: PaymentsDependencies,
   context: CallContext,
   row: TransferRecord,
@@ -521,6 +557,13 @@ async function alertDailyTotal(
   const market = context.market;
   const limits = deps.policy.transferLimits(market);
   if (limits === null || row.currency === null) return;
+  if (
+    row.amountMinor !== null &&
+    row.currency === limits.maxTransferAmount.currency &&
+    row.amountMinor > limits.maxTransferAmount.amount
+  ) {
+    await recordTransferAlert(deps, context, 'above-limit-executed', row.sellerId);
+  }
   const day = deps.clock.now().toZonedDateTimeISO(deps.policy.marketTimeZone(market)).startOfDay();
   const total = await deps.transfers.executedTotal(
     market,

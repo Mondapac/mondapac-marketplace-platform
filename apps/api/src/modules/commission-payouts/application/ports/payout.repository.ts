@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { Payout, PayoutItem, PayoutState } from '../../domain/payout';
+import type { Payout, PayoutItem, PayoutSplit, PayoutState } from '../../domain/payout';
 
 /** A payout with the seller orders it takes. */
 export interface PayoutWithItems {
@@ -25,6 +25,13 @@ export interface SellerPayoutPosition {
   readonly hasPaid: boolean;
 }
 
+/** A part of a split that was voided, and the place in {@link PayoutRepository.listVoidedParts}. */
+export interface VoidedPart {
+  readonly payoutId: Id<'Payout'>;
+  readonly voidedAt: Temporal.Instant;
+  readonly aboveLimit: boolean;
+}
+
 /**
  * The payouts of one Market (`commission_payouts.payouts` and `payout_items`). The database holds
  * the rules (a guard trigger on the transitions, one live payout per seller, items add up); the
@@ -44,12 +51,36 @@ export interface PayoutRepository {
     transferExecutionId: string,
   ): Promise<Payout | null>;
 
-  /** The seller's live payout (pending, awaiting approval, approved or instructing), if any. */
+  /**
+   * The payout that keeps a new one out: the seller's live one (pending, awaiting approval, approved
+   * or instructing), else the next queued part of a split, else null.
+   */
   findLive(market: MarketContext, sellerId: Id<'Seller'>): Promise<Payout | null>;
+
+  /** Every part of a split with its seller orders, by part number. */
+  findSplit(market: MarketContext, splitId: PayoutSplit['id']): Promise<readonly PayoutWithItems[]>;
+
+  /**
+   * Whether a part of the seller's latest split was voided, not sent or failed, and no payout an
+   * admin approved has been paid since: what is left of it is never paid without an admin. A split
+   * whose parts are on their way is not stopped.
+   */
+  hasStoppedSplit(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
+
+  /**
+   * Parts voided since `since`, the oldest first, in pages that start after `after`. Payments must
+   * never send those above the limit.
+   */
+  listVoidedParts(
+    market: MarketContext,
+    since: Temporal.Instant,
+    after: VoidedPart | null,
+    limit: number,
+  ): Promise<readonly VoidedPart[]>;
 
   /**
    * Writes the change from `before` to `after` if the stored row is still `before` (state and
-   * version): the state, the approval, the transfer id, the outcome and the clocks. False when it
+   * version): the state, the approval with its reason, the transfer id, the outcome and the clocks. False when it
    * moved meanwhile. The database refuses a transition the state machine does not have.
    */
   change(market: MarketContext, before: Payout, after: Payout): Promise<boolean>;

@@ -9,6 +9,12 @@ export {
   type PayoutAccountMatchFailure,
 } from './payments-account-match.facade';
 export {
+  PAYMENTS_TRANSFER_PERMIT_FACADE,
+  type PaymentsTransferPermitFacade,
+  type PermitTransferFailure,
+  type PermitTransferRequest,
+} from './payments-transfer-permit.facade';
+export {
   PAYMENTS_WORK_QUEUE_FACADE,
   type PaymentsWorkQueueFacade,
 } from './payments-work-queue.facade';
@@ -43,4 +49,5 @@ export {
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_PERMISSIONS,
+  PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT,
 } from './permissions';

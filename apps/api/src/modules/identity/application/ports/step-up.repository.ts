@@ -33,13 +33,14 @@ export interface StepUpRepository {
   ): Promise<void>;
 
   /**
-   * When a code last covered this action in this session, or null. A proof given for one subject is
-   * not a proof of the action and answers null.
+   * When a code last covered this action in this session, or null. Only a proof given for the same
+   * `subject` counts (left out: only one without a subject), as {@link takeProof} takes it.
    */
   proofOf(
     market: MarketContext,
     sessionId: Id<'Session'>,
     actionKey: string,
+    subject?: string,
   ): Promise<Temporal.Instant | null>;
 
   /**

@@ -327,6 +327,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX payouts_market_id_open_idx ON commission_payouts.payouts USING btree (market_id, state, state_changed_at, id) WHERE (state = ANY (ARRAY['pending'::text, 'awaiting-approval'::text, 'approved'::text, 'instructing'::text, 'instructed'::text]))",
   'commission_payouts.payouts_market_id_seller_id_live_key':
     "CREATE UNIQUE INDEX payouts_market_id_seller_id_live_key ON commission_payouts.payouts USING btree (market_id, seller_id) WHERE (state = ANY (ARRAY['pending'::text, 'awaiting-approval'::text, 'approved'::text, 'instructing'::text]))",
+  // Accounting 0.4: the parts of a payout above the limit per transfer.
+  'commission_payouts.payouts_market_id_seller_id_queued_tail_key':
+    "CREATE UNIQUE INDEX payouts_market_id_seller_id_queued_tail_key ON commission_payouts.payouts USING btree (market_id, seller_id) WHERE ((state = 'queued'::text) AND (part_no = part_count))",
+  'commission_payouts.payouts_market_id_split_id_part_no_key':
+    'CREATE UNIQUE INDEX payouts_market_id_split_id_part_no_key ON commission_payouts.payouts USING btree (market_id, split_id, part_no) WHERE (split_id IS NOT NULL)',
+  'commission_payouts.payouts_market_id_voided_parts_idx':
+    "CREATE INDEX payouts_market_id_voided_parts_idx ON commission_payouts.payouts USING btree (market_id, state_changed_at, id) WHERE ((state = 'voided'::text) AND (split_id IS NOT NULL))",
   'commission_payouts.payouts_market_id_transfer_execution_id_key':
     'CREATE UNIQUE INDEX payouts_market_id_transfer_execution_id_key ON commission_payouts.payouts USING btree (market_id, transfer_execution_id) WHERE (transfer_execution_id IS NOT NULL)',
   'customers.addresses_one_default_key':

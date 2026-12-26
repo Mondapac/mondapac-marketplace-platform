@@ -3,14 +3,17 @@ import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PermissionProbe } from '../../src/platform/list-query';
 import type { AdminPayoutListReader } from '../../src/modules/commission-payouts/application/ports/admin-payout-list.reader';
 import type { StoreNameSearch } from '../../src/modules/commission-payouts/application/ports/store-name-search';
-import type {
-  PayoutListCursor,
-  PayoutListFilter,
-  PayoutSlotCursor,
-  PayoutSort,
-  PayoutStateCounts,
+import {
+  LISTED_STATES,
+  listedState,
+  type ListedState,
+  type PayoutListCursor,
+  type PayoutListFilter,
+  type PayoutSlotCursor,
+  type PayoutSort,
+  type PayoutStateCounts,
 } from '../../src/modules/commission-payouts/domain/admin-payout-list';
-import { PAYOUT_STATES, type Payout } from '../../src/modules/commission-payouts/domain/payout';
+import type { Payout } from '../../src/modules/commission-payouts/domain/payout';
 import type { MemoryHolds } from './commission-payouts-fakes';
 import type { MemoryPayouts } from './commission-payouts-payout-fakes';
 
@@ -20,7 +23,7 @@ import type { MemoryPayouts } from './commission-payouts-payout-fakes';
 const inMarket = (market: MarketContext, k: string) => k.startsWith(`${market.marketId}:`);
 
 function matches(payout: Payout, filter: PayoutListFilter): boolean {
-  if (filter.states !== null && !filter.states.includes(payout.state)) return false;
+  if (filter.states !== null && !filter.states.includes(listedState(payout))) return false;
   if (filter.state !== null && payout.state !== filter.state) return false;
   if (filter.payoutId !== null && payout.id !== filter.payoutId) return false;
   if (filter.sellerId !== null && payout.sellerId !== filter.sellerId) return false;
@@ -105,12 +108,12 @@ export class MemoryAdminPayoutList implements AdminPayoutListReader {
     market: MarketContext,
     sellerId: Id<'Seller'> | null = null,
   ): Promise<PayoutStateCounts> {
-    const counts = Object.fromEntries(PAYOUT_STATES.map((state) => [state, 0])) as Record<
-      Payout['state'],
+    const counts = Object.fromEntries(LISTED_STATES.map((state) => [state, 0])) as Record<
+      ListedState,
       number
     >;
     for (const payout of this.#rows(market)) {
-      if (sellerId === null || payout.sellerId === sellerId) counts[payout.state] += 1;
+      if (sellerId === null || payout.sellerId === sellerId) counts[listedState(payout)] += 1;
     }
     return Promise.resolve(counts);
   }

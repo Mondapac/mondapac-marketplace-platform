@@ -1,4 +1,5 @@
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { AboveLimitReason } from '../../domain/payout';
 
 // What the payout run asks of other modules, as this module needs it. The adapters in
 // infrastructure bind these to the `sellers` and `payments` facades; every answer that is not a
@@ -67,7 +68,22 @@ export type AbandonAnswer =
   | { readonly kind: 'already-sent'; readonly transferExecutionId: string }
   | { readonly kind: 'in-flight' };
 
-/** `payments`: the money leaves the platform here, and only here. Rule `system` on each. */
+export type PermitAnswer =
+  | { readonly kind: 'granted' }
+  /** The seller has no payout account money can go to now. */
+  | { readonly kind: 'account-not-ready' }
+  /** The admin may not permit a transfer above the limit. */
+  | { readonly kind: 'not-allowed' }
+  /** No fresh two-step code for this very approval. */
+  | {
+      readonly kind: 'step-up';
+      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
+    };
+
+/**
+ * `payments`: the money leaves the platform here, and only here. Rule `system` on each, except
+ * `permitAboveLimit` and `lastAccountChange`, which an admin asks.
+ */
 export interface PaymentsPayouts {
   /** Whether Stripe can pay each seller now (stored state). A seller not in the map is not ready. */
   readiness(
@@ -93,6 +109,36 @@ export interface PaymentsPayouts {
   ): Promise<readonly TransferLookup[] | 'unavailable'>;
 
   abandon(context: CallContext, instructionKey: string): Promise<AbandonAnswer | 'unavailable'>;
+
+  /**
+   * The admin of the context lets the one transfer of this key, seller and amount go above the
+   * limit. payments checks its own permission and the two-step code given for `proofSubject`; the
+   * code is not spent. Never inside a unit.
+   */
+  permitAboveLimit(
+    context: CallContext,
+    request: {
+      readonly instructionKey: string;
+      readonly sellerId: Id<'Seller'>;
+      readonly amountMinor: bigint;
+      readonly currency: string;
+      readonly reason: AboveLimitReason;
+      readonly proofSubject: string;
+    },
+  ): Promise<PermitAnswer | 'unavailable'>;
+
+  /** Whether the seller's payout account changed after `since`. */
+  accountChangedSince(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
+  ): Promise<boolean | 'unavailable'>;
+
+  /** When the seller's payout account last changed; null when it never did. For the admin's view. */
+  lastAccountChange(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Temporal.Instant | null | 'unavailable'>;
 }
 
 export const PAYMENTS_PAYOUTS = Symbol('COMMISSION_PAYOUTS_PAYMENTS_PAYOUTS');

@@ -5,6 +5,7 @@ import { PAYOUT_STATES, type PayoutState } from './types.ts';
 const TONE: Readonly<Record<PayoutState, BadgeTone>> = {
   pending: 'neutral',
   'awaiting-approval': 'attention',
+  queued: 'neutral',
   approved: 'info',
   instructing: 'info',
   instructed: 'info',

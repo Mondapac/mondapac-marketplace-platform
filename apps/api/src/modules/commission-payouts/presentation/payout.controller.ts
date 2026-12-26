@@ -35,7 +35,6 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { RequiresStepUp } from '../../../platform/authz';
 import { ApprovePayout } from '../application/use-cases/approve-payout.use-case';
 import { ListOwnPayoutHolds } from '../application/use-cases/list-own-payout-holds.use-case';
 import { ListOwnPayouts } from '../application/use-cases/list-own-payouts.use-case';
@@ -306,16 +305,18 @@ export class AdminPayoutsController {
 
   @Post(':payoutId/approve')
   @HttpCode(200)
-  @RequiresStepUp('commission-payouts.payout.approve')
   @ApiOperation({
     summary: 'Approve a payout (admin)',
     description:
       'Needs commission-payouts.payout.approve (protected) and a fresh two-step proof for ' +
-      'commission-payouts.payout.approve (403 second-factor.required without one; refused in a ' +
-      'Login-as-Seller session; the proof is spent by the approval). The body echoes the transfer ' +
-      'amount the admin saw: a different amount is 409 commission-payouts.payout.amount-changed ' +
-      'and nothing changes. Only a payout that waits for approval can be approved. The transfer ' +
-      'is sent by the worker, not by this request. Audited.',
+      'commission-payouts.payout.approve, given for this payout, amount and reason (403 ' +
+      'second-factor.required without one, with details.subject to give it for; refused in a ' +
+      'Login-as-Seller session; the proof is spent by the approval). The body echoes the amount ' +
+      'the admin saw: the transfer, or of a split payout the total of all its parts, approved on ' +
+      'part 1 for all of them. A different amount is 409 commission-payouts.payout.amount-changed ' +
+      'and nothing changes. A part above the limit per transfer also needs aboveLimitReason and ' +
+      'payments.transfer.permit-above-limit (protected). Only a payout that waits for approval ' +
+      'can be approved. The transfer is sent by the worker, not by this request. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'payoutId', format: 'uuid' })
@@ -326,14 +327,17 @@ export class AdminPayoutsController {
   @ApiForbiddenResponse({
     ...ERROR,
     description:
-      'access.denied, request.csrf, second-factor.required or second-factor.enrolment-required',
+      'access.denied, request.csrf, second-factor.required, second-factor.enrolment-required or ' +
+      'commission-payouts.payout.above-limit-not-allowed',
   })
   @ApiNotFoundResponse({ ...ERROR, description: 'commission-payouts.payout-not-found' })
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'commission-payouts.payout.amount-changed or commission-payouts.payout.not-awaiting-approval',
+      'commission-payouts.payout.amount-changed, .not-awaiting-approval, ' +
+      '.above-limit-reason-required or .account-not-ready',
   })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'commission-payouts.unavailable' })
   async approval(
     @Call() context: CallContext,
     @Param('payoutId') payoutId: string,
@@ -342,10 +346,14 @@ export class AdminPayoutsController {
     @Body() requestBody: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, requestBody, ['amountMinor']);
+    const invalid = closedBody(request, requestBody, ['amountMinor', 'aboveLimitReason']);
     if (invalid !== null) throw invalid;
-    const { amountMinor } = requestBody as Record<string, unknown>;
-    const result = await this.approve.execute(context, { payoutId, amountMinor });
+    const { amountMinor, aboveLimitReason } = requestBody as Record<string, unknown>;
+    const result = await this.approve.execute(context, {
+      payoutId,
+      amountMinor,
+      aboveLimitReason,
+    });
     logRoute(
       this.#logger,
       'commission-payouts.approve-payout-route',

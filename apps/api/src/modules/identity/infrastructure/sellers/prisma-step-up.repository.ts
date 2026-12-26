@@ -79,9 +79,10 @@ export class PrismaStepUpRepository implements StepUpRepository {
     market: MarketContext,
     sessionId: Id<'Session'>,
     actionKey: string,
+    subject?: string,
   ): Promise<Temporal.Instant | null> {
     const row = await this.prisma.tx(market).identityStepUpProof.findFirst({
-      where: { marketId: market.marketId, sessionId, actionKey, subject: null },
+      where: { marketId: market.marketId, sessionId, actionKey, subject: subject ?? null },
       select: { verifiedAt: true },
     });
     return row === null ? null : toInstant(row.verifiedAt);

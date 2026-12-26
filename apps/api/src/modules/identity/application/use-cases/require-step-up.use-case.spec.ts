@@ -53,8 +53,11 @@ describe.each(['AU', 'ZZ'] as const)('RequireStepUp in market %s', (code) => {
     policiesOf: () => Promise.resolve([]),
     policyOf: (_m, _s, key) => Promise.resolve(rules.get(key) ?? null),
     savePolicy: () => Promise.resolve(),
-    proofOf: (_m, session, key) => {
+    proofOf: (_m, session, key, subject) => {
       proofSessions.push(session);
+      if (subject !== undefined) {
+        return Promise.resolve(proofs.get(`${session}:${key}:${subject}`) ?? null);
+      }
       return Promise.resolve(proofs.get(`${session}:${key}`) ?? proofs.get(key) ?? null);
     },
     takeProof: () => Promise.resolve(null),
@@ -86,7 +89,8 @@ describe.each(['AU', 'ZZ'] as const)('RequireStepUp in market %s', (code) => {
       }),
       'step-up-unit-0001',
     );
-  const run = (context: CallContext, actionKey: string) => useCase.execute(context, { actionKey });
+  const run = (context: CallContext, actionKey: string, subject?: string) =>
+    useCase.execute(context, { actionKey, ...(subject === undefined ? {} : { subject }) });
 
   beforeEach(() => {
     rules = new Map();
@@ -250,7 +254,33 @@ describe.each(['AU', 'ZZ'] as const)('RequireStepUp in market %s', (code) => {
       expect(proofSessions).toEqual([]);
     });
 
-    it('never opens an action that binds a subject: only its use case knows the subject', async () => {
+    it('opens an action that binds a subject for that very subject, and spends nothing', async () => {
+      proofs.set(`${ADMIN_SESSION}:wallet.record.change:record-1:7`, NOW);
+      const satisfied = { ok: true, value: { code: 'step-up.satisfied' } };
+      expect(await run(admin(), 'wallet.record.change', 'record-1:7')).toEqual(satisfied);
+      expect(await run(admin(), 'wallet.record.change', 'record-1:7')).toEqual(satisfied);
+      expect(await run(admin(), 'wallet.record.change', 'record-1:8')).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'wallet.record.change' },
+      });
+      expect(await run(seller(), 'wallet.record.change', 'record-1:7')).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+    });
+
+    it.each([
+      ['a malformed subject', 'wallet.record.change', 'Record 1'],
+      ['a subject for an action that binds none', 'wallet.settings.change', 'record-1:7'],
+    ])('stays closed for %s', async (_name, actionKey, subject) => {
+      expect(await run(admin(), actionKey, subject)).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(proofSessions).toEqual([]);
+    });
+
+    it('never opens an action that binds a subject when none is named', async () => {
       proofs.set(`${ADMIN_SESSION}:wallet.record.change`, NOW);
       expect(await run(admin(), 'wallet.record.change')).toEqual({
         ok: false,
