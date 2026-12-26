@@ -325,7 +325,7 @@ describe.each(TEST_MARKETS)('platform product search reader in market %s', (code
     app = new Client({ connectionString: testDatabaseUrl() });
     await app.connect();
     reader = new PrismaPlatformProductSearchReader(persistence.service);
-    ownReader = new PrismaOwnCatalogReader(persistence.service);
+    ownReader = new PrismaOwnCatalogReader(persistence.service, { taxCategoryCodes: () => [] });
   });
   afterAll(async () => {
     await app.end();

@@ -37,7 +37,7 @@ export interface SellerFileRepository {
   findById(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerFile | null>;
 
   /**
-   * Writes the draft columns, `draft_complete`, `last_changed_at` and the new version, only
+   * Writes the draft columns, `draft_complete`, the times of the setup steps, `last_changed_at` and the new version, only
    * where the stored version is still `file.persistedVersion` (optimistic, P 10). Answers false
    * and writes nothing when another unit changed the file first.
    */

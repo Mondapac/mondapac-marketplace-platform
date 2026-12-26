@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-tax-review-market-without-category-review",
+  "area": "catalog",
+  "title": "Review a tax difference in a Market that does not review category changes",
+  "desc": "Where sensitiveChanges.platformCategories is off, a published product that moves to another main category goes live without a reviewer even when its tax category now differs from the category's; only the seller's reason is asked. AU reviews category changes, so it is not affected.",
+  "src": "Tax section PR 1.4, second look by Hassan (2026-12-26)",
+  "date": "2026-12-26",
+  "trig": "Before a Market with platformCategories off opens",
+  "prio": "پایین",
+  "status": "موکول"
+}

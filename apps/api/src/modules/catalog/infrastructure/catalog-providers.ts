@@ -1253,8 +1253,9 @@ export const catalogProviders: readonly Provider[] = [
   },
   {
     provide: OWN_CATALOG_READER,
-    inject: [PrismaService],
-    useFactory: (prisma: PrismaService): OwnCatalogReader => new PrismaOwnCatalogReader(prisma),
+    inject: [PrismaService, CATALOG_MARKET_POLICY],
+    useFactory: (prisma: PrismaService, policy: CatalogMarketPolicy): OwnCatalogReader =>
+      new PrismaOwnCatalogReader(prisma, policy),
   },
   {
     provide: ADMIN_PRODUCTS_READER,

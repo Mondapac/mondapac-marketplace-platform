@@ -37,6 +37,11 @@ export function placeholderOf(rowNumber: number): string {
   return `new-${rowNumber}`;
 }
 
+const mainCategoryOf = (content: Readonly<Record<string, unknown>>): unknown => {
+  const ids = content['categoryIds'];
+  return Array.isArray(ids) ? (ids as unknown[])[0] : undefined;
+};
+
 function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${(value as unknown[]).map(stable).join(',')}]`;
   if (isObject(value)) {
@@ -96,6 +101,14 @@ export function mergeImportRow(
       content['categoryIds'] = [patch.categoryId, ...rest];
     }
     if (patch.taxCategoryCode !== null) content['taxCategoryCode'] = patch.taxCategoryCode;
+    // A stored reason explained the stored choice: it never answers for another one.
+    if (patch.taxReason !== null) content['taxReason'] = patch.taxReason;
+    else if (
+      content['taxCategoryCode'] !== base.content['taxCategoryCode'] ||
+      mainCategoryOf(content) !== mainCategoryOf(base.content)
+    ) {
+      delete content['taxReason'];
+    }
     if (patch.storageTemperature !== null) content['storageTemperature'] = patch.storageTemperature;
     if (patch.dangerousGoods !== null) content['dangerousGoods'] = patch.dangerousGoods;
     if (Object.keys(patch.attributeValues).length > 0) {
@@ -205,6 +218,7 @@ export function draftContentOfRevision(revision: RevisionContent): Draft {
     texts,
     categoryIds: [...revision.categoryIds],
     taxCategoryCode: revision.taxCategoryCode,
+    ...(revision.taxReason == null ? {} : { taxReason: revision.taxReason }),
     attributeValues: structuredClone(revision.attributeValues),
     // Shipping and safety ride along when the revision has them (core group phase 1).
     ...(revision.storageTemperature == null

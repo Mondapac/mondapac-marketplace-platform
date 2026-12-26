@@ -11,8 +11,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { BusinessForm } from './business-form.tsx';
 import { AddressForm } from './address-form.tsx';
-import { NumberForm } from './number-form.tsx';
-import { SlugForm } from './slug-form.tsx';
+import { StoreForm } from './store-form.tsx';
 import type { FormDescriptors, MyFile } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -42,16 +41,30 @@ const file: MyFile = {
   zoneOptions: [],
 };
 
+const details = {
+  identifier: {
+    scheme: 'abn',
+    labelKey: 'sellers.business-identifier.abn',
+    required: false,
+    maxLength: 20,
+  },
+  phone: { maxLength: 20 },
+} as unknown as FormDescriptors;
+
 const business = (f: MyFile) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <BusinessForm file={f} csrfToken="csrf-1" signInEmail="a@b.co" phoneMaxLength={20} />
+      <BusinessForm file={f} descriptors={details} csrfToken="csrf-1" signInEmail="a@b.co" />
     </NextIntlClientProvider>,
   );
 
 beforeEach(() => {
   vi.clearAllMocks();
-  call.mockResolvedValue({ ok: true, status: 200, body: { version: 4 } });
+  call.mockResolvedValue({
+    ok: true,
+    status: 200,
+    body: { version: 4, registerResult: 'matched' },
+  });
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -62,19 +75,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('editing while the submission waits (D3)', () => {
-  it('warns on the page and saves an unchanged page without asking', async () => {
+  it('warns on the page and goes on from an unchanged page without asking or saving', async () => {
     business(file);
-    expect(screen.getByText(/If you change anything, your submission is withdrawn/)).toBeTruthy();
+    expect(screen.getByText(/If you change anything, it is withdrawn/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText('Save and withdraw your submission?')).toBeNull();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(call).not.toHaveBeenCalled();
+    expect(screen.queryByText('Save and withdraw your application?')).toBeNull();
   });
 
   it('asks before saving a change, and keeps editing without sending', async () => {
     business(file);
     fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: '0411 111 111' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(await screen.findByText('Save and withdraw your submission?')).toBeTruthy();
+    expect(await screen.findByText('Save and withdraw your application?')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(call).not.toHaveBeenCalled();
@@ -86,7 +100,9 @@ describe('editing while the submission waits (D3)', () => {
     fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: '0411 111 111' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Save and withdraw' }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    // The number did not change, so the register is not asked again.
+    expect(call.mock.calls.map(([, path]) => path)).toEqual(['sellers/my-file/general']);
   });
 
   it('shows no warning and no dialog when nothing waits', async () => {
@@ -94,47 +110,49 @@ describe('editing while the submission waits (D3)', () => {
     expect(screen.queryByText(/If you change anything/)).toBeNull();
     fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: '0411 111 111' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
   });
 
-  it('guards the business number step too', async () => {
-    const descriptors = {
-      identifier: {
-        scheme: 'abn',
-        labelKey: 'sellers.business-identifier.abn',
-        required: false,
-        maxLength: 20,
-      },
-    } as unknown as FormDescriptors;
-    render(
-      <NextIntlClientProvider locale="en-AU" messages={messages}>
-        <NumberForm file={file} descriptors={descriptors} csrfToken="csrf-1" />
-      </NextIntlClientProvider>,
-    );
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: '12 345 678 901' } });
+  it('guards the business number too', async () => {
+    business(file);
+    fireEvent.change(screen.getByLabelText(/ABN/), { target: { value: '12 345 678 901' } });
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    expect(await screen.findByText('Save and withdraw your submission?')).toBeTruthy();
+    expect(await screen.findByText('Save and withdraw your application?')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
   });
 
-  it('guards the web address step and refreshes after the confirmed save', async () => {
-    render(
+  it('guards the store step, but not a change of the activities alone', async () => {
+    const store = (main: string) => (
       <NextIntlClientProvider locale="en-AU" messages={messages}>
-        <SlugForm file={file} csrfToken="csrf-1" storefrontAddress={null} />
-      </NextIntlClientProvider>,
+        <StoreForm
+          file={main === 'a1' ? { ...file, missing: ['activity'] } : file}
+          csrfToken="csrf-1"
+          storefrontAddress={null}
+          claimWords={[]}
+          choices={{
+            items: [{ id: 'a1', code: 'grocery', names: { 'en-AU': 'Grocery' } }],
+            defaultLocale: 'en-AU',
+          }}
+          initialActivities={{ main, extras: [] }}
+        />
+      </NextIntlClientProvider>
     );
+    // Sent (it was not asked for yet), without a question: it never withdraws an application.
+    render(store('a1'));
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText('Save and withdraw your submission?')).toBeNull();
+    expect(screen.queryByText('Save and withdraw your application?')).toBeNull();
     call.mockClear();
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'noor-grocers-2' } });
+    fireEvent.change(screen.getByLabelText('Your store address'), {
+      target: { value: 'noor-grocers-2' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Save and withdraw' }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   });
 
-  it('guards the address step: untouched saves, an edit asks', async () => {
+  it('guards the address step: untouched goes on, an edit asks', async () => {
     const descriptors = {
       address: {
         fields: [
@@ -159,11 +177,11 @@ describe('editing while the submission waits (D3)', () => {
       body: { version: 4, outsideServiceArea: false, timezone: null, zoneOptions: [] },
     });
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    call.mockClear();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(call).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/Street address/), { target: { value: '2 King St' } });
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    expect(await screen.findByText('Save and withdraw your submission?')).toBeTruthy();
+    expect(await screen.findByText('Save and withdraw your application?')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
   });
 
@@ -174,6 +192,7 @@ describe('editing while the submission waits (D3)', () => {
     const confirm = await screen.findByRole('button', { name: 'Save and withdraw' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenCalledTimes(1);
   });
 });

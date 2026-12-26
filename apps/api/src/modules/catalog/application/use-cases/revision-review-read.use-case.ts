@@ -5,8 +5,12 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import type { FieldProvenance } from '../../domain/field-provenance';
 import type { ProductState, ProductStatus } from '../../domain/product';
+import { taxDiffers } from '../../domain/product-tax';
 import type { RevisionKind, StoredRevision } from '../../domain/stored-revision';
 import { parseAdminImageIds } from '../images/admin-image-input';
+import { readTaxDefaults } from '../categories/category-tax-rules';
+import type { CategoryTaxRuleStore } from '../ports/category-tax-rule.store';
+import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { TopicReader } from '../ports/topic.reader';
 import { topicRefsOf, type TopicRef } from '../topics/topic-refs';
@@ -81,7 +85,22 @@ export interface AdminRevisionContentView {
   readonly fieldProvenance: FieldProvenance | null;
 }
 
-/** One entry of the product's review history, newest first. Codes and instants only. */
+/**
+ * The revision's tax category against its main category's (ADR-0073 decision 8). A null code is
+ * "the seller must choose"; a null `atSubmit` was not recorded.
+ */
+export interface AdminRevisionTaxView {
+  /** What the main category gives now. */
+  readonly categoryDefault: string | null;
+  /** What it gave when the seller submitted. */
+  readonly atSubmit: { readonly taxCategoryCode: string | null } | null;
+  /** The seller's reason; null when none was asked for or given. */
+  readonly sellerReason: string | null;
+  /** Differs from what the category gives now: an approval needs the reviewer's reason. */
+  readonly differs: boolean;
+}
+
+/** One entry of the product's review history, newest first. */
 export interface AdminRevisionHistoryView {
   readonly revisionId: string;
   readonly revisionNo: number;
@@ -93,6 +112,8 @@ export interface AdminRevisionHistoryView {
     readonly publishKind: string | null;
     readonly supersededCause: string | null;
     readonly reasonCode: string | null;
+    /** Why the reviewer accepted a tax category other than the category's. */
+    readonly taxReason: string | null;
     readonly decidedByKind: 'admin' | 'seller' | 'system';
     readonly decidedAt: string;
   } | null;
@@ -119,6 +140,7 @@ export interface ProductRevisionAdminReadOutput {
   /** The duplicate-GTIN advice of the queue row (V4); empty unless pending. */
   readonly warnings: readonly string[];
   readonly revision: AdminRevisionContentView;
+  readonly tax: AdminRevisionTaxView;
   /** The topics of both contents, each once, with slug, state and name; empty if unreadable. */
   readonly topicRefs: readonly TopicRef[];
   /**
@@ -147,13 +169,17 @@ export interface ProductRevisionAdminReadDependencies {
   readonly gtinRegistry: VariantGtinRegistry;
   /** The topics, to name the ids of the two contents; without it the names are left out. */
   readonly topicReader?: Pick<TopicReader, 'briefsOf'>;
-  /** The Market's default locale names a topic. Without it the names are left out. */
-  readonly policy?: Pick<CatalogMarketPolicy, 'locales'>;
+  /** The Market's default locale names a topic. */
+  readonly policy: Pick<CatalogMarketPolicy, 'locales' | 'taxCategoryCodes'>;
+  /** With `policy`: the tax category the main category gives now (tax section PR 1.4). */
+  readonly treeReader: Pick<CategoryTreeReader, 'nodes'>;
+  readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
 }
 
 type Loaded =
   | { readonly found: 'product' }
   | { readonly found: 'revision' }
+  | { readonly found: 'no-tax-rules' }
   | {
       readonly found: 'both';
       readonly state: ProductState;
@@ -163,6 +189,7 @@ type Loaded =
       readonly history: readonly RevisionHistoryEntry[];
       readonly pending: boolean;
       readonly duplicates: readonly GtinDuplicate[];
+      readonly categoryTax: string | null;
     };
 
 /** The most history entries one read returns. */
@@ -219,7 +246,7 @@ const historyView = (entry: RevisionHistoryEntry): AdminRevisionHistoryView => (
  * revision's content (null before the first publication), the product's state and version, and
  * the history of its revisions with their decisions. Rule: the key `catalog.product.view` and the
  * admin population. A missing or PLATFORM product is `product.not-found`; a revision of another
- * product is `revision.not-found`. The reviewer's free text and account ids are not returned. One
+ * product is `revision.not-found`. The reviewer's other free text and account ids are not returned. One
  * read-only unit (ADR-0025); the store-name call follows it.
  */
 export class ProductRevisionAdminRead extends UseCase<
@@ -268,6 +295,8 @@ export class ProductRevisionAdminRead extends UseCase<
             : state.publishedRevisionId === revision.id
               ? revision
               : await deps.revisions.find(market, productId, state.publishedRevisionId);
+        const taxDefaultOf = await readTaxDefaults(deps, market);
+        if (taxDefaultOf === null) return ok({ found: 'no-tax-rules' });
         const history = await deps.revisions.history(market, productId, HISTORY_LIMIT);
         const pending = state.pendingRevisionId === revision.id;
         const gtins = [
@@ -286,6 +315,7 @@ export class ProductRevisionAdminRead extends UseCase<
           history,
           pending,
           duplicates,
+          categoryTax: taxDefaultOf(revision.content.categoryIds[0] ?? ''),
         });
       },
       { readOnly: true },
@@ -293,8 +323,10 @@ export class ProductRevisionAdminRead extends UseCase<
     if (!read.ok) return err({ code: 'access.unavailable' });
     const value = read.value;
     if (value.found === 'product') return err({ code: 'product.not-found' });
+    if (value.found === 'no-tax-rules') return err({ code: 'access.unavailable' });
     if (value.found === 'revision') return err({ code: 'revision.not-found' });
-    const { state, revision, published, history, pending, duplicates, sellerId } = value;
+    const { state, revision, published, history, pending, duplicates, sellerId, categoryTax } =
+      value;
     const names = await deps.sellerNames.storeNames(context, [sellerId]);
     const firstPublication = state.publishedRevisionId === null;
     const before = published?.content.topicIds ?? [];
@@ -305,7 +337,7 @@ export class ProductRevisionAdminRead extends UseCase<
     };
     let topicRefs: readonly TopicRef[] = [];
     const { topicReader, policy } = deps;
-    if (topicReader !== undefined && policy !== undefined) {
+    if (topicReader !== undefined) {
       // The names are a convenience: a failed read leaves the ids, never the review.
       const refs = await deps.unitOfWork
         .run<readonly TopicRef[], never>(
@@ -353,6 +385,12 @@ export class ProductRevisionAdminRead extends UseCase<
                 : 'gtin.duplicate',
             ],
       revision: contentView(revision),
+      tax: {
+        categoryDefault: categoryTax,
+        atSubmit: revision.taxDefault ?? null,
+        sellerReason: revision.content.taxReason ?? null,
+        differs: taxDiffers(revision.content.taxCategoryCode, categoryTax),
+      },
       topicRefs,
       topicDiff,
       published: published === null ? null : contentView(published),

@@ -235,6 +235,59 @@ Rules of the site (`apps/web/src/account/rewards/`):
   (FE-20261225-points-plan-free-deliveries).
 - While the program is off, or before the first version, no page says anything about points.
 
+## Activities and missions (PR 6.5)
+
+Points beside those of a purchase, for buyers: the first order, a complete account (a proven email and a
+saved delivery address), a purchase from N shops in one month, the first purchase from a shop and from a
+main category. The invitation is PR 6.7. A review brings nothing: whether it may is a question of
+FE-20261206-reviews-money-incentive.
+
+- **The terms are part of the version** (`program_versions.activities`): each way with its points, how often
+  a month and whether it is on; `monthCap`, the most one buyer gets a month from all of them together; and
+  `monthBudget`, the most the Market gives. The admin types every number, there is no seed. `null`: none. A
+  request that leaves `activities` out keeps those in force, so an older panel takes nothing away.
+- **Taking something from them** (off, fewer points, harder, less often, a lower cap) is not a loss of R20:
+  what was given stays, nobody is mailed, and it starts on the first day of a Market month
+  (`month-start`), so no month changes under way. Together with a loss of R20 it starts on the first of a
+  month after the 61 days. The budget is no promise and changes at once.
+- **They come only with an order that earns points**, in the same unit, under the same switches
+  (`loyalty.enabled`, the tax answer) and never from the buyer's own shop. Whoever completes the account
+  after an order gets those points with the next one.
+- **"New" means that the buyer kept nothing from it before**: `ordering.purchase-history` reads the newest
+  500 paid orders before this one and leaves out parts that were refunded whole; loyalty also leaves out
+  a part whose own points were all taken back. The main category of a product is the root of its primary
+  category now, also when it is not sold any more.
+- **One row per award** (`activity_awards`): what it was for (`subject`: the shop, the category, the month or
+  `once`) and what it rests on. The partial unique index lets a subject have one award that is not ENDED.
+  It waits, becomes final and is taken back with the parts it rests on: one part, any part of its order, or
+  N shops of its month. After it was taken back the same subject can bring points again. An award
+  has its own entries (`source_kind` ACTIVITY); a trigger at commit compares the two.
+- **The month is the Market's month of the order** (`placedAt`), for the cap, the times and the budget. The
+  last points before the cap are given in part. An award that does not fit in the budget is not given and
+  is not made up for later; the points of purchases go on. The budget is one row a month
+  (`activity_months`) that every such order locks last, for the end of its unit; points that are taken
+  back, or end with an erased account, return to it.
+- **Buyers who come back after an erasure** get neither the first order nor the account points (R22); their
+  page shows both as DONE, also while that cannot be told.
+- **"Kept" is what still holds a point.** A small refund of an order that earned one point can take that
+  point, and what rests on it, though most of the goods stay. The next order can bring it again.
+- `GET loyalty/mine` answers `activities`: the month, what the buyer can still get, and each way with how far
+  it is (OPEN, DONE, LIMIT, PAUSED). The preview for the admin has `activityLosses` and
+  `cost.activitiesMinor`, the budget priced by the best reward.
+
+Not made up for, by choice:
+
+- An order that was not the first when it was paid stays so when the earlier one is refunded later. An
+  earlier order counts also when it earned nothing (store credit, under one point, a used up budget).
+- A new category bought from two shops in one order rests on the first of the two parts, and on the whole
+  part, not on the line with the product (FE-20261226-points-category-award-by-line).
+- FIRST_ORDER reads DONE after an order that was refunded whole, though the next one would bring it: the
+  page looks at the last order only. It never promises too much.
+- A category that was merged into another, hidden or archived can look new once.
+
+Before a version with missions is published: FE-20261226-points-missions-minimum-spend (one dollar in each
+of many shops brings the same points as a real basket), and the owner's number for the monthly budget.
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -242,6 +295,12 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.5: migration `loyalty_activity_points`, then API and worker together, before a version with missions is
+published: an older node gives the points of the purchase without them, and never makes up for it.
+`down.sql` refuses once an award or a version with missions exists. Once an award exists, never roll the
+code back past PR 6.5, fix forward: older code settles and erases without the awards, which then wait for
+ever. Turning `loyalty.enabled` off does not help, because settling goes on.
 
 PR 6.4: no migration. API first, then the site; when rolling back, the site first. An older API answers
 404 for the earning route, and the site then says nothing.

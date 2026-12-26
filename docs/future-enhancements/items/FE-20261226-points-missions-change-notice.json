@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-missions-change-notice",
+  "area": "users",
+  "title": "Tell buyers before a mission ends or gives less",
+  "desc": "A change that takes missions away starts with a month and shows on the points page only from that day. A line on the page (or in a mail with john's approved text) could say it before.",
+  "src": "Marketing plan PR 6.5",
+  "date": "2026-12-26",
+  "trig": "Buyers ask support why a mission is gone, or before the first mission is taken away",
+  "prio": "پایین",
+  "status": "موکول"
+}

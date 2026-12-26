@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { Redemption } from '../application/use-cases/redeem-points.use-case';
 import type { MyEarning } from '../application/use-cases/view-my-earning.use-case';
 import type { MyPoints } from '../application/use-cases/view-my-points.use-case';
+import { ACTIVITY_KINDS } from '../domain/activities';
 import { benefitJson, REWARD_KINDS } from '../domain/rewards';
 
 // What a buyer sees of the points and does with them (marketing PR 6.3). Amounts are digit strings of
@@ -52,6 +53,32 @@ class RewardPlanBody {
   @ApiProperty({ description: 'neutral, bronze, silver, gold or brand' }) tone!: string;
 }
 
+export class MyWayBody {
+  @ApiProperty({ enum: [...ACTIVITY_KINDS] }) kind!: string;
+  @ApiProperty({ description: 'Less than usual when the buyer is near the most of the month.' })
+  points!: number;
+  @ApiProperty({ nullable: true, type: Number, description: 'Times a month; null: once.' })
+  perMonth!: number | null;
+  @ApiProperty({ nullable: true, type: Number, description: ONLY('SHOPS_IN_MONTH') })
+  shops!: number | null;
+  @ApiProperty({ description: 'Times this month; for SHOPS_IN_MONTH the shops so far.' })
+  done!: number;
+  @ApiProperty({
+    enum: ['OPEN', 'DONE', 'LIMIT', 'PAUSED'],
+    description:
+      'LIMIT: the buyer has the most a month gives. PAUSED: the budget of the month is used; ' +
+      'purchases go on earning.',
+  })
+  standing!: string;
+}
+class MyActivitiesBody {
+  @ApiProperty({ format: 'date', description: 'The first day of the month in the Market.' })
+  month!: string;
+  @ApiProperty({ description: 'Points the buyer can still get this month from all of them.' })
+  left!: number;
+  @ApiProperty({ type: [MyWayBody] }) ways!: MyWayBody[];
+}
+
 export class MyPointsBody {
   @ApiProperty({ nullable: true, type: String, description: 'What the points are called.' })
   name!: string | null;
@@ -69,6 +96,12 @@ export class MyPointsBody {
     description: 'Points end after so many months without a purchase.',
   })
   expiryMonths!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: MyActivitiesBody,
+    description: 'Ways to earn beside purchases; null: none is on.',
+  })
+  activities!: MyActivitiesBody | null;
   @ApiProperty({ type: () => [RedemptionBody], description: 'The newest five, newest first.' })
   redemptions!: RedemptionBody[];
   @ApiProperty({
@@ -146,6 +179,10 @@ export const myPointsBody = (view: MyPoints): MyPointsBody => ({
     standing,
   })),
   expiryMonths: view.expiryMonths,
+  activities: view.activities && {
+    ...view.activities,
+    ways: view.activities.ways.map((way) => ({ ...way })),
+  },
   redemptions: view.redemptions.map(redemptionBody),
   plans: view.plans.map(({ id, names, tone }) => ({ id, names: { ...names }, tone })),
 });

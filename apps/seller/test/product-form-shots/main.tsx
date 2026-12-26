@@ -209,8 +209,48 @@ window.fetch = (input, init) =>
     ),
   );
 const scenario = new URLSearchParams(location.search).get('s') ?? 'edit';
+// The tax category follows the main category (tax PR 1.4): what the category gives, and the draft.
+const taxed = (
+  categoryTax: string | null,
+  taxCategoryCode: string | undefined,
+  live = false,
+): ProductView => {
+  const content = { ...product.workingCopy!.content, taxCategoryCode };
+  return {
+    ...product,
+    form: {
+      ...product.form,
+      categories: product.form.categories.map((category) => ({
+        ...category,
+        taxCategoryCode: categoryTax,
+      })),
+    },
+    workingCopy: { ...product.workingCopy!, content },
+    ...(live
+      ? {
+          status: 'published',
+          published: {
+            revisionId: id(90),
+            revisionNo: 1,
+            submittedAt: '2026-11-04T01:00:00.000Z',
+            authorKind: 'seller',
+            sensitive: false,
+            sensitiveReasons: [],
+            content,
+          },
+        }
+      : {}),
+  };
+};
+const taxScenarios: Record<string, ProductView> = {
+  'tax-category': taxed('gst-free-food', 'gst-free-food'),
+  'tax-differs': taxed('gst-free-food', 'gst'),
+  'tax-choose': taxed(null, undefined),
+  'tax-published': taxed('gst', 'gst-free-food', true),
+};
 const shown: ProductView =
-  scenario === 'paused'
+  taxScenarios[scenario] ??
+  (scenario === 'paused'
     ? {
         ...product,
         status: 'published',
@@ -238,7 +278,7 @@ const shown: ProductView =
             },
           },
         }
-      : product;
+      : product);
 const addOptions: ProductOptions = {
   productTypes: ['grocery', 'dry-goods', 'frozen'],
   conditions: ['new', 'used'],

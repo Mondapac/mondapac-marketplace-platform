@@ -5,9 +5,10 @@ import {
   Banner,
   Card,
   CategoryChooser,
-  Select,
+  TaxCategoryField,
   choiceLabel,
   type CategoryChooserLabels,
+  type ProductTax,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -16,6 +17,7 @@ import { useCategoryChoices } from './category-choices.ts';
 import type { CategoryIssues } from './category-issues.ts';
 import { pickLabel } from './draft-content.ts';
 import { useTaxCategoryOptions } from './tax-category-options.ts';
+import { useTaxFieldLabels } from './tax-field-labels.ts';
 import type { FormCategory, TaxCategory } from './types.ts';
 
 /** Where the product is filed (platform categories), its tax category and, below them, its tags. */
@@ -23,11 +25,13 @@ export function ClassificationSection({
   categories,
   taxCategories,
   categoryIds,
-  taxCategoryCode,
+  tax,
+  taxReasonRefused,
   defaultLocale,
   categoryIssues,
   onCategories,
   onTax,
+  onTaxReason,
   children,
 }: {
   /** Every category of the Market (names only): a chosen one the picker no longer offers is named from it. */
@@ -36,17 +40,22 @@ export function ClassificationSection({
   readonly taxCategories: readonly TaxCategory[];
   /** The first id is the primary category. */
   readonly categoryIds: readonly string[];
-  readonly taxCategoryCode: string;
+  /** The tax category, its reason and what the main category gives. */
+  readonly tax: ProductTax;
+  /** The last submit was refused because of the reason. */
+  readonly taxReasonRefused: boolean;
   readonly defaultLocale: string;
   /** What the last refused submit said about the categories. */
   readonly categoryIssues?: CategoryIssues | undefined;
   readonly onCategories: (ids: string[]) => void;
   readonly onTax: (code: string) => void;
+  readonly onTaxReason: (reason: string) => void;
   /** The optional fields that follow the tax category (the tags). */
   readonly children?: ReactNode;
 }) {
   const t = useTranslations('catalog.edit');
   const taxOptions = useTaxCategoryOptions(taxCategories);
+  const taxLabels = useTaxFieldLabels();
   const { choices, load } = useCategoryChoices();
   const [announcement, setAnnouncement] = useState('');
   const byId = new Map(categories.map((category) => [category.categoryId, category]));
@@ -133,14 +142,17 @@ export function ClassificationSection({
           onCategories(ids);
         }}
       />
-      <Select
-        name="taxCategoryCode"
-        label={t('tax-category')}
-        placeholder={t('tax-category-placeholder')}
-        help={t('tax-category-help')}
+      <TaxCategoryField
+        labels={taxLabels}
         options={taxOptions}
-        value={taxCategoryCode}
-        onChange={(event) => onTax(event.target.value)}
+        value={tax.value}
+        reason={tax.reason}
+        categoryDefault={tax.categoryDefault}
+        hasCategory={categoryIds.length > 0}
+        reasonRequired={tax.choice.reasonRequired}
+        reasonRefused={taxReasonRefused}
+        onValue={onTax}
+        onReason={onTaxReason}
       />
       {children}
     </Card>

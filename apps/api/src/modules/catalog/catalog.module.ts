@@ -811,7 +811,10 @@ import {
   CATEGORY_AGE_RULE_STORE,
 } from './application/ports/category-age-rule.store';
 import { CATEGORY_ALLERGEN_PRESET_STORE } from './application/ports/category-allergen-preset.store';
-import { CATEGORY_TAX_RULE_STORE } from './application/ports/category-tax-rule.store';
+import {
+  CATEGORY_TAX_RULE_STORE,
+  type CategoryTaxRuleStore,
+} from './application/ports/category-tax-rule.store';
 import { PRODUCT_LINKS_STORE } from './application/ports/product-links.store';
 import { ProductLinksRead } from './application/use-cases/product-links-read.use-case';
 import { ProductLinksSet } from './application/use-cases/product-links-set.use-case';
@@ -1736,6 +1739,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         ProductFamilyResolver,
         TOPIC_READER,
         CATEGORY_TREE_READER,
+        CATEGORY_TAX_RULE_STORE,
       ],
       useFactory: (
         attributes: AttributeRepository,
@@ -1747,6 +1751,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         familyResolver: ProductFamilyResolver,
         topics: TopicReader,
         categories: CategoryTreeReader,
+        taxRules: CategoryTaxRuleStore,
       ): FreezeRevision =>
         new FreezeRevision({
           attributes,
@@ -1758,6 +1763,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           revisions,
           topics,
           categories,
+          taxRules,
         }),
     },
     serviceProvider(ProductFamilyResolver, {
@@ -3830,6 +3836,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributes: true,
       familyResolver: true,
       policy: true,
+      taxRules: true,
       productTypes: true,
       importJobs: true,
       importFiles: true,
@@ -3895,6 +3902,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributes: true,
       familyResolver: true,
       policy: true,
+      taxRules: true,
       productTypes: true,
       importJobs: true,
       importFiles: true,
@@ -4071,6 +4079,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       treeReader: true,
       attributes: true,
       policy: true,
+      taxRules: true,
       productTypes: true,
       sellerJobs: true,
       importFiles: true,
@@ -4127,6 +4136,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       treeReader: true,
       attributes: true,
       policy: true,
+      taxRules: true,
       productTypes: true,
       sellerJobs: true,
       importFiles: true,
@@ -4273,6 +4283,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       eligibility: true,
       check: true,
       policy: true,
+      treeReader: true,
+      taxRules: true,
       outbox: true,
       clock: true,
       offerFinder: true,
@@ -4300,6 +4312,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       gtinRegistry: true,
       topicReader: true,
       policy: true,
+      treeReader: true,
+      taxRules: true,
     }),
     useCaseProvider(OwnProductCreate, {
       unitOfWork: true,

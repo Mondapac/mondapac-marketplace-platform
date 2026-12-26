@@ -529,6 +529,13 @@ describe('buildCategoryOverrideContent (C5a)', () => {
   it('makes the target primary when the source was primary', () => {
     expect(ids(buildCategoryOverrideContent(content(['a', 'b']), 'a', 'y'))).toEqual(['y', 'b']);
   });
+  it('drops the tax reason with the main category it explained, and only then', () => {
+    const withReason = { ...content(['a', 'b']), taxReason: 'Sold as a treat.' };
+    const moved = buildCategoryOverrideContent(withReason, 'a', 'y');
+    expect(moved.ok && 'taxReason' in moved.value).toBe(false);
+    const second = buildCategoryOverrideContent(withReason, 'b', 'y');
+    expect(second.ok && second.value.taxReason).toBe('Sold as a treat.');
+  });
   it('inserts the target once when it is already on the revision', () => {
     expect(ids(buildCategoryOverrideContent(content(['a', 'b', 'y']), 'b', 'y'))).toEqual([
       'a',

@@ -92,7 +92,13 @@ export function classify(
     return { sensitive: true, reasons };
   }
   const reasons: SensitiveReason[] = [];
-  if (policy.platformCategories && !sameSet(published.categoryIds, candidate.categoryIds)) {
+  // The first category decides the feature set and the tax category (ADR-0073 decision 8), so a
+  // reorder that changes it is a category change too.
+  if (
+    policy.platformCategories &&
+    (published.categoryIds[0] !== candidate.categoryIds[0] ||
+      !sameSet(published.categoryIds, candidate.categoryIds))
+  ) {
     reasons.push('platform-categories');
   }
   if (policy.taxCategory && published.taxCategoryCode !== candidate.taxCategoryCode) {

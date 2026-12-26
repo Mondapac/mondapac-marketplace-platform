@@ -11523,6 +11523,7 @@
         "imageUrl": "Image URL",
         "imageFiles": "Image files",
         "taxCategory": "Tax category",
+        "taxReason": "Tax reason",
         "storageTemperature": "Storage temperature",
         "dangerousGoods": "Dangerous goods",
         "netQuantity": "Net quantity",
@@ -11538,7 +11539,8 @@
         "unitSize": "For example 500 g",
         "imageFiles": "Photo file names with | between them, up to 8, for example lamb-1.jpg | lamb-2.jpg",
         "imageUrl": "Not fetched: add the photo on the product",
-        "taxCategory": "A tax category code; the market default is used when empty",
+        "taxCategory": "A tax category code; when empty, the category's value is used. Required when the category has none",
+        "taxReason": "Required when the tax category differs from the category's; 10 to 500 characters",
         "storageTemperature": "Ambient, Chilled or Frozen; required",
         "dangerousGoods": "None, Lithium batteries, Aerosol, Flammable, Corrosive or Other; recommended",
         "netQuantity": "A number and a unit: g, kg, ml, L or each, for example 500 g"
@@ -11598,7 +11600,11 @@
         "image-files-name": "This is not a usable file name",
         "column-not-stored": "Checked, not stored: this catalog has no attribute for it",
         "tax-category-unknown": "No tax category with this code",
-        "tax-category-default-used": "No tax category given: the market default is used",
+        "tax-category-default-used": "No tax category given: the market default was used",
+        "tax-category-category-used": "No tax category given: the category's value is used",
+        "tax-category-required": "Required: this category has no tax value, so choose one",
+        "tax-reason-required": "Say why the tax category differs from the category's",
+        "tax-reason-invalid": "Write a reason of 10 to 500 characters",
         "duplicate-in-file": "Same title and brand as row {row}",
         "text-invalid-characters": "Contains a character that can’t be stored",
         "text-invisible-character": "Contains a character that can’t be stored",
@@ -11782,11 +11788,27 @@
         "name": "Title",
         "name-help": "In English. It is translated when a new buyer language is published.",
         "description": "Description",
-        "tax": "Tax category",
-        "tax-help": "Required. Separate from the product category: it decides GST on every seller's offer.",
-        "tax-placeholder": "Choose a tax category",
         "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers.",
         "blocked-term": "This text has a word that is not allowed. Change the wording."
+      },
+      "tax-field": {
+        "label": "Tax category",
+        "placeholder": "Choose a tax category",
+        "help": "Required. It decides GST on every seller's offer. Choose the product category first: it gives the starting value.",
+        "from-category": "Required. {value} comes from the product category.",
+        "empty": "Required. The product category gives {value}.",
+        "differs": "Required. The product category gives {value}. Write below why this product is different.",
+        "differs-kept": "The product category gives {value}. This product keeps its own value.",
+        "must-choose": "Required. This product category has no set value, so choose the one that fits the product.",
+        "use-default": "Use {value}",
+        "reason": "Why is the tax category different?",
+        "reason-help": "10 to 500 characters. It is kept with this version of the product.",
+        "reason-help-required": "Required. 10 to 500 characters. It is kept with this version of the product.",
+        "reason-counter": "{n} / {max}",
+        "reason-short": "Add a reason of 10 to 500 characters.",
+        "reason-long": "The reason is longer than 500 characters.",
+        "reason-optional": "optional",
+        "changed": "The product category's tax value has changed. Reload, then write why this product is different."
       },
       "categories-field": {
         "legend": "Product categories",
@@ -11946,6 +11968,7 @@
         "title": "add a title",
         "category": "choose a category",
         "tax": "choose the tax category",
+        "taxReason": "write why the tax category is different",
         "temperature": "choose the storage temperature",
         "details": "fill in the required details",
         "save": "save the draft first"
@@ -12769,7 +12792,8 @@
             "offer": "Send back {count, plural, one {# offer} other {# offers}}"
           }
         },
-        "checks-missing": "{count, plural, one {# revision needs manual checks, so it was not approved.} other {# revisions need manual checks, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and tick the checks."
+        "checks-missing": "{count, plural, one {# revision needs manual checks, so it was not approved.} other {# revisions need manual checks, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and tick the checks.",
+        "tax-differs": "{count, plural, one {# revision has a tax category that differs from its product category, so it was not approved.} other {# revisions have a tax category that differs from their product category, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and write why you accept it."
       }
     },
     "version": {
@@ -12820,6 +12844,16 @@
         "removed": "Removed",
         "changed": "Changed",
         "new": "New"
+      },
+      "tax": {
+        "differs": "Differs from the product category",
+        "seller-chooses": "Seller must choose",
+        "category-now": "Category's value now",
+        "category-at-submit": "Category's value when submitted",
+        "not-recorded": "Not recorded",
+        "seller-reason": "Seller's reason",
+        "no-reason": "None given",
+        "reviewer-reason": "Reviewer's reason"
       },
       "unchanged-locale": "{locale}: unchanged",
       "published": "Published",
@@ -12964,6 +12998,10 @@
         "approve": "Approve",
         "send-back": "Send back",
         "tick-all": "Tick every check to approve.",
+        "tax-reason": "Why do you accept this tax category?",
+        "tax-reason-help": "Required. The tax category differs from the product category. 10 to 500 characters, kept with this decision.",
+        "tick-all-and-tax": "Tick every check and write why you accept the tax category.",
+        "tax-reason-missing": "Write why you accept the tax category to approve.",
         "reload": "Reload",
         "done": {
           "approved": "Approved. The version is live.",
@@ -12994,6 +13032,7 @@
       "error": {
         "stale": "This version changed since you opened it. Reload to see the current one.",
         "checks-missing": "Some checks are missing. Tick every check and approve again.",
+        "tax-reason": "The tax category differs from the product category. Reload, then write why you accept it.",
         "claim-text": "A text makes a claim that is not allowed. Send it back with Description claim.",
         "send-back": "This version can't be approved. Send it back to the seller.",
         "gone": "This no longer exists. Go back to the queue.",
@@ -19435,7 +19474,7 @@
     },
     "tax": {
       "title": "Tax for products in this category",
-      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice. Product forms use it in a later release.",
+      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice.",
       "legend": "New products start with",
       "loading": "Reading the tax choice…",
       "load-error": "The tax choice could not be read.",

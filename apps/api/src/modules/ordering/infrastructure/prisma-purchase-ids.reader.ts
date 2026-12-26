@@ -1,10 +1,13 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { PurchaseIdsReader } from '../application/ports/purchase-ids.reader';
+import { paidGoodsOf } from '../domain/paid-goods';
 import {
   MAX_PURCHASE_IDS,
   type BuyerOrdersRequest,
   type PurchaseIdsRequest,
+  type PurchasedOffers,
 } from '../contracts/ordering-purchases.facade';
 
 /**
@@ -17,6 +20,30 @@ const windowOf = ({ from, to }: PurchaseIdsRequest) => ({
   gte: new Date(from.epochMilliseconds),
   lt: new Date(to.epochMilliseconds),
 });
+
+const PARTS = {
+  sellerOrders: { select: { id: true, sellerId: true } },
+  lines: {
+    select: {
+      sellerOrderId: true,
+      offerId: true,
+      lineAmount: true,
+      discountAmount: true,
+      taxInclusive: true,
+      taxAmount: true,
+    },
+  },
+} satisfies Prisma.OrderingOrderSelect;
+type PartsRow = Prisma.OrderingOrderGetPayload<{ select: typeof PARTS }>;
+
+const linesOf = (order: PartsRow, sellerOrderId: string) =>
+  order.lines.filter((line) => line.sellerOrderId === sellerOrderId);
+const offersOf = (order: PartsRow): PurchasedOffers[] =>
+  order.sellerOrders.map(({ id, sellerId }) => ({
+    sellerOrderId: id as Id<'SellerOrder'>,
+    sellerId: sellerId as Id<'Seller'>,
+    offerIds: [...new Set(linesOf(order, id).map(({ offerId }) => offerId as Id<'Offer'>))],
+  }));
 
 /** {@link PurchaseIdsReader} on `ordering.orders` and `ordering.refunds`, paged by row id. */
 export class PrismaPurchaseIdsReader implements PurchaseIdsReader {
@@ -61,6 +88,55 @@ export class PrismaPurchaseIdsReader implements PurchaseIdsReader {
     return {
       ids: page.map((row) => row.sellerOrderId as Id<'SellerOrder'>),
       next: rows.length > request.limit ? page.at(-1)!.id : null,
+    };
+  }
+
+  async purchaseHistory(market: MarketContext, orderId: Id<'Order'>) {
+    const { marketId } = market;
+    const tx = this.prisma.tx(market);
+    const order = await tx.orderingOrder.findFirst({
+      where: { marketId, id: orderId },
+      select: { accountId: true, status: true, confirmedAt: true, ...PARTS },
+    });
+    if (order === null) return null;
+    const { accountId, confirmedAt } = order;
+    if (order.status !== 'confirmed' || confirmedAt === null) return 'unpaid';
+    const earlier = await tx.orderingOrder.findMany({
+      where: {
+        marketId,
+        accountId,
+        status: 'confirmed',
+        // Of two paid in one moment, the lower id was first: never each before the other.
+        OR: [{ confirmedAt: { lt: confirmedAt } }, { confirmedAt, id: { lt: orderId } }],
+      },
+      orderBy: [{ confirmedAt: 'desc' }, { id: 'desc' }],
+      take: MAX_PURCHASE_IDS,
+      select: PARTS,
+    });
+    const refunds = await tx.orderingRefund.groupBy({
+      by: ['sellerOrderId'],
+      where: {
+        marketId,
+        sellerOrderId: { in: earlier.flatMap((one) => one.sellerOrders.map(({ id }) => id)) },
+        state: 'succeeded',
+      },
+      _sum: { grossAmount: true, shippingGrossAmount: true },
+    });
+    const refunded = new Map(
+      refunds.map(({ sellerOrderId, _sum }) => [
+        sellerOrderId,
+        (_sum.grossAmount ?? 0n) - (_sum.shippingGrossAmount ?? 0n),
+      ]),
+    );
+    return {
+      parts: offersOf(order),
+      before: earlier.flatMap((one) =>
+        offersOf(one).filter(({ sellerOrderId }) => {
+          const back = refunded.get(sellerOrderId) ?? 0n;
+          // An amount that is not known counts as kept.
+          return back <= 0n || back < (paidGoodsOf(linesOf(one, sellerOrderId)) ?? back + 1n);
+        }),
+      ),
     };
   }
 

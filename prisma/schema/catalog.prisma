@@ -746,6 +746,13 @@ model CatalogProductRevision {
   familyRevisionId       String                           @map("family_revision_id") @db.Uuid
   definitionRevisionIds  String[]                         @map("definition_revision_ids") @db.Uuid
   taxCategoryCode        String                           @map("tax_category_code")
+  /// Why the author chose another tax category than the main category gave (10 to 500 characters;
+  /// ADR-0073 decision 8); NULL when none was asked for. Never copied to events, audit or logs.
+  taxReason              String?                          @map("tax_reason")
+  /// What the main category gave at submit: tax-category | seller-chooses; NULL: not recorded.
+  taxDefaultChoice       String?                          @map("tax_default_choice")
+  /// The tax category code; set exactly when the choice is tax-category.
+  taxDefaultCode         String?                          @map("tax_default_code")
   /// Shipping and safety (core group phase 1): ambient | chilled | frozen (the kernel's list, the
   /// one shipping matches fleets by; CHECK). NULL on a revision frozen before the field; a new
   /// submit sets it.
@@ -906,6 +913,9 @@ model CatalogProductRevisionDecision {
   reasonCode           String?                @map("reason_code")
   /// The reviewer's optional words; never copied to events, audit or logs (VER-13).
   reasonText           String?                @map("reason_text")
+  /// Why the reviewer published a tax category other than the category's (10 to 500 characters);
+  /// only on a published outcome. Never copied to events, audit or logs.
+  taxReason            String?                @map("tax_reason")
   requiredChecks       String[]               @map("required_checks")
   confirmedChecks      String[]               @map("confirmed_checks")
   /// admin | seller | system.

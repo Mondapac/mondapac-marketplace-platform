@@ -34,7 +34,7 @@ describe.each(TEST_MARKETS)('catalog own sell-unit read in market %s (database)'
     sql = new Client({ connectionString: testDatabaseUrl() });
     await sql.connect();
     persistence = createPersistence();
-    reader = new PrismaOwnCatalogReader(persistence.service);
+    reader = new PrismaOwnCatalogReader(persistence.service, { taxCategoryCodes: () => [] });
   });
   afterAll(async () => {
     await sql.end();

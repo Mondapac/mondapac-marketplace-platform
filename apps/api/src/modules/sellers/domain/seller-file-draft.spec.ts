@@ -155,6 +155,32 @@ describe.each(FIXTURES)(
       expect(second.state.draftComplete).toBe(true);
     });
 
+    it('keeps when each setup step was first complete, through every later save (sign-up 1.5)', () => {
+      const file = newFile();
+      const at = (minutes: number) => T0.add({ minutes });
+      file.saveTaxRegistration(NOT_REGISTERED, 'UTC', at(1), requirements);
+      file.saveGeneral(general({ storeName: null }), at(2), requirements);
+      if (requirements.identifierRequired) {
+        expect(file.state.setupStepTimes.business).toBeNull();
+        file.saveIdentifier(identifierOf(requirements.identifierScheme), at(3), requirements);
+      }
+      const business = at(requirements.identifierRequired ? 3 : 2);
+      expect(file.state.setupStepTimes).toEqual({ business, store: null, address: null });
+
+      file.saveSlug(slugOf('al-noor'), at(4), requirements);
+      file.recordActivityRequest(at(5), requirements);
+      expect(file.state.setupStepTimes.store).toBeNull();
+      file.saveGeneral(general(), at(6), requirements);
+      expect(address(file).ok).toBe(true);
+      const times = { business, store: at(6), address: T1 };
+      expect(file.state.setupStepTimes).toEqual(times);
+
+      file.saveGeneral(general({ storeName: null }), at(8), requirements);
+      file.saveGeneral(general(), at(9), requirements);
+      expect(file.state.setupStepTimes).toEqual(times);
+      expect(SellerFile.restore(file.state).state.setupStepTimes).toEqual(times);
+    });
+
     it('changes the file for the first choice of activities only', () => {
       const file = newFile();
       expect(file.recordActivityRequest(T1, requirements)).toEqual({ ok: true, value: true });
