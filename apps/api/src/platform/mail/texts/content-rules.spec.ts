@@ -1,0 +1,156 @@
+import { checkEditedText, defaultEdit, mailTextWarnings } from './edited-text';
+import { TYPED_MAILS, type TypedMailId } from './mail-registry';
+
+const SHIPPED = 'notifications.order-shipped';
+const PICKUP = 'notifications.order-ready-pickup';
+const MARKETING = 'notifications.cart-reminder-first';
+
+const withTexts = (mail: TypedMailId, texts: Record<string, string>) => {
+  const same = defaultEdit(TYPED_MAILS[mail]);
+  return { ...same, texts: { ...same.texts, ...texts } };
+};
+const problems = (mail: TypedMailId, texts: Record<string, string>) => {
+  const checked = checkEditedText(mail, null, withTexts(mail, texts));
+  return checked.fits ? [] : checked.problems.map(({ code }) => code);
+};
+const heading = (text: string) => problems(SHIPPED, { heading: text });
+
+describe('what an edited mail text may say', () => {
+  it.each(Object.keys(TYPED_MAILS) as TypedMailId[])('never faults the default of %s', (mail) => {
+    expect(checkEditedText(mail, null, defaultEdit(TYPED_MAILS[mail])).fits).toBe(true);
+    expect(mailTextWarnings(mail, null, defaultEdit(TYPED_MAILS[mail]))).toEqual([]);
+  });
+
+  it.each([
+    'Your order is on its way',
+    "We've handed your order to the courier. It should be with you soon.",
+    'Good news: the seller sent your items today, 25 December 2026, at 9 a.m.',
+    'Thanks for shopping with Mondapac',
+    'Mondapac’s sellers pack every order by hand',
+    'Café Zoë has sent your order…',
+    'The courier may call you when it arrives',
+    'It weighs about 3.50 kg',
+  ])('lets "%s" pass', (text) => {
+    expect(heading(text)).toEqual([]);
+  });
+
+  it.each([
+    'See https://evil.example/pay',
+    'See www.evil',
+    'Visit evil.com today',
+    'Visit EVIL．com today',
+    'Visit evil。com today',
+    'Visit evil . com today',
+    'Visit evil dot com today',
+    'Go to 192.168.10.1',
+    'Write it to help@evil',
+    'We are @evil_shop there',
+    'Ring 0412 345 678',
+    'Ring +61 (4) 1234-5678',
+    'Find us on WhatsApp',
+  ])('refuses an address: %s', (text) => {
+    expect(heading(text)).toContain('content.address');
+  });
+
+  it.each(['Your <b>order</b>', 'Your &lt;order', 'Your ＜order', 'Open [this](order)'])(
+    'refuses markup: %s',
+    (text) => {
+      expect(heading(text)).toContain('content.markup');
+    },
+  );
+
+  it.each([
+    'Enter your password',
+    'ENTER YOUR PASSWORD',
+    'Please send us your p.a.s.s.w.o.r.d',
+    'Please send us your p a s s w o r d',
+    'Send us the c0de',
+    'Tell the driver your sign-in code',
+    'What is your PIN?',
+    'Have your card number ready',
+    'You can also pay by bank transfer',
+    'Send us this now. It is your password.',
+    'Your bank. Account is what we use.',
+  ])('refuses what asks for a secret: %s', (text) => {
+    expect(heading(text)).toContain('content.secret');
+  });
+
+  it('refuses a request that is spread over two parts', () => {
+    expect(problems(SHIPPED, { heading: 'Your password', opening: 'Send it to us.' })).toContain(
+      'content.secret',
+    );
+  });
+
+  it('accepts what the default says about the pickup code, and only in its own words', () => {
+    const { 'how-to-collect': original } = defaultEdit(TYPED_MAILS[PICKUP]).texts;
+    expect(
+      problems(PICKUP, { 'how-to-collect': `${original} Call the seller to say when.` }),
+    ).toEqual([]);
+    expect(problems(PICKUP, { 'how-to-collect': `${original} Send it to us.` })).toEqual([
+      'content.secret',
+    ]);
+    expect(
+      problems(PICKUP, { 'how-to-collect': `${original} You can also send the code to a friend.` }),
+    ).toEqual(['content.secret']);
+    expect(problems(PICKUP, { heading: 'You can share it with anyone' })).toContain(
+      'content.secret',
+    );
+  });
+
+  it.each([
+    ['content.letters', 'Your раssword is safe'],
+    ['content.letters', 'سفارش شما در راه است'],
+    ['content.reply', 'Just reply to this email'],
+    ['content.reply', 'Email us any time'],
+    ['content.warning-undone', 'You can ignore the warning below'],
+    ['content.warning-undone', 'The line above is out of date'],
+    ['content.brand', 'Thanks from MondaPac'],
+    ['content.brand', 'Thanks from Monda Pac'],
+    ['content.brand', 'Thanks from MONDAPACK'],
+    ['content.claim', 'Your halal order is on its way'],
+    ['content.claim', 'Your h.a.l.a.l order is on its way'],
+    ['content.claim', 'All of it is certified organic'],
+    ['content.advertising', 'Take 10% off your next order'],
+    ['content.advertising', 'Here is a coupon for you'],
+    ['content.advertising', 'Enjoy free delivery next time'],
+  ])('refuses %s: %s', (code, text) => {
+    expect(heading(text)).toContain(code);
+  });
+
+  it('lets a marketing mail advertise, and nothing else', () => {
+    const subject = Object.keys(defaultEdit(TYPED_MAILS[MARKETING]).texts).includes('subject');
+    expect(subject).toBe(true);
+    expect(problems(MARKETING, { subject: 'A discount is waiting' })).toEqual([]);
+    expect(problems(MARKETING, { subject: 'A halal discount at evil.com' }).sort()).toEqual([
+      'content.address',
+      'content.claim',
+    ]);
+  });
+
+  it('names every fault of a text at once, also when its shape is wrong', () => {
+    const text = { heading: `${'long '.repeat(200)}evil.com`, reference: 'x' };
+    expect(problems(SHIPPED, text).sort()).toEqual([
+      'content.address',
+      'part.locked',
+      'part.too-long',
+    ]);
+  });
+
+  it('warns about what may be meant', () => {
+    const warnings = mailTextWarnings(
+      SHIPPED,
+      null,
+      withTexts(SHIPPED, {
+        subject: 'Your order has left the shelf of the seller and is now on its way to you',
+        heading: 'On its way! 🎉',
+        opening: 'Take a look at our new offers.',
+      }),
+    );
+    expect(warnings).toEqual([
+      { code: 'subject.long', part: 'subject' },
+      { code: 'content.exclamation', part: 'heading' },
+      { code: 'content.emoji', part: 'heading' },
+      { code: 'content.promotional', part: 'opening' },
+    ]);
+  });
+});

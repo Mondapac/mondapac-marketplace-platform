@@ -126,6 +126,9 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   marketId: 'AU',
   headline: '12 Offers waiting',
   summary: 'More Offers are waiting than the limit you set.',
+  emails: 'Order confirmation',
+  changedBy: 'Ada Admin',
+  at: '2026-12-26 10:30 (Australia/Brisbane)',
   count: '12',
   hours: '30 hours',
   state: 'on',
@@ -632,6 +635,7 @@ describe('the registry of every mail (email texts plan PR 0.1)', () => {
       'identity.mail.password-changed.admin',
       'identity.mail.reset-password.admin',
       'identity.mail.second-factor-changed.admin',
+      'notifications.mail-text-changed',
     ]);
   });
 

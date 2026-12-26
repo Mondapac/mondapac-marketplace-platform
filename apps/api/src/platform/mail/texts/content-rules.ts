@@ -1,0 +1,406 @@
+import { compileBlockedTerms, foldForBlockedTerms, hasClaimWord } from '@mondapac/shared-kernel';
+
+// What an edited text of a mail may say (email texts plan PR 1.1, design section 7). Pure; it knows no
+// mail: `edited-text.ts` hands it the parts of a mail in their order. The rules hold when a text is
+// published and each time a mail is composed, so they are strict where a mistake would hurt a reader.
+// A sentence that the code's own text has, word for word, in the same part is never a problem.
+
+export type ContentProblemCode =
+  /** A letter or digit that is not a plain English one. Translations are written elsewhere. */
+  | 'content.letters'
+  /** A link, a web or email address, a phone number, a name on a message service. */
+  | 'content.address'
+  | 'content.markup'
+  /** Asks for a code, a password or payment details. */
+  | 'content.secret'
+  /** Asks the reader to answer the mail: nobody reads the answers. */
+  | 'content.reply'
+  /** Tells the reader to pass over a warning. */
+  | 'content.warning-undone'
+  | 'content.brand'
+  | 'content.claim'
+  | 'content.advertising';
+
+export type ContentWarningCode =
+  'subject.long' | 'content.exclamation' | 'content.emoji' | 'content.promotional';
+
+/** One part of the mail as it would be sent. */
+export interface WrittenPart {
+  readonly id: string;
+  readonly text: string;
+  /** The code's own words of the part; null for a paragraph that the admin added. */
+  readonly original: string | null;
+}
+
+export interface ContentProblem {
+  readonly code: ContentProblemCode;
+  readonly part: string;
+}
+
+/** The links of a mail are its buttons; a web address in a text is what a fake mail has. */
+const ADDRESS =
+  /:\/\/|www\.|@|[^\s.]\.\p{L}[\p{L}\p{M}]+|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:\bdot|\s\.)\s*(?:com|net|org|au|shop|store|app|info|link|site|online|co|io|me)\b|[([]\s*(?:at|dot)\s*[)\]]|\b(?:whats\s?app|telegram|we\s?chat|messenger|viber)\b/iu;
+/** Six digits or more, however they are grouped: a phone, card or account number. */
+const LONG_NUMBER = /\d(?:[\s().-]{0,3}\d){5,}/u;
+const MARKUP = /[<>]|&(?:#\w+|\w+);|\]\(/u;
+/** The letters left when the accents are taken off; the few that do not come apart are named. */
+const ENGLISH_LETTER = /^[a-zæœøßłđðþ]$/iu;
+const BRAND = /monda[\s._-]?pa[ck]+/giu;
+
+/** Payment details and one-time codes nobody ever has to name in a mail. */
+const NEVER_NAMED = compileBlockedTerms([
+  'cvv',
+  'cvc',
+  'card number',
+  'card details',
+  'bank details',
+  'bank account',
+  'bank transfer',
+  'account number',
+  'bsb',
+  'payid',
+  'pay id',
+  'gift card',
+  'gift cards',
+  'wire transfer',
+  'bitcoin',
+  'crypto',
+  'otp',
+]);
+const SECRETS = compileBlockedTerms([
+  'password',
+  'passwords',
+  'pass word',
+  'passcode',
+  'pass code',
+  'passphrase',
+  'pin',
+  'code',
+  'codes',
+  'card',
+  'credentials',
+  'login details',
+  'log in details',
+  'sign in details',
+  'sign-in details',
+]);
+const ASKS = compileBlockedTerms([
+  'answer',
+  'ask',
+  'call',
+  'confirm',
+  'disclose',
+  'email',
+  'enter',
+  'fill in',
+  'forward it',
+  'forward the',
+  'forward us',
+  'forward your',
+  'give',
+  'giving',
+  'hand',
+  'let us know',
+  'message',
+  'must have',
+  'need',
+  'needs',
+  'pass',
+  'paste',
+  'post',
+  'provide',
+  'providing',
+  'quote',
+  'read',
+  'reply',
+  'required',
+  'respond',
+  'reveal',
+  'say',
+  'send',
+  'sending',
+  'share',
+  'sharing',
+  'show',
+  'submit',
+  'supply',
+  'tell',
+  'telling',
+  'text',
+  'type',
+  'validate',
+  'verify',
+  'what is',
+  "what's",
+  'whats',
+  'write',
+]);
+/** How a sentence speaks of a secret that another one names. */
+const POINTERS = compileBlockedTerms(['it', 'one', 'them', 'these', 'this', 'that', 'those']);
+const REPLIES = compileBlockedTerms([
+  'answer this email',
+  'answer this message',
+  'answer this mail',
+  'email back',
+  'email us',
+  'e-mail us',
+  'reply and',
+  'reply by',
+  'reply directly',
+  'reply here',
+  'reply now',
+  'reply to',
+  'reply with',
+  'replying to',
+  'respond by',
+  'respond to this',
+  'respond with',
+  'send us an email',
+  'send us an e-mail',
+  'write back',
+  'write to us',
+]);
+const DISMISSALS = compileBlockedTerms([
+  'disregard',
+  'does not apply',
+  'do not apply',
+  'do not worry about',
+  "don't worry about",
+  'forget',
+  'ignore',
+  'no longer applies',
+  'no longer apply',
+  'no longer true',
+  'no longer valid',
+  'not true',
+  'not valid',
+  'out of date',
+  'outdated',
+  'pay no attention',
+  'skip',
+]);
+const WARNINGS = compileBlockedTerms([
+  'above',
+  'advice',
+  'below',
+  'following',
+  'line',
+  'next sentence',
+  'note',
+  'notice',
+  'reminder',
+  'rest',
+  'rule',
+  'rules',
+  'sentence',
+  'warning',
+  'warnings',
+]);
+const ADVERTISING = compileBlockedTerms([
+  'bargain',
+  'bargains',
+  'buy now',
+  'cashback',
+  'coupon',
+  'coupons',
+  'discount',
+  'discounted',
+  'discounts',
+  'flash sale',
+  'free delivery',
+  'free shipping',
+  'half price',
+  'limited time',
+  'on sale',
+  'order now',
+  'percent off',
+  'promo',
+  'promo code',
+  'promotion',
+  'promotions',
+  'sale ends',
+  'shop now',
+  'special offer',
+  'special offers',
+  'voucher',
+  'vouchers',
+]);
+const PRICE_CUT = /[%\d]\s*off\b/iu;
+const PROMOTIONAL = compileBlockedTerms([
+  'best price',
+  'best prices',
+  'deal',
+  'deals',
+  "don't miss",
+  'exclusive',
+  'free',
+  'hurry',
+  'new arrivals',
+  'offer',
+  'offers',
+  'sale',
+  'save',
+  'shop',
+]);
+
+const SLOT = /\{\w+\}/gu;
+/** Letters set apart ("p a s s", "p.a.s.s"). */
+const APART = /(?<![\p{L}\p{N}])(?:\p{L}[\s._*-]{1,3}){2,}\p{L}(?![\p{L}\p{N}])/gu;
+const DIGIT_AS_LETTER: Readonly<Record<string, string>> = { 3: 'e', 4: 'a', 5: 's', 7: 't' };
+
+/** The ways the words of a text can be read: as written, and with its disguises taken off. */
+function readingsOf(text: string): readonly string[] {
+  const plain = foldForBlockedTerms(text.replace(SLOT, ' ')).replace(/[‘’]/gu, "'");
+  const joined = plain
+    .replace(APART, (letters) => letters.replace(/[\s._*-]/gu, ''))
+    .replace(/(?<=\p{L})[3457]|[3457](?=\p{L})/gu, (digit) => DIGIT_AS_LETTER[digit]!);
+  return joined === plain ? [plain] : [plain, joined];
+}
+
+interface Sentence {
+  readonly part: string;
+  /** False for a sentence of the code itself. */
+  readonly isOwn: boolean;
+  readonly text: string;
+  readonly readings: readonly string[];
+}
+
+/** In the letters and signs that everything is compared in; the ideographic full stop is a dot too. */
+const sentencesOf = (text: string): readonly string[] =>
+  text
+    .normalize('NFKC')
+    .replaceAll('\u3002', '.')
+    .trim()
+    .split(/(?<=[.!?:])\s+/u)
+    .map((sentence) => sentence.replace(/\s+/gu, ' '))
+    .filter((sentence) => sentence !== '');
+
+function sentencesOfMail(parts: readonly WrittenPart[]): readonly Sentence[] {
+  return parts.flatMap(({ id, text, original }) => {
+    const known = new Set(original === null ? [] : sentencesOf(original));
+    return sentencesOf(text).map((sentence) => ({
+      part: id,
+      isOwn: !known.has(sentence),
+      text: sentence,
+      readings: readingsOf(sentence),
+    }));
+  });
+}
+
+type Matcher = Pick<ReturnType<typeof compileBlockedTerms>, 'holds'>;
+const holds = (matcher: Matcher, sentence: Sentence): boolean =>
+  sentence.readings.some((reading) => matcher.holds(reading));
+/** The words of neighbours read as one text, so that a phrase cut in two is seen. */
+const holdsTogether = (matcher: Matcher, sentences: readonly Sentence[]): boolean =>
+  matcher.holds(
+    sentences.map(({ readings }) => readings.at(-1)!.replace(/[.!?:]$/u, '')).join(' '),
+  );
+
+/** How many sentences are read together: a question and what it asks for may stand apart. */
+const NEIGHBOURS = 3;
+
+/** What is wrong with one sentence of the admin, whatever stands beside it. */
+function problemsAlone(sentence: Sentence, isMarketing: boolean): readonly ContentProblemCode[] {
+  const { text } = sentence;
+  const filled = text.replace(SLOT, 'x');
+  const codes: ContentProblemCode[] = [];
+  const outsideSlots = text.replace(SLOT, ' ');
+  // Invisible characters are refused as such (`edited-text.ts`).
+  const letters =
+    outsideSlots
+      .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+      .normalize('NFC')
+      .match(/[\p{L}\p{M}\p{N}]/gu) ?? [];
+  if (
+    letters.some(
+      (letter) => !/[0-9]/u.test(letter) && !ENGLISH_LETTER.test(letter.normalize('NFD')[0]!),
+    )
+  ) {
+    codes.push('content.letters');
+  }
+  if (ADDRESS.test(filled) || LONG_NUMBER.test(filled)) codes.push('content.address');
+  if (MARKUP.test(outsideSlots)) codes.push('content.markup');
+  if ([...outsideSlots.matchAll(BRAND)].some(([name]) => name !== 'Mondapac')) {
+    codes.push('content.brand');
+  }
+  if (holds(REPLIES, sentence)) codes.push('content.reply');
+  if (!isMarketing && (holds(ADVERTISING, sentence) || PRICE_CUT.test(outsideSlots))) {
+    codes.push('content.advertising');
+  }
+  return codes;
+}
+
+/** What an admin's sentence says together with the sentences around it. */
+function problemsTogether(
+  near: readonly Sentence[],
+  isMarketing: boolean,
+): readonly ContentProblemCode[] {
+  const own = near.filter(({ isOwn }) => isOwn);
+  const codes: ContentProblemCode[] = [];
+  const anyHolds = (matcher: Matcher, among: readonly Sentence[]) =>
+    among.some((sentence) => holds(matcher, sentence));
+  if (
+    anyHolds(NEVER_NAMED, own) ||
+    holdsTogether(NEVER_NAMED, own) ||
+    (anyHolds(SECRETS, own) && anyHolds(ASKS, near))
+  ) {
+    codes.push('content.secret');
+  }
+  if (anyHolds(DISMISSALS, own) && anyHolds(WARNINGS, own)) codes.push('content.warning-undone');
+  const words = own.map(({ text }) => text).join(' ');
+  if (ADDRESS.test(words.replace(SLOT, 'x'))) codes.push('content.address');
+  if (holdsTogether(REPLIES, own)) codes.push('content.reply');
+  if (!isMarketing && holdsTogether(ADVERTISING, own)) codes.push('content.advertising');
+  if (hasClaimWord(words.replace(SLOT, ' '))) {
+    codes.push('content.claim');
+  }
+  return codes;
+}
+
+/**
+ * The problems of the sentences an admin wrote, each once per part. `parts` is the whole mail in its
+ * order, the locked parts too: what they say decides what the sentence beside them means.
+ */
+export function contentProblems(
+  parts: readonly WrittenPart[],
+  isMarketing: boolean,
+): readonly ContentProblem[] {
+  const sentences = sentencesOfMail(parts);
+  const speaksOfSecret = sentences.some((sentence) => holds(SECRETS, sentence));
+  const found = new Map<string, ContentProblem>();
+  const report = (code: ContentProblemCode, part: string) =>
+    found.set(`${part} ${code}`, { code, part });
+  sentences.forEach((sentence, index) => {
+    if (!sentence.isOwn) return;
+    for (const code of problemsAlone(sentence, isMarketing)) report(code, sentence.part);
+    // "Send it to us" in a mail that names a code, wherever it does.
+    if (speaksOfSecret && holds(ASKS, sentence) && holds(POINTERS, sentence)) {
+      report('content.secret', sentence.part);
+    }
+    for (let first = index - NEIGHBOURS + 1; first <= index; first += 1) {
+      const near = sentences.slice(Math.max(0, first), first + NEIGHBOURS);
+      for (const code of problemsTogether(near, isMarketing)) report(code, sentence.part);
+    }
+  });
+  return [...found.values()];
+}
+
+/** A longer subject is cut off on many phones. */
+const LONG_SUBJECT = 60;
+
+/** What is allowed but worth a second look, for the parts an admin changed. */
+export function contentWarnings(
+  parts: readonly (WrittenPart & { readonly isSubject: boolean })[],
+): readonly { readonly code: ContentWarningCode; readonly part: string }[] {
+  return parts.flatMap(({ id, text, original, isSubject }) => {
+    if (text === original) return [];
+    const codes: ContentWarningCode[] = [];
+    if (isSubject && text.length > LONG_SUBJECT) codes.push('subject.long');
+    if (text.includes('!')) codes.push('content.exclamation');
+    if (/\p{Extended_Pictographic}/u.test(text)) codes.push('content.emoji');
+    if (readingsOf(text).some((reading) => PROMOTIONAL.holds(reading))) {
+      codes.push('content.promotional');
+    }
+    return codes.map((code) => ({ code, part: id }));
+  });
+}

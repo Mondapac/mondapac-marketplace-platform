@@ -2,16 +2,17 @@
 
 Email texts plan PR 0.1 (25 December 2026). Every mail the platform sends is in one registry, and the
 19 customer mails about orders, cart reminders and review requests are cut into typed parts. No text
-of a mail changed. PR 0.2 added the store of edited texts and the port that reads it (ADR-0075). There is no page or
-API for the texts yet, so nothing is stored: later PRs of the plan build them.
+of a mail changed. PR 0.2 added the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
+them. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
 
 Code: `apps/api/src/platform/mail/texts/`.
 
 ## The registry (`mail-registry.ts`)
 
-`MAILS` lists the 91 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
+`MAILS` lists the 92 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
 sent, family, and their states when one mail says different things (for example the welcome mail
-of a seller with and without approval). Six security mails of admins are `access: 'view-only'`.
+of a seller with and without approval). Six security mails of admins and the mail that
+  says that an email's text changed are `access: 'view-only'`.
 
 - `MailMessage.mail` is required and takes only an id of the registry, so **a mail that is not registered does
   not compile**. `apps/api/test/email-standard.spec.ts` checks the other way round: every registered mail
@@ -50,7 +51,7 @@ The default stays in code. An edit is a row of `notifications.mail_texts`; no ro
 - **Checks** (`checkEditedText`): the parts and locks of today's code, the slots, 100 characters for a subject and 600 for
   a part, no line break or hidden character. A removable paragraph is unlocked, has no slot it must keep and is not marked `keep`. No
   paragraph stands between two parts that belong together. Mails with the topic `security` neither gain nor lose one. It answers every
-  problem, so the API uses the same function; content rules (links, code requests, claim words) are added there in 1.1.
+  problem, so the API uses the same function. What the words may say is the next section.
 - **Reading** (`mail-texts-in-force.ts`): inject `MAIL_TEXTS`, `await mailTexts.inForce(market)` **before** opening a unit of
   work, and pass the answer to `composeInForce` (`compose-in-force.ts`; in `notifications` through `renderMail`). It never
   throws: a failed read, one of more than 2 seconds or a text that does not fit means the whole default mail. The texts
@@ -61,8 +62,68 @@ The default stays in code. An edit is a row of `notifications.mail_texts`; no ro
 - An edited mail is sent in English in every language until translations follow the edited text (1.3).
 
 Tables: `mail_texts` (in force, draft, `version` for concurrent editors, `revision` of the last publish),
-`mail_text_revisions` (append-only by rights and trigger; `published`, `reset`, `all-reset`) and `outbox` (no event yet).
+`mail_text_revisions` (append-only by rights and trigger; `published`, `reset`, `all-reset`) and `outbox`.
 The database refuses a second row for a mail without states too (`NULLS NOT DISTINCT`). `down.sql` refuses while a text exists.
+
+## What an edited text may say (`content-rules.ts`, PR 1.1)
+
+Only what an admin wrote is checked: a sentence that the default has in the same part always passes. Words are compared after NFKC
+and case folding, with look-alike letters refused outright: each sentence alone, and three neighbouring sentences together across parts.
+
+| Code (stops a publish)   | Refused                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| `content.letters`        | Letters outside plain Latin, hidden characters                                               |
+| `content.address`        | Links, domains (also "dot com"), email addresses, handles, phone numbers, chat apps          |
+| `content.markup`         | HTML, entities, Markdown links                                                               |
+| `content.secret`         | Asking for a password, sign-in code, pickup code or card details                             |
+| `content.reply`          | Asking for an answer to a mail that nobody reads                                             |
+| `content.warning-undone` | Words that cancel a safety line                                                              |
+| `content.brand`          | Another spelling of Mondapac                                                                 |
+| `content.claim`          | Certification words (halal, organic and the others of the shared list, ADR-0010)             |
+| `content.advertising`    | An offer in a mail that is not marketing                                                     |
+
+Warnings (`subject.long`, `content.exclamation`, `content.emoji`, `content.promotional`) never stop a publish.
+
+The rules are a help against mistakes and the easy abuse, not proof: words can be put in another way. What stands behind them is the
+protected key, the two-step code, the notice to every publisher, the history and the emergency return.
+
+## The API (PR 1.1)
+
+`notifications/admin/mail-texts`, for admins (`admin-mail-texts.controller.ts`). `state` is null, or left out of a query, for a mail
+without states.
+
+| Route                                    | Key             | What it does                                                                                    |
+| ---------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /`                                  | `view`          | Every mail and state with `editability`, `isEdited`, `hasDraft`, `attention`                    |
+| `GET /:mail?state=`                      | `view`          | The default's parts, the text in force, the draft with its problems, `version`, `lastChanged`   |
+| `GET /:mail/history?state=&before=`      | `view`          | Who changed the text in force, when, the note, and the words before and after; 20 a page        |
+| `PUT /:mail/draft`                       | `edit`          | Saves any words and answers what is wrong with them                                             |
+| `POST /:mail/draft/reset`                | `edit`          | Writes the default in the draft; a publish of it puts the mail back on its default              |
+| `POST /:mail/draft/restore`              | `edit`          | Writes a revision of the history in the draft                                                   |
+| `POST /:mail/draft/discard`              | `edit`          | Throws the draft away                                                                           |
+| `POST /:mail/publish`                    | `publish`, code | Puts the draft in force                                                                         |
+| `POST /return-all`                       | `publish`, code | The emergency return: every mail back on its default at once                                    |
+
+- **Keys**: `notifications.mail-text.view`, `.edit` and the protected `.publish`. `edit` and `publish` need `view` too. None is in a
+  default role: the Viewer role is at its limit of 40 keys (FE-20261226-viewer-role-email-texts). The Platform Administrator has all three; give them to others in a custom role.
+- **Versions**: every change names the `version` that the screen read (0 before the first draft). A stale one is
+  `notifications.conflict` with `lastChanged`.
+- **Publish** checks, in this order: the switch of the Market, the version, the draft, its problems, the default the draft was
+  written against (`-default-changed`: save it again), whether it changes something, `small-fix` (refused when a slot or a
+  paragraph changes), ten publishes an hour for one admin, and last the two-step code. The code is for
+  `publishSubject` of the draft: mail, state, version and a hash of the words. A changed draft needs another code.
+- **"Keep my text"** after the default changed: save the same words again and publish them. They then stand against the new default.
+- **Second look**: a publish opens a review in Admin Inbox › System requests (kind `notifications.mail-text`, area `content`, high
+  risk) when the Market reviews that area, which is off by default. A rejection puts the text before it back; the draft stays. Who
+  rejects needs the publish key too.
+- **Emergency return**: works while the switch is off, has no hourly limit, empties misfits as well, and keeps the drafts.
+- **Told**: every admin with the publish key, the author too, gets the mail `notifications.mail-text-changed` (at most once) and a panel notice
+  (`admin.mail-text-changed`). The return of every mail is told once. Neither has a word of the text.
+- **Events**: `notifications.mail-text-changed.v1` (one per text, also in a return) and `notifications.mail-texts-returned.v1`. They
+  carry the row, never the mail's id, the words or a person.
+- **Audit**: `notifications.mail-text.draft-saved`, `.draft-discarded`, `.published` and `notifications.mail-texts.returned`, with versions and codes only.
+- **Switch**: Market configuration `notifications.mailTexts.editing`, off when it is missing. Off, nothing can be published; what is
+  in force is still sent.
 
 ## Translations
 
@@ -97,21 +158,16 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
 - A translated safety line or a web address in a part is not held for a second person yet (1.3).
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
 
-- **1.1, the API.** No writer of the tables merges before the content rules are in `checkEditedText`. From the reviews of 0.2:
-  - Compare on normalised (NFKC), case-folded text: bare domains, email addresses, phone numbers, requests for a password,
-    a sign-in code or the **pickup code**, and sentences that cancel a safety line; labels and the whole mail too.
-  - Store and hash the parsed `edit`, never the request body. Bound a part id that comes back in a problem.
-  - Refuse view-only mails on every route, bulk ones too. The emergency return empties misfits as well, and locks rows by `id`.
-  - A null `state_id` does not work in Prisma's compound key: `findFirst`, then insert, and map the unique violation. Clear a
-    JSON column with `Prisma.DbNull`. Cap a draft's size before the database does (64 kB).
-  - "Reset to default" stores the default's words as the draft; a publish of them writes `reset`. The emergency return writes
-    `meaning-changed`. A test asserts that `revision` has its history row. The note cannot be erased: its field says "no
-    personal data". Add the event type to the event catalogue.
 - **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed only for the
   topic `security`: decide for the `account` mails with a code or link (confirm email, confirm email change, existing
   account, invitations), and lock their safety lines.
 - **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
-  `version` too, so accept a version greater than the last one, not the next one.
+  `version` too, so accept a version greater than the last one, not the next one. The event names the row only: read the mail,
+  state and words from `mail_texts` through a facade method of `notifications`. A `small-fix` keeps the translations.
+- **1.5 and 1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
+  allow-list (`apps/admin/src/server/bff.ts`) with its guard test, the name of the email and a link to the panel notice (`textId`), and the
+  page to `subjectHref` of System requests. Switch `mailTexts.editing` on only when the page and 1.3 are live.
+- **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
 - **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
 
 ## Add or change a mail

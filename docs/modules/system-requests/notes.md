@@ -78,7 +78,7 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
    `<module>.`, a kind registered twice (as a reverter or an applier) and an area the module does
    not own. Area owners (`application/area-owners.ts`): people identity; money
    commission-payouts and wallet; delivery shipping; catalogue catalog; certification
-   certification; marketplace settings; review-policy system-requests; content none yet. A module
+   certification; marketplace settings; review-policy system-requests; content notifications (the texts of the emails). A module
    that hooks a new area adds itself there in the same change. The contract spec
    `test/contracts/system-change-registrars.contract.spec.ts` checks that each registrar is created
    once, in its own module's folder, imported under its own name and called only with a literal

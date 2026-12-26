@@ -1,0 +1,410 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Logger,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  type HttpException,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBody,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiHeader,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { Request, Response } from 'express';
+import { Call } from '../../../platform/call-context/call-context.decorator';
+import { CSRF_HEADER } from '../../../platform/call-context/csrf';
+import {
+  ReadsSession,
+  RoutePopulation,
+} from '../../../platform/call-context/route-population.decorator';
+import { DiscardMailTextDraft } from '../application/use-cases/discard-mail-text-draft.use-case';
+import { ListMailTexts } from '../application/use-cases/list-mail-texts.use-case';
+import { PublishMailText } from '../application/use-cases/publish-mail-text.use-case';
+import { ReturnMailTexts } from '../application/use-cases/return-mail-texts.use-case';
+import {
+  SaveMailTextDraft,
+  type DraftSource,
+  type MailTextFailure,
+} from '../application/use-cases/save-mail-text-draft.use-case';
+import { ViewMailTextHistory } from '../application/use-cases/view-mail-text-history.use-case';
+import { ViewMailText } from '../application/use-cases/view-mail-text.use-case';
+import { closedBody, refusal } from './http-answers';
+import {
+  draftBody,
+  MailTextBody,
+  mailTextBody,
+  MailTextDraftBody,
+  MailTextHistoryBody,
+  mailTextHistoryBody,
+  MailTextListBody,
+  mailTextListBody,
+  MailTextPublishedBody,
+  MailTextsReturnedBody,
+  MailTextVersionBody,
+  MailTextVersionRequest,
+  PublishMailTextRequest,
+  RestoreMailTextRequest,
+  SaveMailTextDraftRequest,
+} from './mail-text.dto';
+
+const ERROR = { type: Object };
+const UNAUTHENTICATED = { ...ERROR, description: 'access.unauthenticated or session.invalid' };
+const DENIED = { ...ERROR, description: 'access.denied' };
+const REFUSED = {
+  ...ERROR,
+  description: 'access.denied, request.csrf, second-factor.required or enrolment-required',
+};
+const INVALID = { ...ERROR, description: 'validation.failed (details.fields)' };
+const NOT_FOUND = { ...ERROR, description: 'notifications.mail-text-not-found' };
+const CONFLICT = {
+  ...ERROR,
+  description:
+    'notifications.conflict: another admin changed it first (details.lastChanged); ' +
+    'notifications.mail-text-not-editable: nobody edits this email',
+};
+const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
+const MAIL = { name: 'mail', description: 'The id of the email in the list.' };
+const STATE = {
+  name: 'state',
+  required: false,
+  description: 'The state of an email that has some.',
+};
+const EDIT = 'Needs notifications.mail-text.view and .edit. Audited. Nothing that is sent changes.';
+
+/** The state in a query: absent for a mail without states. */
+const stateOf = (query: Readonly<Record<string, unknown>>): unknown => query.state ?? null;
+
+/** The texts of the emails, for admins (email texts plan PR 1.1). */
+@ApiTags('notifications')
+@RoutePopulation('admin')
+@ReadsSession()
+@Controller('notifications/admin/mail-texts')
+export class AdminMailTextsController {
+  readonly #logger = new Logger('AdminMailTextsController');
+
+  constructor(
+    private readonly listed: ListMailTexts,
+    private readonly viewed: ViewMailText,
+    private readonly past: ViewMailTextHistory,
+    private readonly saving: SaveMailTextDraft,
+    private readonly discarding: DiscardMailTextDraft,
+    private readonly publishing: PublishMailText,
+    private readonly returning: ReturnMailTexts,
+  ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Every email the platform sends, and what became of its text (admin)',
+    description: 'Needs notifications.mail-text.view. About a hundred rows, so there are no pages.',
+  })
+  @ApiOkResponse({ type: MailTextListBody })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  async list(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<MailTextListBody> {
+    const result = await this.listed.execute(context, {});
+    return mailTextListBody(this.answer('list-mail-texts-route', context, response, result));
+  }
+
+  // Before the routes with `:mail`: this is no email.
+  @Post('return-all')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Put every edited email back on its default at once (admin)',
+    description:
+      'For an emergency. Needs notifications.mail-text.view and .publish (protected) and the ' +
+      'two-step code notifications.mail-text.return-all. Works while the switch of the Market is ' +
+      'off and has no hourly limit. Drafts stay. Audited; every publisher is told.',
+  })
+  @ApiHeader(CSRF)
+  @ApiOkResponse({ type: MailTextsReturnedBody })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  async returnAll(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<MailTextsReturnedBody> {
+    this.closed(request, response, body, []);
+    const result = await this.returning.execute(context, {});
+    const { mails } = this.answer('return-mail-texts-route', context, response, result);
+    return { mails };
+  }
+
+  @Get(':mail')
+  @ApiOperation({
+    summary: 'One email: its default, the text in force and the draft (admin)',
+    description: 'Needs notifications.mail-text.view.',
+  })
+  @ApiParam(MAIL)
+  @ApiQuery(STATE)
+  @ApiOkResponse({ type: MailTextBody })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  async view(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mailId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<MailTextBody> {
+    const result = await this.viewed.execute(context, { mailId, stateId: stateOf(query) });
+    return mailTextBody(this.answer('view-mail-text-route', context, response, result));
+  }
+
+  @Get(':mail/history')
+  @ApiOperation({
+    summary: 'Who changed the text of an email that is sent, when, and which words (admin)',
+    description: 'Needs notifications.mail-text.view. Newest first, 20 a page.',
+  })
+  @ApiParam(MAIL)
+  @ApiQuery(STATE)
+  @ApiQuery({ name: 'before', required: false, description: 'The `next` of the previous page.' })
+  @ApiOkResponse({ type: MailTextHistoryBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  async history(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mailId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<MailTextHistoryBody> {
+    const { before } = query;
+    const result = await this.past.execute(context, {
+      mailId,
+      stateId: stateOf(query),
+      before:
+        before === undefined
+          ? null
+          : typeof before === 'string' && /^\d{1,9}$/.test(before)
+            ? Number(before)
+            : 'invalid',
+    });
+    return mailTextHistoryBody(
+      this.answer('view-mail-text-history-route', context, response, result),
+    );
+  }
+
+  @Put(':mail/draft')
+  @ApiOperation({
+    summary: 'Save the draft of an email (admin)',
+    description: `${EDIT} Any words are saved; the answer names what stops a publish.`,
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(MAIL)
+  @ApiBody({ type: SaveMailTextDraftRequest })
+  @ApiOkResponse({ type: MailTextDraftBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse(CONFLICT)
+  async save(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mail: string,
+    @Body() body: unknown,
+  ): Promise<MailTextDraftBody> {
+    const sent = this.closed(request, response, body, ['state', 'expectedVersion', 'text']);
+    return this.saveFrom(context, response, mail, sent, { from: 'written', text: sent.text });
+  }
+
+  @Post(':mail/draft/reset')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Write the default of an email in its draft (admin)',
+    description: `${EDIT} Publish the draft to put the email back on its default.`,
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(MAIL)
+  @ApiBody({ type: MailTextVersionRequest })
+  @ApiOkResponse({ type: MailTextDraftBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse(CONFLICT)
+  async reset(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mail: string,
+    @Body() body: unknown,
+  ): Promise<MailTextDraftBody> {
+    const sent = this.closed(request, response, body, ['state', 'expectedVersion']);
+    return this.saveFrom(context, response, mail, sent, { from: 'default' });
+  }
+
+  @Post(':mail/draft/restore')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Write a text of the history in the draft of an email (admin)',
+    description: EDIT,
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(MAIL)
+  @ApiBody({ type: RestoreMailTextRequest })
+  @ApiOkResponse({ type: MailTextDraftBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse(CONFLICT)
+  async restore(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mail: string,
+    @Body() body: unknown,
+  ): Promise<MailTextDraftBody> {
+    const sent = this.closed(request, response, body, ['state', 'expectedVersion', 'revision']);
+    const source = { from: 'history', revision: sent.revision } as const;
+    return this.saveFrom(context, response, mail, sent, source);
+  }
+
+  @Post(':mail/draft/discard')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Throw the draft of an email away (admin)', description: EDIT })
+  @ApiHeader(CSRF)
+  @ApiParam(MAIL)
+  @ApiBody({ type: MailTextVersionRequest })
+  @ApiOkResponse({ type: MailTextVersionBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse(CONFLICT)
+  async discard(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mailId: string,
+    @Body() body: unknown,
+  ): Promise<MailTextVersionBody> {
+    const sent = this.closed(request, response, body, ['state', 'expectedVersion']);
+    const { state: stateId = null, expectedVersion } = sent;
+    const result = await this.discarding.execute(context, { mailId, stateId, expectedVersion });
+    const { version } = this.answer('discard-mail-text-draft-route', context, response, result);
+    return { version };
+  }
+
+  @Post(':mail/publish')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Put the draft of an email in force (admin)',
+    description:
+      'Needs notifications.mail-text.view and .publish (protected) and the two-step code ' +
+      'notifications.mail-text.publish for the `publishSubject` of the draft. Ten an hour for one ' +
+      'admin. Audited; every publisher is told, and a second admin looks at it in System requests ' +
+      'when the Market reviews content.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(MAIL)
+  @ApiBody({ type: PublishMailTextRequest })
+  @ApiOkResponse({ type: MailTextPublishedBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      `${CONFLICT.description}; notifications.mail-text-editing-off, -no-draft, -unchanged, ` +
+      '-default-changed (save the draft again) or -not-a-small-fix',
+  })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description: 'notifications.mail-text-problems (details.problems)',
+  })
+  @ApiTooManyRequestsResponse({
+    ...ERROR,
+    description: 'notifications.mail-text-limit (details.retryAt)',
+  })
+  async publish(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mailId: string,
+    @Body() body: unknown,
+  ): Promise<MailTextPublishedBody> {
+    const allowed = ['state', 'expectedVersion', 'changeKind', 'note'];
+    const sent = this.closed(request, response, body, allowed);
+    const { state: stateId = null, expectedVersion, changeKind, note } = sent;
+    const result = await this.publishing.execute(context, {
+      mailId,
+      stateId,
+      expectedVersion,
+      changeKind,
+      note,
+    });
+    const view = this.answer('publish-mail-text-route', context, response, result);
+    return { version: view.version, revision: view.revision, requestNumber: view.requestNumber };
+  }
+
+  private async saveFrom(
+    context: CallContext,
+    response: Response,
+    mailId: string,
+    { state: stateId = null, expectedVersion }: Readonly<Record<string, unknown>>,
+    source: DraftSource,
+  ): Promise<MailTextDraftBody> {
+    const input = { mailId, stateId, expectedVersion, source };
+    const result = await this.saving.execute(context, input);
+    return draftBody(this.answer('save-mail-text-draft-route', context, response, result));
+  }
+
+  /** The fields of a closed JSON body. */
+  private closed(
+    request: Request,
+    response: Response,
+    body: unknown,
+    allowed: readonly string[],
+  ): Readonly<Record<string, unknown>> {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid: HttpException | null = closedBody(request, body, allowed);
+    if (invalid !== null) throw invalid;
+    return body as Readonly<Record<string, unknown>>;
+  }
+
+  private answer<T>(
+    route: string,
+    context: CallContext,
+    response: Response,
+    result: Result<T, MailTextFailure>,
+  ): T {
+    response.setHeader('Cache-Control', 'no-store');
+    this.#logger.log({
+      msg: `notifications.${route}`,
+      outcome: result.ok ? 'done' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
+  }
+}

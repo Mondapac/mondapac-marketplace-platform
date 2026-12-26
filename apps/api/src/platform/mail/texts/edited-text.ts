@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { keepsSlots } from './compose-mail';
+import {
+  contentProblems,
+  contentWarnings,
+  type ContentProblemCode,
+  type ContentWarningCode,
+} from './content-rules';
 import type { MailPart, MailTexts, TextPart } from './mail-parts';
 import {
   mailDefinition,
@@ -13,20 +19,26 @@ import {
 // The text an admin wrote for a mail (email texts plan PR 0.2, ADR-0075): its shape, the checks it must
 // pass, and the parts of the mail it makes. Pure. The same checks run when a text is saved, when it is
 // published and again when a mail is sent, so a text that a new release no longer fits is never used.
+// What the words may say is in `content-rules.ts`.
+
+/** An id of a part as somebody sent it: short, so that it can be named in a problem. */
+const partId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
+/** Longer than any part may be, so that a draft can still say that its text is too long. */
+const words = z.string().max(2000);
 
 /** A paragraph that the default does not have. Its id is stable: translations are kept under it. */
 const addedParagraph = z.strictObject({
   id: z.enum(['added-1', 'added-2', 'added-3']),
   /** The part of the default it stands after. */
-  after: z.string(),
-  text: z.string(),
+  after: partId,
+  text: words,
 });
 
 const editedText = z.strictObject({
   /** The words of every part that may be edited, by part id, also of those that did not change. */
-  texts: z.record(z.string(), z.string()),
+  texts: z.record(partId, words).refine((texts) => Object.keys(texts).length <= 50),
   /** Paragraphs of the default that are left out. */
-  removed: z.array(z.string()).max(50),
+  removed: z.array(partId).max(50),
   added: z.array(addedParagraph).max(3),
 });
 
@@ -51,7 +63,8 @@ export type MailTextProblemCode =
   | 'part.hidden-characters'
   | 'part.slots'
   | 'paragraph.not-allowed'
-  | 'paragraph.misplaced';
+  | 'paragraph.misplaced'
+  | ContentProblemCode;
 
 export interface MailTextProblem {
   readonly code: MailTextProblemCode;
@@ -183,7 +196,7 @@ function withEdit(texts: MailTexts, edit: EditedMailText): MailTexts {
       place = { gap };
     } else {
       place = null;
-      const text = part.lock === null ? edit.texts[part.id]!.trim() : part.text;
+      const text = part.lock === null ? (edit.texts[part.id] ?? part.text).trim() : part.text;
       parts.push({ ...rest, text, ...(gap === undefined ? {} : { gap }) });
     }
     for (const paragraph of edit.added) {
@@ -194,6 +207,50 @@ function withEdit(texts: MailTexts, edit: EditedMailText): MailTexts {
   }
   return { ...texts, parts };
 }
+
+/** The parts of the mail as the edit leaves them, each beside the code's own words. */
+function writtenParts(texts: MailTexts, edited: MailTexts) {
+  const originals = new Map(texts.parts.map(({ id, text }) => [id, text]));
+  return edited.parts.map(({ id, type, text }) => ({
+    id,
+    text,
+    original: originals.get(id) ?? null,
+    isSubject: type === 'subject',
+  }));
+}
+
+/** The text as it is stored: no space around the words, one order. Null when it cannot be read. */
+export function parseEditedText(sent: unknown): EditedMailText | null {
+  const parsed = editedText.safeParse(sent);
+  if (!parsed.success) return null;
+  const { texts, removed, added } = parsed.data;
+  return {
+    texts: Object.fromEntries(
+      Object.entries(texts)
+        .map(([id, text]) => [id, text.trim()] as const)
+        .sort(([a], [b]) => (a < b ? -1 : 1)),
+    ),
+    removed: [...new Set(removed)].sort(),
+    added: added.map(({ id, after, text }) => ({ id, after, text: text.trim() })),
+  };
+}
+
+/** The default itself, written as an edit. */
+export const defaultEdit = (texts: MailTexts): EditedMailText => ({
+  texts: Object.fromEntries(
+    texts.parts
+      .flatMap(({ id, lock, text }) => (lock === null ? [[id, text] as const] : []))
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  ),
+  removed: [],
+  added: [],
+});
+
+/** Whether an admin may leave the part out, and may put a paragraph after it: what the editor offers. */
+export const partChoices = (mail: MailDefinition, texts: MailTexts, part: MailPart) => ({
+  isRemovable: !fixedParagraphs(mail) && isRemovable(part),
+  takesParagraphAfter: !fixedParagraphs(mail) && takesParagraphAfter(texts.parts, part.id),
+});
 
 export type CheckedMailText =
   | { readonly fits: true; readonly texts: MailTexts; readonly edit: EditedMailText }
@@ -220,8 +277,28 @@ export function checkEditedText(
   if (texts === null) return refuse('mail.unknown');
   const parsed = editedText.safeParse(stored);
   if (!parsed.success) return refuse('text.unreadable');
-  const problems = problemsOf(mail, texts, parsed.data);
+  const edited = withEdit(texts, parsed.data);
+  const problems = [
+    ...problemsOf(mail, texts, parsed.data),
+    ...contentProblems(writtenParts(texts, edited), texts.family === 'marketing'),
+  ];
   return problems.length > 0
     ? { fits: false, problems }
-    : { fits: true, texts: withEdit(texts, parsed.data), edit: parsed.data };
+    : { fits: true, texts: edited, edit: parsed.data };
+}
+
+export interface MailTextWarning {
+  readonly code: ContentWarningCode;
+  readonly part: string;
+}
+
+/** What an admin should look at again; it stops nothing. Empty for a text that does not fit. */
+export function mailTextWarnings(
+  mailId: string,
+  stateId: string | null,
+  stored: unknown,
+): readonly MailTextWarning[] {
+  const texts = defaultMailTexts(mailId, stateId);
+  const checked = checkEditedText(mailId, stateId, stored);
+  return texts === null || !checked.fits ? [] : contentWarnings(writtenParts(texts, checked.texts));
 }

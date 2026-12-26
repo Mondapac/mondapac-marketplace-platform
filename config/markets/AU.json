@@ -290,6 +290,9 @@
       "shopPage": "https://storefront.au.mondapac.test/",
       "rewardsPage": "https://storefront.au.mondapac.test/account/rewards",
       "holdOutBps": 500
+    },
+    "mailTexts": {
+      "editing": false
     }
   },
   "search": {

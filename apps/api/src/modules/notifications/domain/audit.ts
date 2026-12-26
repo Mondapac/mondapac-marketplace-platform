@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { AUTOMATIC_MAILS } from './automatic-mail';
+import { MAIL_TEXT_ACTIONS, MAIL_TEXT_CHANGE_KINDS } from './mail-text';
 
 // The audited actions of notifications, registered at boot with
 // `registerAuditActions('notifications', NOTIFICATIONS_AUDIT_ACTIONS)`. An audit field cannot hold
@@ -35,4 +36,71 @@ export const AutomaticMailSwitched = defineAuditAction({
   },
 });
 
-export const NOTIFICATIONS_AUDIT_ACTIONS = [AutomaticMailSwitched, SupportContactChanged] as const;
+// The texts of the emails: the row names the versions and the kind of the change. The words are in
+// `notifications.mail_text_revisions`, which nobody can change; a draft is kept only as it is now.
+
+/** The audit target type of the text of one email in one state. */
+export const MAIL_TEXT_TARGET = 'notifications.mail-text';
+
+/** An admin saved a draft: written, put back to the default, or taken from the history. */
+export const MailTextDraftSaved = defineAuditAction({
+  action: 'notifications.mail-text.draft-saved',
+  targetType: MAIL_TEXT_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    source: auditField.enumOf(['written', 'default', 'history'] as const),
+    fromRevision: auditField.optional(auditField.integer()),
+  },
+});
+
+export const MailTextDraftDiscarded = defineAuditAction({
+  action: 'notifications.mail-text.draft-discarded',
+  targetType: MAIL_TEXT_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer() },
+});
+
+/** The text in force changed. `requestId`: a review was rejected, so the text before is back. */
+export const MailTextPublished = defineAuditAction({
+  action: 'notifications.mail-text.published',
+  targetType: MAIL_TEXT_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), revision: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    revision: auditField.integer(),
+    kind: auditField.enumOf(MAIL_TEXT_ACTIONS),
+    changeKind: auditField.enumOf(MAIL_TEXT_CHANGE_KINDS),
+    requestId: auditField.optional(auditField.id()),
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
+  },
+});
+
+/** Every edited text was taken out of force at once; each text has its own row beside this one. */
+export const MailTextsReturned = defineAuditAction({
+  action: 'notifications.mail-texts.returned',
+  targetType: 'notifications.mail-texts-return',
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    mails: auditField.integer(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+export const NOTIFICATIONS_AUDIT_ACTIONS = [
+  AutomaticMailSwitched,
+  MailTextDraftDiscarded,
+  MailTextDraftSaved,
+  MailTextPublished,
+  MailTextsReturned,
+  SupportContactChanged,
+] as const;

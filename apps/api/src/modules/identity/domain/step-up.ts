@@ -52,6 +52,8 @@ export const STEP_UP_ACTION_KEYS = [
   'memberships.member.grant',
   'memberships.plan.change',
   'notifications.automatic-mail.switch-on',
+  'notifications.mail-text.publish',
+  'notifications.mail-text.return-all',
   'ordering.delivery.rebook',
   'ordering.pickup-code.reissue',
   'ordering.refund-limits.change',

@@ -2765,6 +2765,12 @@ const marketSchema = z
             testAccountIds: z.array(z.uuid()).max(50).optional(),
           })
           .optional(),
+        /**
+         * The texts of the emails, edited in the admin panel (email texts plan PR 1.1). `editing` lets an
+         * admin put an edited text in force. Off, the texts already in force are still sent, and every
+         * email can still be put back on its default. Without this section it is off.
+         */
+        mailTexts: z.strictObject({ editing: z.boolean() }).optional(),
       })
       .optional(),
     /**

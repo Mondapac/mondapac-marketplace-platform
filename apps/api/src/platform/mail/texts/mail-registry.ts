@@ -580,6 +580,11 @@ export const MAILS = {
     topic: 'operations',
     sentWhen: 'when the listing in search engines is turned on or off',
   }),
+  'notifications.mail-text-changed': adminSecurity({
+    name: 'Email text changed',
+    family: 'security',
+    sentWhen: 'to the admins who may publish email texts, when one of them changes a text',
+  }),
   'notifications.support-message': plain({
     name: 'Message to support',
     recipient: 'support',

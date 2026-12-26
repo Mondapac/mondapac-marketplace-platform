@@ -21,6 +21,7 @@ const VIEW_ONLY = [
   'identity.mail.enrol-second-factor.admin',
   'identity.mail.invitation.admin',
   'identity.mail.second-factor-changed.admin',
+  'notifications.mail-text-changed',
 ];
 
 /** The edit that writes every editable part as the default has it. */

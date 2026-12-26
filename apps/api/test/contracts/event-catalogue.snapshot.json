@@ -1818,5 +1818,23 @@
     "fields": {
       "redemptionId": "id"
     }
+  },
+  {
+    "type": "notifications.mail-text-changed.v1",
+    "aggregateType": "mail-text",
+    "fields": {
+      "revision": "integer",
+      "action": "enumOf(published|reset|all-reset)",
+      "changeKind": "enumOf(meaning-changed|small-fix)"
+    }
+  },
+  {
+    "type": "notifications.mail-texts-returned.v1",
+    "aggregateType": "mail-texts-return",
+    "fields": {
+      "mails": "integer",
+      "text": "id",
+      "revision": "integer"
+    }
   }
 ]

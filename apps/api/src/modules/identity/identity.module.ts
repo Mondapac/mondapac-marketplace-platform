@@ -236,6 +236,7 @@ import { OfferReviewAlertRecipients } from './application/use-cases/offer-review
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
+import { MailTextAlert } from './application/use-cases/mail-text-alert.use-case';
 import { OwnAdminEmail } from './application/use-cases/own-admin-email.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
 import { CustomerAccountErased } from './application/use-cases/customer-account-erased.use-case';
@@ -1390,6 +1391,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(MailTextAlert, { keyHolders: true, unitOfWork: true, accounts: true }),
     useCaseProvider(CustomerPushSessions, { unitOfWork: true, sessions: true, accounts: true }),
     useCaseProvider(OrderAlertSessions, {
       unitOfWork: true,
@@ -2679,6 +2681,7 @@ function useCaseProvider<D, U>(
         CustomerLanguageOf,
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
+        MailTextAlert,
         OrderAlertSessions,
         CustomerPushSessions,
         OwnOwnerEmail,
@@ -2727,6 +2730,7 @@ function useCaseProvider<D, U>(
         customerLanguageOf: CustomerLanguageOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
+        mailTextAlert: MailTextAlert,
         orderAlertSessions: OrderAlertSessions,
         customerPushSessions: CustomerPushSessions,
         ownOwnerEmail: OwnOwnerEmail,
@@ -2775,6 +2779,7 @@ function useCaseProvider<D, U>(
           customerLanguageOf,
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
+          mailTextAlert,
           orderAlertSessions,
           customerPushSessions,
           ownOwnerEmail,

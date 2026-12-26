@@ -30,6 +30,10 @@ import {
   type AutomaticMailRepository,
 } from '../application/ports/automatic-mail.repository';
 import {
+  MAIL_TEXT_ADMIN_REPOSITORY,
+  type MailTextAdminRepository,
+} from '../application/ports/mail-text-admin.repository';
+import {
   MARKETING_MAIL_SLOT_REPOSITORY,
   type MarketingMailSlotRepository,
 } from '../application/ports/marketing-mail-slot.repository';
@@ -80,6 +84,7 @@ import {
 import { PrismaMailTextRepository } from './prisma-mail-text.repository';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
+import { PrismaMailTextAdminRepository } from './prisma-mail-text-admin.repository';
 import { PrismaAutomaticMailRepository } from './prisma-automatic-mail.repository';
 import { PrismaCartReminderRepository } from './prisma-cart-reminder.repository';
 import { PrismaInAppNoticeRepository } from './prisma-in-app-notice.repository';
@@ -131,6 +136,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AutomaticMailRepository =>
       new PrismaAutomaticMailRepository(prisma),
+  },
+  {
+    provide: MAIL_TEXT_ADMIN_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MailTextAdminRepository =>
+      new PrismaMailTextAdminRepository(prisma),
   },
   {
     provide: POINTS_CHANGE_NOTICE_REPOSITORY,

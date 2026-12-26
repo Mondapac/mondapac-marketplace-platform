@@ -1,0 +1,248 @@
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { LastChanged } from '../../../platform/audit/change-trail';
+import {
+  defaultFingerprint,
+  defaultMailTexts,
+  EDITABLE_MAIL_IDS,
+  MAX_PART_LENGTH,
+  MAX_SUBJECT_LENGTH,
+  parseEditedText,
+  partChoices,
+  type EditedMailText,
+} from '../../../platform/mail/texts/edited-text';
+import type { MailPart } from '../../../platform/mail/texts/mail-parts';
+import {
+  mailDefinition,
+  MAILS,
+  type MailDefinition,
+  type RegisteredMailId,
+} from '../../../platform/mail/texts/mail-registry';
+import {
+  mailTextAttention,
+  type MailTextAttention,
+} from '../../../platform/mail/texts/mail-texts-in-force';
+import {
+  type MailTextAction,
+  type MailTextChangeKind,
+  type MailTextRow,
+  type StoredMailText,
+} from '../domain/mail-text';
+import { changedParts, textOrDefault, type ChangedPart } from './mail-text-words';
+import { draftView, type DraftView } from './mail-text-draft-flow';
+import {
+  editorOf,
+  invalid,
+  isVersion,
+  lastChangeOf,
+  namedMail,
+  readRow,
+  type MailTextDependencies,
+  type MailTextFailure,
+  type MailTextKey,
+  type NamedMail,
+} from './mail-text-editing';
+
+/** `not-yet`: the mail has no typed parts, so there is nothing to edit so far. */
+export type MailEditability = 'editable' | 'view-only' | 'not-yet';
+
+const editabilityOf = (id: string, { access }: MailDefinition): MailEditability => {
+  if (access === 'view-only') return 'view-only';
+  return (EDITABLE_MAIL_IDS as readonly string[]).includes(id) ? 'editable' : 'not-yet';
+};
+
+const attentionOf = (
+  { mailId, stateId }: Pick<NamedMail, 'mailId' | 'stateId'>,
+  published: StoredMailText | null,
+): MailTextAttention | null =>
+  published === null ? null : mailTextAttention({ mailId, stateId, ...published });
+
+/** One mail in one of its states, on the list. */
+export interface MailTextSummary {
+  readonly mailId: RegisteredMailId;
+  readonly stateId: string | null;
+  readonly mail: Pick<MailDefinition, 'name' | 'recipient' | 'topic' | 'family'>;
+  readonly sentWhen: string;
+  readonly editability: MailEditability;
+  readonly isEdited: boolean;
+  readonly hasDraft: boolean;
+  readonly attention: MailTextAttention['reason'] | null;
+  readonly changedAt: Temporal.Instant | null;
+}
+
+export interface MailTextListView {
+  /** Off: nothing can be published. */
+  readonly isEditingOn: boolean;
+  readonly mails: readonly MailTextSummary[];
+}
+
+/** Every mail of the registry, in its order, with what became of its text. */
+export async function listMailTexts(
+  deps: MailTextDependencies,
+  context: CallContext,
+): Promise<Result<MailTextListView, MailTextFailure>> {
+  if (editorOf(context) === null) return err({ code: 'access.denied' });
+  const { market } = context;
+  const read = await deps.unitOfWork.run<readonly MailTextRow[], never>(
+    market,
+    async () => ok(await deps.texts.all(market)),
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const keyOf = (mailId: string, stateId: string | null) => `${mailId} ${stateId ?? ''}`;
+  const rows = new Map(read.value.map((row) => [keyOf(row.mailId, row.stateId), row]));
+  const mails = (Object.keys(MAILS) as RegisteredMailId[]).flatMap((mailId) => {
+    const mail = mailDefinition(mailId);
+    const states = mail.states ?? [{ id: null, sentWhen: mail.sentWhen }];
+    return states.map(({ id: stateId, sentWhen }): MailTextSummary => {
+      const row = rows.get(keyOf(mailId, stateId));
+      const { name, recipient, topic, family } = mail;
+      return {
+        mailId,
+        stateId,
+        mail: { name, recipient, topic, family },
+        sentWhen,
+        editability: editabilityOf(mailId, mail),
+        isEdited: row !== undefined && row.published !== null,
+        hasDraft: row !== undefined && row.draft !== null,
+        attention: attentionOf({ mailId, stateId }, row?.published ?? null)?.reason ?? null,
+        changedAt: row?.changedAt ?? null,
+      };
+    });
+  });
+  return ok({ isEditingOn: deps.policy.isMailTextEditingOn(market), mails });
+}
+
+export type MailPartView = MailPart & ReturnType<typeof partChoices>;
+
+export interface MailTextView {
+  readonly mailId: string;
+  readonly stateId: string | null;
+  readonly mail: MailDefinition;
+  readonly editability: MailEditability;
+  readonly isEditingOn: boolean;
+  /** The code's own text; empty while the mail has no typed parts. */
+  readonly parts: readonly MailPartView[];
+  readonly samples: Readonly<Record<string, string>>;
+  readonly limits: { readonly subject: number; readonly part: number };
+  /** 0 when nobody has touched the text yet: the version the first draft names. */
+  readonly version: number;
+  readonly revision: number;
+  /** The edited text in force; null while the default is sent, or when nobody can read it any more. */
+  readonly published: EditedMailText | null;
+  readonly attention: MailTextAttention | null;
+  /** `isBaseChanged`: the code's text changed since, so it is saved again before a publish. */
+  readonly draft: (DraftView & { readonly isBaseChanged: boolean }) | null;
+  readonly lastChanged: LastChanged | null;
+}
+
+/** One mail with its default, the text in force and the draft. */
+export async function viewMailText(
+  deps: MailTextDependencies,
+  context: CallContext,
+  key: MailTextKey,
+): Promise<Result<MailTextView, MailTextFailure>> {
+  if (editorOf(context) === null) return err({ code: 'access.denied' });
+  const named = namedMail(key);
+  if (named === null) return err({ code: 'notifications.mail-text-not-found' });
+  const { mailId, stateId, mail, texts } = named;
+  const row = await readRow(deps, context.market, named);
+  const draft = row === null || row.draft === null ? null : parseEditedText(row.draft.text);
+  return ok({
+    mailId,
+    stateId,
+    mail,
+    editability: editabilityOf(mailId, mail),
+    isEditingOn: deps.policy.isMailTextEditingOn(context.market),
+    parts: texts?.parts.map((part) => ({ ...part, ...partChoices(mail, texts, part) })) ?? [],
+    samples: texts?.samples ?? {},
+    limits: { subject: MAX_SUBJECT_LENGTH, part: MAX_PART_LENGTH },
+    version: row?.version ?? 0,
+    revision: row?.revision ?? 0,
+    published: parseEditedText(row?.published?.text),
+    attention: attentionOf(named, row?.published ?? null),
+    draft:
+      row === null || draft === null || texts === null
+        ? null
+        : {
+            ...draftView(named, row.version, draft),
+            isBaseChanged: row.draft?.baseFingerprint !== defaultFingerprint(texts),
+          },
+    lastChanged: await lastChangeOf(deps, context, row),
+  });
+}
+
+export type HistoryInput = MailTextKey & {
+  /** Below this revision; null for the newest. */
+  readonly before: unknown;
+};
+
+export interface MailTextHistoryItem {
+  readonly revision: number;
+  readonly action: MailTextAction;
+  readonly changeKind: MailTextChangeKind;
+  readonly note: string | null;
+  readonly at: Temporal.Instant;
+  /** Null: the admin cannot be named any more. */
+  readonly byDisplayName: string | null;
+  /** What it changed. A default on either side is shown as the code has it today. */
+  readonly changes: readonly (ChangedPart & { readonly name: string })[];
+}
+
+export interface MailTextHistoryView {
+  readonly items: readonly MailTextHistoryItem[];
+  /** The `before` of the next page, or null. */
+  readonly next: number | null;
+}
+
+export const HISTORY_PAGE = 20;
+
+/** Who changed the text in force, when, and which words. */
+export async function viewMailTextHistory(
+  deps: MailTextDependencies,
+  context: CallContext,
+  { before, ...key }: HistoryInput,
+): Promise<Result<MailTextHistoryView, MailTextFailure>> {
+  if (editorOf(context) === null) return err({ code: 'access.denied' });
+  const named = namedMail(key);
+  if (named === null) return err({ code: 'notifications.mail-text-not-found' });
+  if (before !== null && !isVersion(before)) return err(invalid('before', 'range'));
+  const { market } = context;
+  const { mailId, stateId } = named;
+  const texts = defaultMailTexts(mailId, stateId);
+  if (texts === null) return ok({ items: [], next: null });
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const row = await deps.texts.find(market, mailId, stateId);
+      // One more than the page: the text before its oldest change.
+      const page = { before, limit: HISTORY_PAGE + 1 };
+      return ok(row === null ? [] : await deps.texts.revisions(market, row.id, page));
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const revisions = read.value;
+  const page = revisions.slice(0, HISTORY_PAGE);
+  const names =
+    page.length === 0
+      ? new Map<string, never>()
+      : await deps.actors.labelsOf(context, [...new Set(page.map(({ changedBy }) => changedBy))]);
+  const nameOf = (part: string) =>
+    texts.parts.find(({ id }) => id === part)?.name ?? 'Added paragraph';
+  return ok({
+    items: page.map((item, index) => ({
+      revision: item.revision,
+      action: item.action,
+      changeKind: item.changeKind,
+      note: item.note,
+      at: item.changedAt,
+      byDisplayName: names.get(item.changedBy)?.displayName ?? null,
+      changes: changedParts(
+        textOrDefault(revisions[index + 1]?.text ?? null, texts),
+        textOrDefault(item.text, texts),
+      ).map((change) => ({ ...change, name: nameOf(change.part) })),
+    })),
+    next: revisions.length > HISTORY_PAGE ? page.at(-1)!.revision : null,
+  });
+}

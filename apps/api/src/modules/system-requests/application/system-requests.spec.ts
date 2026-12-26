@@ -2406,7 +2406,7 @@ describe('the reverter registry', () => {
       catalogue: ['catalog'],
       certification: ['certification'],
       marketplace: ['settings'],
-      content: [],
+      content: ['notifications'],
       'review-policy': ['system-requests'],
     });
     expect(Object.isFrozen(AREA_OWNERS)).toBe(true);
@@ -2432,7 +2432,7 @@ describe('the reverter registry', () => {
       DELETE_KEY,
       applier,
     );
-    // Not in another module's area, nor in content (no owner yet), as a reverter or an applier.
+    // Not in another module's area, nor in content (the texts of the emails), as a reverter or an applier.
     expect(() =>
       registry.facade.register(SETTINGS_REGISTRAR, 'settings.people', 'people', reverter),
     ).toThrow(/does not own/);
