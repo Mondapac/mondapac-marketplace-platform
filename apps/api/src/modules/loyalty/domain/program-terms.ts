@@ -1,4 +1,5 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
+import type { ActivityTerms } from './activities';
 import type { Reward } from './rewards';
 
 // The published terms of the points program (marketing plan section 10). A rate is hundredths of a
@@ -22,6 +23,8 @@ export interface ProgramTerms {
   readonly currency: string;
   readonly effectiveFrom: Temporal.Instant;
   readonly rows: readonly RateRow[];
+  /** Points beside those of a purchase; null: none. */
+  readonly activities: ActivityTerms | null;
 }
 
 /** What buyers are promised: how points are earned, what they buy and how long they stay. */
@@ -30,6 +33,7 @@ export interface ProgramPromise<R = Reward> {
   readonly rewards: readonly R[];
   /** Points end after this many months without a purchase. */
   readonly expiryMonths: number;
+  readonly activities: ActivityTerms | null;
 }
 
 /** One published version, whole. Only `cancelledAt` can still come, once, before it starts. */

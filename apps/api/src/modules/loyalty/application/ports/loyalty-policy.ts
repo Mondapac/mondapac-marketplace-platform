@@ -5,6 +5,8 @@ export interface LoyaltySettings {
   readonly enabled: boolean;
   /** Whether the Market's tax answer for rewards the platform pays is in. */
   readonly taxConfirmed: boolean;
+  /** The zone of the Market: its months are the months of the missions. */
+  readonly timeZone: string;
 }
 
 /** The Market's settings of the points program. */
@@ -15,7 +17,6 @@ export interface LoyaltyPolicy {
 /** Within what an admin sets the program. */
 export interface ProgramSettings extends LoyaltySettings {
   readonly currency: string;
-  readonly timeZone: string;
   /** The most money one reward may give. */
   readonly maxRewardMinor: bigint;
   /** The least points of a free delivery, and of one month of a plan. */

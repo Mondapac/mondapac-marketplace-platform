@@ -1,3 +1,4 @@
+import { waysOn } from './activities';
 import type { ProgramPromise, RateRow } from './program-terms';
 import type { RewardDraft } from './rewards';
 
@@ -30,6 +31,8 @@ export interface ProgramCost {
   /** The lowest and the highest share of the goods, in hundredths of a percent. */
   readonly lowBps: number;
   readonly highBps: number;
+  /** What the month's budget of activities and missions costs; null while none is on. */
+  readonly activitiesMinor: bigint | null;
 }
 
 const shareOf = (
@@ -59,6 +62,7 @@ export function costOf(
   promise: ProgramPromise<RewardDraft>,
   minorUnitExponent: number,
 ): ProgramCost | null {
+  const { activities } = promise;
   const best = bestReward(promise.rewards);
   const rows = promise.rows.filter(({ on }) => on);
   if (best === null || rows.length === 0) return null;
@@ -72,5 +76,9 @@ export function costOf(
     })),
     lowBps: shareOf(Math.min(...rates), best, minorUnitExponent),
     highBps: shareOf(Math.max(...rates), best, minorUnitExponent),
+    activitiesMinor:
+      activities === null || waysOn(activities).length === 0
+        ? null
+        : up(BigInt(activities.monthBudget) * best.amountMinor, best.points),
   };
 }

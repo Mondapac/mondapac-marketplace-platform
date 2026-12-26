@@ -16,14 +16,18 @@ import type { WorkingCopy } from '../../domain/working-copy';
 import type { ProductFamilyResolver } from '../attributes/product-family-resolver';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import type { AttributeValueSuggestionStore } from '../ports/attribute-value-suggestion.store';
-import { MAX_TREE_NODES } from '../../domain/category-tree';
+import { taxDefaultsOf } from '../../domain/category-tax-rule';
+import { MAX_TREE_NODES, type StoredCategoryNode } from '../../domain/category-tree';
+import { revisionTaxReason, type TaxDefaultSeen } from '../../domain/product-tax';
 import { foodFactsRevisionIssues } from '../../domain/food-facts';
 import { checkProductCategories } from '../../domain/product-category-rules';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
+import type { CategoryTaxRuleStore } from '../ports/category-tax-rule.store';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { TopicBrief, TopicReader } from '../ports/topic.reader';
+import { rulesById } from '../categories/category-tax-rules';
 import { revisionContentHash } from './revision-content-hash';
 
 /** A place the draft is not ready, from any of the checks. Codes and paths only, never a value. */
@@ -42,6 +46,8 @@ export interface FrozenRevision {
   readonly contentHash: ContentHash;
   /** The feature set the content was frozen under: the one its primary category holds (CAT-10). */
   readonly familyCode: string;
+  /** The tax category its main category gives now (null: not read); stored beside the content, not in the hash. */
+  readonly taxDefault: TaxDefaultSeen | null;
   /** The product type the content was frozen with: the row's, whose handler validated it (M-9). */
   readonly typeCode: string;
 }
@@ -77,6 +83,11 @@ export interface FreezeRevisionDependencies {
    * are not rewritten, the rule bites at the next submit.
    */
   readonly categories?: Pick<CategoryTreeReader, 'nodes'>;
+  /**
+   * The tax rules of the categories (ADR-0073 decision 8): a tax category other than the main
+   * category's needs the author's reason.
+   */
+  readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
 }
 
 /** What one freeze is told by its caller, beyond the stored state. */
@@ -249,10 +260,29 @@ export class FreezeRevision {
         if (!usable.has(imageId)) issues.push({ path: `imageIds.${index}`, code: 'unavailable' });
       });
     }
+    let taxDefault: TaxDefaultSeen | null = null;
+    let taxReason: string | null = null;
     if (frozen.ok && this.deps.categories !== undefined) {
-      issues.push(
-        ...(await this.#categoryIssues(market, frozen.value.categoryIds, state.scope === 'SELLER')),
-      );
+      const nodes = await this.deps.categories.nodes(market, MAX_TREE_NODES + 1);
+      if (nodes.length > MAX_TREE_NODES) {
+        // A tree too large to read fails closed, for the categories and the tax category alike.
+        issues.push({ path: 'categoryIds', code: 'unavailable' });
+      } else {
+        // A seller's categories 2 and 3 stay in the primary's department; platform products do not.
+        const categoryIssues = checkProductCategories(
+          nodes,
+          frozen.value.categoryIds,
+          this.deps.policy.maxCategoryDepth(market),
+          { sameBranch: state.scope === 'SELLER' },
+        );
+        issues.push(...categoryIssues);
+        if (categoryIssues.length === 0) {
+          const tax = await this.#taxReason(market, product, nodes, frozen.value, content);
+          taxDefault = tax.seen;
+          if (tax.reason.ok) taxReason = tax.reason.reason;
+          else issues.push({ path: 'taxReason', code: tax.reason.code });
+        }
+      }
     }
     if (frozen.ok && frozen.value.topicIds.length > 0) {
       issues.push(...(await this.#topicIssues(market, product, frozen.value.topicIds)));
@@ -268,12 +298,39 @@ export class FreezeRevision {
       });
     }
     if (issues.length > 0 || !frozen.ok) return err({ code: 'revision.not-ready', issues });
+    const stored = taxReason === null ? frozen.value : { ...frozen.value, taxReason };
     return ok({
-      content: frozen.value,
-      contentHash: revisionContentHash(frozen.value),
+      content: stored,
+      contentHash: revisionContentHash(stored),
+      taxDefault,
       familyCode,
       typeCode: state.typeCode,
     });
+  }
+
+  /** What the main category gives now, and the author's reason for another tax category. */
+  async #taxReason(
+    market: MarketContext,
+    product: Product,
+    nodes: readonly StoredCategoryNode[],
+    frozen: RevisionContent,
+    draft: WorkingCopy['content'],
+  ) {
+    const defaultOf = taxDefaultsOf(
+      nodes,
+      rulesById(await this.deps.taxRules.all(market)),
+      this.deps.policy.taxCategoryCodes(market),
+    );
+    const categoryDefault = defaultOf(frozen.categoryIds[0]!);
+    const asked = { content: frozen, categoryDefault, rawReason: draft['taxReason'] };
+    let reason = revisionTaxReason({ ...asked, published: null });
+    const publishedId = product.state.publishedRevisionId;
+    if (!reason.ok && reason.code === 'required' && publishedId !== null) {
+      // Only a missing reason needs the published revision: the same choice is not asked again.
+      const published = await this.deps.revisions.find(market, product.state.id, publishedId);
+      reason = revisionTaxReason({ ...asked, published: published?.content ?? null });
+    }
+    return { seen: { taxCategoryCode: categoryDefault }, reason };
   }
 
   /**
@@ -281,20 +338,6 @@ export class FreezeRevision {
    * foreign key fault) and must not be archived, unless the published revision already carries it
    * (`archived`). Approval does not look again: the content hash ties the review to the content.
    */
-  /** The category rules of C5a over the stored tree; a tree too large to read fails closed. */
-  async #categoryIssues(
-    market: MarketContext,
-    categoryIds: readonly string[],
-    sameBranch: boolean,
-  ): Promise<readonly RevisionIssue[]> {
-    const nodes = await this.deps.categories!.nodes(market, MAX_TREE_NODES + 1);
-    if (nodes.length > MAX_TREE_NODES) return [{ path: 'categoryIds', code: 'unavailable' }];
-    // A seller's categories 2 and 3 stay in the primary's department; platform products do not.
-    return checkProductCategories(nodes, categoryIds, this.deps.policy.maxCategoryDepth(market), {
-      sameBranch,
-    });
-  }
-
   async #topicIssues(
     market: MarketContext,
     product: Product,

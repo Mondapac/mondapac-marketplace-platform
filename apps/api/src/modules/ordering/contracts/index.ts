@@ -126,6 +126,8 @@ export {
   MAX_PURCHASE_IDS,
   type MoneyOnItsWayBack,
   ORDERING_PURCHASES_FACADE,
+  type PurchaseHistory,
+  type PurchasedOffers,
   type OrderingPurchasesFacade,
   type Purchase,
   type PurchaseFailure,

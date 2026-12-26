@@ -6,3 +6,5 @@ Renders the seller `EditForm` (edit, and the Add product page with `?s=add`) wit
 
     VITE_PATH=<vite package folder> PLAYWRIGHT_PATH=<playwright package folder> \
       node test/product-form-shots/run.mjs <out-dir>
+
+The `seller-tax-*` shots (`ONLY=seller-tax`) show the tax category against the category's value (tax PR 1.4).

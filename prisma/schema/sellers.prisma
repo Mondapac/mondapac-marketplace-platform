@@ -145,6 +145,13 @@ model SellersSellerFile {
   /// when a later revision is decided; NULL while the file is approved (CHECK). The partial index on
   /// (market_id, seller_id) for the "Changes needed" tab is hand-written.
   changesRevisionId              String?                               @map("changes_revision_id") @db.Uuid
+  /// Sign-up 1.5. When the "Your business" step of the setup was first complete. Never cleared or
+  /// moved; NULL while it is not, and for a step completed before the times were kept (not filled in).
+  stepBusinessCompletedAt        DateTime?                             @map("step_business_completed_at") @db.Timestamptz(6)
+  /// Sign-up 1.5. The same for the "Your store" step.
+  stepStoreCompletedAt           DateTime?                             @map("step_store_completed_at") @db.Timestamptz(6)
+  /// Sign-up 1.5. The same for the address step. The fourth step is the first submission.
+  stepAddressCompletedAt         DateTime?                             @map("step_address_completed_at") @db.Timestamptz(6)
   /// Optimistic version of the aggregate (P 10); 1 at insert.
   version                        Int
   createdAt                      DateTime                              @map("created_at") @db.Timestamptz(6)

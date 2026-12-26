@@ -14,12 +14,18 @@ import { useWallet } from '../wallet-api.ts';
 import { Coupons, CouponsFailed } from './coupons.tsx';
 import { useRewardHistory, useSavings } from './history-api.ts';
 import { LatestActivity, SavedPill } from './history-parts.tsx';
-import { nextStepOf, readyReward } from './next-step.ts';
+import { nearMission, nextStepOf, readyReward } from './next-step.ts';
 import { forgetEarning } from './earning-api.ts';
 import { useMyPoints, type MyPoints } from './points-api.ts';
 import { Points, PointsFailed } from './points.tsx';
 import { useMyRewards } from './rewards-api.ts';
-import { InviteStepCard, NextStepCard, PointsStepCard, WelcomeCard } from './side-card.tsx';
+import {
+  InviteStepCard,
+  MissionStepCard,
+  NextStepCard,
+  PointsStepCard,
+  WelcomeCard,
+} from './side-card.tsx';
 import { TopCard } from './top-card.tsx';
 import { useRewardWords } from './use-reward-words.ts';
 
@@ -172,6 +178,7 @@ export function RewardsPage() {
               ),
           ),
         );
+  const mission = nearMission(points);
   const hasCard = club !== null || counted !== null || wallet !== null || ready.length > 0;
   const firstOrder = rewards?.firstOrder ?? null;
   const hasCoupons = rewards !== null && (rewards.canAddCode || rewards.coupons.length > 0);
@@ -224,6 +231,8 @@ export function RewardsPage() {
           ) : null}
           {step !== null ? (
             <NextStepCard step={step} />
+          ) : mission !== null ? (
+            <MissionStepCard mission={mission} />
           ) : firstOrder !== null || isNew ? (
             <WelcomeCard firstOrder={firstOrder} />
           ) : points !== null && reached !== null ? (

@@ -45,6 +45,7 @@ const report = (over: Partial<UploadReport> = {}): UploadReport => ({
   dryRun: true,
   asDraft: false,
   aiDrafts: false,
+  withoutVersions: false,
   rowsRead: 5,
   reviewed: 2,
   needsApproval: 1,
@@ -261,6 +262,40 @@ describe('the upload of the translator file', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Download refused rows' }));
     expect(vi.mocked(saveFile).mock.calls[0]?.[1]).toBe('translations-fa-refused-rows.csv');
+  });
+
+  it('names a translation that changed after the file was made, and warns when the file cannot tell', async () => {
+    const texts = 'cannot tell which translations changed after it was made';
+    call.mockImplementation(() =>
+      ok(
+        report({
+          replaced: 1,
+          refused: 1,
+          refusedRows: [{ rowNumber: 4, key: 'cart.title', code: 'conflict' }],
+        }),
+      ),
+    );
+    open();
+    choose();
+    const table = await screen.findByRole('table', { name: 'Refused rows' });
+    expect(table.textContent).toContain(
+      'translation or its status changed after the file was made',
+    );
+    expect(screen.queryByText(new RegExp(texts))).toBeNull();
+    cleanup();
+
+    call.mockImplementation(() => ok(report({ withoutVersions: true, replaced: 1 })));
+    open();
+    choose();
+    expect(await screen.findByText(new RegExp(texts))).toBeTruthy();
+    cleanup();
+
+    // Nothing that is saved is touched, so there is nothing to warn about.
+    call.mockImplementation(() => ok(report({ withoutVersions: true })));
+    open();
+    choose();
+    await screen.findByRole('button', { name: 'Save 3 texts…' });
+    expect(screen.queryByText(new RegExp(texts))).toBeNull();
   });
 
   it('says it in the dialog when drafts of the file go live, and never calls a part a full success', async () => {

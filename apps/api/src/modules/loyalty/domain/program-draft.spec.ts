@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { costOf } from './program-cost';
 import {
+  earliestStart,
   earliestWorseStart,
   readProgramDraft,
   readProgramName,
@@ -63,6 +64,7 @@ const PROMISE: ProgramPromise = {
   rows: [row(0n, 100, 200), row(15000n, 125, 225)],
   rewards: REWARDS,
   expiryMonths: 12,
+  activities: null,
 };
 const inForce = (promise: ProgramPromise): ProgramVersion => ({
   ...promise,
@@ -189,8 +191,11 @@ describe('the start of a change', () => {
     expect(day.toString()).toBe('2027-05-02');
     const start = day.toZonedDateTime(zone).toInstant();
     expect(start.since(AT).total('hours')).toBeGreaterThanOrEqual(61 * 24);
-    expect(readStart(day.toString(), true, AT, zone)).toEqual({ at: start });
-    const refused = (raw: unknown, worse: boolean) => readStart(raw, worse, AT, zone);
+    expect(readStart(day.toString(), { worse: true, missions: false }, AT, zone)).toEqual({
+      at: start,
+    });
+    const refused = (raw: unknown, worse: boolean) =>
+      readStart(raw, { worse, missions: false }, AT, zone);
     const issue = (code: string) => ({ issue: { path: 'startsOn', code } });
     expect(refused('2027-05-01', true)).toEqual(issue('notice'));
     expect(refused(null, true)).toEqual(issue('notice'));
@@ -202,6 +207,55 @@ describe('the start of a change', () => {
     expect(refused('2028-05-01', false)).toEqual(issue('too-far'));
     expect(refused('2027-02-30', false)).toEqual(issue('format'));
     expect(refused('1/5/2027', false)).toEqual(issue('format'));
+  });
+});
+
+describe('the start of a change of the missions', () => {
+  const zone = 'Australia/Sydney';
+  const missions = { worse: false, missions: true };
+  const issue = (code: string) => ({ issue: { path: 'startsOn', code } });
+
+  it('begins a month, and leaves the notice time when buyers lose something else too', () => {
+    expect(earliestStart({ worse: false, missions: false }, AT, zone)).toBeNull();
+    expect(earliestStart(missions, AT, zone)?.toString()).toBe('2027-04-01');
+    expect(earliestStart({ worse: true, missions: true }, AT, zone)?.toString()).toBe('2027-06-01');
+    // On the last day of a month, the next day begins one.
+    const last = Temporal.Instant.from('2027-03-31T09:00:00Z');
+    expect(earliestStart(missions, last, zone)?.toString()).toBe('2027-04-01');
+    expect(readStart(null, missions, AT, zone)).toEqual(issue('month-start'));
+    expect(readStart('2027-04-02', missions, AT, zone)).toEqual(issue('month-start'));
+    expect(readStart('2027-05-02', { worse: true, missions: true }, AT, zone)).toEqual(
+      issue('month-start'),
+    );
+    expect(readStart('2027-04-01', missions, AT, zone)).toEqual({
+      at: Temporal.PlainDate.from('2027-04-01').toZonedDateTime(zone).toInstant(),
+    });
+  });
+});
+
+describe('the missions of a draft', () => {
+  const activities = {
+    ways: [{ kind: 'NEW_SHOP' as const, on: true, points: 30, perMonth: 3, shops: null }],
+    monthCap: 200,
+    monthBudget: 5000,
+  };
+
+  it('stay as they are when a request says nothing about them, and end with null', () => {
+    const facts = { ...FACTS, current: inForce({ ...PROMISE, activities }) };
+    const read = (over: object) => readProgramDraft({ ...sent(), ...over }, facts);
+    expect(read({})).toMatchObject({ draft: { activities }, issues: [] });
+    expect(read({ activities: null })).toMatchObject({ draft: { activities: null }, issues: [] });
+    expect(readProgramDraft(sent(), { ...FACTS, current: null }).draft.activities).toBeNull();
+    expect(issuesOf({ ...sent(), activities: { ...activities, monthBudget: 100 } })).toEqual([
+      'activities.monthBudget:below-cap',
+    ]);
+  });
+
+  it('cost at most the budget of a month', () => {
+    // 100 points give A$1.00 back at most.
+    expect(costOf({ ...PROMISE, activities }, 2)).toMatchObject({ activitiesMinor: 5000n });
+    const off = { ...activities, ways: [{ ...activities.ways[0]!, on: false }] };
+    expect(costOf({ ...PROMISE, activities: off }, 2)).toMatchObject({ activitiesMinor: null });
   });
 });
 
@@ -277,6 +331,7 @@ describe('the cost of the points', () => {
       ],
       lowBps: 100,
       highBps: 225,
+      activitiesMinor: null,
     });
     expect(costOf({ ...PROMISE, rewards: [CREDIT] }, 2)).toMatchObject({
       lowBps: 84,

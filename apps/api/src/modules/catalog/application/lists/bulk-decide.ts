@@ -88,6 +88,8 @@ const SKIPPED_CODES = new Set([
   // The review queue: a revision that needs ticked checks is left for a person (never ticked in
   // bulk), a seller who may not sell now or a product that is not published is not decidable now.
   'review.checks-missing',
+  // Its tax category differs from its category's: a person writes why it is accepted.
+  'review.tax-reason-required',
   'review.not-current-revision',
   'offer.product-not-published',
   'seller.not-eligible',

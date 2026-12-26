@@ -150,6 +150,18 @@ export { FieldStatus, type FieldStatusProps, type FieldStatusTone } from './form
 export { FormActionBar, type FormActionBarProps } from './form/form-action-bar.tsx';
 export { Select, type SelectOption, type SelectProps } from './form/select.tsx';
 export {
+  TaxCategoryField,
+  type TaxCategoryFieldLabels,
+  type TaxCategoryFieldProps,
+} from './form/tax-category-field.tsx';
+export {
+  TaxReasonField,
+  type TaxReasonFieldProps,
+  type TaxReasonLabels,
+} from './form/tax-reason-field.tsx';
+export { TAX_REASON_MAX, TAX_REASON_MIN, taxReasonFits, tidyTaxReason } from './form/tax-choice.ts';
+export { useProductTax, type ProductTax } from './form/use-product-tax.ts';
+export {
   SearchSelect,
   SEARCH_THRESHOLD,
   type SearchSelectLabels,

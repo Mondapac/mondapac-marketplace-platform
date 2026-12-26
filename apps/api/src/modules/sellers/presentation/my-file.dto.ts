@@ -41,6 +41,15 @@ export class SaveGeneralRequest {
     description: 'An optional contact email, distinct from the sign-in email.',
   })
   contactEmail?: string | null;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    description:
+      'The version of the file the page shows; another one answers conflict.stale. Absent: not ' +
+      'checked (older pages and scripts).',
+  })
+  expectedVersion?: number;
 }
 
 export class SaveAddressRequest {
@@ -78,6 +87,15 @@ export class SaveAddressRequest {
       "The browser's own IANA zone: an untrusted hint, applied only where no one set a zone.",
   })
   browserTimezone?: string | null;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    description:
+      'The version of the file the page shows; another one answers conflict.stale. Absent: not ' +
+      'checked (older pages and scripts).',
+  })
+  expectedVersion?: number;
 }
 
 export class CheckSlugRequest {
@@ -94,6 +112,15 @@ export class SaveSlugRequest {
     description: 'The shop slug to save in the draft. Sent in the body, never in a URL.',
   })
   slug!: string;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    description:
+      'The version of the file the page shows; another one answers conflict.stale. Absent: not ' +
+      'checked (older pages and scripts).',
+  })
+  expectedVersion?: number;
 }
 
 export class SaveIdentifierRequest {
@@ -106,6 +133,15 @@ export class SaveIdentifierRequest {
       'null or blank clears the saved one. Sent in the body, never in a URL (personal data).',
   })
   identifier?: string | null;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    description:
+      'The version of the file the page shows; another one answers conflict.stale. Absent: not ' +
+      'checked (older pages and scripts).',
+  })
+  expectedVersion?: number;
 }
 
 export class SaveTaxRegistrationRequest {
@@ -541,6 +577,14 @@ export class FormDescriptorsBody {
 
   @ApiProperty({ type: IdentifierDescriptor })
   identifier!: IdentifierDescriptor;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      "The Market's claim words, lower-case: for a hint on the store name and a suggested shop " +
+      'address without them. The server decides (slug.reserved).',
+  })
+  claimWords!: readonly string[];
 }
 
 /** The error body of identity design 5.2: a code, never message text or a value. */
@@ -574,6 +618,15 @@ export class SaveActivitiesRequest {
     description: 'Up to nine more activities: distinct, active, and not the main one.',
   })
   extraActivityIds!: string[];
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    description:
+      'The version of the file the page shows; another one answers conflict.stale. Absent: not ' +
+      'checked (older pages and scripts).',
+  })
+  expectedVersion?: number;
 }
 
 export class ActivitiesSavedBody {
@@ -585,6 +638,11 @@ export class ActivitiesSavedBody {
 
   @ApiProperty({ description: 'False when the seller had already asked for exactly this set.' })
   changed!: boolean;
+
+  @ApiProperty({
+    description: "The file's version after the save; only the first choice raises it.",
+  })
+  version!: number;
 }
 
 export class RequestedActivitiesBody {

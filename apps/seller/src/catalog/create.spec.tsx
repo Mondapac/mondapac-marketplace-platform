@@ -397,7 +397,7 @@ describe('Add product page', () => {
   it('explains the category and the tax category, with the tax names from the messages', () => {
     mount();
     expect(screen.getByText(/Choose a category or subcategory\./)).toBeTruthy();
-    expect(screen.getByText(/Required\. Separate from the product category/)).toBeTruthy();
+    expect(screen.getByText(/Required\. It decides GST/)).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Choose a tax category' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Taxable' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'GST-free' })).toBeTruthy();

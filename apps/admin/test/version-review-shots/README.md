@@ -8,3 +8,5 @@ pasta). Run from `apps/admin`:
     PHOTOS=<samples> VITE_PATH=<vite package folder> PW_PATH=<folder holding playwright> node test/version-review-shots/run.mjs <out-dir>
 
 `ONLY=<shot>` takes one shot; `WIDTHS` defaults to `1280,390`.
+
+`ONLY=tax` shows a product whose tax category differs from its category's (tax PR 1.4).

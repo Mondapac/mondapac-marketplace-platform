@@ -54,6 +54,7 @@ describe.each(['AU', 'ZZ'])('the notice of a change of the points program in mar
     rows: [{ fromMinor: 0n, on: true, base: 100, plans: new Map() }],
     rewards: [],
     expiryMonths: 12,
+    activities: null,
     worse: false,
     publishedAt: T0,
     publishedBy: 'admin' as Id<'Account'>,

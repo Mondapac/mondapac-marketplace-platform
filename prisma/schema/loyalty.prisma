@@ -6,24 +6,27 @@
 /// The published rates of a Market. The version in force for an order is the one with the latest
 /// `effective_from` that is not after the moment the order was placed (of two, the higher version).
 model LoyaltyProgramVersion {
-  marketId             String               @map("market_id") @db.VarChar(8)
-  tenantId             String               @map("tenant_id")
+  marketId             String                      @map("market_id") @db.VarChar(8)
+  tenantId             String                      @map("tenant_id")
   /// 1, 2, 3, … within the Market.
   version              Int
-  currency             String               @db.VarChar(3)
+  currency             String                      @db.VarChar(3)
   /// `{rows: [{fromMinor, on, base, plans: {<plan id>: rate}}]}`, read by `domain/program-terms.ts`.
   rates                Json
   /// The rewards points buy, a list read by `domain/rewards.ts`. A reward keeps its id from version to version.
   rewards              Json
   /// Points end after this many months without a purchase.
-  expiryMonths         Int                  @map("expiry_months")
+  expiryMonths         Int                         @map("expiry_months")
+  /// Points beside those of a purchase (marketing PR 6.5), read by `domain/activities.ts`; null: none.
+  activities           Json?
   /// It takes something away from buyers: published 60 days or more before it starts (R20).
   worse                Boolean
-  effectiveFrom        DateTime             @map("effective_from") @db.Timestamptz(6)
-  publishedAt          DateTime             @map("published_at") @db.Timestamptz(6)
-  publishedByAccountId String               @map("published_by_account_id") @db.Uuid
+  effectiveFrom        DateTime                    @map("effective_from") @db.Timestamptz(6)
+  publishedAt          DateTime                    @map("published_at") @db.Timestamptz(6)
+  publishedByAccountId String                      @map("published_by_account_id") @db.Uuid
   orderPoints          LoyaltyOrderPoints[]
   redemptions          LoyaltyRedemption[]
+  awards               LoyaltyActivityAward[]
   cancellation         LoyaltyProgramCancellation?
 
   @@id([marketId, version])
@@ -64,20 +67,21 @@ model LoyaltyProgramName {
 /// A buyer's points. The row is the lock of every write on them. A closed account (the buyer was
 /// erased) never changes again.
 model LoyaltyAccount {
-  marketId    String               @map("market_id") @db.VarChar(8)
-  tenantId    String               @map("tenant_id")
-  accountId   String               @map("account_id") @db.Uuid
+  marketId    String                 @map("market_id") @db.VarChar(8)
+  tenantId    String                 @map("tenant_id")
+  accountId   String                 @map("account_id") @db.Uuid
   /// Points of orders that can still be sent back; not usable.
   pending     BigInt
   /// Usable points; below zero only after a reversal of points that were used.
   available   BigInt
   /// The `seq` of the account's last entry; 0 without one.
-  lastSeq     BigInt               @map("last_seq")
-  createdAt   DateTime             @map("created_at") @db.Timestamptz(6)
-  closedAt    DateTime?            @map("closed_at") @db.Timestamptz(6)
+  lastSeq     BigInt                 @map("last_seq")
+  createdAt   DateTime               @map("created_at") @db.Timestamptz(6)
+  closedAt    DateTime?              @map("closed_at") @db.Timestamptz(6)
   entries     LoyaltyPointEntry[]
   orderPoints LoyaltyOrderPoints[]
   redemptions LoyaltyRedemption[]
+  awards      LoyaltyActivityAward[]
 
   @@id([marketId, accountId])
   @@map("accounts")
@@ -124,6 +128,10 @@ model LoyaltyOrderPoints {
   /// When to look at a WAITING part again; null otherwise (CHECK).
   checkAt        DateTime?             @map("check_at") @db.Timestamptz(6)
   placedAt       DateTime              @map("placed_at") @db.Timestamptz(6)
+  /// The shop, and the Market's month of `placed_at` (its first day), for the missions. Both null on a
+  /// part from before marketing PR 6.5 (CHECK).
+  sellerId       String?               @map("seller_id") @db.Uuid
+  month          DateTime?             @db.Date
   settledAt      DateTime?             @map("settled_at") @db.Timestamptz(6)
   account        LoyaltyAccount        @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
   program        LoyaltyProgramVersion @relation(fields: [marketId, programVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
@@ -141,42 +149,99 @@ model LoyaltyOrderPoints {
 /// The ledger: every change of a buyer's points, append-only.
 model LoyaltyPointEntry {
   /// UUIDv7.
-  id             String              @id @db.Uuid
-  marketId       String              @map("market_id") @db.VarChar(8)
-  tenantId       String              @map("tenant_id")
-  accountId      String              @map("account_id") @db.Uuid
+  id             String                @id @db.Uuid
+  marketId       String                @map("market_id") @db.VarChar(8)
+  tenantId       String                @map("tenant_id")
+  accountId      String                @map("account_id") @db.Uuid
   /// 1, 2, 3, … within the account.
   seq            BigInt
   /// PENDING | FINAL | REVERSAL | SPEND | EXPIRY | CORRECTION
   kind           String
-  pendingDelta   BigInt              @map("pending_delta")
-  availableDelta BigInt              @map("available_delta")
-  pendingAfter   BigInt              @map("pending_after")
-  availableAfter BigInt              @map("available_after")
-  /// SELLER_ORDER (the part of an order) | REDEMPTION (SPEND only) | ACCOUNT (the account itself)
-  sourceKind     String              @map("source_kind")
-  sourceId       String              @map("source_id") @db.Uuid
+  pendingDelta   BigInt                @map("pending_delta")
+  availableDelta BigInt                @map("available_delta")
+  pendingAfter   BigInt                @map("pending_after")
+  availableAfter BigInt                @map("available_after")
+  /// SELLER_ORDER (the part of an order) | ACTIVITY (an award) | REDEMPTION (SPEND only) | ACCOUNT
+  /// (the account itself)
+  sourceKind     String                @map("source_kind")
+  sourceId       String                @map("source_id") @db.Uuid
   /// Tells rows of one kind and source apart: for REVERSAL the total taken back after the row, for
   /// SPEND 0 (the points taken) or 1 (given back), for an ACCOUNT source the `seq`, else 0.
-  sourceStep     BigInt              @map("source_step")
+  sourceStep     BigInt                @map("source_step")
   /// The six below are set for SELLER_ORDER only (CHECK); a plan is null when the buyer had none.
-  orderId        String?             @map("order_id") @db.Uuid
-  sellerOrderId  String?             @map("seller_order_id") @db.Uuid
-  programVersion Int?                @map("program_version")
-  planId         String?             @map("plan_id") @db.Uuid
-  planKey        String?             @map("plan_key") @db.VarChar(64)
+  orderId        String?               @map("order_id") @db.Uuid
+  sellerOrderId  String?               @map("seller_order_id") @db.Uuid
+  programVersion Int?                  @map("program_version")
+  planId         String?               @map("plan_id") @db.Uuid
+  planKey        String?               @map("plan_key") @db.VarChar(64)
   rate           Int?
   /// Set for a REDEMPTION source only (CHECK): the same as `source_id`.
-  redemptionId   String?             @map("redemption_id") @db.Uuid
-  recordedAt     DateTime            @map("recorded_at") @db.Timestamptz(6)
-  account        LoyaltyAccount      @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
-  orderPoints    LoyaltyOrderPoints? @relation(fields: [marketId, sellerOrderId, accountId], references: [marketId, sellerOrderId, accountId], onDelete: Restrict, onUpdate: Restrict)
-  redemption     LoyaltyRedemption?  @relation(fields: [marketId, redemptionId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  redemptionId   String?               @map("redemption_id") @db.Uuid
+  /// Set for an ACTIVITY source only (CHECK): the same as `source_id`.
+  awardId        String?               @map("award_id") @db.Uuid
+  recordedAt     DateTime              @map("recorded_at") @db.Timestamptz(6)
+  account        LoyaltyAccount        @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  orderPoints    LoyaltyOrderPoints?   @relation(fields: [marketId, sellerOrderId, accountId], references: [marketId, sellerOrderId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  redemption     LoyaltyRedemption?    @relation(fields: [marketId, redemptionId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  award          LoyaltyActivityAward? @relation(fields: [marketId, awardId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
 
   /// The same fact is never written twice.
   @@unique([marketId, sourceKind, sourceId, kind, sourceStep])
   @@unique([marketId, accountId, seq])
   @@map("point_entries")
+  @@schema("loyalty")
+}
+
+/// The points of one activity or mission (marketing PR 6.5), given with the order that brought it. They
+/// follow the parts of orders they rest on: taken back with them, final with them. A trigger checks at
+/// commit that the row says the same as its entries.
+model LoyaltyActivityAward {
+  /// UUIDv7.
+  id             String                @db.Uuid
+  marketId       String                @map("market_id") @db.VarChar(8)
+  tenantId       String                @map("tenant_id")
+  accountId      String                @map("account_id") @db.Uuid
+  /// FIRST_ORDER | ACCOUNT_COMPLETE | SHOPS_IN_MONTH | NEW_SHOP | NEW_CATEGORY
+  kind           String
+  /// What it was for: `once`, the month, the shop's id or the category's id.
+  subject        String                @db.VarChar(64)
+  /// The Market's month of the order, its first day: limits and the budget count by it.
+  month          DateTime              @db.Date
+  points         Int
+  programVersion Int                   @map("program_version")
+  orderId        String                @map("order_id") @db.Uuid
+  /// The part it rests on; null: any part of the order, or `shops` parts of the month.
+  sellerOrderId  String?               @map("seller_order_id") @db.Uuid
+  /// Of SHOPS_IN_MONTH only (CHECK): from how many shops.
+  shops          Int?
+  /// WAITING | FINAL | ENDED (taken back, or the buyer was erased while WAITING)
+  state          String
+  createdAt      DateTime              @map("created_at") @db.Timestamptz(6)
+  settledAt      DateTime?             @map("settled_at") @db.Timestamptz(6)
+  account        LoyaltyAccount        @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  program        LoyaltyProgramVersion @relation(fields: [marketId, programVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+  entries        LoyaltyPointEntry[]
+
+  @@id([marketId, id])
+  /// The target of the entries' foreign key: an entry of an award belongs to its buyer.
+  @@unique([marketId, id, accountId])
+  @@index([marketId, accountId, month])
+  /// The unique partial index (one award per buyer, kind and subject that is not ENDED) is
+  /// hand-written in the migration.
+  @@map("activity_awards")
+  @@schema("loyalty")
+}
+
+/// What a Market gave for activities and missions in one month, less what was taken back. The row is
+/// the lock of the month's budget.
+model LoyaltyActivityMonth {
+  marketId String   @map("market_id") @db.VarChar(8)
+  tenantId String   @map("tenant_id")
+  month    DateTime @db.Date
+  given    BigInt
+
+  @@id([marketId, month])
+  @@map("activity_months")
   @@schema("loyalty")
 }
 

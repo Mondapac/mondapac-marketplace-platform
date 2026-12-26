@@ -91,6 +91,8 @@ export interface OrderPoints extends GivenAt {
   readonly given: bigint;
   readonly reversed: bigint;
   readonly state: OrderPointsState;
+  /** Where and in which Market month it was bought; null on a part from before PR 6.5. */
+  readonly shop: { readonly sellerId: Id<'Seller'>; readonly month: string } | null;
   /** Set while WAITING. */
   readonly checkAt: Temporal.Instant | null;
   readonly placedAt: Temporal.Instant;

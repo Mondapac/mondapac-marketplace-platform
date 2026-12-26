@@ -53,6 +53,7 @@ import {
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
+import { fixedTaxRules } from '../support/category-tax';
 
 // Catalog slice 7 reads (own-products.list, own-product.read, own-offers.list, own-offer.read) on PostgreSQL, for both Market fixtures: the submit
 // service end to end over the real stores (freeze, claim check, revision rows, product pointer,
@@ -230,6 +231,7 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
       workingCopies: copies,
       revisions,
       freeze: new FreezeRevision({
+        taxRules: fixedTaxRules(),
         revisions,
         familyResolver: fixedFamilyResolver(),
         attributes,
@@ -337,7 +339,7 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
   let exportOffers: OwnOffersExport;
   let readOffer: OwnOfferRead;
   beforeAll(() => {
-    reader = new PrismaOwnCatalogReader(persistence.service);
+    reader = new PrismaOwnCatalogReader(persistence.service, { taxCategoryCodes: () => [] });
     offers = new PrismaOfferRepository(persistence.service, {
       next: <K extends string>() => uuid7() as Id<K>,
     });

@@ -65,6 +65,10 @@ const readLabel = async (page) => {
   await page.getByRole('button', { name: 'Use these values' }).waitFor();
 };
 const views = [
+  ['seller-tax-category', 'tax-category', 'Sella basmati rice'],
+  ['seller-tax-differs', 'tax-differs', 'Sella basmati rice'],
+  ['seller-tax-choose', 'tax-choose', 'Sella basmati rice'],
+  ['seller-tax-published', 'tax-published', 'Sella basmati rice'],
   ['seller-food-label-pick', 'food', 'Food facts', openLabel],
   ['seller-food-label-confirm', 'food', 'Food facts', readLabel],
   [
@@ -138,6 +142,14 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       const file = join(out, `${name}-${width}-${scheme}.png`);
+      if (name.startsWith('seller-tax')) {
+        await page
+          .getByLabel('Tax category')
+          .locator('xpath=ancestor::section[1]')
+          .screenshot({ path: file });
+        await ctx.close();
+        continue;
+      }
       await page.screenshot({
         path: file,
         fullPage: !name.startsWith('seller-food-copy') && !name.startsWith('seller-food-label'),

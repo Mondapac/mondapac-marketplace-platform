@@ -1,14 +1,13 @@
 'use client';
 
-import { Button, Card, FormActionBar, RadioGroup, TextField } from '@mondapac/ui';
+import { Card, FieldStatus, RadioGroup, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
-import { nextHref, SETUP_ROOT } from './steps.ts';
-import type { DraftSaved, MyFile } from './types.ts';
-import { ButtonLink } from './button-link.tsx';
+import type { FormDescriptors, IdentifierSaved, MyFile, RegisterResult } from './types.ts';
+import { sameNumber, samePhone, sameText } from './kept.ts';
 import { ProblemBanner } from './problem-banner.tsx';
+import { StepActions } from './step-actions.tsx';
 import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
 
@@ -23,137 +22,189 @@ const taxValuesOf = (saved: MyFile['taxRegistration']): TaxValues => ({
   effectiveFrom: saved?.effectiveFrom ?? '',
 });
 
+const RESULT: Record<RegisterResult, { tone: 'success' | 'critical' | 'info'; key: string }> = {
+  matched: { tone: 'success', key: 'sellers.number.status.matched' },
+  'not-matched': { tone: 'critical', key: 'sellers.number.status.not-matched' },
+  'could-not-be-checked': { tone: 'info', key: 'sellers.number.status.unavailable' },
+};
+
+const INPUTS = [
+  'identifier',
+  'registered',
+  'effectiveFrom',
+  'businessName',
+  'phone',
+  'contactEmail',
+];
+const isInput = (path: string) => INPUTS.includes(path);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 /**
- * S2: the shop's details and the GST question. One Save sends the answer when it changed, over the
- * version the page shows (another one is refused: the file changed elsewhere), and then the details.
- * Without an answer the checklist and the review page say that it is missing.
+ * Step 1: the business number, the GST question, the business name and the phone. The number is
+ * sent last, because any other save after it makes the register's answer out of date. The register's
+ * "no" keeps the seller here to read it; the next press goes on.
  */
 export function BusinessForm({
   file,
+  descriptors,
   csrfToken,
   signInEmail,
-  phoneMaxLength,
 }: {
   readonly file: MyFile;
+  readonly descriptors: Pick<FormDescriptors, 'identifier' | 'phone'>;
   readonly csrfToken: string;
   readonly signInEmail: string;
-  readonly phoneMaxLength: number;
 }) {
   const t = useTranslations();
-  const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const { labelKey, required, maxLength, scheme } = descriptors.identifier;
+  // The Market configuration names the text.
+  // messages: sellers.business-identifier
+  const identifierLabel = t.has(labelKey) ? t(labelKey) : t('sellers.number.title');
+  const helpKey = `sellers.number.help.${scheme}`;
+
+  const [identifier, setIdentifier] = useState(file.identifier?.display ?? '');
+  const [savedIdentifier, setSavedIdentifier] = useState(identifier);
+  const [registerResult, setRegisterResult] = useState<RegisterResult | null>(file.registerResult);
+  // A panel newer than its API reads a file without the answer.
+  const [tax, setTax] = useState(() => taxValuesOf(file.taxRegistration ?? null));
+  const [savedTax, setSavedTax] = useState(tax);
   const [values, setValues] = useState({
-    storeName: file.general.storeName ?? '',
     businessName: file.general.businessName ?? '',
     phone: file.general.phone ?? '',
     contactEmail: file.general.contactEmail ?? '',
   });
-  const [initial] = useState(values);
-  // A panel newer than its API reads a file without the answer.
-  const [tax, setTax] = useState(() => taxValuesOf(file.taxRegistration ?? null));
-  const [savedTax, setSavedTax] = useState(tax);
-  const [version, setVersion] = useState(file.version);
-  const { pending, problem, save, focusKeys } = useStepSave(csrfToken);
+  const [savedValues, setSavedValues] = useState(values);
+
+  const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
+    step: 'business',
+    version: file.version,
+    csrfToken,
+    inputs: isInput,
+    unsaved: [
+      !same(tax, savedTax),
+      !same(values, savedValues),
+      identifier !== savedIdentifier,
+    ].filter(Boolean).length,
+  });
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
-  const fieldError = (name: keyof typeof values | 'effectiveFrom') => {
-    const key = problem?.fields[name];
-    return key === undefined ? undefined : t(key);
-  };
   useFocusFirstInvalid(formRef, focusKeys);
+  const fieldError = (name: string) => {
+    const key = problem?.fields[name];
+    return key === undefined ? undefined : t(key, { identifierLabel });
+  };
 
   function set(name: keyof typeof values) {
-    return (event: { target: { value: string } }) =>
+    return (event: { target: { value: string } }) => {
       setValues((current) => ({ ...current, [name]: event.target.value }));
+      clear(name);
+    };
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    const changed = JSON.stringify([values, tax]) !== JSON.stringify([initial, savedTax]);
-    void guard.run(changed, persist);
+    void guard.run(
+      !same([identifier, tax, values], [savedIdentifier, savedTax, savedValues]),
+      persist,
+    );
   }
 
   async function persist() {
-    if (JSON.stringify(tax) !== JSON.stringify(savedTax)) {
-      const answer = await save<DraftSaved>('sellers/my-file/tax-registration', {
-        registered: tax.answer === 'yes',
-        effectiveFrom: tax.answer === 'yes' && tax.effectiveFrom !== '' ? tax.effectiveFrom : null,
-        expectedVersion: version,
-      });
-      if (!answer?.ok) return;
-      // Kept for another try after a refusal of the details.
-      setVersion(answer.body.version);
-      setSavedTax(tax);
-    }
-    if ((await save<DraftSaved>('sellers/my-file/general', values))?.ok) {
-      router.push(nextHref('business'));
-      router.refresh();
-    }
+    const phoneGiven = values.phone.trim() !== '';
+    let answer: RegisterResult | null = null;
+    const saved = await save(
+      [
+        {
+          path: 'sellers/my-file/tax-registration',
+          when: () => tax.answer !== '' && !same(tax, savedTax),
+          body: {
+            registered: tax.answer === 'yes',
+            effectiveFrom:
+              tax.answer === 'yes' && tax.effectiveFrom !== '' ? tax.effectiveFrom : null,
+          },
+          onSaved: () => setSavedTax(tax),
+          holds: ({ taxRegistration: kept }) =>
+            kept != null &&
+            kept.registered === (tax.answer === 'yes') &&
+            (kept.effectiveFrom ?? '') === (tax.answer === 'yes' ? tax.effectiveFrom : ''),
+        },
+        {
+          path: 'sellers/my-file/general',
+          // The API saves no details without a phone number.
+          when: () => phoneGiven && !same(values, savedValues),
+          // The whole group is replaced: the store name of the next step goes back as it is.
+          body: { ...values, storeName: file.general.storeName },
+          onSaved: () => setSavedValues(values),
+          holds: ({ general }) =>
+            sameText(values.businessName, general.businessName) &&
+            sameText(values.contactEmail, general.contactEmail) &&
+            samePhone(values.phone, general.phone),
+        },
+        {
+          path: 'sellers/my-file/identifier',
+          // A save that leaves the number alone asks the register nothing (ADR-0071 decision 3.5).
+          when: () => identifier !== savedIdentifier,
+          holds: (kept) => sameNumber(identifier, kept.identifier?.value ?? null),
+          body: { identifier: identifier.trim() === '' ? null : identifier },
+          onSaved: (body: IdentifierSaved) => {
+            setSavedIdentifier(identifier);
+            // An API of the release before this one answers without a register result.
+            answer = body.registerResult ?? null;
+            setRegisterResult(answer);
+          },
+        },
+      ],
+      {
+        ...(required && identifier.trim() === ''
+          ? { identifier: 'sellers.validation.required' }
+          : {}),
+        ...(tax.answer === '' ? { registered: 'sellers.business.tax.required' } : {}),
+        ...(values.businessName.trim() === ''
+          ? { businessName: 'sellers.validation.required' }
+          : {}),
+        ...(phoneGiven ? {} : { phone: 'sellers.error.phone.required' }),
+      },
+    );
+    if (saved && answer !== 'not-matched') goOn();
   }
 
+  const identifierError = fieldError('identifier');
+  const result = identifier === savedIdentifier ? registerResult : null;
+  const status =
+    pending && identifier !== savedIdentifier ? (
+      <FieldStatus tone="checking">{t('sellers.number.status.checking')}</FieldStatus>
+    ) : identifierError === undefined && result !== null ? (
+      <FieldStatus tone={RESULT[result].tone}>
+        {t(RESULT[result].key)}
+        {result === 'not-matched' ? ` ${t('sellers.number.status.not-matched-next')}` : null}
+      </FieldStatus>
+    ) : undefined;
+
   return (
-    <form
-      method="post"
-      ref={formRef}
-      onSubmit={(event) => void submit(event)}
-      noValidate
-      className="flex flex-col gap-5"
-    >
+    <form method="post" ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {guard.banner}
       {guard.dialog}
+      {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
-      <Card title={t('sellers.business.title')}>
+      <Card>
         <TextField
-          name="storeName"
-          label={t('sellers.business.label.store-name')}
-          help={t('sellers.business.help.store-name')}
-          error={fieldError('storeName')}
-          value={values.storeName}
-          onChange={set('storeName')}
-          maxLength={100}
-          autoComplete="organization"
-        />
-        <TextField
-          name="businessName"
-          label={t('sellers.business.label.business-name')}
-          help={t('sellers.business.help.business-name')}
-          error={fieldError('businessName')}
-          value={values.businessName}
-          onChange={set('businessName')}
-        />
-        <TextField
-          name="phone"
-          type="tel"
-          label={t('sellers.business.label.phone')}
-          error={fieldError('phone')}
-          value={values.phone}
-          onChange={set('phone')}
-          maxLength={phoneMaxLength}
-          autoComplete="tel"
+          name="identifier"
+          label={identifierLabel}
+          optionalLabel={required ? undefined : t('sellers.optional')}
+          help={t.has(helpKey) ? t(helpKey) : undefined}
+          error={identifierError}
+          status={status}
+          value={identifier}
+          onChange={(event) => {
+            setIdentifier(event.target.value);
+            clear('identifier');
+          }}
+          maxLength={maxLength}
+          inputMode={scheme === 'abn' ? 'numeric' : 'text'}
+          autoComplete="off"
           dir="ltr"
         />
-        <TextField
-          name="contactEmail"
-          type="email"
-          label={t('sellers.business.label.contact-email')}
-          optionalLabel={t('sellers.optional')}
-          help={t('sellers.business.help.contact-email', { signInEmail })}
-          error={fieldError('contactEmail')}
-          value={values.contactEmail}
-          onChange={set('contactEmail')}
-          autoComplete="email"
-          dir="ltr"
-        />
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-fg">
-            {t('sellers.business.label.sign-in-email')}
-          </span>
-          <span className="text-fg">
-            <bdi>{signInEmail}</bdi>
-          </span>
-        </div>
-      </Card>
-      <Card title={t('sellers.business.tax.title')}>
         <RadioGroup
           name="taxRegistered"
           legend={t('sellers.business.tax.question')}
@@ -162,10 +213,12 @@ export function BusinessForm({
             { value: 'yes', label: t('sellers.business.tax.yes') },
             { value: 'no', label: t('sellers.business.tax.no') },
           ]}
-          onChange={(answer) =>
-            setTax((current) => ({ ...current, answer: answer === 'yes' ? 'yes' : 'no' }))
-          }
+          onChange={(answer) => {
+            setTax((current) => ({ ...current, answer: answer === 'yes' ? 'yes' : 'no' }));
+            clear('registered', 'effectiveFrom');
+          }}
           note={t('sellers.business.tax.note')}
+          error={fieldError('registered')}
         />
         {tax.answer === 'yes' ? (
           <TextField
@@ -178,18 +231,48 @@ export function BusinessForm({
             onChange={(event) => {
               const effectiveFrom = event.target.value;
               setTax((current) => ({ ...current, effectiveFrom }));
+              clear('effectiveFrom');
             }}
           />
         ) : null}
+        <TextField
+          name="businessName"
+          label={t('sellers.business.label.business-name')}
+          help={t('sellers.business.help.business-name')}
+          error={fieldError('businessName')}
+          value={values.businessName}
+          onChange={set('businessName')}
+          autoComplete="organization"
+        />
+        <TextField
+          name="phone"
+          type="tel"
+          label={t('sellers.business.label.phone')}
+          help={t('sellers.business.help.phone')}
+          error={fieldError('phone')}
+          value={values.phone}
+          onChange={set('phone')}
+          maxLength={descriptors.phone.maxLength}
+          autoComplete="tel"
+          dir="ltr"
+        />
+        {/* The sign-in address is the contact address. Only a seller who saved another one sees it. */}
+        {file.general.contactEmail === null ? null : (
+          <TextField
+            name="contactEmail"
+            type="email"
+            label={t('sellers.business.label.contact-email')}
+            optionalLabel={t('sellers.optional')}
+            help={t('sellers.business.help.contact-email', { signInEmail })}
+            error={fieldError('contactEmail')}
+            value={values.contactEmail}
+            onChange={set('contactEmail')}
+            autoComplete="email"
+            dir="ltr"
+          />
+        )}
       </Card>
-      <FormActionBar>
-        <ButtonLink href={SETUP_ROOT} variant="secondary">
-          {t('sellers.action.back-to-checklist')}
-        </ButtonLink>
-        <Button type="submit" loading={pending}>
-          {t(pending ? 'sellers.action.saving' : 'sellers.action.save-continue')}
-        </Button>
-      </FormActionBar>
+      <StepActions step="business" pending={pending} />
     </form>
   );
 }

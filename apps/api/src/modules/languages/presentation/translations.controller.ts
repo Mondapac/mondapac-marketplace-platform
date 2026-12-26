@@ -203,7 +203,7 @@ export class AdminTranslationsController {
       'kind and area (one part of the texts; all of them when left out) and part (which file, from ' +
       '1). A file holds at most 5,000 texts: a larger choice without part is batch.too-large. ' +
       'An XLSX attachment: a sheet named after the language with one row per active key (columns ' +
-      '# Type Key English Notes <Language> Fingerprint Status), then a Read me sheet. Every cell is ' +
+      '# Type Key English Notes <Language> Fingerprint Status Version), then a Read me sheet. Every cell is ' +
       'text; a text that a spreadsheet would run as a formula starts with a quote that the import ' +
       'takes off.',
   })
@@ -491,8 +491,8 @@ export class AdminTranslationsController {
       'as base64 (at most 10 MiB). Only the sheet named after the language is read, with the ' +
       'hardened XLSX reader (zip limits, no macro, no formula, an isolated worker). A row with no ' +
       'translation is skipped; a row whose English changed since the file was made (column ' +
-      'Fingerprint), an unknown or repeated key, or a text that a check refuses is refused and ' +
-      'listed; every other row is saved as a save in the list is (Reviewed, Needs approval for a ' +
+      'Fingerprint) or whose translation changed since then (column Version, when the file has it), ' +
+      'an unknown or repeated key, or a text that a check refuses is refused and listed; every other row is saved as a save in the list is (Reviewed, Needs approval for a ' +
       'claim word, or Draft with asDraft). With ' +
       'aiDrafts the file is one of the draft tools and every row becomes an AI draft: it goes live ' +
       'only when a person approves it, and takes the place of no text that a person wrote or ' +

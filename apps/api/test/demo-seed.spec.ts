@@ -6,6 +6,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { AttributeRepository } from '../src/modules/catalog/application/ports/attribute.repository';
 import type { CategoryTreeReader } from '../src/modules/catalog/application/ports/category-tree.reader';
 import { FreezeRevision } from '../src/modules/catalog/application/revisions/freeze-revision.service';
+import { fixedTaxRules } from './support/category-tax';
 import { AttributeDefinition } from '../src/modules/catalog/domain/attribute-definition';
 import { buildAttributeSchema } from '../src/modules/catalog/domain/attribute-schema-builder';
 import { countryListOptions, ORIGIN_ATTRIBUTE } from '../src/modules/catalog/domain/iso-countries';
@@ -197,6 +198,7 @@ describe('the demo seed products against the catalog of the Market', () => {
       status: 'active',
     }));
     const freeze = new FreezeRevision({
+      taxRules: fixedTaxRules(),
       revisions: { find: () => Promise.resolve(null) },
       familyResolver: fixedFamilyResolver(familyCode),
       attributes: {

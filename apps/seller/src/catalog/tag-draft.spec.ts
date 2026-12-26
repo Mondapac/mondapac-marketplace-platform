@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { contentFrom, topicIdsOf } from './draft-content.ts';
 import { editProblemOf, topicIssuesOf } from './edit-errors.ts';
 
-const parts = { categoryIds: [], taxCategoryCode: '', attributeValues: {}, variants: null };
+const parts = {
+  categoryIds: [],
+  taxCategoryCode: '',
+  taxReason: '',
+  attributeValues: {},
+  variants: null,
+};
 const A = '0197a1b2-0000-7000-8000-000000000001';
 const B = '0197a1b2-0000-7000-8000-000000000002';
 

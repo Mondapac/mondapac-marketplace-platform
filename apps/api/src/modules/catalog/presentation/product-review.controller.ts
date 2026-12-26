@@ -64,6 +64,7 @@ export const PRODUCT_REVIEW_STATUS: Readonly<Record<string, number>> = Object.fr
   'revision.not-found': 404,
   'review.not-current-revision': 409,
   'review.checks-missing': 409,
+  'review.tax-reason-required': 409,
   'revision.base-changed': 409,
   'product.not-editable': 409,
   'seller.not-eligible': 409,
@@ -203,6 +204,7 @@ export class ProductReviewController {
     type: ApiErrorBody,
     description:
       'conflict.stale, review.not-current-revision, review.checks-missing (details.issues), ' +
+      'review.tax-reason-required, ' +
       'revision.base-changed, product.not-editable, seller.not-eligible, conflict.retry or ' +
       'variant.*',
   })
@@ -223,7 +225,12 @@ export class ProductReviewController {
     @Param('revisionId') revisionId: string,
     @Body() body: unknown,
   ): Promise<ProductRevisionDecided> {
-    const input = closedBody(request, body, ['version', 'checksConfirmed']);
+    const input = closedBody(
+      request,
+      body,
+      ['version', 'checksConfirmed'],
+      ['taxReason', 'taxDefaultSeen'],
+    );
     let outcome: ProductRevisionDecided | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
@@ -232,6 +239,10 @@ export class ProductReviewController {
         revisionId,
         version: input.version as number,
         checksConfirmed: input.checksConfirmed as string[],
+        ...(input.taxReason === undefined ? {} : { taxReason: input.taxReason as string | null }),
+        ...(input.taxDefaultSeen === undefined
+          ? {}
+          : { taxDefaultSeen: input.taxDefaultSeen as string | null }),
       });
       outcome = result.ok
         ? {}

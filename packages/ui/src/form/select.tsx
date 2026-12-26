@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type Ref, type SelectHTMLAttributes } from 'react';
+import { useId, type ReactNode, type Ref, type SelectHTMLAttributes } from 'react';
 
 export interface SelectOption {
   readonly value: string;
@@ -18,7 +18,7 @@ export interface SelectProps extends Omit<
   readonly options: readonly SelectOption[];
   /** Text of the empty first option, when the field starts with no choice. */
   readonly placeholder?: string;
-  readonly help?: string;
+  readonly help?: ReactNode;
   readonly error?: string | undefined;
   /** The id of a text elsewhere on the page that explains the field, such as why it is off. */
   readonly describedBy?: string | undefined;

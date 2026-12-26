@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-category-award-by-line",
+  "area": "users",
+  "title": "Points for a new category follow the product, not the shop's part",
+  "desc": "The points stay when the only product of the new category is returned but something else of the same shop is kept, and go when the first of two shops is returned although the second product is kept. The award could rest on order lines.",
+  "src": "Marketing plan PR 6.5, reviews",
+  "date": "2026-12-26",
+  "trig": "When refunds show that it matters",
+  "prio": "پایین",
+  "status": "موکول"
+}

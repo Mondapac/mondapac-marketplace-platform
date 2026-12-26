@@ -452,12 +452,18 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     },
     {
       provide: REPORT_SOURCES,
-      inject: [ORDERING_REPORTING_FACADE, CATALOG_FACADE, SHIPPING_REPORTING_FACADE],
+      inject: [
+        ORDERING_REPORTING_FACADE,
+        CATALOG_FACADE,
+        SHIPPING_REPORTING_FACADE,
+        SELLERS_FACADE,
+      ],
       useFactory: (
         ordering: OrderingReportingFacade,
         catalog: CatalogFacade,
         shipping: ShippingReportingFacade,
-      ): ReportSources => new FacadeReportSources(ordering, catalog, shipping),
+        sellers: SellersFacade,
+      ): ReportSources => new FacadeReportSources(ordering, catalog, shipping, sellers),
     },
     {
       provide: REPORT_FACTS_DEPENDENCIES,

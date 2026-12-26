@@ -9,6 +9,7 @@ import type { JobCallContexts, JobIdentity } from './job-identity';
  * decision 10). True only while the admin's session is live and the account an active admin of the
  * request's Market ({@link JobCallContexts.asLiveAdmin}) and the admin still holds the declaration's
  * rule ({@link AuthorisationCheck}). Reads committed state on every call; any failure is false.
+ * A signed-in request is always false: ask {@link AuthorisationCheck} about its own admin.
  */
 export interface LiveAdminCheck {
   holds(request: CallContext, admin: JobIdentity, declaration: AccessDeclaration): Promise<boolean>;

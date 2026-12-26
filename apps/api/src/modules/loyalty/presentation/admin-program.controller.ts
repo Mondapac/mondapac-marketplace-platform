@@ -76,7 +76,7 @@ const UNAVAILABLE = {
 };
 const CSRF = { name: CSRF_HEADER, required: true, description: 'Required on every unsafe route.' };
 const NO_STORE = ['Cache-Control', 'no-store'] as const;
-const DRAFT = ['rates', 'rewards', 'expiryMonths'];
+const DRAFT = ['rates', 'rewards', 'expiryMonths', 'activities'];
 
 /**
  * The points program for admins (marketing plan PR 6.2): rates, rewards and the life of points as
@@ -162,8 +162,8 @@ export class AdminProgramController {
     summary: 'Publish the points program as its next version (admin)',
     description:
       'Needs loyalty.program.publish and a fresh two-step code; refused in an acting-as session. ' +
-      'A change that takes something away from buyers starts 60 days later or more. The same ' +
-      'program again changes nothing. Audited.',
+      'A change that takes something away from buyers starts 60 days later or more; one that takes ' +
+      'missions away starts with a month. The same program again changes nothing. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: PublishProgramRequest })

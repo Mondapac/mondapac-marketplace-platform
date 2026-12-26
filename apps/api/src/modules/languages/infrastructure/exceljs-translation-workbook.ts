@@ -4,8 +4,8 @@ import type {
   TranslationWorkbookWriter,
 } from '../application/ports/translation-workbook';
 
-/** Column widths of the translator's file: #, Type, Key, English, Notes, translation, fingerprint, status. */
-const WIDTHS = [6, 8, 36, 60, 44, 60, 16, 16] as const;
+/** Column widths of the translator's file: #, Type, Key, English, Notes, translation, fingerprint, status, version. */
+const WIDTHS = [6, 8, 36, 60, 44, 60, 16, 16, 10] as const;
 const TRANSLATION_COLUMN = 6;
 
 /**
