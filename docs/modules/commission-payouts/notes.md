@@ -276,7 +276,8 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   `staleRewardHolds` and `settleRewardHolds` (rule `system`, ordering's sweep).
 - `commissionRates` answers what a shop may use now (`rewards`). It is for checkout's sums, never for the
   buyer.
-- **The tax key.** `promotions.gstRulingConfirmed` of the Market: false or missing means nothing is given,
+- **The tax key.** `promotions.gstRulingConfirmed` of the Market and the adviser topic `commission`
+  (docs/modules/tax/notes.md, "The tax adviser's answers"): either one closed means nothing is given,
   quoted or held. It is not asked when a held reward is used, released or returned, nor to close a source.
 - **Paid.** The hold becomes `USED` in the ledger's own unit. If the line's commission is less than what was
   held, the rest goes back, so a reward never stops a seller order from reaching the ledger.

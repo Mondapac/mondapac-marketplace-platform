@@ -542,8 +542,8 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   who is not registered is approved like everybody else (john, 25 Dec 2026).
 - **The switch.** `sellers.taxRegistrationGate.enforced` in the Market file. Missing means ON; AU and ZZ say off. While it
   is off nothing closes, the seller sees nothing, and the admin's GST card and Tax settings say what the rule would do.
-- **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`; until tax section PR 1.7 the fail-closed placeholder
-  `ClosedUnregisteredSellersTopic` answers "not open".
+- **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`, bound at start by `SellerTaxTopicsModule` to the tax adviser's topic
+  `unregistered-sellers` (tax section PR 1.7, docs/modules/tax/notes.md). Closed until an admin records the answer.
 - **Faults.** A failed read of the gate gives a request `eligible: false` and keeps `approved`; a failed read of the topic alone
   counts as "not open", so registered sellers go on. Both write an error log (`sellers.buying-gate.*`). The system twin gets
   `sellers.unavailable` and retries.
@@ -553,7 +553,7 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **Who sees the reason.** The seller, on Home (`GET sellers/own-buying-status`), and an admin with
   `sellers.tax-registration.view`. Every member of the seller's team reads it, on purpose: whoever packs or prices has to know why
   no order comes, and whether a business is registered is public in the register. A buyer never does: the shop answers like any shop that cannot sell.
-- **Before the switch goes on in a Market:** tax section PR 1.7 (else every seller who is not registered closes), the register
+- **Before the switch goes on in a Market:** the topic `unregistered-sellers` open (else every seller who is not registered closes), the register
   key or an admin's confirmation for every seller (Tax settings counts who would close), the wording of the notice approved by
   john, FE-20261226-buying-closed-mail, and the data of `scripts/ops-data` and `scripts/demo-seed`: their sellers have an
   answer that nobody settled, so an admin confirms it with evidence first. FE-20261226-buying-gate-no-number for a Market

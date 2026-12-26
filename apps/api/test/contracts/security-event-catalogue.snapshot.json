@@ -1,16 +1,16 @@
 {
   "recorded": [
     {
-      "type": "commission-payouts.dispute.order-mismatch",
-      "owner": "commission-payouts",
-      "severity": "s2",
-      "targetType": null,
-      "targetRequired": false,
       "ip": false,
+      "owner": "commission-payouts",
       "payload": {
         "disputeId": "id",
         "reason": "enumOf(unknown-order|payment-intent-mismatch|order-changed)"
-      }
+      },
+      "severity": "s2",
+      "targetRequired": false,
+      "targetType": null,
+      "type": "commission-payouts.dispute.order-mismatch"
     },
     {
       "type": "commission-payouts.payout.alert",

@@ -357,7 +357,7 @@ On the buyer site (`apps/web/src/account/club`):
   work reads this number first (FE-20261225-points-plan-free-deliveries); a test in `plan-months.spec.ts`
   fails as soon as the benefit becomes available, as a reminder.
 - **Tax.** Refused while the Market's `gstRulingConfirmed` is false, after the look-up of the key.
-  ADR-0073 replaces that flag by its topics later.
+  Since tax section PR 1.7 the adviser topics `platform-discounts` and `gifts-and-credit` must be open too.
 - **Erasure.** The account is checked before the write and again after it; the months of an
   account erased in between are removed. Not yet when the process ends between the write and that second
   look (FE-20261225-points-months-erased-account).

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-remove-old-tax-ruling-flag",
+  "area": "orders",
+  "title": "حذف کلید قدیمی gstRulingConfirmed",
+  "desc": "همهٔ بخش‌ها اکنون هم کلید قدیمی promotions.gstRulingConfirmed و هم موضوع خودشان در Adviser answers را می‌پرسند. در یک PR جدا کلید قدیمی حذف شود تا فقط موضوع‌ها بمانند.",
+  "src": "Tax section PR 1.7, ADR-0073 decision 4.4",
+  "date": "2026-12-26",
+  "trig": "پس از ثبت پاسخ کتبی مشاور مالیاتی برای موضوع‌های در حال استفاده و پیش از روشن کردن آن‌ها",
+  "prio": "پایین",
+  "status": "موکول"
+}

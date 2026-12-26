@@ -70,7 +70,8 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   the data.
 - Platform money in a Market whose tax ruling is not confirmed (AU: `gstRulingConfirmed: false`)
   stays in test mode: it is refused outside test mode at write time and left out of a real order
-  at quote time.
+  at quote time. Since tax section PR 1.7 the type's adviser topic must be open too (`taxAllowsType` in
+  `domain/promotion.ts`), so each type can be in test mode alone; wherever these notes name the flag, both count.
 - Every write is refused in an acting-as session.
 - On the seller panel, Marketing > Exclusive perks (link, page and the discount and cashback cards)
   asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the

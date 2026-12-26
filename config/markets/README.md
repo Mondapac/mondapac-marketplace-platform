@@ -144,6 +144,8 @@ while the assistant is off.
   started first.
   `defaultRateBps` (AU 1000) is the rate of a line in no category, such as a delivery. Without the
   section tax is unavailable and checkout fails closed. The AU values wait for the tax adviser.
+  `adviserLetterRetentionDays` (optional): how long a letter of the tax adviser is kept after its last
+  answer ended, 365 to 7305 days (AU 1827, five years). Left out, letters are kept for good.
 
 Payment, carrier, certification-issuer and legal-entity settings are added by the modules
 that own them, after their readiness gates (ADR-0013).
