@@ -19,6 +19,7 @@ import { SELLERS_STEP_UP_ACTIONS } from '../../src/modules/sellers/contracts/ste
 import * as SETTINGS_STEP_UP from '../../src/modules/settings/contracts/step-up';
 import { SHIPPING_STEP_UP_ACTIONS } from '../../src/modules/shipping/contracts/step-up';
 import { SYSTEM_REQUESTS_STEP_UP_ACTIONS } from '../../src/modules/system-requests/contracts/step-up';
+import { TAX_STEP_UP_ACTIONS } from '../../src/modules/tax/contracts/step-up';
 import { WALLET_STEP_UP_ACTIONS } from '../../src/modules/wallet/contracts/step-up';
 import type { StepUpActionDeclaration } from '../../src/platform/authz';
 
@@ -29,15 +30,19 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
+  'catalog.category-tax.change', // setCategoryTaxRule: always; CategoryMove: when inherited tax changes
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
-  'loyalty.program.publish', // publishProgram and cancelProgramChange: every one that saves something
+  'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
+  'loyalty.program.publish', // publishProgram, cancelProgramChange, and switchRedemption to on: every one that saves something
   'marketing.seller-referral-terms.publish', // publishReferralTerms: every publication
   'marketing.seller-referral.decide', // decideSellerReferral: every approval of a held one
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'marketing.campaign-email.send', // schedule and approve of a campaign email always spend a code, for that email only
   'notifications.automatic-mail.switch-on', // switchAutomaticMail: switching a message on, for that message at that version only
+  'notifications.mail-text.publish', // publishMailText: every publish, for the words of that draft at that version only
+  'notifications.mail-text.return-all', // returnAllMailTexts: always
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
   // AI Gateway (design section 8): each spends a code in its use case's unit, only for a change
   // that allows more AI (or, for the models and a revert, for every change that saves).
@@ -54,6 +59,8 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.enter-gst', // enterCourierInvoiceGst: only for a confirmed invoice, at that version only
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
+  'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
@@ -103,6 +110,7 @@ describe('step-up enforcement contract', () => {
     ...SETTINGS_STEP_UP.SETTINGS_STEP_UP_ACTIONS,
     ...SHIPPING_STEP_UP_ACTIONS,
     ...SYSTEM_REQUESTS_STEP_UP_ACTIONS,
+    ...TAX_STEP_UP_ACTIONS,
     ...WALLET_STEP_UP_ACTIONS,
   ];
   const registered = actions.map((action) => action.key);

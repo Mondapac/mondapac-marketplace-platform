@@ -765,6 +765,11 @@
                   ],
                   [
                     {
+                      "text": "Language (sf-language): if you choose a language without signing in, remembers it. 1 year."
+                    }
+                  ],
+                  [
+                    {
                       "text": "Your cookie choice (sf-consent): remembers what you agreed to. 1 year."
                     }
                   ],
@@ -838,12 +843,22 @@
                 "items": [
                   [
                     {
-                      "text": "Until you close the tab: your delivery choices, notes and discount code at checkout, an address you are adding, the page to return to after signing in, and messages already shown to you."
+                      "text": "Until you close the tab: your delivery choices, notes and discount code at checkout, an address you are adding, the email address you asked a sign-in code for (10 minutes at most), the page to return to after signing in, how far you are in a sign-up pop-up (10 minutes at most), how many pages you opened in this visit, whether a pop-up was shown in it or you were signed in during it, and messages already shown to you."
                     }
                   ],
                   [
                     {
-                      "text": "A note of pop-ups you have seen or closed, so we don't show them too often. Up to 120 days; the date you last closed one stays until you clear your browser's storage."
+                      "text": "A note of pop-ups you have seen or closed, so we don't show them too often. Up to 120 days after you last visited; the date you last closed one stays until you clear your browser's storage."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "The letter A or B, picked at random when you shop without signing in (mp-sign-up-group). With it we compare how many people create an account with and without a sign-up pop-up: the letter is sent with our counts of the pop-up's steps and when an account is created. It does not say who you are, and we don't keep it if your browser sends the Global Privacy Control signal. Up to 90 days."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "A note that someone signed in on this browser before (mp-been-here), so a pop-up can say 'Log in'. It does not say who, and we don't receive it. Up to 90 days; signing out deletes it."
                     }
                   ],
                   [

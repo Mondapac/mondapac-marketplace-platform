@@ -10,6 +10,7 @@ import type {
 import { InMemoryTranslations } from '../../src/modules/languages/application/testing/in-memory-translations';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
 import { SYNC_BATCH_KEYS } from '../../src/modules/languages/application/translations-flow';
+import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
 import {
   KEY_KINDS,
@@ -91,7 +92,7 @@ const AREAS = [
   'checkout',
   'identity.mail',
   'page.help',
-  'legal.terms',
+  'page.returns',
   'home',
   'admin-panel.header',
   'admin-panel.serviceAreas',
@@ -100,11 +101,7 @@ const AREAS = [
 
 const kindOf = (area: string): KeyKind =>
   panelOfKey(`${area}.x`) ??
-  (area.startsWith('page') || area.startsWith('legal')
-    ? 'page'
-    : area.startsWith('identity')
-      ? 'email'
-      : 'site');
+  (area.startsWith('page') ? 'page' : area.startsWith('identity') ? 'email' : 'site');
 
 export function describeTranslationListAtSize(): void {
   describe.each(TEST_MARKETS)('translation list and key sync at size in market %s', (code) => {
@@ -316,7 +313,7 @@ export function describeTranslationListAtSize(): void {
       });
 
       it('agree on every filter, alone and together', async () => {
-        for (const area of ['header', 'emails', 'page', 'legal', 'serviceAreas', 'nowhere']) {
+        for (const area of ['header', 'emails', 'page', 'serviceAreas', 'nowhere']) {
           await same({ ...ALL, area }, 'area:asc');
         }
         for (const kind of KEY_KINDS) {
@@ -563,6 +560,8 @@ export function describeTranslationListAtSize(): void {
           unitOfWork: db.unitOfWork,
           translations,
           manifest: { current: () => manifest },
+          defaults: new ConfigMarketDefaultLanguage(markets),
+          audit: { record: () => Promise.resolve() },
           clock,
           ids,
         }) as unknown as TranslationsDependencies;

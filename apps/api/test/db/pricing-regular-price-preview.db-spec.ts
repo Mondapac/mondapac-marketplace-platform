@@ -12,6 +12,7 @@ import {
   InMemoryFirstPriceReference,
   InMemoryPriceSeries,
 } from '../support/pricing-fakes';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { PreviewRegularPrices } from '../../src/modules/pricing/application/use-cases/preview-regular-prices.use-case';
 import { SetRegularPrice } from '../../src/modules/pricing/application/use-cases/set-regular-price.use-case';
@@ -101,6 +102,7 @@ describe.each(TEST_MARKETS)(
           reference: new InMemoryFirstPriceReference(new InMemoryPriceSeries()).ports,
         }),
         save: new SetRegularPrice(gate, {
+          drafting: draftingAnswers(),
           ...common,
           throttles: new PrismaWriteRefusalThrottleRepository(persistence.service),
           audit,

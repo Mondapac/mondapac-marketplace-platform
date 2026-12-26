@@ -4,6 +4,9 @@ import type {
   WorkQueueCount,
   WorkQueueCountQuery,
 } from '../../../platform/work-queue/work-queue-count';
+import type { OrdersInProgress } from '../domain/fulfilment-stage';
+
+export { IN_PROGRESS_STAGES, type OrdersInProgress } from '../domain/fulfilment-stage';
 
 /**
  * The ordering queues of the dashboards' work queues (dashboards upgrade, phase 1). Each method
@@ -47,12 +50,20 @@ export interface OrderingWorkQueueFacade {
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
   /**
    * Paid seller orders whose replacement courier costs more than the cap and that still need a look
-   * (the dashboard's delivery costs card, not a queue).
+   * (the delivery costs card and a queue without a clock: never overdue).
    */
   costOverCap(
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+  /**
+   * The orders at each open stage now, each the number on that chip of the admin Orders list (the
+   * dashboard's "Orders in progress" card, not a queue).
+   */
+  ordersInProgress(
+    context: CallContext,
+    query: Pick<WorkQueueCountQuery, 'signal'>,
+  ): Promise<Result<OrdersInProgress, AccessDenied>>;
   // The seller tasks (seller panel): rule `ordering.seller-order.view`, the session's own seller.
 
   /** The seller's own paid orders past their promise (the admin late-delivery rule). */

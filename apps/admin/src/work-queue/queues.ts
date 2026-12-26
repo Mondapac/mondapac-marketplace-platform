@@ -28,7 +28,12 @@ export interface AdminQueue {
    */
   readonly href: string | null;
   readonly signal: WorkQueueSignal;
+  /** A deadline further ahead than this is normal, so the row stays neutral (packages/ui). */
+  readonly calmBeyondMinutes?: number;
 }
+
+/** The two queues whose date is normally days away ask for attention in its last two days. */
+const NEAR_DATE_MINUTES = 48 * 60;
 
 /** In the API's order within a level (dashboard.module.ts `workQueueSources`). */
 export const ADMIN_QUEUES: readonly AdminQueue[] = [
@@ -91,6 +96,20 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    // These payouts are not sent until an admin approves them.
+    key: 'commission-payouts.payouts-to-approve',
+    requires: 'commission-payouts.payout.view',
+    href: '/payouts?status=awaiting-approval',
+    signal: 'age',
+  },
+  {
+    // Store credit an admin asked for, waiting for a second admin before it expires.
+    key: 'wallet.credit-requests',
+    requires: 'wallet.credit.view',
+    href: '/wallet/credit-requests',
+    signal: 'age',
+  },
+  {
     key: 'ordering.pending-refunds',
     requires: 'ordering.order.view',
     href: '/refunds',
@@ -103,6 +122,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    // Courier labels that cost more than the cap and wait for a decision: never overdue.
+    key: 'ordering.cost-over-cap',
+    requires: 'ordering.order.view',
+    href: '/orders?tab=cost-over-cap',
+    signal: 'age',
+  },
+  {
     key: 'sellers.applications',
     requires: 'sellers.seller.view',
     href: '/sellers?tab=awaiting-review',
@@ -112,6 +138,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'catalog.pending-offers',
     requires: 'catalog.product.view',
     href: '/review?type=offer',
+    signal: 'age',
+  },
+  {
+    // Edits of live Offers held until an admin decides (Offer review, Edits tab).
+    key: 'catalog.offer-changes',
+    requires: 'catalog.product.view',
+    href: '/offer-reviews?tab=edits',
     signal: 'age',
   },
   {
@@ -193,6 +226,20 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    // Offers that went live by themselves and get a check afterwards.
+    key: 'catalog.offer-post-reviews',
+    requires: 'catalog.product.view',
+    href: '/offer-reviews?tab=after',
+    signal: 'age',
+  },
+  {
+    // Products whose food facts need a check by hand.
+    key: 'catalog.diet-reviews',
+    requires: 'catalog.product.view',
+    href: '/diet-reviews',
+    signal: 'age',
+  },
+  {
     key: 'certification.seller-certificates',
     requires: 'certification.seller-certificate.view',
     href: '/certificates',
@@ -223,6 +270,22 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     requires: 'marketing.seller-referral.view',
     href: '/seller-referral?tab=review',
     signal: 'age',
+  },
+  {
+    // Buyer accounts that will be deleted on their date unless the request is cancelled.
+    key: 'customers.deletion-requests',
+    requires: 'customers.account-deletion-requests.view',
+    href: '/customers/deletion-requests',
+    signal: 'deadline',
+    calmBeyondMinutes: NEAR_DATE_MINUTES,
+  },
+  {
+    // Each admin's own number (what they may review, never their own requests): not cached.
+    key: 'system-requests.to-review',
+    requires: 'system-requests.request.view',
+    href: '/system-requests?view=needs-my-review',
+    signal: 'deadline',
+    calmBeyondMinutes: NEAR_DATE_MINUTES,
   },
 ];
 

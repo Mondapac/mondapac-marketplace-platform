@@ -23,12 +23,18 @@ import type { ViewMarketplacePaidOrders } from '../application/use-cases/view-ma
 import type { ViewMarketplaceShoppingFunnel } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
 import type { ViewMarketplaceZeroResultSearches } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { ViewMarketplaceCampaignLinkSales } from '../application/use-cases/view-marketplace-campaign-link-sales.use-case';
+import type { ViewMarketplaceFriendReferrals } from '../application/use-cases/view-marketplace-friend-referrals.use-case';
+import type { ViewMarketplaceShopReferrals } from '../application/use-cases/view-marketplace-shop-referrals.use-case';
 import type { ViewMarketplaceCoupons } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { ViewMarketplaceNewBuyers } from '../application/use-cases/view-marketplace-new-buyers.use-case';
 import type { ViewMarketplaceRunningDiscounts } from '../application/use-cases/view-marketplace-running-discounts.use-case';
 import type { ViewMarketplaceDiscountCost } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { ViewMarketplaceAbandonedCarts } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { ViewMarketplaceDeliveryCosts } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
+import type { ViewMarketplaceSellerOrders } from '../application/use-cases/view-marketplace-seller-orders.use-case';
+import type { ViewMarketplaceSellerSales } from '../application/use-cases/view-marketplace-seller-sales.use-case';
+import type { ViewMarketplaceTodayOrders } from '../application/use-cases/view-marketplace-today-orders.use-case';
+import type { ViewMarketplaceTodaySales } from '../application/use-cases/view-marketplace-today-sales.use-case';
 import type { KpiPeriodInput, PeriodRequest, ReportingKpiFacade } from '../contracts';
 
 /** The one-figure reads of the "Analytics highlights" (analytics section, PR 1). */
@@ -39,6 +45,18 @@ export interface HighlightReads {
   readonly topCategory: ViewMarketplaceTopCategory;
   readonly deliveryResult: ViewMarketplaceDeliveryResult;
   readonly paidOrders: ViewMarketplacePaidOrders;
+}
+
+/** The two reads of "Today so far" (dashboard v3, PR 2). */
+export interface TodayReads {
+  readonly sales: ViewMarketplaceTodaySales;
+  readonly orders: ViewMarketplaceTodayOrders;
+}
+
+/** The bulk reads per seller of the seller map (ADR-0074). */
+export interface PerSellerReads {
+  readonly orders: ViewMarketplaceSellerOrders;
+  readonly sales: ViewMarketplaceSellerSales;
 }
 
 /** The two reads of the net revenue figure (net revenue, PR 3.1). */
@@ -53,6 +71,8 @@ export interface MarketingSections {
   readonly runningDiscounts: ViewMarketplaceRunningDiscounts;
   readonly coupons: ViewMarketplaceCoupons;
   readonly campaignLinkSales: ViewMarketplaceCampaignLinkSales;
+  readonly friendReferrals: ViewMarketplaceFriendReferrals;
+  readonly shopReferrals: ViewMarketplaceShopReferrals;
 }
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -74,7 +94,9 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly deliveryCosts: ViewMarketplaceDeliveryCosts,
     private readonly highlights: HighlightReads,
     private readonly netRevenueReads: NetRevenueReads,
+    private readonly today: TodayReads,
     private readonly marketing: MarketingSections,
+    private readonly perSeller: PerSellerReads,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
       readonly clock: Clock;
@@ -89,6 +111,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     const today = marketDayOf(this.days.clock.now(), this.days.zone.zoneOf(context.market));
     const resolved = resolvePeriodRequest(period, today);
     return resolved.ok ? resolved : err({ code: 'validation.failed', fields: resolved.error });
+  }
+
+  marketplaceSellerOrders(context: CallContext, input: KpiPeriodInput) {
+    return this.perSeller.orders.execute(context, input);
+  }
+
+  marketplaceSellerSales(context: CallContext, input: KpiPeriodInput) {
+    return this.perSeller.sales.execute(context, input);
   }
 
   marketplaceOrderStatus(context: CallContext, input: KpiPeriodInput) {
@@ -139,6 +169,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     return this.marketing.campaignLinkSales.execute(context, input);
   }
 
+  marketplaceFriendReferrals(context: CallContext, input: KpiPeriodInput) {
+    return this.marketing.friendReferrals.execute(context, input);
+  }
+
+  marketplaceShopReferrals(context: CallContext, input: KpiPeriodInput) {
+    return this.marketing.shopReferrals.execute(context, input);
+  }
+
   marketplaceDeliveryCosts(context: CallContext, input: KpiPeriodInput) {
     return this.deliveryCosts.execute(context, input);
   }
@@ -177,6 +215,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceDeliveryResult(context: CallContext, input: KpiPeriodInput) {
     return this.highlights.deliveryResult.execute(context, input);
+  }
+
+  marketplaceTodaySales(context: CallContext) {
+    return this.today.sales.execute(context, {});
+  }
+
+  marketplaceTodayOrders(context: CallContext) {
+    return this.today.orders.execute(context, {});
   }
 
   marketplacePaidOrders(context: CallContext, input: KpiPeriodInput) {

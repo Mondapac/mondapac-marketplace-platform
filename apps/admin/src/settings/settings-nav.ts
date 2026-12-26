@@ -16,11 +16,13 @@ import {
 } from '../lists-settings/types.ts';
 import { LANGUAGES_MANAGE_PERMISSION, LANGUAGES_VIEW_PERMISSION } from '../languages/types.ts';
 import { AREAS_EDIT_PERMISSION, AREAS_VIEW_PERMISSION } from '../service-area-names/types.ts';
+import { OWN_AMOUNTS_HREF } from '../free-delivery-list/types.ts';
 import {
+  PROMOTIONS_MANAGE,
   PROMOTIONS_SETTINGS_MANAGE,
   PROMOTIONS_SETTINGS_VIEW,
 } from '../promotions-settings/types.ts';
-import { TAX_MANAGE_PERMISSION, TAX_VIEW_PERMISSION } from '../tax/types.ts';
+import { TAX_MANAGE_PERMISSION, TAX_RATES_HREF, TAX_VIEW_PERMISSION } from '../tax/types.ts';
 import {
   REFUND_LIMITS_MANAGE_PERMISSION,
   REFUND_LIMITS_VIEW_PERMISSION,
@@ -388,10 +390,10 @@ export const settingsGroups: readonly SettingsGroup[] = [
     icon: 'wallet',
     links: [
       {
-        id: 'tax',
-        labelKey: 'settings.hub.link.tax',
-        descriptionKey: 'settings.hub.about.tax',
-        href: '/settings/tax',
+        id: 'tax-rates',
+        labelKey: 'settings.hub.link.tax-rates',
+        descriptionKey: 'settings.hub.about.tax-rates',
+        href: TAX_RATES_HREF,
         view: [TAX_VIEW_PERMISSION],
         manage: [TAX_MANAGE_PERMISSION],
       },
@@ -427,6 +429,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/promotions',
         view: [PROMOTIONS_SETTINGS_VIEW],
         manage: [PROMOTIONS_SETTINGS_MANAGE],
+      },
+      {
+        id: 'free-delivery-areas',
+        labelKey: 'settings.hub.link.free-delivery-areas',
+        descriptionKey: 'settings.hub.about.free-delivery-areas',
+        keywordsKey: 'settings.hub.words.free-delivery-areas',
+        href: OWN_AMOUNTS_HREF.areas,
+        view: [PROMOTIONS_MANAGE],
+        manage: [PROMOTIONS_MANAGE],
       },
     ],
   },

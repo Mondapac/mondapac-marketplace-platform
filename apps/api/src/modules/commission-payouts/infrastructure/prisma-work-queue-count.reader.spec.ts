@@ -18,12 +18,12 @@ describe.each(TEST_MARKETS)('payout count statements in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
   let calls: { table: string; op: string; args: Record<string, unknown> }[];
   let total: number;
-  const table = (name: string, oldestField: string) => ({
+  const table = (name: string, ...oldestFields: string[]) => ({
     aggregate: (args: Record<string, unknown>) => {
       calls.push({ table: name, op: 'aggregate', args });
       return Promise.resolve({
         _count: { _all: total },
-        _min: { [oldestField]: total === 0 ? null : OLDEST },
+        _min: Object.fromEntries(oldestFields.map((field) => [field, total === 0 ? null : OLDEST])),
       });
     },
     count: (args: Record<string, unknown>) => {
@@ -33,7 +33,7 @@ describe.each(TEST_MARKETS)('payout count statements in market %s', (code) => {
   });
   const prisma = {
     tx: () => ({
-      commissionPayoutsPayout: table('payouts', 'stateChangedAt'),
+      commissionPayoutsPayout: table('payouts', 'stateChangedAt', 'createdAt'),
       commissionPayoutsPayoutHold: table('holds', 'placedAt'),
       commissionPayoutsDisputeCase: table('disputes', 'evidenceDueBy'),
     }),
@@ -60,6 +60,23 @@ describe.each(TEST_MARKETS)('payout count statements in market %s', (code) => {
         table: 'payouts',
         op: 'count',
         args: { where: { ...where, stateChangedAt: { gte: since, lt: date(STALE) } } },
+      },
+    ]);
+  });
+
+  it('counts the payouts awaiting approval, overdue by when they were planned', async () => {
+    expect(await reader.payoutsToApprove(market, NOW, STALE)).toEqual(answered);
+    const where = { marketId: market.marketId, state: 'awaiting-approval' };
+    expect(calls).toEqual([
+      {
+        table: 'payouts',
+        op: 'aggregate',
+        args: { where, _count: { _all: true }, _min: { createdAt: true } },
+      },
+      {
+        table: 'payouts',
+        op: 'count',
+        args: { where: { ...where, createdAt: { lt: date(STALE) } } },
       },
     ]);
   });

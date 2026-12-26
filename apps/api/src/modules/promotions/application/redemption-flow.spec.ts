@@ -29,6 +29,7 @@ import {
   MemoryRedemptions,
   MemoryReviewQueue,
   MemoryThresholds,
+  freeDeliveryOn,
   MemoryFreeShipping,
   phase3Fakes,
 } from '../../../../test/support/promotions-fakes';
@@ -163,6 +164,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
     units = new FakeUnitOfWork();
     const activity = new FakeSellerActivity();
     activity.since.set(SELLER, T0.subtract({ hours: 24 * 400 }));
+    const freeShipping = new MemoryFreeShipping();
     deps = {
       unitOfWork: units,
       promotions,
@@ -171,7 +173,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
       settings: new MemoryPromotionsSetting(),
       firstOrder: new MemoryFirstOrder(),
       thresholds: new MemoryThresholds(),
-      freeShipping: new MemoryFreeShipping(),
+      freeShipping,
       policy,
       batchCodes,
       codeCrypto,
@@ -190,6 +192,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
     };
     const on = await make(SetPromotionsStatus).execute(admin(), { status: 'active' });
     expect(on.ok).toBe(true);
+    freeShipping.row = freeDeliveryOn({
+      defaultThresholdMinor: settings.freeShippingThresholdMinor,
+    });
   });
 
   const startsAt = () => T0.subtract(DAY).toString();

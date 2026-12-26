@@ -1,5 +1,6 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
+import { registeredMailId } from '../../../../platform/mail/texts/mail-registry';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../../platform/market-config/market-config';
 import {
@@ -131,6 +132,10 @@ export const MAIL_KEYS = [
   'identity.mail.sign-in-code.customer.heading',
   'identity.mail.sign-in-code.customer.body',
   'identity.mail.sign-in-code.customer.details',
+  'identity.mail.seller-sign-up-code.seller.subject',
+  'identity.mail.seller-sign-up-code.seller.heading',
+  'identity.mail.seller-sign-up-code.seller.body',
+  'identity.mail.seller-sign-up-code.seller.details',
   'identity.mail.credit-confirmation-code.customer.subject',
   'identity.mail.credit-confirmation-code.customer.heading',
   'identity.mail.credit-confirmation-code.customer.body',
@@ -234,8 +239,14 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       }
       return name as MailKey;
     };
+    const id = registeredMailId(prefix);
+    if (id === null) throw new Error(`${prefix} is not in the registry of mails`);
     const values: Record<string, string> = {};
-    if (mail.template === 'sign-in-code' || mail.template === 'credit-confirmation-code') {
+    if (
+      mail.template === 'sign-in-code' ||
+      mail.template === 'seller-sign-up-code' ||
+      mail.template === 'credit-confirmation-code'
+    ) {
       return this.composeCode(market, locale, mail);
     }
     if (
@@ -340,11 +351,17 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     ].join('\n\n');
     // Subjects carry no personal data and no reason text (`ux.md` 3.4): the constructor refused
     // a catalogue that puts the reason in a subject (ReasonInSubjectError).
-    return { subject: line(key('subject')), text: `${text}\n`, family: identityMailFamily(mail) };
+    return {
+      mail: id,
+      subject: line(key('subject')),
+      text: `${text}\n`,
+      family: identityMailFamily(mail),
+    };
   }
 
   /**
-   * The sign-in code (buyer sign-in phase 1) and the credit confirmation code (marketing 3.1e):
+   * The sign-in code (buyer sign-in phase 1), the seller sign-up code (ADR-0071 decision 6) and the
+   * credit confirmation code (marketing 3.1e):
    * heading, the body with the code and its lifetime, the time of the request, "ignore this" or
    * "if this wasn't you", the footer. The code is filled into the body only; a subject is shown in
    * notifications and lists.
@@ -352,7 +369,10 @@ export class CatalogueMailComposer implements IdentityMailComposer {
   private composeCode(
     market: MarketContext,
     locale: string,
-    mail: Extract<IdentityMail, { template: 'sign-in-code' | 'credit-confirmation-code' }>,
+    mail: Extract<
+      IdentityMail,
+      { template: 'sign-in-code' | 'seller-sign-up-code' | 'credit-confirmation-code' }
+    >,
   ): ComposedMail {
     const catalogue = this.catalogueOf(market.marketId);
     const timezone = this.markets.get(market.marketId).timezone;
@@ -367,7 +387,10 @@ export class CatalogueMailComposer implements IdentityMailComposer {
         if (value === undefined) throw new Error(`mail placeholder {${key}} has no value`);
         return value;
       });
-    const own = `identity.mail.${mail.template}.customer` as const;
+    const own =
+      mail.template === 'seller-sign-up-code'
+        ? (`identity.mail.${mail.template}.seller` as const)
+        : (`identity.mail.${mail.template}.customer` as const);
     const subject = line(`${own}.subject`);
     if (subject.includes(mail.code)) throw new Error('a code mail puts the code in its subject');
     const text = [
@@ -375,16 +398,16 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       line(`${own}.body`),
       mail.code,
       line(`${own}.details`),
-      line('identity.mail.common.account-line.customer'),
+      line(`identity.mail.common.account-line.${mail.population}`),
       // A confirmation is asked for inside a signed-in session: someone else asking is a warning.
       line(
-        mail.template === 'sign-in-code'
-          ? 'identity.mail.common.ignore'
-          : 'identity.mail.common.not-you',
+        mail.template === 'credit-confirmation-code'
+          ? 'identity.mail.common.not-you'
+          : 'identity.mail.common.ignore',
       ),
       line('identity.mail.common.footer'),
     ].join('\n\n');
-    return { subject, text: `${text}\n`, family: identityMailFamily(mail) };
+    return { mail: own, subject, text: `${text}\n`, family: identityMailFamily(mail) };
   }
 
   /** How long a change of the sign-in details locks store credit; null where none can be spent. */

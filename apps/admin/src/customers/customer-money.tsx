@@ -9,6 +9,7 @@ import {
   SuperTable,
   type SuperColumn,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -176,7 +177,7 @@ export function CustomerMoney({
       cell: (row) => {
         const negative = row.amount.startsWith('-');
         const shown = formatMinor(negative ? row.amount.slice(1) : row.amount, currency, locale);
-        return negative ? `−${shown}` : `+${shown}`;
+        return ltr(`${negative ? '−' : '+'}${shown}`, locale);
       },
     },
     {

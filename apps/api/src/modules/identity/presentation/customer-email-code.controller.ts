@@ -21,12 +21,15 @@ import { readCookie, sessionCookie } from '../../../platform/call-context/sessio
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientAddressOf, clientOriginOf } from '../../../platform/rate-limit/client-origin';
 import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
+import type { FieldProblem } from '../application/use-cases/register-customer.use-case';
 import { CompleteEmailSignUp } from '../application/use-cases/complete-email-sign-up.use-case';
 import { StartEmailSignIn } from '../application/use-cases/start-email-sign-in.use-case';
 import { VerifyEmailSignInCode } from '../application/use-cases/verify-email-sign-in-code.use-case';
 import { deviceOf } from '../domain/device';
+import { isEmailCodeSource, type EmailCodeSource } from '../domain/email-sign-in-code';
 import { fail, parseStringFields } from './customer-sign-up.controller';
 import { ApiErrorBody } from './customer-sign-up.dto';
+import { splitSignUpSource } from './sign-up-source.request';
 import {
   EmailCodeSent,
   EmailCodeSignedUp,
@@ -92,7 +95,8 @@ export class CustomerEmailCodeController {
       'The answer is the same for every address, with or without an account. A six-digit code ' +
       'is mailed (the same mail either way) that works for a few minutes and only in this ' +
       'browser; a new code replaces the earlier one. Mail is counted per address, per origin and ' +
-      'per Market; above a limit, or within the resend gap, no mail goes and the answer is still ' +
+      'per Market (the sign-up popup may use only its share of the Market’s number); above a ' +
+      'limit, or within the resend gap, no mail goes and the answer is still ' +
       'the same.',
   })
   @ApiBody({ type: EmailCodeStartRequest })
@@ -169,7 +173,8 @@ export class CustomerEmailCodeController {
     description:
       'Within the window the verify answer gave, in the same browser. The account is verified ' +
       'and has no password until the customer sets one. If an account appeared for the address ' +
-      'meanwhile, this signs in to it (created: false).',
+      'meanwhile, this signs in to it (created: false). The optional source and arm are counted ' +
+      'only when the account is created, and never with Sec-GPC: 1.',
   })
   @ApiBody({ type: EmailCodeSignUpRequest })
   @ApiOkResponse({
@@ -207,12 +212,14 @@ export class CustomerEmailCodeController {
     if (request.is('application/json') !== 'application/json') {
       return fail(415, 'request.body-unsupported');
     }
-    const fields = parseStringFields(body, ['email'] as const);
-    if (Array.isArray(fields)) return fail(400, 'validation.failed', { fields });
+    const parsed = parseStartBody(body);
+    if (Array.isArray(parsed)) return fail(400, 'validation.failed', { fields: parsed });
+    const { email, source } = parsed as ParsedStart;
     const origin = clientOriginOf(clientAddressFrom(request));
     if (origin === null) return fail(503, 'access.unavailable');
     const result = await this.startEmailSignIn.execute(context, {
-      email: (fields as { email: string }).email,
+      email,
+      source,
       origin,
       browserToken: this.browserToken(context.market.marketId, request),
     });
@@ -290,13 +297,16 @@ export class CustomerEmailCodeController {
     if (request.is('application/json') !== 'application/json') {
       return fail(415, 'request.body-unsupported');
     }
-    const parsed = parseSignUpBody(body);
+    const split = splitSignUpSource(body, request);
+    if (!split.ok) return fail(400, 'validation.failed', { fields: split.fields });
+    const parsed = parseSignUpBody(split.rest);
     if (Array.isArray(parsed)) return fail(400, 'validation.failed', { fields: parsed });
     const client = this.clientOf(request);
     if (client === null) return fail(503, 'access.unavailable');
     const { marketId } = context.market;
     const result = await this.completeEmailSignUp.execute(context, {
       firstName: (parsed as { firstName: unknown }).firstName,
+      signUpSource: split.signUpSource,
       browserToken: this.browserToken(marketId, request),
       client,
     });
@@ -341,7 +351,25 @@ export class CustomerEmailCodeController {
   }
 }
 
-/** The Welcome body: a closed object with at most `firstName`, a string or null. */
+interface ParsedStart {
+  readonly email: string;
+  readonly source: EmailCodeSource;
+}
+
+/** The body of `email-code`: the address, and optionally where it was asked for (a closed list). */
+function parseStartBody(body: unknown): ParsedStart | readonly FieldProblem[] {
+  const given = typeof body === 'object' && body !== null && Object.hasOwn(body, 'source');
+  const fields = parseStringFields(
+    body,
+    given ? (['email', 'source'] as const) : (['email'] as const),
+  );
+  if (Array.isArray(fields)) return fields as readonly FieldProblem[];
+  const { email, source = 'other' } = fields as { email: string; source?: string };
+  if (!isEmailCodeSource(source)) return [{ path: 'source', code: 'invalid' }];
+  return { email, source };
+}
+
+/** The rest of the Welcome body: a closed object with at most `firstName`, a string or null. */
 function parseSignUpBody(
   body: unknown,
 ): { readonly firstName: string | null } | readonly { path: string; code: string }[] {

@@ -1,3 +1,4 @@
+import { NOTIFICATIONS_MAIL_TEXT_PUBLISH } from '../contracts/permissions';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
@@ -47,6 +48,7 @@ import {
   SETTINGS_AI_MODELS_MANAGE,
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
   SETTINGS_ORDER_ALERTS_VIEW,
+  SETTINGS_SIGN_IN_METHODS_VIEW,
 } from '../../settings';
 import {
   ADMIN_NOTICE_KINDS,
@@ -63,8 +65,10 @@ import {
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
@@ -311,6 +315,10 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     rule: { kind: 'permissions', allOf: [STOREFRONT_SLIDE_EDIT.key] },
   },
   // The admins who see campaigns and their budgets see that one is near its budget or stopped.
+  [ADMIN_MAIL_TEXT_CHANGED]: {
+    name: 'notifications.see-admin-mail-text-notices',
+    rule: { kind: 'permissions', allOf: [NOTIFICATIONS_MAIL_TEXT_PUBLISH.key] },
+  },
   [ADMIN_CAMPAIGN_BUDGET_ALERT]: {
     name: 'notifications.see-admin-campaign-budget-notices',
     rule: { kind: 'permissions', allOf: [MARKETING_CAMPAIGN_VIEW.key] },
@@ -319,6 +327,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_WALLET_BOOKS_MISMATCH]: {
     name: 'notifications.see-admin-wallet-books-notices',
     rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
+  },
+  // The admins who see how buyers log in see that the emailed codes run out.
+  [ADMIN_EMAIL_CODE_CAP]: {
+    name: 'notifications.see-admin-email-code-cap-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_SIGN_IN_METHODS_VIEW.key] },
   },
   // The admins who see the acceptance rules and the store hours switch see that sellers cannot answer.
   [ADMIN_CANCELS_HELD]: {

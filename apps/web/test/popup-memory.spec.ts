@@ -13,10 +13,12 @@ import {
   recordClicked,
   recordClosed,
   recordShown,
+  renewMemory,
   type MemoryStore,
 } from '../src/popup/popup-memory.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
+const GUEST = { guest: true, pages: 1 };
 const NOW = Date.UTC(2026, 11, 4);
 
 function fakeStore(): MemoryStore & { data: Map<string, string> } {
@@ -128,21 +130,51 @@ describe('the rest after any close and the ranked answer', () => {
     expect(resting(null, NOW, 2)).toBe(false);
   });
 
+  it('keeps the visit for a sign-up form a guest may still see, and no place for anybody else', () => {
+    const store = fakeStore();
+    const form = { ...a, id: 'form', signUp: true as const, pageNumber: 3 };
+    const pick = (
+      guest: boolean | null,
+      pages: number,
+      views: readonly (typeof b | typeof form)[] = [form, c],
+    ) => firstAllowed(views, store, NOW, 2, { guest, pages })?.id ?? null;
+    expect(pick(true, 2)).toBeNull();
+    expect(pick(true, 3)).toBe('form');
+    expect(pick(true, 7)).toBe('form');
+    // A member, and everybody while the session is still being read.
+    expect(pick(false, 3)).toBe('c');
+    expect(pick(null, 3)).toBeNull();
+    // A popup ranked above the form is not kept waiting.
+    expect(pick(null, 1, [b, form, c])).toBe('b');
+    // Closed or used: its place is free again.
+    recordClosed(store, 'form', NOW);
+    expect(pick(true, 3)).toBe('c');
+  });
+
+  it('keeps what it knows of a popup without an end for as long as it runs', () => {
+    const store = fakeStore();
+    renewMemory(store, 'a', NOW);
+    expect(store.getItem(keyOf('a'))).toBeNull();
+    recordClicked(store, 'a', NOW);
+    renewMemory(store, 'a', NOW + 100 * DAY);
+    expect(readMemory(store, 'a', NOW + 200 * DAY).clicked).toBe(true);
+  });
+
   it('takes the first popup the memory allows, in rank order', () => {
     const store = fakeStore();
-    expect(firstAllowed([a, b, c], store, NOW, 2)?.id).toBe('a');
+    expect(firstAllowed([a, b, c], store, NOW, 2, GUEST)?.id).toBe('a');
     recordClosed(store, 'a', NOW);
     recordClicked(store, 'b', NOW);
-    expect(firstAllowed([a, b, c], store, NOW, 2)?.id).toBe('c');
+    expect(firstAllowed([a, b, c], store, NOW, 2, GUEST)?.id).toBe('c');
     for (let i = 0; i < 3; i += 1) recordShown(store, 'c', NOW);
-    expect(firstAllowed([a, b, c], store, NOW, 2)).toBeNull();
-    expect(firstAllowed([], store, NOW, 2)).toBeNull();
+    expect(firstAllowed([a, b, c], store, NOW, 2, GUEST)).toBeNull();
+    expect(firstAllowed([], store, NOW, 2, GUEST)).toBeNull();
   });
 
   it('takes none during the global rest', () => {
     const store = fakeStore();
     recordRest(store, NOW);
-    expect(firstAllowed([a, b], store, NOW + DAY, 2)).toBeNull();
-    expect(firstAllowed([a, b], store, NOW + 3 * DAY, 2)?.id).toBe('a');
+    expect(firstAllowed([a, b], store, NOW + DAY, 2, GUEST)).toBeNull();
+    expect(firstAllowed([a, b], store, NOW + 3 * DAY, 2, GUEST)?.id).toBe('a');
   });
 });

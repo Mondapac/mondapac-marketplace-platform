@@ -1,11 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
-import { readSignInProviders } from './customer-api.ts';
+import { readSignInProviders, type EmailCodeSource } from './customer-api.ts';
+import { useLegalLinks } from './legal-links.tsx';
 import { keepPath, takePath } from './return-path.ts';
+import { signUpOrigin } from './sign-up-origin.ts';
 
 /** Google (john, 3 Dec 2026) and Facebook (25 Dec 2026). Apple and passkeys are future items. */
 export const SOCIAL_PROVIDERS = ['google', 'facebook'] as const;
@@ -49,14 +51,24 @@ export const browser = {
 /**
  * Live: leaves for the provider's page through the API's start (a full navigation; the browser
  * comes back to /account?social=<outcome>). `link` connects the provider to the signed-in account.
+ * `source` says where on the site the button is, for an account made this way (./sign-up-origin.ts).
  * The promise never settles: the page is leaving, so the button stays busy.
  */
 export function startProviderSignIn(
   provider: SocialProvider,
   intent: 'sign-in' | 'link' = 'sign-in',
+  source?: EmailCodeSource,
 ): Promise<SocialResult> {
-  if (intent === 'sign-in') keepReturnPath();
-  browser.assign(`/api/identity/customer/social/${provider}/start?intent=${intent}`);
+  const query = new URLSearchParams({ intent });
+  if (intent === 'sign-in') {
+    keepReturnPath();
+    const origin = signUpOrigin(source);
+    if (origin !== undefined) {
+      query.set('source', origin.source);
+      query.set('arm', origin.arm);
+    }
+  }
+  browser.assign(`/api/identity/customer/social/${provider}/start?${query}`);
   return new Promise(() => undefined);
 }
 
@@ -90,11 +102,6 @@ export function useSignInProviders(live: boolean): readonly SocialProvider[] {
   return providers;
 }
 
-const legalLinks = {
-  terms: (chunks: ReactNode) => <Link href="/terms">{chunks}</Link>,
-  privacy: (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>,
-};
-
 /**
  * Continue with Google or Facebook, beside the email forms of Log in and Create account. While the provider
  * opens the button waits; a failure says so and leaves the email form to use. `providers` empty
@@ -106,6 +113,7 @@ export function SocialSignIn({
   start,
   onSignedIn,
   legal,
+  legalNewTab = false,
   separator = true,
 }: {
   readonly providers: readonly SocialProvider[];
@@ -113,9 +121,11 @@ export function SocialSignIn({
   readonly onSignedIn: () => void;
   /** The terms line for a new buyer; Create account has its own under the form. */
   readonly legal: boolean;
+  readonly legalNewTab?: boolean;
   readonly separator?: boolean;
 }) {
   const t = useTranslations('account.auth');
+  const legalLinks = useLegalLinks(legalNewTab);
   const [busy, setBusy] = useState<SocialProvider | null>(null);
   const [failed, setFailed] = useState<SocialProvider | null>(null);
   if (providers.length === 0) return null;
@@ -155,7 +165,12 @@ export function SocialSignIn({
       <span className="sr-only" role="status">
         {busy ? t('connecting', { provider: name(busy) }) : ''}
       </span>
-      {legal ? <p className="legal">{t.rich('social-agree', legalLinks)}</p> : null}
+      {legal ? (
+        <p className="legal">
+          {t.rich('social-agree', legalLinks)}
+          <EnglishOnlyLinks />
+        </p>
+      ) : null}
       {failed ? (
         <p className="ac-note ac-warn" role="alert">
           <Icon name="info" />

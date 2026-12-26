@@ -2,15 +2,22 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
-import type { StoreScheduleAnswer } from '../domain/store-schedule-answer';
+import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
+import type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';
 import type {
   PublishedStore,
   PublishedStoreCard,
   PublishedStoreDirectoryEntry,
 } from '../domain/published-store';
 
+/** At most this many ids per call of a bulk read (seller map); a caller with more asks again. */
+export const MAX_BULK_SELLER_IDS = 5000;
+
 /** One answer per distinct requested seller (ADR-0064 decision 8). */
 export type StoreSchedulesMap = ReadonlyMap<Id<'Seller'>, StoreScheduleAnswer>;
+
+/** One answer per distinct requested seller (seller map PR 3). */
+export type StoreBreaksMap = ReadonlyMap<Id<'Seller'>, StoreBreakAnswer>;
 
 export type { DraftingEligibility };
 
@@ -168,6 +175,33 @@ export interface SellersFacade {
   >;
 
   /**
+   * Every seller on the Market's seller map (ADR-0074 decision 6), unpaged, with its standing and
+   * postcode, and the names of the service areas; `activityId` only marks who carries the activity.
+   * For the totals `dashboard` works out. Needs `sellers.seller.view` and, checked by `identity`,
+   * `identity.seller-access.view`. The caller never answers one seller's postcode without
+   * `sellers.business-details.view` (decision 7) and never logs one. Not exposed over HTTP.
+   */
+  sellerMapSellers(
+    context: CallContext,
+    query: { readonly activityId: string | null },
+  ): Promise<
+    Result<SellerMapSellersAnswer, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
+   * The sellers of one postcode, and one page of at most {@link SELLER_MAP_PAGE_SIZE} of them with
+   * names (ADR-0074 decision 7): also needs `sellers.business-details.view`. Every answer writes one
+   * audit row with the postcode and the number of names; when it cannot be written the answer is
+   * `sellers.unavailable`. Not exposed over HTTP.
+   */
+  openSellerMapPostcode(
+    context: CallContext,
+    query: { readonly postcode: string; readonly activityId: string | null; readonly page: number },
+  ): Promise<
+    Result<OpenedSellerMapPostcode, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
    * The sellers whose approved public store name contains `term` (2 to 80 characters after
    * trimming; case insensitive), at most 200, for a list that filters by store name. `capped` is
    * true when more matched. Only the store name the public sees: never a draft or the legal name.
@@ -182,6 +216,18 @@ export interface SellersFacade {
       AccessDenied | SellersValidationFailed | SellersUnavailable
     >
   >;
+
+  /**
+   * `approvedStoreNames` (free delivery by seller): the approved public store name of every seller
+   * of the Market, for an admin list of another module that is searched and sorted by store name.
+   * Also stores that are approved but may not sell now, so any other actor than an admin is
+   * `access.denied`; the caller checks its own permission first. More than
+   * {@link MAX_BULK_SELLER_IDS} sellers, or a failed read, is `sellers.unavailable`: never a cut or
+   * an empty list. Not exposed over HTTP.
+   */
+  approvedStoreNames(
+    context: CallContext,
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, AccessDenied | SellersUnavailable>>;
 
   /**
    * The may-sell contract (sellers design 7.2): per distinct requested id, `eligible`. Yes only
@@ -216,6 +262,17 @@ export interface SellersFacade {
    * (`test/contracts/drafting-use-cases.json`) may read `drafting` as a yes.
    */
   draftingEligibility(context: CallContext): Promise<DraftingEligibility>;
+
+  /**
+   * The business activities the acting seller asked for at sign-up, the main one first; empty before
+   * it chose (ADR-0071 decision 2, point 6). For the category picker while the seller drafts before
+   * approval, and for nothing else: what a seller may submit and sell is `sellerBusinessActivities`.
+   * The seller is the request actor's own; any other actor is `access.denied`. A read error is
+   * `sellers.unavailable`. Not exposed over HTTP.
+   */
+  requestedBusinessActivities(
+    context: CallContext,
+  ): Promise<Result<readonly Id<'BusinessActivity'>[], AccessDenied | SellersUnavailable>>;
 
   /**
    * `allowedProductTypesOf` (sellers design 7.1; SEL-12): `all`, or the set of type codes the
@@ -603,6 +660,23 @@ export interface SellersFacade {
   ): Promise<
     Result<StoreSchedulesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
+
+  /**
+   * `storeBreaksOf` (seller map PR 3): which stores are paused or closed for days now, for up to
+   * {@link MAX_BULK_SELLER_IDS} sellers, for the admin reports composed in `dashboard`. Every
+   * distinct asked id has an answer; a store that is only outside its opening hours is on no break,
+   * and `none` does not say that the seller may sell. A zone the server does not know makes a store
+   * `unreadable` only when it has a status to place in time. While the Market's switch of store hours is off, no
+   * order looks at a status and every approved store answers `none`. Rule `permissions
+   * [sellers.seller.view]`: a caller without the key gets `access.denied`. A larger or malformed
+   * call is refused whole; a failed read is `sellers.unavailable` for the whole call. Not exposed
+   * over HTTP. For the hours themselves use `storeSchedulesOf`: the functions that walk a
+   * schedule take milliseconds each, too slow for thousands of stores.
+   */
+  storeBreaksOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<StoreBreaksMap, AccessDenied | SellersValidationFailed | SellersUnavailable>>;
 
   /**
    * `applySignupCultures` (multi-culture package 2; ADR-0048): attaches a new seller to the

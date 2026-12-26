@@ -6,12 +6,15 @@ import type { CountReferralsToReview } from '../application/use-cases/count-refe
 import type { CountReviewsToDecide } from '../application/use-cases/count-reviews-to-decide.use-case';
 import type { DiscountedOrdersQuery } from '../application/use-cases/discounted-orders.use-case';
 import type { DiscountUsesOfOrdersQuery } from '../application/use-cases/discount-uses-of-orders.use-case';
+import type { ComingUpQuery } from '../../../platform/work-queue/coming-up';
+import type { ListPromotionsAhead } from '../application/use-cases/list-promotions-ahead.use-case';
 import type { ListRunningDiscounts } from '../application/use-cases/list-running-discounts.use-case';
 import type { ReferralCreditsGivenQuery } from '../application/use-cases/referral-credits-given.use-case';
 import type { ReferralCreditsQuery } from '../application/use-cases/referral-credits.use-case';
 import type { ListCodePromotions } from '../application/use-cases/list-code-promotions.use-case';
 import type { SumDiscountCost } from '../application/use-cases/sum-discount-cost.use-case';
 import type { ViewCouponFigures } from '../application/use-cases/view-coupon-figures.use-case';
+import type { ViewReferralFigures } from '../application/use-cases/view-referral-figures.use-case';
 import type {
   CreditReportWindow,
   DiscountCostRequest,
@@ -25,9 +28,11 @@ export interface MarketingReads {
   readonly running: ListRunningDiscounts;
   readonly codePromotions: ListCodePromotions;
   readonly coupons: ViewCouponFigures;
+  readonly invites: ViewReferralFigures;
   readonly reviews: CountReviewsToDecide;
   readonly budgets: CountBudgetsNearLimit;
   readonly heldReferrals: CountReferralsToReview;
+  readonly ahead: ListPromotionsAhead;
 }
 
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
@@ -99,12 +104,20 @@ export class PromotionsReportingFacadeImplementation implements PromotionsReport
     return this.marketing.coupons.execute(context, request);
   }
 
+  referralFigures(context: CallContext, request: DiscountCostRequest) {
+    return this.marketing.invites.execute(context, request);
+  }
+
   reviewsToDecide(context: CallContext, query: WorkQueueCountQuery) {
     return this.marketing.reviews.execute(context, query);
   }
 
   budgetsNearLimit(context: CallContext, query: WorkQueueCountQuery) {
     return this.marketing.budgets.execute(context, query);
+  }
+
+  promotionsAhead(context: CallContext, query: ComingUpQuery) {
+    return this.marketing.ahead.execute(context, query);
   }
 
   referralsToReview(context: CallContext, query: WorkQueueCountQuery) {

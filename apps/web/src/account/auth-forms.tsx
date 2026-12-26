@@ -1,15 +1,21 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { InviteSignUpLine } from '../invite/invite-ui.tsx';
 import type { SignInOutcome } from '../shell/store-context.tsx';
 import { EMAIL_CODE_SIGN_IN_SHOWN, SOCIAL_SIGN_IN_SHOWN } from '../storefront/features.ts';
-import { requestPasswordReset, resendVerification, signUp } from './customer-api.ts';
-import { EmailCodeSignIn } from './email-code-sign-in.tsx';
+import {
+  requestPasswordReset,
+  resendVerification,
+  signUp,
+  type EmailCodeSource,
+} from './customer-api.ts';
+import { EmailCodeSignIn, type SignInIntro } from './email-code-sign-in.tsx';
 import { AcField, PasswordField } from './fields.tsx';
+import { useLegalLinks } from './legal-links.tsx';
 import { usePasswordRules } from './password-rules.ts';
 import { keepSignUpPath } from './return-path.ts';
 import {
@@ -36,11 +42,6 @@ type ResetProblem = 'throttled' | 'email-invalid' | 'failed';
 /** How the last "Send it again" ended. */
 type Resend = 'idle' | 'pending' | 'sent' | 'throttled' | 'failed';
 
-const legalLinks = {
-  terms: (chunks: ReactNode) => <Link href="/terms">{chunks}</Link>,
-  privacy: (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>,
-};
-
 /**
  * Log in, Create account and the forgot-password flow, shared by the log-in dialog and the log-in
  * page. `heading` draws the title (an h2 with a close button in the dialog, the page's h1).
@@ -65,9 +66,15 @@ export function AuthForms({
   finishCodeSignIn,
   emailCode = EMAIL_CODE_SIGN_IN_SHOWN,
   startMode = 'login',
+  startWith,
+  codeSource,
+  inline = false,
+  intro,
 }: {
   /** `new` opens on Create account (an invite link's button does). */
   readonly startMode?: 'login' | 'new';
+  /** Opens on the password form or on Forgot password, with an address typed elsewhere. */
+  readonly startWith?: { readonly mode: 'login' | 'forgot'; readonly email: string };
   /**
    * Draws a step's title. `back` is given on a step that has one before it (the log-in dialog
    * draws it as an arrow beside the title; the log-in page leaves it out, its links do the same).
@@ -82,11 +89,20 @@ export function AuthForms({
   readonly finishCodeSignIn?: () => Promise<'ok' | 'failed'>;
   /** The emailed-code sign-in is the first way in (live only; the password form stays one link away). */
   readonly emailCode?: boolean;
+  /** Where on the site this form is, sent with a code or a new account; absent counts as `other`. */
+  readonly codeSource?: EmailCodeSource;
+  /** The form is a part of a page with its own title (checkout): see `EmailCodeSignIn`. */
+  readonly inline?: boolean;
+  /** Why the buyer is asked to log in: the first step's title and the line under it. */
+  readonly intro?: SignInIntro;
 }) {
   const t = useTranslations('account.auth');
+  const legalLinks = useLegalLinks(inline);
   const codeFirst = emailCode && signIn !== undefined && finishCodeSignIn !== undefined;
   // An invite link's Create account button keeps the password form until invites use the code.
-  const [mode, setMode] = useState<Mode>(startMode === 'new' || !codeFirst ? startMode : 'code');
+  const [mode, setMode] = useState<Mode>(
+    startWith?.mode ?? (startMode === 'new' || !codeFirst ? startMode : 'code'),
+  );
   // Live: a refused sign-in or sign-up, and a call in flight.
   const [problem, setProblem] = useState<SignInOutcome | null>(null);
   const [signUpProblem, setSignUpProblem] = useState<SignUpProblem | null>(null);
@@ -98,14 +114,17 @@ export function AuthForms({
   const [resetProblem, setResetProblem] = useState<ResetProblem | null>(null);
   // The address Forgot password was asked for: "Send it again" on the sent step uses it.
   const [resetEmail, setResetEmail] = useState('');
-  const [forgotEmail, setForgotEmail] = useState('');
-  // The address typed on the code step when the Market has no code sign-in: the password form
-  // opens with it filled in.
-  const [typedEmail, setTypedEmail] = useState('');
+  const [forgotEmail, setForgotEmail] = useState(startWith?.email ?? '');
+  // The address typed on the code steps: the password form opens with it filled in.
+  const [typedEmail, setTypedEmail] = useState(startWith?.email ?? '');
   const live = signIn !== undefined;
   const rules = usePasswordRules(live);
   const providers = useSignInProviders(live && social);
-  const start = startSocial ?? (live ? startProviderSignIn : sampleSocialSignIn);
+  const start =
+    startSocial ??
+    (live
+      ? (provider: SocialProvider) => startProviderSignIn(provider, 'sign-in', codeSource)
+      : sampleSocialSignIn);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<Mode>(mode);
@@ -117,12 +136,18 @@ export function AuthForms({
     last.current = mode;
     const tabs = (m: Mode) => m === 'login' || m === 'new';
     if (from === mode || (tabs(from) && tabs(mode))) return;
-    box.current
-      ?.querySelector<HTMLElement>(
-        mode === 'sent' || mode === 'check' ? ".ac-note[tabindex='-1']" : 'input',
-      )
-      ?.focus({ preventScroll: true });
-  }, [mode]);
+    const target = box.current?.querySelector<HTMLElement>(
+      mode === 'sent' || mode === 'check'
+        ? ".ac-note[tabindex='-1']"
+        : // The address came along from the code steps: the password is what is left to type.
+          mode === 'login' && typedEmail !== ''
+          ? 'input[name=password]'
+          : 'input',
+    );
+    // In a page the shorter step may leave it off screen; what is in view does not move.
+    if (inline) target?.scrollIntoView?.({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+  }, [mode, inline, typedEmail]);
 
   return (
     <div className="ac-dc" ref={box}>
@@ -181,7 +206,7 @@ export function AuthForms({
   function createAccount(email: string, password: string) {
     clearProblems();
     setPending(true);
-    void signUp(email, password).then((result) => {
+    void signUp(email, password, codeSource).then((result) => {
       setPending(false);
       if (result.kind === 'ok') return toCheck(email);
       if (result.kind === 'throttled') return setSignUpProblem('throttled');
@@ -244,9 +269,19 @@ export function AuthForms({
           heading={heading}
           onSignedIn={onSignedIn}
           finishSignIn={finishCodeSignIn}
-          onUsePassword={() => {
+          {...(codeSource === undefined ? {} : { source: codeSource })}
+          inline={inline}
+          {...(intro === undefined ? {} : { intro })}
+          startEmail={typedEmail}
+          onUsePassword={(email) => {
             clearProblems();
+            setTypedEmail(email.trim());
             setMode('login');
+          }}
+          onResetPassword={(email) => {
+            clearProblems();
+            setForgotEmail(email);
+            setMode('forgot');
           }}
           onUnavailable={(email) => {
             setTypedEmail(email);
@@ -317,14 +352,14 @@ export function AuthForms({
           {mode === 'sent' ? (
             <>
               <div className="ac-note" role="status" tabIndex={-1}>
-                <Icon name="check" />
+                <Icon name="info" />
                 <span>{t('reset-sent')}</span>
               </div>
               <p>{t('reset-spam')}</p>
               <div className="ac-live" role="status">
                 {resend === 'sent' ? (
                   <p className="ac-note">
-                    <Icon name="check" />
+                    <Icon name="info" />
                     <span>{t('reset-sent-again')}</span>
                   </p>
                 ) : null}
@@ -362,6 +397,7 @@ export function AuthForms({
                 label={t('email')}
                 name="email"
                 type="email"
+                dir="ltr"
                 autoComplete="email"
                 required
                 value={forgotEmail}
@@ -398,10 +434,12 @@ export function AuthForms({
       );
 
     const login = mode === 'login';
+    // Without the code steps this form is the first step, so it is the one that says why.
+    const why = codeFirst ? undefined : intro;
     return (
       <>
         {heading(
-          login ? t('log-in') : t('create-title'),
+          why?.title ?? (login ? t('log-in') : t('create-title')),
           codeFirst
             ? () => {
                 clearProblems();
@@ -409,6 +447,7 @@ export function AuthForms({
               }
             : undefined,
         )}
+        {why?.note}
         <div className="ac-tabs" role="group" aria-label={t('tabs')}>
           <button
             type="button"
@@ -434,7 +473,13 @@ export function AuthForms({
           </button>
         </div>
         {social ? (
-          <SocialSignIn providers={providers} start={start} onSignedIn={onSignedIn} legal={login} />
+          <SocialSignIn
+            providers={providers}
+            start={start}
+            onSignedIn={onSignedIn}
+            legal={login}
+            legalNewTab={inline}
+          />
         ) : null}
         <form
           className="ac-f"
@@ -461,9 +506,11 @@ export function AuthForms({
             label={t('email')}
             name="email"
             type="email"
+            dir="ltr"
             autoComplete="email"
             required
-            defaultValue={typedEmail}
+            value={typedEmail}
+            onText={setTypedEmail}
             error={login ? undefined : fieldErrors.email}
           />
           <PasswordField
@@ -507,7 +554,10 @@ export function AuthForms({
               ) : null}
             </>
           ) : (
-            <p className="legal">{t.rich('agree', legalLinks)}</p>
+            <p className="legal">
+              {t.rich('agree', legalLinks)}
+              <EnglishOnlyLinks />
+            </p>
           )}
           <div className="ac-note">
             <Icon name="info" />

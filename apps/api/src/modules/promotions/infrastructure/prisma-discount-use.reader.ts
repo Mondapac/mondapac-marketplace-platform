@@ -1,14 +1,23 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import {
+  endsAhead,
+  firstRows,
+  mergeComingUp,
+  startsAhead,
+  type ComingUp,
+  type ComingUpQuery,
+} from '../../../platform/work-queue/coming-up';
 import type { DiscountUseReader, LiveDiscount } from '../application/ports/discount-use.reader';
 import type {
   CreditReportWindow,
   DiscountedOrdersPage,
   OrderDiscountUse,
+  PromotionAhead,
 } from '../contracts/promotions-reporting.facade';
 import type { DiscountCostKind } from '../domain/discount-cost';
-import { CREDIT_TYPES, type CreatableType, type Funding } from '../domain/promotion';
+import { CODE_TYPES, CREDIT_TYPES, type CreatableType, type Funding } from '../domain/promotion';
 import { ORDER_KEY } from '../domain/redemption';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -159,6 +168,71 @@ export class PrismaDiscountUseReader implements DiscountUseReader {
       budgetMinor: row.budgetMinor,
       spentMinor: row.usage?.spentMinor ?? 0n,
     }));
+  }
+
+  async platformPromotionsAhead(
+    market: MarketContext,
+    query: Pick<ComingUpQuery, 'now' | 'until' | 'limit'>,
+  ): Promise<ComingUp<PromotionAhead>> {
+    const promotions = this.prisma.tx(market).promotionsPromotion;
+    const live = {
+      marketId: market.marketId,
+      ownerSellerId: null,
+      status: 'ACTIVE',
+      testMode: false,
+    };
+    const starting = { ...live, startsAt: startsAhead(query) };
+    const ending = { ...live, endsAt: endsAhead(query) };
+    const [starts, ends] = await Promise.all([
+      firstRows(
+        query.limit,
+        (take) =>
+          promotions.findMany({
+            where: starting,
+            select: { id: true, type: true, name: true, startsAt: true },
+            orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+            take,
+          }),
+        () => promotions.count({ where: starting }),
+      ),
+      firstRows(
+        query.limit,
+        (take) =>
+          promotions.findMany({
+            where: ending,
+            select: { id: true, type: true, name: true, endsAt: true },
+            orderBy: [{ endsAt: 'asc' }, { id: 'asc' }],
+            take,
+          }),
+        () => promotions.count({ where: ending }),
+      ),
+    ]);
+    const of = (
+      row: { readonly id: string; readonly type: string; readonly name: string },
+      at: Date,
+      ends: boolean,
+    ): PromotionAhead => {
+      const coupon = (CODE_TYPES as readonly string[]).includes(row.type);
+      return {
+        kind: `${coupon ? 'coupon' : 'promotion'}-${ends ? 'ends' : 'starts'}`,
+        ends,
+        at: toInstant(at),
+        promotionId: row.id as Id<'Promotion'>,
+        name: row.name,
+      };
+    };
+    return mergeComingUp(
+      [
+        { items: starts.rows.map((row) => of(row, row.startsAt, false)), total: starts.total },
+        {
+          items: ends.rows.flatMap((row) =>
+            row.endsAt === null ? [] : [of(row, row.endsAt, true)],
+          ),
+          total: ends.total,
+        },
+      ],
+      query.limit,
+    );
   }
 
   async openReviews(market: MarketContext, staleBefore: Temporal.Instant) {

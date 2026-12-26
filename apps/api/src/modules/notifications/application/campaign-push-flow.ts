@@ -282,6 +282,7 @@ export async function sendCampaignPushSample(
     });
     try {
       await deps.mail.send({
+        mail: 'notifications.campaign-push-sample',
         to: to.value,
         from: deps.policy.mailSender(market),
         subject: mail.subject,

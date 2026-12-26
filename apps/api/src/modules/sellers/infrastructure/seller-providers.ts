@@ -302,6 +302,8 @@ import { MarketConfigMinimumOrderPolicy } from './market-config-minimum-order-po
 import { PrismaSellingFactsRepository } from './prisma-selling-facts.repository';
 import { PrismaStoreProfileRepository } from './prisma-store-profile.repository';
 import { prismaStoreNameScanSourceProvider } from './prisma-blocked-content-scan';
+import { PrismaSellerMapReader } from './prisma-seller-map.reader';
+import { SELLER_MAP_READER, type SellerMapReader } from '../application/ports/seller-map.reader';
 import { PrismaAdminStoreNamesReader } from './prisma-admin-store-names.reader';
 import { IdentitySellerAccessDecider } from './identity-seller-access-decider';
 import {
@@ -320,6 +322,11 @@ import { PrismaServiceAreaNamesRepository } from './prisma-service-area-names.re
 import { PrismaSellerListRepository } from './prisma-seller-list.repository';
 import { PrismaShopSlugRepository } from './prisma-shop-slug.repository';
 import { PrismaTaxProfileRepository } from './prisma-tax-profile.repository';
+import {
+  TAX_REGISTRATION_READER,
+  type TaxRegistrationReader,
+} from '../application/ports/tax-registration.reader';
+import { PrismaTaxRegistrationReader } from './prisma-tax-registration.reader';
 import { SubjectKeySellerFileCipher } from './subject-key-seller-file-cipher';
 import {
   BUSINESS_FILE_REVISION_REPOSITORY,
@@ -335,11 +342,17 @@ import {
   type SellerAccessReader,
 } from '../application/ports/seller-access-reader';
 import {
+  SELLER_ACCESS_STATE_SOURCE,
   SELLER_ACCOUNT_DIRECTORY,
+  type SellerAccessStateSource,
   type SellerAccountDirectory,
 } from '../application/ports/seller-account-directory';
 import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/reviewer-notifier';
-import { IdentitySellerAccess, IdentitySellerAccountDirectory } from './identity-seller-access';
+import {
+  IdentitySellerAccess,
+  IdentitySellerAccessStates,
+  IdentitySellerAccountDirectory,
+} from './identity-seller-access';
 import { IdentityTeamMemberLabels } from './identity-team-member-labels';
 import {
   TEAM_MEMBER_LABEL_SOURCE,
@@ -482,6 +495,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
   // Bound to ordering at start by SellerTaxRegistrationModule.
   { provide: SELLER_PLACED_ORDERS, useFactory: () => new LateBoundSellerPlacedOrders() },
   {
+    provide: TAX_REGISTRATION_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxRegistrationReader =>
+      new PrismaTaxRegistrationReader(prisma),
+  },
+  {
     provide: SELLER_FILE_CIPHER,
     inject: [SUBJECT_KEY_SERVICE],
     useFactory: (keys: SubjectKeyService): SellerFileCipher => new SubjectKeySellerFileCipher(keys),
@@ -593,6 +612,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [SELLER_ACCESS_CONTRACT],
     useFactory: (identity: SellerAccessContract): SellerAccountDirectory =>
       new IdentitySellerAccountDirectory(identity),
+  },
+  {
+    provide: SELLER_ACCESS_STATE_SOURCE,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerAccessStateSource =>
+      new IdentitySellerAccessStates(identity),
   },
   {
     // Hassan L4: the Seller Owner's address and the Market's mail sender, for the AI switch-on mail.
@@ -821,6 +846,11 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): StoreProfileRepository =>
       new PrismaStoreProfileRepository(prisma),
+  },
+  {
+    provide: SELLER_MAP_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerMapReader => new PrismaSellerMapReader(prisma),
   },
   {
     provide: ADMIN_STORE_NAMES_READER,

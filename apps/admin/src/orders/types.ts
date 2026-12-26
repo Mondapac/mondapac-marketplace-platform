@@ -144,7 +144,7 @@ export interface AdminOrder {
   readonly accountId: string;
   readonly customer: OrderCustomer | null;
   readonly paymentIntentId: string | null;
-  /** The tax strategy in force at placement; null for the Market's built-in one. */
+  /** The tax rate version in force at placement; null for the Market's built-in rates. */
   readonly taxStrategyId: string | null;
 }
 

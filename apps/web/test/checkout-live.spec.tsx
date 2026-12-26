@@ -1,19 +1,24 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
+import { LoginModal } from '../src/account/login-modal.tsx';
+import { keepPendingCode } from '../src/account/pending-code.ts';
+import { useCartTotal } from '../src/cart/cart-pricing.ts';
 import { liveCartOf } from '../src/cart/live-cart.ts';
 import { CheckoutPage } from '../src/checkout/checkout-page.tsx';
-import { StoreProvider } from '../src/shell/store-context.tsx';
+import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
 
 // Checkout on real data (live mode): the guest logs in for real, a new address is saved to the
 // address book before delivery is priced, and Pay goes to the API through the relay. The sample
 // Pay (the server action) is never called.
 
-const push = vi.fn();
+// New for each test: a page of an earlier test whose Pay is answered late keeps its own.
+let push = vi.fn();
 const { payOrder, deliveryAreaFor } = vi.hoisted(() => ({
   payOrder: vi.fn(),
   deliveryAreaFor: vi.fn(),
@@ -117,8 +122,9 @@ let answers: Record<string, Answer>;
 let calls: { method: string; path: string; body: unknown }[];
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   calls = [];
-  push.mockReset();
+  push = vi.fn();
   payOrder.mockReset();
   deliveryAreaFor.mockReset();
   deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
@@ -160,13 +166,23 @@ afterEach(() => {
 
 const source = { ...SAMPLE_CHECKOUT, areaCheck: 'api' as const };
 
-function renderLive() {
+function OpenLogin() {
+  const { setLoginOpen } = useStore();
+  return (
+    <button type="button" onClick={() => setLoginOpen(true)}>
+      Open log in
+    </button>
+  );
+}
+
+function renderLive(...beside: readonly ReactNode[]) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider live initialLiveCart={cart}>
         <main>
           <CheckoutPage source={source} />
         </main>
+        {...beside}
       </StoreProvider>
     </NextIntlClientProvider>,
   );
@@ -176,14 +192,240 @@ const payButtons = () => screen.getAllByRole('button', { name: /^Pay A\$/ });
 const posted = (path: string) => calls.filter((c) => c.method === 'POST' && c.path === path);
 
 describe('live checkout', () => {
-  it('asks a guest to log in for real, never with the sample form', async () => {
-    answers['GET identity/customer/session'] = {
-      status: 401,
-      body: { code: 'access.unauthenticated' },
+  describe('the Account step of a guest', () => {
+    const START = 'identity/customer/email-code';
+    const step = async () => {
+      const heading = await screen.findByRole('heading', { level: 2, name: 'Account' });
+      return within(heading.closest('section')!);
     };
+    const sendCode = async (email = 'jo@example.com') => {
+      const account = await step();
+      fireEvent.change(await account.findByLabelText('Email'), { target: { value: email } });
+      fireEvent.click(account.getByRole('button', { name: 'Continue' }));
+      return account.findByRole('group', { name: '6-digit code' });
+    };
+    const typeCode = (group: HTMLElement) =>
+      fireEvent.change(within(group).getAllByRole('textbox')[0]!, { target: { value: '482913' } });
+    /** From now on the API knows the session of the buyer who just logged in. */
+    const signedIn = () => {
+      answers['GET identity/customer/session'] = {
+        status: 200,
+        body: { email: 'jo@example.com', displayName: null, csrfToken: 'csrf-1' },
+      };
+    };
+    const pending = () => window.sessionStorage.getItem('mp.email-code');
+
+    beforeEach(() => {
+      answers['GET identity/customer/session'] = {
+        status: 401,
+        body: { code: 'access.unauthenticated' },
+      };
+      answers[`POST ${START}`] = {
+        status: 202,
+        body: { code: 'email-code.sent', expiresInSeconds: 300, resendAfterSeconds: 45 },
+      };
+    });
+
+    it('asks for the email in the page: no dialog, no sample form, the title stays Account', async () => {
+      renderLive();
+      const account = await step();
+      expect(await account.findByLabelText('Email')).toBeTruthy();
+      expect(account.queryByLabelText('Password')).toBeNull();
+      expect(account.queryByRole('heading', { level: 3 })).toBeNull();
+      const terms = account.getByRole('link', { name: /^Terms of use ?\(opens in a new tab\)$/ });
+      expect(terms.getAttribute('target')).toBe('_blank');
+    });
+
+    it('shows no form until the session is read, or five seconds have passed', () => {
+      vi.useFakeTimers();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise(() => undefined)),
+      );
+      renderLive();
+      expect(screen.getByRole('heading', { level: 2, name: 'Account' })).toBeTruthy();
+      expect(screen.queryByLabelText('Email')).toBeNull();
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(screen.getByLabelText('Email')).toBeTruthy();
+      vi.useRealTimers();
+    });
+
+    it('a code logs an existing buyer in and moves on to the delivery address', async () => {
+      renderLive();
+      const group = await sendCode();
+      expect(posted(START)[0]!.body).toEqual({ email: 'jo@example.com', source: 'checkout' });
+      expect(screen.getByRole('heading', { level: 3, name: 'Enter your code' })).toBeTruthy();
+      expect(document.activeElement).toBe(within(group).getAllByRole('textbox')[0]);
+      answers[`POST ${START}/verify`] = {
+        status: 200,
+        body: { code: 'signed-in', csrfToken: 'csrf-1' },
+      };
+      signedIn();
+      typeCode(group);
+      const address = await screen.findByRole('heading', { level: 2, name: 'Delivery address' });
+      await waitFor(() => expect(document.activeElement).toBe(address));
+      expect(screen.queryByRole('heading', { level: 2, name: 'Account' })).toBeNull();
+      expect(push).not.toHaveBeenCalled();
+      expect(pending()).toBeNull();
+    });
+
+    it('a new buyer gets Welcome in the page; the ticked consent is sent although the step is gone', async () => {
+      renderLive();
+      const group = await sendCode('new@example.com');
+      answers[`POST ${START}/verify`] = {
+        status: 200,
+        body: { code: 'welcome-required', email: 'new@example.com', windowSeconds: 1800 },
+      };
+      typeCode(group);
+      await screen.findByRole('heading', { level: 3, name: 'Welcome to Mondapac' });
+      const consent = screen.getByRole<HTMLInputElement>('checkbox', { name: /^Email me offers/ });
+      expect(consent.checked).toBe(false);
+      fireEvent.click(consent);
+      answers[`POST ${START}/sign-up`] = {
+        status: 200,
+        body: { code: 'signed-in', created: true, csrfToken: 'csrf-1' },
+      };
+      answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
+      signedIn();
+      fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+      expect(await screen.findByRole('button', { name: 'Save and use this address' })).toBeTruthy();
+      await waitFor(() =>
+        expect(
+          calls.filter((c) => c.path === 'customers/me/email-preferences').map((c) => c.body),
+        ).toEqual([{ marketing: true, source: 'sign-up' }]),
+      );
+    });
+
+    it('goes on with a code this tab already waits for, without sending another', async () => {
+      keepPendingCode('jo@example.com', { expiresInSeconds: 300, resendAfterSeconds: 45 });
+      renderLive();
+      expect(await screen.findByRole('group', { name: '6-digit code' })).toBeTruthy();
+      expect(screen.getByText(/^If we can email jo@example.com/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Send a new code in 4\d s$/ })).toBeTruthy();
+      expect(posted(START)).toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
+      expect((await (await step()).findByLabelText<HTMLInputElement>('Email')).value).toBe(
+        'jo@example.com',
+      );
+      expect(pending()).toBeNull();
+    });
+
+    it.each([
+      ['code.expired', 400],
+      ['code.attempts-exhausted', 400],
+      ['code.locked', 429],
+    ])(
+      'forgets a request that ended (%s), so a reload starts from the email',
+      async (code, status) => {
+        renderLive();
+        const group = await sendCode();
+        expect(pending()).not.toBeNull();
+        answers[`POST ${START}/verify`] = { status, body: { code, details: {} } };
+        typeCode(group);
+        await screen.findByRole('alert');
+        expect(pending()).toBeNull();
+      },
+    );
+
+    it('a wrong code keeps the request', async () => {
+      renderLive();
+      const group = await sendCode();
+      answers[`POST ${START}/verify`] = {
+        status: 400,
+        body: { code: 'code.invalid', details: { attemptsLeft: 4 } },
+      };
+      typeCode(group);
+      await screen.findByText(/You have 4 tries left/);
+      expect(document.activeElement).toBe(within(group).getAllByRole('textbox')[0]);
+      expect(pending()).not.toBeNull();
+    });
+
+    it('takes over a code asked for in the log-in dialog once the dialog closes', async () => {
+      renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
+      await sendCode('first@example.com');
+      fireEvent.click(screen.getByRole('button', { name: 'Open log in' }));
+      const dialog = within(await loginDialog());
+      fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'second@example.com' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+      await dialog.findByRole('group', { name: '6-digit code' });
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      const account = await step();
+      expect(await account.findByText(/^If we can email second@example.com/)).toBeTruthy();
+      expect(account.queryByText(/first@example.com/)).toBeNull();
+    });
+
+    const welcome = async () => {
+      const group = await sendCode();
+      answers[`POST ${START}/verify`] = {
+        status: 200,
+        body: { code: 'welcome-required', email: 'jo@example.com', windowSeconds: 1800 },
+      };
+      typeCode(group);
+      return screen.findByLabelText<HTMLInputElement>(/^First name/);
+    };
+    const openDialog = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open log in' }));
+      return within(await loginDialog());
+    };
+
+    it('a dialog that is only opened and closed leaves Welcome as it was', async () => {
+      renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
+      fireEvent.change(await welcome(), { target: { value: 'Jo' } });
+      const dialog = await openDialog();
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.getByRole('dialog').hasAttribute('inert')).toBe(true));
+      expect(screen.getByLabelText<HTMLInputElement>(/^First name/).value).toBe('Jo');
+    });
+
+    it('leaves Welcome when the dialog asked for a code for another address and gave it up', async () => {
+      renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
+      await welcome();
+      const dialog = await openDialog();
+      fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'second@example.com' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+      fireEvent.click(await dialog.findByRole('button', { name: 'Change email' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      const account = await step();
+      expect(await account.findByLabelText('Email')).toBeTruthy();
+      expect(screen.queryByLabelText(/^First name/)).toBeNull();
+    });
+
+    it('takes over a code whose answer came after the dialog closed', async () => {
+      renderLive(<LoginModal customer={SAMPLE_CHECKOUT.customer} />, <OpenLogin />);
+      const account = await step();
+      await account.findByLabelText('Email');
+      const dialog = await openDialog();
+      fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'second@example.com' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+      expect(await account.findByText(/^If we can email second@example.com/)).toBeTruthy();
+    });
+
+    it('an accepted code is not waited for again: a reload on Welcome starts from the email', async () => {
+      const { unmount } = renderLive();
+      await welcome();
+      expect(pending()).toBeNull();
+      unmount();
+      renderLive();
+      expect(await (await step()).findByLabelText('Email')).toBeTruthy();
+    });
+
+    it('a refused email puts the keyboard back in its field, which reads out the reason', async () => {
+      renderLive();
+      const account = await step();
+      const email = await account.findByLabelText('Email');
+      fireEvent.submit(email.closest('form')!);
+      const reason = await account.findByText(messages.account.auth.code.problem['email-invalid']);
+      expect(document.activeElement).toBe(email);
+      expect(email.getAttribute('aria-describedby')).toContain(reason.id);
+    });
+  });
+
+  it('a page that opens signed in (back from Google) forgets the code it waited for', async () => {
+    keepPendingCode('jo@example.com', { expiresInSeconds: 300, resendAfterSeconds: 45 });
     renderLive();
-    expect(await screen.findByRole('button', { name: 'Log in and continue' })).toBeTruthy();
-    expect(screen.queryByLabelText('Password')).toBeNull();
+    await screen.findByRole('heading', { level: 2, name: 'Delivery address' });
+    await waitFor(() => expect(window.sessionStorage.getItem('mp.email-code')).toBeNull());
   });
 
   it('saves a new address to the address book before pricing delivery to it', async () => {
@@ -300,7 +542,7 @@ describe('live checkout', () => {
     return handled;
   }
 
-  function renderCard(country?: string) {
+  function renderCard(country?: string, beside: ReactNode = null) {
     return render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <StoreProvider live initialLiveCart={cart}>
@@ -317,10 +559,18 @@ describe('live checkout', () => {
               }}
             />
           </main>
+          <LoginModal customer={SAMPLE_CHECKOUT.customer} />
+          {beside}
         </StoreProvider>
       </NextIntlClientProvider>,
     );
   }
+
+  /**
+   * The log-in dialog once it is open. Closed, it stays in the page, inert and without a title, so
+   * the role alone finds it before it opens; its name comes with the open one.
+   */
+  const loginDialog = () => screen.findByRole('dialog', { name: 'Log in or create account' });
 
   async function readyToPay() {
     await screen.findByText('12 Example Street, Kedron QLD 4031', { exact: false });
@@ -972,6 +1222,69 @@ describe('live checkout', () => {
       expect(container.innerHTML).not.toContain('COUPON-');
     });
 
+    it('names a free delivery coupon a coupon, though the goods alone refuse it last', async () => {
+      const use = 'COUPON-01A17280-B500-7000-8000-000000000002';
+      const coupon = {
+        use,
+        reward: { kind: 'free-delivery', bps: null, amount: null },
+        cap: null,
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+        limitedItems: false,
+        saving: aud('990'),
+        reason: null,
+        remaining: null,
+      };
+      stubStripe({});
+      const asked = () => posted('orders/summary').at(-1)!.body as Record<string, unknown>;
+      Object.defineProperty(answers, 'POST orders/summary', {
+        get: () => {
+          const { code, addressId } = asked();
+          if (code === undefined) return priced('3490', '0', { discounts: [], coupons: [coupon] });
+          return addressId === undefined
+            ? priced('2500', '0', {
+                code: {
+                  status: 'refused',
+                  reason: 'delivery-not-chosen',
+                  remaining: null,
+                  retryAfterSeconds: null,
+                },
+                discounts: [],
+                coupons: [coupon],
+              })
+            : priced('2500', '990', {
+                code: { status: 'applied', amount: aud('990') },
+                discounts: [{ kind: 'code', sellerId: null, amount: aud('990') }],
+                coupons: [coupon],
+              });
+        },
+      });
+      // The header asks for the goods alone, without a delivery, so it is told no, and told last.
+      const HeaderTotal = () => <i>{useCartTotal().count}</i>;
+      const answered = fetch;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const answer = await answered(url, init);
+        const sent = typeof init?.body === 'string' ? init.body : '';
+        if (url.endsWith('orders/summary') && !sent.includes('addressId') && sent.includes(use))
+          await held;
+        return answer;
+      });
+      renderCard(undefined, <HeaderTotal />);
+      await readyToPay();
+      fireEvent.click(await screen.findByRole('button', { name: /^Use coupon: Free delivery/ }));
+
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$25.00'));
+      await waitFor(() => expect(posted('orders/summary').at(-1)!.body).toEqual({ code: use }));
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect((await screen.findAllByText('Coupon')).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Discount code', { selector: 'dt' })).toBeNull();
+    });
+
     it('keeps the code after a declined card', async () => {
       stubStripe({});
       keepCode();
@@ -1072,7 +1385,30 @@ describe('live checkout', () => {
     renderCard();
     await readyToPay();
     fireEvent.click(payButtons()[0]!);
-    expect(await screen.findByRole('button', { name: 'Log in and continue' })).toBeTruthy();
+    // The log-in dialog opens over the page; the Account step waits behind it.
+    const dialog = within(await loginDialog());
+    expect(
+      dialog.getByRole('heading', { level: 2, name: 'Log in or create account' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Account' })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
+
+    // Logged in again: back at the address, and nothing is paid by itself.
+    answers['POST identity/customer/email-code'] = {
+      status: 202,
+      body: { code: 'email-code.sent', expiresInSeconds: 300, resendAfterSeconds: 45 },
+    };
+    answers['POST identity/customer/email-code/verify'] = {
+      status: 200,
+      body: { code: 'signed-in', csrfToken: 'csrf-2' },
+    };
+    fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'jo@example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    const group = await dialog.findByRole('group', { name: '6-digit code' });
+    fireEvent.change(within(group).getAllByRole('textbox')[0]!, { target: { value: '482913' } });
+    const address = await screen.findByRole('heading', { level: 2, name: 'Delivery address' });
+    await waitFor(() => expect(screen.getByRole('dialog').hasAttribute('inert')).toBe(true));
+    await waitFor(() => expect(document.activeElement).toBe(address));
+    expect(posted('orders/pay')).toHaveLength(1);
   });
 });

@@ -113,6 +113,7 @@ export const ALERT_KINDS = [
   'wallet-books-mismatch',
   'cancels-held',
   'order-credit-stuck',
+  'email-code-cap',
   'system-request-overdue',
   'offer-queue-backlog',
   'price-hold-opened',
@@ -126,6 +127,7 @@ export const ALERT_KINDS = [
   'platform-import-finished',
   'slider-alert',
   'campaign-budget-alert',
+  'mail-text-changed',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 

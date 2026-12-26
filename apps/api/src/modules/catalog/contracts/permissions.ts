@@ -263,6 +263,18 @@ export const CATALOG_CATEGORY_TREE_IMPORT = definePermission('catalog', {
 });
 
 /**
+ * Set the tax rule of a category, and confirm a category move that changes inherited tax
+ * (ADR-0073 decisions 8 and 10.1; tax section PR 1.3). Protected: the rule decides the tax a new
+ * product starts with. No default role lists it; every use needs a reason and a two-step code.
+ * Reading the rule needs `catalog.category-tree.view` only.
+ */
+export const CATALOG_CATEGORY_TAX_MANAGE = definePermission('catalog', {
+  key: 'catalog.category-tax.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * Read attributes, feature sets (attribute families), their product counts, where each attribute
  * is used and its revision history (attributes plan 14, package A1). Platform scope; unprotected,
  * so Catalogue Moderator, Operations and Viewer receive it by identity's seed.
@@ -494,6 +506,7 @@ export const CATALOG_PERMISSIONS = declarePermissions('catalog', [
   CATALOG_CATEGORY_TREE_EDIT,
   CATALOG_CATEGORY_TREE_RESTRUCTURE,
   CATALOG_CATEGORY_TREE_IMPORT,
+  CATALOG_CATEGORY_TAX_MANAGE,
   CATALOG_VARIANT_VIEW,
   CATALOG_VARIANT_TYPE_EDIT,
   CATALOG_VARIANT_REQUEST_REVIEW,

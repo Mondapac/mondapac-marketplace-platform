@@ -19,6 +19,7 @@ import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { formatMinor, parseAmount } from '../wallet/money.ts';
 import { minorToField } from '../disputes/amount.ts';
+import { listText } from '../shared/intl.ts';
 import { MoneyField } from '../wallet/money-field.tsx';
 import {
   isNoteFailure,
@@ -46,8 +47,10 @@ function scheduleText(
   day: (code: string) => string,
   short: (code: string) => string,
   suffix: string,
+  locale: string,
 ): string {
-  const list = weekdays.length === 1 ? day(weekdays[0] ?? '') : weekdays.map(short).join(', ');
+  const list =
+    weekdays.length === 1 ? day(weekdays[0] ?? '') : listText(weekdays.map(short), locale);
   return `${list} ${localTime}${suffix}`;
 }
 
@@ -310,7 +313,14 @@ export function PayoutTermsCard({
           rows={[
             row(
               t('schedule'),
-              scheduleText(eff.weekdays, eff.localTime, dayName, dayShort, t('seller-time')),
+              scheduleText(
+                eff.weekdays,
+                eff.localTime,
+                dayName,
+                dayShort,
+                t('seller-time'),
+                locale,
+              ),
               'weekdays',
             ),
             row(t('hold-carrier'), t('days', { count: eff.holdDaysCarrier }), 'holdDaysCarrier'),

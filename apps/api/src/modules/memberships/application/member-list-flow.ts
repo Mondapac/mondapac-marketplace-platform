@@ -591,6 +591,7 @@ const HEADERS: Readonly<Record<MemberExportColumn, readonly string[]>> = {
 export const SOURCE_LABELS: Readonly<Record<string, string>> = {
   orders: 'By orders',
   pass: 'Pass',
+  points: 'Taken with points',
   admin: 'Given by an admin',
   invite: 'Invite',
   default: 'Everyone',

@@ -8,6 +8,7 @@ import {
   type RowSelectionState,
   type SuperColumn,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { TimeCell } from '../../sales/cells.tsx';
@@ -27,6 +28,9 @@ const TONE: Readonly<Record<LedgerKind, BadgeTone>> = {
   'dispute-debit': 'critical',
   'dispute-reinstate': 'success',
   'cashback-seller': 'attention',
+  'refund-cashback-seller': 'info',
+  'commission-tax': 'attention',
+  'refund-commission-tax': 'info',
 };
 
 /** An id as a short code; the full id is the tooltip and what a copy takes. */
@@ -116,8 +120,7 @@ export function LedgerTable({
       skeleton: 'number',
       cell: (row) => (
         <span className="font-medium tabular-nums">
-          {row.direction === 'debit' ? '−' : ''}
-          {money(row.amount)}
+          {ltr(`${row.direction === 'debit' ? '−' : ''}${money(row.amount)}`, locale)}
         </span>
       ),
     },

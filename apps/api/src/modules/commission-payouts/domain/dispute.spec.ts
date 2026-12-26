@@ -255,6 +255,16 @@ describe('the recovery cap (Q-O4)', () => {
     expect(recoverableCap(rows)).toBe(7_300n);
   });
 
+  it('counts the tax on the commission: charged it lowers the cap, returned it raises it', () => {
+    const rows = [
+      entry('sale', 10_000n, 1),
+      entry('commission', 1_500n, 2),
+      entry('commission-tax', 150n, 3),
+    ];
+    expect(sellerShareOf(rows)).toBe(8_350n);
+    expect(recoverableCap([...rows, entry('refund-commission-tax', 30n, 4)])).toBe(8_380n);
+  });
+
   it('commission is not reversed: it stays out of the cap as a debit already taken', () => {
     expect(recoverableCap([entry('sale', 1_000n, 1), entry('commission', 150n, 2)])).toBe(850n);
   });

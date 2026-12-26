@@ -45,6 +45,7 @@ import { RejectSellerAccess } from './reject-seller-access.use-case';
 import { ResendSellerInvitation } from './resend-seller-invitation.use-case';
 import { RevokeSellerInvitation } from './revoke-seller-invitation.use-case';
 import { SellerAccountSummaries } from './seller-account-summaries.use-case';
+import { SellerAccessStates } from './seller-access-states.use-case';
 import { SellerIdsByState } from './seller-ids-by-state.use-case';
 import { SuspendSellerAccess } from './suspend-seller-access.use-case';
 
@@ -206,6 +207,7 @@ describe.each(TEST_MARKETS)(
         sellerIdsInState: counted('sellerIdsInState'),
         stateCounts: counted('stateCounts'),
         rejectedAtLimit: counted('rejectedAtLimit'),
+        statesNotRejected: counted('statesNotRejected'),
         sellersOfAddress: counted('sellersOfAddress'),
         openOwnerInvitations: counted('openOwnerInvitations'),
         ownerlessSellers: counted('ownerlessSellers'),
@@ -266,6 +268,7 @@ describe.each(TEST_MARKETS)(
           sellerAccessOfSystem: notUsed(),
           sellerAccountSummaries: summaries,
           sellerIdsByState: new SellerIdsByState(gate, readDeps),
+          sellerAccessStates: new SellerAccessStates(gate, readDeps),
           listRegisteredSellers: notUsed(),
           notifyAccessReviewers: notUsed(),
           approveSellerAccess: notUsed(),
@@ -946,6 +949,10 @@ describe.each(TEST_MARKETS)(
         await expect(
           s.contract.sellerIdsByState(context, { state: 'approved', before: null, limit: 25 }),
         ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
+        await expect(s.contract.sellerAccessStates(context)).resolves.toEqual({
+          ok: false,
+          error: { code: 'access.denied' },
+        });
       }
       expect(s.reads.count).toBe(0);
       expect(logged()).not.toMatch(PERSONAL);
@@ -972,6 +979,10 @@ describe.each(TEST_MARKETS)(
         await expect(
           s.contract.sellerIdsByState(context, { state: 'approved', before: null, limit: 25 }),
         ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
+        await expect(s.contract.sellerAccessStates(context)).resolves.toEqual({
+          ok: false,
+          error: { code: 'access.denied' },
+        });
       }
       // A demoted admin: refused in the read's own unit.
       s.fakes.assignments.forEach((assignment, key) => {
@@ -983,7 +994,27 @@ describe.each(TEST_MARKETS)(
         ok: false,
         error: { code: 'access.denied' },
       });
+      await expect(s.contract.sellerAccessStates(adminOf(VIEWER))).resolves.toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
       expect(s.reads.count).toBe(0);
+    });
+
+    it('sellerAccessStates: every registered seller of this Market but the rejected ones', async () => {
+      const s = setUp();
+      const expected = [...s.fakes.sellerAccess.values()]
+        .filter((a) => a.marketId === code && a.registeredAt !== null && a.state !== 'rejected')
+        .map(({ sellerId, state, stateChangedAt }) => ({ sellerId, state, stateChangedAt }));
+      const states = await s.contract.sellerAccessStates(adminOf(VIEWER));
+      expect(states).toEqual({ ok: true, value: expected });
+      expect(new Set(expected.map(({ state }) => state))).toEqual(
+        new Set(['pending', 'approved', 'suspended']),
+      );
+      expect(JSON.stringify(states)).not.toContain(S_OTHER);
+      expect(JSON.stringify(states)).not.toContain(S_UNREGISTERED);
+      expect(s.units.every((unit) => unit?.readOnly === true)).toBe(true);
+      expect(logged()).not.toMatch(PERSONAL);
     });
 
     describe('sellerIdsByState (R-6, sellers slice 6b)', () => {

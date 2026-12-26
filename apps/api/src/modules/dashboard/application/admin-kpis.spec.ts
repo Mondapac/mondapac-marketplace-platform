@@ -28,9 +28,11 @@ import type {
   NetRevenueBreakdownAnswer,
   CampaignLinkSalesAnswer,
   CouponsAnswer,
+  FriendReferralsAnswer,
   NewBuyersAnswer,
   OrdersByStateAnswer,
   RunningDiscountsAnswer,
+  ShopReferralsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
   AbandonedCartsAnswer,
@@ -66,6 +68,8 @@ const MONEY = 'commission-payouts.settlement.view' as PermissionKey;
 const REVIEWS = 'reviews.settings.view' as PermissionKey;
 const PROMO_MANAGE = 'promotions.promotion.manage' as PermissionKey;
 const CAMPAIGN_VIEW = 'marketing.campaign.view' as PermissionKey;
+const FRIENDS_VIEW = 'promotions.referral.view' as PermissionKey;
+const SHOPS_VIEW = 'marketing.seller-referral.view' as PermissionKey;
 const DELIVERY = 'reporting.delivery-report.view' as PermissionKey;
 const TARGET = 'settings.monthly-revenue-target.view' as PermissionKey;
 
@@ -288,6 +292,33 @@ const LINK = {
   label: 'Instagram bio',
   campaignId: '0198aaaa-0000-7000-8000-0000000000c2' as Id<'Campaign'>,
   campaignName: 'Ramadan 2027',
+};
+const friendReferrals: FriendReferralsAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  friends: {
+    status: 'available',
+    invites: 124,
+    firstOrders: 37,
+    firstOrdersBp: 2984,
+    rewards: { count: 37, amount: 74_000n },
+    held: 2,
+    refundsCounted: true,
+  },
+};
+const shopReferrals: ShopReferralsAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  shops: {
+    status: 'available',
+    goal: { amount: 100_000n, currency: 'AUD', days: 90 },
+    joined: 7,
+    reached: 3,
+    held: 1,
+    rewards: { count: 3, amount: null },
+  },
 };
 const campaignLinkSales: CampaignLinkSalesAnswer = {
   period: finance.period,
@@ -612,6 +643,9 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         typeof period !== 'string' && period.to > '2026-11-22'
           ? err({ code: 'validation.failed', fields: [{ path: 'to', code: 'future' }] })
           : ok(finance.period),
+      // Read by the seller map only.
+      marketplaceSellerOrders: () => Promise.reject(new Error('not a KPI section')),
+      marketplaceSellerSales: () => Promise.reject(new Error('not a KPI section')),
       marketplaceOrderStatus: () => {
         asked.push('orders-by-status');
         return Promise.resolve(ok(orderStatus));
@@ -672,6 +706,14 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('campaign-link-sales');
         return Promise.resolve(ok(campaignLinkSales));
       },
+      marketplaceFriendReferrals: () => {
+        asked.push('friend-referrals');
+        return Promise.resolve(ok(friendReferrals));
+      },
+      marketplaceShopReferrals: () => {
+        asked.push('shop-referrals');
+        return Promise.resolve(ok(shopReferrals));
+      },
       marketplaceOperations: (_context, input) => {
         asked.push('operations');
         inputs.push(input);
@@ -713,6 +755,9 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('paid-orders');
         return Promise.resolve(ok(paidOrders));
       },
+      // The "now" parts have their own answer (admin-now.spec.ts).
+      marketplaceTodaySales: () => Promise.reject(new Error('not a KPI section')),
+      marketplaceTodayOrders: () => Promise.reject(new Error('not a KPI section')),
       // Not composed by the dashboard yet (dashboards v2, PR 6 and PR 8).
       sellerNetEarnings: () => Promise.reject(new Error('not used')),
     };
@@ -754,6 +799,8 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'running-discounts': { at: (a) => a.runningDiscounts, reads: ['running-discounts'] },
       coupons: { at: (a) => a.coupons, reads: ['coupons'] },
       'campaign-link-sales': { at: (a) => a.campaignLinkSales, reads: ['campaign-link-sales'] },
+      'friend-referrals': { at: (a) => a.friendReferrals, reads: ['friend-referrals'] },
+      'shop-referrals': { at: (a) => a.shopReferrals, reads: ['shop-referrals'] },
       'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
       'net-revenue': { at: (a) => a.netRevenue, reads: ['net-revenue'] },
       commission: { at: (a) => a.commission, reads: ['commission'] },
@@ -1599,6 +1646,60 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const failed = await build(every).execute(admin, { period: '7d' });
     expect(failed.ok && adminKpisBody(failed.value).campaignLinkSales).toEqual({ status: 'error' });
     expect(failed.ok && failed.value.discountCost?.status).toBe('ok');
+  });
+
+  it('maps the two halves of the Referrals card, each off, absent or failed by itself', async () => {
+    const every = [MONEY, PROMO_MANAGE, FRIENDS_VIEW, SHOPS_VIEW];
+    const answerOf = async (keys: readonly PermissionKey[]) => {
+      const out = await build(keys).execute(admin, { period: '7d' });
+      if (!out.ok) throw new Error('expected an answer');
+      return out.value;
+    };
+    const money = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
+    const full = await answerOf(every);
+    const body = adminKpisBody(full);
+    expect(body.friendReferrals).toEqual({
+      status: 'ok',
+      kpis: {
+        status: 'available',
+        invites: 124,
+        firstOrders: 37,
+        firstOrdersBp: 2984,
+        rewards: { count: 37, amount: money('74000') },
+        held: 2,
+        refundsCounted: true,
+      },
+    });
+    expect(body.shopReferrals).toEqual({
+      status: 'ok',
+      kpis: {
+        status: 'available',
+        goal: { amount: money('100000'), days: 90 },
+        joined: 7,
+        reached: 3,
+        held: 1,
+        rewards: { count: 3, amount: null },
+      },
+    });
+    const off = { status: 'off' as const };
+    const both = adminKpisBody({
+      ...full,
+      friendReferrals: { status: 'ok', value: { ...friendReferrals, friends: off } },
+      shopReferrals: { status: 'ok', value: { ...shopReferrals, shops: off } },
+    });
+    const offBody = { status: 'ok', kpis: off };
+    expect([both.friendReferrals, both.shopReferrals]).toEqual([offBody, offBody]);
+    // Without the key of one page the server leaves out that half, and only that.
+    const friendsOnly = await answerOf([MONEY, PROMO_MANAGE, FRIENDS_VIEW]);
+    expect(friendsOnly.friendReferrals?.status).toBe('ok');
+    expect(friendsOnly.shopReferrals).toBeNull();
+    const shopsOnly = await answerOf([MONEY, PROMO_MANAGE, SHOPS_VIEW]);
+    expect(shopsOnly.friendReferrals).toBeNull();
+    expect(shopsOnly.shopReferrals?.status).toBe('ok');
+    facade.marketplaceShopReferrals = () => Promise.reject(new TypeError('boom'));
+    const failed = adminKpisBody(await answerOf(every));
+    expect(failed.shopReferrals).toEqual({ status: 'error' });
+    expect(failed.friendReferrals?.status).toBe('ok');
   });
 
   it('maps the zero-result searches section: queries, not-enough-data, error, and null without the catalogue key', async () => {

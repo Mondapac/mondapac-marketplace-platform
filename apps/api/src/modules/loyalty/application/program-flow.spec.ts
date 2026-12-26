@@ -22,11 +22,13 @@ import { FacadeProgramPeers } from '../infrastructure/facade-program-peers';
 import type { ProgramDependencies } from './program-dependencies';
 import { publishProgram } from './program-flow';
 import { InMemoryPrograms } from './testing/in-memory-programs';
+import { InMemoryRedemptions } from './testing/in-memory-redemptions';
 import { CancelProgramChange } from './use-cases/cancel-program-change.use-case';
 import { ListProgramVersions } from './use-cases/list-program-versions.use-case';
 import { PreviewProgram } from './use-cases/preview-program.use-case';
 import { PublishProgram } from './use-cases/publish-program.use-case';
 import { RenameProgram } from './use-cases/rename-program.use-case';
+import { SwitchRedemption } from './use-cases/switch-redemption.use-case';
 import { ViewProgram } from './use-cases/view-program.use-case';
 
 // The points program as an admin sets it, over fakes, in both Market fixtures (marketing PR 6.2).
@@ -58,6 +60,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
 
   let deps: ProgramDependencies;
   let programs: InMemoryPrograms;
+  let redemptions: InMemoryRedemptions;
   let stepUp: FakeStepUp;
   let audited: AuditEntry[];
   let plans: readonly PlanColumn[] | null;
@@ -67,6 +70,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   beforeEach(() => {
     clock = new FixedClock(T0);
     programs = new InMemoryPrograms();
+    redemptions = new InMemoryRedemptions();
     stepUp = new FakeStepUp(() => clock.now());
     audited = [];
     plans = [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }];
@@ -75,6 +79,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       programs,
+      redemptions,
       peers: {
         plans: () => Promise.resolve(plans),
         salesOfLastMonth: () => Promise.resolve(sales),
@@ -383,5 +388,36 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     late.bind(peers([], unknown[0]!));
     expect(await late.plans(admin)).toEqual([]);
     expect(await late.adminNames(admin, [sara, gone])).toEqual(new Map([[sara, 'Sara']]));
+  });
+
+  it('stops turning points into rewards without a code, and starts it again with one', async () => {
+    const set = (on: unknown, expectedVersion: unknown, context = admin) =>
+      new SwitchRedemption(gate, deps).execute(context, { on, expectedVersion });
+    expect(await set(true, 0)).toEqual(ok({ version: 0, on: true }));
+    // A stale page or no version never keeps an admin from stopping, and each stop is written.
+    expect(await set(false, 7)).toEqual(ok({ version: 1, on: false }));
+    expect(await set(false, undefined)).toEqual(ok({ version: 2, on: false }));
+    const seen = await new ViewProgram(gate, deps).execute(admin, undefined);
+    expect(seen).toMatchObject({ value: { redemption: { version: 2, on: false } } });
+    expect(await set(true, 0)).toEqual(err({ code: 'loyalty.program-changed' }));
+    expect(await set(true, undefined)).toMatchObject({ error: { code: 'validation.failed' } });
+    stepUp.fresh = false;
+    expect(await set(true, 2)).toEqual(err({ code: 'second-factor.required', actionKey: STEP_UP }));
+    stepUp.fresh = true;
+    expect(await set(true, 2)).toEqual(ok({ version: 3, on: true }));
+    redemptions.taken = true;
+    expect(await set(false, 2)).toEqual(err({ code: 'loyalty.program-changed' }));
+    expect(await set('off', 2)).toMatchObject({ error: { fields: [{ path: 'on' }] } });
+    expect(await set(false, 2, actor('customer'))).toMatchObject({ ok: false });
+    expect(
+      audited.map(({ action, after }) => [
+        action,
+        (after as { on?: boolean } | null | undefined)?.on,
+      ]),
+    ).toEqual([
+      ['loyalty.redemption.switched', false],
+      ['loyalty.redemption.switched', false],
+      ['loyalty.redemption.switched', true],
+    ]);
   });
 });

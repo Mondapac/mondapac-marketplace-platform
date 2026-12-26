@@ -10,7 +10,13 @@ import {
 } from './net-revenue.dto';
 import type { WorkQueueAnswer } from '../application/use-cases/view-admin-work-queue.use-case';
 import type { AdminKpisAnswer } from '../application/use-cases/view-admin-kpis.use-case';
-import type { FinanceAnswer, FinanceKpis, FunnelStep, SameDayShare } from '../../reporting';
+import type {
+  FinanceAnswer,
+  FinanceKpis,
+  FunnelStep,
+  RewardsGiven,
+  SameDayShare,
+} from '../../reporting';
 
 export class WorkQueueItemBody {
   @ApiProperty({ description: '`<module>.<queue>`; the panel maps it to its label and link.' })
@@ -439,10 +445,18 @@ export class ZeroResultSearchesSectionBody {
 
 export class DiscountKindCostBody {
   @ApiProperty({
-    enum: ['promotion', 'first-order', 'free-shipping', 'coupon', 'seller-referral'],
+    enum: [
+      'promotion',
+      'first-order',
+      'free-shipping',
+      'coupon',
+      'points-reward',
+      'seller-referral',
+    ],
     description:
       '`coupon`: every discount that came with a code or a coupon. `promotion`: the other ' +
-      'promotions, so each cent is in one kind. `seller-referral`: commission not taken from shops ' +
+      'promotions, so each cent is in one kind. `points-reward`: rewards buyers took with points, ' +
+      'coupons when used (never in `coupon`) and store credit when given. `seller-referral`: commission not taken from shops ' +
       'that brought a shop or were brought; uses are seller orders, less what refunds gave back.',
   })
   kind!: string;
@@ -450,7 +464,7 @@ export class DiscountKindCostBody {
     type: Number,
     nullable: true,
     description:
-      'Redemptions (an order may use several promotions). Null: 1 to 4 uses, every figure of ' +
+      'Redemptions (an order may use several promotions), and store credits given for points. Null: 1 to 4 uses, every figure of ' +
       'the kind held back; show "fewer than 5", never 0.',
   })
   uses!: number | null;
@@ -477,11 +491,17 @@ export class DiscountReleasedBody {
 export class DiscountCostKpiBody {
   @ApiProperty({
     enum: ['available', 'not-enough-data'],
-    description: '`not-enough-data`: fewer than `minimum` orders with a cost; show no amounts.',
+    description:
+      '`not-enough-data`: fewer than `minimum` discounted orders; when there are none, fewer than ' +
+      '`minimum` orders with a shop referral reward; when there are none of those either, fewer ' +
+      'than `minimum` store credits given for points; show no amounts.',
   })
   status!: string;
   @ApiProperty({
-    description: 'Orders paid in the period with at least one discount that still stands.',
+    description:
+      'Orders paid in the period with at least one discount that still stands; 0 when only shop ' +
+      'referrals or points credits had a cost. When not-enough-data: the count that ' +
+      'decided, in the order of `status`.',
   })
   orders!: number;
   @ApiProperty({ required: false, type: Number, description: 'Only when not-enough-data.' })
@@ -490,7 +510,8 @@ export class DiscountCostKpiBody {
     required: false,
     type: MoneyBody,
     description:
-      'The discounts that still stand, with GST, and the commission not taken for shop referrals; ' +
+      'The discounts that still stand, with GST, the store credit given for points and the ' +
+      'commission not taken for shop referrals; ' +
       'only when available.',
   })
   amount?: MoneyBody;
@@ -530,7 +551,7 @@ export class DiscountCostKpiBody {
     type: [DiscountKindCostBody],
     description:
       'Every kind, zeros included; `seller-referral` only where the Market gives such rewards or ' +
-      'the period has some.',
+      'the period has some, `points-reward` only when the period has some.',
   })
   byKind?: DiscountKindCostBody[];
   @ApiProperty({
@@ -852,6 +873,104 @@ export class CampaignLinkSalesSectionBody {
   @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
   @ApiProperty({ required: false, type: CampaignLinkSalesKpiBody })
   kpis?: CampaignLinkSalesKpiBody;
+}
+
+export class RewardsGivenBody {
+  @ApiProperty({ type: Number }) count!: number;
+  @ApiProperty({ type: MoneyBody, nullable: true, description: 'Null: 1 to 4, held back.' })
+  amount!: MoneyBody | null;
+}
+
+const HELD = 'Waiting for an admin now, whatever the period.';
+const OFF = '`off`: not running and nothing to tell; show no card.';
+
+export class FriendReferralsKpiBody {
+  @ApiProperty({ enum: ['available', 'off'], description: OFF }) status!: string;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: "Friends who joined by a buyer's invite in the period; none in test mode.",
+  })
+  invites?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description:
+      'Of `invites`, those with a delivered first order large enough for the reward by now.',
+  })
+  firstOrders?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    nullable: true,
+    description: '`firstOrders` of `invites`, basis points; null below 5 invites.',
+  })
+  firstOrdersBp?: number | null;
+  @ApiProperty({
+    required: false,
+    type: RewardsGivenBody,
+    nullable: true,
+    description:
+      'Store credits given in the period and invite coupons used in its paid orders, to both ' +
+      'sides. Null: none, and none can be given now.',
+  })
+  rewards?: RewardsGivenBody | null;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    nullable: true,
+    description: `${HELD} Null while promotions are off.`,
+  })
+  held?: number | null;
+  @ApiProperty({
+    required: false,
+    description: 'False: older uses are still being read, so refunded coupons are in `rewards`.',
+  })
+  refundsCounted?: boolean;
+}
+
+export class FriendReferralsSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: FriendReferralsKpiBody }) kpis?: FriendReferralsKpiBody;
+}
+
+export class ReferralGoalBody {
+  @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
+  @ApiProperty({ type: Number, description: 'Days after the approval of the shop.' }) days!: number;
+}
+
+export class ShopReferralsKpiBody {
+  @ApiProperty({ enum: ['available', 'off'], description: OFF }) status!: string;
+  @ApiProperty({ required: false, type: Number, description: 'Shops that joined in the period.' })
+  joined?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: 'Shops that reached the goal in the period, whenever they joined; none rejected.',
+  })
+  reached?: number;
+  @ApiProperty({
+    required: false,
+    type: ReferralGoalBody,
+    nullable: true,
+    description: 'The goal of the terms in force; a shop keeps the one of the day it joined.',
+  })
+  goal?: ReferralGoalBody | null;
+  @ApiProperty({
+    required: false,
+    type: RewardsGivenBody,
+    nullable: true,
+    description:
+      'Commission not taken, `count` in seller orders: the row `seller-referral` of ' +
+      '`discountCost`. Null: none, and none can be given now.',
+  })
+  rewards?: RewardsGivenBody | null;
+  @ApiProperty({ required: false, type: Number, description: HELD }) held?: number;
+}
+
+export class ShopReferralsSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: ShopReferralsKpiBody }) kpis?: ShopReferralsKpiBody;
 }
 
 export class RunningDiscountSellerBody {
@@ -1358,6 +1477,18 @@ export class AdminKpisBody {
   })
   campaignLinkSales!: CampaignLinkSalesSectionBody | null;
   @ApiProperty({
+    type: FriendReferralsSectionBody,
+    nullable: true,
+    description: 'Null without the keys of `discountCost` and `promotions.referral.view`.',
+  })
+  friendReferrals!: FriendReferralsSectionBody | null;
+  @ApiProperty({
+    type: ShopReferralsSectionBody,
+    nullable: true,
+    description: 'Null without the keys of `discountCost` and `marketing.seller-referral.view`.',
+  })
+  shopReferrals!: ShopReferralsSectionBody | null;
+  @ApiProperty({
     type: DeliveryCostsSectionBody,
     nullable: true,
     description: 'Null without `reporting.delivery-report.view`: leave the card out.',
@@ -1686,6 +1817,43 @@ function campaignLinkSalesSection(
   };
 }
 
+const rewardsBody = (rewards: RewardsGiven | null, currency: string): RewardsGivenBody | null =>
+  rewards && {
+    count: rewards.count,
+    amount: rewards.amount === null ? null : money(rewards.amount, currency),
+  };
+
+function friendReferralsSection(
+  section: AdminKpisAnswer['friendReferrals'],
+): FriendReferralsSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { friends, currency } = section.value;
+  if (friends.status === 'off') return { status: 'ok', kpis: { status: 'off' } };
+  return {
+    status: 'ok',
+    kpis: { ...friends, rewards: rewardsBody(friends.rewards, currency) },
+  };
+}
+
+function shopReferralsSection(
+  section: AdminKpisAnswer['shopReferrals'],
+): ShopReferralsSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { shops, currency } = section.value;
+  if (shops.status === 'off') return { status: 'ok', kpis: { status: 'off' } };
+  const { goal } = shops;
+  return {
+    status: 'ok',
+    kpis: {
+      ...shops,
+      goal: goal && { amount: money(goal.amount, goal.currency), days: goal.days },
+      rewards: rewardsBody(shops.rewards, currency),
+    },
+  };
+}
+
 function couponsSection(section: AdminKpisAnswer['coupons']): CouponsSectionBody | null {
   if (section === null) return null;
   if (section.status === 'error') return { status: 'error' };
@@ -1910,6 +2078,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.runningDiscounts,
     answer.coupons,
     answer.campaignLinkSales,
+    answer.friendReferrals,
+    answer.shopReferrals,
     answer.deliveryCosts,
     answer.netRevenue,
     answer.commission,
@@ -1944,6 +2114,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     runningDiscounts: runningDiscountsSection(answer.runningDiscounts),
     coupons: couponsSection(answer.coupons),
     campaignLinkSales: campaignLinkSalesSection(answer.campaignLinkSales),
+    friendReferrals: friendReferralsSection(answer.friendReferrals),
+    shopReferrals: shopReferralsSection(answer.shopReferrals),
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
     netRevenue: netRevenueSection(answer.netRevenue),
     commission: commissionSection(answer.commission),

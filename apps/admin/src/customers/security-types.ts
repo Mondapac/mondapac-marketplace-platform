@@ -1,6 +1,8 @@
 // The customer page's Account & security tab (customers management phase 2b, part B): the keys
 // each section needs and the answers it reads. Every section reads from its owner by account id.
 
+import { listText } from '../shared/intl.ts';
+
 export const VIEW_KEY = 'customers.customers.view';
 export const SIGN_IN_VIEW = 'identity.customer-sign-in.view';
 export const SIGN_IN_REVEAL = 'identity.customer-sign-in.reveal';
@@ -95,8 +97,9 @@ export const kindsText = (
   label: (kind: string) => string,
   locale: string,
 ): string =>
-  new Intl.ListFormat(locale, { type: 'unit' }).format(
+  listText(
     kinds.map((kind) => (EMAIL_KINDS.includes(kind) ? label(kind) : kind)),
+    locale,
   );
 
 export interface ConsentView {

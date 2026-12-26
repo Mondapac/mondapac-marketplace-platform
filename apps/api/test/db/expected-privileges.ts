@@ -102,6 +102,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // ADR-0071 decision 6: as the sign-in codes, for a seller sign-up.
+    'identity.seller_sign_up_requests': {
+      table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      columnUpdate: [],
+    },
     // docs/design/data/identity.md section 7 (slice 5): ordinary tables, except the keys of a
     // role, which are added or removed and never edited.
     'identity.seller_access': {
@@ -162,6 +167,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'identity.email_marks': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['account_id', 'expires_at'],
+    },
+    // Guest sign-up 1.2: replaced when an unconfirmed account is claimed, purged by day 34; the totals
+    // of a day are written once; the counts are added to by the upsert.
+    'identity.sign_up_sources': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['arm', 'created_day', 'source'],
+    },
+    'reporting.guest_sign_up_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'engagement.sign_up_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'account_created',
+        'closed',
+        'code_confirmed',
+        'code_requested',
+        'reached',
+        'shown',
+        'updated_at',
+      ],
     },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
@@ -1472,7 +1496,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.free_shipping_modes': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['mode', 'seller_default_minor', 'updated_at', 'updated_by_account_id'],
+      columnUpdate: [
+        'default_threshold_minor',
+        'enabled',
+        'mode',
+        'seller_default_minor',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
     },
     'promotions.free_shipping_thresholds': {
       table: ['DELETE', 'INSERT', 'SELECT'],
@@ -1737,11 +1769,35 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['touched_at'],
     },
-    // Tax: an admin-defined strategy is inserted, changed (name, parameters, active flag) and
-    // removed.
+    // Tax: the row an admin's write locks first, so the changes of one Market's versions serialise.
+    'tax.rate_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    // Tax: a rate version is inserted, changed or removed as a draft, scheduled and cancelled; a
+    // trigger holds which step may change what. `active`, `config` and `kind` go with the columns of
+    // the release before (FE-20261225-tax-rates-drop-old-columns).
     'tax.tax_strategies': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['active', 'config', 'kind', 'name', 'updated_at', 'updated_by'],
+      columnUpdate: [
+        'active',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'category_rates_bps',
+        'commission_rate_bps',
+        'config',
+        'default_rate_bps',
+        'delivery_rate_bps',
+        'kind',
+        'name',
+        'schedule_reason',
+        'scheduled_at',
+        'scheduled_by',
+        'starts_at',
+        'starts_now',
+        'status',
+        'updated_at',
+        'updated_by',
+        'version',
+      ],
     },
     // Customers (package 1): a customer adds, changes (sealed content, default flag) and removes
     // their own delivery addresses.
@@ -1846,6 +1902,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'area',
         'claim_word',
+        'code_english',
+        'code_fingerprint',
+        'edited',
         'english',
         'fingerprint',
         'last_release',
@@ -1855,7 +1914,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'languages.translation_release': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['manifest_hash', 'release', 'synced_at', 'syncing_release'],
+      columnUpdate: [
+        'claims_release',
+        'manifest_hash',
+        'older_saves',
+        'release',
+        'synced_at',
+        'syncing_release',
+      ],
     },
     'languages.translations': {
       table: ['INSERT', 'SELECT'],
@@ -1876,6 +1942,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'languages.translation_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The last revision of a mail's text that its keys follow (email texts plan PR 1.3).
+    'languages.mail_text_syncs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['in_force', 'revision', 'synced_at'],
+    },
     'languages.catalogue_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['bumped_at', 'pending', 'version'],
@@ -1912,6 +1983,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Languages publish gate (build phase 10): lawyer sign-offs of legal pages and the native
     // reviewer's sign-off are insert-only.
     'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'languages.site_legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'languages.native_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Memberships M1 (seller assistant build phase M): a plan's entitlement and a seller's plan
     // change in place and are never deleted; an override is only ended early, never deleted.
@@ -2093,6 +2165,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['check_at', 'reversed', 'settled_at', 'state'],
     },
+    // Marketing PR 6.3: what was promised never changes; a stop or a start is a new row.
+    'loyalty.redemptions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'check_at',
+        'made_id',
+        'refusal',
+        'sent_at',
+        'settled_at',
+        'state',
+      ],
+    },
+    'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
       table: ['INSERT', 'SELECT'],
@@ -2177,6 +2264,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // A removed occasion keeps its row, so nothing deletes one.
+    'marketing.occasions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'categories',
+        'lead_weeks',
+        'name',
+        'over_by',
+        'removed_at',
+        'shown',
+        'suggested_text',
+        'updated_at',
+        'usually',
+        'version',
+      ],
+    },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],
@@ -2356,6 +2459,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Phase 6 package 1: the order emails. Ordering writes `ordering.order-paid.v1` (the relay marks
     // it published); notifications records each event it handled, once per handler.
     'notifications.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Email texts PR 0.2 (ADR-0075): the module's own events; the edited texts, whose mail and state
+    // never change and whose row is never deleted; and their append-only history.
+    'notifications.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    'notifications.mail_texts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'changed_at',
+        'changed_by_account_id',
+        'draft_base_fingerprint',
+        'draft_parts',
+        'published_base_fingerprint',
+        'published_parts',
+        'revision',
+        'version',
+      ],
+    },
+    'notifications.mail_text_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Buyer assistant settings: insert-only versions, like the support contact.
     'assistant.settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -2800,6 +2920,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['mark', 'updated_at', 'updated_by'],
     },
+    // Tax section 1.3 (ADR-0073 decision 8): a rule is never deleted, its versions are insert-only
+    // and a draft is written once and deleted.
+    'catalog.category_tax_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['choice', 'tax_category_code', 'updated_at', 'updated_by', 'version'],
+    },
+    'catalog.category_tax_rule_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.category_tax_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],

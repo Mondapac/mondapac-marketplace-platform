@@ -47,8 +47,8 @@ describe('settings map', () => {
           ],
         ],
         ['buyers', ['/settings/buyer-sign-in']],
-        ['money', ['/settings/tax', '/settings/wallet', '/settings/refund-limits']],
-        ['marketing', ['/settings/promotions']],
+        ['money', ['/settings/tax/rates', '/settings/wallet', '/settings/refund-limits']],
+        ['marketing', ['/settings/promotions', '/settings/free-delivery/areas']],
         [
           'ai',
           [
@@ -138,9 +138,10 @@ describe('settings map', () => {
     expect(keys('ai-gateway')).toEqual(['settings.ai-gateway.view']);
     expect(keys('ai-models')).toEqual(['settings.ai-gateway.view']);
     expect(keys('wallet')).toEqual(['wallet.settings.view']);
-    expect(keys('tax')).toEqual(['tax.strategy.view']);
+    expect(keys('tax-rates')).toEqual(['tax.strategy.view']);
     expect(keys('refund-limits')).toEqual(['ordering.refund-limits.view']);
     expect(keys('promotions')).toEqual(['promotions.settings.view']);
+    expect(keys('free-delivery-areas')).toEqual(['promotions.promotion.manage']);
     expect(keys('admins')).toEqual(['identity.admin-account.view']);
     expect(keys('roles')).toEqual(['identity.platform-role.view']);
     expect(keys('review-policy')).toEqual(['system-requests.policy.view']);
@@ -169,7 +170,7 @@ describe('settings map', () => {
     expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(39);
+    expect(settingsViewKeys).toHaveLength(40);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -192,8 +193,8 @@ describe('visibleSettings', () => {
       ['food', ['food-data']],
       ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
       ['buyers', ['buyer-sign-in']],
-      ['money', ['tax', 'wallet', 'refund-limits']],
-      ['marketing', ['promotions']],
+      ['money', ['tax-rates', 'wallet', 'refund-limits']],
+      ['marketing', ['promotions', 'free-delivery-areas']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],
       ['privacy', ['account-deletion', 'ship-to-retention']],
       ['people', ['admins', 'roles', 'review-policy', 'admin-alerts']],

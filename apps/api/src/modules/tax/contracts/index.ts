@@ -3,6 +3,11 @@
 export { TAX_AUDIT_ACTIONS } from '../domain/audit';
 export { TAX_PERMISSIONS, TAX_STRATEGY_MANAGE, TAX_STRATEGY_VIEW } from './permissions';
 export {
+  TAX_RATE_VERSION_CANCEL_STEP_UP,
+  TAX_RATE_VERSION_SCHEDULE_STEP_UP,
+  TAX_STEP_UP_ACTIONS,
+} from './step-up';
+export {
   TAX_FACADE,
   type CategoryRatesAnswer,
   type TaxAnswer,
@@ -10,9 +15,11 @@ export {
   type RefundChargeInput,
   type RefundLineInput,
   type RefundTaxAnswer,
+  type SellerRegistration,
   type TaxFailure,
   type TaxLineAnswer,
   type TaxLineInput,
+  type TaxSupplier,
 } from './tax.facade';
 export {
   TAX_PREVIEW_FACADE,

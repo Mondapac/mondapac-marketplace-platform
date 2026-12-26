@@ -959,8 +959,8 @@ English, with a warning in the list. No migration.
 ## Guest sign-up PR 1.1: the sign-up form as a popup (25 Dec 2026)
 
 Design: guest-sign-up v4, sections 3 to 5; john approved the build of phases 0 to 2 on 25 Dec 2026.
-The data, the API, the admin editor and a preview of every step. **Buyers see nothing yet**: the form
-starts working with PR 1.3. One migration (CHECKs only); no new permission key.
+The data, the API, the admin editor and a preview of every step. The form works for buyers since PR 1.3
+(next section). One migration (CHECKs only); no new permission key.
 
 - **Content**: `content.layout: "sign-up"` (popup window only) is `{ headline, body, benefits,
   dismissLabel }`: the headline always, at most 3 benefits of 60 characters, none twice. Every other
@@ -977,15 +977,15 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
   `9999-12-31T00:00:00Z`, never null, so older code still reads and sorts the row; a client may not
   send that moment. Every answer of the admin API has `noEnd` beside `endsAt`: a screen, the export
   and the audit log never show the far date. A copy of such a popup has no end either.
-- **Lock**: `UNSERVED_LAYOUTS` holds `sign-up`, so approve and resume refuse it
-  (`storefront.popup-target-not-served`, field `content.layout`). It can be written, previewed and
-  sent for approval; the editor and the review say so.
+- **Lock**: until PR 1.3 `UNSERVED_LAYOUTS` held `sign-up`, so approve and resume refused it
+  (`storefront.popup-target-not-served`, field `content.layout`). The list is empty now.
 - **Public answer** (`GET storefront/popup`, from PR 1.3 on): at most one sign-up form in its own place
   beside the three others, with `signUp: { benefits, pageNumber, holdoutPercent }`. The old `popup`
   field never holds one. The buyer site drops a layout it does not know, so an older site is safe.
 - **Damaged rows**: a stored version whose parts do not belong together (a form for everyone), or without
-  its `holdoutPercent`, `pageNumber` or `delaySeconds`, is not served, approved or resumed
-  (`storefront.popup-version-unreadable`). Resume now refuses every version it cannot read.
+  its `holdoutPercent`, `pageNumber` or `delaySeconds`, is not served, approved or resumed. Resume
+  answers `storefront.popup-version-unreadable`, for every version it cannot read; approve answers
+  `validation.failed` with the part that is wrong.
 - **Preview**: `popup/sign-up-preview.tsx` walks through email, code, wrong code (000000) and Welcome
   inside the one-time preview page. It sends no request and keeps nothing. `popup/sign-up-frame.tsx` is the
   look and the keyboard only, so PR 1.3 can use it with the real sign-in calls.
@@ -994,23 +994,93 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
   `popup_versions_content_check` still asked for a headline and a button. The CHECK now knows each
   layout; a database test saves one of each.
 - **An end for a form that ran without one**: an end is at most 90 days after the start, so turning "No
-  end date" off sets the start to now as well (or keeps one still ahead) and the end 30 days later.
+  end date" off gives it an end 30 days after its start; when that day has passed, the start becomes now.
 - **Deploy**: first count `SELECT count(*) FROM storefront.popup_versions WHERE content ? 'layout'`
   (expected 0; an unknown layout stops the migration). Then the migration before the code; all API nodes on this release before an admin saves a
   sign-up form (an older node cannot read one and does not serve it).
 - **Rollback**: pause sign-up forms first (none can be live before PR 1.3) and keep the relaxed CHECKs.
   `down.sql` stops while a version with a layout is stored: it never deletes one.
-- **For PR 1.3**: take `sign-up` out of `UNSERVED_LAYOUTS` and the two notes in the admin
-  (`sign-up-later-*`); raise the site's `MAX_POPUPS` to 4; the `page-number` trigger; renew `keepUntil`
-  of this popup (the browser's memory is dropped after 120 days); the phone keyboard
-  (`visualViewport`); a real countdown and "Send a new code" in `SignUpFrame`, with a spam-folder line
-  and a live region for the resent code. Archive old endless forms: `servedAfter` reads 200 rows, the
-  oldest start first.
+- Archive old endless forms: `servedAfter` reads 200 rows, the oldest start first.
 - **For PR 1.4**: a change of a draft must name its new keys too (`required`). **For PR 3.1**: the buyer
   site must accept an offer on a sign-up form before the API sends one.
-- **Before it is switched on**: bot control at the edge (`FE-20261129-edge-waf-bot-control`), the
-  hourly cap of code mails sized for the traffic, a test that a used-up popup share leaves checkout
-  sign-in working, and a line in the privacy policy (lawyer).
+- **Before it is switched on**: see the next section.
+
+## Guest sign-up PR 1.3: the popup on the buyer site (26 Dec 2026)
+
+The form of PR 1.1 works for guests. **It is off**: no sign-up popup exists until an admin writes one and a
+second person approves it, and it must not be approved before the list at the end of this section is done
+(the review window says so). No migration, no new permission key.
+
+- **Which popup** (`popup-memory.ts`, `firstAllowed`): by rank, among those this browser may see now. A
+  sign-up form is for guests, so a member goes on to the next one, and nothing below it is drawn before the
+  session is read, or when the API could not say who is here (`sessionUnknown`). A visit in which somebody was
+  logged in gets no form any more, so none opens at a log-out (`mp-popup-member`, sessionStorage). From its page of the visit on (`pageNumber`, every page counts, per tab) it opens on the
+  first page that allows popups. Before that page it keeps the visit's one place, so no lower promotion
+  takes it from a guest who may still see the form. A popup ranked above it still comes first.
+- **Comparison** (`comparison-group.ts`, `mp-sign-up-group` in localStorage): `A` or `B`, drawn when a
+  guest reaches the form's page, B with `holdoutPercent`. Only the letter and its time, 90 days at most.
+  B sees nothing, but at the moment A would see the form the browser keeps a view, a close and the global
+  rest, and counts `shown` and `closed`. No letter is drawn, sent or counted with Global Privacy Control,
+  with blocked storage, or in a browser somebody logged in to before; those see the form. `holdoutPercent`
+  0 ends the comparison: everybody is A.
+- **Steps**: `reportSignUpStep` posts to `/api/popup/sign-up-step`, each step once per showing. An
+  account made with a code in the log-in dialog the guest went on to counts as `account-created` too, its other
+  steps do not. The ordinary
+  counts (`/api/popup/event`) go on for A; `used` is only a log-in that came of the form.
+- **Form** (`sign-up-popup.tsx`): the emailed-code sign-in of the log-in dialog, shared as
+  `account/use-email-code.ts`, in the window of the preview (`sign-up-frame.tsx`). A password, a forgotten
+  one and a Market without codes go on in the log-in dialog with the address filled in. Google and Facebook
+  show under the email when the Market has them. Once a code was asked for, a press beside the window or a
+  pull does nothing; the close button and Esc work on every step.
+- **Reload**: `mp-popup-sign-up` in sessionStorage (10 minutes, no address) opens the code step again, not
+  as a new view. Another page of the visit does not. Closing it leaves the code itself for checkout.
+- **Phone keyboard**: `use-visible-room.ts` measures `visualViewport`; the sheet is at most 90% of what the
+  keyboard leaves, and the field and its button are scrolled into sight.
+- **After the log-in** the page's `h1` takes the keyboard and "You're logged in" is read out.
+- **Later**: a reload on the Welcome step, and a word after a log-in at Google that worked
+  (`FE-20261226-sign-up-popup-welcome-reload`).
+- **Memory**: a form has no end date, so its key is renewed whenever it is in an answer.
+- **Deploy**: all API nodes, then the site and the admin panel. An older site drops the form.
+- **Rollback**: pause the form first; an older API still serves it but refuses to resume it.
+- **Before a sign-up form is approved**: bot control at the edge (`FE-20261129-edge-waf-bot-control`); the
+  hourly cap of code mails sized for the traffic; the Privacy policy names the source and the comparison
+  group, for accounts made anywhere on the site (**still to be written**, by the lawyer; no starting text has
+  it); the Cookie policy names the two notes in the browser (the AU starting text does; a page published
+  earlier must be changed by hand). Source totals leave out browsers without a letter, so compare by arm. A test that a used-up popup share leaves checkout sign-in
+  working is in `customer-email-code.e2e.spec.ts`.
+
+## Guest sign-up PR 1.4: the Market switch, and pictures (26 Dec 2026)
+
+- **Switch**: Market config `guestSignUpForms.enabled`, off when false or absent (AU: false). While it is
+  off approve and resume refuse a sign-up form (`storefront.popup-target-not-served`, `content.layout`:
+  `switched-off`), the public answer has none, one approved before gets the attention `sign-up-off`, and
+  `signUpForms: false` in the popup's detail lets the panel say why. Writing, previewing, sending for
+  approval, pausing and archiving go on. It is configuration, not a panel setting: turning it on is a
+  reviewed change and a restart, after the list "Before a sign-up form is approved" above.
+- **Content**: `look` is `text`, `picture-text` or `designed`; the last two have `art`: `desktop` (tall 4:5,
+  beside the form), `phone` (wide 8:3, above it, or null) and `description`, once for the default language
+  and once per language under `byLanguage` (at most 8). `description: null` says that the picture has no
+  words; only `picture-text` may. A change of a draft names `look`, `art` and `art.byLanguage`, so an older
+  panel cannot drop them unseen. A form saved before reads as `text`. No migration: the content CHECK
+  names no key of it, and `art` counts in the 8 KB of a version.
+- **No offer**: `offer` stays refused. The panel warns about an amount in a description, and the approver
+  confirms that no picture promises one; nothing can read a picture, so that check is a person's. Offers
+  are PR 3.1 and need the owner's word.
+- **Language**: a buyer sees the picture of their own language. Without one: the default language's only
+  when it has no words, else the text look. The descriptions are typed beside their picture and are not
+  in the translation store.
+- **Library**: the tall picture is a `mobile` upload, the wide one a slide upload alone (`shape=wide`).
+- **Buyer site**: the headline is always live text and names the window; the form is never on a picture;
+  the code and Welcome steps have none. Beside the form from 760 by 560 px, above it on a narrower window
+  700 px high (`use-art-place.ts`, in em, so larger text counts as a smaller window). The text look stands
+  in with the text and the benefits when there is no room, no phone picture, "Large" text on a phone, a
+  picture that fails a check or does not load, or a browser somebody logged in on before. A designed
+  picture is shown whole and replaces the text and the benefits; its description describes the window.
+- **Panel**: the approval shows the pictures and words of every language, and asks for a second tick when
+  a picture was sent without words.
+- **Deploy**: all API nodes, then site and admin. **Rollback**: pause the sign-up forms first
+  and approve none until rolled forward, as an older API has no switch; it also
+  cannot read a form that has `look` or `art`.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
@@ -1059,9 +1129,8 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
   so a late or repeated delivery converges.
 - One text per heading, paragraph, list item, FAQ title, question and answer, and image-text
   heading, body and button label, keyed `page.<page>.<placement id>.<path>`; a legal page (terms,
-  privacy, seller-terms) uses `legal.<page>.`, so every translation needs a second person
-  (languages' legal key rule) and Terms and Privacy count in a language's publish gate (lawyer
-  sign-off). Keys are of the new kind `page`: a release sync never touches them, a page sync
+  privacy, cookies, seller-terms) has no such texts: nobody translates it and buyers read it in English in every language
+  (ADR-0068 decision 7, languages notes "Legal pages in English only"). Keys are of the new kind `page`: a release sync never touches them, a page sync
   never touches a code key, and they are not in the site catalogue.
 - The English is an ICU message with `'`, `{`, `}`, `<`, `>` quoted. A paragraph's links become
   numbered tags (`Read our <l1>returns policy</l1>.`): a translator may move them, the checks
@@ -1078,9 +1147,9 @@ starts working with PR 1.3. One migration (CHECKs only); no new permission key.
 ## Cookie policy page (translation plan PR 0.5b, 25 Dec 2026)
 
 - System page `cookies` (`system.info`, legal) at `/cookie-policy`: what the shop keeps in a browser,
-  each cookie by name with its purpose and its life. `/cookies` stays the consent settings page. The
-  key is `cookies` because a language's publish gate asks for `legal.cookies.*`; publishing the page
-  writes those keys, so the gate's "English missing" for it ends there.
+  each cookie by name with its purpose and its life. `/cookies` stays the consent settings page. A
+  language's publish gate asks for it by its key `cookies`; once it is published, the gate's "No English
+  yet" for it ends.
 - The two pages link to each other. The link on `/cookies` shows only once the policy is published;
   the link back is built into the route, so an edit of the text cannot lose it. It is not in the
   footer: an admin can add it there or in a menu (information page "Cookie policy").
@@ -1707,7 +1776,7 @@ placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display:
 
 Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-page translation above is extended, not copied.
 
-- Pages with translatable texts: information pages (`page.<key>.`, legal `legal.<key>.`), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.
+- Pages with translatable texts: information pages (`page.<key>.`; not the legal pages), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.
 - Publishing such a page records `storefront.info-page-published.v1` as before (the type name is kept for the stored events); the same subscriber `storefront.sync-info-page-texts` re-reads the page's published version and syncs its texts. A scheduled publish goes through the same publish function.
 - Texts added: banner title, subtitle and button label (`<id>.title|subtitle|cta`), info-strip item text (`<id>.i<n>`), tile title (`<id>.t<n>`), the title of a product shelf, category circles and sellers-near-you (`<id>.title`). Section titles are `<prefix>section.<section id>.title`, from the section's stable id (an implied section's id is its placement id), so moving or reordering a section never loses its translation. Only shown sections are synced. An archived page is not synced again; its earlier texts stay in the languages module (nobody reads them, and an unarchived page syncs on its next publish). Publish, the scheduled publish and the automatic return all go through one function, so all three record the event.
 - `GET storefront/pages/:key?language=` (home) and `GET storefront/landing/:slug?language=` answer `slots` and `layout` with each Reviewed translation in place; a missing or unreadable text, a section title over 80 characters, the default language or a language not Published answers the English. The read's server-side `textPrefix` is never sent to the buyer. The buyer site passes its locale on both reads.

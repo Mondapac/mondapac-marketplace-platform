@@ -7,18 +7,18 @@ import type {
   EndsBy,
 } from '../application/ports/coupon-figures.reader';
 import type {
-  ApologyCouponUse,
+  CouponOrderUse,
   CouponFigures,
   DiscountCostRequest,
   PromotionCodeKind,
 } from '../contracts/promotions-reporting.facade';
 import { codeKindOf } from '../domain/discount-cost';
+import type { SystemPurpose } from '../domain/promotion';
+import { couponUsesOf } from './coupon-uses';
 
 type Where = Prisma.PromotionsBatchCodeWhereInput;
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
-/** The orders one read of their discounts names. */
-const ORDERS_PER_READ = 1_000;
 
 /**
  * {@link CouponFiguresReader} on the promotions schema, scoped by `marketId`. Every generated code
@@ -39,11 +39,11 @@ export class PrismaCouponFiguresReader implements CouponFiguresReader {
         id: { in: [...promotionIds] },
         type: { in: ['CART_CODE', 'BATCH_CODE'] },
       },
-      select: { id: true, type: true },
+      select: { id: true, type: true, systemPurpose: true },
     });
     return new Map(
       rows.flatMap((row) => {
-        const kind = codeKindOf(row.type);
+        const kind = codeKindOf(row.type, row.systemPurpose as SystemPurpose | null);
         return kind === null ? [] : [[row.id, kind] as const];
       }),
     );
@@ -122,44 +122,10 @@ export class PrismaCouponFiguresReader implements CouponFiguresReader {
     return { ready, endingSoon };
   }
 
-  async apologyUses(
+  apologyUses(
     market: MarketContext,
-    { window, currency }: DiscountCostRequest,
-  ): Promise<readonly ApologyCouponUse[]> {
-    const tx = this.prisma.tx(market);
-    const confirmedAt = { gte: toDate(window.from), lt: toDate(window.to) };
-    const uses = await tx.promotionsCodeUse.findMany({
-      where: {
-        marketId: market.marketId,
-        status: 'CONFIRMED',
-        confirmedAt,
-        code: { is: { couponGrant: { is: { source: 'APOLOGY', testMode: false } } } },
-      },
-      select: { orderId: true },
-    });
-    const found: ApologyCouponUse[] = [];
-    for (let start = 0; start < uses.length; start += ORDERS_PER_READ) {
-      // An order takes one code, so its redemption with a code is this coupon's.
-      const rows = await tx.promotionsRedemption.findMany({
-        where: {
-          marketId: market.marketId,
-          tenantId: market.tenantId,
-          orderId: { in: uses.slice(start, start + ORDERS_PER_READ).map((use) => use.orderId) },
-          codeHash: { not: null },
-          currency,
-          status: 'CONFIRMED',
-          confirmedAt,
-        },
-        select: { orderId: true, promotionKey: true, amountMinor: true },
-      });
-      found.push(
-        ...rows.map((row) => ({
-          orderId: row.orderId as Id<'Order'>,
-          key: row.promotionKey,
-          amount: row.amountMinor,
-        })),
-      );
-    }
-    return found;
+    request: DiscountCostRequest,
+  ): Promise<readonly CouponOrderUse[]> {
+    return couponUsesOf(this.prisma, market, request, 'APOLOGY');
   }
 }

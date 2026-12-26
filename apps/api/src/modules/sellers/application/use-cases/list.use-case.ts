@@ -103,7 +103,6 @@ export const SELLER_LIST_HEALTH_DAYS = 3;
 
 /** The counts of the `identity` state tabs (R-6); null when the actor may not see states. */
 export interface StateTabCounts {
-  readonly changesNeeded: number;
   readonly notApproved: number;
   readonly approved: number;
   readonly suspended: number;
@@ -229,10 +228,10 @@ export class SellerList extends UseCase<SellerListInput, SellerListPage, SellerL
       let idPage;
       try {
         idPage = await directory.idsByState(context, {
-          state: STATE_TABS[request.tab].state,
+          state: STATE_TABS[request.tab],
           before,
           limit: request.limit,
-          reapplyLimitReached: STATE_TABS[request.tab].reapplyLimitReached,
+          reapplyLimitReached: null,
         });
       } catch (error) {
         return this.identityFailed(context, error);
@@ -341,9 +340,11 @@ export class SellerList extends UseCase<SellerListInput, SellerListPage, SellerL
           const rows =
             request.tab === 'awaiting-review'
               ? await list.awaitingReview(market, pageQuery)
-              : request.tab === 'incomplete'
-                ? await list.incomplete(market, pageQuery)
-                : await list.all(market, pageQuery);
+              : request.tab === 'changes-needed'
+                ? await list.changesNeeded(market, pageQuery)
+                : request.tab === 'incomplete'
+                  ? await list.incomplete(market, pageQuery)
+                  : await list.all(market, pageQuery);
           return ok({ counts, rows });
         },
         { readOnly: true },
@@ -535,18 +536,15 @@ export function listIdentityFailed(
   return err({ code: 'sellers.unavailable' });
 }
 
-export function stateTabCounts(answer: {
+export const stateTabCounts = ({
+  counts,
+}: {
   readonly counts: SellerStateCounts;
-  readonly rejectedLimitReached: number;
-}): StateTabCounts {
-  const { counts, rejectedLimitReached } = answer;
-  return {
-    changesNeeded: counts[STATE_TABS['changes-needed'].state] - rejectedLimitReached,
-    notApproved: rejectedLimitReached,
-    approved: counts[STATE_TABS.approved.state],
-    suspended: counts[STATE_TABS.suspended.state],
-  };
-}
+}): StateTabCounts => ({
+  notApproved: counts[STATE_TABS['not-approved']],
+  approved: counts[STATE_TABS.approved],
+  suspended: counts[STATE_TABS.suspended],
+});
 
 export function rowOf(
   row: ListedSeller,

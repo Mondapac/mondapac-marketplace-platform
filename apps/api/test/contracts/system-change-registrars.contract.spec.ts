@@ -44,6 +44,7 @@ const REGISTERING_MODULES: readonly (readonly [string, string])[] = [
   ['commission-payouts', 'money'],
   ['identity', 'people'],
   ['memberships', 'money'],
+  ['notifications', 'content'],
   ['settings', 'marketplace'],
   ['shipping', 'delivery'],
   // system-requests owns only review-policy, which the facade never takes: an impostor of it
@@ -117,6 +118,7 @@ const REGISTERED_KINDS: readonly (readonly [string, string, string, string, stri
   ],
   ['memberships.plan-publish', 'memberships', 'money', 'review', null],
   ['memberships.program-status', 'memberships', 'money', 'review', null],
+  ['notifications.mail-text', 'notifications', 'content', 'review', null],
   ['settings.market-setting', 'settings', 'marketplace', 'review', null],
   ['shipping.delivery-settings', 'shipping', 'delivery', 'review', null],
   ['shipping.fleet-selection', 'shipping', 'delivery', 'review', null],
@@ -293,7 +295,7 @@ describe('the kinds the booted application registers', () => {
     expect(registered).toEqual(REGISTERED_KINDS);
   });
 
-  it('come from exactly the eight registering modules, each in an area it owns', () => {
+  it('come from exactly the nine registering modules, each in an area it owns', () => {
     const modules = new Set(registry.kinds().map((kind) => registry.find(kind)!.module));
     expect([...modules].sort()).toEqual(REGISTERING_MODULES.map(([name]) => name));
     for (const kind of registry.kinds()) {

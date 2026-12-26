@@ -8,10 +8,12 @@ import {
 import { buildManifest, fingerprintOf, type Manifest } from '@mondapac/translation-kit';
 import ExcelJS from 'exceljs';
 import { Client } from 'pg';
+import { CATALOGUE_KINDS } from '../../src/modules/languages/domain/translation';
 import { fullTranslatorAccess } from '../../src/modules/languages/application/testing/in-memory-translator-scopes';
 import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
+import type { KeyMove } from '../../src/modules/languages/application/ports/translation-manifest-source';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
 import { ExportTranslations } from '../../src/modules/languages/application/use-cases/export-translations.use-case';
 import { ListTranslationFileParts } from '../../src/modules/languages/application/use-cases/list-translation-file-parts.use-case';
@@ -26,15 +28,20 @@ import { ReadTranslationCatalogue } from '../../src/modules/languages/applicatio
 import { SaveTranslation } from '../../src/modules/languages/application/use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
 import { SyncPageTexts } from '../../src/modules/languages/application/use-cases/sync-page-texts.use-case';
+import { SyncMailText } from '../../src/modules/languages/application/use-cases/sync-mail-text.use-case';
+import { CountMailLanguages } from '../../src/modules/languages/application/use-cases/count-mail-languages.use-case';
 import { ReadPageTexts } from '../../src/modules/languages/application/use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from '../../src/modules/languages/application/use-cases/read-reviewed-page-keys.use-case';
 import { PrismaRawReadPort } from '../../src/platform/persistence/raw-reads/prisma-raw-read-port';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { MAIL_KEY_MOVES } from '../../src/platform/mail/texts/body-carry-over';
+import { TYPED_MAILS } from '../../src/platform/mail/texts/mail-registry';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { createXlsxParser } from '../../src/platform/xlsx-import/xlsx-import-parser';
 import { ExceljsTranslationWorkbook } from '../../src/modules/languages/infrastructure/exceljs-translation-workbook';
+import { FakeStepUp } from '../support/step-up-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { describeTranslationListAtSize } from './languages-translation-list.db-suite';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -102,6 +109,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
       translators: fullTranslatorAccess,
+      stepUp: new FakeStepUp(),
     };
     languages.rows.set(market.marketId, [
       {
@@ -308,7 +316,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         ok: true,
         value: [
           [...(await deps.translations.reviewedTexts(market, 'fa')).keys()],
-          [...(await deps.translations.previewTexts(market, 'fa')).keys()],
+          [...(await deps.translations.previewTexts(market, 'fa', CATALOGUE_KINDS)).keys()],
         ],
       }),
       { readOnly: true },
@@ -721,6 +729,489 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       { key: 'admin-panel.bulk.three', status: 'draft', approved_by_account_id: null },
       { key: 'admin-panel.bulk.two', status: 'reviewed', approved_by_account_id: writer },
     ]);
+  });
+
+  it('takes a live text back when a release finds a claim in it, and says that it judged', async () => {
+    manifest = manifestOf(BASE + 910, { ...SITE, claims: { one: 'Good food', two: 'Good day' } });
+    ok(await sync(market));
+    for (const key of ['claims.one', 'claims.two']) {
+      ok(await save({ language: 'fa', key, text: 'خوب', expectedVersion: 0 }));
+    }
+    // As if it had gone live before the list held the word.
+    await sql.query(
+      `UPDATE languages.translations SET text = 'غذای حلال'
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.one'`,
+      [market.marketId],
+    );
+    manifest = manifestOf(BASE + 911, { ...SITE, claims: { one: 'Good food', two: 'Good day' } });
+    ok(await sync(market));
+    const rows = await sql.query(
+      `SELECT key, status, sensitive, version FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key LIKE 'claims.%' ORDER BY key`,
+      [market.marketId],
+    );
+    expect(rows.rows).toEqual([
+      { key: 'claims.one', status: 'needs-approval', sensitive: true, version: 2 },
+      { key: 'claims.two', status: 'reviewed', sensitive: false, version: 1 },
+    ]);
+    const history = await sql.query(
+      `SELECT version, action, status, changed_by_kind, changed_by_account_id
+         FROM languages.translation_revisions WHERE market_id = $1 AND key = 'claims.one'
+        ORDER BY version DESC LIMIT 1`,
+      [market.marketId],
+    );
+    expect(history.rows).toEqual([
+      {
+        version: 2,
+        action: 'rejudge',
+        status: 'needs-approval',
+        changed_by_kind: 'system',
+        changed_by_account_id: null,
+      },
+    ]);
+    const release = await sql.query(
+      `SELECT claims_release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(release.rows).toEqual([{ claims_release: String(BASE + 911) }]);
+    // An AI text that one person approved is a draft again; a node of an older release voids the note.
+    await sql.query(
+      `UPDATE languages.translations SET text = 'غذای حلال', status = 'reviewed', author_kind = 'ai',
+              author_account_id = NULL, ai_model = 'm', ai_run = 'r', approved_by_account_id = $2
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+      [market.marketId, checker],
+    );
+    ok(await sync(market));
+    const draft = await sql.query(
+      `SELECT status, ai_doubts, approved_by_account_id FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+      [market.marketId],
+    );
+    expect(draft.rows).toEqual([
+      { status: 'draft', ai_doubts: ['new-claim'], approved_by_account_id: null },
+    ]);
+    const current = manifest;
+    manifest = { ...current, release: current.release - 1 };
+    ok(await save({ language: 'fa', key: 'claims.one', text: 'خوب', expectedVersion: 2 }));
+    manifest = current;
+    const voided = await sql.query(
+      `SELECT claims_release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(voided.rows).toEqual([{ claims_release: null }]);
+    // A run that began before that save may not say that it judged everything.
+    const recordAfter = (olderSaves: number) =>
+      db.unitOfWork.run<boolean, never>(market, async () => ({
+        ok: true,
+        value: await deps.translations.recordClaimsJudged(market, current.release, olderSaves),
+      }));
+    expect(await recordAfter(0)).toEqual({ ok: true, value: false });
+    expect(await recordAfter(1)).toEqual({ ok: true, value: true });
+    // The system only takes a text back: it makes none live, and does nothing in a person's name.
+    const insert = (action: string, status: string, kind: string) =>
+      sql.query(
+        `INSERT INTO languages.translation_revisions
+           (id, market_id, tenant_id, translation_id, language, key, version, action, text, status,
+            english_fingerprint, changed_at, changed_by_kind, changed_by_account_id)
+         SELECT $2, market_id, tenant_id, id, language, key, 99, $3, text, $4, english_fingerprint,
+                now(), $5::text, CASE WHEN $5::text = 'person' THEN $6::uuid END
+           FROM languages.translations
+          WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+        [market.marketId, ids.next(), action, status, kind, writer],
+      );
+    for (const [action, status, kind] of [
+      ['rejudge', 'reviewed', 'system'],
+      ['approve', 'needs-approval', 'system'],
+      ['rejudge', 'needs-approval', 'person'],
+    ] as const) {
+      await expect(insert(action, status, kind)).rejects.toMatchObject({ code: CHECK });
+    }
+    await expect(
+      sql.query(
+        `UPDATE languages.translation_release SET claims_release = release + 1 WHERE market_id = $1`,
+        [market.marketId],
+      ),
+    ).rejects.toMatchObject({ code: CHECK });
+  });
+
+  it('carries the texts of a mail body over to the parts it was cut into, in one unit', async () => {
+    const mail = 'notifications.order-shipped';
+    const { parts } = TYPED_MAILS[mail];
+    const move = MAIL_KEY_MOVES.find(({ from }) => from === `${mail}.body`)!;
+    const english =
+      'Shipped\n\nGood news: a seller has shipped part of your order.\n\nOrder reference: {reference}\nCarrier: {carrier}{tracking}\n\nView your order (you will be asked to sign in):\n{orderUrl}\n';
+    expect(fingerprintOf(english)).toBe(move.fingerprint);
+    const withMail = (release: number, texts: ReadonlyMap<string, string>) =>
+      buildManifest({
+        site: SITE,
+        identityMail: {},
+        notifications: texts,
+        panels: PANELS,
+        release,
+      });
+    const last = await sql.query<{ release: string }>(
+      `SELECT release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    const release = Number(last.rows[0]!.release);
+    const before = deps;
+    manifest = withMail(release + 1, new Map([[`${mail}.body`, english]]));
+    ok(await sync(market));
+    const saved = ok(
+      await save({
+        language: 'fa',
+        key: `${mail}.body`,
+        text: 'ارسال شد\n\nخبر خوب: ارسال شد.\n\nمرجع سفارش: {reference}\nشرکت حمل: {carrier}{tracking}\n\nمشاهده (وارد شوید):\n{orderUrl}\n',
+        expectedVersion: 0,
+      }),
+    );
+    manifest = withMail(
+      release + 2,
+      new Map(parts.map((part) => [`${mail}.${part.id}`, part.text])),
+    );
+    deps = { ...deps, manifest: { current: () => manifest, moves: () => MAIL_KEY_MOVES } };
+    const results = await Promise.all([sync(market), sync(market)]);
+    deps = before;
+    expect(results.map((r) => ok(r).carried).sort()).toEqual([0, 6]);
+    const rows = await sql.query(
+      `SELECT t.key, t.text, t.status, t.author_account_id AS author, r.action, r.version
+         FROM languages.translations t
+         JOIN languages.translation_revisions r ON r.translation_id = t.id
+        WHERE t.market_id = $1 AND t.language = 'fa' AND t.key LIKE $2 ORDER BY t.key`,
+      [market.marketId, `${mail}.%`],
+    );
+    const row = (name: string, text: string) => ({
+      key: `${mail}.${name}`,
+      text,
+      status: saved.row.status,
+      author: writer,
+      action: 'save',
+      version: 1,
+    });
+    expect(rows.rows).toEqual([
+      expect.objectContaining({ key: `${mail}.body`, status: 'obsolete' }),
+      row('button', 'مشاهده'),
+      row('button-note', 'وارد شوید'),
+      row('carrier', 'شرکت حمل'),
+      row('heading', 'ارسال شد'),
+      row('opening', 'خبر خوب: ارسال شد.'),
+      row('reference', 'مرجع سفارش'),
+    ]);
+  });
+
+  it('carries approved, AI and Changed texts over with what they had, within the CHECKs', async () => {
+    const cases = ['approved', 'ai-draft', 'ai-approved', 'changed', 'under-way'] as const;
+    const body = 'Sent\n\nYour halal order is on its way.';
+    const text = 'ارسال شد\n\nسفارش حلال شما در راه است.';
+    const last = await sql.query<{ release: string }>(
+      `SELECT release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    let release = Number(last.rows[0]?.release ?? BASE + 900);
+    const approveOf = async (key: string) =>
+      ok(
+        await new ApproveTranslation(gate, deps).execute(as(market, checker), {
+          language: 'fa',
+          key,
+          expectedVersion: 1,
+        }),
+      );
+    const nextRelease = (site: Record<string, unknown>) => {
+      release += 1;
+      manifest = manifestOf(release, { ...SITE, cut: site });
+    };
+    const bodies = (changed: string) =>
+      Object.fromEntries(
+        cases.map((name) => [name, { body: name === 'changed' ? changed : body }]),
+      );
+    nextRelease(bodies('Gone\n\nYour halal order left.'));
+    ok(await sync(market));
+    for (const name of ['approved', 'changed', 'under-way']) {
+      const key = `cut.${name}.body`;
+      ok(await save({ language: 'fa', key, text, expectedVersion: 0 }));
+      if (name !== 'under-way') await approveOf(key);
+    }
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Persian');
+    sheet.addRow(['Key', 'Fingerprint', 'AI draft: Persian', 'Check', 'Details', 'Model', 'Run']);
+    for (const name of ['ai-draft', 'ai-approved']) {
+      sheet.addRow([
+        `cut.${name}.body`,
+        fingerprintOf(body),
+        text,
+        'meaning',
+        'meaning: sent',
+        'model-1',
+        'r1',
+      ]);
+    }
+    const brought = ok(
+      await new ImportTranslations(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        data: Buffer.from(await book.xlsx.writeBuffer()).toString('base64'),
+        aiDrafts: true,
+      }),
+    );
+    expect(brought).toMatchObject({ drafts: 2, refusedRows: [] });
+    await approveOf('cut.ai-approved.body');
+    nextRelease(bodies(body));
+    ok(await sync(market));
+
+    nextRelease(
+      Object.fromEntries(
+        cases.map((name) => [
+          name,
+          { heading: 'Sent', opening: 'Your halal order is on its way.' },
+        ]),
+      ),
+    );
+    const before = deps;
+    const moves: readonly KeyMove[] = cases.map((name) => ({
+      from: `cut.${name}.body`,
+      fingerprint: fingerprintOf(body),
+      into: [`cut.${name}.heading`, `cut.${name}.opening`],
+      split: (own) => {
+        const [heading, opening] = own.split('\n\n');
+        return new Map([
+          [`cut.${name}.heading`, heading!],
+          [`cut.${name}.opening`, opening!],
+        ]);
+      },
+    }));
+    deps = { ...deps, manifest: { current: () => manifest, moves: () => moves } };
+    // A save under way holds its key: the sync waits for it and carries the words it leaves behind.
+    await sql.query('BEGIN');
+    await sql.query(
+      `SELECT 1 FROM languages.translation_keys
+        WHERE market_id = $1 AND key = 'cut.under-way.body' FOR SHARE`,
+      [market.marketId],
+    );
+    const running = sync(market);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sql.query(
+      `UPDATE languages.translations SET text = $2
+        WHERE market_id = $1 AND language = 'fa' AND key = 'cut.under-way.body'`,
+      [market.marketId, text.replace('ارسال شد', 'فرستاده شد')],
+    );
+    await sql.query('COMMIT');
+    const report = ok(await running);
+    deps = before;
+    expect(report).toMatchObject({ outcome: 'synced', carried: 10 });
+
+    const rows = await sql.query<Record<string, unknown>>(
+      `SELECT t.key, t.text, t.status, t.author_kind AS author, t.author_account_id AS person,
+              t.approved_by_account_id AS approver, t.version,
+              (SELECT array_agg(r.action || ':' || r.status || ':' || r.changed_by_kind ORDER BY r.version)
+                 FROM languages.translation_revisions r WHERE r.translation_id = t.id) AS history
+         FROM languages.translations t
+        WHERE t.market_id = $1 AND t.language = 'fa' AND t.key LIKE 'cut.%.heading' ORDER BY t.key`,
+      [market.marketId],
+    );
+    const ai = { author: 'ai', person: null };
+    const person = { author: 'person', person: writer };
+    const approved = { status: 'reviewed', approver: checker, version: 2 };
+    const row = (name: string, facts: object) => ({
+      key: `cut.${name}.heading`,
+      text: 'ارسال شد',
+      ...facts,
+    });
+    expect(rows.rows).toEqual([
+      row('ai-approved', {
+        ...ai,
+        ...approved,
+        history: ['save:draft:ai', 'approve:reviewed:person'],
+      }),
+      row('ai-draft', {
+        ...ai,
+        status: 'draft',
+        approver: null,
+        version: 1,
+        history: ['save:draft:ai'],
+      }),
+      row('approved', {
+        ...person,
+        ...approved,
+        history: ['save:needs-approval:person', 'approve:reviewed:person'],
+      }),
+      row('changed', {
+        ...person,
+        status: 'changed',
+        approver: checker,
+        version: 1,
+        history: ['save:changed:person'],
+      }),
+      row('under-way', {
+        ...person,
+        text: 'فرستاده شد',
+        status: 'needs-approval',
+        approver: null,
+        version: 1,
+        history: ['save:needs-approval:person'],
+      }),
+    ]);
+  });
+
+  describe('the text of a mail that an admin put in force (email texts plan PR 1.3)', () => {
+    const MAIL = 'notifications.order-ready';
+    const HEADING = `${MAIL}.heading`;
+    const ADDED = `${MAIL}.added-1`;
+    let release: number;
+    const releaseWith = async (heading: string) => {
+      release += 1;
+      const next = manifestOf(release, SITE);
+      const key = { key: HEADING, kind: 'email', english: heading } as const;
+      const keys = [...next.keys, { ...key, fingerprint: fingerprintOf(heading) }];
+      manifest = { ...next, keys };
+      ok(await sync(market));
+    };
+    const follow = async (
+      revision: number,
+      sameMeaningSince: number,
+      texts: Record<string, string>,
+      target = market,
+    ) =>
+      ok(
+        await new SyncMailText(gate, deps).execute(testCallContext(target, 'system'), {
+          mail: MAIL,
+          revision,
+          sameMeaningSince,
+          inForce: true,
+          parts: Object.entries(texts).map(([id, english]) => ({ id, english })),
+        }),
+      );
+    const keyRow = async (key: string) =>
+      (
+        await sql.query(
+          `SELECT english, fingerprint, state, edited, code_english, code_fingerprint
+             FROM languages.translation_keys WHERE market_id = $1 AND key = $2`,
+          [market.marketId, key],
+        )
+      ).rows[0] as Record<string, unknown> | undefined;
+    const row = async () =>
+      (
+        await sql.query(
+          `SELECT text, status, version, english_fingerprint FROM languages.translations
+            WHERE market_id = $1 AND language = 'fa' AND key = $2`,
+          [market.marketId, HEADING],
+        )
+      ).rows[0] as Record<string, unknown> | undefined;
+
+    beforeAll(async () => {
+      const last = await sql.query<{ release: string }>(
+        `SELECT release FROM languages.translation_release WHERE market_id = $1`,
+        [market.marketId],
+      );
+      release = Number(last.rows[0]?.release ?? BASE + 2000);
+      await releaseWith('On its way');
+    });
+
+    it('moves the key, then its translations after a small fix, with a revision of the system', async () => {
+      ok(await save({ language: 'fa', key: HEADING, text: 'در راه است', expectedVersion: 0 }));
+      expect(await follow(1, 1, { heading: 'It left today', 'added-1': 'Thanks.' })).toEqual({
+        outcome: 'synced',
+        moved: 2,
+        kept: 0,
+      });
+      expect(await keyRow(HEADING)).toEqual({
+        english: 'It left today',
+        fingerprint: fingerprintOf('It left today'),
+        state: 'active',
+        edited: true,
+        code_english: 'On its way',
+        code_fingerprint: fingerprintOf('On its way'),
+      });
+      expect(await keyRow(ADDED)).toMatchObject({ edited: true, code_english: null });
+      expect(await row()).toMatchObject({ status: 'changed', version: 2 });
+      ok(await save({ language: 'fa', key: HEADING, text: 'امروز رفت', expectedVersion: 2 }));
+      expect(await follow(2, 1, { heading: 'It left today!', 'added-1': 'Thanks.' })).toMatchObject(
+        { kept: 1 },
+      );
+      expect(await row()).toEqual({
+        text: 'امروز رفت',
+        status: 'reviewed',
+        version: 4,
+        english_fingerprint: fingerprintOf('It left today!'),
+      });
+      const revisions = await sql.query(
+        `SELECT version, action, changed_by_kind FROM languages.translation_revisions
+          WHERE market_id = $1 AND key = $2 ORDER BY version`,
+        [market.marketId, HEADING],
+      );
+      expect(revisions.rows.at(-1)).toEqual({
+        version: 4,
+        action: 'follow',
+        changed_by_kind: 'system',
+      });
+      const count = await new CountMailLanguages(gate, deps).execute(
+        testCallContext(market, 'anonymous'),
+        { mail: MAIL },
+      );
+      expect(count).toEqual({ ok: true, value: 1 });
+      const catalogue = ok(
+        await new ReadTranslationCatalogue(gate, deps).execute(
+          testCallContext(market, 'anonymous'),
+          { language: 'fa' },
+        ),
+      );
+      expect(catalogue?.follows[HEADING]).toBe(fingerprintOf('It left today!'));
+    });
+
+    it('is not moved by a release, nor by late, repeated or concurrent deliveries', async () => {
+      await releaseWith('On the road');
+      expect(await keyRow(HEADING)).toMatchObject({
+        english: 'It left today!',
+        code_english: 'On the road',
+      });
+      const texts = { heading: 'It left today!', 'added-1': 'Thanks.' };
+      const again = await Promise.all([
+        follow(1, 1, { heading: 'It left today' }),
+        follow(2, 1, texts),
+        follow(2, 1, texts),
+      ]);
+      expect(again.map(({ outcome }) => outcome)).toEqual(['late', 'up-to-date', 'up-to-date']);
+      expect(await row()).toMatchObject({ status: 'reviewed', version: 4 });
+    });
+
+    it('is of its own Market', async () => {
+      const others = await sql.query(
+        `SELECT count(*)::int AS n FROM languages.mail_text_syncs
+          WHERE market_id = $1 AND mail = $2`,
+        [market.marketId, MAIL],
+      );
+      expect(others.rows).toEqual([{ n: 1 }]);
+    });
+
+    it('goes back to the English of the code', async () => {
+      await follow(3, 3, {});
+      expect(await keyRow(HEADING)).toEqual({
+        english: 'On the road',
+        fingerprint: fingerprintOf('On the road'),
+        state: 'active',
+        edited: false,
+        code_english: null,
+        code_fingerprint: null,
+      });
+      expect(await keyRow(ADDED)).toMatchObject({ state: 'obsolete', edited: false });
+      expect(await row()).toMatchObject({ status: 'changed' });
+    });
+
+    it.each([
+      ['an edit of a key that is not a mail', `edited = true`, 'header.search'],
+      [
+        'code English of a key that nobody edited',
+        `code_english = 'x', code_fingerprint = '0123456789ab'`,
+        HEADING,
+      ],
+      ['an edit of an obsolete key', `edited = true`, ADDED],
+      ['code English without its fingerprint', `edited = true, code_english = 'x'`, HEADING],
+    ])('is refused by the database: %s', async (_name, change, key) => {
+      await expect(
+        sql.query(
+          `UPDATE languages.translation_keys SET ${change} WHERE market_id = $1 AND key = $2`,
+          [market.marketId, key],
+        ),
+      ).rejects.toMatchObject({ code: CHECK });
+    });
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {

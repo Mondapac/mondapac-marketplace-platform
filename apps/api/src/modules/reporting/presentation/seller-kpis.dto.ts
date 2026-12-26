@@ -211,7 +211,7 @@ export class SellerNetEarningsBody {
     type: String,
     description:
       'Net earnings in minor units, without GST: sales after refunds, minus commission (net of ' +
-      'returned commission) and seller-funded cashback. Null while not `ready`.',
+      'returned commission), the tax on it where one is charged, and seller-funded cashback. Null while not `ready`.',
   })
   netEarnings!: string | null;
   @ApiProperty({

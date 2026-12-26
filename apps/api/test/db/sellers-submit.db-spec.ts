@@ -34,6 +34,7 @@ import { ReconcileDecisions } from '../../src/modules/sellers/application/use-ca
 import { ReviewApprove } from '../../src/modules/sellers/application/use-cases/review-approve.use-case';
 import { ReviewChecklistRead } from '../../src/modules/sellers/application/use-cases/review-checklist-read.use-case';
 import { ReviewRecordManualCheck } from '../../src/modules/sellers/application/use-cases/review-record-manual-check.use-case';
+import { ReviewRequestChanges } from '../../src/modules/sellers/application/use-cases/review-request-changes.use-case';
 import { ReviewReject } from '../../src/modules/sellers/application/use-cases/review-reject.use-case';
 import {
   ADMIN_FLAG_REPOSITORY,
@@ -1423,6 +1424,139 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         [sellerId],
       );
       expect(rows).toEqual([{ hit: false }]);
+    });
+
+    it('asks for changes: the marks sealed, one mail without them, a new submission, one more in the limit', async () => {
+      const { sellerId, revisionId, context } = await submitted();
+      const NOTE = 'Note canary 2.3: use the name on the certificate';
+      const reviewerContext = admin();
+      const ask = (context: CallContext = reviewerContext) =>
+        app.get(ReviewRequestChanges).execute(context, {
+          sellerId,
+          revisionId,
+          changes: [
+            { part: 'business-name', reason: 'incorrect', note: NOTE },
+            { part: 'slug', reason: 'unclear' },
+          ],
+        });
+      await settle();
+      transport.sent.length = 0;
+
+      // Two clicks at once: one request.
+      const clicks = await Promise.all([ask(), ask()]);
+      const done = { ok: true, value: { decision: 'changes-requested', revisionId } };
+      expect([...clicks, await ask()]).toEqual([done, done, done]);
+      await settle();
+
+      expect(await revisions(sellerId)).toMatchObject([{ status: 'changes-requested' }]);
+      const { rows: stored } = await owner.query<{ note: string | null; hit: boolean }>(
+        `SELECT m.note_ciphertext AS note,
+                EXISTS (SELECT 1 FROM sellers.outbox WHERE payload::text LIKE '%canary 2.3%')
+             OR EXISTS (SELECT 1 FROM platform.audit_log WHERE row_to_json(audit_log)::text LIKE '%canary 2.3%') AS hit
+           FROM sellers.change_request_marks m WHERE m.seller_id = $1 ORDER BY m.part_code`,
+        [sellerId],
+      );
+      expect(stored).toHaveLength(2);
+      expect(stored[0]).toMatchObject({ note: expect.any(String) as unknown, hit: false });
+      expect(stored[0]!.note).not.toContain('canary');
+      expect(stored[1]!.note).toBeNull();
+      const asked = transport.sent.filter(({ subject }) => subject.includes('needs changes'));
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.text).not.toMatch(/canary|business name|incorrect/i);
+      const { rows: state } = await owner.query<{ state: string }>(
+        'SELECT state FROM identity.seller_access WHERE market_id = $1 AND seller_id = $2',
+        [code, sellerId],
+      );
+      expect(state).toEqual([{ state: 'pending' }]);
+
+      const read = await app.get(MyFileRead).execute(context, {});
+      expect(read.ok && read.value).toMatchObject({
+        status: 'changes-needed',
+        changesRequested: {
+          changes: [
+            { part: 'business-name', reason: 'incorrect', note: NOTE },
+            { part: 'slug', reason: 'unclear', note: null },
+          ],
+        },
+      });
+
+      // One submission is counted; four more and the one the request adds. A withdrawal adds none.
+      for (let n = 2; n <= 6; n += 1) {
+        expect([n, (await submit(context)).ok]).toEqual([n, true]);
+        expect((await withdraw(context)).ok).toBe(true);
+      }
+      expect(await submit(context)).toMatchObject({
+        ok: false,
+        error: { code: 'request.throttled' },
+      });
+    });
+
+    it('approves the application that answers a changes request, and closes the request', async () => {
+      const { sellerId, revisionId, context } = await submitted(ownIdentifier(23));
+      const asked = await app.get(ReviewRequestChanges).execute(admin(), {
+        sellerId,
+        revisionId,
+        changes: [{ part: 'slug', reason: 'unclear' }],
+      });
+      expect(asked.ok).toBe(true);
+      const pointer = async () =>
+        (
+          await sql.query<{ changes_revision_id: string | null }>(
+            'SELECT changes_revision_id FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2',
+            [code, sellerId],
+          )
+        ).rows[0]!.changes_revision_id;
+      expect(await pointer()).toBe(revisionId);
+      expect((await submit(context)).ok).toBe(true);
+      expect(await pointer()).toBe(revisionId);
+      const next = (await revisions(sellerId))[1]!.id as string;
+      await manualActive(sellerId, next);
+      const reviewer = admin();
+
+      const approved = await app
+        .get(ReviewApprove)
+        .execute(reviewer, { sellerId, revisionId: next });
+
+      expect(approved).toMatchObject({ ok: true, value: { decision: 'approved' } });
+      expect(await pointer()).toBeNull();
+      expect(await revisions(sellerId)).toMatchObject([
+        { status: 'changes-requested' },
+        { status: 'approved' },
+      ]);
+    });
+
+    it('keeps one winner when a changes request races a rejection and a withdrawal', async () => {
+      const against = async (
+        rival: (t: { sellerId: string; revisionId: string; context: CallContext }) => Promise<{
+          ok: boolean;
+        }>,
+        rivalStatus: string,
+      ) => {
+        const t = await submitted();
+        const [asked, other] = await Promise.all([
+          app.get(ReviewRequestChanges).execute(admin(), {
+            sellerId: t.sellerId,
+            revisionId: t.revisionId,
+            changes: [{ part: 'slug', reason: 'unclear' }],
+          }),
+          rival(t),
+        ]);
+        expect([asked.ok, other.ok].filter(Boolean)).toHaveLength(1);
+        expect(await revisions(t.sellerId)).toMatchObject([
+          { status: asked.ok ? 'changes-requested' : rivalStatus },
+        ]);
+        const { rows } = await sql.query(
+          'SELECT 1 FROM sellers.change_requests WHERE market_id = $1 AND seller_id = $2',
+          [code, t.sellerId],
+        );
+        expect(rows).toHaveLength(asked.ok ? 1 : 0);
+      };
+      await against(
+        ({ sellerId, revisionId }) =>
+          app.get(ReviewReject).execute(admin(), { sellerId, revisionId, reason: 'No' }),
+        'rejected',
+      );
+      await against(({ context }) => withdraw(context), 'withdrawn');
     });
 
     it('lets the job release an intent identity never decided, and the draft can be edited again', async () => {

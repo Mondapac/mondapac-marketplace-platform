@@ -5,7 +5,10 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import request from 'supertest';
 import { SendEmailSignInCodeMail } from '../src/modules/identity/application/use-cases/send-email-sign-in-code-mail.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
-import type { EmailCodePolicy } from '../src/modules/identity/domain/email-sign-in-code';
+import {
+  popupHourlyCap,
+  type EmailCodePolicy,
+} from '../src/modules/identity/domain/email-sign-in-code';
 import { MarketConfigIdentityPolicy } from '../src/modules/identity/infrastructure/market-config-identity-policy';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
@@ -31,6 +34,7 @@ const START = Temporal.Instant.from('2026-12-04T01:00:00Z');
 const EXISTING = 'Shopper@Example.com';
 const NEW = 'New.Buyer@Example.com';
 const PASSWORD = 'correct horse battery staple';
+const CAP_EVENT = 'identity.email-code-cap-alerted.v1';
 const CODE_EVENT = 'identity.email-sign-in-code-requested.v1';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const policyOf = (code: string): EmailCodePolicy =>
@@ -111,11 +115,11 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
   afterAll(() => apps.close());
 
   /** "Continue": the response and this browser's code cookie pair (or the one it sent). */
-  async function start(code: string, email: string, cookie?: string) {
+  async function start(code: string, email: string, cookie?: string, source?: string) {
     const response = await http()
       .post('/identity/customer/email-code')
       .set({ 'x-market-id': code, ...(cookie === undefined ? {} : { cookie }) })
-      .send({ email });
+      .send(source === undefined ? { email } : { email, source });
     const set = cookiesOf(response.headers['set-cookie'])[`__Host-code-customer-${code}`];
     return { response, cookie: set?.pair ?? cookie ?? '', line: set?.line ?? null };
   }
@@ -152,10 +156,15 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       .set({ 'x-market-id': code, cookie })
       .send({ code: digits });
 
-  const signUp = (code: string, body: object, cookie: string) =>
+  const signUp = (
+    code: string,
+    body: object,
+    cookie: string,
+    headers: Record<string, string> = {},
+  ) =>
     http()
       .post('/identity/customer/email-code/sign-up')
-      .set({ 'x-market-id': code, cookie })
+      .set({ 'x-market-id': code, cookie, ...headers })
       .send(body);
 
   /** `GET identity/customer/session` with the session cookie a sign-in set. */
@@ -290,7 +299,14 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       expect(welcome.body).toMatchObject({ code: 'welcome-required', email: EXISTING });
       expect(fakes.accounts.get(accountId)!.emailVerifiedAt).toBeNull();
 
+      // What the unconfirmed sign-up said goes with its password.
+      fakes.signUpSources.set(`${code}|${accountId}`, {
+        source: 'popup',
+        arm: 'A',
+        day: '2026-01-01',
+      });
       const claimed = await signUp(code, { firstName: 'Sam' }, cookie);
+      expect(fakes.signUpSources.size).toBe(0);
 
       expect(claimed.status).toBe(200);
       expect(claimed.body).toMatchObject({ code: 'signed-in', created: true });
@@ -317,6 +333,36 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
         .send({ email: EXISTING, password: PASSWORD });
       expect(byPassword.status).not.toBe(200);
       expect(byPassword.headers['set-cookie']).toBeUndefined();
+    });
+
+    it('keeps where the account was created, only with a new account and never with Sec-GPC', async () => {
+      await boot();
+      const kept = () => [...fakes.signUpSources.entries()];
+      const welcome = async (email: string) => {
+        const { cookie } = await start(code, email);
+        await verify(code, await mailedCode(code), cookie).expect(200);
+        return cookie;
+      };
+      const cookie = await welcome(NEW);
+      for (const body of [{ source: 'homepage' }, { source: 'popup', arm: 'a' }, { arm: 'B' }]) {
+        expect((await signUp(code, body, cookie)).status).toBe(400);
+      }
+      expect(kept()).toEqual([]);
+
+      const created = await signUp(code, { firstName: 'Sam', source: 'popup', arm: 'B' }, cookie);
+      expect(created.body).toMatchObject({ code: 'signed-in', created: true });
+      const account = [...fakes.accounts.values()].find(
+        (a) => a.email.normalized === NEW.toLowerCase(),
+      )!;
+      const day = START.toString().slice(0, 10);
+      expect(kept()).toEqual([[`${code}|${account.id}`, { source: 'popup', arm: 'B', day }]]);
+      expect(JSON.stringify(fakes.events)).not.toContain('popup');
+      expect(JSON.stringify(logLines)).not.toContain('"popup"');
+
+      const quiet = await welcome('quiet@example.com');
+      const answer = await signUp(code, { source: 'popup', arm: 'A' }, quiet, { 'sec-gpc': '1' });
+      expect(answer.body).toMatchObject({ created: true });
+      expect(kept()).toHaveLength(1);
     });
 
     it('creates the account only on the Welcome step, verified and with the first name', async () => {
@@ -511,6 +557,112 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       expect(fakes.events.filter((e) => e.type === CODE_EVENT)).toHaveLength(limit);
     });
 
+    it('counts only mails that go against the address: asking again too soon costs nothing', async () => {
+      await boot({ withoutRouteLimit: true });
+      const { resendSeconds } = policyOf(code);
+      const { limit } = markets.get(code as AccountState['marketId']).identity.mailThrottles
+        .account;
+      for (let i = 0; i < limit; i += 1) {
+        await start(code, NEW);
+        await start(code, NEW);
+        clock.advance(Temporal.Duration.from({ seconds: resendSeconds }));
+      }
+
+      // Every spaced request mailed its code, though twice as many were made.
+      expect(fakes.events.filter((e) => e.type === CODE_EVENT)).toHaveLength(limit);
+      await start(code, NEW);
+      expect(fakes.events.filter((e) => e.type === CODE_EVENT)).toHaveLength(limit);
+    });
+
+    /** Asks for `count` codes, each for an address of its own, past the per-origin mail limit. */
+    async function ask(count: number, source: string, prefix: string) {
+      for (let i = 0; i < count; i += 1) {
+        for (const [key, row] of fakes.throttles) {
+          if (row.kind === 'mail.origin') fakes.throttles.delete(key);
+        }
+        const { response } = await start(code, `${prefix}${i}@example.com`, undefined, source);
+        expect(response.status).toBe(202);
+      }
+    }
+    const codes = () => fakes.events.filter((e) => e.type === CODE_EVENT).length;
+    const alerts = () => fakes.events.filter((e) => e.type === CAP_EVENT).map((e) => e.payload);
+
+    it('stops the popup at its share of the hourly cap, and checkout still gets codes', async () => {
+      await boot({ withoutRouteLimit: true });
+      const policy = policyOf(code);
+      const share = popupHourlyCap(policy);
+
+      await ask(share + 5, 'popup', 'popup');
+      expect(codes()).toBe(share);
+      expect(alerts()).toEqual([{ share: 'popup', level: 'reached' }]);
+
+      // The popup's refused requests took no code from the others: all of the rest is there.
+      const rest = policy.hourlyCap - share;
+      await ask(rest, 'checkout', 'checkout');
+      expect(codes()).toBe(policy.hourlyCap);
+      await ask(3, 'other', 'late');
+      expect(codes()).toBe(policy.hourlyCap);
+      // Each level of the Market's cap is told once, whatever else was refused in between.
+      expect(alerts()).toEqual([
+        { share: 'popup', level: 'reached' },
+        { share: 'market', level: 'half' },
+        { share: 'market', level: 'most' },
+        { share: 'market', level: 'reached' },
+      ]);
+
+      // A new hour: a new share.
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await ask(1, 'popup', 'next');
+      expect(codes()).toBe(policy.hourlyCap + 1);
+    });
+
+    it.each([
+      ['a code', 'email-code', { email: NEW }],
+      ['a password reset', 'password-reset-email', { email: NEW }],
+      ['a sign-up', 'sign-up', { email: NEW, password: PASSWORD }],
+      ['a confirmation email', 'verification-email', { email: NEW }],
+    ])(
+      'charges no address for %s the limit of the network address refused',
+      async (_what, path, body) => {
+        await boot({ withoutRouteLimit: true });
+        const { account, origin } = markets.get(code as AccountState['marketId']).identity
+          .mailThrottles;
+        for (let i = 0; i < origin.limit; i += 1) await start(code, `origin${i}@example.com`);
+        const before = codes();
+        for (let i = 0; i < account.limit + 1; i += 1) {
+          const refused = await http()
+            .post(`/identity/customer/${path}`)
+            .set('x-market-id', code)
+            .send(body);
+          expect(refused.status).toBe(202);
+        }
+        expect(codes()).toBe(before);
+
+        // The owner of the address, from another network address.
+        for (const [key, row] of fakes.throttles) {
+          if (row.kind === 'mail.origin') fakes.throttles.delete(key);
+        }
+        await start(code, NEW);
+        expect(codes()).toBe(before + 1);
+      },
+    );
+
+    it('gives the address its count back when a cap held its code', async () => {
+      await boot({ withoutRouteLimit: true });
+      const { limit } = markets.get(code as AccountState['marketId']).identity.mailThrottles
+        .account;
+      await ask(popupHourlyCap(policyOf(code)), 'popup', 'popup');
+      const before = codes();
+      for (let i = 0; i < limit + 1; i += 1) await start(code, NEW, undefined, 'popup');
+      expect(codes()).toBe(before);
+
+      const { response, cookie } = await start(code, NEW, undefined, 'checkout');
+
+      expect(response.status).toBe(202);
+      expect(codes()).toBe(before + 1);
+      expect((await verify(code, await mailedCode(code), cookie)).status).toBe(200);
+    });
+
     it('refuses an expired code', async () => {
       await boot();
       seed(code);
@@ -545,6 +697,17 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
         .set({ 'x-market-id': code })
         .send({ email: NEW, password: 'x' });
       expect(extra.status).toBe(400);
+      for (const source of ['banner', '', 1, null]) {
+        const unknown = await http()
+          .post('/identity/customer/email-code')
+          .set({ 'x-market-id': code })
+          .send({ email: NEW, source });
+        expect(unknown.status).toBe(400);
+        expect(unknown.body).toMatchObject({
+          code: 'validation.failed',
+          details: { fields: [{ path: 'source' }] },
+        });
+      }
       const letters = await verify(code, 'abcdef', `${cookieName}=mc1_${'A'.repeat(43)}`);
       expect(letters.body).toMatchObject({ code: 'validation.failed' });
       const form = await http()

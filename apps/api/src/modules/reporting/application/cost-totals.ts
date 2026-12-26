@@ -1,11 +1,12 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CouponOrderUse } from '../../promotions';
 import { codeTotalsOf, type DiscountTotals } from '../domain/discount-cost';
 import { windowOf } from '../domain/period';
 import type { KpiFailure } from './admin-kpi-flow';
 import { readRows, type MarketingDependencies, type MarketingScope } from './marketing-flow';
 import type { DiscountSources } from './ports/discount-sources';
-import type { RecordedTotals } from './ports/discount-use-store';
+import type { MarketingReader, RecordedTotals } from './ports/discount-use-store';
 
 export interface CostTotalsDependencies extends Pick<
   MarketingDependencies,
@@ -25,7 +26,7 @@ export interface CostTotals {
 const withCodes = (
   { promotions, ...totals }: RecordedTotals,
   kinds: Parameters<typeof codeTotalsOf>[1],
-): DiscountTotals => ({ ...totals, codes: codeTotalsOf(promotions, kinds) });
+): DiscountTotals => ({ ...totals, ...codeTotalsOf(promotions, kinds) });
 
 /**
  * What the discounts of the period and of the one before came to: the one source of the Marketing
@@ -64,4 +65,25 @@ export async function costTotals(
   if (!current.ok) return err(current.error);
   if (!previous.ok) return err(previous.error);
   return ok({ current: current.value, previous: previous.value, recorded: false });
+}
+
+/**
+ * What these coupon uses came to, from the same rows as the cost, so never more than their row of it.
+ * Until reporting's own rows are complete (`recorded` false) it is promotions' own amount.
+ */
+export async function couponUseTotals(
+  deps: Pick<MarketingDependencies, 'unitOfWork'> & {
+    readonly reader: Pick<MarketingReader, 'costOfUses'>;
+  },
+  context: CallContext,
+  { period, currency }: MarketingScope,
+  uses: readonly CouponOrderUse[],
+  recorded: boolean,
+): Promise<{ readonly uses: number; readonly amount: bigint }> {
+  if (recorded && uses.length > 0) {
+    return readRows(deps, context, (reader) =>
+      reader.costOfUses(context.market, currency, period.current, uses),
+    );
+  }
+  return { uses: uses.length, amount: uses.reduce((sum, use) => sum + use.amount, 0n) };
 }

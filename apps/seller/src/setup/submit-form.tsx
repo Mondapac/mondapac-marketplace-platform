@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Card, CheckboxRow, Dialog, LoadError } from '@mondapac/ui';
-import { formatDate } from '@mondapac/ui/format';
+import { formatDate, isolate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type FormEvent } from 'react';
@@ -39,6 +39,8 @@ export function SubmitForm({
 }) {
   const t = useTranslations();
   const locale = useLocale();
+  // What the seller agrees to is English in every language (ADR-0068 decision 7), and says so.
+  const english = locale.split('-')[0] === 'en';
   const router = useRouter();
   const [ticked, setTicked] = useState<Ticked>(NOTHING);
   const [reading, setReading] = useState(false);
@@ -63,9 +65,9 @@ export function SubmitForm({
   const isTicked = (tick: Tick) => ticked[tick] === shown[tick].versionNo;
   const labels: Readonly<Record<Tick, string>> = {
     sellerTerms: t('sellers.submit.agree.terms'),
-    // The API's own words: the version it records stands for exactly them.
-    licenceStatement: shown.licenceStatement.text,
-    detailsStatement: shown.detailsStatement.text,
+    // The API's own words, in English on every page: the version it records stands for exactly them.
+    licenceStatement: isolate(shown.licenceStatement.text, locale),
+    detailsStatement: isolate(shown.detailsStatement.text, locale),
   };
   const missing = TICKS.filter((tick) => !isTicked(tick));
   const refused = asked && missing.length > 0;
@@ -148,6 +150,11 @@ export function SubmitForm({
               >
                 {t('sellers.submit.agree.read')}
               </Button>
+              {english ? null : (
+                <p className="ms-7 text-sm text-fg-muted">
+                  {t('sellers.submit.agree.english-only')}
+                </p>
+              )}
             </div>
             {row('licenceStatement')}
             {row('detailsStatement')}
@@ -188,6 +195,7 @@ export function SubmitForm({
             version: shown.sellerTerms.versionNo,
             date: formatDate(shown.sellerTerms.publishedAt, locale, timeZone),
           })}
+          {english ? null : <> {t('sellers.submit.agree.english-only-terms')}</>}
         </p>
         <SellerTermsBody blocks={shown.sellerTerms.blocks} />
       </Dialog>

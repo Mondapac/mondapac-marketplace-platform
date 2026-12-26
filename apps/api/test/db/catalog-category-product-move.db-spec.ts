@@ -23,6 +23,7 @@ import { PrismaTagReevaluationRequests } from '../../src/modules/catalog/infrast
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { NO_EDITED_TEXTS } from '../../src/platform/mail/texts/mail-texts-in-force';
 import { RecordingOutbox } from '../support/catalog-tag-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
@@ -701,6 +702,7 @@ describe.each(TEST_MARKETS)('catalog Move products store in market %s (database)
           sender: () => ({ address: 'noreply@example.test', name: 'Team' }),
           zone: () => 'UTC',
         },
+        mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
         mailTransport: { send: () => Promise.reject(new Error('no seller to email')) },
         // Every category is inside each seller's activities here; the scope rule is unit-tested.
         sellerCategories: {

@@ -1,4 +1,5 @@
 import type { MarketContext, Population, Temporal } from '@mondapac/shared-kernel';
+import type { RegisteredMailId } from '../../../../platform/mail/texts/mail-registry';
 
 /**
  * The mails of `identity` in slices 3 to 9 and R-3 (identity design 9; `ux.md` 5, E1 to E8, E11 to
@@ -54,6 +55,17 @@ export type IdentityMail =
       readonly code: string;
       readonly lifetimeMinutes: number;
       /** When it was requested: written in the Market's time zone and locale. */
+      readonly requestedAt: Temporal.Instant;
+    }
+  | {
+      /**
+       * The six-digit code of seller sign-up (ADR-0071 decision 6): the same mail for every address,
+       * so it never says whether an account exists. The code is in the body only; no link.
+       */
+      readonly template: 'seller-sign-up-code';
+      readonly population: 'seller';
+      readonly code: string;
+      readonly lifetimeMinutes: number;
       readonly requestedAt: Temporal.Instant;
     }
   | {
@@ -218,6 +230,8 @@ export function identityMailFamily(mail: IdentityMail): IdentityMailFamily {
  * out by the email standard and escapes every value it puts in the HTML part.
  */
 export interface ComposedMail {
+  /** Which mail it is, in the registry of all mails. */
+  readonly mail: RegisteredMailId;
   readonly subject: string;
   readonly text: string;
   readonly family: IdentityMailFamily;

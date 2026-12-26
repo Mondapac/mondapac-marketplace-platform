@@ -18,13 +18,15 @@ interface ShapeRule {
 
 /**
  * Each stored shape. `tall` is a slide's phone picture, sent as the wide sizes too; `popup` and
- * `popup-phone` are the two pictures of a picture-only popup, each sent by itself.
+ * `popup-phone` are the two pictures of a picture-only popup, each sent by itself; `side` is the tall
+ * picture beside a sign-up form, stored as `popup-phone` is.
  */
 export const CROP_SHAPES = {
   wide: { least: 8 / 3, most: 8 / 3, minWidth: 960 },
   tall: { least: 4 / 5, most: 4 / 5, minWidth: 960 },
   popup: { least: 1, most: 4 / 3, minWidth: 800 },
   'popup-phone': { least: 4 / 5, most: 4 / 5, minWidth: 640, minHeight: 800 },
+  side: { least: 4 / 5, most: 4 / 5, minWidth: 640, minHeight: 800 },
 } as const satisfies Record<string, ShapeRule>;
 export type CropShape = keyof typeof CROP_SHAPES;
 /** Whether the shape is a phone's, which the window and its help say. */

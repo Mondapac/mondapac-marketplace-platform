@@ -16,8 +16,11 @@ export function OfferHeader({
   t,
 }: {
   readonly offer: OfferView;
-  /** `offers` on the offer page (back to the list); `offer` on a page opened from it. */
-  readonly back?: 'offers' | 'offer';
+  /**
+   * `offers` on the offer page (back to the list); `offer` on a page opened from it; `product` for a
+   * seller waiting for approval, whose offers are only seen through its products.
+   */
+  readonly back?: 'offers' | 'offer' | 'product';
   /** Shows "Edit offer" on the offer page while the offer is not published. */
   readonly canEdit?: boolean;
   /** A page opened from the offer names itself ("Prices"); the offer page names the product. */
@@ -30,6 +33,11 @@ export function OfferHeader({
     <div className="flex flex-col items-start gap-2">
       {back === 'offers' ? (
         <BackLink href="/offers" label={t('catalog.offers.back')} />
+      ) : back === 'product' ? (
+        <BackLink
+          href={`/products/${offer.productId}`}
+          label={offer.product.name ?? t('catalog.products.title')}
+        />
       ) : (
         <BackLink href={base} label={t('catalog.offer.back')} />
       )}

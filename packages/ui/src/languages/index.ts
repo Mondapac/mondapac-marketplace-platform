@@ -10,6 +10,12 @@ export {
   type PlatformLanguageFont,
 } from './registry.generated.ts';
 
+/**
+ * The language chosen in this browser for a panel: a bare code, never a security value. Not set means
+ * English. It decides the pages before sign-in, and the panel of a user without a language of their own.
+ */
+export const LANGUAGE_COOKIE = 'mp-language';
+
 /** The entry of a bare language code, or null for a code the platform is not ready for. */
 export function platformLanguage(code: unknown): PlatformLanguage | null {
   return PLATFORM_LANGUAGES.find((entry) => entry.code === code) ?? null;

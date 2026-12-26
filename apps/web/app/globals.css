@@ -75,6 +75,7 @@
   /* Where the Rewards card's colour ends; white text stands on it. */
   --sf-card-end: var(--sf-lagoon);
   --sf-ticket-cut: color-mix(in srgb, var(--sf-teal) 34%, transparent);
+  /* The border of a text field: at least 3:1 with white in all four palettes (WCAG 1.4.11). */
   --sf-field-line: color-mix(in srgb, var(--sf-ink) 50%, var(--sf-white));
   --sf-scrim: rgb(20 33 31 / 0.5);
   /* Slider: the scrim that keeps the text readable over any image (tone light: light text on a dark
@@ -3676,6 +3677,14 @@ html[data-tile-bg] .tile .photo {
   max-width: 72ch;
   gap: 16px;
 }
+/* The English text of a legal page, inside a page in another language. */
+.info-english {
+  display: grid;
+  gap: inherit;
+  justify-items: start;
+  width: 100%;
+  min-width: 0;
+}
 .info-page h2 {
   margin-top: 8px;
   font-size: calc(20px * var(--fs));
@@ -5825,6 +5834,35 @@ a.strig {
   font-size: calc(12px * var(--fs));
   line-height: calc(16px * var(--fs));
 }
+/* A guest's "Save this cart", and what became of it after the log-in. */
+.csave {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px 12px 0;
+  border-radius: 10px;
+  background: var(--sf-mist-soft);
+  color: var(--sf-ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(19px * var(--fs));
+}
+.csave .ico {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--sf-teal);
+}
+.csave .lnk {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: -6px;
+}
+/* As tall as the strip it takes the place of, so Checkout stays where it is. */
+p.csave {
+  align-items: center;
+  min-height: calc(48px + 19px * var(--fs));
+  padding-block-end: 10px;
+}
 .ctr {
   display: grid;
   gap: 8px;
@@ -6294,6 +6332,27 @@ a.strig {
 }
 .stb.flush {
   padding: 0;
+}
+/* Checkout's Account step for a guest: the log-in form in the page. A field stays short on a wide
+   page; a field brought into view keeps its title and clears the bars. */
+.ckacc {
+  box-sizing: border-box;
+  max-width: 512px;
+}
+.ckacc h3 {
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  font-weight: 800;
+}
+.ckacc :is(input, .ac-note) {
+  scroll-margin-block: 200px 96px;
+}
+/* The boxes keep their left-to-right order, so in a right-to-left page the start is on the right. */
+.ckacc .ac-code-row {
+  justify-content: start;
+}
+[dir='rtl'] .ckacc .ac-code-row {
+  justify-content: end;
 }
 .aopts {
   display: grid;
@@ -9254,6 +9313,11 @@ button.login {
 .amh h2 {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Why the dialog asks, under the first step's title. */
+.ac-why {
+  color: var(--sf-slate);
 }
 /* The back arrow of a step after the first, beside the title. */
 .amback {
@@ -10449,6 +10513,135 @@ button.login {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Points (marketing plan PR 6.4): the balance, what it buys, where it went, and the window before. */
+.pt {
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-top: calc(var(--sf-header-height) + 16px);
+}
+.pt h2:focus,
+.pt-dlg h2:focus {
+  outline: none;
+}
+.pt h3 {
+  margin-top: 4px;
+  font-size: calc(16px * var(--fs));
+  line-height: calc(24px * var(--fs));
+  font-weight: 800;
+}
+.pt-sum {
+  display: grid;
+  gap: 2px;
+}
+.ac-card .pt-sum p {
+  color: var(--sf-slate);
+  text-align: start;
+}
+.ac-card .pt-sum p.pt-total {
+  color: var(--sf-ink);
+  font-size: calc(28px * var(--fs));
+  line-height: calc(36px * var(--fs));
+  font-weight: 800;
+}
+.pt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-top: 1px solid var(--sf-line);
+}
+.pt-list li:first-child {
+  border-top: 0;
+}
+.pt-list li > div {
+  grid-row: 1 / span 2;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.pt-list small,
+.pt-list li > span,
+.rw-log.pt-log small {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.pt-list li > :not(div) {
+  grid-column: 2;
+  justify-self: end;
+  text-align: end;
+}
+.pt-list .btn {
+  min-width: 72px;
+  min-height: 44px;
+}
+.pt-body {
+  display: grid;
+  gap: 12px;
+}
+.pt-body p:empty {
+  position: absolute;
+}
+.pt-body dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist-soft);
+}
+.pt-body dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pt-body dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+.pt-body ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--sf-slate);
+}
+.pt-earn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.pt-earn span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pt-earn .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--sf-teal);
+}
+@media (min-width: 700px) {
+  .pt-list li {
+    grid-template-columns: minmax(0, 1fr) auto minmax(140px, auto);
+  }
+  .pt-list li > div {
+    grid-row: 1;
+  }
+  .pt-list li > :not(div):not(.pt-cost) {
+    grid-column: 3;
+  }
+}
 /* Savings and activity (marketing plan PR 3.9): beside the title, the newest rows and their page. */
 .rw-title {
   display: flex;
@@ -11326,7 +11519,7 @@ button.login {
   width: 100%;
   height: 46px;
   padding: 0 12px;
-  border: 1.5px solid var(--sf-line);
+  border: 1.5px solid var(--sf-field-line);
   border-radius: 10px;
   background: var(--sf-white);
   color: var(--sf-ink);
@@ -11591,7 +11784,7 @@ button.login {
   max-width: 48px;
   height: 56px;
   padding: 0;
-  border: 1.5px solid var(--sf-line);
+  border: 1.5px solid var(--sf-field-line);
   border-radius: 10px;
   background: var(--sf-white);
   color: var(--sf-ink);
@@ -16318,6 +16511,15 @@ button.login {
 .pu-sign .pu-scroll {
   padding-block-end: 20px;
 }
+/* Only what the phone's keyboard leaves free (./use-visible-room.ts measures it). */
+.pu-scrim.pu-form {
+  padding-block: calc(16px + var(--pu-over, 0px)) calc(16px + var(--pu-under, 0px));
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .pu-scrim.pu-form {
+    padding-block: var(--pu-over, 0px) var(--pu-under, 0px);
+  }
+}
 /* The room beside the close button, which stays in sight over what scrolls under it. */
 .pu-sign .pu-text h2 {
   padding-inline-end: 28px;
@@ -16365,9 +16567,14 @@ button.login {
 .pu-ways .lnk {
   min-height: 44px;
 }
+.pu-ways .ac-live,
+.pu-spam {
+  flex: 1 1 100%;
+  margin: 0;
+}
 @media (max-width: 699.98px) and (orientation: portrait) {
   .pu-dialog.pu-sign {
-    max-height: 90dvh;
+    max-height: calc(0.9 * var(--pu-visible, 100dvh));
   }
   .pu-sign .pu-scroll {
     padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -16375,6 +16582,79 @@ button.login {
   /* Without the handle, on the code and Welcome steps. */
   .pu-sign > .pu-x + .pu-scroll:nth-child(2) {
     padding-block-start: 28px;
+  }
+}
+/* A picture with the form (guest sign-up PR 1.4), beside it or above it: use-art-place.ts says which
+   of the two there is room for, and without one the window is as above. A designed picture is always
+   whole; only one beside its text may be cut to fill the column. */
+.pu-dialog.pu-side {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: min(800px, 100%);
+}
+.pu-side > .pu-handle {
+  display: none;
+}
+.pu-side .pu-scroll {
+  align-content: safe center;
+}
+.pu-art {
+  background: var(--sf-surface);
+}
+.pu-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pu-side .pu-art {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+/* The height the picture asks for; it gets less where a keyboard leaves less, and is then smaller. */
+.pu-side .pu-art::before {
+  content: '';
+  display: block;
+  height: 425px;
+}
+.pu-side .pu-art img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: contain;
+}
+.pu-side[data-look='picture-text'] .pu-art img {
+  object-fit: cover;
+}
+.pu-top .pu-art {
+  margin: -28px -24px 0;
+}
+.pu-top .pu-art img {
+  aspect-ratio: 8 / 3;
+}
+/* On the picture, whatever its colours. */
+.pu-top .pu-x {
+  z-index: 2;
+  box-shadow: 0 1px 4px var(--sf-shadow-modal);
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  /* The picture reaches the top of the sheet, under the handle. */
+  .pu-top .pu-handle {
+    position: relative;
+    z-index: 1;
+    margin-block-end: -44px;
+  }
+  .pu-top .pu-handle::before {
+    background: var(--sf-surface);
+    box-shadow: 0 0 3px var(--sf-shadow-modal);
+  }
+  .pu-top .pu-art {
+    margin-block-start: 0;
+  }
+  /* The handle goes while the email is sent; the picture stays where it is. */
+  .pu-sign.pu-top > .pu-x + .pu-scroll:nth-child(2) {
+    padding-block-start: 0;
   }
 }
 /* A picture-only popup (popup-upgrade v3, 5.9): the designed picture is the whole window, at most
@@ -16556,7 +16836,7 @@ button.login {
   width: 100%;
   min-height: 140px;
   padding: 10px 12px;
-  border: 1.5px solid var(--sf-line);
+  border: 1.5px solid var(--sf-field-line);
   border-radius: 10px;
   background: var(--sf-white);
   color: var(--sf-ink);

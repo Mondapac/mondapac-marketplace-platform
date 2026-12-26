@@ -271,6 +271,20 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
     return o;
   };
 
+  it('never counts the tax on the commission as income, nor waits for it (ADR-0073)', async () => {
+    const o = await counted();
+    const before = await rowOf(o.orderId);
+    await post(o.entry('commission-tax', 150n), o.entry('refund-commission-tax', 30n));
+    expect(await rowOf(o.orderId)).toEqual(before);
+    await record(o.read());
+    expect(await rowOf(o.orderId)).toMatchObject({
+      status: 'counted',
+      netAmount: net,
+      commissionAmount: commission,
+      ledgerCommissionAmount: commission,
+    });
+  });
+
   it('waits from the refund of the commission until the order is read again', async () => {
     const o = await counted();
     await post(o.entry('refund-commission', commission));
@@ -575,6 +589,9 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
       await expect(insert({ kind: 'cashback' })).rejects.toThrow();
       await expect(insert({ kind: 'admin-credit' })).rejects.toThrow();
       await expect(insert({ source: 'wallet' })).rejects.toThrow();
+      await insert({ source: 'wallet-points', kind: 'points-reward' });
+      await expect(insert({ source: 'wallet', kind: 'points-reward' })).rejects.toThrow();
+      await expect(insert({ source: 'wallet-points', kind: 'admin-credit' })).rejects.toThrow();
       expect(await creditRows(value.creditId)).toMatchObject([
         { kind: 'referee-reward', amount: 1000n, takenBackAmount: 0n },
       ]);

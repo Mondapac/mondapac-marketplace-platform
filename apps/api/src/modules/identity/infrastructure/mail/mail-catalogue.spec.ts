@@ -65,6 +65,22 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.text).not.toContain('Mondapac customer');
   });
 
+  it('writes the seller sign-up code with no link, and no code in the subject', () => {
+    const mail = composer.compose(testMarketContext('AU', 'default'), {
+      template: 'seller-sign-up-code',
+      population: 'seller',
+      code: '012345',
+      lifetimeMinutes: 5,
+      requestedAt: Temporal.Instant.from('2026-12-26T01:00:00Z'),
+    });
+
+    expect(mail.subject).toBe('Your Mondapac seller sign-up code');
+    expect(mail.text).toMatch(/\n012345\n/);
+    expect(mail.text).toContain('5 minutes');
+    expect(mail.text).toContain('Mondapac will never ask you for it.');
+    expect(mail.text).not.toMatch(/https?:|\{[a-z]+\}/);
+  });
+
   describe('the store credit lock (marketing 3.1e)', () => {
     /** The Market with both switches as given; no Market may switch them on yet. */
     const composerWith = (spend: boolean, confirmation: boolean) => {

@@ -2,6 +2,8 @@
 // string with its currency; rates are basis points; a section the session has no key for is null.
 
 import type { Funding, PromotionType } from '../promotions/types.ts';
+import { REFERRAL_VIEW } from '../referrals/types.ts';
+import { SELLER_REFERRAL_VIEW } from '../seller-referral/types.ts';
 
 export const KPI_PERIODS = ['today', '7d', '30d', 'month'] as const;
 export type KpiPeriod = (typeof KPI_PERIODS)[number];
@@ -30,6 +32,8 @@ export type KpiSectionName =
   | 'running-discounts'
   | 'coupons'
   | 'campaign-link-sales'
+  | 'friend-referrals'
+  | 'shop-referrals'
   | 'delivery-costs'
   | 'net-revenue'
   | 'commission'
@@ -69,6 +73,9 @@ export const KPI_CATALOG_PERMISSION = 'catalog.product.view';
 export const KPI_PROMOTIONS_PERMISSION = 'promotions.promotion.manage';
 /** With the two keys of the discount cost, opens the sales by campaign link. */
 export const KPI_CAMPAIGNS_PERMISSION = 'marketing.campaign.view';
+/** With the same two, open the two halves of Referrals: the keys of the pages they lead to. */
+export const KPI_FRIEND_REFERRALS_PERMISSION = REFERRAL_VIEW;
+export const KPI_SHOP_REFERRALS_PERMISSION = SELLER_REFERRAL_VIEW;
 /** With the orders key (the rate is of paid seller orders), opens the dispute rate. */
 export const KPI_DISPUTES_PERMISSION = 'commission-payouts.dispute.view';
 /** The key of the reviews card (reviews settings; platform administrator only). */
@@ -97,6 +104,10 @@ export interface KpiAllowed {
   readonly discounts: boolean;
   /** The sales by campaign link: the two keys of the discount cost and `marketing.campaign.view`. */
   readonly campaignLinks: boolean;
+  /** Friends invited by buyers: the same two and `promotions.referral.view`. */
+  readonly friendReferrals: boolean;
+  /** Shops referred by shops: the same two and `marketing.seller-referral.view`. */
+  readonly shopReferrals: boolean;
   /** The reviews card of the last 30 days: `reviews.settings.view`. */
   readonly reviews: boolean;
   /** The delivery costs card: `reporting.delivery-report.view`. */
@@ -112,18 +123,17 @@ export interface KpiAllowed {
 
 export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
   const keys = new Set(permissionKeys);
+  const discounts = keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_PROMOTIONS_PERMISSION);
   return {
     money: keys.has(KPI_MONEY_PERMISSION),
     orders: keys.has(KPI_ORDERS_PERMISSION),
     health: KPI_HEALTH_PERMISSIONS.some((key) => keys.has(key)),
     target: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_TARGET_PERMISSION),
     searches: keys.has(KPI_CATALOG_PERMISSION),
-    discounts: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_PROMOTIONS_PERMISSION),
-    campaignLinks: [
-      KPI_MONEY_PERMISSION,
-      KPI_PROMOTIONS_PERMISSION,
-      KPI_CAMPAIGNS_PERMISSION,
-    ].every((key) => keys.has(key)),
+    discounts,
+    campaignLinks: discounts && keys.has(KPI_CAMPAIGNS_PERMISSION),
+    friendReferrals: discounts && keys.has(KPI_FRIEND_REFERRALS_PERMISSION),
+    shopReferrals: discounts && keys.has(KPI_SHOP_REFERRALS_PERMISSION),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
     netRevenue: [
@@ -502,8 +512,12 @@ export interface ZeroResultSearchesKpis {
 }
 
 export interface DiscountKindCost {
-  /** `seller-referral`: commission not taken, no discount; absent where the Market gives none. */
-  readonly kind: 'promotion' | 'first-order' | 'free-shipping' | 'coupon' | 'seller-referral';
+  /**
+   * `points-reward`: what buyers took with points, absent without any. `seller-referral`: commission
+   * not taken, no discount; absent where the Market gives none.
+   */
+  readonly kind:
+    'promotion' | 'first-order' | 'free-shipping' | 'coupon' | 'points-reward' | 'seller-referral';
   /** Null: 1 to 4 uses, every figure of the kind held back ("fewer than 5"), never 0. */
   readonly uses: number | null;
   readonly amount: KpiMoney | null;
@@ -686,6 +700,46 @@ export type CampaignLinkSalesKpis =
       readonly rows: readonly LinkSalesRow[];
     };
 
+/** Rewards given in the period; the amount of 1 to 4 is held back (null). */
+export interface RewardsGiven {
+  readonly count: number;
+  readonly amount: KpiMoney | null;
+}
+
+/** `off`: friends cannot be invited now and nothing is left to tell, so this half is absent. */
+export type FriendReferralsKpis =
+  | { readonly status: 'off' }
+  | {
+      readonly status: 'available';
+      /** Friends who joined by an invite in the period. */
+      readonly invites: number;
+      /** Of them, those with a delivered first order large enough for the reward by now. */
+      readonly firstOrders: number;
+      /** Null below five invites. */
+      readonly firstOrdersBp: number | null;
+      /** Null: none, and none can be given now. */
+      readonly rewards: RewardsGiven | null;
+      /** Now, whatever the period; null while promotions are off. */
+      readonly held: number | null;
+      /** False while refunded coupons are still in `rewards`. */
+      readonly refundsCounted: boolean;
+    };
+
+/** `off` as for {@link FriendReferralsKpis}. */
+export type ShopReferralsKpis =
+  | { readonly status: 'off' }
+  | {
+      readonly status: 'available';
+      readonly joined: number;
+      /** Reached the goal in the period, whenever they joined. */
+      readonly reached: number;
+      /** Of the terms in force; null before the first ones. */
+      readonly goal: { readonly amount: KpiMoney; readonly days: number } | null;
+      /** The row `seller-referral` of the marketing cost; null as above. */
+      readonly rewards: RewardsGiven | null;
+      readonly held: number;
+    };
+
 export interface AbandonedCartsKpis {
   readonly status: 'available' | 'not-enough-data';
   readonly minimum?: number;
@@ -853,6 +907,8 @@ export interface AdminKpis {
   readonly runningDiscounts?: KpiSection<RunningDiscountsKpis> | null;
   readonly coupons?: KpiSection<CouponsKpis> | null;
   readonly campaignLinkSales?: KpiSection<CampaignLinkSalesKpis> | null;
+  readonly friendReferrals?: KpiSection<FriendReferralsKpis> | null;
+  readonly shopReferrals?: KpiSection<ShopReferralsKpis> | null;
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;

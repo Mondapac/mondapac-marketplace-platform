@@ -1,11 +1,11 @@
 {
   "id": "FE-20261225-panel-kit-english-texts",
   "area": "admin",
-  "title": "متن‌های انگلیسی ثابت در بخش‌های مشترک پنل",
-  "desc": "چند متن انگلیسی هنوز داخل خود packages/ui نوشته شده و از ترجمه نمی‌آید: دکمه‌های پیمایش Tabs، برچسب‌های پیش‌فرض SearchSelect، «Loading…» در SuggestField، کلمه‌های StatDelta برای صفحه‌خوان، «of» در Gauge، راهنمای نمودار ستونی، On و Off در Switch، «Every day» و «to midnight» در ساعت کار، و متن‌های food-facts و writer. باید از صفحه گرفته شوند.",
+  "title": "متن‌های انگلیسی ثابت بخش‌های مشترک در پنل ادمین",
+  "desc": "پنل فروشنده این متن‌ها را از ترجمه می‌گیرد (KitWordsProvider و ویژگی copy در packages/ui؛ PR 1.3). پنل ادمین هنوز متن انگلیسی پیش‌فرض را نشان می‌دهد: کلمه‌های کوتاه (On، Off، Loading…، برچسب‌های SearchSelect، پیمایش Tabs، StatDelta)، food-facts، writer و ساعت‌ها. پیش‌فرض نمودارها (Nothing in this period، راهنمای نمودار ستونی) و «of» در Gauge هم باید از صفحه گرفته شوند.",
   "src": "PR 1.1 طرح ترجمه (docs/design/panel-languages.md)",
   "date": "2026-12-25",
-  "trig": "همراه PRهای 1.3 تا 1.6 طرح ترجمه، پیش از روشن شدن اولین زبان پنل",
+  "trig": "همراه PR 1.4 طرح ترجمه، پیش از روشن شدن اولین زبان پنل ادمین",
   "prio": "پایین",
   "status": "موکول"
 }

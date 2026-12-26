@@ -30,6 +30,7 @@ import {
   viewOwnReferralProgress,
   viewOwnReferrals,
 } from '../../src/modules/marketing/application/seller-referral-flow';
+import { ViewShopReferralFigures } from '../../src/modules/marketing/application/use-cases/view-shop-referral-figures.use-case';
 import { ViewSellerReferral } from '../../src/modules/marketing/application/use-cases/view-seller-referral.use-case';
 import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import type {
@@ -1471,6 +1472,71 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       expect(theirs.items).toEqual([]);
       expect((await list({ q: referrer })).ids).toEqual([held]);
     });
+  });
+
+  it('tells the Referrals card who joined and who reached the goal in its days', async () => {
+    // Days of its own in each Market: no other test of the file is in 2033.
+    const start = Temporal.Instant.from(`2033-0${TEST_MARKETS.indexOf(code) + 2}-01T00:00:00Z`);
+    const later = (hours: number) => start.add({ hours });
+    const read = (from: number, to: number, context = admin) =>
+      new ViewShopReferralFigures(gate, deps).execute(context, {
+        from: later(from),
+        to: later(to),
+      });
+    clock.set(start);
+    const heldBefore = valueOf(await read(0, 1)).held;
+    const elsewhere = as('admin', null, marketOf(otherMarketOf(code)));
+    const theirs = valueOf(await read(0, 48, elsewhere));
+    const referrer = shop();
+    const one = await running(referrer, 1000n);
+    const refused = await running(referrer, 1000n);
+    owner = 'same';
+    clock.set(later(1));
+    await check();
+    clock.set(later(2));
+    await check();
+    clock.set(later(48));
+    await running(referrer, 0n);
+    valueOf(await decide(refused, { decision: 'reject', reason: 'FRAUD' }));
+
+    const figures = valueOf(await read(0, 48));
+    expect(figures).toEqual({
+      open: true,
+      goal: {
+        amount: 1000n,
+        currency: (await terms()).currency,
+        days: 30,
+      },
+      joined: 2,
+      // The held one did reach it; the rejected one does not count.
+      reached: 1,
+      held: heldBefore + 1,
+    });
+    expect((await rowOf(one)).status).toBe('HELD');
+    // Half open: the one that joined at hour 48 is in the next days, held is now.
+    expect(valueOf(await read(48, 49))).toMatchObject({
+      joined: 1,
+      reached: 0,
+      held: heldBefore + 1,
+    });
+    enabled = false;
+    expect(valueOf(await read(0, 48))).toEqual({ ...figures, open: false });
+    enabled = true;
+    await publish({ open: false });
+    expect(valueOf(await read(0, 48))).toEqual({ ...figures, open: false });
+
+    // Nothing made here shows in the other Market.
+    expect(valueOf(await read(0, 48, elsewhere))).toEqual(theirs);
+    const loginAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { adminAccountId: ids.next() } },
+    } as unknown as CallContext;
+    expect(await read(0, 48, loginAs)).toEqual(refusal('access.denied'));
+    expect(ViewShopReferralFigures.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: ['marketing.seller-referral.view'],
+    });
+    expect(await read(0, 48, as('seller', referrer))).toEqual(refusal('access.denied'));
   });
 
   it('shows the terms and what they cost while the switch is off, but publishes none', async () => {

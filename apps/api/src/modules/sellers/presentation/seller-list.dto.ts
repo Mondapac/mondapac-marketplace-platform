@@ -24,11 +24,11 @@ export class SellerListRequest {
     enum: LIST_TABS,
     default: 'awaiting-review',
     description:
-      'The tab. awaiting-review, incomplete and all are read from the seller files. ' +
-      'changes-needed, not-approved, approved and suspended page through the access state of ' +
+      'The tab. awaiting-review, changes-needed, incomplete and all are read from the seller ' +
+      'files. not-approved, approved and suspended page through the access state of ' +
       'identity, newest first, and need identity.seller-access.view too (else access.denied); ' +
-      'they take no search, kind or outsideArea. A rejected seller is under changes-needed, or ' +
-      'under not-approved once it has no re-application left.',
+      'they take no search, kind or outsideArea. Every rejected seller is under not-approved; ' +
+      'changes-needed holds the sellers a reviewer asked for changes.',
   })
   tab?: (typeof LIST_TABS)[number];
 
@@ -228,6 +228,9 @@ export class SellerListCounts {
   @ApiProperty({ type: SellerListAwaitingCounts })
   awaitingReview!: SellerListAwaitingCounts;
 
+  @ApiProperty({ description: 'A reviewer asked for changes and no newer submission waits.' })
+  changesNeeded!: number;
+
   @ApiProperty()
   incomplete!: number;
 
@@ -236,9 +239,6 @@ export class SellerListCounts {
 }
 
 export class SellerListStateCounts {
-  @ApiProperty()
-  changesNeeded!: number;
-
   @ApiProperty()
   notApproved!: number;
 
@@ -306,8 +306,8 @@ export class SellerSuperListRequest {
     enum: LIST_TABS,
     default: 'all',
     description:
-      'The tab. awaiting-review, incomplete and all are read from the seller files (page numbers ' +
-      'to row 10,000). changes-needed, not-approved, approved and suspended page through the ' +
+      'The tab. awaiting-review, changes-needed, incomplete and all are read from the seller ' +
+      'files (page numbers to row 10,000). not-approved, approved and suspended page through the ' +
       'access state of identity, newest first, to row 2,000, and need ' +
       'identity.seller-access.view too (else access.denied); they take no q, kind, outsideArea, ' +
       'areaCode or name sort.',
@@ -358,7 +358,7 @@ export class SellerSuperListRequest {
     default: 'queue',
     description:
       "queue is the tab's own order (awaiting review: oldest submission first; incomplete: " +
-      'latest change first; all and the state tabs: newest seller first); name is the store ' +
+      'latest change first; changes needed, all and the state tabs: newest seller first); name is the store ' +
       'name, A to Z, a seller with no name last. The seller id breaks a tie. A state tab takes ' +
       'queue, desc only.',
   })

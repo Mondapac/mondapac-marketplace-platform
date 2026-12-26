@@ -2,7 +2,7 @@
 
 import { Button, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useConfirmRemove, type RemovedThing } from '../../shared/confirm-remove.tsx';
 import { PictureLibraryDialog, type LibraryShape } from '../picture-library-dialog.tsx';
 import { isReadyPicture } from '../sliders/ready-pictures.ts';
@@ -156,6 +156,9 @@ const SLOTS = {
     size: 'mobile-small',
     box: 'h-36 w-28',
   },
+  // Of a sign-up form: a tall one beside it, and a wide one above it on a phone.
+  art: { crop: 'side', library: 'mobile', size: 'mobile-small', box: 'h-36 w-28' },
+  'art-phone': { crop: 'wide', library: 'wide', size: 'desktop-small', box: 'h-20 w-52' },
 } as const satisfies Record<
   string,
   {
@@ -173,10 +176,12 @@ const REMOVED = {
   phone: 'phone-picture',
   design: 'designed-picture',
   'design-phone': 'phone-picture',
+  art: 'picture',
+  'art-phone': 'phone-picture',
 } as const satisfies Record<SlotName, RemovedThing>;
 
 /** One upload at a time for the pictures of a popup, and how it stands. */
-function usePictures(tools: PopupPictureTools, disabled: boolean) {
+export function usePictures(tools: PopupPictureTools, disabled: boolean) {
   // The pictures sent from this page, shown from here instead of read again.
   const [uploaded, setUploaded] = useState<ReadonlyMap<string, string>>(new Map());
   const upload = useUpload({
@@ -210,8 +215,9 @@ function usePictures(tools: PopupPictureTools, disabled: boolean) {
   return { slot, status };
 }
 
-function PictureSlot({
+export function PictureSlot({
   name,
+  language,
   value,
   error,
   warning,
@@ -222,6 +228,8 @@ function PictureSlot({
   onChange,
 }: {
   readonly name: SlotName;
+  /** The name of the language it is for, where the form has the same picture for several. */
+  readonly language?: string | undefined;
   readonly value: string;
   readonly error: string | undefined;
   /** What buyers would miss as it stands; it never stops a save. */
@@ -237,6 +245,16 @@ function PictureSlot({
   const { library, box } = SLOTS[name];
   const [choosing, setChoosing] = useState(false);
   const removal = useConfirmRemove();
+  // Seen once above the group, and heard with each control.
+  const named = (text: string): ReactNode =>
+    language === undefined ? (
+      text
+    ) : (
+      <>
+        {text}
+        <span className="sr-only">, {language}</span>
+      </>
+    );
   return (
     <fieldset
       className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
@@ -247,8 +265,8 @@ function PictureSlot({
     >
       {removal.dialog}
       <legend className="mb-1 p-0 text-sm font-medium text-fg">
-        {t(`${name}.title`)}
-        {name === 'design' ? null : (
+        {named(t(`${name}.title`))}
+        {name === 'design' || name === 'art' ? null : (
           <span className="font-normal text-fg-muted"> {t('optional')}</span>
         )}
       </legend>
@@ -268,11 +286,11 @@ function PictureSlot({
           disabled={disabled}
           onClick={() => setChoosing(true)}
         >
-          {t(`${name}.choose`)}
+          {named(t(`${name}.choose`))}
         </Button>
         {tools.upload ? (
           <UploadButton
-            label={t(`${name}.upload`)}
+            label={named(t(`${name}.upload`))}
             disabled={disabled}
             onFile={(file) => onFile(file, name, onChange)}
           />
@@ -284,13 +302,20 @@ function PictureSlot({
             disabled={disabled}
             onClick={() =>
               removal.ask({
-                what: { thing: REMOVED[name] },
+                what:
+                  language === undefined
+                    ? { thing: REMOVED[name] }
+                    : {
+                        name: t(name === 'art-phone' ? 'phone-of-language' : 'of-language', {
+                          language,
+                        }),
+                      },
                 effect: 'publish',
                 onConfirm: () => onChange(''),
               })
             }
           >
-            {t(`${name}.remove`)}
+            {named(t(`${name}.remove`))}
           </Button>
         )}
       </div>
@@ -310,7 +335,11 @@ function PictureSlot({
       )}
       {choosing ? (
         <PictureLibraryDialog
-          title={t(`${name}.choose-title`)}
+          title={
+            language === undefined
+              ? t(`${name}.choose-title`)
+              : `${t(`${name}.choose-title`)}, ${language}`
+          }
           value={value}
           {...(library === undefined ? {} : { shape: library })}
           browse={tools.browse}

@@ -98,9 +98,15 @@ while the assistant is off.
   300 for AU), the optional `emailCode` of the customer email sign-in code (buyer sign-in
   phase 1; it requires `challenges`, whose attempts and lifetime the code uses): `resendSeconds` 30
   to 300, `signUpWindowMinutes` 5 to 60, `failedThrottle` (`limit` 1 to 10, `windowMinutes` and
-  `blockMinutes` 1440 to 10080) and `hourlyCap` (codes per hour in the Market, an alert when
-  reached); 45, 30, 10/1440/1440 and 500 for AU; a Market without it answers
-  `email-code.unavailable` and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
+  `blockMinutes` 1440 to 10080), `hourlyCap` (codes per hour in the Market; the admins are told at
+  half, at 80% and when it is reached) and `popupSharePercent` (1 to 80: the part of `hourlyCap`
+  that the sign-up popup may use); 45, 30, 10/1440/1440, 500 and 40 for AU; a Market without it answers
+  `email-code.unavailable`, the optional `sellerSignUpCode` of seller sign-up with an emailed code
+  (ADR-0071 decision 6; it requires `challenges` too, and is separate from the buyers' `emailCode`):
+  `resendSeconds` 30 to 300, `passwordWindowMinutes` 5 to 60 (how long a right code stays good for
+  setting the password), `failedThrottle` as above and `hourlyCap` (seller sign-up codes per hour in the
+  Market); 45, 30, 10/1440/1440 and 100 for AU; without it those routes answer `access.unavailable`,
+  and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
   `blockMinutes` 1440 to 10080, never 0: the block is the lock; 10, 1440 and 1440 for AU;
   identity design 6.8, HF2). The optional `signOutOthersThrottle` (`limit` 1 to 20,
   `windowMinutes` 10 to 1440, `blockMinutes` 0 to 1440; 5, 60 and 0 for AU) limits how often an
@@ -130,10 +136,12 @@ while the assistant is off.
   of its own population's link pages. AU has three empty lists until the panel and storefront
   hosts are decided (D2, Kazem fills the admin and seller lists).
 
-- `tax` (optional section, owned by `tax`): the built-in tax strategy, in force while no strategy of
-  an admin is active. `categoryRatesBps` gives the rate of every tax category of
+- `tax` (optional section, owned by `tax`): the built-in tax rates, in force until the first rate
+  version of an admin starts. `categoryRatesBps` gives the rate of every tax category of
   `catalog.taxCategories` in basis points (0 to 5000; AU `taxable` 1000 and `gst_free` 0): the API
-  refuses to start when a category has no rate, or a rate names a category the catalog lacks.
+  refuses to start when a category has no rate, or a rate names a category the catalog lacks. While a
+  strategy taken over from before the rate versions is in force, add no category: a full version must have
+  started first.
   `defaultRateBps` (AU 1000) is the rate of a line in no category, such as a delivery. Without the
   section tax is unavailable and checkout fails closed. The AU values wait for the tax adviser.
 
@@ -295,6 +303,9 @@ conditions, review reasons, photo limits, import limits and the rest of 7.1.
   import file may hold (categories C7). More is refused before any row is read.
 - `maxCategoryImportBytes` (required, 1 KiB to 10 MiB; AU 5 MiB): the largest category tree import
   file. The platform-wide import ceiling (10 MiB, 5,000 rows) still applies above it.
+- `maxProductsBeforeApproval` (optional, 0 to 50; AU 20, ZZ 2; missing means none): the most
+  products a seller may hold while its application waits for a decision (ADR-0071 decision 2, seller
+  sign-up PR 3.1b). Exact: one seller's creates are serialised by a lock. The approval ends the limit.
 - `maxPendingCategoryProposals` (optional, 1 to 50; AU 5, ZZ 3; default 5): the most category
   proposals one seller may have waiting (CAT-54). Exact: one seller's proposals are serialised by a
   lock.
@@ -384,6 +395,15 @@ delivery address sharing one count; a further attempt answers 429 `request.throt
 `piiRevealAlertAt` (AU 40, at most `piiRevealsPerHour`) is the reveal count from which each reveal
 records a security event, kept as one live security-centre alert per admin (`admin-bulk-pii-reveal`). Each 1 to 1000. Without the
 section those admin actions answer `access.unavailable` (503).
+
+## `guestSignUpForms` section (optional)
+
+Owned by `storefront`. `enabled`: whether sign-up forms (a popup that lets a guest make an account)
+may be shown in this Market. Off (false or absent) approving and resuming one are refused, one approved
+before is hidden, and the panel says why; writing, previewing and sending one for approval still work. AU:
+`false`. Turn it on only after everything under "Before a sign-up form is approved" in
+`docs/modules/storefront/storefront.md` is done: bot control at the edge, the hourly cap of code mails,
+the Privacy policy text and the Cookie policy text.
 
 ## `search` section (optional)
 
@@ -580,6 +600,17 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   URL on one of them becomes a button or a link in the HTML part, any other URL is shown as plain
   text (Hassan, PR 1685: text that reaches a mail cannot become a phishing button). It must hold
   the origin of every identity link page and every `notifications` page, or the Market fails
-  validation. AU sends the
+  validation. `trackingHosts` (optional) lists the hosts of delivery companies, each with its
+  subdomains (so never a public suffix such as `com.au`): only the tracking button of the shipped mail may link there, over https. Add the host of
+  a new carrier when it is switched on; without it the HTML part has no tracking button and the plain text keeps the link. AU sends the
   HTML part with logos from `https://www.mondapac.com.au/email`; its support address and company
   line wait for john. Absent section (ZZ): plain text in the standard's frame, no HTML part.
+- `sellerMap` (optional section; ADR-0074 decision 2, owned by `dashboard`): the admin panel's seller
+  map. `countryName`, `postcodeLabel` and the optional `councilLabel` are texts per language (`en`
+  required). `regions` (`label` and `names`, one name per region code) is present exactly when
+  `shipping.postcodeRegions` is, and names the same regions, or the Market fails validation.
+  `coverage` is `unit` (`km` or `mi`) with two whole distances, `near` less than `far`.
+  `mapboxEnabled` (default **false**) lets the page show the Mapbox street map, which sends the
+  admin's IP address and the viewed area to Mapbox: a new Market turns it on only after its legal
+  check is recorded. Absent section: the Market has no seller map. A change of
+  `shipping.postcodeRegions` also needs `node scripts/market-map/build-market-map.mjs <MARKET>`.

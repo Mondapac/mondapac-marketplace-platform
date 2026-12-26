@@ -321,6 +321,23 @@ export interface IdentityFacade {
   ): Promise<Result<readonly string[], AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**
+   * Whom to tell that the text of an email changed, and the name of the admin who changed it (email texts
+   * plan PR 1.1), for the `system` caller only: admins of the context's Market who hold
+   * `notifications.mail-text.publish`, are active, have a verified email and an active second factor; at
+   * most 50, by account id. `access.unavailable` when a read fails. Personal data: for one send, never
+   * logged, stored or put in an event.
+   */
+  mailTextAlert(
+    context: CallContext,
+    changedBy: Id<'Account'>,
+  ): Promise<
+    Result<
+      { readonly recipients: readonly string[]; readonly changedByName: string | null },
+      AccessDenied | { readonly code: 'access.unavailable' }
+    >
+  >;
+
+  /**
    * Which of these seller sessions may still be told about their seller's orders on a phone (Web
    * Push), for the `system` caller only: the session was not revoked (one that only ran out still
    * counts), the account is active and still on the team, the seller is approved and the account

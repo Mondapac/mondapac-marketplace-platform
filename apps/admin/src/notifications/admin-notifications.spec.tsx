@@ -16,7 +16,7 @@ vi.mock('@mondapac/ui', async (original) => ({
 
 import { callApi } from '../api/client.ts';
 import { AdminNotifications } from './admin-notifications.tsx';
-import { showsNoticeBell, type AdminNotice } from './types.ts';
+import { showsNoticeBell, type AdminNotice, type AdminNoticeParams } from './types.ts';
 
 const call = vi.mocked(callApi);
 const OLD = '0190a000-0000-7000-8000-000000000001';
@@ -82,9 +82,9 @@ function answer(path: string, method: string) {
 }
 
 const unreadCalls = () => call.mock.calls.filter(([, path]) => path.endsWith('/unread-count'));
-const mount = (props: Partial<Parameters<typeof AdminNotifications>[0]> = {}) =>
+const mount = (props: Partial<Parameters<typeof AdminNotifications>[0]> = {}, locale = 'en-AU') =>
   render(
-    <NextIntlClientProvider locale="en-AU" messages={en} timeZone="UTC">
+    <NextIntlClientProvider locale={locale} messages={en} timeZone="UTC">
       <AdminNotifications csrfToken="csrf-1" {...props} />
     </NextIntlClientProvider>,
   );
@@ -676,6 +676,23 @@ describe('AdminNotifications language turned off notice', () => {
     expect(screen.getByRole('button', { name: /Filipino was turned off for buyers/ })).toBeTruthy();
   });
 
+  it("names the language in the page's own language", async () => {
+    const item = notice(NEW, { kind: 'admin.language-turned-off', params: { language: 'fa' } });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount({}, 'de-AU');
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    expect(
+      await screen.findByRole('button', { name: /Persisch was turned off for buyers/ }),
+    ).toBeTruthy();
+  });
+
   it('says "a buyer language" when the code is not in the registry', async () => {
     const item = notice(NEW, {
       kind: 'admin.language-turned-off',
@@ -787,6 +804,38 @@ describe('AdminNotifications held cancels notice', () => {
     ] as const) {
       const link = await screen.findByRole('link', { name });
       expect(link.getAttribute('href')).toBe(href);
+    }
+  });
+});
+
+describe('AdminNotifications log-in code notice', () => {
+  it('says how full the hour is, or that only the popup stopped, and links to Buyer sign-in', async () => {
+    const alerts: AdminNoticeParams[] = [
+      { share: 'market', level: 'half' },
+      { share: 'market', level: 'most' },
+      { share: 'market', level: 'reached' },
+      { share: 'popup', level: 'reached' },
+    ];
+    const items = alerts.map((params, index) =>
+      notice(`e${index}`, { kind: 'admin.email-code-cap', params }),
+    );
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const name of [
+      /^(?=.*Half of this hour's)/,
+      /80% of this hour's/,
+      /code emails are used up/,
+      /sign-up popup used its share/,
+    ]) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe('/settings/buyer-sign-in');
     }
   });
 });

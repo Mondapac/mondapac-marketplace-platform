@@ -148,7 +148,7 @@
     "lineDiscountCapBps": 8000,
     "sellerMaxDiscountBps": 7000,
     "platformBudgetStepUpMinor": 200000,
-    "freeShippingThresholdMinor": 5000,
+    "freeShippingThresholdMinor": 9900,
     "newSellerDays": 30,
     "priorApprovalDiscountBps": 5000,
     "wasPrice": { "windowDays": 90, "minDaysAtPrice": 28 },
@@ -261,6 +261,7 @@
       }
     ]
   },
+  "guestSignUpForms": { "enabled": false },
   "tax": {
     "defaultRateBps": 1000,
     "categoryRatesBps": { "taxable": 1000, "gst_free": 0 },
@@ -290,6 +291,9 @@
       "shopPage": "https://storefront.au.mondapac.test/",
       "rewardsPage": "https://storefront.au.mondapac.test/account/rewards",
       "holdOutBps": 500
+    },
+    "mailTexts": {
+      "editing": false
     }
   },
   "search": {
@@ -448,7 +452,8 @@
         "windowMinutes": 1440,
         "blockMinutes": 1440
       },
-      "hourlyCap": 500
+      "hourlyCap": 500,
+      "popupSharePercent": 40
     },
     "creditConfirmation": {
       "enabled": false,
@@ -466,6 +471,16 @@
     "signOutOthersThrottle": { "limit": 5, "windowMinutes": 60, "blockMinutes": 0 },
     "sellerSignUp": {
       "open": false
+    },
+    "sellerSignUpCode": {
+      "resendSeconds": 45,
+      "passwordWindowMinutes": 30,
+      "failedThrottle": {
+        "limit": 10,
+        "windowMinutes": 1440,
+        "blockMinutes": 1440
+      },
+      "hourlyCap": 100
     },
     "sellerReapplyLimit": 3,
     "customRoleLimits": { "seller": 20, "platform": 50 },
@@ -760,6 +775,7 @@
     "holdCoolDownHours": 24
   },
   "catalog": {
+    "maxProductsBeforeApproval": 20,
     "taxCategories": [
       {
         "code": "taxable",
@@ -945,6 +961,26 @@
       }
     }
   },
+  "sellerMap": {
+    "countryName": { "en": "Australia" },
+    "regions": {
+      "label": { "en": "State" },
+      "names": {
+        "ACT": { "en": "Australian Capital Territory" },
+        "NSW": { "en": "New South Wales" },
+        "NT": { "en": "Northern Territory" },
+        "QLD": { "en": "Queensland" },
+        "SA": { "en": "South Australia" },
+        "TAS": { "en": "Tasmania" },
+        "VIC": { "en": "Victoria" },
+        "WA": { "en": "Western Australia" }
+      }
+    },
+    "councilLabel": { "en": "Council area" },
+    "postcodeLabel": { "en": "Postcode" },
+    "coverage": { "unit": "km", "near": 5, "far": 10 },
+    "mapboxEnabled": true
+  },
   "aiRouting": {
     "dataResidency": "in-market-region",
     "regions": ["ap-southeast-2", "ap-southeast-4"]
@@ -961,6 +997,7 @@
       "https://agent.au.mondapac.test",
       "https://api.au.mondapac.test",
       "https://www.mondapac.com.au"
-    ]
+    ],
+    "trackingHosts": ["auspost.com.au", "doordash.com", "uber.com", "zoom2u.com"]
   }
 }

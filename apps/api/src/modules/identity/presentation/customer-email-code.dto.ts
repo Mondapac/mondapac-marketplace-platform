@@ -1,8 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { EMAIL_CODE_SOURCES, type EmailCodeSource } from '../domain/email-sign-in-code';
+import { SIGN_UP_ARMS, type SignUpArm } from '../domain/sign-up-source';
 
 export class EmailCodeStartRequest {
   @ApiProperty({ description: 'The address to send the code to', example: 'sam@example.com' })
   email!: string;
+
+  @ApiPropertyOptional({
+    enum: EMAIL_CODE_SOURCES,
+    description:
+      'Where on the buyer site the code is asked for; absent means other. Codes asked for in the ' +
+      "sign-up popup are also counted on the popup's share of the Market's hourly cap",
+  })
+  source?: EmailCodeSource;
 }
 
 /** The one answer for every address (design v3 section 8). */
@@ -48,6 +58,18 @@ export class EmailCodeSignUpRequest {
     type: String,
   })
   firstName?: string | null;
+
+  @ApiPropertyOptional({
+    enum: EMAIL_CODE_SOURCES,
+    description: 'Where on the buyer site the account is created; needed when arm is sent',
+  })
+  source?: EmailCodeSource;
+
+  @ApiPropertyOptional({
+    enum: SIGN_UP_ARMS,
+    description: 'The browser’s group of the sign-up popup’s comparison test; absent when in none',
+  })
+  arm?: SignUpArm;
 }
 
 export class EmailCodeSignedUp {

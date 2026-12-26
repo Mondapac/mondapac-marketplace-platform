@@ -1,7 +1,7 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../../platform/authz';
 import type { InstantWindow } from '../../domain/period';
-import type { CouponFigures, RunningDiscounts } from '../../../promotions';
+import type { CouponFigures, ReferralFigures, RunningDiscounts } from '../../../promotions';
 
 /** A refusal of a key passes through; anything else an owner answers is `access.unavailable`. */
 export type MarketingSourceFailure = AccessDenied | { readonly code: 'access.unavailable' };
@@ -23,6 +23,12 @@ export interface MarketingSources {
     currency: string,
     window: InstantWindow,
   ): Promise<Result<CouponFigures, MarketingSourceFailure>>;
+  /** What promotions tells of the invites of friends in the window and now. */
+  referralFigures(
+    context: CallContext,
+    currency: string,
+    window: InstantWindow,
+  ): Promise<Result<ReferralFigures, MarketingSourceFailure>>;
   /** Ordering's two totals of a group of new buyers. */
   repeatBuyers(
     context: CallContext,

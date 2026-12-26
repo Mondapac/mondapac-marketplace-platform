@@ -18,6 +18,11 @@ import {
   type ExternalIdentity,
   type ExternalIdentityRepository,
 } from '../../src/modules/identity/application/ports/external-identity.repository';
+import {
+  SIGN_UP_SOURCE_REPOSITORY,
+  type SignUpSourceRepository,
+} from '../../src/modules/identity/application/ports/sign-up-source.repository';
+import type { SignUpSource } from '../../src/modules/identity/domain/sign-up-source';
 import type { SignInSwitchesBinding } from '../../src/modules/identity/contracts/sign-in-switches.binding';
 import {
   SIGN_IN_METHOD_SWITCHES_PORT,
@@ -165,6 +170,11 @@ import {
 } from '../../src/modules/identity/domain/credit-confirmation';
 import type { EmailSignInCode } from '../../src/modules/identity/domain/email-sign-in-code';
 import {
+  SELLER_SIGN_UP_REQUEST_REPOSITORY,
+  type SellerSignUpRequestRepository,
+} from '../../src/modules/identity/application/ports/seller-sign-up-request.repository';
+import type { SellerSignUpRequest } from '../../src/modules/identity/domain/seller-sign-up-request';
+import {
   SIGN_IN_CHALLENGE_REPOSITORY,
   type SignInChallengeRepository,
 } from '../../src/modules/identity/application/ports/sign-in-challenge.repository';
@@ -271,6 +281,11 @@ export class IdentityFakes {
     string,
     { code: EmailSignInCode; browserTokenHash: string; codeHash: string | null }
   >();
+  /** Seller sign-up requests by "market|email" (ADR-0071 decision 6), with their hashes in hex. */
+  readonly sellerSignUps = new Map<
+    string,
+    { request: SellerSignUpRequest; holder: string; codeHash: string | null }
+  >();
   /** Credit confirmation codes by id (marketing 3.1e), and when an account's sign-in changed. */
   readonly creditCodes = new Map<
     string,
@@ -311,6 +326,8 @@ export class IdentityFakes {
   throttlesDown = false;
   /** Provider identities (social sign-in) by "market|provider|subject". */
   readonly externalIdentities = new Map<string, ExternalIdentity & { marketId: string }>();
+  /** Where accounts were created, by `market|account`. */
+  readonly signUpSources = new Map<string, SignUpSource & { day: string }>();
   /**
    * The fake sign-in provider: off unless a test configures it; `identity` is who the next code
    * exchange returns, `failure` makes it fail; every exchange is recorded.
@@ -343,6 +360,7 @@ export class IdentityFakes {
   reset(): void {
     this.sellerSignUpOpen = true;
     this.externalIdentities.clear();
+    this.signUpSources.clear();
     this.provider.name = 'google';
     this.provider.configured = false;
     this.provider.switchedOn = true;
@@ -374,6 +392,7 @@ export class IdentityFakes {
     this.factors.clear();
     this.challenges.clear();
     this.emailCodes.clear();
+    this.sellerSignUps.clear();
     this.creditCodes.clear();
     this.signInChanges.clear();
     this.invitations.clear();
@@ -757,6 +776,14 @@ export class IdentityFakes {
       }
       return Promise.resolve(counts);
     },
+    statesNotRejected: (market) =>
+      Promise.resolve(
+        [...this.sellerAccess.values()].flatMap((a) =>
+          a.marketId === market.marketId && isRegisteredSeller(a) && a.state !== 'rejected'
+            ? [{ sellerId: a.sellerId, state: a.state, stateChangedAt: a.stateChangedAt }]
+            : [],
+        ),
+      ),
     sellersOfAddress: (market, emailNormalized) => {
       const account = [...this.accounts.values()].find(
         (a) =>
@@ -1819,6 +1846,51 @@ export class IdentityFakes {
     purge: () => Promise.resolve(0),
   };
 
+  readonly signUpSourceRepository: SignUpSourceRepository = {
+    put: (market, accountId, source, day) => {
+      const key = `${market.marketId}|${accountId}`;
+      if (source === null) this.signUpSources.delete(key);
+      else this.signUpSources.set(key, { ...source, day: day.toString() });
+      return Promise.resolve();
+    },
+    days: (market, after, until, limit) =>
+      Promise.resolve(
+        [...new Set(this.#sourcesOf(market).map(([, row]) => row.day))]
+          .filter((day) => day > after.toString() && day <= until.toString())
+          .sort()
+          .slice(0, limit)
+          .map((day) => Temporal.PlainDate.from(day)),
+      ),
+    confirmedOf: (market, day, after, limit) =>
+      Promise.resolve(
+        this.#sourcesOf(market)
+          .map(([key, row]) => ({ accountId: key.split('|')[1] as Id<'Account'>, row }))
+          .filter(
+            ({ accountId, row }) =>
+              row.day === day.toString() &&
+              (after === null || accountId > after) &&
+              this.accounts.get(accountId)?.emailVerifiedAt != null,
+          )
+          .sort((a, b) => (a.accountId < b.accountId ? -1 : 1))
+          .slice(0, limit)
+          .map(({ accountId, row: { source, arm } }) => ({ accountId, source, arm })),
+      ),
+    deleteDay: (market, day) =>
+      Promise.resolve(this.#dropSources(market, (kept) => kept === day.toString())),
+    purgeUntil: (market, until) =>
+      Promise.resolve(this.#dropSources(market, (kept) => kept <= until.toString())),
+  };
+
+  #sourcesOf(market: MarketContext) {
+    return [...this.signUpSources].filter(([key]) => key.startsWith(`${market.marketId}|`));
+  }
+
+  #dropSources(market: MarketContext, drop: (day: string) => boolean): number {
+    const gone = this.#sourcesOf(market).filter(([, row]) => drop(row.day));
+    for (const [key] of gone) this.signUpSources.delete(key);
+    return gone.length;
+  }
+
   readonly externalIdentityRepository: ExternalIdentityRepository = {
     findBySubject: (market, provider, subject) =>
       Promise.resolve(
@@ -2172,6 +2244,102 @@ export class IdentityFakes {
       return Promise.resolve(entry?.codeHash != null && entry.codeHash === hex(codeHash));
     },
     remove: (_market, id) => Promise.resolve(this.creditCodes.delete(id)),
+    purgeExpired: () => Promise.resolve(0),
+  };
+
+  private sellerSignUpEntry(marketId: string, id: string) {
+    return [...this.sellerSignUps.values()].find(
+      (entry) => entry.request.id === id && entry.request.marketId === marketId,
+    );
+  }
+
+  /** As the guarded statements: `when` decides, `change` applies; true when it did. */
+  private changeSignUp(
+    entry: ReturnType<IdentityFakes['sellerSignUpEntry']>,
+    when: (found: NonNullable<typeof entry>) => boolean,
+    change: Partial<SellerSignUpRequest>,
+  ): Promise<boolean> {
+    if (entry === undefined || !when(entry)) return Promise.resolve(false);
+    entry.request = { ...entry.request, ...change };
+    return Promise.resolve(true);
+  }
+
+  readonly sellerSignUpRepository: SellerSignUpRequestRepository = {
+    findByEmail: (market, emailNormalized) =>
+      Promise.resolve(
+        this.sellerSignUps.get(`${market.marketId}|${emailNormalized}`)?.request ?? null,
+      ),
+    findByBrowserTokenHash: (market, hash) =>
+      Promise.resolve(
+        [...this.sellerSignUps.values()].find(
+          (entry) =>
+            entry.holder === `browser:${hex(hash)}` && entry.request.marketId === market.marketId,
+        )?.request ?? null,
+      ),
+    findById: (market, id) =>
+      Promise.resolve(this.sellerSignUpEntry(market.marketId, id)?.request ?? null),
+    replace: (market, request, holder, latest) => {
+      const current = this.sellerSignUps.get(`${market.marketId}|${request.emailNormalized}`);
+      if (
+        latest !== null &&
+        (current?.request.id !== latest.id ||
+          (current.request.verifiedAt === null) !== (latest.verifiedAt === null))
+      ) {
+        return Promise.resolve(false);
+      }
+      this.sellerSignUps.set(`${market.marketId}|${request.emailNormalized}`, {
+        request,
+        holder: `${holder.kind}:${hex(holder.hash)}`,
+        codeHash: null,
+      });
+      return Promise.resolve(true);
+    },
+    open: (market, referenceHash, browserTokenHash, now) => {
+      const entry = [...this.sellerSignUps.values()].find(
+        (candidate) =>
+          candidate.holder === `reference:${hex(referenceHash)}` &&
+          candidate.request.marketId === market.marketId &&
+          Temporal.Instant.compare(candidate.request.expiresAt, now) > 0,
+      );
+      if (entry !== undefined) entry.holder = `browser:${hex(browserTokenHash)}`;
+      return Promise.resolve(entry !== undefined);
+    },
+    storeCode: (market, id, codeHash, now) => {
+      const entry = this.sellerSignUpEntry(market.marketId, id);
+      const open =
+        entry?.codeHash === null && Temporal.Instant.compare(entry.request.expiresAt, now) > 0;
+      if (open) entry.codeHash = hex(codeHash);
+      return this.changeSignUp(entry, () => open, { mailed: true });
+    },
+    reserveAttempt: (market, id, maxAttempts, now) => {
+      const entry = this.sellerSignUpEntry(market.marketId, id);
+      return this.changeSignUp(
+        entry,
+        ({ request, codeHash }) =>
+          codeHash !== null &&
+          request.attempts < maxAttempts &&
+          request.verifiedAt === null &&
+          Temporal.Instant.compare(request.expiresAt, now) > 0,
+        { attempts: (entry?.request.attempts ?? 0) + 1 },
+      );
+    },
+    codeMatches: (market, id, codeHash) =>
+      Promise.resolve(this.sellerSignUpEntry(market.marketId, id)?.codeHash === hex(codeHash)),
+    markVerified: (market, id, now) =>
+      this.changeSignUp(
+        this.sellerSignUpEntry(market.marketId, id),
+        ({ request, codeHash }) =>
+          codeHash !== null &&
+          request.verifiedAt === null &&
+          Temporal.Instant.compare(request.expiresAt, now) > 0,
+        { verifiedAt: now },
+      ),
+    markCompleted: (market, id, now) =>
+      this.changeSignUp(
+        this.sellerSignUpEntry(market.marketId, id),
+        ({ request }) => request.verifiedAt !== null && request.completedAt === null,
+        { completedAt: now },
+      ),
     purgeExpired: () => Promise.resolve(0),
   };
 
@@ -2617,6 +2785,8 @@ export class IdentityFakes {
       .useValue(this.creditConfirmationRepository)
       .overrideProvider(EMAIL_SIGN_IN_CODE_REPOSITORY)
       .useValue(this.emailSignInCodeRepository)
+      .overrideProvider(SELLER_SIGN_UP_REQUEST_REPOSITORY)
+      .useValue(this.sellerSignUpRepository)
       .overrideProvider(INVITATION_REPOSITORY)
       .useValue(this.invitationRepository)
       .overrideProvider(MAIL_TRANSPORT)
@@ -2627,6 +2797,8 @@ export class IdentityFakes {
       .useValue(this.hasher)
       .overrideProvider(EXTERNAL_IDENTITY_REPOSITORY)
       .useValue(this.externalIdentityRepository)
+      .overrideProvider(SIGN_UP_SOURCE_REPOSITORY)
+      .useValue(this.signUpSourceRepository)
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
       .useValue(this.signInProviders)
       .overrideProvider(SIGN_IN_METHOD_SWITCHES_PORT)

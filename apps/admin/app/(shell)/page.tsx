@@ -43,6 +43,7 @@ export default async function HomePage({
         data={data}
         permissionKeys={gate.session.permissionKeys}
         zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+        marketZone={localZone(null, gate.session.marketTimezone)}
         kpis={kpis}
         selection={selection}
         today={today}

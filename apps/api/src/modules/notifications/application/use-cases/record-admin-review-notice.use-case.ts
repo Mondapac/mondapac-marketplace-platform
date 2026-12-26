@@ -23,11 +23,15 @@ import {
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   type CANCELS_HELD_CAUSE_CODES,
   type CAMPAIGN_BUDGET_ALERT_CODES,
+  type EMAIL_CODE_CAP_LEVEL_CODES,
+  type EMAIL_CODE_CAP_SHARE_CODES,
   type PAGE_SCHEDULE_ALERT_CODES,
   type SLIDER_ALERT_CODES,
   type LANGUAGE_CODES,
@@ -43,6 +47,7 @@ import {
   type PLATFORM_IMPORT_OUTCOMES,
   type SELLER_FILE_KINDS,
 } from '../../domain/in-app-notice';
+import type { MailTextAction } from '../../domain/mail-text';
 import type { InAppNoticeDependencies } from '../in-app-notice-flow';
 
 /** What waits for review, as each event's payload says it (ids and enums only). */
@@ -119,8 +124,18 @@ export type AdminReviewItem =
       readonly alert: (typeof CAMPAIGN_BUDGET_ALERT_CODES)[number];
     }
   | {
+      readonly kind: typeof ADMIN_MAIL_TEXT_CHANGED;
+      readonly textId: Id<'MailText'>;
+      readonly action: MailTextAction;
+    }
+  | {
       readonly kind: typeof ADMIN_WALLET_BOOKS_MISMATCH;
       readonly mismatches: number;
+    }
+  | {
+      readonly kind: typeof ADMIN_EMAIL_CODE_CAP;
+      readonly share: (typeof EMAIL_CODE_CAP_SHARE_CODES)[number];
+      readonly level: (typeof EMAIL_CODE_CAP_LEVEL_CODES)[number];
     }
   | {
       readonly kind: typeof ADMIN_CANCELS_HELD;
@@ -195,8 +210,12 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { sliderId: item.sliderId, alert: item.alert };
     case ADMIN_CAMPAIGN_BUDGET_ALERT:
       return { campaignId: item.campaignId, alert: item.alert };
+    case ADMIN_MAIL_TEXT_CHANGED:
+      return { textId: item.textId, action: item.action };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
+    case ADMIN_EMAIL_CODE_CAP:
+      return { share: item.share, level: item.level };
     case ADMIN_CANCELS_HELD:
       return { sellerId: item.sellerId, cause: item.cause };
     case ADMIN_ORDER_CREDIT_STUCK:
@@ -221,7 +240,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `shipping.delivery-fallback-over-cap.v1`, `ordering.seller-refund-limit-reached.v1`,
  * `assistant.spend-cap-reached.v1`, `settings.ai-in-house-rolled-back.v1`,
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
- * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1` and
+ * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
+ * `identity.email-code-cap-alerted.v1` and
  * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
  * read through catalog before the unit. Written in the inbox unit, so a repeated delivery adds

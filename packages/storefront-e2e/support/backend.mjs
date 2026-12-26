@@ -456,6 +456,11 @@ export function confirmLinkToken(email, since) {
   return mailLink(email, /confirm-email#(\S+)/, { since });
 }
 
+/** The six digits of the newest sign-in code mail to `email` sent after `since` (Mailpit). */
+export function signInCode(email, since) {
+  return mailLink(email, /(?<!\d)(\d{6})(?!\d)/, { since });
+}
+
 /** The status of a sign-in with this email and password, from a new client. */
 export async function signInStatus(email, password) {
   const answer = await new Session('customer', MARKET).request(

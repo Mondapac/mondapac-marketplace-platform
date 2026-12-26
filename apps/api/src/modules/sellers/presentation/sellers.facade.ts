@@ -1,3 +1,4 @@
+import { err } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { ActiveSinceSystem } from '../application/use-cases/active-since-system.use-case';
@@ -25,6 +26,7 @@ import type { OperatingZones } from '../application/use-cases/operating-zones.us
 import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.use-case';
 import type { PickupPostcodesSystem } from '../application/use-cases/pickup-postcodes-system.use-case';
 import type { OperatingZonesSystem } from '../application/use-cases/operating-zones-system.use-case';
+import type { StoreBreaks } from '../application/use-cases/store-breaks.use-case';
 import type { StoreSchedulesSystem } from '../application/use-cases/store-schedules-system.use-case';
 import type { StoreSchedules } from '../application/use-cases/store-schedules.use-case';
 import type { PublishedStoreSellerId } from '../application/use-cases/published-store-seller-id.use-case';
@@ -40,7 +42,11 @@ import type { SellerApprovedCultures } from '../application/use-cases/seller-app
 import type { SellerApprovedCulturesSystem } from '../application/use-cases/seller-approved-cultures-system.use-case';
 import type { SellingEligibility } from '../application/use-cases/selling-eligibility.use-case';
 import type { SellerSummariesSystem } from '../application/use-cases/seller-summaries-system.use-case';
+import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
+import type { OpenSellerMapPostcode } from '../application/use-cases/open-seller-map-postcode.use-case';
+import type { SellerMapSellers } from '../application/use-cases/seller-map-sellers.use-case';
 import type { AdminSellerNames } from '../application/use-cases/admin-seller-names.use-case';
+import type { ListApprovedStoreNames } from '../application/use-cases/list-approved-store-names.use-case';
 import type { SearchStoreNames } from '../application/use-cases/search-store-names.use-case';
 import type { PhoneNotificationsOnSystem } from '../application/use-cases/phone-notifications-on-system.use-case';
 import type { PhoneNotificationsOn } from '../application/use-cases/phone-notifications-on.use-case';
@@ -61,6 +67,7 @@ import type {
   SellersFacade,
   SignupCulturesAttached,
   SellingEligibilityMap,
+  StoreBreaksMap,
   StoreSchedulesMap,
   SellersUnavailable,
   SellersValidationFailed,
@@ -73,6 +80,7 @@ import type {
 } from '../domain/published-store';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { DraftingEligibilityOwn } from '../application/use-cases/drafting-eligibility.use-case';
+import type { RequestedBusinessActivitiesOwn } from '../application/use-cases/requested-business-activities-own.use-case';
 import type { PublishedStoreRead } from '../application/use-cases/published-store-read.use-case';
 
 /** The use cases behind the facade, a pair per method. */
@@ -80,10 +88,14 @@ export interface SellersFacadeUseCases {
   readonly sellerSummaries: SellerSummaries;
   readonly sellerSummariesSystem: SellerSummariesSystem;
   readonly searchStoreNames: SearchStoreNames;
+  readonly approvedStoreNames: ListApprovedStoreNames;
   readonly adminSellerNames: AdminSellerNames;
+  readonly sellerMapSellers: SellerMapSellers;
+  readonly openSellerMapPostcode: OpenSellerMapPostcode;
   readonly sellingEligibility: SellingEligibility;
   readonly sellingEligibilitySystem: SellingEligibilitySystem;
   readonly draftingEligibility: DraftingEligibilityOwn;
+  readonly requestedBusinessActivities: RequestedBusinessActivitiesOwn;
   readonly allowedProductTypes: AllowedProductTypes;
   readonly allowedProductTypesSystem: AllowedProductTypesSystem;
   readonly sellerBusinessActivities: SellerBusinessActivities;
@@ -122,6 +134,7 @@ export interface SellersFacadeUseCases {
   readonly operatingZonesSystem: OperatingZonesSystem;
   readonly storeSchedules: StoreSchedules;
   readonly storeSchedulesSystem: StoreSchedulesSystem;
+  readonly storeBreaks: StoreBreaks;
   readonly applySignupCultures: ApplySignupCultures;
   readonly cultureApprovedMembers: CultureApprovedMembers;
   readonly sellerApprovedCultures: SellerApprovedCultures;
@@ -150,6 +163,24 @@ export class SellersFacadeImplementation implements SellersFacade {
     return useCase.execute(context, { sellerIds });
   }
 
+  sellerMapSellers(
+    context: CallContext,
+    query: { readonly activityId: string | null },
+  ): Promise<
+    Result<SellerMapSellersAnswer, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    return this.useCases.sellerMapSellers.execute(context, query);
+  }
+
+  openSellerMapPostcode(
+    context: CallContext,
+    query: { readonly postcode: string; readonly activityId: string | null; readonly page: number },
+  ): Promise<
+    Result<OpenedSellerMapPostcode, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    return this.useCases.openSellerMapPostcode.execute(context, query);
+  }
+
   adminSellerNames(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
@@ -171,6 +202,17 @@ export class SellersFacadeImplementation implements SellersFacade {
     return this.useCases.searchStoreNames.execute(context, { term });
   }
 
+  approvedStoreNames(
+    context: CallContext,
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, AccessDenied | SellersUnavailable>> {
+    // Under the `anonymous` rule the use case no longer sees who asks, so it is decided here.
+    const { actor } = context;
+    if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
+      return Promise.resolve(err({ code: 'access.denied' }));
+    }
+    return this.useCases.approvedStoreNames.execute(context, {});
+  }
+
   sellingEligibility(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
@@ -187,6 +229,12 @@ export class SellersFacadeImplementation implements SellersFacade {
   async draftingEligibility(context: CallContext): Promise<DraftingEligibility> {
     const answer = await this.useCases.draftingEligibility.execute(context, {});
     return answer.ok ? answer.value : 'closed';
+  }
+
+  requestedBusinessActivities(
+    context: CallContext,
+  ): Promise<Result<readonly Id<'BusinessActivity'>[], AccessDenied | SellersUnavailable>> {
+    return this.useCases.requestedBusinessActivities.execute(context, {});
   }
 
   allowedProductTypesOf(
@@ -479,6 +527,13 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.storeSchedulesSystem
         : this.useCases.storeSchedules;
     return useCase.execute(context, { sellerIds });
+  }
+
+  storeBreaksOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Result<StoreBreaksMap, AccessDenied | SellersValidationFailed | SellersUnavailable>> {
+    return this.useCases.storeBreaks.execute(context, { sellerIds });
   }
 
   applySignupCultures(

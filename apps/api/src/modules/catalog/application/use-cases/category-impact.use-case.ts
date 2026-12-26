@@ -26,6 +26,13 @@ import {
   type RestructureCheckDependencies,
   type RestructureSpec,
 } from '../categories/category-restructure';
+import {
+  readTaxTree,
+  taxEffectView,
+  type CategoryTaxDependencies,
+  type TaxEffectView,
+} from '../categories/category-tax-rules';
+import { restructureTaxChanges } from '../../domain/category-tax-rule';
 import type { AdminCategoryReader } from '../ports/admin-category.reader';
 import type { CategoryAttributeLinkStore } from '../ports/category-attribute-link.store';
 
@@ -48,6 +55,12 @@ export interface CategoryImpactOutput extends CategoryImpactCounts {
    * amendments, C4). "At least" too when `complete` is false.
    */
   readonly featureSetChanges?: number;
+  /**
+   * For a move with a target: the live categories that would inherit another tax rule and the
+   * published products there that would then differ from it (ADR-0073 decision 8). With any, the
+   * move needs a tax draft and a two-step code. Absent when the tree refuses the move.
+   */
+  readonly tax?: TaxEffectView;
   /**
    * What would refuse the change now, as the change itself checks it before writing (category
    * editor design section 6): the plan on the tree (subcategories, depth, sibling names, products
@@ -81,6 +94,7 @@ export interface CategoryImpactDependencies {
   readonly restructure: RestructureCheckDependencies['restructure'];
   readonly policy: RestructureCheckDependencies['policy'];
   readonly retirement: RestructureCheckDependencies['retirement'];
+  readonly taxRules: CategoryTaxDependencies['taxRules'];
   /**
    * Whether the caller holds `catalog.category-tree.restructure`: only who may run the change is
    * told what blocks it (the certificate type codes of a rule are not for a viewer).
@@ -215,6 +229,11 @@ export class CategoryImpact extends UseCase<
       throw error;
     }
     if (action !== 'archive' && target === null) return ok(answer);
+    if (action === 'move' && target !== null) {
+      const tax = await this.#moveTax(context, id.value, target.id as Id<'Category'> | null);
+      if (!tax.ok) return tax;
+      if (tax.value !== null) answer = { ...answer, tax: tax.value };
+    }
     // A viewer sees the counts; the blockers are for who may make the change.
     const mayRestructure = await this.deps.categoryProbes.restructure.execute(context, {});
     if (!mayRestructure.ok) return ok(answer);
@@ -222,6 +241,33 @@ export class CategoryImpact extends UseCase<
     // its own): the first refusal is the blocker, as the change would answer it.
     const blockers = await this.#blockers(context, id.value, action, target?.id ?? null);
     return ok({ ...answer, blockers });
+  }
+
+  /** What a move changes of inherited tax; null when the tree refuses the move. */
+  #moveTax(
+    context: CallContext,
+    categoryId: Id<'Category'>,
+    parentId: Id<'Category'> | null,
+  ): Promise<Result<TaxEffectView | null, CategoryImpactFailure>> {
+    const { market } = context;
+    const { deps } = this;
+    return deps.unitOfWork.run<TaxEffectView | null, CategoryImpactFailure>(
+      market,
+      async () => {
+        const tree = await readTaxTree(deps, market);
+        if (tree === null) return err({ code: 'access.unavailable' } as const);
+        const node = tree.nodes.find((entry) => entry.id === categoryId);
+        if (node === undefined) return ok(null);
+        const maxDepth = deps.policy.maxCategoryDepth(market);
+        // The products' level is the move's own check; it does not change the tax.
+        const plan = planMove(tree.nodes, node, parentId, maxDepth, new Map());
+        if (!plan.ok) return ok(null);
+        const offered = deps.policy.taxCategoryCodes(market);
+        const changes = restructureTaxChanges(tree.nodes, tree.rules, offered, plan.value);
+        return ok(await taxEffectView(deps, market, tree.nodes, changes));
+      },
+      { readOnly: true },
+    );
   }
 
   async #blockers(

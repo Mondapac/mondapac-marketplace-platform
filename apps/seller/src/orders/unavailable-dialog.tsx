@@ -136,7 +136,7 @@ export function UnavailableDialog({
               <li key={line.lineId} className="flex items-center justify-between gap-3">
                 <label htmlFor={inputId} className="min-w-0 break-words">
                   <span className="font-medium">
-                    {name}
+                    <bdi>{name}</bdi>
                     {variant !== '' ? ` · ${variant}` : ''}
                   </span>
                   <span className="block text-sm text-fg-muted">

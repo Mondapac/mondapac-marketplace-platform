@@ -20,8 +20,8 @@ import { formatMinor } from '../wallet/money.ts';
 import { BucketBadge } from './bucket-badge.tsx';
 import { DecisionDialog, type DecisionTarget } from './decision-dialog.tsx';
 import { EvidenceDueText } from './evidence-due.tsx';
-import { reasonText } from './evidence.ts';
 import { MoneyStateBadge } from './money-state-badge.tsx';
+import { useReasonText } from './use-reason-text.ts';
 import {
   REASON_CODES,
   STRIPE_DASHBOARD_DISPUTES,
@@ -59,6 +59,7 @@ export function DisputeDetailView({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('disputes');
+  const reasonText = useReasonText();
   const locale = useLocale();
   const [detail, setDetail] = useState(initial);
   const [target, setTarget] = useState<DecisionTarget | null>(null);

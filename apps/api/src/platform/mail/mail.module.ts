@@ -14,12 +14,32 @@ import {
 import {
   LaidOutMailTransport,
   mailLayoutSettings,
+  mailPreviewer,
   mailSenderIdentity,
+  type MailCompanySource,
 } from './layout/laid-out-mail-transport';
-import { MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
+import { MAIL_PREVIEWER, MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
 import { MailpitHttpTransport, UnconfiguredMailTransport } from './mailpit-http-transport';
+import {
+  MAIL_TEXT_STORE,
+  MAIL_TEXTS,
+  mailTextsReader,
+  type MailTextStore,
+  type MailTextsTiming,
+} from './texts/mail-texts-in-force';
+
+/**
+ * A publish, a reset and the emergency return reach every mail within `rememberMs`. A mail never waits
+ * longer than `deadlineMs` for the edited texts: it then goes out with the default ones.
+ */
+const MAIL_TEXTS_TIMING: MailTextsTiming = {
+  rememberMs: 15_000,
+  deadlineMs: 2_000,
+  retryAfterMs: 2_000,
+};
 
 const REMEMBERED_COMPANY_DETAILS = Symbol('REMEMBERED_COMPANY_DETAILS');
+const COMPANY_SOURCE = Symbol('MAIL_COMPANY_SOURCE');
 
 /** The local catcher is a stand-in; it is refused unless the environment says so explicitly. */
 export class MailCatcherNotAllowedError extends Error {
@@ -44,15 +64,16 @@ export function mailTransportFor(config: AppConfig): MailAdapter {
 /**
  * Global: exports the ports' tokens only (identity design 9; ADR-0023, note on ADR-0008).
  * `app.module.ts` passes the module that provides and exports `MAIL_COMPANY_DETAILS` (settings'
- * Business details, footer management phase 4), so `platform/` imports no module.
+ * Business details, footer management phase 4) and the one that provides `MAIL_TEXT_STORE`
+ * (notifications' edited texts, ADR-0075), so `platform/` imports no module.
  */
 @Module({})
 export class MailModule {
-  static register(companyDetailsProvider: Type): DynamicModule {
+  static register(companyDetailsProvider: Type, mailTextStoreProvider: Type): DynamicModule {
     return {
       module: MailModule,
       global: true,
-      imports: [companyDetailsProvider],
+      imports: [companyDetailsProvider, mailTextStoreProvider],
       providers: [
         {
           // One read of the Business details per Market a minute, however many mails go out; the
@@ -63,32 +84,48 @@ export class MailModule {
             rememberedFor(details, 60_000, () => clock.now().epochMilliseconds),
         },
         {
+          // The frame of a mail that is sent and of one that is only shown read the same details.
+          provide: COMPANY_SOURCE,
+          inject: [MarketContextFactory, REMEMBERED_COMPANY_DETAILS],
+          useFactory: (
+            contexts: MarketContextFactory,
+            details: MailCompanyDetailsSource,
+          ): MailCompanySource => ({
+            details,
+            marketOf: ({ marketId }) => {
+              const context = contexts.forMarket(marketId);
+              return context.ok ? context.value : null;
+            },
+          }),
+        },
+        {
           provide: MAIL_SENDER_IDENTITY,
           inject: [MarketRegistry, REMEMBERED_COMPANY_DETAILS],
           useFactory: mailSenderIdentity,
         },
         {
+          provide: MAIL_TEXTS,
+          inject: [MAIL_TEXT_STORE],
+          // A steady clock: a step of the wall clock must not keep an old text in force.
+          useFactory: (store: MailTextStore) =>
+            mailTextsReader(store, MAIL_TEXTS_TIMING, () => performance.now()),
+        },
+        {
           provide: MAIL_TRANSPORT,
-          inject: [APP_CONFIG, MarketRegistry, MarketContextFactory, REMEMBERED_COMPANY_DETAILS],
+          inject: [APP_CONFIG, MarketRegistry, COMPANY_SOURCE],
           // Every mail is laid out by the email standard before the adapter sends it.
-          useFactory: (
-            config: AppConfig,
-            markets: MarketRegistry,
-            contexts: MarketContextFactory,
-            remembered: MailCompanyDetailsSource,
-          ) =>
+          useFactory: (config: AppConfig, markets: MarketRegistry, company: MailCompanySource) =>
             new LaidOutMailTransport(mailTransportFor(config), (message) =>
-              mailLayoutSettings(markets, message, {
-                details: remembered,
-                marketOf: (sent) => {
-                  const context = contexts.forMarket(sent.marketId);
-                  return context.ok ? context.value : null;
-                },
-              }),
+              mailLayoutSettings(markets, message, company),
             ),
         },
+        {
+          provide: MAIL_PREVIEWER,
+          inject: [MarketRegistry, COMPANY_SOURCE],
+          useFactory: mailPreviewer,
+        },
       ],
-      exports: [MAIL_TRANSPORT, MAIL_SENDER_IDENTITY],
+      exports: [MAIL_TRANSPORT, MAIL_PREVIEWER, MAIL_SENDER_IDENTITY, MAIL_TEXTS],
     };
   }
 }

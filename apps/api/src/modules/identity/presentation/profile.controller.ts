@@ -77,6 +77,27 @@ async function answerChangeDisplayName(
   return outcome;
 }
 
+/**
+ * The closed body of the preferences route: two fields, each a string or null for "no choice". The
+ * shared body check takes strings only, so a null goes through it as an empty text and comes back.
+ */
+function preferencesBody(
+  request: Request,
+  body: unknown,
+): Readonly<Record<'timezone' | 'locale', string | null>> | HttpException {
+  const given = typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {};
+  const cleared = Object.entries(given).filter(([, value]) => value === null);
+  const input = adminBody(
+    request,
+    cleared.length === 0
+      ? body
+      : { ...given, ...Object.fromEntries(cleared.map(([key]) => [key, ''])) },
+    ['timezone', 'locale'] as const,
+  );
+  if (input instanceof HttpException) return input;
+  return { ...input, ...Object.fromEntries(cleared) };
+}
+
 /** Same shape for the preferences route: both panels, the actor's own account. */
 async function answerChangePreferences(
   logger: Logger,
@@ -87,7 +108,7 @@ async function answerChangePreferences(
   body: unknown,
   useCase: ChangePanelPreferences,
 ): Promise<PanelPreferencesChanged> {
-  const input = adminBody(request, body, ['timezone', 'locale'] as const);
+  const input = preferencesBody(request, body);
   let outcome: PanelPreferencesChanged | HttpException;
   if (input instanceof HttpException) outcome = input;
   else {

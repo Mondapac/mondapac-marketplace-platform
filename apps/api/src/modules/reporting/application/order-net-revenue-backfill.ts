@@ -12,11 +12,13 @@ import {
   DELIVERY_COSTS_BACKFILL_KIND,
   LEDGER_BACKFILL_KIND,
   NET_REVENUE_BACKFILL_KIND,
+  POINTS_CREDITS_BACKFILL_KIND,
   REFERRAL_CREDITS_BACKFILL_KIND,
   type BackfillKind,
   type BackfillProgress,
   type BackfillProgressStore,
 } from './ports/backfill-progress-store';
+import type { PlatformCreditSource } from '../domain/order-net-revenue';
 import type { SourceUnavailable, SourceWindow } from './ports/report-sources';
 
 export interface NetRevenueBackfillDependencies extends OrderNetRevenueDependencies {
@@ -25,7 +27,7 @@ export interface NetRevenueBackfillDependencies extends OrderNetRevenueDependenc
 
 /** The name the logs carry (the job's name). */
 const BACKFILL_JOB = 'reporting.backfill-net-revenue';
-/** The most pages one run writes, over its three kinds: 2,000 orders. */
+/** The most pages one run writes, over all its kinds: 2,000 orders. */
 export const NET_REVENUE_BACKFILL_PAGES_PER_RUN = 20;
 /** A run starts no new page after this long, on the injected clock (as the other backfills). */
 export const NET_REVENUE_BACKFILL_BUDGET_MS = 60_000;
@@ -56,10 +58,14 @@ interface PageWritten extends WriteFailures {
   readonly next: string | null;
 }
 
-type BackfilledKind =
-  | typeof NET_REVENUE_BACKFILL_KIND
-  | typeof REFERRAL_CREDITS_BACKFILL_KIND
-  | typeof ADMIN_CREDITS_BACKFILL_KIND;
+/** The owner's list each kind of credit is read from. */
+const CREDIT_SOURCES = {
+  [REFERRAL_CREDITS_BACKFILL_KIND]: 'promotions',
+  [ADMIN_CREDITS_BACKFILL_KIND]: 'wallet',
+  [POINTS_CREDITS_BACKFILL_KIND]: 'wallet-points',
+} as const satisfies Partial<Record<BackfillKind, PlatformCreditSource>>;
+
+type BackfilledKind = typeof NET_REVENUE_BACKFILL_KIND | keyof typeof CREDIT_SOURCES;
 
 /**
  * The kinds in the order they run, each with the backfills that must have ended before it starts.
@@ -72,6 +78,7 @@ export const NET_REVENUE_BACKFILLS: readonly {
 }[] = [
   { kind: REFERRAL_CREDITS_BACKFILL_KIND, after: [] },
   { kind: ADMIN_CREDITS_BACKFILL_KIND, after: [] },
+  { kind: POINTS_CREDITS_BACKFILL_KIND, after: [] },
   {
     kind: NET_REVENUE_BACKFILL_KIND,
     after: ['seller-orders', LEDGER_BACKFILL_KIND, DELIVERY_COSTS_BACKFILL_KIND],
@@ -93,9 +100,8 @@ async function writePage(
     const { orders, refused, transient } = written.value;
     return ok({ orders, credits: 0, refused, transient, next: page.value.next });
   }
-  const source = kind === ADMIN_CREDITS_BACKFILL_KIND ? 'wallet' : 'promotions';
   const readAt = deps.clock.now();
-  const page = await deps.sources.creditsGiven(context, source, window, after);
+  const page = await deps.sources.creditsGiven(context, CREDIT_SOURCES[kind], window, after);
   if (!page.ok) return page;
   if (!movesOn(page.value.next, after)) return cursorStuck(kind);
   const reads = page.value.items.map((value) => ({ value, readAt }));

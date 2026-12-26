@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { ComingUp, ComingUpQuery } from '../../../platform/work-queue/coming-up';
 import type {
   WorkQueueCount,
   WorkQueueCountQuery,
@@ -79,6 +80,44 @@ export type CampaignForReportFailure =
   | { readonly code: 'marketing.not-found' }
   | { readonly code: 'marketing.unavailable' };
 
+/** How shops referred by shops did (marketing plan PR 3.10). Counts only: no shop is named. */
+export interface ShopReferralFigures {
+  /** Shops can invite shops now: the Market lets them and the terms in force are open. */
+  readonly open: boolean;
+  /** The goal of the terms in force; null before the first ones. */
+  readonly goal: {
+    readonly amount: bigint;
+    readonly currency: string;
+    readonly days: number;
+  } | null;
+  /** Shops that joined by another shop's invite in the window. */
+  readonly joined: number;
+  /**
+   * Shops that reached the sales goal in the window, whenever they joined; one held for an admin is
+   * among them, a rejected one is not.
+   */
+  readonly reached: number;
+  /** Waiting for an admin now, as on the admin work queue. */
+  readonly held: number;
+}
+
+export const CAMPAIGN_AHEAD_KINDS = [
+  'campaign-starts',
+  'campaign-ends',
+  'campaign-email',
+  'campaign-push',
+] as const;
+
+/** One thing a campaign does soon (dashboard plan PR 3): it starts, ends, or sends to customers. */
+export interface CampaignAhead {
+  readonly kind: (typeof CAMPAIGN_AHEAD_KINDS)[number];
+  readonly ends: boolean;
+  readonly at: Temporal.Instant;
+  /** The campaign, also of an email or a notification, which has no name of its own. */
+  readonly campaignId: Id<'Campaign'>;
+  readonly name: string;
+}
+
 /** What `marketing` tells `reporting` of its campaigns (PR 4.4, 4.5) and `dashboard` of its queue. */
 export interface MarketingReportFacade {
   /**
@@ -99,6 +138,14 @@ export interface MarketingReportFacade {
     window: OrderSourcesWindow,
   ): Promise<Result<OrderSourcesForReport, OrderSourcesForReportFailure>>;
   /**
+   * The shop referrals of the half-open window and those held now, also while the Market's switch is
+   * off. Key `marketing.seller-referral.view`, an admin acting as themselves. One read-only unit.
+   */
+  shopReferralFigures(
+    context: CallContext,
+    window: OrderSourcesWindow,
+  ): Promise<Result<ShopReferralFigures, AccessDenied>>;
+  /**
    * The shop referrals held for an admin, for the admin work queue (PR 3.7). Key
    * `marketing.seller-referral.view`, platform admins only.
    */
@@ -106,6 +153,15 @@ export interface MarketingReportFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+  /**
+   * The planned campaigns that start or end in the window and the emails and notifications scheduled
+   * to go out in it, for the dashboard's "Next 7 days". Key `marketing.campaign.view`, platform
+   * admins only.
+   */
+  campaignsAhead(
+    context: CallContext,
+    query: ComingUpQuery,
+  ): Promise<Result<ComingUp<CampaignAhead>, AccessDenied>>;
 }
 
 /** Nest token of the {@link MarketingReportFacade}, exported by `MarketingModule`. */

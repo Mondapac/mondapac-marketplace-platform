@@ -1,29 +1,19 @@
-// Cached Intl formatters keyed by locale and options. The locale is the Market's (PANEL_LOCALE,
-// passed in by the caller); nothing here names a country or a language.
-const dates = new Map<string, Intl.DateTimeFormat>();
-const numbers = new Map<string, Intl.NumberFormat>();
+// The panels' one way to write dates and numbers (docs/design/panel-languages.md), under the names
+// the files of this panel use. The locale is the page's (`useLocale()`, `getLocale()`).
+export { dateFormat, numberFormat } from '@mondapac/ui/format';
 
-/** A DateTimeFormat for the locale, built once per locale and options. */
-export function dateFormat(
-  locale: string,
-  options: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  const key = `${locale}|${JSON.stringify(options)}`;
-  let format = dates.get(key);
-  if (format === undefined) {
-    format = new Intl.DateTimeFormat(locale, options);
-    dates.set(key, format);
-  }
-  return format;
-}
+const LANGUAGE_NAMES = new Map<string, Intl.DisplayNames>();
 
-/** A NumberFormat for the locale, built once per locale and options. */
-export function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  const key = `${locale}|${JSON.stringify(options)}`;
-  let format = numbers.get(key);
-  if (format === undefined) {
-    format = new Intl.NumberFormat(locale, options);
-    numbers.set(key, format);
+/** The name of a language in the page's language ("Japanese"); the code itself when it has none. */
+export function languageName(code: string, locale: string): string {
+  let names = LANGUAGE_NAMES.get(locale);
+  if (names === undefined) {
+    names = new Intl.DisplayNames([locale], { type: 'language' });
+    LANGUAGE_NAMES.set(locale, names);
   }
-  return format;
+  try {
+    return names.of(code) ?? code;
+  } catch {
+    return code;
+  }
 }

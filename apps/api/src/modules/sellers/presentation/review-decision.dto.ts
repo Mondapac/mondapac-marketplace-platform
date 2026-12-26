@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CHANGE_NOTE_MAX_LENGTH, CHANGE_PARTS, CHANGE_REASONS } from '../domain/changes-request';
 import { OBSERVED_REGISTER_OUTCOMES } from '../domain/review-check';
 import { MAX_EXTRA_ACTIVITIES } from '../domain/seller-business-activities';
 
@@ -56,6 +57,49 @@ export class ReviewDecidedBody {
       'is finished within minutes. Read the review again.',
   })
   decision!: 'approved' | 'rejected' | 'in-progress';
+
+  @ApiProperty({ format: 'uuid' })
+  revisionId!: string;
+}
+
+export class ChangeRequestItem {
+  @ApiProperty({ enum: CHANGE_PARTS, description: 'The part to correct, each named once.' })
+  part!: string;
+
+  @ApiProperty({
+    enum: CHANGE_REASONS,
+    description:
+      'Shown to the Seller Owner as prepared words. not-confirmed covers every case in which a ' +
+      'value could not be confirmed, and is the only reason for identifier. other needs a note.',
+  })
+  reason!: string;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    maxLength: CHANGE_NOTE_MAX_LENGTH,
+    description:
+      'Plain text for the Seller Owner. Never a register value, and never that another seller holds ' +
+      'the business number. Stored only encrypted, never logged, mailed or audited.',
+  })
+  note?: string | null;
+}
+
+export class RequestChangesRequest {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Revision N: the pending revision the reviewer read.',
+  })
+  revisionId!: string;
+
+  @ApiProperty({ type: [ChangeRequestItem], minItems: 1, maxItems: CHANGE_PARTS.length })
+  changes!: ChangeRequestItem[];
+}
+
+export class ChangesRequestedAnswer {
+  @ApiProperty({ enum: ['changes-requested'] })
+  decision!: 'changes-requested';
 
   @ApiProperty({ format: 'uuid' })
   revisionId!: string;

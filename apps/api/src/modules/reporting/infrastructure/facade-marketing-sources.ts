@@ -25,7 +25,7 @@ export class FacadeMarketingSources implements MarketingSources {
   constructor(
     private readonly promotions: Pick<
       PromotionsReportingFacade,
-      'runningDiscounts' | 'couponFigures'
+      'runningDiscounts' | 'couponFigures' | 'referralFigures'
     >,
     private readonly ordering: Pick<OrderingReportingFacade, 'repeatBuyers'>,
   ) {}
@@ -41,6 +41,10 @@ export class FacadeMarketingSources implements MarketingSources {
 
   async couponFigures(context: CallContext, currency: string, window: InstantWindow) {
     return answerOf(await this.promotions.couponFigures(context, { window, currency }));
+  }
+
+  async referralFigures(context: CallContext, currency: string, window: InstantWindow) {
+    return answerOf(await this.promotions.referralFigures(context, { window, currency }));
   }
 
   async repeatBuyers(context: CallContext, window: InstantWindow, withinDays: number) {

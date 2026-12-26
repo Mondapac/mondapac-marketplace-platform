@@ -13,16 +13,20 @@ import {
   type NoticeTone,
 } from '@mondapac/ui';
 import { platformLanguage } from '@mondapac/ui/languages';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
+import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
+import { languageName } from '../shared/intl.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import {
   AI_IN_HOUSE_ROLLED_BACK,
   ASSISTANT_SPEND_CAP_REACHED,
   CERTIFICATE_SUBMITTED,
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
+  MAIL_TEXT_CHANGED,
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
   SLIDER_ALERT,
@@ -30,6 +34,7 @@ import {
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
   CANCELS_HELD,
+  EMAIL_CODE_CAP,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
@@ -79,9 +84,11 @@ const LOOK: Readonly<
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
+  [MAIL_TEXT_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'emails' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
+  [EMAIL_CODE_CAP]: { icon: 'alert-circle', tone: 'attention', category: 'sign-in' },
   [ORDER_CREDIT_STUCK]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [PUSH_DELIVERY_FAILING]: {
     icon: 'alert-circle',
@@ -164,6 +171,7 @@ function hrefOf(notice: AdminNotice): string | null {
     return `/orders/${notice.params.orderId}`;
   }
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
+  if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
     return cause === 'store-hours' && sellerId !== undefined && UUID.test(sellerId)
@@ -198,7 +206,8 @@ export function AdminNotifications({
   readonly opensSettings?: boolean;
 }) {
   const t = useTranslations('notifications');
-  const format = useFormatter();
+  const format = usePanelFormat();
+  const locale = useLocale();
   const router = useRouter();
   const chime = useMemo(() => (panelChime ??= createChime()), []);
   // Each page brings a new object: only another choice makes new rings (they restart the polling).
@@ -226,6 +235,15 @@ export function AdminNotifications({
     if (item.href === null) return;
     feed.close();
     router.push(item.href);
+  }
+
+  /** The registry's own English name, else the name in the page's language; empty when unknown. */
+  function languageOf(code: string | undefined): string {
+    const language = platformLanguage(code);
+    if (language === null) return '';
+    return new Intl.Locale(locale).language === 'en'
+      ? language.englishName
+      : languageName(language.code, locale);
   }
 
   function message(notice: AdminNotice): ReactNode {
@@ -288,7 +306,7 @@ export function AdminNotifications({
         return t.rich('kind.language-turned-off', {
           strong,
           known: platformLanguage(notice.params.language) === null ? 'no' : 'yes',
-          language: platformLanguage(notice.params.language)?.englishName ?? '',
+          language: languageOf(notice.params.language),
         });
       case PAGE_SCHEDULE_ALERT:
         return t.rich('kind.page-schedule-alert', {
@@ -315,6 +333,17 @@ export function AdminNotifications({
         return t.rich('kind.wallet-books-mismatch', {
           strong,
           mismatches: notice.params.mismatches ?? 0,
+        });
+      case MAIL_TEXT_CHANGED:
+        return t.rich('kind.mail-text-changed', {
+          strong,
+          // ICU select keys take no dash.
+          action: (notice.params.action ?? 'other').replaceAll('-', '_'),
+        });
+      case EMAIL_CODE_CAP:
+        return t.rich('kind.email-code-cap', {
+          strong,
+          state: notice.params.share === 'popup' ? 'popup' : (notice.params.level ?? 'other'),
         });
       case CANCELS_HELD:
         return t.rich('kind.cancels-held', {

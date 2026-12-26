@@ -30,8 +30,9 @@ export interface UploadedTaxEvidence {
  * session, never acting as a seller. The bytes are judged by their content (a PDF or a picture),
  * scanned (no scanner or no clean answer: refused) and encrypted under the seller's key before
  * anything is kept. The row comes first and the object after it, so no object is ever without a row;
- * when the object cannot be stored the row is taken back, and the purge job finds what is left. A
- * file no change takes is removed after a day.
+ * when storing it fails, the object is removed first (the store may have kept it) and then the row.
+ * If that fails too the row stays, and the purge job removes both after a day, as it does every file
+ * no change takes.
  */
 export class TaxEvidenceUpload extends UseCase<
   TaxEvidenceUploadInput,
@@ -108,6 +109,7 @@ export class TaxEvidenceUpload extends UseCase<
       try {
         await taxEvidenceVault.put(file.objectKey, stored);
       } catch (error) {
+        await taxEvidenceVault.discard(file.objectKey);
         await unitOfWork.run(market, async () => ok(await taxEvidence.removeUnused(market, id)));
         return taxUnavailable(context, 'evidence-not-stored', error);
       }

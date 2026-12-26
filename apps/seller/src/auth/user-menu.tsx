@@ -1,8 +1,16 @@
 'use client';
 
-import { AccountMenu, type AccountMenuLink, type ThemeChoice } from '@mondapac/ui';
+import {
+  AccountMenu,
+  LanguageSelect,
+  rememberLanguage,
+  type AccountMenuLink,
+  type ThemeChoice,
+} from '@mondapac/ui';
+import { platformLanguage } from '@mondapac/ui/languages';
 import { useTimeZone, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
 import { callApi } from '../api/client.ts';
 import { forgetAtSignOut } from '../push/this-device.ts';
 import { resolveZone } from '../price/zone-time.ts';
@@ -12,12 +20,15 @@ export function UserMenu({
   name,
   email,
   theme,
+  language = null,
   security,
   csrfToken,
 }: {
   readonly name: string;
   readonly email: string;
   readonly theme: ThemeChoice;
+  /** The languages to choose from and the user's own; null where there is only one. */
+  readonly language?: { readonly languages: readonly string[]; readonly value: string } | null;
   /** Whether Security (two-step verification) is open to the seller, as on its page. */
   readonly security: boolean;
   readonly csrfToken: string;
@@ -40,6 +51,53 @@ export function UserMenu({
         ]
       : []),
   ];
+
+  // What was just chosen, until the page comes back in it.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
+  // A new answer of the server wins: the language may have been changed on the profile page.
+  const [shown, setShown] = useState(language?.value);
+  if (shown !== language?.value) {
+    setShown(language?.value);
+    setChosen(null);
+  }
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const [languageFailed, setLanguageFailed] = useState(false);
+
+  async function chooseLanguage(next: string) {
+    setChosen(next);
+    setSaving(true);
+    setLanguageFailed(false);
+    // The two preferences are saved together, so the time zone goes back as it is now, which
+    // another tab may have changed since this page was made.
+    const now = await callApi<{ readonly timezone: string | null }>(
+      'GET',
+      'identity/seller/session',
+    );
+    const saved = now.ok
+      ? await callApi(
+          'PUT',
+          'identity/seller/profile/preferences',
+          { timezone: now.body.timezone, locale: next },
+          csrfToken,
+        )
+      : now;
+    setSaving(false);
+    if (saved.ok) {
+      // The sign-in page of this browser follows.
+      rememberLanguage(next);
+      setChanged(true);
+      startRefresh(() => router.refresh());
+      return;
+    }
+    if (saved.failure.status === 401) {
+      window.location.assign('/session-ended');
+      return;
+    }
+    setChosen(null);
+    setLanguageFailed(true);
+  }
 
   async function signOut(): Promise<boolean> {
     const result = await callApi('POST', 'identity/seller/sign-out', {}, csrfToken);
@@ -68,6 +126,25 @@ export function UserMenu({
           </a>
         ),
       })}
+      language={
+        language === null ? undefined : (
+          <LanguageSelect
+            label={t('language')}
+            languages={language.languages}
+            value={chosen ?? language.value}
+            busy={saving || refreshing}
+            status={
+              changed
+                ? t('language-now', {
+                    language: platformLanguage(language.value)?.nativeName ?? language.value,
+                  })
+                : undefined
+            }
+            error={languageFailed ? t('language-failed') : undefined}
+            onChoose={(next) => void chooseLanguage(next)}
+          />
+        )
+      }
       theme={theme}
       labels={{
         trigger: t('trigger', { name }),

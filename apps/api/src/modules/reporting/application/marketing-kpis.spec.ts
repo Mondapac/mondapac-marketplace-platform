@@ -199,6 +199,7 @@ describe.each(TEST_MARKETS)('Analytics > Marketing in market %s', (code) => {
           return Promise.resolve(again);
         },
         couponFigures: () => Promise.reject(new Error('not asked')),
+        referralFigures: () => Promise.reject(new Error('not asked')),
       } satisfies MarketingSources,
       zone,
       clock: new FixedClock(NOW),

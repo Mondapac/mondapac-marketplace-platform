@@ -4,7 +4,6 @@ import {
   mailInstant,
   mailPercent,
   nextTake,
-  renderAutomaticMail,
   type AutomaticMailState,
 } from './automatic-mail';
 
@@ -41,18 +40,7 @@ describe('taking an automatic email', () => {
   });
 });
 
-describe('the text of an automatic email', () => {
-  const shopUrl = 'https://shop.example/';
-
-  it('leaves out a row without a value, also in a translation, and no other', () => {
-    const values = { shopUrl, discount: '10%', minimum: null, cap: '$15.00' };
-    const { text } = renderAutomaticMail('welcome-offer', 'en', values);
-    expect(text).toContain('First order discount: 10%\nMaximum discount: $15.00\n');
-    expect(text).not.toContain('Minimum spend');
-    expect(text).not.toMatch(/\{\w+\}/);
-    expect(text).not.toContain('\u0000');
-  });
-
+describe('the values of an automatic email', () => {
   it('writes the end with its day, time and zone, and a percentage without needless digits', () => {
     const end = Temporal.Instant.from('2027-01-03T13:59:00Z');
     expect(mailInstant(end, 'en-AU', 'Australia/Brisbane')).toBe(

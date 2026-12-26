@@ -2428,4 +2428,180 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
       expect(reversed).toEqual(forward);
     });
   });
+
+  describe('a coupon for one free delivery', () => {
+    const coupon = promo({
+      id: 'coupon',
+      type: 'BATCH_CODE',
+      layer: 'SHIPPING',
+      platformShareBps: 10_000,
+      code: 'C',
+      reward: { kind: 'PERCENT', bps: 10_000 },
+      oneCharge: true,
+    });
+    const goods = [line('l1', 's1', 6000n), line('l2', 's2', 6000n)];
+    const paid = (out: CalculationOutput) =>
+      Object.fromEntries(out.shipping.map((one) => [one.shippingId, one.discount]));
+    const use = (over: Partial<CalculationInput>) =>
+      run(market, { lines: goods, promotions: [coupon], code: 'C', ...over });
+
+    it('takes the dearest delivery off, only that one, with the money of the platform', () => {
+      const out = use({ shipping: [charge('a', 500n, 's1'), charge('b', 900n, 's2')] });
+      expect(paid(out)).toEqual({ a: 0n, b: 900n });
+      expect(out.code).toBe('APPLIED');
+      expect(out.totals.goodsDiscount).toBe(0n);
+      expect(out.shipping.find((one) => one.shippingId === 'b')!.allocations).toEqual([
+        expect.objectContaining({ promotionId: 'coupon', platformShare: 900n, sellerShare: 0n }),
+      ]);
+    });
+
+    it('needs its own minimum spend', () => {
+      const promotions = [{ ...coupon, minSpend: 12_001n }];
+      const out = use({ promotions, shipping: [charge('a', 500n, 's1')] });
+      expect(paid(out)).toEqual({ a: 0n });
+      expect(out.code).not.toBe('APPLIED');
+    });
+
+    const offer = (over: Partial<CalculationPromotion> = {}) =>
+      promo({
+        id: 'a-offer',
+        type: 'FREE_SHIPPING',
+        layer: 'SHIPPING',
+        reward: { kind: 'PERCENT', bps: 10_000 },
+        ...over,
+      });
+
+    it('is kept where every delivery is free already', () => {
+      const out = use({
+        promotions: [offer(), coupon],
+        shipping: [charge('a', 500n, 's1'), charge('b', 900n, 's2')],
+      });
+      expect(paid(out)).toEqual({ a: 500n, b: 900n });
+      expect(out.applied.map((one) => one.promotionId)).toEqual(['a-offer']);
+      expect(out.code).not.toBe('APPLIED');
+    });
+
+    it('goes to the delivery an offer leaves unpaid, also when the offer covered a dearer one', () => {
+      // The offer has 900 left for the order: on b, and the coupon then takes a.
+      const out = use({
+        promotions: [offer({ maxPerOrder: 900n }), coupon],
+        shipping: [charge('a', 500n, 's1'), charge('b', 900n, 's2')],
+      });
+      expect(paid(out)).toEqual({ a: 500n, b: 900n });
+      expect(out.applied.map((one) => one.promotionId).sort()).toEqual(['a-offer', 'coupon']);
+      expect(out.code).toBe('APPLIED');
+    });
+
+    it('does not stack with the first-order discount: the larger applies, a tie goes to the coupon', () => {
+      const first = (amount: bigint) =>
+        promo({
+          id: 'first',
+          type: 'FIRST_ORDER',
+          layer: 'PLATFORM_CART',
+          platformShareBps: 10_000,
+          reward: { kind: 'FIXED', amount },
+          firstOrderOnly: true,
+        });
+      const pay = (amount: bigint) =>
+        use({
+          promotions: [first(amount), coupon],
+          shipping: [charge('a', 700n, 's1')],
+          isFirstOrder: true,
+          orderCommission: 100_000n,
+        }).applied.map((one) => one.promotionId);
+      expect(pay(600n)).toEqual(['coupon']);
+      expect(pay(700n)).toEqual(['coupon']);
+      expect(pay(800n)).toEqual(['first']);
+    });
+
+    it('saves as much as the best of trying it on each delivery in turn', () => {
+      let seed = 7;
+      const next = (max: number) => (seed = (seed * 48_271) % 2_147_483_647) % max;
+      for (let round = 0; round < 60; round += 1) {
+        const shipping = ['a', 'b', 'c', 'd'].map((name) =>
+          charge(name, BigInt(200 + next(9) * 100), 's1'),
+        );
+        const offers = [
+          offer({ maxPerOrder: BigInt(300 + next(12) * 100) }),
+          offer({ id: 'b-offer', reward: { kind: 'PERCENT', bps: 5000 } }),
+          offer({
+            id: 'c-offer',
+            reward: { kind: 'FIXED', amount: 400n },
+            budgetRemaining: BigInt(100 + next(9) * 100),
+          }),
+        ].slice(next(3));
+        const saved = (promotions: CalculationPromotion[], charges = shipping) =>
+          use({ promotions, shipping: charges }).shipping.reduce(
+            (sum, { discount }) => sum + discount,
+            0n,
+          );
+        const tried = shipping.map(
+          (one) =>
+            one.amount +
+            saved(
+              offers,
+              shipping.filter((other) => other !== one),
+            ),
+        );
+        const best = [saved(offers), ...tried].reduce((x, y) => (y > x ? y : x));
+        expect(saved([...offers, coupon])).toBe(best);
+      }
+    });
+
+    it('changes nothing of an order it pays nothing for', () => {
+      // The first-order discount takes the goods under the amount of the free delivery. A coupon that
+      // is not used must not bring that delivery back by keeping the first-order discount away.
+      const first = promo({
+        id: 'first',
+        type: 'FIRST_ORDER',
+        layer: 'PLATFORM_CART',
+        platformShareBps: 10_000,
+        reward: { kind: 'FIXED', amount: 800n },
+        firstOrderOnly: true,
+      });
+      const order = {
+        lines: [line('l1', 's1', 5200n)],
+        shipping: [charge('a', 1000n, 's1')],
+        isFirstOrder: true,
+        orderCommission: 100_000n,
+      };
+      const offers = [first, offer({ minSpend: 5000n })];
+      const without = run(market, { ...order, promotions: offers });
+      expect(without.totals.payable).toBe(5400n);
+      for (const minSpend of [null, 9000n]) {
+        const out = use({ ...order, promotions: [...offers, { ...coupon, minSpend }] });
+        expect(out.code).not.toBe('APPLIED');
+        expect(out.totals).toEqual(without.totals);
+      }
+    });
+
+    it('gives the same answer whatever the order of the input', () => {
+      const promotions = [offer({ maxPerOrder: 900n }), coupon];
+      const shipping = [charge('a', 700n, 's1'), charge('b', 700n, 's2'), charge('c', 200n, 's1')];
+      const forward = use({ promotions, shipping });
+      const reversed = use({
+        promotions: [...promotions].reverse(),
+        shipping: [...shipping].reverse(),
+      });
+      expect(paid(reversed)).toEqual(paid(forward));
+      expect(forward.totals).toEqual(reversed.totals);
+    });
+
+    it('refuses one that is not for delivery, and two of them', () => {
+      const ask = (promotions: CalculationPromotion[]) =>
+        calculateDiscounts({
+          currency: market.currency,
+          lines: goods,
+          shipping: [],
+          promotions,
+          code: null,
+          isFirstOrder: false,
+          orderCommission: 0n,
+          rules: { lineDiscountCapBps: market.lineCapBps },
+        });
+      expect(ask([{ ...coupon, layer: 'PLATFORM_CART' }]).ok).toBe(false);
+      expect(ask([coupon, { ...coupon, id: 'other' }]).ok).toBe(false);
+      expect(ask([coupon]).ok).toBe(true);
+    });
+  });
 });

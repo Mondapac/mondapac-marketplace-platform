@@ -95,12 +95,20 @@ describe.each(FIXTURES)('category picker in market $code', ({ code, depth, ids: 
           : ok(new Set(scope as readonly Id<'Category'>[])),
       );
     },
+    requestedCategoryIdsForSeller: () =>
+      Promise.resolve(ok(new Set(['s1'] as unknown as readonly Id<'Category'>[]))),
   };
+  let drafting: 'approved' | 'drafting' | 'closed' = 'approved';
   beforeEach(() => {
+    drafting = 'approved';
     scope = ['d', 'g', 'c1', 's1', 'ch'];
     asked.length = 0;
   });
-  const own = new OwnCategoryPicker(gate, { ...deps, sellerCategories });
+  const own = new OwnCategoryPicker(gate, {
+    ...deps,
+    sellerCategories,
+    drafting: { draftingEligibility: () => Promise.resolve(drafting) },
+  });
   const platform = new PlatformCategoryPicker(gate, deps);
   const contextOf = (population: 'admin' | 'seller'): CallContext =>
     testCallContext(
@@ -129,6 +137,18 @@ describe.each(FIXTURES)('category picker in market $code', ({ code, depth, ids: 
     expect(result.ok && result.value.choices.map((c) => c.id)).toEqual(['c1']);
     expect(result.ok && result.value.notice).toBeUndefined();
     expect(asked).toEqual([context.actor.kind === 'authenticated' ? context.actor.sellerId : '']);
+  });
+
+  it('offers the requested activities only to a seller that drafts before approval', async () => {
+    scope = [];
+    drafting = 'drafting';
+    const waiting = await own.execute(contextOf('seller'), {});
+    expect(waiting.ok && waiting.value.choices.map((c) => c.id)).toEqual(depth === 4 ? ['s1'] : []);
+    expect(asked).toEqual([]);
+    drafting = 'closed';
+    expect(await own.execute(contextOf('seller'), {})).toMatchObject({
+      value: { choices: [], notice: 'no-activity' },
+    });
   });
 
   it('gives a seller with no activity no choice and the notice no-activity', async () => {

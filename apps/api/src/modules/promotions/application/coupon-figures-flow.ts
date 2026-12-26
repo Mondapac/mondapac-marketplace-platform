@@ -13,6 +13,7 @@ import {
   type DiscountCostRequest,
   type PromotionCodeKind,
 } from '../contracts/promotions-reporting.facade';
+import { codeKindOf } from '../domain/discount-cost';
 import { promotionStatusOf } from './coupon-list-flow';
 import { isDiscountCostRequest } from './discount-cost-request';
 import { activeSettings } from './market-switch';
@@ -34,7 +35,7 @@ export interface CodePromotionsInput {
 }
 
 /** A failure of the store is `promotions.unavailable`, logged by its class. */
-async function answered<T>(
+export async function answered<T>(
   name: string,
   context: CallContext,
   read: () => Promise<Result<T, DiscountCostFailure>>,
@@ -112,8 +113,11 @@ export async function couponFigures(
       market,
       async () => {
         const all = await deps.couponList.codePromotions(market);
+        // Coupons taken with points are a cost of the points, not of the coupons (PR 6.3).
         const generated = all.filter(
-          ({ record }) => record.type === 'BATCH_CODE' && !record.testMode,
+          ({ record }) =>
+            !record.testMode &&
+            codeKindOf(record.type, record.systemPurpose ?? null) === 'generated',
         );
         const endsLater = generated.filter((one) => !endsBefore(one, from));
         const [endedUnused, ready, apologyUses] = await Promise.all([

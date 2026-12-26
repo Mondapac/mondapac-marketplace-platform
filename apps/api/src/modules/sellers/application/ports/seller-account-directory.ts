@@ -1,4 +1,4 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { AccessState } from '../../domain/seller-status';
 
 /**
@@ -13,6 +13,12 @@ export interface SellerAccountEntry {
   readonly reapplyLimitReached: boolean | null;
   /** Null while the seller has no owner (an owner invitation not accepted yet). */
   readonly owner: { readonly displayName: string | null; readonly email: string } | null;
+}
+
+/** The access state of a seller that is not rejected, and since when. */
+export interface SellerAccessNow {
+  readonly state: Exclude<AccessState, 'rejected'>;
+  readonly since: Temporal.Instant;
 }
 
 /** The Market's registered sellers per access state (R-6 counts). */
@@ -53,6 +59,17 @@ export interface SellerAccountDirectory {
     readonly rejectedLimitReached: number;
   }>;
 }
+
+/** `identity`'s access states of the whole Market, for the reports that count every seller. */
+export interface SellerAccessStateSource {
+  /**
+   * Every registered seller that is not rejected, in one read. Throws
+   * {@link SellerAccountAccessRefused} when the actor may not see access states.
+   */
+  statesNotRejected(context: CallContext): Promise<ReadonlyMap<Id<'Seller'>, SellerAccessNow>>;
+}
+
+export const SELLER_ACCESS_STATE_SOURCE = Symbol('SELLER_ACCESS_STATE_SOURCE');
 
 /** `identity` refused the actor (for example an admin who lost the key since the gate ran). */
 export class SellerAccountAccessRefused extends Error {

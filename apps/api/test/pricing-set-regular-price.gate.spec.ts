@@ -32,13 +32,14 @@ import {
   RecordingAuditWriter,
   RecordingOutbox,
 } from './support/pricing-fakes';
+import { draftingAnswers } from './support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from './support/test-config';
 
 // `pricing.set-regular-price` behind the real gate and identity's real AuthorisationCheck
 // (identity's database ports as in-memory fakes), for both Market fixtures (Sajad M4). The
 // use-case spec runs with a gate that admits everyone; this one proves the declaration takes
-// effect: `pricing.price.edit` is required, and a seller that is not approved is answered
-// `access.seller-not-approved` before catalog is asked. That the Seller Owner's system role
+// effect: `pricing.price.edit` is required, and a seller that is neither approved nor preparing its
+// store before approval (ADR-0071) is answered `seller.not-eligible` before catalog is asked. That the Seller Owner's system role
 // holds every seller key of the registry, `pricing.price.edit` included, is also covered by
 // test/seller-account.e2e.spec.ts (the session's `permissionKeys`).
 
@@ -58,7 +59,11 @@ describe.each(TEST_MARKETS)(
     });
     afterEach(() => jest.restoreAllMocks());
 
-    function setup(state: SellerAccessStateCode, role: { kind: RoleKind; keys?: string[] }) {
+    function setup(
+      state: SellerAccessStateCode,
+      role: { kind: RoleKind; keys?: string[] },
+      standing: 'approved' | 'drafting' | 'closed' = state === 'approved' ? 'approved' : 'closed',
+    ) {
       const clock = new FixedClock(START);
       const ids = new SequenceIdGenerator(clock);
       const fakes = new IdentityFakes();
@@ -135,6 +140,7 @@ describe.each(TEST_MARKETS)(
       const offers = new FakeOfferSellUnits();
       const series = new InMemoryPriceSeries();
       const useCase = new SetRegularPrice(gate, {
+        drafting: draftingAnswers(standing),
         unitOfWork: new FakeUnitOfWork(),
         series,
         throttles: new InMemoryRefusalThrottles(),
@@ -153,6 +159,7 @@ describe.each(TEST_MARKETS)(
         productId: ids.next<'Product'>(),
         deleted: false,
         priceableVariantIds: [variantId],
+        neverPublished: true,
       });
       const context = testCallContext(
         market,
@@ -194,16 +201,30 @@ describe.each(TEST_MARKETS)(
     });
 
     it.each<'pending' | 'rejected'>(['pending', 'rejected'])(
-      'answers access.seller-not-approved to a %s seller, even as Seller Owner (whenSellerNotApproved: deny)',
+      'answers seller.not-eligible to a %s seller, even as Seller Owner, before catalog is asked',
       async (state) => {
         const t = setup(state, { kind: 'system' });
         expect(await t.useCase.execute(t.context, t.input)).toEqual({
           ok: false,
-          error: { code: 'access.seller-not-approved', details: { state } },
+          error: { code: 'seller.not-eligible' },
         });
         expect(t.offers.calls).toEqual([]);
       },
     );
+
+    it('lets a waiting seller that prepares its store price an own draft, with the same key', async () => {
+      const owner = setup('pending', { kind: 'system' }, 'drafting');
+      expect(await owner.useCase.execute(owner.context, owner.input)).toMatchObject({ ok: true });
+      const viewer = setup(
+        'pending',
+        { kind: 'default', keys: ['pricing.price.view'] },
+        'drafting',
+      );
+      expect(await viewer.useCase.execute(viewer.context, viewer.input)).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+    });
 
     it('denies a suspended seller', async () => {
       const t = setup('suspended', { kind: 'system' });

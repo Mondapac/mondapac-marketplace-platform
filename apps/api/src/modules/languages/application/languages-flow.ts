@@ -356,7 +356,12 @@ const EVENT_OF: Readonly<
   remove: LanguageRemoved,
 };
 
-export function stepUpFailure(refusal: StepUpRefusal): LanguagesFailure {
+export function stepUpFailure(refusal: StepUpRefusal):
+  | { readonly code: 'access.denied' | 'access.unavailable' }
+  | {
+      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
+      readonly actionKey: string;
+    } {
   if (
     refusal.code === 'second-factor.required' ||
     refusal.code === 'second-factor.enrolment-required'

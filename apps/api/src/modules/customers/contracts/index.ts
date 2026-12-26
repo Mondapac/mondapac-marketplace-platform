@@ -32,6 +32,7 @@ export {
 export { ACCOUNT_DELETION_SETTINGS_CHANGE_STEP_UP, CUSTOMERS_STEP_UP_ACTIONS } from './step-up';
 export { CUSTOMERS_AUDIT_ACTIONS } from '../domain/audit';
 export {
+  ACCOUNT_DELETION_REQUESTS_VIEW,
   ACCOUNT_DELETION_SETTINGS_MANAGE,
   ACCOUNT_DELETION_SETTINGS_VIEW,
   CUSTOMERS_GROUPS_MANAGE,
@@ -52,3 +53,7 @@ export {
   CUSTOMER_GROUP_AUDIENCE_FACADE,
   type CustomerGroupAudienceFacade,
 } from './customer-group-audience.facade';
+export {
+  CUSTOMERS_WORK_QUEUE_FACADE,
+  type CustomersWorkQueueFacade,
+} from './customers-work-queue.facade';

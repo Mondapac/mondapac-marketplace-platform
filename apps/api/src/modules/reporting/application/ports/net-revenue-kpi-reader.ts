@@ -16,7 +16,7 @@ export interface NetRevenueKpiReader {
   }>;
   /** The courier deliveries of the range's counted orders whose cost is still an estimate. */
   estimatedDeliveries(market: MarketContext, currency: string, range: DayRange): Promise<number>;
-  /** Where the three histories stand (`net-revenue`, `referral-credits`, `admin-credits`). */
+  /** Where the histories stand: `net-revenue` and the three lists of credits. */
   history(market: MarketContext): Promise<NetRevenueHistory>;
 }
 

@@ -316,7 +316,8 @@
         "windowMinutes": 1440,
         "blockMinutes": 2880
       },
-      "hourlyCap": 200
+      "hourlyCap": 200,
+      "popupSharePercent": 25
     },
     "creditConfirmation": {
       "enabled": true,
@@ -334,6 +335,16 @@
     "signOutOthersThrottle": { "limit": 3, "windowMinutes": 30, "blockMinutes": 0 },
     "sellerSignUp": {
       "open": true
+    },
+    "sellerSignUpCode": {
+      "resendSeconds": 60,
+      "passwordWindowMinutes": 20,
+      "failedThrottle": {
+        "limit": 8,
+        "windowMinutes": 1440,
+        "blockMinutes": 2880
+      },
+      "hourlyCap": 50
     },
     "sellerReapplyLimit": 3,
     "customRoleLimits": { "seller": 20, "platform": 50 },
@@ -444,6 +455,7 @@
     "holdCoolDownHours": 12
   },
   "catalog": {
+    "maxProductsBeforeApproval": 2,
     "taxCategories": [
       {
         "code": "zz_standard",
@@ -631,6 +643,19 @@
       "https://agent.zz.test",
       "https://api.zz.test"
     ]
+  },
+  "sellerMap": {
+    "countryName": { "en": "Zedland", "ja": "ゼッドランド" },
+    "regions": {
+      "label": { "en": "Province", "ja": "州" },
+      "names": {
+        "ZA": { "en": "Zed Alpha" },
+        "ZB": { "en": "Zed Beta" }
+      }
+    },
+    "councilLabel": { "en": "District", "ja": "区" },
+    "postcodeLabel": { "en": "ZIP code" },
+    "coverage": { "unit": "mi", "near": 3, "far": 8 }
   },
   "aiRouting": {
     "dataResidency": "in-market-region",

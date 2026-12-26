@@ -10,7 +10,7 @@ import {
   resendWaitSeconds,
 } from '../../domain/credit-confirmation';
 import { CreditConfirmationRequested } from '../../domain/events';
-import { reservationVerdict } from '../../domain/throttle';
+import { reserveCodeMail } from '../email-code/code-mail-cap';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -18,7 +18,6 @@ import type { ThrottleKeys } from '../ports/session-secrets';
 import type { ThrottleRepository } from '../ports/throttle.repository';
 import { isActingAsSession } from '../sellers/access-decision-reads';
 import { countMailAttempt } from '../sign-up/mail-attempt';
-import { GLOBAL_EMAIL_CODE_KEY } from './start-email-sign-in.use-case';
 
 export interface StartCreditConfirmationInput {
   /** The IPv4 address or the IPv6 /64 of the client: the `mail.origin` key. */
@@ -104,7 +103,7 @@ export class StartCreditConfirmation extends UseCase<
     const policy = this.deps.policy.creditConfirmationPolicy(market);
     if (policy === null) return err({ code: 'credit-confirmation.unavailable' });
     const { accountId, sessionId } = actor;
-    const { unitOfWork, accounts, creditConfirmations, throttles, keys, outbox } = this.deps;
+    const { unitOfWork, accounts, creditConfirmations, outbox } = this.deps;
     const now = this.deps.clock.now();
 
     /** What stops a new code, or null. Read before the mail is counted and again under the lock. */
@@ -155,20 +154,8 @@ export class StartCreditConfirmation extends UseCase<
         }
         const stop = await held();
         if (stop !== null) return ok(stop);
-        const rule = { limit: policy.code.hourlyCap, windowMinutes: 60, blockMinutes: 0 };
-        const [reservation] = await throttles.reserve(
-          market,
-          [
-            {
-              kind: 'email-code.global',
-              keyHash: keys.origin(market, GLOBAL_EMAIL_CODE_KEY),
-              accountKey: null,
-              rule,
-            },
-          ],
-          now,
-        );
-        if (!reservationVerdict([{ reservation: reservation!, rule }], now).allowed) {
+        const cap = await reserveCodeMail(this.deps, context, policy.code, 'other', now);
+        if (!cap.allowed) {
           this.#logger.error({
             msg: 'identity.email-code.hourly-cap-reached',
             alarm: 'abuse',

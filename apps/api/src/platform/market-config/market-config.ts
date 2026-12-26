@@ -13,6 +13,7 @@ import {
 import type { MarketId, Population } from '@mondapac/shared-kernel';
 import { z } from 'zod';
 import { postcodeRegionsSchema } from './postcode-regions';
+import { regionNameIssues, sellerMapSchema } from './seller-map-config';
 
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const TIME_ZONES = new Set(Intl.supportedValuesOf('timeZone'));
@@ -575,8 +576,10 @@ const identitySchema = z
      * between two codes for one address (45). `signUpWindowMinutes`: how long a correct code for a
      * new address stays good for the "Welcome" step (30). `failedThrottle`: wrong codes per address
      * across codes, at most 10 in a window of at least 24 hours, then a lock of at least 24 hours.
-     * `hourlyCap`: codes mailed per Market per hour, all addresses together. Absent: no sign-in
-     * code in the Market (its routes fail closed).
+     * `hourlyCap`: codes mailed per Market per hour, all addresses together.
+     * `popupSharePercent`: the part of it that codes asked for in the sign-up popup may use; at most
+     * 80, so log-in and checkout always keep codes of their own. Absent: no sign-in code in the
+     * Market (its routes fail closed).
      */
     emailCode: z
       .strictObject({
@@ -596,6 +599,7 @@ const identitySchema = z
             .max(7 * 24 * 60),
         }),
         hourlyCap: z.number().int().min(1).max(1_000_000),
+        popupSharePercent: z.number().int().min(1).max(80),
       })
       .optional(),
     /**
@@ -675,6 +679,33 @@ const identitySchema = z
      */
     sellerSignUp: z.strictObject({ open: z.boolean() }).optional(),
     /**
+     * Seller sign-up with an emailed code (ADR-0071 decision 6), apart from the buyers' `emailCode`.
+     * The code's lifetime and attempts are `challenges` (required with it). `resendSeconds`: the gap
+     * between two codes for one address (45). `passwordWindowMinutes`: how long a correct code stays
+     * good for setting the password (30). `failedThrottle`: as in `emailCode`. `hourlyCap`: seller
+     * sign-up codes mailed per Market per hour. Absent: its routes answer `access.unavailable`.
+     */
+    sellerSignUpCode: z
+      .strictObject({
+        resendSeconds: z.number().int().min(30).max(300),
+        passwordWindowMinutes: z.number().int().min(5).max(60),
+        failedThrottle: z.strictObject({
+          limit: z.number().int().min(1).max(10),
+          windowMinutes: z
+            .number()
+            .int()
+            .min(24 * 60)
+            .max(7 * 24 * 60),
+          blockMinutes: z
+            .number()
+            .int()
+            .min(24 * 60)
+            .max(7 * 24 * 60),
+        }),
+        hourlyCap: z.number().int().min(1).max(1_000_000),
+      })
+      .optional(),
+    /**
      * Re-applications a rejected seller may make since its last approval (identity design 3.3:
      * fewer than 3, so 3 for AU; slice 9). Without it re-apply answers `access.unavailable` and the
      * status read's `reapplyLimitReached` is null (fail closed).
@@ -743,6 +774,13 @@ const identitySchema = z
         code: 'custom',
         message: 'emailCode needs challenges (the code lifetime and attempts)',
         path: ['emailCode'],
+      });
+    }
+    if (identity.sellerSignUpCode !== undefined && identity.challenges === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'sellerSignUpCode needs challenges (the code lifetime and attempts)',
+        path: ['sellerSignUpCode'],
       });
     }
     if (identity.creditConfirmation !== undefined && identity.emailCode === undefined) {
@@ -1512,6 +1550,23 @@ const mailLayoutSchema = z.strictObject({
    * every page the Market's mails link to (checked at start-up).
    */
   linkOrigins: z.array(z.url().max(200)).min(1).max(20),
+  /**
+   * Hosts of the delivery companies' tracking pages. Only the tracking button of the shipped mail may
+   * point to one, or to a subdomain of it, over https; without its host the HTML part has no such
+   * button and the plain text keeps the link. Absent: none.
+   */
+  trackingHosts: z
+    .array(
+      z
+        .string()
+        .max(100)
+        .regex(
+          /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/u,
+          'must be a host name in lower case',
+        ),
+    )
+    .max(20)
+    .optional(),
   /** The footer's "Need help?" address. Absent: the line is left out. */
   supportEmail: z.email().max(254).optional(),
   /**
@@ -1661,6 +1716,13 @@ const catalogSchema = z
      * Optional: a Market without it uses the catalog default of 5.
      */
     maxPendingCategoryProposals: z.number().int().min(1).max(50).optional(),
+    /**
+     * The most products a seller may prepare as drafts before its application is approved (ADR-0071
+     * decision 2, point 5; AU 20). Exact: creates of one seller run one after the other under a lock
+     * of their own. Approval ends the limit. Optional: a Market without it lets a seller that is not
+     * approved prepare none (fail closed).
+     */
+    maxProductsBeforeApproval: z.number().int().min(0).max(50).optional(),
     /**
      * The most variant (option) attributes one product may vary on (attributes plan A2; AU 2). A
      * configurable product whose feature set marks more option attributes is refused by the
@@ -2428,7 +2490,7 @@ const marketSchema = z
         lineDiscountCapBps: z.number().int().min(1).max(10000),
         sellerMaxDiscountBps: z.number().int().min(1).max(10000),
         platformBudgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        freeShippingThresholdMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        freeShippingThresholdMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
@@ -2566,7 +2628,8 @@ const marketSchema = z
      * Marketing campaigns (marketing plan PR 4.1), owned by `marketing`; without this section
      * campaigns are unavailable (fail closed). `budgetStepUpMinor`: planning a campaign with a
      * budget above this, or with no limit, needs a fresh two-step code (AU A$2,000). `occasions`:
-     * the ready templates of the occasion calendar. `when` says in words when the occasion usually
+     * the ready templates a Market starts with; admins change and add to them on the Occasions page,
+     * and what they changed there stands in place of the one here. `when` says in words when the occasion usually
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
      * long before the first day the work should start. `overBy` (optional): the last day of a year
      * (`MM-DD`) the occasion can still be on; after it the calendar stops asking for the dates of
@@ -2628,6 +2691,13 @@ const marketSchema = z
           ),
       })
       .optional(),
+    /**
+     * Sign-up forms for guests (guest sign-up phase 1), owned by `storefront`. Only `enabled: true`
+     * lets one be approved, resumed or shown; without this section, or with false, none is (fail
+     * closed). Turn it on after bot control, the hourly cap of code mails and the Privacy and Cookie
+     * policy texts are ready (docs/modules/storefront/storefront.md, "Guest sign-up PR 1.3").
+     */
+    guestSignUpForms: z.strictObject({ enabled: z.boolean() }).optional(),
     /**
      * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
      * strategy of their own. `categoryRatesBps`: the rate of each tax category of
@@ -2760,6 +2830,12 @@ const marketSchema = z
             testAccountIds: z.array(z.uuid()).max(50).optional(),
           })
           .optional(),
+        /**
+         * The texts of the emails, edited in the admin panel (email texts plan PR 1.1). `editing` lets an
+         * admin put an edited text in force. Off, the texts already in force are still sent, and every
+         * email can still be put back on its default. Without this section it is off.
+         */
+        mailTexts: z.strictObject({ editing: z.boolean() }).optional(),
       })
       .optional(),
     /**
@@ -2855,6 +2931,11 @@ const marketSchema = z
     certification: certificationSchema.optional(),
     /** Owned by `shipping`: the real-time carrier (SHP-02/03). Absent: sellers ship themselves. */
     shipping: shippingSchema.optional(),
+    /**
+     * Owned by `dashboard`: the admin panel's seller map (ADR-0074; `seller-map-config.ts`). Absent:
+     * the Market has no seller map.
+     */
+    sellerMap: sellerMapSchema.optional(),
     /** Read by `platform/ai`: residency. Absent: no route is usable (AI off). */
     aiRouting: aiRoutingSchema.optional(),
     /**
@@ -2871,6 +2952,13 @@ const marketSchema = z
   .superRefine(checkOriginsAgainstLinkTargets)
   .superRefine(checkMailLinkOrigins)
   .superRefine((market, context) => {
+    // Every region a postcode can fall in has a name on the seller map, and no other has.
+    if (market.sellerMap === undefined) return;
+    for (const message of regionNameIssues(market.sellerMap, market.shipping?.postcodeRegions)) {
+      context.addIssue({ code: 'custom', message, path: ['sellerMap', 'regions'] });
+    }
+  })
+  .superRefine((market, context) => {
     // A postcode's region must be one the Market's customer addresses know.
     const table = market.shipping?.postcodeRegions;
     const regions = market.customers?.address?.regions;
@@ -2886,7 +2974,7 @@ const marketSchema = z
     }
   })
   .superRefine((market, context) => {
-    // The built-in tax strategy names the rate of every tax category a product may carry: one left
+    // The built-in tax rates name the rate of every tax category a product may carry: one left
     // out would be taxed at the default rate, an unknown one is a typing error.
     if (market.tax === undefined) return;
     const codes = (market.catalog?.taxCategories ?? []).map((category) => category.code);

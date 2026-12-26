@@ -1,4 +1,11 @@
-import type { CallContext, Clock, Id, IdGenerator, Temporal } from '@mondapac/shared-kernel';
+import type {
+  CallContext,
+  Clock,
+  Id,
+  IdGenerator,
+  Population,
+  Temporal,
+} from '@mondapac/shared-kernel';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { SecurityEvents } from '../../../../platform/security-events/security-events';
 import type { Account } from '../../domain/account';
@@ -45,10 +52,11 @@ export async function recordEmailCodeAttempt(
   outcome: string,
   sessionId: Id<'Session'> | null,
   now: Temporal.Instant,
+  population: Population = 'customer',
 ): Promise<void> {
   const record: SignInRecord = {
     id: deps.ids.next<'SignInRecord'>(),
-    population: 'customer',
+    population,
     accountId,
     outcome,
     occurredAt: now,

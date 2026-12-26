@@ -1,5 +1,6 @@
 import { parseId } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
+import { MAIL_TEXT_ACTIONS } from './mail-text';
 import { OFFER_QUEUE_BACKLOG_REASONS } from './offer-queue-backlog';
 import { PUSH_DELIVERY_REASONS } from './push-delivery-health';
 import { PUSH_SERVICES } from './push-device';
@@ -323,6 +324,15 @@ export const ADMIN_CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const CAMPAIGN_BUDGET_ALERT_CODES = ['near-limit', 'used-up'] as const;
 
 /**
+ * The hourly cap of mailed sign-in codes is half or 80% used, or used up; or the sign-up popup used
+ * up its share of it (guest sign-up PR 0.1). Codes only: no number, address or origin.
+ */
+export const ADMIN_EMAIL_CODE_CAP = 'admin.email-code-cap';
+/** identity's codes; in-app-notice-use-cases.spec checks they match identity's event. */
+export const EMAIL_CODE_CAP_SHARE_CODES = ['market', 'popup'] as const;
+export const EMAIL_CODE_CAP_LEVEL_CODES = ['half', 'most', 'reached'] as const;
+
+/**
  * The daily check of the store credit wallet found places where the books disagree (marketing
  * 3.1a2). How many only (at most 100); the error log has the wallet accounts and journals.
  */
@@ -344,6 +354,12 @@ export const CANCELS_HELD_CAUSE_CODES = ['store-hours', 'acceptance-rules'] as c
 export const ADMIN_ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
 /** `refund` from `ordering.order-credit-stuck.v1`, `payment` from `ordering.order-payment-stuck.v1`. */
 export const ORDER_CREDIT_STEP_CODES = ['refund', 'payment'] as const;
+
+/**
+ * The text of an email that is sent changed (email texts plan PR 1.1): the row of the text and what happened to
+ * it. No word of it and nobody's name: the email's history has both. `all-reset` is every email at once.
+ */
+export const ADMIN_MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
 
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
@@ -515,10 +531,12 @@ export type AdminNoticeKind =
   | typeof ADMIN_SLIDER_ALERT
   | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
   | typeof ADMIN_WALLET_BOOKS_MISMATCH
+  | typeof ADMIN_EMAIL_CODE_CAP
   | typeof ADMIN_CANCELS_HELD
   | typeof ADMIN_ORDER_CREDIT_STUCK
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
+  | typeof ADMIN_MAIL_TEXT_CHANGED
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SELLER_CERTIFICATE_SUBMITTED,
@@ -539,10 +557,12 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
+  ADMIN_MAIL_TEXT_CHANGED,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
 
@@ -695,6 +715,14 @@ const PARAM_SHAPES: Readonly<
     enums: { alert: CAMPAIGN_BUDGET_ALERT_CODES },
   },
   [ADMIN_WALLET_BOOKS_MISMATCH]: { ids: [], enums: {}, counts: ['mismatches'] },
+  [ADMIN_EMAIL_CODE_CAP]: {
+    ids: [],
+    enums: { share: EMAIL_CODE_CAP_SHARE_CODES, level: EMAIL_CODE_CAP_LEVEL_CODES },
+  },
+  [ADMIN_MAIL_TEXT_CHANGED]: {
+    ids: ['textId'],
+    enums: { action: MAIL_TEXT_ACTIONS },
+  },
   [ADMIN_CANCELS_HELD]: { ids: ['sellerId'], enums: { cause: CANCELS_HELD_CAUSE_CODES } },
   [ADMIN_ORDER_CREDIT_STUCK]: { ids: ['orderId'], enums: { step: ORDER_CREDIT_STEP_CODES } },
   [ADMIN_OFFER_QUEUE_BACKLOG]: {

@@ -6,7 +6,9 @@ export const EARNINGS_VIEW_PERMISSION = 'commission-payouts.earnings.view';
  * `refund-sale` and `refund-shipping` give goods and delivery fees back (debits);
  * `refund-commission` returns the commission on refunded goods (a credit); the dispute kinds are
  * a debit and its reinstatement; `cashback-seller` is the cashback the seller funds for its
- * exclusive customers (a debit).
+ * exclusive customers (a debit) and `refund-cashback-seller` what a refund returned of it;
+ * `commission-tax` is the tax on the commission (a debit) and `refund-commission-tax` what a
+ * refund returned of it.
  */
 export type LedgerKind =
   | 'sale'
@@ -17,7 +19,10 @@ export type LedgerKind =
   | 'refund-commission'
   | 'dispute-debit'
   | 'dispute-reinstate'
-  | 'cashback-seller';
+  | 'cashback-seller'
+  | 'refund-cashback-seller'
+  | 'commission-tax'
+  | 'refund-commission-tax';
 
 export interface LedgerEntry {
   readonly entryId: string;
@@ -43,6 +48,10 @@ export interface Ledger {
     readonly disputeReinstated: string;
     /** Minor units; cashback the seller funded for its exclusive customers (a debit). */
     readonly sellerCashback: string;
+    /** Minor units; the tax on the commission (a debit). Absent from an older API: read it as 0. */
+    readonly commissionTax?: string;
+    /** Minor units; tax on the commission returned on refunds (a credit). Absent: read it as 0. */
+    readonly refundedCommissionTax?: string;
     /** Minor units; may be negative (a refund after the money was counted). */
     readonly balance: string;
   };

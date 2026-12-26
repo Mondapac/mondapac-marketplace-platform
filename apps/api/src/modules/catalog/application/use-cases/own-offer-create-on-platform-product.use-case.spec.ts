@@ -163,6 +163,8 @@ describe.each(['AU', 'ZZ'] as const)(
         products: {
           findManyByIds: () => Promise.resolve([]),
           lockAtVersion: () => Promise.resolve(true),
+          lockSellerProducts: () => Promise.resolve(),
+          countOfSeller: () => Promise.resolve(0),
           nextProductCode: () => Promise.reject(new Error('unused')),
           add: () => Promise.reject(new Error('unused')),
           findById: () => Promise.resolve(state === null ? null : Product.restore(state)),

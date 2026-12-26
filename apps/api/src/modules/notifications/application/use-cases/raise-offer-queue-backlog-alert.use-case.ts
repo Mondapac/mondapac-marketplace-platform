@@ -239,6 +239,7 @@ export class RaiseOfferQueueBacklogAlert extends UseCase<
     const counts = await fanOut(
       deps.transport,
       recipients.map((to) => ({
+        mail: 'notifications.offer-queue-backlog-alert',
         to,
         from,
         subject: composed.subject,

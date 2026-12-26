@@ -14,6 +14,8 @@ import {
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+
 /** A stored row that breaks the domain's rules: a fault of the data, never a value to use. */
 export class StoredChangesRequestError extends Error {
   override readonly name = 'StoredChangesRequestError';
@@ -66,5 +68,48 @@ export class PrismaChangesRequestRepository implements ChangesRequestRepository 
         })
         .sort((a, b) => CHANGE_PARTS.indexOf(a.part) - CHANGE_PARTS.indexOf(b.part)),
     };
+  }
+
+  async add(market: MarketContext, sellerId: Id<'Seller'>, request: ChangesRequest): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const key = {
+      marketId: market.marketId,
+      tenantId: market.tenantId,
+      sellerId,
+      revisionId: request.revisionId,
+    };
+    await tx.sellersChangeRequest.createMany({
+      data: [
+        {
+          ...key,
+          requestedByAccountId: request.requestedByAccountId,
+          requestedAt: toDate(request.requestedAt),
+        },
+      ],
+    });
+    await tx.sellersChangeRequestMark.createMany({
+      data: request.marks.map((mark) => ({
+        ...key,
+        partCode: mark.part,
+        reasonCode: mark.reason,
+        noteCiphertext: mark.note,
+      })),
+    });
+  }
+
+  async extraSubmissionsIn(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    windowStartedAt: Temporal.Instant,
+  ): Promise<number> {
+    const tx = this.prisma.tx(market);
+    const window = toDate(windowStartedAt);
+    await tx.sellersChangeRequest.updateMany({
+      where: { marketId: market.marketId, sellerId, extraSubmissionWindowAt: null },
+      data: { extraSubmissionWindowAt: window },
+    });
+    return tx.sellersChangeRequest.count({
+      where: { marketId: market.marketId, sellerId, extraSubmissionWindowAt: window },
+    });
   }
 }

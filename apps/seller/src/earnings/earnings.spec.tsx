@@ -142,6 +142,44 @@ describe('Earnings', () => {
     }
   });
 
+  it('shows the tax on the commission and its return in the AU and JPY Markets, no tile without', () => {
+    // An API from before these totals existed: no tile, and no crash.
+    mount(ledger([entry(1)]));
+    expect(screen.queryByText('Tax on commission')).toBeNull();
+    cleanup();
+    for (const [currency, charged, returned] of [
+      ['AUD', '$5.00', '$2.00'],
+      ['JPY', /JPY\s500/, /JPY\s200/],
+    ] as const) {
+      const initial = ledger(
+        [
+          entry(1, { kind: 'commission-tax', direction: 'debit', amount: '500' }),
+          entry(2, { kind: 'refund-commission-tax', direction: 'credit', amount: '200' }),
+          entry(3, { kind: 'refund-cashback-seller', direction: 'credit', amount: '100' }),
+        ],
+        null,
+        currency,
+      );
+      mount({
+        ...initial,
+        totals: { ...initial.totals, commissionTax: '500', refundedCommissionTax: '200' },
+      });
+      for (const [label, value] of [
+        ['Tax on commission', charged],
+        ['Tax on commission returned', returned],
+      ] as const) {
+        const term = screen.getAllByText(label).find((node) => node.tagName === 'DT');
+        expect(term?.nextElementSibling?.textContent).toMatch(value);
+      }
+      const table = within(screen.getByRole('table', { name: 'Ledger' }));
+      expect(table.getByText('Tax on commission')).toBeTruthy();
+      expect(table.getByText('Tax on commission returned')).toBeTruthy();
+      expect(table.getByText('Cashback returned')).toBeTruthy();
+      expect(table.getAllByText(/^−/)).toHaveLength(1);
+      cleanup();
+    }
+  });
+
   it('formats in the ledger currency, never assuming AUD', () => {
     mount(ledger([entry(1, { amount: '500' })], null, 'JPY'));
     expect(screen.getAllByText(/JPY\s500/).length).toBeGreaterThan(0);

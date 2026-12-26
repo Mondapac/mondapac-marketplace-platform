@@ -66,6 +66,8 @@ describe.each(TEST_MARKETS)(
       const products: ProductRepository = {
         findManyByIds: () => Promise.resolve([]),
         lockAtVersion: () => Promise.resolve(true),
+        lockSellerProducts: () => Promise.resolve(),
+        countOfSeller: () => Promise.resolve(0),
         nextProductCode: () => {
           lastCode = `Q${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`;
           return Promise.resolve(lastCode);

@@ -175,6 +175,7 @@ import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { CAMPAIGN_DISPLAY } from './application/ports/campaign-display';
+import { GUEST_SIGN_UP_FORMS } from './application/ports/guest-sign-up-forms';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
 import { BRAND_CONTENT_USES, type BrandContentUsesRegistry } from '../catalog';
 import { MoveStorefrontBrandReferences } from './application/use-cases/move-brand-references.use-case';
@@ -367,6 +368,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['pageTranslations', PAGE_TRANSLATIONS],
   ['pageSeeds', PAGE_SEEDS],
   ['zones', MARKET_ZONES],
+  ['guestSignUpForms', GUEST_SIGN_UP_FORMS],
   ['actors', CHANGE_ACTOR_SOURCE],
   ['siteMenus', SITE_MENU_STORE],
   ['openMenus', SITE_MENUS_OPEN],

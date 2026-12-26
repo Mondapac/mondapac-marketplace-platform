@@ -500,6 +500,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   'ordering.seller_orders_market_id_collect_deadline_open_idx':
     "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The dashboard's Orders in progress: paid parts still to ship, and those on their way.
+  'ordering.seller_orders_market_id_open_to_ship_idx':
+    "CREATE INDEX seller_orders_market_id_open_to_ship_idx ON ordering.seller_orders USING btree (market_id, order_id) INCLUDE (accepted_at, ready_at, delivery_method) WHERE ((fulfilment = 'to-ship'::text) AND (paid_at IS NOT NULL) AND (cancelled_at IS NULL) AND (refunded_in_full = false))",
+  'ordering.seller_orders_market_id_shipped_idx':
+    "CREATE INDEX seller_orders_market_id_shipped_idx ON ordering.seller_orders USING btree (market_id, order_id) WHERE ((fulfilment = 'shipped'::text) AND (paid_at IS NOT NULL))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',
@@ -615,6 +620,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Marketing PR 6.1: the points the settling job looks at again, by time.
   'loyalty.order_points_waiting_idx':
     "CREATE INDEX order_points_waiting_idx ON loyalty.order_points USING btree (market_id, check_at, seller_order_id) WHERE (state = 'WAITING'::text)",
+  // Marketing PR 6.3: the relay's claim index, the redemptions tried again by time, one reward each.
+  'loyalty.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON loyalty.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  'loyalty.redemptions_held_idx':
+    "CREATE INDEX redemptions_held_idx ON loyalty.redemptions USING btree (market_id, check_at, id) WHERE (state = 'HELD'::text)",
+  'loyalty.redemptions_made_key':
+    'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':
@@ -623,6 +635,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON wallet.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Email texts PR 0.2 (ADR-0075): the relay's claim index of notifications.outbox.
+  'notifications.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON notifications.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // AI Gateway G6e2: the relay's claim index of settings.outbox (the in-house rollback notice).
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
@@ -711,6 +726,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX sliders_active_slot_key ON storefront.sliders USING btree (market_id, slot) WHERE (archived_at IS NULL)',
   'storefront.slider_versions_published_idx':
     "CREATE INDEX slider_versions_published_idx ON storefront.slider_versions USING btree (market_id, slider_id, version DESC) WHERE ((kind)::text = 'published'::text)",
+  // One uncancelled version per start of a Market; the read at checkout uses it too (ADR-0073).
+  'tax.tax_strategies_market_id_starts_at_scheduled_key':
+    "CREATE UNIQUE INDEX tax_strategies_market_id_starts_at_scheduled_key ON tax.tax_strategies USING btree (market_id, starts_at) NULLS NOT DISTINCT WHERE (status = 'scheduled'::text)",
   // Tax: at most one active strategy per Market.
   'tax.tax_strategies_one_active_key':
     'CREATE UNIQUE INDEX tax_strategies_one_active_key ON tax.tax_strategies USING btree (market_id) WHERE active',

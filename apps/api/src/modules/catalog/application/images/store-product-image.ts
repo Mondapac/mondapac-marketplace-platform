@@ -87,9 +87,15 @@ export async function storeProductImage(
     readonly productId: Id<'Product'>;
     readonly uploaderAccountId: Id<'Account'>;
     readonly bytes: Buffer;
+    /**
+     * False stores the photo and its master but queues no studio job (a seller that drafts before
+     * approval, ADR-0071); the photo then shows no studio state. Absent: queued as usual.
+     */
+    readonly queueStudio?: boolean;
   },
 ): Promise<Result<ProductImageView, StoreProductImageFailure>> {
   const { market, productId, bytes } = input;
+  const queueStudio = input.queueStudio ?? true;
   const processed = await deps.imageProcessor.process(bytes);
   if (!processed.ok) {
     // Too many pictures are in flight: the same 503 as a store fault, with a short wait.
@@ -151,15 +157,17 @@ export async function storeProductImage(
       });
       if (studio !== null && master !== null) {
         await studio.repository.addMaster(market, imageId, productId, master, createdAt);
-        await studio.repository.enqueue(market, {
-          id: deps.ids.next<'PhotoStudioJob'>(),
-          imageId,
-          productId,
-          settingsVersion: studio.settingsVersion,
-          engineVersion: STUDIO_ENGINE_VERSION,
-          priority: deps.studioPriority ?? 0,
-          createdAt,
-        });
+        if (queueStudio) {
+          await studio.repository.enqueue(market, {
+            id: deps.ids.next<'PhotoStudioJob'>(),
+            imageId,
+            productId,
+            settingsVersion: studio.settingsVersion,
+            engineVersion: STUDIO_ENGINE_VERSION,
+            priority: deps.studioPriority ?? 0,
+            createdAt,
+          });
+        }
       }
       return ok(true);
     })
@@ -175,7 +183,7 @@ export async function storeProductImage(
     createdAt: createdAt.toString(),
     // Queued with the upload when the studio is on; nothing to show when it is off.
     studio: {
-      state: studio === null ? 'none' : 'processing',
+      state: studio === null || !queueStudio ? 'none' : 'processing',
       choice: 'studio',
       flags: [],
       background: 'kept',

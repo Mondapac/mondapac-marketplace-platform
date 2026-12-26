@@ -1,6 +1,8 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   AiSource,
+  FollowedMailText,
+  KeyEdit,
   KeyFacts,
   KeyKind,
   KeySyncPlan,
@@ -17,13 +19,15 @@ import type {
 } from '../../domain/translation-list';
 import type { LanguageSurface } from '../../domain/surfaces';
 
-/** One translatable key of the Market's catalogue, with the English of the release that synced it. */
+/** One translatable key of the Market's catalogue, with the English that is shown to readers now. */
 export interface TranslationKeyRecord {
   readonly key: string;
   readonly kind: KeyKind;
   readonly english: string;
   readonly fingerprint: string;
   readonly state: KeyState;
+  /** Set while an admin's text of a mail is in force; `english` is then the admin's. */
+  readonly edit?: KeyEdit;
 }
 
 /** A key as a sync reads it: with the stored facts, null where none is stored yet. */
@@ -58,12 +62,16 @@ export interface TranslationRevision {
   readonly language: string;
   readonly key: string;
   readonly version: number;
-  readonly action: 'save' | 'approve';
+  /**
+   * `rejudge`: the system took a Reviewed text back, because the claim words of a release find a claim in
+   * it. `follow`: a small fix of a mail's English kept the text, which follows the new English now.
+   */
+  readonly action: 'save' | 'approve' | 'rejudge' | 'follow';
   readonly text: string;
   readonly status: TranslationStatus;
   readonly englishFingerprint: string;
   readonly changedAt: Temporal.Instant;
-  /** Null for an AI draft: then `ai` names its source. */
+  /** Null for an AI draft (then `ai` names its source), a `rejudge` and a `follow`, which no person did. */
   readonly changedBy: Id<'Account'> | null;
   readonly ai: Pick<AiSource, 'model' | 'run'> | null;
 }
@@ -93,6 +101,10 @@ export interface KeySyncState {
   readonly recorded: RecordedRelease | null;
   /** The newest release whose sync has started and not ended; null when none is under way. */
   readonly syncing: number | null;
+  /** The release whose claim words last judged every Reviewed text; null when none did yet. */
+  readonly claimsJudged: number | null;
+  /** How often a node of an older release than the catalogue's saved a text of the site. */
+  readonly olderSaves: number;
 }
 
 export type StatusCounts = Readonly<Record<TranslationListStatus, number>>;
@@ -158,6 +170,28 @@ export interface AiDraftQuery {
   readonly limit: number;
 }
 
+/** One page of the Reviewed texts of a language. */
+export interface ReviewedPageQuery {
+  readonly language: string;
+  readonly kinds: readonly KeyKind[];
+  readonly after: string | null;
+  readonly limit: number;
+}
+
+/** A key with the language's translation of it. */
+export interface StoredText {
+  readonly key: TranslationKeyRecord;
+  readonly row: TranslationRecord;
+}
+
+/** A Reviewed text as a reader's catalogue holds it. */
+export interface ReviewedText {
+  readonly kind: KeyKind;
+  readonly text: string;
+  /** The fingerprint of the English it follows. */
+  readonly englishFingerprint: string;
+}
+
 /** The rows of one translator file: active keys in key order, from `offset`. */
 export interface TranslationFileQuery {
   readonly language: string;
@@ -215,6 +249,21 @@ export interface TranslationRepository {
     release: RecordedRelease,
     at: Temporal.Instant,
   ): Promise<void>;
+  /**
+   * Notes that every Reviewed text was judged with the claim words of `release`, the recorded one; false,
+   * and nothing noted, when a node of an older release saved a text since `olderSaves` was read.
+   */
+  recordClaimsJudged(market: MarketContext, release: number, olderSaves: number): Promise<boolean>;
+  /**
+   * A node of `release` saved or approved a text of the site. When the catalogue is, or is becoming, that
+   * of a newer release: takes the note above back and counts the save, so that a run under way sees it.
+   */
+  noteOlderSave(market: MarketContext, release: number): Promise<void>;
+  /**
+   * The active keys of these kinds with a Reviewed text in the language, in key order from after the
+   * key `after` (null: from the first), at most `limit`.
+   */
+  reviewedPage(market: MarketContext, query: ReviewedPageQuery): Promise<readonly StoredText[]>;
   /** Stores the facts of existing keys; nothing else of a key moves. */
   storeFacts(
     market: MarketContext,
@@ -224,7 +273,8 @@ export interface TranslationRepository {
    * Applies a sync plan, whole or for one batch of keys: new keys inserted; a key with changed
    * English updated and its Draft, Reviewed and Needs-approval translations set to Changed; a
    * revived key active again with its Obsolete translations set to Changed; a removed key Obsolete
-   * with its live translations set to Obsolete. New, changed and revived keys get their facts.
+   * with its live translations set to Obsolete, and its edit ended. New, changed and revived keys get
+   * their facts and are edited or not, as the plan says; of a `codeMoved` key only the code's English.
    * Nothing is deleted, and the recorded release stays. Answers the languages, and the surfaces
    * of them, whose Reviewed (reader-visible) texts were taken away.
    */
@@ -234,6 +284,26 @@ export interface TranslationRepository {
     release: number,
     at: Temporal.Instant,
   ): Promise<readonly CatalogueChange[]>;
+  /** The last revision of the mail's text that its keys follow; null before the first. Read it under the lock. */
+  followedMailText(market: MarketContext, mail: string): Promise<FollowedMailText | null>;
+  recordMailText(
+    market: MarketContext,
+    mail: string,
+    followed: FollowedMailText,
+    at: Temporal.Instant,
+  ): Promise<void>;
+  /** The translations of these keys in every language, but for the Obsolete ones. */
+  textsOfKeys(
+    market: MarketContext,
+    keys: readonly string[],
+    languages: readonly string[],
+  ): Promise<readonly TranslationRecord[]>;
+  /** How many of these languages have a translation, not Obsolete, of an active key under `prefix`. */
+  languagesWithTexts(
+    market: MarketContext,
+    prefix: string,
+    languages: readonly string[],
+  ): Promise<number>;
   /** The keys whose name starts with `prefix`, of every kind and state (a page sync's view). */
   keysWithPrefix(market: MarketContext, prefix: string): Promise<readonly TranslationKeyRecord[]>;
   /**
@@ -372,10 +442,13 @@ export interface TranslationRepository {
     keys: readonly string[],
   ): Promise<ReadonlyMap<string, readonly string[]>>;
   /**
-   * The text of every Reviewed translation of a language, by key, page and panel texts left out:
-   * what a buyer site's catalogue holds.
+   * Every Reviewed translation of a language, by key, page and panel texts left out: what a buyer
+   * site's catalogue holds.
    */
-  reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
+  reviewedTexts(
+    market: MarketContext,
+    language: string,
+  ): Promise<ReadonlyMap<string, ReviewedText>>;
   /**
    * The text of every Reviewed translation of a panel in a language, by key; with `prefixes`, only the
    * keys that start with one of them. Private to the panel's users, but for the sign-in texts.
@@ -388,10 +461,14 @@ export interface TranslationRepository {
   ): Promise<ReadonlyMap<string, string>>;
   /**
    * The text of every saved translation of a language that is not Obsolete (Draft, Reviewed, Needs
-   * approval, Changed), by key, page and panel texts left out: what a staff preview shows (ADR-0057 decision 10).
-   * Never a buyer's.
+   * approval, Changed), by key, of the kinds asked for: what a staff preview shows (ADR-0057 decision
+   * 10). Never a buyer's or a panel user's.
    */
-  previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
+  previewTexts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<ReadonlyMap<string, string>>;
   /**
    * Notes that the language's texts on a surface changed: the first change after a quiet window moves the
    * version at once; changes inside the window only mark it pending, and the next read after the

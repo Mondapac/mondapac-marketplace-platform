@@ -82,6 +82,21 @@ export class InMemoryStoreProfiles implements StoreProfileRepository {
     return Promise.resolve(ids.sort().slice(0, limit));
   }
 
+  listApprovedStoreNames(
+    market: MarketContext,
+    limit: number,
+  ): Promise<ReadonlyMap<Id<'Seller'>, string>> {
+    if (this.failReads) return Promise.reject(new Error('store profiles down'));
+    const prefix = `${market.marketId}|`;
+    const names: [Id<'Seller'>, string][] = [];
+    for (const [key, profile] of this.stored) {
+      if (key.startsWith(prefix) && profile.approved && profile.publicStoreName) {
+        names.push([key.slice(prefix.length) as Id<'Seller'>, profile.publicStoreName]);
+      }
+    }
+    return Promise.resolve(new Map(names.sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, limit)));
+  }
+
   approvedHandledAllergens(
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],

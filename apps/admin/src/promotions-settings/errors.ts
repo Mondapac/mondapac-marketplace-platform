@@ -3,6 +3,7 @@ import type { ApiFailure } from '../api/client.ts';
 const BY_CODE: Readonly<Record<string, string>> = {
   'validation.failed': 'invalid',
   'promotions.disabled': 'disabled',
+  'promotions.free-delivery-changed': 'changed',
   'promotions.unavailable': 'unavailable',
   'second-factor.enrolment-required': 'enrol',
   'request.throttled': 'throttled',

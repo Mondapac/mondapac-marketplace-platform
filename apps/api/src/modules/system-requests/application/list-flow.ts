@@ -1,6 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { AccessDenied } from '../../../platform/authz';
+import { countAdminWorkQueue } from '../../../platform/work-queue/count-work-queue';
+import type {
+  WorkQueueCount,
+  WorkQueueCountQuery,
+} from '../../../platform/work-queue/work-queue-count';
 import { isReviewArea, isRisk, type ReviewArea, type Risk } from '../domain/areas';
 import {
   numberFromSearch,
@@ -601,5 +607,40 @@ export async function badgeCounts(
       });
     },
     { readOnly: true },
+  );
+}
+
+/**
+ * The dashboard's queue: the open requests this admin may review (not their own), the
+ * `needs-my-review` view of the list. Overdue: past the review date; `oldestAt` is the nearest one.
+ * Per viewer, so the dashboard never shares it between admins.
+ */
+export async function reviewQueueCount(
+  deps: SystemRequestsDependencies,
+  context: CallContext,
+  query: WorkQueueCountQuery,
+): Promise<Result<WorkQueueCount, AccessDenied>> {
+  const admin = signedInAdmin(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  let areas: ReadonlySet<ReviewArea>;
+  try {
+    // A key that could not be checked is "could not be read", never a number that is too low.
+    areas = await reviewableAreas(deps, context, { whenUnavailable: 'throw' });
+  } catch {
+    return err({ code: 'access.unavailable' });
+  }
+  const mine = viewFilter('needs-my-review', {}, { accountId: admin, reviews: areas }, query.now);
+  if (mine === null) return ok({ count: 0, overdue: 0, oldestAt: null });
+  return countAdminWorkQueue(
+    { unitOfWork: deps.unitOfWork, counts: deps.requests },
+    context,
+    query,
+    async (requests) => {
+      const [all, late] = await Promise.all([
+        requests.dueSummary(context.market, mine),
+        requests.dueSummary(context.market, { ...mine, dueBy: query.now }),
+      ]);
+      return { count: all.count, overdue: late.count, oldestAt: all.nearestDue };
+    },
   );
 }

@@ -221,7 +221,9 @@ export function SavedRepliesButton({ csrfToken }: { readonly csrfToken: string }
                 {items.map((item) => (
                   <li key={item.id} className="flex flex-col gap-2 py-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="min-w-0 break-words font-medium text-fg">{item.name}</span>
+                      <span className="min-w-0 break-words font-medium text-fg">
+                        <bdi>{item.name}</bdi>
+                      </span>
                       <span className="flex gap-2">
                         <Button
                           variant="secondary"

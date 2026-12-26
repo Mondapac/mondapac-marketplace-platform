@@ -1,6 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
-  ApologyCouponUse,
+  CouponOrderUse,
   CouponFigures,
   DiscountCostRequest,
   PromotionCodeKind,
@@ -42,7 +42,7 @@ export interface CouponFiguresReader {
   apologyUses(
     market: MarketContext,
     request: DiscountCostRequest,
-  ): Promise<readonly ApologyCouponUse[]>;
+  ): Promise<readonly CouponOrderUse[]>;
 }
 
 export const COUPON_FIGURES_READER = Symbol('PROMOTIONS_COUPON_FIGURES_READER');

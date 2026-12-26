@@ -111,10 +111,11 @@ function mount(
     zone?: string;
     marketId?: string;
     currency?: string;
+    locale?: string;
   } = {},
 ) {
   return render(
-    <NextIntlClientProvider locale="en-AU" messages={messages}>
+    <NextIntlClientProvider locale={options.locale ?? 'en-AU'} messages={messages}>
       <LedgerCard
         sellerId={SELLER}
         currency={options.currency ?? 'AUD'}
@@ -166,6 +167,13 @@ const applyFilter = async (field: string, value: string, add = false) => {
 };
 
 describe('Ledger list: page numbers', () => {
+  it('keeps the minus in front of the amount on a right-to-left page', async () => {
+    serve(() => pageOf([row(2, { kind: 'commission', direction: 'debit', amount: '450' })]));
+    mount({ locale: 'fa-AU' });
+    const table = await screen.findByRole('table');
+    expect(await within(table).findByText(/^\u2066−.*4\.50.*\u2069$/u)).toBeTruthy();
+  });
+
   it('asks for page 1, newest record first, with no view, and shows the totals, the row and the range', async () => {
     serve(() =>
       pageOf([row(), row(2, { kind: 'commission', direction: 'debit', amount: '450' })], {
@@ -262,6 +270,45 @@ describe('Ledger list: page numbers', () => {
     }
   });
 
+  it('shows the tax on the commission and its return, with no tile while there is none', async () => {
+    // An API from before these totals existed: no tile, and no crash.
+    serve(() => pageOf([row()]));
+    mount();
+    await firstRow();
+    expect(screen.queryByText('Tax on commission')).toBeNull();
+    cleanup();
+    for (const currency of ['AUD', 'JPY']) {
+      serve(() =>
+        pageOf(
+          [
+            row(1, { kind: 'commission-tax', direction: 'debit', amount: '500' }),
+            row(2, { kind: 'refund-commission-tax', direction: 'credit', amount: '200' }),
+            row(3, { kind: 'refund-cashback-seller', direction: 'credit', amount: '100' }),
+          ],
+          {
+            currency,
+            totals: { ...TOTALS, commissionTax: '500', refundedCommissionTax: '200' },
+          },
+        ),
+      );
+      mount({ currency });
+      await firstRow();
+      for (const [label, value] of [
+        ['Tax on commission', currency === 'AUD' ? /\$5\.00/ : /(?<![\d,.])500(?![\d,.])/],
+        ['Tax on commission returned', currency === 'AUD' ? /\$2\.00/ : /(?<![\d,.])200(?![\d,.])/],
+      ] as const) {
+        const term = screen.getAllByText(label).find((node) => node.tagName === 'DT');
+        expect(term?.nextElementSibling?.textContent).toMatch(value);
+      }
+      const table = within(screen.getByRole('table'));
+      expect(table.getByText('Tax on commission')).toBeTruthy();
+      expect(table.getByText('Tax on commission returned')).toBeTruthy();
+      expect(table.getByText('Cashback returned')).toBeTruthy();
+      expect(table.getAllByText(/^−/)).toHaveLength(1);
+      cleanup();
+    }
+  });
+
   it('has no button in a row; its menu offers Open order when the row names it, and goes to the order', async () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { assign, href: 'http://admin.localhost/sellers' });
@@ -312,8 +359,8 @@ describe('Ledger list: page numbers', () => {
     await firstRow();
     const table = screen.getByRole('table');
     for (const header of [
-      'Commission rate',
-      'Amount before GST',
+      'Rate',
+      'Rate applies to',
       'Taken off by a reward',
       'Refund or dispute',
       'Order line',
@@ -836,7 +883,7 @@ describe('Ledger list: columns and Markets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
     const panel = await screen.findByRole('dialog', { name: 'Columns' });
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Occurred on' }));
-    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Commission rate' }));
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Rate' }));
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(within(table).queryByRole('columnheader', { name: 'Occurred on' })).toBeNull(),

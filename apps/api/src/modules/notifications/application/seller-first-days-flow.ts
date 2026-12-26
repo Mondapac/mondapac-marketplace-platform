@@ -4,7 +4,7 @@ import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
 import type { IdentityFacade } from '../../identity';
 import type { SellersFacade } from '../../sellers';
-import type { RenderedMessage } from '../domain/message-templates';
+import type { SellerFirstDaysMail } from '../domain/seller-first-days-mail';
 import type { NotificationsPolicy } from './ports/notifications-policy';
 import type { SellerFirstDaysRepository } from './ports/seller-first-days.repository';
 
@@ -46,9 +46,10 @@ export function sendTo(
   deps: SellerFirstDaysDependencies,
   context: CallContext,
   to: string,
-  mail: RenderedMessage,
+  mail: SellerFirstDaysMail,
 ): Promise<void> {
   return deps.transport.send({
+    mail: mail.mail,
     to,
     from: deps.policy.mailSender(context.market),
     subject: mail.subject,

@@ -431,11 +431,23 @@ export function orderNetRevenueOf(input: OrderNetRevenueInput): OrderNetRevenue 
 // ---------------------------------------------------------------------------------------------
 // Credit that belongs to no order
 
-export const PLATFORM_CREDIT_KINDS = ['referrer-reward', 'referee-reward', 'admin-credit'] as const;
+export const PLATFORM_CREDIT_KINDS = [
+  'referrer-reward',
+  'referee-reward',
+  'admin-credit',
+  'points-reward',
+] as const;
 export type PlatformCreditKind = (typeof PLATFORM_CREDIT_KINDS)[number];
-/** The module that owns the credit: an id is unique within it only. */
-export const PLATFORM_CREDIT_SOURCES = ['promotions', 'wallet'] as const;
+/** The owner's list the credit is read from: an id is unique within it only. */
+export const PLATFORM_CREDIT_SOURCES = ['promotions', 'wallet', 'wallet-points'] as const;
 export type PlatformCreditSource = (typeof PLATFORM_CREDIT_SOURCES)[number];
+/** Where each kind comes from; the CHECK of `platform_credits` says the same. */
+const SOURCE_OF: Readonly<Record<PlatformCreditKind, PlatformCreditSource>> = {
+  'referrer-reward': 'promotions',
+  'referee-reward': 'promotions',
+  'admin-credit': 'wallet',
+  'points-reward': 'wallet-points',
+};
 
 /**
  * One credit the platform gave outside an order: it counts on the day it was given. A cashback is
@@ -456,7 +468,7 @@ export interface PlatformCredit {
 /** Refuses a malformed credit (a programming error upstream). */
 export function checkPlatformCredit(credit: PlatformCredit): void {
   if (
-    (credit.source === 'wallet') !== (credit.kind === 'admin-credit') ||
+    credit.source !== SOURCE_OF[credit.kind] ||
     credit.amount < 0n ||
     credit.takenBack < 0n ||
     credit.takenBack > credit.amount

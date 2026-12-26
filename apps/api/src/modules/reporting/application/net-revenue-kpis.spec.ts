@@ -92,7 +92,7 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s', (code) => {
     calls = [];
     estimatesAsked = [];
     current = { groups: [group()], salesGmv: 400_000n, credits: 500n };
-    history = { orders: DONE, referralCredits: DONE, adminCredits: DONE };
+    history = { orders: DONE, referralCredits: DONE, adminCredits: DONE, pointsCredits: DONE };
     const week = Array.from({ length: 7 }, (_, n) => ({
       sellerOrderId: `so-${n}`,
       day: day(n + 1),
@@ -152,7 +152,7 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s', (code) => {
     expect(estimatesAsked).toEqual([{ from: day(6), to: day(0) }]);
   });
 
-  it.each(['orders', 'referralCredits', 'adminCredits'] as const)(
+  it.each(['orders', 'referralCredits', 'adminCredits', 'pointsCredits'] as const)(
     'answers no amount, but the coverage, until the history of %s has ended',
     async (kind) => {
       history = { ...history, [kind]: { finished: false, failedFacts: 0 } };

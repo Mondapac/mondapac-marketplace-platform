@@ -6,6 +6,7 @@ import { CLOCK } from '../../../platform/clock/clock.module';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MAIL_TRANSPORT, type MailTransport } from '../../../platform/mail/mail-transport';
+import { MAIL_TEXTS, type MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { SellerZonesSource } from '../application/ports/claim-facts.ports';
@@ -121,6 +122,7 @@ export const expiryProviders: readonly Provider[] = [
       SELLER_CERTIFICATE_EXPIRY_REPOSITORY,
       SELLER_OWNER_CONTACT,
       MAIL_TRANSPORT,
+      MAIL_TEXTS,
       CERTIFICATION_MAIL_POLICY,
       EXPIRY_POLICY_PROVIDER,
       CLOCK,
@@ -131,6 +133,7 @@ export const expiryProviders: readonly Provider[] = [
       expiries: SellerCertificateExpiryRepository,
       contacts: SellerOwnerContact,
       transport: MailTransport,
+      mailTexts: MailTextsReader,
       mailPolicy: CertificationMailPolicy,
       policies: ExpiryPolicyProvider,
       clock: Clock,
@@ -140,6 +143,7 @@ export const expiryProviders: readonly Provider[] = [
         expiries,
         contacts,
         transport,
+        mailTexts,
         mailPolicy,
         policies,
         clock,

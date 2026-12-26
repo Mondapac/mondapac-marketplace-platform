@@ -4,29 +4,23 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import {
-  approvedMail,
-  changesRequestedMail,
-  declinedMail,
-  revokedMail,
-} from '../../domain/decision-mail';
-import type { DecisionOutcome } from '../../domain/review';
+import type { MailedDecision } from '../../domain/review';
 import type { SellerOwnerContact } from '../ports/decision-mail.ports';
 import type { CertificationMailPolicy, ReviewPolicyProvider } from '../ports/review.ports';
 import type { CertificateReviewRepository } from '../ports/review.repository';
+import { certificateDecisionMail } from '../seller-mails';
 
 export interface DecisionMailDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly reviews: CertificateReviewRepository;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: CertificationMailPolicy;
   readonly policies: ReviewPolicyProvider;
 }
-
-/** A review decision on a submission, or the revoke of the record (design 12). */
-export type MailedDecision = DecisionOutcome | 'revoked';
 
 /** One delivery of a decision event: ids only; the decision is read now. */
 export interface SendDecisionMailInput {
@@ -131,20 +125,14 @@ export class SendDecisionMail extends UseCase<
           notice.reasonCode === null
             ? null
             : (policy.reasons.find((reason) => reason.code === notice.reasonCode)?.label ?? null);
-        const composed =
-          input.decision === 'approved'
-            ? approvedMail({ typeCode: notice.typeCode })
-            : input.decision === 'changes-requested'
-              ? changesRequestedMail({ typeCode: notice.typeCode, reasonLabel })
-              : input.decision === 'declined'
-                ? declinedMail({ typeCode: notice.typeCode, reasonLabel })
-                : revokedMail({ typeCode: notice.typeCode, reasonLabel });
+        const edited = await deps.mailTexts.inForce(market);
         await deps.transport.send({
+          ...certificateDecisionMail(
+            { decision: input.decision, typeCode: notice.typeCode, reasonLabel },
+            edited,
+          ),
           to,
           from: deps.mailPolicy.mailSender(market),
-          subject: composed.subject,
-          text: composed.text,
-          family: 'account',
           marketId: market.marketId,
         });
       }

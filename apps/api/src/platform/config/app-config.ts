@@ -15,6 +15,7 @@ const DEFAULT_SERVICE_AREA_BOUNDARY_DIR = path.resolve(
   __dirname,
   '../../../../../config/service-area-boundaries',
 );
+const DEFAULT_MARKET_MAP_DIR = path.resolve(__dirname, '../../../../../config/market-map');
 const DEFAULT_POSTAL_AREA_DIR = path.resolve(__dirname, '../../../../../config/postal-areas');
 const DEFAULT_LOCALE_CONFIG_DIR = path.resolve(__dirname, '../../../../../config/locales');
 
@@ -130,6 +131,7 @@ const envSchema = z.object({
   MARKET_CONFIG_DIR: z.string().min(1).default(DEFAULT_MARKET_CONFIG_DIR),
   SERVICE_AREA_CONFIG_DIR: z.string().min(1).default(DEFAULT_SERVICE_AREA_CONFIG_DIR),
   SERVICE_AREA_BOUNDARY_DIR: z.string().min(1).default(DEFAULT_SERVICE_AREA_BOUNDARY_DIR),
+  MARKET_MAP_DIR: z.string().min(1).default(DEFAULT_MARKET_MAP_DIR),
   POSTAL_AREA_DIR: z.string().min(1).default(DEFAULT_POSTAL_AREA_DIR),
   LOCALE_CONFIG_DIR: z.string().min(1).default(DEFAULT_LOCALE_CONFIG_DIR),
   DATABASE_URL: z
@@ -678,6 +680,11 @@ export interface AppConfig {
    * when an admin saves it. `POSTAL_AREA_DIR`, default `config/postal-areas`.
    */
   readonly postalAreaDirs: readonly string[];
+  /**
+   * Where the light map index of a Market is, read once when its seller map is first asked for
+   * (ADR-0074 decision 4). `MARKET_MAP_DIR`, default `config/market-map`.
+   */
+  readonly marketMapDirs: readonly string[];
   /**
    * Directories holding translation catalogues, `<locale>/<module>.json` (INTL-11; identity
    * design 9). `LOCALE_CONFIG_DIR`, default `config/locales`.
@@ -1526,7 +1533,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     env.NODE_ENV !== 'test'
   ) {
     issues.push(
-      'SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV is explicitly development or test (the purge does not cover these drafts yet, ADR-0071)',
+      'SELLER_DRAFTING_BEFORE_APPROVAL: refused unless NODE_ENV is explicitly development or test (ADR-0071; first: the purge of these drafts and their prices, FE-20261225-copied-photo-hint-skips-waiting-sellers, FE-20261225-price-review-flag-of-drafts-before-approval, FE-20261225-was-price-counts-unpublished-days)',
     );
   }
   if (
@@ -1592,6 +1599,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     serviceAreaConfigDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_CONFIG_DIR)]),
     serviceAreaBoundaryDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_BOUNDARY_DIR)]),
     postalAreaDirs: Object.freeze([path.resolve(parsed.data.POSTAL_AREA_DIR)]),
+    marketMapDirs: Object.freeze([path.resolve(parsed.data.MARKET_MAP_DIR)]),
     localeConfigDirs: Object.freeze([path.resolve(parsed.data.LOCALE_CONFIG_DIR)]),
     databaseUrl: parsed.data.DATABASE_URL,
     databasePoolMax: parsed.data.DATABASE_POOL_MAX,

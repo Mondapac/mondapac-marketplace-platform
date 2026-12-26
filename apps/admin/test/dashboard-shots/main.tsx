@@ -18,6 +18,13 @@ import { SellersCards, type SellerCountsSource } from '../../src/analytics/selle
 import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
+import { addedCards } from '../../src/dashboard/added-types.ts';
+import {
+  comingFor,
+  DASHBOARD_AHEAD,
+  DASHBOARD_NOW,
+  DASHBOARD_NOW_EARLY,
+} from '../../src/dashboard/added.fixture.ts';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
 import { allowedOf, netRevenueSections } from '../../src/dashboard/kpi-types.ts';
 import { adminNav } from '../../src/nav.ts';
@@ -558,7 +565,7 @@ const q = (key: string, level: string, count: number, overdue: number, hours: nu
   limitMinutes: LIMIT[level],
   countedAt: NOW,
 });
-// Needs action v2 scenarios: `na-clear` (nothing waits), `na-busy` (more than six queues, one
+// Needs action v2 scenarios: `na-clear` (nothing waits), `na-added` (below), `na-busy` (more than six queues, one
 // that could not be read, all of them overdue).
 const busy = [
   { key: 'security.open-alerts', level: 'critical', status: 'error' },
@@ -573,6 +580,19 @@ const busy = [
   q('ordering.pending-refunds', 'review', 4, 0, 9),
   q('catalog.pending-offers', 'review', 128, 0, 24),
 ];
+// `na-added`: the queues that joined the card with the added cards (PR 1), among older ones.
+const added = [
+  q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
+  q('commission-payouts.payouts-to-approve', 'today', 6, 2, 61),
+  q('wallet.credit-requests', 'today', 2, 0, 9),
+  { ...q('ordering.cost-over-cap', 'today', 3, 0, 0), oldestAt: null },
+  q('sellers.applications', 'today', 17, 0, 40),
+  q('catalog.offer-changes', 'today', 14, 0, 20),
+  q('catalog.offer-post-reviews', 'review', 32, 0, 90),
+  q('catalog.diet-reviews', 'review', 5, 1, 9 * 24),
+  q('customers.deletion-requests', 'review', 4, 0, -5 * 24),
+  q('system-requests.to-review', 'review', 2, 0, -30),
+];
 const clear = [
   q('catalog.claims-without-certificate', 'critical', 0, 0, 0),
   q('ordering.failed-payments', 'today', 0, 0, 0),
@@ -584,19 +604,21 @@ const queue = {
   queues:
     scenario === 'na-busy'
       ? busy
-      : scenario === 'na-clear'
-        ? clear
-        : [
-            q('catalog.claims-without-certificate', 'critical', 2, 2, 5),
-            q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
-            q('ordering.failed-payments', 'today', 2, 0, 3),
-            q('ordering.late-deliveries', 'today', 11, 0, 48),
-            q('reviews.held', 'today', 6, 2, 61),
-            q('reviews.reported', 'today', 3, 0, 20),
-            q('sellers.applications', 'review', 17, 0, 72),
-            q('ordering.pending-refunds', 'review', 4, 0, 9),
-            q('catalog.pending-offers', 'review', 128, 0, 24),
-          ],
+      : scenario === 'na-added'
+        ? added
+        : scenario === 'na-clear'
+          ? clear
+          : [
+              q('catalog.claims-without-certificate', 'critical', 2, 2, 5),
+              q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
+              q('ordering.failed-payments', 'today', 2, 0, 3),
+              q('ordering.late-deliveries', 'today', 11, 0, 48),
+              q('reviews.held', 'today', 6, 2, 61),
+              q('reviews.reported', 'today', 3, 0, 20),
+              q('sellers.applications', 'review', 17, 0, 72),
+              q('ordering.pending-refunds', 'review', 4, 0, 9),
+              q('catalog.pending-offers', 'review', 128, 0, 24),
+            ],
 } as unknown as WorkQueueAnswer;
 const EVERY_KEY = [
   'ordering.order.view',
@@ -617,6 +639,9 @@ const EVERY_KEY = [
   'promotions.settings.view',
   'customers.customers.view',
   'marketing.campaign.view',
+  'promotions.referral.view',
+  'marketing.seller-referral.view',
+  'commission-payouts.payout.view',
 ];
 
 // Analytics pages (`?page=sales`, `orders`, `sellers`, `catalogue`, `customers`, `finance`,
@@ -637,6 +662,7 @@ const VIEWER_KEYS = [
   'identity.seller-access.view',
   'catalog.product.view',
   'certification.seller-certificate.view',
+  'promotions.promotion.view',
   'settings.monthly-revenue-target.view',
   'pricing.price-hold.view',
   'payments.connected-account.view',
@@ -652,6 +678,7 @@ const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
   'dc-report-only': ['reporting.delivery-report.view'],
   // The seeded Viewer role's keys that open a card .
   viewer: VIEWER_KEYS,
+  'added-only': ['marketing.campaign.view'],
   // A role without one dashboard card.
   'no-card': ['notifications.support-contact.view'],
 };
@@ -973,6 +1000,73 @@ const homeSource =
         : kpis.kind === 'ok'
           ? { ...kpis, value: homeKpis(kpis.value) }
           : kpis;
+// The added cards, each part as the API would answer these keys. `added-early` (too early to compare,
+// nothing in the next days), `added-failed` (one part of each card or the whole card), `added-long`
+// (long names, more than fit), `added-only` (a role with none of the older figures).
+const mayAdd = addedCards(analyticsKeys);
+const keyed = <T,>(key: string, part: T): T | null => (analyticsKeys.includes(key) ? part : null);
+const FAILED = { status: 'error' } as const;
+const nowAnswer = scenario === 'added-early' ? DASHBOARD_NOW_EARLY : DASHBOARD_NOW;
+const addedNow =
+  !mayAdd.today && !mayAdd.inProgress
+    ? null
+    : scenario === 'loading'
+      ? never
+      : scenario === 'all-failed'
+        ? ({ kind: 'error' } as const)
+        : ({
+            kind: 'ok',
+            value: {
+              ...nowAnswer,
+              todaySales: keyed(
+                'commission-payouts.settlement.view',
+                scenario === 'added-failed' ? FAILED : nowAnswer.todaySales,
+              ),
+              todayOrders: keyed('ordering.order.view', nowAnswer.todayOrders),
+              ordersInProgress: keyed(
+                'ordering.order.view',
+                scenario === 'added-failed' ? FAILED : nowAnswer.ordersInProgress,
+              ),
+            },
+          } as const);
+const { nextDays } = DASHBOARD_AHEAD;
+const comingUp =
+  scenario === 'added-early'
+    ? { ...nextDays, items: [] }
+    : scenario === 'added-failed'
+      ? { ...nextDays, incomplete: true }
+      : scenario === 'added-long'
+        ? {
+            ...nextDays,
+            more: 12,
+            // The API sends `more` only beside seven rows.
+            items: [...nextDays.items, ...nextDays.items.slice(3)].map((item) =>
+              item.name === null
+                ? item
+                : { ...item, name: `${item.name} for every pantry, kitchen and family table` },
+            ),
+          }
+        : nextDays;
+const addedAhead =
+  !mayAdd.money && !mayAdd.nextDays
+    ? null
+    : scenario === 'loading'
+      ? never
+      : scenario === 'all-failed'
+        ? ({ kind: 'error' } as const)
+        : ({
+            kind: 'ok',
+            value: {
+              ...DASHBOARD_AHEAD,
+              moneyToSellers: keyed(
+                'commission-payouts.payout.view',
+                DASHBOARD_AHEAD.moneyToSellers,
+              ),
+              nextDays: mayAdd.nextDays
+                ? { ...comingUp, items: comingFor(analyticsKeys, comingUp.items) }
+                : null,
+            },
+          } as const);
 const dashboardView = (
   <PanelShell>
     <AdminDashboard
@@ -984,8 +1078,11 @@ const dashboardView = (
             ? never
             : { kind: 'ok', value: queue },
         sellerCounts,
+        now: addedNow,
+        ahead: addedAhead,
       }}
       zone="Australia/Brisbane"
+      marketZone="Australia/Brisbane"
       permissionKeys={analyticsKeys}
       csrfToken="shots"
       kpis={homeSource}

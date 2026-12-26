@@ -73,7 +73,8 @@ export interface SaveWorkingCopyDependencies {
  *    the events in the same unit; a lost race on the product is `conflict.stale`.
  *
  * Concurrent saves of the same draft are last-write-wins on `content`: the product version only
- * moves when the variant registry changes.
+ * moves when the variant registry changes. The unit locks the product's row at the version it read
+ * before it writes the draft, so a save that lost to a submit, a pause or a delete is stale.
  */
 export type SaveWorkingCopyReserveFailure =
   | { readonly code: 'access.denied' }
@@ -149,6 +150,13 @@ export class SaveWorkingCopy {
             lastSavedAt: now,
             lastSavedByAccountId: author.accountId,
           };
+          // The product's row first, as every other write of a product: a discard that committed
+          // since the read ends this save, so the draft it deleted never comes back.
+          if (
+            !(await products.lockAtVersion(market, product.state.id, product.persistedVersion!))
+          ) {
+            return err({ code: 'conflict.stale' } as const);
+          }
           await workingCopies.save(market, copy);
           await products.save(market, product);
           await outbox.append(context, product.pendingEvents);

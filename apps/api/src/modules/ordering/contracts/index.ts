@@ -109,8 +109,10 @@ export {
   type SellerPopularityTier,
 } from './ordering-ranking.facade';
 export {
+  IN_PROGRESS_STAGES,
   ORDERING_WORK_QUEUE_FACADE,
   type OrderingWorkQueueFacade,
+  type OrdersInProgress,
 } from './ordering-work-queue.facade';
 export {
   MAX_COURIER_FACTS,
@@ -120,7 +122,9 @@ export {
   type OrderingCourierInvoiceFacade,
 } from './ordering-courier-invoice.facade';
 export {
+  type BuyerOrdersRequest,
   MAX_PURCHASE_IDS,
+  type MoneyOnItsWayBack,
   ORDERING_PURCHASES_FACADE,
   type OrderingPurchasesFacade,
   type Purchase,
@@ -133,6 +137,7 @@ export {
 export {
   MAX_DELIVERIES_OVER_CAP,
   MAX_DELIVERY_MATCHES,
+  MAX_FIRST_ORDER_ACCOUNTS,
   MAX_REPORT_CHANGES,
   MAX_REPORT_CHECKOUTS,
   MAX_REPEAT_BUYERS_DAYS,

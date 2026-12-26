@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import {
   cartKey,
   viewCart,
@@ -49,6 +50,8 @@ import { payOrder } from './actions.ts';
 import { orderBody, payLive } from './live-pay.ts';
 import { useCheckoutSummary, withGoodsSummary, withSummary } from './live-summary.ts';
 import * as api from '../account/customer-api.ts';
+import { AuthForms } from '../account/auth-forms.tsx';
+import { onOtherFormsCode } from '../account/pending-code.ts';
 import { forgetWallet } from '../account/wallet-api.ts';
 import { liveCartOf } from '../cart/live-cart.ts';
 import { CreditBox, CreditConfirm } from './credit-box.tsx';
@@ -115,6 +118,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     live,
     refreshCart,
     setLoginOpen,
+    sessionReady,
   } = useStore();
   const sellerIds = viewCart(cart, cartSource)?.groups.map((g) => g.seller.id) ?? [];
   const addresses = customer?.addresses ?? [];
@@ -187,6 +191,9 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const paidCode = live
     ? codeForPay(discount, answered !== null, answered?.code ?? null)
     : (discount?.code ?? null);
+  // The totals name it from the order's own price: the goods priced alone refuse a free delivery
+  // coupon, and that answer may come last.
+  const namedCode = answered === null ? undefined : paidCode;
   // Before every delivery is chosen, and when the order's own price cannot be read, the goods are
   // priced alone, as in the cart, so the coupon the box shows as used is off the total too.
   const goods = useServerSummary(
@@ -279,7 +286,12 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   // Signed in from the Log in step: the address section takes the focus (the form is gone).
   const wasGuest = useRef(customer === null);
   useLayoutEffect(() => {
-    if (customer === null || !wasGuest.current) return;
+    if (customer === null) {
+      // Also a session that ended at Pay: the next log-in moves on the same way.
+      wasGuest.current = true;
+      return;
+    }
+    if (!wasGuest.current) return;
     wasGuest.current = false;
     document.querySelector<HTMLElement>('#checkout-address h2')?.focus();
   }, [customer]);
@@ -389,7 +401,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       // The session ended: the log-in dialog opens; the cart is kept and merged at log-in.
       setAsking(false);
       setCustomer(null);
-      setLoginOpen(true);
+      setLoginOpen(true, { for: 'pay' });
       setNotice(answer);
     } else if (answer.kind === 'total-changed') {
       // A price moved on the server: the cart shows the prices of now, and the server's summary
@@ -543,8 +555,8 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         <div className="cgrid">
           <div className="clist">
             {live ? (
-              // Live: the real log-in (the shell's dialog); the session then gives the customer.
-              <LiveAccountStep onLogIn={() => setLoginOpen(true)} />
+              // Live: the real log-in in the page itself; the session then gives the customer.
+              <LiveAccountStep ready={sessionReady} />
             ) : (
               <AccountStep
                 // The local preview's sample log-in.
@@ -578,7 +590,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
           </button>
         </div>
       )}
-      <SummaryDisclosure view={view} credit={split} />
+      <SummaryDisclosure view={view} credit={split} discountCode={namedCode} />
       <div className="ckdc" inert={paying}>
         <DiscountBox
           folded
@@ -687,6 +699,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             </div>
             <SummaryTotals
               view={view}
+              discountCode={namedCode}
               deliveryLoading={ready === 'loading'}
               progress
               credit={answered === null ? null : split}
@@ -703,7 +716,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             {block !== null && block !== 'stock' ? (
               <small id={`${reason}-side`}>{t(`pay-block-${block}`)}</small>
             ) : null}
-            <small className="legal">{t.rich('agree-order', legalLinks)}</small>
+            <small className="legal">
+              {t.rich('agree-order', legalLinks)}
+              <EnglishOnlyLinks />
+            </small>
           </div>
           <HelpCard />
         </div>
@@ -728,9 +744,11 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
 function SummaryDisclosure({
   view,
   credit,
+  discountCode,
 }: {
   readonly view: CartView;
   readonly credit: CreditSplit | null;
+  readonly discountCode: string | null | undefined;
 }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
@@ -762,7 +780,13 @@ function SummaryDisclosure({
         </span>
       </button>
       <div className="cs" id={panel} hidden={!open}>
-        <MiniSummary view={view} discount={false} heading={false} credit={credit} />
+        <MiniSummary
+          view={view}
+          discount={false}
+          heading={false}
+          credit={credit}
+          discountCode={discountCode}
+        />
       </div>
     </div>
   );
@@ -798,7 +822,10 @@ function PayBar({
         onPay={onPay}
         reasonId={reasonId}
       />
-      <small className="legal">{t.rich('agree-order', legalLinks)}</small>
+      <small className="legal">
+        {t.rich('agree-order', legalLinks)}
+        <EnglishOnlyLinks />
+      </small>
     </div>
   );
 }
@@ -815,9 +842,11 @@ function MiniSummary({
   heading = true,
   signedIn = true,
   credit = null,
+  discountCode,
 }: {
   readonly view: CartView;
   readonly credit?: CreditSplit | null;
+  readonly discountCode?: string | null | undefined;
   /** False for the guest, who has no delivery step yet. */
   readonly signedIn?: boolean;
   readonly discount?: boolean;
@@ -830,7 +859,7 @@ function MiniSummary({
       {heading ? <h2>{t('summary')}</h2> : null}
       <SellerGroups view={view} delivery={signedIn} photos={false} />
       {discount ? <DiscountBox /> : null}
-      <SummaryTotals view={view} progress={signedIn} credit={credit} />
+      <SummaryTotals view={view} progress={signedIn} credit={credit} discountCode={discountCode} />
       <TrustLines sellerCount={view.groups.length} />
     </>
   );
@@ -876,28 +905,73 @@ function HelpCard() {
   );
 }
 
-/** The guest's Log in step, live: the real log-in dialog; the cart is kept and merged. */
-function LiveAccountStep({ onLogIn }: { readonly onLogIn: () => void }) {
+/** How long the Account step waits for the session read before it shows its form anyway. */
+const SESSION_WAIT_MS = 5000;
+
+/**
+ * The guest's Account step, live: the email, the code and Welcome in the page itself (guest sign-up
+ * PR 2.1); the cart is kept and merged. Until the session is read (`ready`) it shows no form, so a
+ * signed-in buyer never sees one. A session that ends at Pay still opens the log-in dialog, over
+ * this step.
+ */
+function LiveAccountStep({ ready }: { readonly ready: boolean }) {
   const t = useTranslations('checkout');
+  const { loginOpen, signIn, finishCodeSignIn } = useStore();
   const id = useId();
+  // One browser has one code request. When the dialog (or the popup) asked for a code or gave its
+  // request up, this step starts again from what is left of it: once the dialog is closed, or at
+  // once when the answer came after that. A dialog opened and closed changes nothing here.
+  const [round, setRound] = useState(0);
+  const open = useRef(loginOpen);
+  const outdated = useRef(false);
+  useEffect(
+    () =>
+      onOtherFormsCode(() => {
+        if (open.current) outdated.current = true;
+        else setRound((n) => n + 1);
+      }),
+    [],
+  );
+  useEffect(() => {
+    open.current = loginOpen;
+    if (loginOpen || !outdated.current) return;
+    outdated.current = false;
+    setRound((n) => n + 1);
+  }, [loginOpen]);
+  // A session read that hangs must not lock a guest out: the form shows after a few seconds.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setWaited(true), SESSION_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  const shown = ready || waited;
   return (
-    <section className="stp cur" aria-labelledby={`${id}-h`}>
+    <section className="stp cur" aria-labelledby={`${id}-h`} aria-busy={!shown || undefined}>
       <div className="sth">
         <span className="stn" aria-hidden="true">
           1
         </span>
         <h2 id={`${id}-h`}>{t('account')}</h2>
       </div>
-      <div className="stb">
-        <div className="infob">
-          <Icon name="info" />
-          <span>{t('cart-kept')}</span>
-        </div>
-        <div>
-          <button className="btn" type="button" onClick={onLogIn}>
-            {t('log-in-continue')}
-          </button>
-        </div>
+      <div className="stb ckacc">
+        {shown ? (
+          <AuthForms
+            key={round}
+            inline
+            codeSource="checkout"
+            heading={(title) => <h3>{title}</h3>}
+            signIn={signIn}
+            finishCodeSignIn={finishCodeSignIn}
+            // The store holds the signed-in customer already: the page draws the next step.
+            onSignedIn={() => undefined}
+          />
+        ) : (
+          <>
+            <div className="skel line" aria-hidden="true" />
+            <div className="skel title" aria-hidden="true" />
+          </>
+        )}
       </div>
     </section>
   );
@@ -962,7 +1036,10 @@ function AccountStep({ onSignedIn }: { readonly onSignedIn: () => void }) {
                 autoComplete="new-password"
                 hint={t('password-hint')}
               />
-              <p className="legal">{t.rich('agree-account', legalLinks)}</p>
+              <p className="legal">
+                {t.rich('agree-account', legalLinks)}
+                <EnglishOnlyLinks />
+              </p>
             </>
           )}
           <div className="infob">

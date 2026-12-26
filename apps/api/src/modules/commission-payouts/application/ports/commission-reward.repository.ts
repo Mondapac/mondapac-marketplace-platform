@@ -23,8 +23,8 @@ export interface RewardHold {
 
 /**
  * The commission rewards of one Market (marketing plan PR 3.6). Every unit that changes one takes its
- * locks in one order: the source, the holds by seller order id, the rewards by id. What it decides
- * from (the entries, the ledger) is read after the locks.
+ * locks in one order: the source, the sellers' lower rates by seller id, the holds by seller order id,
+ * the rewards by id. What it decides from (the entries, the ledger) is read after the locks.
  */
 export interface CommissionRewardRepository {
   /** Creates the source's row when it has none, and locks it until the unit ends. */
@@ -47,12 +47,14 @@ export interface CommissionRewardRepository {
     kind: RewardSourceKind,
     sourceIds: readonly Id[],
   ): Promise<readonly CommissionReward[]>;
+  /**
+   * Locks the lower-rate periods of these sellers, by id, until the unit ends: the next period of a
+   * seller is decided by one grant at a time.
+   */
+  lockRates(market: MarketContext, sellerIds: readonly Id<'Seller'>[]): Promise<void>;
   /** The end of the seller's last lower-rate period that is not cancelled. */
   lastRateEnd(market: MarketContext, sellerId: Id<'Seller'>): Promise<Temporal.Instant | null>;
-  /**
-   * Throws the database's refusal ({@link RATE_PERIOD_CONSTRAINT}) when a grant from another source took
-   * a lower rate's time at the same moment. The unit is over then; a new one starts after that grant.
-   */
+  /** A lower rate needs {@link lockRates} first: the database refuses a period that overlaps another. */
   insert(market: MarketContext, rewards: readonly CommissionReward[]): Promise<void>;
   cancel(
     market: MarketContext,
@@ -107,8 +109,5 @@ export interface CommissionRewardRepository {
   /** Inserts the entries and moves what each reward has given, in one step. */
   move(market: MarketContext, entries: readonly RewardEntry[]): Promise<void>;
 }
-
-/** The EXCLUDE constraint that keeps the lower-rate periods of a seller apart. */
-export const RATE_PERIOD_CONSTRAINT = 'commission_rewards_rate_period_excl';
 
 export const COMMISSION_REWARD_REPOSITORY = Symbol('COMMISSION_REWARD_REPOSITORY');

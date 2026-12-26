@@ -3,11 +3,10 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import {
-  MISSING_DETAILS_EMAIL_MAX_ATTEMPTS,
-  missingDetailsEmail,
-} from '../../domain/missing-details-email';
+import { MISSING_DETAILS_EMAIL_MAX_ATTEMPTS } from '../../domain/missing-details-email';
+import { missingDetailsMail } from '../seller-mails';
 import type { MissingDetailsMailSettings } from '../ports/missing-details-mail-settings';
 import type {
   MissingDetailsEmailStore,
@@ -36,6 +35,7 @@ export interface SendMissingDetailsEmailsDependencies {
   readonly emailStore: MissingDetailsEmailStore;
   readonly ownerContacts: OfferOwnerContact;
   readonly mailTransport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly missingDetailsMailSettings: MissingDetailsMailSettings;
   readonly clock: Clock;
 }
@@ -156,20 +156,22 @@ export class SendMissingDetailsEmails extends UseCase<
         }));
         return 'skipped';
       }
-      const mail = missingDetailsEmail({
-        sellerName: rows.find((row) => row.sellerName !== null)?.sellerName ?? null,
-        products: rows.map((row) => ({
-          productName: row.productName,
-          missingLabels: row.missingLabels,
-        })),
-        productsPage: page,
-      });
+      const edited = await deps.mailTexts.inForce(market);
+      const mail = missingDetailsMail(
+        {
+          sellerName: rows.find((row) => row.sellerName !== null)?.sellerName ?? null,
+          products: rows.map((row) => ({
+            productName: row.productName,
+            missingLabels: row.missingLabels,
+          })),
+          productsPage: page,
+        },
+        edited,
+      );
       await deps.mailTransport.send({
+        ...mail,
         to,
         from: deps.missingDetailsMailSettings.sender(market),
-        subject: mail.subject,
-        text: mail.text,
-        family: 'account',
         marketId: market.marketId,
       });
     } catch {

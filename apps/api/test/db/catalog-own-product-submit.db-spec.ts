@@ -71,6 +71,7 @@ describe.each(TEST_MARKETS)(
         axisAdded: true,
       }),
       maxVariantsPerProduct: () => 10,
+      maxProductsBeforeApproval: () => 0,
       maxVariantAttributes: () => 2,
       units: () => [],
       maxCategoryDepth: () => 4,

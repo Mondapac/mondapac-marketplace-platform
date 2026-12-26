@@ -24,7 +24,8 @@ export const SUBJECT_LIMIT_WINDOWS = Object.freeze({
   // The buyer assistant's photos of a shopping list per guest token, origin and account (stage 3,
   // one-hour windows; the limits are Market settings).
   'assistant-photo': 3600,
-  // The samples of a campaign email an admin sends themselves (marketing PR 5.3), per account.
+  // The samples of a campaign email an admin sends themselves (marketing PR 5.3), per account. The tests of
+  // email texts (SubjectMailTestLimit) are counted in it too, and rely on the hour.
   'campaign-email-sample': 3600,
 } as const);
 export type SubjectLimitClass = keyof typeof SUBJECT_LIMIT_WINDOWS;

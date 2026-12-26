@@ -135,7 +135,9 @@ function Item({
   return (
     <li className={`flex flex-col gap-1 py-3 first:pt-0 last:pb-0 ${muted ? 'opacity-70' : ''}`}>
       <div className="flex items-start justify-between gap-2">
-        <span className={`font-medium ${muted ? 'text-fg-muted' : ''}`}>{title}</span>
+        <span className={`font-medium ${muted ? 'text-fg-muted' : ''}`}>
+          <bdi>{title}</bdi>
+        </span>
         {status}
       </div>
       <span className="text-sm text-fg-muted break-words">

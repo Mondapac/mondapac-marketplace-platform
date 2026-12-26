@@ -5,18 +5,19 @@ import {
   Card,
   SaveBar,
   Select,
+  rememberLanguage,
   TextField,
   toast,
   useSectionSaves,
   useUnsavedChangesGuard,
   type SectionResult,
 } from '@mondapac/ui';
+import { platformLanguage } from '@mondapac/ui/languages';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { callApi } from '../api/client.ts';
-import { PANEL_LANGUAGES } from './languages.ts';
 import { nameProblemOf, preferencesProblemOf, type Problem } from './errors.ts';
 
 const MAX_LENGTH = 100;
@@ -37,6 +38,7 @@ export function ProfileEditor({
   timezone,
   locale,
   zones,
+  languages,
   csrfToken,
 }: {
   readonly name: string;
@@ -44,6 +46,8 @@ export function ProfileEditor({
   readonly locale: string | null;
   /** IANA zone ids, read on the server so the list is the same on both sides. */
   readonly zones: readonly string[];
+  /** The languages of the panel; English alone until another is published. */
+  readonly languages: readonly string[];
   readonly csrfToken: string;
 }) {
   const t = useTranslations('profile');
@@ -57,14 +61,39 @@ export function ProfileEditor({
   });
   const [zone, setZone] = useState(savedPrefs.zone);
   const [language, setLanguage] = useState(savedPrefs.language);
+  // The account menu can change the language while this form is open: what is saved follows it, and
+  // so does the field unless it holds an unsaved choice.
+  const [seenLocale, setSeenLocale] = useState(locale);
+  if (locale !== seenLocale) {
+    setSeenLocale(locale);
+    setSavedPrefs({ ...savedPrefs, language: locale ?? '' });
+    if (language === savedPrefs.language) setLanguage(locale ?? '');
+  }
   const [nameProblem, setNameProblem] = useState<Problem | null>(null);
   const [prefsProblem, setPrefsProblem] = useState<Problem | null>(null);
   const [leaving, setLeaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   // What the server said of each part saved in this run: changed, or already so.
-  const outcome = useRef<{ name?: boolean; prefs?: boolean }>({});
+  const outcome = useRef<{ name?: boolean; prefs?: boolean; language?: boolean }>({});
   const nameAlert = useRef<HTMLDivElement>(null);
   const prefsAlert = useRef<HTMLDivElement>(null);
+  // Which failed part to focus once its refusal has rendered (set by submit, read by the effect).
+  const [focusFailed, setFocusFailed] = useState<{ nameFailed: boolean } | null>(null);
+
+  useEffect(() => {
+    if (focusFailed === null) return;
+    const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const alert = focusFailed.nameFailed ? nameAlert.current : prefsAlert.current;
+    const target = field ?? alert;
+    target?.scrollIntoView?.({ block: 'nearest' });
+    target?.focus();
+  }, [focusFailed]);
+
+  // A language that left the panel stays in the list for the user who has it: only they change it.
+  const offered =
+    savedPrefs.language === '' || languages.includes(savedPrefs.language)
+      ? languages
+      : [...languages, savedPrefs.language];
 
   const nameDirty = name !== savedName;
   const prefsDirty = zone !== savedPrefs.zone || language !== savedPrefs.language;
@@ -109,6 +138,12 @@ export function ProfileEditor({
     );
     if (result.ok) {
       setSavedPrefs({ zone, language });
+      // The sign-in page of this browser follows the choice.
+      if (language !== savedPrefs.language) {
+        rememberLanguage(language === '' ? null : language);
+        // Another tab may have saved the same choice first: this page is still in the old one.
+        outcome.current.language = true;
+      }
       outcome.current.prefs = result.body.changed;
       return 'saved';
     }
@@ -137,7 +172,7 @@ export function ProfileEditor({
     outcome.current = {};
     const run = await sections.saveAll();
     if (run === null || run.stopped) return;
-    const { name: nameChanged, prefs: prefsChanged } = outcome.current;
+    const { name: nameChanged, prefs: prefsChanged, language: inOther } = outcome.current;
     // One message for the run: both parts saved, or the one that was.
     if (nameChanged !== undefined && prefsChanged !== undefined) {
       toast.success(t('profile-saved'));
@@ -149,16 +184,10 @@ export function ProfileEditor({
       else toast.info(t('prefs-same'));
     }
     // The details card and the account menu read these on the server.
-    if (nameChanged === true || prefsChanged === true) router.refresh();
+    if (nameChanged === true || prefsChanged === true || inOther === true) router.refresh();
     if (run.failed.length > 0) {
-      // After the refusal renders: the wrong field, or the failed part's message.
-      setTimeout(() => {
-        const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-        const alert = run.failed.includes('name') ? nameAlert.current : prefsAlert.current;
-        const target = field ?? alert;
-        target?.scrollIntoView?.({ block: 'nearest' });
-        target?.focus();
-      }, 0);
+      // The effect above focuses it after the refusal has rendered, not on a timer.
+      setFocusFailed({ nameFailed: run.failed.includes('name') });
     }
   }
 
@@ -223,11 +252,14 @@ export function ProfileEditor({
           <Select
             name="locale"
             label={t('language-label')}
-            help={t('language-help')}
+            help={t(languages.length > 1 ? 'language-help-choose' : 'language-help')}
             value={language}
             options={[
               { value: '', label: t('language-default') },
-              ...PANEL_LANGUAGES.map((code) => ({ value: code, label: t(`language-${code}`) })),
+              ...offered.map((code) => ({
+                value: code,
+                label: platformLanguage(code)?.nativeName ?? code,
+              })),
             ]}
             onChange={(event) => setLanguage(event.target.value)}
           />

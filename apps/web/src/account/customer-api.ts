@@ -23,6 +23,7 @@ import type {
 import { linePackDatesOf } from '../storefront/pack-date.ts';
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
+import { signUpOrigin } from './sign-up-origin.ts';
 
 // The buyer's own API calls, made from the browser through the same-origin relay (`/api/...`,
 // src/storefront/session-relay.ts). Only used in live mode. Bodies, passwords and tokens are never logged.
@@ -46,7 +47,7 @@ export type ApiResult<T> =
   | {
       readonly kind: 'throttled';
       readonly retryAfterSeconds: number | undefined;
-      /** The error `code` when the API sent one that is not the plain throttle (`code.locked`). */
+      /** The error `code` when the API sent one that is not the plain throttle (`code.locked`, the day's limit of redemptions). */
       readonly code?: string;
     }
   /** 401: no session (for sign-in, `code` is `credentials.invalid`). */
@@ -221,7 +222,7 @@ async function callOnce<T>(
             : Number.isSafeInteger(header) && header > 0
               ? header
               : undefined,
-        ...(code === 'code.locked' ? { code } : {}),
+        ...(code === 'code.locked' || code === 'loyalty.too-many-redemptions' ? { code } : {}),
       };
     }
     // A 409 is a refusal to show only for the deletion request (its blockers and states); every
@@ -237,6 +238,8 @@ async function callOnce<T>(
       path === 'customers/me/store-invitation' ||
       // A friend's code this account cannot use.
       path === 'promotions/referral/apply' ||
+      // Points that were not turned into a reward: not enough, a limit, or other prices by now.
+      path === 'loyalty/redemptions' ||
       // Store credit is locked after a change of the sign-in details: until when is shown.
       path === CREDIT_CONFIRMATION ||
       path === `${CREDIT_CONFIRMATION}/verify` ||
@@ -373,9 +376,19 @@ export interface CodeSent {
 const seconds = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
 
-/** `POST identity/customer/email-code`: "Continue" with an email. The same answer for every address. */
-export function startEmailCode(email: string): Promise<ApiResult<CodeSent>> {
-  return call('POST', 'identity/customer/email-code', { email }, (json) =>
+/** Where on the site a code is asked for: the API's closed list. The popup has its own share of codes. */
+export type EmailCodeSource = 'popup' | 'cart' | 'checkout' | 'follow' | 'other';
+
+/**
+ * `POST identity/customer/email-code`: "Continue" with an email. The same answer for every address,
+ * also when no code could go: the screen must not promise one.
+ */
+export function startEmailCode(
+  email: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<CodeSent>> {
+  const body = source === undefined ? { email } : { email, source };
+  return call('POST', 'identity/customer/email-code', body, (json) =>
     json.code === 'email-code.sent'
       ? {
           expiresInSeconds: seconds(json.expiresInSeconds, 300),
@@ -405,11 +418,14 @@ export function verifyEmailCode(code: string): Promise<ApiResult<CodeVerified>> 
 }
 
 /** `POST identity/customer/email-code/sign-up`: "Create account" on the Welcome step. */
-export function signUpWithCode(firstName: string): Promise<ApiResult<true>> {
+export function signUpWithCode(
+  firstName: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<true>> {
   return call(
     'POST',
     'identity/customer/email-code/sign-up',
-    firstName === '' ? {} : { firstName },
+    { ...(firstName === '' ? {} : { firstName }), ...signUpOrigin(source) },
     (json) => {
       if (json.code !== 'signed-in') return undefined;
       takeToken(json);
@@ -540,9 +556,16 @@ export async function readSignInProviders(): Promise<readonly string[]> {
  * Creates a customer account (`POST identity/customer/sign-up`, email and password only, `ux.md`
  * A2). The answer is the same whether or not the address has an account: the mail differs.
  */
-export function signUp(email: string, password: string): Promise<ApiResult<true>> {
-  return call('POST', 'identity/customer/sign-up', { email, password }, (json) =>
-    json.code === 'sign-up.accepted' ? (true as const) : undefined,
+export function signUp(
+  email: string,
+  password: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<true>> {
+  return call(
+    'POST',
+    'identity/customer/sign-up',
+    { email, password, ...signUpOrigin(source) },
+    (json) => (json.code === 'sign-up.accepted' ? (true as const) : undefined),
   );
 }
 
@@ -1263,6 +1286,7 @@ const CODE_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'too-many-attempts',
 ]);
 
@@ -1277,7 +1301,8 @@ function codeAnswerOf(value: unknown): DiscountCodeAnswer | null {
   return {
     status: 'refused',
     reason: CODE_REFUSALS.has(value.reason)
-      ? (value.reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts')
+      ? (value.reason as
+          'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'too-many-attempts')
       : 'not-usable',
   };
 }
@@ -1286,6 +1311,7 @@ const COUPON_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'held',
 ]);
 
@@ -1295,6 +1321,7 @@ function couponRewardOf(value: unknown): CartCoupon['reward'] | null {
     const amount = moneyOf(value.amount);
     return amount ? { kind: 'fixed', amount } : null;
   }
+  if (value.kind === 'free-delivery') return { kind: 'free-delivery' };
   const { bps } = value;
   return value.kind === 'percent' && typeof bps === 'number' && bps > 0 && bps <= 10_000
     ? { kind: 'percent', percent: bps / 100 }
@@ -1327,7 +1354,8 @@ function couponsOf(value: unknown): readonly CartCoupon[] {
             : {
                 status: 'refused',
                 reason: COUPON_REFUSALS.has(reason)
-                  ? (reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'held')
+                  ? (reason as
+                      'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'held')
                   : 'not-usable',
               },
       },

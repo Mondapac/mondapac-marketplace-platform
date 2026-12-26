@@ -4,11 +4,12 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { changesRequestedMail } from '../../domain/changes-requested-mail';
 import type { SellerMailPolicy, SellerOwnerContact } from '../ports/ai-access-notice.ports';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
+import { changesRequestedMail } from '../seller-mails';
 
 export interface SendChangesRequestedMailDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -16,6 +17,7 @@ export interface SendChangesRequestedMailDependencies {
   readonly revisions: BusinessFileRevisionRepository;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: SellerMailPolicy;
 }
 
@@ -123,13 +125,14 @@ export class SendChangesRequestedMail extends UseCase<
 
     const to = await deps.contacts.emailOf(context, sellerId.value);
     if (to === null) return 'recipient.none';
-    const composed = changesRequestedMail({ signInPage: deps.mailPolicy.signInPage(market) });
+    const composed = changesRequestedMail(
+      { signInPage: deps.mailPolicy.signInPage(market) },
+      await deps.mailTexts.inForce(market),
+    );
     await deps.transport.send({
+      ...composed,
       to,
       from: deps.mailPolicy.sender(market),
-      subject: composed.subject,
-      text: composed.text,
-      family: 'account',
       marketId: market.marketId,
     });
     return null;

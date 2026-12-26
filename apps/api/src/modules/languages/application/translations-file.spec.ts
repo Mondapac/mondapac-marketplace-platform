@@ -11,6 +11,7 @@ import { buildManifest, fingerprintOf, type Manifest } from '@mondapac/translati
 import { IMPORT_LIMITS, readImportFile } from '@mondapac/platform-import';
 import ExcelJS from 'exceljs';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeStepUp } from '../../../../test/support/step-up-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -80,7 +81,7 @@ const SITE = {
   },
   nav: { back: '- Back', formula: '=SUM(1,1)' },
   assistant: { 'quick-halal': 'Show halal meat' },
-  legal: { terms: 'Our terms of service' },
+  labels: { halal: 'Halal meat' },
   footer: { copyright: 'Copyright {year} <b>Mondapac</b>' },
 };
 /** Panel texts: 30 of one area, one that names money (sensitive) and one of the other panel. */
@@ -91,6 +92,7 @@ const PANELS = {
   admin: { orders: ORDERS, tax: { save: 'Save the rate' } },
   seller: { orders: { title: 'Orders' } },
 };
+const CONSENT = { checkout: { 'agree-order': 'You agree to the terms' } };
 const COOKIES = { cookies: { body: 'We remember your cart' } };
 
 const FILE_HEADER = ['#', 'Type', 'Key', 'English', 'Notes', 'Persian', 'Fingerprint', 'Status'];
@@ -195,6 +197,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
       translators: fullTranslatorAccess,
+      stepUp: new FakeStepUp(),
     };
     addLanguage('fa');
     ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
@@ -212,7 +215,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         'footer.copyright',
         'header.cart',
         'header.search',
-        'legal.terms',
+        'labels.halal',
         'nav.back',
         'nav.formula',
       ]);
@@ -347,7 +350,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           { kind: 'site', area: 'assistant', texts: 1 },
           { kind: 'site', area: 'footer', texts: 1 },
           { kind: 'site', area: 'header', texts: 2 },
-          { kind: 'site', area: 'legal', texts: 1 },
+          { kind: 'site', area: 'labels', texts: 1 },
           { kind: 'site', area: 'nav', texts: 2 },
         ],
       });
@@ -416,7 +419,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         'header.search': 'جستجو',
         'header.cart': '{count, plural, =0 {سبد خالی} one {سبد، # کالا} other {سبد، # کالا}}',
         'assistant.quick-halal': 'گوشت حلال را نشان بده',
-        'legal.terms': 'شرایط استفاده',
+        'labels.halal': 'گوشت حلال',
         'footer.copyright': 'حق نشر {year} <b>Mondapac</b>',
       });
       const report = ok(await importFile({ language: 'fa', data: asBase64(file) }));
@@ -432,7 +435,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         refused: 0,
         refusedRows: [],
       });
-      expect(await store.find(market, 'fa', 'legal.terms')).toMatchObject({
+      expect(await store.find(market, 'fa', 'labels.halal')).toMatchObject({
         status: 'needs-approval',
         sensitive: true,
         authorAccountId: ADMIN,
@@ -588,7 +591,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
     it('saves every row as a Draft when asked, so nothing waits or reaches buyers', async () => {
       const file = await filled(await exported(), {
         'header.search': 'جستجو',
-        'legal.terms': 'شرایط استفاده',
+        'labels.halal': 'گوشت حلال',
       });
       const report = ok(await importFile({ language: 'fa', data: asBase64(file), asDraft: true }));
       expect(report).toMatchObject({ drafts: 2, reviewed: 0, needsApproval: 0, asDraft: true });
@@ -637,7 +640,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
     it('only checks with dryRun: the same answer, nothing written', async () => {
       const file = await filled(await exported(), {
         'header.search': 'جستجو',
-        'legal.terms': 'شرایط استفاده',
+        'labels.halal': 'گوشت حلال',
         'footer.copyright': 'حق نشر <b>Mondapac</b>',
       });
       const report = ok(await importFile({ language: 'fa', data: asBase64(file), dryRun: true }));
@@ -669,7 +672,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       const english: Readonly<Record<string, string>> = {
         'header.search': SITE.header.search,
         'assistant.quick-halal': SITE.assistant['quick-halal'],
-        'legal.terms': SITE.legal.terms,
+        'checkout.agree-order': CONSENT.checkout['agree-order'],
         'footer.copyright': SITE.footer.copyright,
         'cookies.body': COOKIES.cookies.body,
         ...Object.fromEntries(
@@ -811,11 +814,13 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       });
 
       it('refuses a text that only people translate', async () => {
-        const report = await importDrafts(['legal.terms', 'شرایط ما']);
+        manifest = manifestOf(101, { ...SITE, ...CONSENT });
+        ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+        const report = await importDrafts(['checkout.agree-order', 'شرایط ما']);
         expect(report.refusedRows).toEqual([
-          { rowNumber: 2, key: 'legal.terms', code: 'human-only' },
+          { rowNumber: 2, key: 'checkout.agree-order', code: 'human-only' },
         ]);
-        expect(await row('legal.terms')).toBeNull();
+        expect(await row('checkout.agree-order')).toBeNull();
       });
 
       it('takes the place of an older draft, never of what a person wrote or approved', async () => {

@@ -24,6 +24,7 @@ import type {
 } from '../../src/modules/commission-payouts/domain/dispute';
 import { COMMISSION_PAYOUTS_EVENTS } from '../../src/modules/commission-payouts/domain/events';
 import {
+  assertWritable,
   netBySellerOrder,
   type LedgerEntry,
 } from '../../src/modules/commission-payouts/domain/ledger';
@@ -68,6 +69,7 @@ export class MarketLedger implements LedgerRepository {
     return Promise.resolve(this.of(market).filter((r) => r.sellerOrderId === sellerOrderId));
   }
   append(market: MarketContext, entries: readonly LedgerEntry[]) {
+    assertWritable(entries);
     let count = 0;
     for (const entry of entries) {
       const clash = this.of(market).some(

@@ -177,6 +177,18 @@ describe('status', () => {
     });
   });
 
+  it('stays neutral while a scheduled date is further ahead than the queue calls near', () => {
+    const row = (minutes: number): WorkQueueRow => ({
+      ...one(ok('disputes.due', 'review', 1, 0, ago(-minutes))),
+      calmBeyondMinutes: 48 * 60,
+    });
+    const status = (minutes: number) => workQueueStatus(row(minutes), NOW);
+    expect(status(5 * 24 * 60)).toEqual({ kind: 'due-in', minutes: 5 * 24 * 60, calm: true });
+    expect(workQueueTone(status(5 * 24 * 60))).toBe('neutral');
+    expect(workQueueTone(status(48 * 60))).toBe('attention');
+    expect(workQueueTone(status(-10))).toBe('critical');
+  });
+
   it('gives a neutral tone to a queue in its normal state', () => {
     expect(workQueueTone({ kind: 'oldest', minutes: 5 })).toBe('neutral');
     expect(workQueueTone({ kind: 'due-in', minutes: 5 })).toBe('attention');
@@ -190,6 +202,10 @@ describe('status', () => {
     expect(shortAge(0, 'en-AU')).toBe('1m');
     expect(shortAge(45, 'en-AU')).toBe('45m');
     expect(shortAge(180, 'en-AU')).toBe('3h');
+    // No Latin "h" in Persian or Japanese, and a Malay day that does not read as an hour.
+    expect(shortAge(180, 'fa-AU')).toMatch(/^\u2067?3 ساعت\u2069?$/u);
+    expect(shortAge(180, 'ja-AU')).toBe('3 時間');
+    expect(shortAge(6 * 1440, 'ms-AU')).toBe('6 hari');
     expect(shortAge(47 * 60, 'en-AU')).toBe('47h');
     expect(shortAge(3 * 24 * 60, 'en-AU')).toBe('3d');
   });

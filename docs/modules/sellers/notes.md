@@ -106,6 +106,36 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   three keys, Order Fulfilment the view and the status. In an existing store they wait until its owner
   confirms "Update team access".
 
+## Sellers on the map (seller map PR 2, 2026-12-25)
+
+- **`SellersFacade.sellerMapSellers`**: every seller that is approved, suspended or waiting for its first approval, with
+  the postcode of the approved revision, or of the submitted one while it waits. A change under review moves nobody.
+  Registered without a submission, or rejected: not on the map. Keys `sellers.seller.view` here and
+  `identity.seller-access.view` in `identity`.
+- **`SellersFacade.openSellerMapPostcode`**: one postcode with names, 50 a page; also
+  `sellers.business-details.view`. Each page writes `sellers.seller-map.postcode-opened` (postcode and count, no id, no
+  name) in the unit that reads the names (ADR-0074 decision 7.3).
+- **Statuses** are defined once, in `domain/seller-map.ts`: `dashboard` applies them. Selling needs the orders of `reporting`,
+  which this module may not import, so the map-status filter of the Sellers list (PR 4) gets its seller ids from outside.
+- Both are contract only; `dashboard` serves them.
+
+## Store breaks in bulk (seller map PR 3, 2026-12-25)
+
+- **Read.** `SellersFacade.storeBreaksOf(context, sellerIds)`, up to `MAX_BULK_SELLER_IDS` (5,000) ids in
+  one call: for each id `none`, `break` (`paused` until an instant, or `closed` with its last local date),
+  `unreadable` or `no-approved-seller`. Contract only, no HTTP route. Rule `sellers.seller.view`. For the
+  admin seller map, composed in `dashboard`.
+- **Same answer as the state.** `storeBreakAt` is the `paused` and `closed` of `storeStateAt` (tested hour
+  by hour). A store that is only outside its opening hours is on no break. The pause reason and the
+  store's message are not in the answer.
+- **The Market's switch off** means `none` for every approved store: no order looks at a status then.
+- **Why not `storeSchedulesOf` with a higher limit.** Measured with 5,000 stores (10 special days each,
+  500 on a pause): reading the whole schedules took about 4 s, and `storeStateAt` walks 60 days, about 10 ms
+  a store, about 48 s of blocked CPU. The bulk read takes the open status rows, and the hours only for
+  stores whose planned closed days began in the last 48 hours, as the evening before may still run:
+  about 0.4 s. A closing that has passed keeps its open row but costs no read of hours. No screen of the map shows opening hours. `storeSchedulesOf`
+  keeps its 100 ids.
+
 ## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
 
 - **HTTP.** `GET /sellers/admin/:sellerId/store-hours` (`sellers.view-store-hours`, key
@@ -289,6 +319,14 @@ answer leaves the module; what was opened is never returned, logged or audited.
 - The data loaders answer the question before they submit (`answerTaxRegistration`); a seller of a data set can
   carry `taxRegisteredFrom` (`YYYY-MM-DD`), otherwise it is not registered.
 
+## Who is registered, for `tax` only (tax section PR 0.4, ADR-0073 decision 2.1, 2026-12-25)
+
+`taxRegistrationOf` (contract file `seller-tax-registration.contract.ts`, token
+`SELLER_TAX_REGISTRATION`) answers up to 100 sellers of the Market at an instant from
+`tax_registration_periods`: registered or not with the period's id, or no period (also for an unknown
+id or one of another Market). It is `anonymous`, because a guest's cart shows its included tax, and is
+not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` or a barrel.
+
 ## What the seller agrees to when sending the application (VER-11; seller sign-up PR 0.5b, 2026-12-25)
 
 - **Three ticks on the review step.** The Seller terms, the licence statement and "These details are true."
@@ -330,9 +368,26 @@ answer leaves the module; what was opened is never returned, logged or audited.
   other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
-  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that.
+  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that,
+  once the other conditions in `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
+- **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
+  seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
+  nothing that submits or sells does.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
   API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).
+
+## Asking a seller for changes (ADR-0071 decision 1; seller sign-up PR 2.3, 2026-12-25)
+
+- **What it is.** Design 11.10. A reviewer marks 1 to 11 parts of a waiting application instead of deciding it. The
+  seller stays `pending` in `identity`, keeps the draft and the shop address, and submits again.
+- **Deploy in two releases.** 1: migration, then every API and worker node, then both panels. 2: only when every node
+  and both panels run release 1; API and worker, then the admin panel. A node older than release 1 cannot read a
+  file with a request, and an older seller panel locks out a rejected seller who may still apply again. Rolling back release 2 is safe; rolling back release 1 is not, once a request exists.
+- **Release 2 changes a meaning.** Every rejected seller is under "Not approved"; `mayApplyAgain` says who may
+  submit again. "Changes needed" holds only sellers a reviewer asked, is read from the seller files and needs no
+  `identity.seller-access.view`. Its count is in `counts`, no longer in `stateCounts`.
+- **No button yet.** The admin panel's server forwards the route from PR 2.4b on. That waits until the seller panel
+  shows the marks (PR 2.5, or a plain list before it): the mail says "sign in to see what to change".
 
 ## The GST card of the admin seller page (ADR-0073; tax section PR 0.5, 2026-12-25)
 

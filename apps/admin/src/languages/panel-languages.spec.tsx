@@ -10,6 +10,7 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 import { callApi } from '../api/client.ts';
+import { PanelZoneProvider } from '../shared/panel-zone.tsx';
 import { PanelLanguagePanel } from './panel-language-panel.tsx';
 import { TranslatorsSection } from './translators-section.tsx';
 import {
@@ -23,7 +24,7 @@ import {
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
-    {node}
+    <PanelZoneProvider zone="Australia/Brisbane">{node}</PanelZoneProvider>
   </NextIntlClientProvider>
 );
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
@@ -41,7 +42,8 @@ const persian: MarketLanguage = {
   addedAt: '2026-12-06T01:00:00Z',
   updatedAt: '2026-12-06T01:00:00Z',
 };
-const SEEN = { at: '2026-12-25T01:00:00Z', byAccountId: 'a' };
+// The next day in Brisbane: the zone of the machine that renders must not show.
+const SEEN = { at: '2026-12-24T22:03:00Z', byAccountId: 'a' };
 const gateOf = (over: Partial<PanelLanguageGate> = {}): PanelLanguageGate => ({
   language: 'fa',
   surface: 'seller-panel',
@@ -104,8 +106,8 @@ const publish = () => screen.getByRole('button', { name: 'Publish' });
 
 describe('PanelLanguagePanel', () => {
   it('keeps Publish and "pages seen" off while nobody can preview the panel, even with a green gate', () => {
-    expect(PANEL_PREVIEW_READY).toEqual({ 'seller-panel': false, 'admin-panel': false });
-    const { unmount } = show(ready);
+    expect(PANEL_PREVIEW_READY).toEqual({ 'seller-panel': true, 'admin-panel': true });
+    const { unmount } = show(ready, { ready: false });
     expect(screen.getByText('Do not publish this yet')).toBeTruthy();
     expect(screen.getByText(/Nobody can open the Seller panel in Persian/)).toBeTruthy();
     expect(publish().getAttribute('aria-disabled')).toBe('true');
@@ -115,9 +117,37 @@ describe('PanelLanguagePanel', () => {
     fireEvent.click(publish());
     expect(screen.queryByRole('dialog')).toBeNull();
     unmount();
-    show(gateOf());
+    show(gateOf(), { ready: false });
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'I saw the pages' })).toBeNull();
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('opens the panel in the language in a new tab with a one-time address', async () => {
+    const tab = { opener: window, location: { replace: vi.fn() }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    const url = 'https://seller.test/language-preview?token=mlp1_x';
+    call.mockResolvedValueOnce(ok({ url, expiresAt: '2026-12-25T02:00:00Z' }));
+    show(gateOf());
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(url));
+    expect(tab.opener).toBeNull();
+    expect(call.mock.calls).toEqual([
+      ['POST', 'languages/admin/preview', { language: 'fa', surface: 'seller-panel' }, 'csrf'],
+    ]);
+    // Refused: the tab is closed and the page says why, by the code.
+    call.mockResolvedValueOnce(refused('languages.preview-unavailable', 503));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(
+      await screen.findByText('Preview is not set up for the Seller panel of this Market yet.'),
+    ).toBeTruthy();
+    expect(tab.close).toHaveBeenCalledOnce();
+    open.mockRestore();
+  });
+
+  it('offers no preview of a published language', () => {
+    show(gateOf({ state: 'published' }));
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
   });
 
   it('lists the three checks of the panel with their progress', () => {
@@ -140,7 +170,7 @@ describe('PanelLanguagePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'I saw the pages' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'I saw the pages' }));
-    expect(await screen.findByText('Seen on 25 Dec 2026')).toBeTruthy();
+    expect(await screen.findByText('Seen on 25 Dec 2026, 8:03 am AEST')).toBeTruthy();
     expect(call.mock.calls).toEqual([
       ['POST', `${PATH}/pages-seen`, { seen: true, expectedVersion: 0 }, 'csrf'],
       ['GET', `${PATH}/gate`],
@@ -156,13 +186,13 @@ describe('PanelLanguagePanel', () => {
         'csrf',
       ),
     );
-    await waitFor(() => expect(screen.queryByText('Seen on 25 Dec 2026')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Seen on 25 Dec 2026, 8:03 am AEST')).toBeNull());
   });
 
   it('keeps the focus on the page when a change takes its button away', async () => {
     call.mockResolvedValueOnce(ok({}));
     call.mockResolvedValueOnce(ok(gateOf({ version: 3 })));
-    show(gateOf({ pagesSeen: SEEN }));
+    show(gateOf({ pagesSeen: SEEN }), { ready: false });
     const back = screen.getByRole('button', { name: 'Take back' });
     back.focus();
     fireEvent.click(back);
