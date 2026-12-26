@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-certificates-ending-list",
+  "area": "admin",
+  "title": "Certificates: a list of the certificates that expire soon",
+  "desc": "Next 7 days counts the seller certificates that expire on a day and opens Analytics > Catalogue, which shows a count. No list names them. Add an expiry view to Certificates and link the row to it.",
+  "src": "docs/modules/dashboard/notes.md",
+  "date": "2026-12-26",
+  "trig": "The Certificates list is next changed",
+  "prio": "متوسط",
+  "status": "موکول"
+}
