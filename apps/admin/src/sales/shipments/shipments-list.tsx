@@ -780,7 +780,7 @@ export function ShipmentsList({
               pageSize: PAGE_SIZE,
               // No page size picker in this round: one size.
               pageSizes: [PAGE_SIZE],
-              // The footer is never offered a page past row 10,000: a total above it is cut here
+              // The footer is never offered a page past row 1,000,000: a total above it is cut here
               // (the banner above the rows says why).
               total:
                 mode === 'pages'

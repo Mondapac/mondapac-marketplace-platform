@@ -12,6 +12,7 @@ import {
   type SheetWriter,
 } from '../../../platform/list-export';
 import {
+  MAX_LIST_PAGE,
   listPage,
   listQueryInvalid,
   pageWindow,
@@ -92,7 +93,7 @@ export const WORD_LIST_SPEC: ListQuerySpec<BlockedWordSort> = {
   defaultDirection: (sort) => (sort === 'added' ? 'desc' : 'asc'),
   defaultPageSize: 25,
   maxPageSize: 100,
-  maxPage: 400,
+  maxPage: MAX_LIST_PAGE,
 };
 
 /** Words one bulk action may name. */

@@ -87,8 +87,11 @@ export function productTaxCheck(
   return taxAccepted(accepted, taxCategoryCode, categoryDefault) ? 'accepted' : 'differs';
 }
 
-/** Where a difference was accepted: with the approval of a version, or in the Products list. */
-export const TAX_ACCEPTANCE_SOURCES = ['review', 'list'] as const;
+/**
+ * Where a difference was accepted: with the approval of a version, in the Products list, or by an
+ * admin who corrected the product to this tax category.
+ */
+export const TAX_ACCEPTANCE_SOURCES = ['review', 'list', 'correction'] as const;
 export type TaxAcceptanceSource = (typeof TAX_ACCEPTANCE_SOURCES)[number];
 
 /** The parts of the published revision that decided its tax category. */

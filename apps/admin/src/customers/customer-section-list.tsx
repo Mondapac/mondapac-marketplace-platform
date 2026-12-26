@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  MAX_PAGED_ROWS,
   Button,
   Card,
   EmptyState,
@@ -40,7 +41,6 @@ import { EXPORT_PERMISSION } from './list-types.ts';
 // whole section and any other failure stays inside it, with Retry.
 
 const PAGE_SIZES = [25, 50, 100] as const;
-const MAX_ROWS = 10_000;
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -570,7 +570,7 @@ export function SectionList<R>(props: SectionListProps<R>) {
                 pageSize: answer.pageSize,
                 pageSizes: PAGE_SIZES,
                 total,
-                maxRows: MAX_ROWS,
+                maxRows: MAX_PAGED_ROWS,
                 range:
                   answer.total === null
                     ? ts('range-open', {

@@ -181,7 +181,7 @@ export function parseDeliverySelection(
     : err({ code: 'validation.failed', fields: fields.refused });
 }
 
-/** Page numbers, or Previous/Next (`cursor`, `limit`), which also reaches rows past 10,000. */
+/** Page numbers, or Previous/Next (`cursor`, `limit`), which also reaches rows past 1,000,000. */
 export function parseDeliveryPaging(
   input: DeliveryListInput,
   zone: string,

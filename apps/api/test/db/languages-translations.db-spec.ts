@@ -717,7 +717,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     expect(back.refusedRows).toMatchObject([{ key: 'ai.two', code: 'ai-draft' }]);
   });
 
-  it('approves the AI drafts of one panel area together', async () => {
+  it('approves the AI drafts of one area together, the doubtful one too', async () => {
     const texts = { one: 'First step', two: 'Second step', three: 'Third step' };
     manifest = buildManifest({
       site: SITE,
@@ -753,14 +753,17 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     expect(
       ok(await new ListAiDraftParts(gate, deps).execute(as(market, writer), { language: 'fa' }))
         .parts,
-    ).toContainEqual({ kind: 'admin', area: 'bulk', texts: 2, alone: 1 });
-    const { texts: count, digest } = ok(
-      await new SampleAiDrafts(gate, deps).execute(as(market, writer), part),
-    );
-    expect(count).toBe(2);
+    ).toContainEqual({ kind: 'admin', area: 'bulk', texts: 3 });
+    const {
+      texts: count,
+      subjects,
+      digest,
+    } = ok(await new SampleAiDrafts(gate, deps).execute(as(market, writer), part));
+    expect(count).toBe(3);
+    expect(subjects).toEqual({ doubt: 1, money: 0, certificate: 0, delete: 0 });
     expect(
       ok(await new ApproveAiDrafts(gate, deps).execute(as(market, writer), { ...part, digest })),
-    ).toEqual({ approved: 2, skipped: 0 });
+    ).toEqual({ approved: 3, waiting: 0, skipped: 0 });
     const { rows } = await sql.query(
       `SELECT key, status, approved_by_account_id FROM languages.translations
         WHERE market_id = $1 AND language = 'fa' AND key LIKE 'admin-panel.bulk.%' ORDER BY key`,
@@ -768,7 +771,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     );
     expect(rows).toEqual([
       { key: 'admin-panel.bulk.one', status: 'reviewed', approved_by_account_id: writer },
-      { key: 'admin-panel.bulk.three', status: 'draft', approved_by_account_id: null },
+      { key: 'admin-panel.bulk.three', status: 'reviewed', approved_by_account_id: writer },
       { key: 'admin-panel.bulk.two', status: 'reviewed', approved_by_account_id: writer },
     ]);
   });

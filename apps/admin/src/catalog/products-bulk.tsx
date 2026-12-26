@@ -14,11 +14,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { listText, numberFormat } from '../shared/intl.ts';
+import { ProductsCorrectTaxDialog } from './products-correct-tax-dialog.tsx';
 import { ProductsTaxDialog, type TaxDialogKind } from './products-tax-dialog.tsx';
 import {
   ACCEPT_TAX_PERMISSION,
   definedFilters,
   BULK_MAX_IDS,
+  CORRECT_TAX_PERMISSION,
   DELETE_PERMISSION,
   PAUSE_PERMISSION,
   RETIRE_PERMISSION,
@@ -96,7 +98,8 @@ function bulkFailure(
  * all N products in this filter", over every product the filter matches. The button sits with the
  * page's header actions and is disabled until a row is selected; the count shows only in the open
  * menu. Ticked rows whose tax differs from their category, or was accepted as different, add their
- * own item (`ProductsTaxDialog`). Deactivate and Delete ask first (Delete shows how many Offers end, from a dry run, and
+ * own item (`ProductsTaxDialog`); with its key "Correct tax" gives ticked rows another tax category
+ * (`ProductsCorrectTaxDialog`). Deactivate and Delete ask first (Delete shows how many Offers end, from a dry run, and
  * sends that number back as its confirmation); Export asks for the file format (CSV or XLSX) and then
  * downloads at once; Activate runs at once. Each outcome is a
  * toast with the skipped and failed counts.
@@ -128,6 +131,7 @@ export function ProductsBulk({
   const locale = useLocale();
   const [dialog, setDialog] = useState<'pause' | 'delete' | 'export' | null>(null);
   const [taxDialog, setTaxDialog] = useState<TaxDialogKind | null>(null);
+  const [correcting, setCorrecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<
     | { readonly state: 'loading' }
@@ -364,6 +368,19 @@ export function ProductsBulk({
           },
         ]
       : []),
+    ...(permissionKeys.includes(CORRECT_TAX_PERMISSION)
+      ? [
+          {
+            id: 'tax-correct',
+            label: t('menu.tax-correct'),
+            description: selection.allMatching
+              ? t('menu.tax-tick', { max: BULK_MAX_IDS })
+              : t('menu.tax-correct-help'),
+            disabled: selection.allMatching,
+            onSelect: () => setCorrecting(true),
+          },
+        ]
+      : []),
     ...taxItem('accept', 'differs'),
     ...taxItem('reopen', 'accepted'),
     {
@@ -432,6 +449,14 @@ export function ProductsBulk({
       >
         <p>{t('pause.body')}</p>
       </Dialog>
+      {correcting ? (
+        <ProductsCorrectTaxDialog
+          productIds={selection.ids}
+          csrfToken={csrfToken}
+          onClose={() => setCorrecting(false)}
+          onChanged={onChanged}
+        />
+      ) : null}
       {taxDialog === null ? null : (
         <ProductsTaxDialog
           kind={taxDialog}

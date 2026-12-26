@@ -618,7 +618,11 @@ there: the picker and the guest's cookie follow the published list. See
   `languages.translation.saved` with `author: ai` and `languages.translation.approved` of the same target.
 - **Admin panel:** the drafts stand in the view Needs approval with the badge "AI draft", their doubts and the note
   of the second reading (plain text, a model wrote it). Filter "AI draft with a doubt". The dialog shows the words
-  before the approval; the bulk Approve leaves AI drafts out. Upload: "What is in the file?" › AI drafts.
+  before the approval; the list's bulk Approve leaves AI drafts out,
+  "Approve AI drafts…" takes them (next section). Upload: "What is in the file?" › AI drafts.
+  A file of AI drafts sent as a translator's work (only the column of the language is missing) is checked again as
+  AI drafts by the page itself, which says so. Never the other way: that a person did the work is for the person to say,
+  so the page only names the other choice.
 - **Deploy:** the migration when nobody edits languages, then every API and worker node, then the panel. Import no
   AI file and let nobody translate before the last old node is gone: an old node shows a draft without its
   marks and would still take a consent, cookie or review-policy text from one person.
@@ -628,19 +632,39 @@ there: the picker and the guest's cookie follow the published list. See
   be deleted, and `down.sql` always refuses.
 
 ## AI drafts approved together (translation plan 2.1, third part; ADR-0068 decision 5)
-- **What may go together:** AI drafts of one area of one panel (`admin`, `seller`) that are not sensitive and have no
-  doubt. Site, mail and page texts, sensitive texts, a new claim word and every doubtful draft (also
-  `not-compared`) are read one by one. The approval runs every check of the server again and does not trust the stored marks.
+- **What may go together:** every AI draft (project owner, 26 Dec 2026): the whole language, one kind
+  (`kind`), or one area of a kind (`kind` and `area`). An area without its kind is refused, because the same name can stand in
+  two kinds. Without a kind it is every kind in the account's scope. Doubtful and sensitive texts are among them.
+- **The rule of the approval** is the one of a single approval (`checkApproval`): every check of the server runs
+  again and the stored marks are not trusted. A draft that it refuses (its English changed, a new claim word on the site) stays
+  a draft and is counted as `refused`.
 - **How:** `GET languages/admin/translations/ai-draft-parts` (areas and counts), `GET …/ai-draft-sample` (at most
-  1,000 texts, a sample of 20 and a digest), `POST …/approve-ai-drafts` with that digest. The digest names each text
+  5,000 texts, a sample of 20 and a digest), `POST …/approve-ai-drafts` with that digest. The digest names each text
   at its version, so nobody approves another set than the one the sample came from: any change answers
-  `translations.conflict` and the person reads a new sample. The digest also picks the sample. An area with more
-  than 1,000 is approved in rounds.
+  `translations.conflict` and the person reads a new sample. The digest also picks the sample; at least 10 of the 20
+  are doubtful or sensitive texts, when there are that many. More than 5,000 are approved in rounds.
+- **What the person is told:** how many texts have a doubt, and how many are about money, certificates or claims, and
+  deleting (`domain/draft-subjects.ts`; one text can count twice). It helps a person to decide and gates nothing.
+- **Two people:** for `consent.`, `cookies.` and `review-policy.` this is the first of the two approvals. The answer
+  counts them as `waiting`, and somebody else approves each of them in the list.
+- **Protected email texts** (`needsApprovalCode`) take one two-step code for the whole approval, bound to the digest. They
+  are written first, in one unit with the code: without a valid code nothing at all is approved.
+- **Correcting later:** the filter "AI text nobody has edited" (`unedited=yes`) lists AI's words that are live and that
+  no person changed. A text leaves it when somebody edits it. It also holds AI drafts approved one by one. A
+  correction of a sensitive text still needs somebody else's approval, and until then the site shows English for it.
 - **The record:** each text has its own `approve` row in the history with the person's account. The audit log gets
-  one row `languages.translations.approved-in-bulk` per 200 texts, with how many were approved and how large the
-  sample of the whole approval was (do not add up the samples).
+  one row `languages.translations.approved-in-bulk` per unit of at most 200 texts, with how many were approved or
+  wait, how many were doubtful and sensitive, the two-step code used, and how large the sample of the whole approval
+  was (do not add up the samples). Each protected email text also gets the row of a single approval,
+  `languages.translation.approved`, which names the code.
+- **Load:** the checks take about 25 ms for 1,000 letters of text. They give way to other requests every 25 ms, and one
+  request reads at most 10,000 drafts. Measured on 26 Dec 2026: 3,342 texts, sample 4 to 5 s, approval 11 s; another
+  request waited 48 ms at most.
+- **A stop on the way** (a lock, a lost connection) leaves the units written so far approved, each with its audit row.
+  The panel says "Some texts may be approved already" for every failure that is not known to come before the first text.
 - **Permission:** `languages.translation.approve`, within the account's scope. In the panel: "Approve AI drafts…" on
-  Content › Translations. The server cannot know that the person read the sample; the tick is their word.
+  CMS › Translations. The server cannot know that the person read the sample; the tick is their word.
+- **Deploy:** every API node, then the panel: an older API refuses a request without an area. No migration.
 
 ## The Languages page with three columns (translation plan 1.7)
 

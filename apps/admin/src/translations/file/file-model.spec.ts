@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import messages from '../../../messages/en.json';
-import { fileQuery, filesFor, problemOf, textsIn, type FilePart } from './file-model.ts';
+import {
+  fileQuery,
+  filesFor,
+  holdsAiDrafts,
+  problemOf,
+  textsIn,
+  type FilePart,
+} from './file-model.ts';
 
 const PARTS: readonly FilePart[] = [
   { kind: 'site', area: 'cart', texts: 40 },
@@ -43,6 +50,11 @@ describe('a refused upload', () => {
       { status: 400, code: 'file.cell-too-long' },
       { status: 400, code: 'file.too-many-rows' },
       { status: 400, code: 'translations.columns-invalid', details: { columns: ['Key'] } },
+      {
+        status: 400,
+        code: 'translations.columns-invalid',
+        details: { columns: ['Check', 'Details', 'Model', 'Run', 'AI draft: Persian'] },
+      },
       { status: 400, code: 'file.unreadable' },
       { status: 404, code: 'languages.not-found' },
       { status: 503, code: 'file.busy' },
@@ -57,6 +69,16 @@ describe('a refused upload', () => {
         expect(words.has(key), `${failure.code}: ${key}`).toBe(true);
       }
     }
+  });
+
+  it('takes a file for AI drafts only when nothing but the column of the language is missing', () => {
+    const lacks = (...columns: string[]) =>
+      ({ status: 400, code: 'translations.columns-invalid', details: { columns } }) as never;
+    expect(holdsAiDrafts(lacks('Persian'), 'Persian')).toBe(true);
+    expect(holdsAiDrafts(lacks('Key', 'Persian'), 'Persian')).toBe(false);
+    expect(holdsAiDrafts({ status: 400, code: 'file.no-rows' }, 'Persian')).toBe(false);
+    // One lost column of a real file of AI drafts is named, not called another kind of file.
+    expect(problemOf(lacks('Model'), false)).toMatchObject({ key: 'columns', columns: 'Model' });
   });
 
   it('says part of the file may be saved only when the save itself stopped', () => {

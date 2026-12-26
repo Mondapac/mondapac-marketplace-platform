@@ -17,7 +17,7 @@ The older panel's query (`status`, `cursor`, `limit`) keeps working unchanged.
   ties. No new index: the table holds thousands of rows; the default order and the cursor use
   `payouts_market_id_created_at_id_idx`.
 - **Paging (List paging):** page numbers with a total (`page`, `pageSize` 1 to 100, default 25, up
-  to row 10,000, else `too-deep`); or Previous/Next with `cursor` and `limit` (default 50), newest
+  to row 1,000,000, else `too-deep`); or Previous/Next with `cursor` and `limit` (default 50), newest
   first only. A view-only filter takes its total from the counts; a narrower one is counted.
 - **Row actions** (`actions`, from the caller's keys through probe use cases, and the state):
   `open`; `approve` on `awaiting-approval` (`payout.approve`); `place-hold` on pending,

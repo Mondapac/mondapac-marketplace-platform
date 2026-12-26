@@ -5038,11 +5038,11 @@ describe('relay of the wallet and step-up routes', () => {
   it('passes the Translations super list, its counts, languages and export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',
-      'languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&doubt=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50&x=1',
+      'languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&doubt=yes&sort=uses&direction=desc&paging=pages&page=1093&pageSize=50&x=1',
       readHeaders,
     );
     expect(list.upstream.mock.calls[0]?.[0]).toBe(
-      'http://api.test/languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&doubt=yes&sort=uses&direction=desc&paging=pages&page=2&pageSize=50',
+      'http://api.test/languages/admin/translation-list?language=fa&view=all&q=pay&area=checkout&kind=site&status=missing&claim=yes&placeholders=yes&doubt=yes&sort=uses&direction=desc&paging=pages&page=1093&pageSize=50',
     );
     const dropped = await run(
       'GET',
@@ -5106,11 +5106,15 @@ describe('relay of the wallet and step-up routes', () => {
     const sample = 'languages/admin/translations/ai-draft-sample';
     for (const [query, passed] of [
       ['language=fa&kind=admin&area=serviceAreas', '?language=fa&kind=admin&area=serviceAreas'],
-      ['language=fa&kind=site&area=a%20b', '?language=fa'],
+      ['language=fa&kind=site&area=cart', '?language=fa&kind=site&area=cart'],
+      ['language=fa', '?language=fa'],
     ] as const) {
       const sent = await run('GET', `${sample}?${query}`, readHeaders);
       expect(sent.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${sample}${passed}`);
     }
+    // Dropping the area would show a sample of the whole place.
+    const wider = await run('GET', `${sample}?language=fa&kind=site&area=a%20b`, readHeaders);
+    expect(wider.response.status).toBe(400);
     expect(
       (await run('GET', 'languages/admin/translations/file-parts', readHeaders)).response.status,
     ).toBe(200);
@@ -7393,12 +7397,12 @@ describe('relay of the Offer review queue (risk-based Offer approval slice 5)', 
     );
   });
 
-  it('keeps the offer-changes paging inside what the API takes (page 1 to 20, 1 to 50 rows)', async () => {
-    const ok = await sendOffer('GET', 'catalog/admin/offer-changes?page=20&pageSize=50');
+  it('keeps the offer-changes paging inside what the API takes (1 to 50 rows, any page)', async () => {
+    const ok = await sendOffer('GET', 'catalog/admin/offer-changes?page=1093&pageSize=50');
     expect(ok.upstream.mock.calls[0]?.[0]).toBe(
-      'http://api.test/catalog/admin/offer-changes?page=20&pageSize=50',
+      'http://api.test/catalog/admin/offer-changes?page=1093&pageSize=50',
     );
-    for (const query of ['page=21', 'pageSize=51', 'pageSize=100', 'page=9999', 'page=0']) {
+    for (const query of ['page=100000', 'pageSize=51', 'pageSize=100', 'page=1e3', 'page=0']) {
       const bad = await sendOffer('GET', `catalog/admin/offer-changes?${query}`);
       expect(bad.upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/offer-changes');
     }
@@ -7447,7 +7451,13 @@ describe('relay of the Offer review queue (risk-based Offer approval slice 5)', 
       'http://api.test/catalog/admin/diet-reviews?status=rejected&reasons=legal-claim%2Csample' +
         '&scope=seller&q=rice&page=2&pageSize=50&paging=pages&sort=decided&direction=desc',
     );
-    for (const query of ['status=closed', 'reasons=nope', 'scope=all', 'pageSize=51', 'page=21']) {
+    for (const query of [
+      'status=closed',
+      'reasons=nope',
+      'scope=all',
+      'pageSize=51',
+      'page=100000',
+    ]) {
       const bad = await sendOffer('GET', `catalog/admin/diet-reviews?${query}`);
       expect(bad.upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/diet-reviews');
     }
@@ -7493,7 +7503,7 @@ describe('relay of the Offer review queue (risk-based Offer approval slice 5)', 
     );
     const bad = await sendOffer(
       'GET',
-      'catalog/admin/offer-post-reviews?status=closed&reasons=probation&sellerId=nope&page=21&pageSize=51&sort=submitted',
+      'catalog/admin/offer-post-reviews?status=closed&reasons=probation&sellerId=nope&page=100000&pageSize=51&sort=submitted',
     );
     expect(bad.upstream.mock.calls[0]?.[0]).toBe(
       'http://api.test/catalog/admin/offer-post-reviews',
@@ -8302,7 +8312,7 @@ describe('relay of free delivery by area and by seller', () => {
       `${areas}/export?format=xlsx&columns=region%2Cdelivers%2Camount%2Csource&ids=logan%2Cgold_coast`,
     ],
     ['POST', `${areas}/bulk`],
-    ['GET', `${sellers}?view=own&amountFrom=1&sort=amount&page=400`],
+    ['GET', `${sellers}?view=own&amountFrom=1&sort=amount&page=40000`],
     ['GET', `${sellers}/counts?q=honey`],
     ['GET', `${sellers}/export?format=csv&columns=amount&ids=${id}%2C${id}`],
     ['POST', `${sellers}/bulk`],
@@ -8433,7 +8443,7 @@ describe('relay of the seller referral terms and referrals (marketing plan PR 3.
     ],
     ['GET', `${list}?reason=${HELD_FOR.join('%2C')}`],
     ['GET', `${list}?refusal=${CLOSED_FOR.join('%2C')}`],
-    ['GET', `${list}?page=400`],
+    ['GET', `${list}?page=40000`],
     ['GET', `${list}/counts?reason=OWNER_UNKNOWN&shop=${id}`],
     ['GET', `${list}/export?format=xlsx&columns=invited-by%2Csales&ids=${id}%2C${id}`],
     ['GET', one],
@@ -8448,7 +8458,7 @@ describe('relay of the seller referral terms and referrals (marketing plan PR 3.
   it.each([
     `${list}?shop=someone`,
     `${list}?view=held`,
-    `${list}?page=401`,
+    `${list}?page=100000`,
     `${list}?reason=SAME_OWNER`,
     `${list}/counts?refusal=`,
     `${list}/export?format=csv&columns=email`,
@@ -8785,4 +8795,12 @@ describe('relay of the Emails pages (email texts plan PR 1.6 to 1.8)', () => {
     }
     expect(await answer('POST', `${mail}/draft/discard`, 20_000)).toBe(413);
   });
+});
+
+it('has one page number shape for every list, so none stops short of its last page', () => {
+  const source = readFileSync(new URL('./bff.ts', import.meta.url), 'utf8');
+  const own = [...source.matchAll(/\bpage: \/.*/g)].map((match) => match[0]);
+  // The `page` of a menu is an id, not a number.
+  expect(own.filter((shape) => !shape.includes('a-f'))).toEqual([]);
+  expect(source.match(/\bpage: PAGE_NUMBER\b/g)!.length).toBeGreaterThan(50);
 });

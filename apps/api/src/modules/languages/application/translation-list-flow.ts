@@ -13,6 +13,7 @@ import {
 import {
   listPage,
   listQueryInvalid,
+  MAX_LIST_PAGE,
   pageWindow,
   parseListQuery,
   type ListPage,
@@ -63,7 +64,7 @@ export const TRANSLATION_LIST_SPEC: ListQuerySpec<TranslationSort> = {
   defaultDirection: (sort) => (sort === 'area' || sort === 'english' ? 'asc' : 'desc'),
   defaultPageSize: 25,
   maxPageSize: 100,
-  maxPage: 400,
+  maxPage: MAX_LIST_PAGE,
 };
 
 const absent = (value: unknown): boolean => value === undefined || value === null || value === '';
@@ -121,7 +122,7 @@ export function parseTranslationSelector(
     if (found === undefined) return listQueryInvalid('status', 'value');
     status = found;
   }
-  for (const flag of ['claim', 'placeholders', 'doubt'] as const) {
+  for (const flag of ['claim', 'placeholders', 'doubt', 'unedited'] as const) {
     if (!absent(record[flag]) && record[flag] !== 'yes') return listQueryInvalid(flag, 'value');
   }
   return ok({
@@ -133,6 +134,7 @@ export function parseTranslationSelector(
     claim: record['claim'] === 'yes',
     placeholders: record['placeholders'] === 'yes',
     doubt: record['doubt'] === 'yes',
+    unedited: record['unedited'] === 'yes',
   });
 }
 

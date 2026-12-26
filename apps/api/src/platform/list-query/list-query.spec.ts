@@ -70,10 +70,15 @@ describe('the list query contract', () => {
     );
   });
 
-  it('never offers a page past the 10,000th row', () => {
-    expect(listPage([1], { page: 100, pageSize: 100, paging: 'pages' }, 50_000).hasNext).toBe(
+  it('never offers a page past the last row page numbers reach', () => {
+    expect(listPage([1], { page: 10_000, pageSize: 100, paging: 'pages' }, 1_500_000).hasNext).toBe(
       false,
     );
+    // A list longer than 100 pages of 25 pages on to its last row.
+    const long = (page: number) => listPage([1], { page, pageSize: 25, paging: 'pages' }, 27_306);
+    expect(long(100).hasNext).toBe(true);
+    expect(long(1092).hasNext).toBe(true);
+    expect(long(1093).hasNext).toBe(false);
   });
 });
 

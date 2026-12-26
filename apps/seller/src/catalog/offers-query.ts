@@ -13,8 +13,8 @@ export type StatusFilter = (typeof STATUSES)[number];
 
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 25;
-/** The API stops page numbers here (a row past it needs a narrower list). */
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 /** The Offers that can be ticked one by one: what one export takes. */
 export const SELECTION_MAX = 100;
 export const SEARCH_MAX = 100;

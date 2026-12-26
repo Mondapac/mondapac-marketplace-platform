@@ -15,6 +15,7 @@ import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../../api/client.ts';
 import { revisionHref } from '../review-queue-params.ts';
 import { listText } from '../../shared/intl.ts';
+import { useTaxValueLabel } from '../../shared/tax-category-options.ts';
 
 /** Who sent or decided a revision (GET catalog/admin/products/:id/revision-history). */
 export interface RevisionActor {
@@ -40,6 +41,12 @@ export interface ProductRevisionEntry {
     readonly at: string;
     readonly by: RevisionActor;
   } | null;
+  /** Only a tax category Mondapac corrected; absent from an API that does not know it yet. */
+  readonly taxCorrection?: {
+    readonly fromTaxCode: string;
+    readonly toTaxCode: string;
+    readonly reason: string;
+  } | null;
 }
 
 /** A page of revisions; one route answer. */
@@ -59,6 +66,13 @@ const isActor = (value: unknown): value is RevisionActor =>
   ((value as RevisionActor).displayName === null ||
     typeof (value as RevisionActor).displayName === 'string');
 
+const isTaxCorrection = (value: unknown): boolean =>
+  value == null ||
+  (typeof value === 'object' &&
+    ['fromTaxCode', 'toTaxCode', 'reason'].every(
+      (key) => typeof (value as Record<string, unknown>)[key] === 'string',
+    ));
+
 const isEntry = (value: unknown): value is ProductRevisionEntry => {
   if (typeof value !== 'object' || value === null) return false;
   const row = value as ProductRevisionEntry;
@@ -73,6 +87,7 @@ const isEntry = (value: unknown): value is ProductRevisionEntry => {
     Array.isArray(row.reasons) &&
     row.reasons.every((reason) => typeof reason === 'string') &&
     (row.current === null || row.current === 'published' || row.current === 'pending') &&
+    isTaxCorrection(row.taxCorrection) &&
     (decision === null ||
       (typeof decision === 'object' &&
         typeof (decision as { outcome?: unknown }).outcome === 'string' &&
@@ -119,6 +134,7 @@ export function ProductRevisions({
   const t = useTranslations('catalog.version.history');
   const td = useTranslations('catalog.version.decision');
   const locale = useLocale();
+  const taxLabel = useTaxValueLabel('');
 
   const load = useCallback(
     async (before: number | null): Promise<KeysetPage<ProductRevisionEntry, number> | null> => {
@@ -208,6 +224,19 @@ export function ProductRevisions({
     const decision = entry.decision;
     const isThis = entry.revisionId === thisRevisionId;
     const facts: { label: string; value: ReactNode }[] = [];
+    const { taxCorrection } = entry;
+    if (taxCorrection != null) {
+      facts.push(
+        {
+          label: t('fact.tax-category'),
+          value: t('tax-change', {
+            from: taxLabel(taxCorrection.fromTaxCode),
+            to: taxLabel(taxCorrection.toTaxCode),
+          }),
+        },
+        { label: t('fact.tax-reason'), value: taxCorrection.reason },
+      );
+    }
     if (decision !== null) {
       facts.push({ label: t('fact.decision'), value: decisionOf(decision) });
       if (decision.reasonCode !== null) {

@@ -38,23 +38,40 @@ const browser = await chromium.launch(
 );
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const step of ['list', 'empty']) {
+    for (const step of process.env.STEPS?.split(',') ?? [
+      'list',
+      'empty',
+      'file-ai',
+      'file-ai-saved',
+      'file-person',
+      'file-clean',
+    ]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://127.0.0.1:${port}/?state=${step}`);
+      await page.goto(`http://127.0.0.1:${port}/?state=${step.replace('-saved', '')}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
       if (step === 'list') await page.getByText('Pay {amount}').first().waitFor();
       else await page.getByRole('heading', { level: 1 }).waitFor();
-      if (step === 'add') {
-        await page.getByRole('button', { name: 'Add language' }).click();
-        await page.waitForTimeout(300);
+      if (step.startsWith('file-')) {
+        await page.locator('input[type="file"]').setInputFiles({
+          name: 'site-drafts-fa-2026-12-26-v3.xlsx',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.from('xlsx'),
+        });
+        const save = page.getByRole('button', { name: /^Save [0-9,]+ texts/ });
+        await save.waitFor();
+        if (step.endsWith('-saved')) {
+          await save.click();
+          await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+          await page.getByRole('link', { name: 'Open Translations' }).waitFor();
+        }
       }
       await page.waitForTimeout(300);
       const over = await page.evaluate(
@@ -63,7 +80,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(step, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${step}-${width}-${scheme}.png`),
-        fullPage: step !== 'add',
+        fullPage: true,
       });
       await ctx.close();
     }
