@@ -510,8 +510,9 @@ all that wait.
 together, before `loyalty.enabled`. An older node reads both tables as before; only the new worker writes the
 new values. From the moment the new API answers, net revenue, the take rate and the commission alone show no
 amount (`history-not-loaded`) until the `points-credits` row of `backfill_progress` has `finished_at` and no
-`failed_facts`. The job runs every 5 minutes, so that is normally its first run; a failed read or a refused
-credit makes it longer. Turn `loyalty.enabled` on only after that, with this release on every node. An older
+`failed_facts`. The job runs every 5 minutes, so that is normally its first run. A failed read makes it
+longer; a refused credit holds the amounts back until its cause is fixed and the row is deleted (see the
+backfill above). Turn `loyalty.enabled` on only after that, with this release on every node. An older
 worker beside the new API can lose a credit event it takes; the nightly check brings it.
 **Rolling back:** `loyalty.enabled` off first, then the code. If credits were already given for points, do not
 run `down.sql`: without its rows, and for credits given after the rollback, net revenue is too high.
