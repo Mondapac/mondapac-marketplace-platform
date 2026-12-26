@@ -109,7 +109,11 @@ window.fetch = (url, init) =>
   Promise.resolve(
     String(url instanceof Request ? url.url : url).includes('/preview')
       ? new Response(
-          JSON.stringify(String(init?.body).includes('taxableAmount') ? discount : preview),
+          JSON.stringify(
+            typeof init?.body === 'string' && init.body.includes('taxableAmount')
+              ? discount
+              : preview,
+          ),
           { status: 200 },
         )
       : new Response(JSON.stringify({ code: 'settings.conflict' }), { status: 409 }),

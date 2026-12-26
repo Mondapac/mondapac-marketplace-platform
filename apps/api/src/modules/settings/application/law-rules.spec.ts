@@ -339,7 +339,7 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       [month(otherMonth, { startsNow: false, startsOn: '2040-01-01' }), 'startsOn', 'range'],
       ...(starting['tax-year'] === null
         ? []
-        : [[month(starting['tax-year'].startMonth!), 'values', 'unchanged'] as const]),
+        : [[month(starting['tax-year'].startMonth), 'values', 'unchanged'] as const]),
     ] as const) {
       expect(await preview(input)).toMatchObject({
         error: { code: 'validation.failed', fields: [{ path, code: issue }] },
