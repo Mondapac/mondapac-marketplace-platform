@@ -1057,6 +1057,29 @@ second person approves it, and it must not be approved before the list at the en
   `signUpForms: false` in the popup's detail lets the panel say why. Writing, previewing, sending for
   approval, pausing and archiving go on. It is configuration, not a panel setting: turning it on is a
   reviewed change and a restart, after the list "Before a sign-up form is approved" above.
+- **Content**: `look` is `text`, `picture-text` or `designed`; the last two have `art`: `desktop` (tall 4:5,
+  beside the form), `phone` (wide 8:3, above it, or null) and `description`, once for the default language
+  and once per language under `byLanguage` (at most 8). `description: null` says that the picture has no
+  words; only `picture-text` may. A change of a draft names `look`, `art` and `art.byLanguage`, so an older
+  panel cannot drop them unseen. A form saved before reads as `text`. No migration: the content CHECK
+  names no key of it, and `art` counts in the 8 KB of a version.
+- **No offer**: `offer` stays refused. The panel warns about an amount in a description, and the approver
+  confirms that no picture promises one; nothing can read a picture, so that check is a person's. Offers
+  are PR 3.1 and need the owner's word.
+- **Language**: a buyer sees the picture of their own language. Without one: the default language's only
+  when it has no words, else the text look. The descriptions are typed beside their picture and are not
+  in the translation store.
+- **Library**: the tall picture is a `mobile` upload, the wide one a slide upload alone (`shape=wide`).
+- **Buyer site**: the headline is always live text and names the window; the form is never on a picture;
+  the code and Welcome steps have none. Beside the form from 760 by 560 px, above it on a narrower window
+  700 px high (`use-art-place.ts`, in em, so larger text counts as a smaller window). The text look stands
+  in with the text and the benefits when there is no room, no phone picture, "Large" text on a phone, a
+  picture that fails a check or does not load, or a browser somebody logged in on before. A designed
+  picture is shown whole and replaces the text and the benefits; its description describes the window.
+- **Panel**: the approval shows the pictures and words of every language, and asks for a second tick when
+  a picture was sent without words.
+- **Deploy**: all API nodes, then site and admin. **Rollback**: pause the sign-up forms first; an older API
+  cannot read a form that has `look` or `art`.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

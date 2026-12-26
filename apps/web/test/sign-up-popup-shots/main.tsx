@@ -10,7 +10,8 @@ import { StoreProvider } from '../../src/shell/store-context.tsx';
 import { loadCheckout } from '../../src/storefront/source.ts';
 
 // The sign-up popup over a mocked API. ?known: somebody logged in here before; ?rtl: right to left with
-// a Persian admin text; ?providers: Google and Facebook; ?keyboard=N: what a keyboard leaves, in px.
+// a Persian admin text; ?art=designed|picture-text|broken|desktop-only: the pictures of guest sign-up PR
+// 1.4; ?large: the site's own large text; ?providers: Google and Facebook; ?keyboard=N: what a keyboard leaves, in px.
 const q = new URLSearchParams(location.search);
 const persian = q.has('rtl');
 if (persian) document.documentElement.dir = 'rtl';
@@ -33,11 +34,31 @@ if (q.has('keyboard')) {
 sessionStorage.setItem('mp-popup-pages', '4');
 if (q.has('known')) rememberBeenHere();
 
+if (q.has('large')) document.documentElement.dataset.textSize = 'large';
+const look = q.get('art');
+const drawing = (place: string) =>
+  `/art/${look === 'picture-text' ? 'plain' : look === 'broken' ? 'missing' : persian ? 'fa' : 'en'}-${place}.svg`;
+const art =
+  look === null
+    ? undefined
+    : {
+        look: look === 'picture-text' ? 'picture-text' : 'designed',
+        desktop: { src: drawing('side') },
+        ...(look === 'desktop-only' ? {} : { phone: { src: drawing('top') } }),
+        alt:
+          look === 'picture-text'
+            ? ''
+            : persian
+              ? 'هر هفته تازه، از فروشنده‌های محلی'
+              : 'Fresh every week, from local sellers',
+      };
+
 const popup = {
   id: '0f8fad5b-d9cb-469f-a165-70867728950e',
   versionNo: 1,
   format: 'modal',
   signUp: true,
+  art,
   headline: persian ? 'خرید بعدی را راحت‌تر کنید' : 'Make your next shop easier',
   body: persian
     ? 'با ایمیل خود یک حساب بسازید. کمتر از یک دقیقه وقت می‌گیرد.'

@@ -16505,9 +16505,20 @@ button.login {
 }
 /* On the picture, whatever its colours. */
 .pu-top .pu-x {
+  z-index: 2;
   box-shadow: 0 1px 4px var(--sf-shadow-modal);
 }
 @media (max-width: 699.98px) and (orientation: portrait) {
+  /* The picture reaches the top of the sheet, under the handle. */
+  .pu-top .pu-handle {
+    position: relative;
+    z-index: 1;
+    margin-block-end: -44px;
+  }
+  .pu-top .pu-handle::before {
+    background: var(--sf-surface);
+    box-shadow: 0 0 3px var(--sf-shadow-modal);
+  }
   .pu-top .pu-art {
     margin-block-start: 0;
   }
