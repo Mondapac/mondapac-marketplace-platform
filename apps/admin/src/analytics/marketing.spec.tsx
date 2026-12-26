@@ -801,10 +801,17 @@ describe('the card of the points program', () => {
     expect(words()).toContain('Bronze 36 · No level 541');
     expect(words()).not.toMatch(/warning level|% of given|\$/);
     cleanup();
+    show({ ...POINTS, ending: { days: 30, members: 13, points: null } });
+    expect(words()).toContain(
+      '13 members · Hidden so that a few customers cannot be worked out.Not enough data yet',
+    );
+    cleanup();
     show({ ...POINTS, owed: null, pending: null });
     expect(words()).toContain('NowNot enough data yet');
     expect(words()).not.toContain('not used yet');
-    expect(words()).toContain('Waiting pointsShown for 5 or more customers.Not enough data yet');
+    expect(words()).toContain(
+      'can still be returned · Shown for 5 or more customers.Not enough data yet',
+    );
     // The report stays open to the admin.
     expect(hrefs()).toContain('/points-program/report');
   });

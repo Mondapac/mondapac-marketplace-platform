@@ -1436,7 +1436,8 @@ Analytics"); reporting stores nothing, sees no account and only decides what may
   it is of. Counts of members stay counts. The points that end soon are also null when
   1 to 4 buyers with usable points have none that end: owed less ending would be theirs. Accepted: the same key
   opens the report, which shows the sums of today and of two months whole, and a held-back day is the
-  difference of two periods. No buyer is named.
+  difference of two periods. No buyer is named. When all usable points end soon, owed less ending is the points in rewards
+  being made, which the report shows whole too.
 - **States.** `not-enough-data` below 5 members. `off` when the program is closed, has no members and moved
   nothing in the period, and in a Market without one; closed later it keeps its figures, with `open` false.
 - `withoutLevel` is told only when all levels are of one club: a member of two would count twice.

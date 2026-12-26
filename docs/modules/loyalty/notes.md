@@ -369,7 +369,7 @@ to 4. No buyer is named and nothing is stored.
   `MembershipsFacade.adminBuyerCounts` under the admin's own rights, and only counts come back, for clubs that are on. Null without
   `memberships.member.view`, when it fails, and above 20,000 members (FE-20261226-points-levels-many-members).
 - **Cost**, measured with 20,000 members and 400,000 entries of one year, all inside the period: the sums of the
-  entries 65 ms, the slowest other read 31 ms, the ids about 100 ms, the levels about 115 ms, of the 1.5 s a card has.
+  entries 65 ms, the slowest other read 31 ms (up to about 280 ms for a long period in which few points were used), the ids about 100 ms, the levels about 115 ms, of the 1.5 s a card has.
 
 ## The end of unused points (PR 6.7)
 

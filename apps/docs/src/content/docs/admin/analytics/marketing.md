@@ -54,7 +54,7 @@ For example, 96,200 points were given in the period and 42,000 were used, which 
 
 | What you see                                                 | Why                                                                                                                                      |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Not enough data yet**                                      | It is about fewer than 5 orders, buyers or members. Hiding it protects them. The whole points card waits until the program has 5 members |
+| **Not enough data yet**                                      | It is about fewer than 5 orders, buyers or members. Hiding it protects them. A figure is also hidden when the rest would tell about so few. The whole points card waits until the program has 5 members |
 | **No reward in force gives money, so points have no price.** | Every reward that is on is a free delivery or a club plan, so points cannot be counted in money                                          |
 | **Members** without levels                                   | You may not see club members, the club is off, nobody has a level, or there are more than 20,000 members                                 |
 | A card is not there                                          | You do not have its permission, or it is about something that is switched off and has nothing to show                                    |

@@ -96,8 +96,8 @@ export function pointsProgramOf(counts: PointsCounts | null): PointsProgram {
     return { status: 'not-enough-data', name, open, none: members === 0, minimum: MIN_COUNT_BASE };
   }
   const given = heldBack(counts.given);
-  const spent = heldBack(counts.used);
-  // Points that went back in the period may be of rewards of an earlier one.
+  // Points that went back in the period may be of rewards of an earlier one: nobody used any then.
+  const spent = counts.used.buyers === 0 ? 0n : heldBack(counts.used);
   const used = spent !== null && spent < 0n ? 0n : spent;
   const owed = heldBack(counts.owed);
   // Of the buyers with usable points, those whose points do not end: the difference would tell theirs.

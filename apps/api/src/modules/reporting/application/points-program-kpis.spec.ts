@@ -170,6 +170,7 @@ describe.each(TEST_MARKETS)('the points program in market %s', (code) => {
     });
     // More went back than was used.
     expect(await points({ used: { points: -30n, buyers: 9 } })).toMatchObject({ used: 0n });
+    expect(await points({ used: { points: -30n, buyers: 0 } })).toMatchObject({ used: 0n });
   });
 
   it('says too few members, and is off only when closed with nothing to tell', async () => {

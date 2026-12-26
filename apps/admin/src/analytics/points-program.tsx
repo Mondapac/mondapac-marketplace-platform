@@ -141,7 +141,7 @@ function Now({ k }: { readonly k: Available }) {
         <ul className="m-0 flex list-none flex-col p-0">
           <FigureRow
             label={t('points.pending.label')}
-            about={k.pending === null ? held : t('points.pending.about')}
+            about={[t('points.pending.about'), ...(k.pending === null ? [held] : [])].join(' · ')}
           >
             {figure(k.pending)}
           </FigureRow>
@@ -150,7 +150,9 @@ function Now({ k }: { readonly k: Available }) {
               label={t('points.ending.label', { days: k.ending.days })}
               about={[
                 t('points.ending.about', { count: k.ending.members }),
-                ...(k.ending.points === null && k.ending.members < MIN_ORDERS ? [held] : []),
+                ...(k.ending.points === null
+                  ? [k.ending.members < MIN_ORDERS ? held : t('points.ending-held')]
+                  : []),
               ].join(' · ')}
             >
               {figure(k.ending.points)}
