@@ -7,7 +7,7 @@ of `catalog` to sellers (2.3), the nine of `certification` and the five of `sell
 the eight of `notifications` to sellers, admins and support (2.2). So are the nine account and sign-in mails of a customer (1.2)
 and the 23 account mails of sellers, admins and agents (2.1). No text of a mail changed. PR 0.2 added
 the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
-them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The list of the page is PR 1.6, the editor 1.7 and 1.8, and publishing is off until then (`mailTexts.editing`).
+them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The list of the page is PR 1.6, the editor 1.7, and publishing and the history 1.8. Publishing is off until it is switched on (`mailTexts.editing`).
 
 Code: `apps/api/src/platform/mail/texts/`.
 
@@ -250,8 +250,8 @@ without states.
   `publishSubject` of the draft: mail, state, version and a hash of the words. A changed draft needs another code.
 - **The hourly limit** is counted without a lock, so publishes sent at the same moment can pass it by a few. Each needs a two-step code of its own.
 - **"Keep my text"** after the default changed: save the same words again and publish them. They then stand against the new default.
-- **`translationLanguages`** of `GET /:mail`: in how many added languages the mail has a translation, in any status. Null for a mail that is
-  sent in English only, or when nobody can count them now. The panel says "Translations (N languages)" and never names them.
+- **`translationLanguages`** of `GET /:mail`: in how many added languages the mail has a translation, in any status. 0 for a mail that is
+  sent in English only, null when nobody can count them now. The panel says "Translations (N languages)" and never names them.
 - **Second look**: a publish opens a review in Admin Inbox › System requests (kind `notifications.mail-text`, area `content`, high
   risk) when the Market reviews that area, which is off by default. A rejection puts the text before it back, or the default
   while the switch is off; the draft stays. Who rejects needs the publish key too, and the text it puts back counts for that admin's
@@ -332,8 +332,8 @@ or for each state of a mail, by its `mailKey`.
 
 ## The editor and the preview (PR 1.7)
 
-`/settings/emails/<mail>?state=<state>` (`email-text-page.tsx`) opens from a row of the list. It saves drafts only: publishing, the history,
-the return to the default and the return of every email come with 1.8.
+`/settings/emails/<mail>?state=<state>` (`email-text-page.tsx`) opens from a row of the list. It saves drafts; publishing and the
+history are the next section.
 
 | Route under `notifications/admin/mail-texts` | Key  | What it answers                                                            |
 | -------------------------------------------- | ---- | -------------------------------------------------------------------------- |
@@ -355,6 +355,29 @@ the return to the default and the return of every email come with 1.8.
   must load it (no move inside the panel), or the old policy stays: the list, the notices and the requests do.
   A Market whose `assetBaseUrl` is not on `PANEL_STOREFRONT_ORIGIN` shows no logo in the preview.
 - The panel server lets 60 KB through for a draft and a preview; the API takes 48,000 bytes.
+
+## Publish, history, reset and return (PR 1.8)
+
+| Where                                    | Route under `notifications/admin/mail-texts` | Key             |
+| ---------------------------------------- | -------------------------------------------- | --------------- |
+| Publish (`publish-dialog.tsx`)           | `POST /:mail/publish`                        | `publish`, code |
+| History (`history-panel.tsx`)            | `GET /:mail/history?state=&before=`          | `view`          |
+| Restore, in the history                  | `POST /:mail/draft/restore`                  | `edit`          |
+| Reset to default, in More actions        | `POST /:mail/draft/reset`                    | `edit`          |
+| Return all, in More actions of the list  | `POST /return-all`                           | `publish`, code |
+
+- **Publish is there** for the publish key while editing is on. It cannot be used while `publishBlock`
+  names a reason, which the page says: no draft, not saved, mistakes, a changed default, or the words of now. The API judges it again.
+- **The code** is asked by the shared step-up dialog with `publishSubject` as its subject, so it is good for these words only. Closing it leaves
+  the publish dialog open.
+- **The choice about translations** shows when `translationLanguages` is above 0. It is 0 for a mail that is never
+  translated; with null the dialog says that the translations could not be checked. After a change of the default (`attention`) there is no choice,
+  only the sentence about it: every publish counts as a changed meaning.
+- **A refusal** keeps the draft. The hourly limit names the time from `retryAt`; not-a-small-fix chooses "The meaning changed" and waits for another
+  click; a conflict closes the dialog and compares both texts; every other change of the email reads it again and says so.
+- **Restore, reset and discard** replace the draft as a whole, each after a question, and never what is sent. The newest version has no Restore.
+- **The return of all emails** asks for the number of edited emails first and works without it. It is offered while editing is off too: an
+  edited text that was published before stays in force then.
 
 ## Translations
 
@@ -430,11 +453,7 @@ the return to the default and the return of every email come with 1.8.
 - Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. An amount
   typed by hand is refused in both (`content.fixed-offer`, 1.1); a date only in `welcome-offer` (marketing). In `points-change` (account) `{day}` is
   required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive.
-- **1.8.** The publish dialog shows the two choices only when `translationLanguages` is above 0; with 0 or null it sends `meaning-changed`. A small fix is the choice that keeps them.
-  The two-step code is for the words (`publishSubject`), not for the choice: show the choice in the same dialog. `mailLanguageCount` reads one mail; a list uses `outdatedMailKeys`.
-- **1.8, the panel.** Publish, History, Reset to default and Return all go beside the actions of `email-text-page.tsx` and into the list's More actions; the relay refuses
-  their routes until then (`bff.spec.ts`). `emails.editor` and the page `apps/docs/.../admin/settings/email-text.md` say that a draft cannot be published yet: change both.
-- Switch `mailTexts.editing` on only when 1.3 and the panel pages are live, and remove `offByDefault` from that page.
+- Switch `mailTexts.editing` on only when 1.3 and the panel pages are live, and remove `offByDefault` from `apps/docs/.../admin/settings/email-text.md`.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
 - **Next mails.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.

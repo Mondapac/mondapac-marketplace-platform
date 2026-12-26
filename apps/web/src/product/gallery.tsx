@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CertificationSeal } from '../certification/certification-seal.tsx';
 import { checkLoaded } from '../icons/check-loaded.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
@@ -20,7 +20,7 @@ export const GALLERY_SIZES = '(min-width: 1000px) calc(100vw - 420px), 100vw';
  * free tag) and the special price badge. A product without photos shows its category art.
  * The photos sit in a row that snaps (swipe on a phone); a "1/5" count, announced politely, tells
  * where the buyer is. The thumbnails scroll the row, and the row's position picks the thumbnail.
- * With zoom photos, Enlarge photo (or a click on the photo) opens the enlarged view (3f).
+ * With zoom photos, Enlarge photo (or a click on the photo) opens the lightbox (./photo-zoom.tsx).
  */
 export function Gallery({
   name,
@@ -31,6 +31,8 @@ export function Gallery({
   zooms,
   certifications,
   special,
+  seller,
+  buy,
 }: {
   readonly name: string;
   readonly category: string;
@@ -43,6 +45,9 @@ export function Gallery({
   readonly zooms?: readonly ZoomPhoto[] | undefined;
   readonly certifications: readonly CertificationBadge[];
   readonly special: boolean;
+  /** Who sells it and the price with Add to cart, for the lightbox. */
+  readonly seller?: ReactNode;
+  readonly buy?: ReactNode;
 }) {
   const t = useTranslations('product');
   const [index, setIndex] = useState(0);
@@ -56,9 +61,12 @@ export function Gallery({
   );
   const current = Math.min(index, Math.max(0, shots.length - 1));
   // The enlarged view needs a zoom photo for every photo shown, so its count matches the row's.
-  const zoomable = shots.flatMap((shot) => (shot.zoom === undefined ? [] : [shot.zoom]));
+  const zoomable = shots.flatMap(({ zoom, ...shot }) =>
+    zoom === undefined ? [] : [{ ...shot, zoom }],
+  );
   const canZoom = shots.length > 0 && zoomable.length === shots.length;
   const [zoomAt, setZoomAt] = useState<number | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const track = useRef<HTMLDivElement>(null);
   // Set while a thumbnail scrolls the row, so the scroll it causes does not pick another photo.
   const aiming = useRef<number | null>(null);
@@ -78,15 +86,16 @@ export function Gallery({
     element.addEventListener('scroll', onScroll, { passive: true });
     return () => element.removeEventListener('scroll', onScroll);
   }, [shots.length]);
-  const show = (i: number) => {
+  const show = (i: number, jump = false) => {
     setIndex(i);
     const element = track.current;
     if (!element || typeof element.scrollTo !== 'function') return;
     aiming.current = i;
     const sign = getComputedStyle(element).direction === 'rtl' ? -1 : 1;
     const reduce =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      jump ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     element.scrollTo({
       left: sign * i * element.clientWidth,
       behavior: reduce ? 'auto' : 'smooth',
@@ -152,6 +161,7 @@ export function Gallery({
         {special ? <span className="badge">{t('special-price')}</span> : null}
         {canZoom ? (
           <button
+            ref={opener}
             type="button"
             className="gzoom-open"
             aria-label={t('zoom-open')}
@@ -196,8 +206,23 @@ export function Gallery({
           ))}
         </div>
       ) : null}
-      {canZoom ? (
-        <PhotoZoom name={name} photos={zoomable} start={zoomAt} onClose={() => setZoomAt(null)} />
+      {canZoom || zoomAt !== null ? (
+        <PhotoZoom
+          name={name}
+          photos={zoomable}
+          start={zoomAt}
+          sizes={GALLERY_SIZES}
+          seller={seller}
+          buy={buy}
+          onFail={fail}
+          onClose={(at, followed) => {
+            setZoomAt(null);
+            // The page stays on the photo the buyer was looking at. A press on the photo left the
+            // focus nowhere, so it goes to the button that opens the view (a link takes it along).
+            if (at !== current) show(at, true);
+            if (!followed) opener.current?.focus({ preventScroll: true });
+          }}
+        />
       ) : null}
     </div>
   );

@@ -316,6 +316,28 @@ const preferenceReads = () =>
   fetchMock.mock.calls.filter(([url]) => String(url) === '/api/customers/me/food-preferences');
 
 describe('FoodMatchLine', () => {
+  it('takes the preferences the page has read, and can keep to the warning', () => {
+    const line = (allergen: string) => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <FoodMatchLine
+            read={shown(facts())}
+            names={NAMES}
+            offerId="o1"
+            preferences={prefs([{ code: allergen, level: 'allergy' }])}
+            only="clash"
+          />
+        </StoreProvider>
+      </NextIntlClientProvider>
+    );
+    const { container, rerender } = render(line('milk'));
+    expect(container.querySelector('.fd-match.bad')).not.toBeNull();
+    // It matches: said in the buy box, not where there is room for the warning only.
+    rerender(line('peanut'));
+    expect(container.querySelector('.fd-match')).toBeNull();
+    expect(preferenceReads()).toHaveLength(0);
+  });
+
   it('names the allergens that clash, allergies first, with a link to the details', async () => {
     answers['GET customers/me/food-preferences'] = saved([
       { code: 'milk', level: 'preference' },

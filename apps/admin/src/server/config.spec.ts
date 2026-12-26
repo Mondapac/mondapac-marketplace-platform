@@ -58,6 +58,15 @@ describe('parsePanelConfig', () => {
         .storefrontOrigin,
     ).toBe('http://storefront.localhost:3003');
   });
+
+  it.each(['https://*.example', 'https://*', 'http://*.localhost:3003'])(
+    'refuses %s as the buyer site: a policy would read it as many hosts',
+    (origin) => {
+      expect(() => parsePanelConfig({ ...env, PANEL_STOREFRONT_ORIGIN: origin })).toThrow(
+        'without a wildcard',
+      );
+    },
+  );
 });
 
 describe('PANEL_LOCALE', () => {

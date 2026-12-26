@@ -4,6 +4,7 @@ import {
   type EmailPart,
   type EmailPreview,
   type EmailText,
+  type TextVersions,
 } from '../../src/mail-texts/text-types.ts';
 
 // Two emails with made-up words for the screenshots of the editor: one that is edited, one that is locked.
@@ -66,17 +67,37 @@ const shipped: EmailText = {
   editability: 'editable',
   version: 4,
   isEditingOn: false,
+  revision: 0,
+  translationLanguages: 2,
   parts,
   samples: { orderNumber: 'MP-1001', storeName: 'Sample store', carrier: 'Sample courier' },
   limits: { subject: 100, part: 600 },
   published: null,
   attention: null,
-  draft: { version: 4, text: draft, isBaseChanged: true, problems: [], warnings: [] },
+  draft: {
+    version: 4,
+    text: draft,
+    isBaseChanged: true,
+    problems: [],
+    warnings: [],
+    publishSubject: 'sample',
+  },
   lastChanged: { at: '2026-12-24T02:00:00.000Z', byDisplayName: 'Sample Admin', byKind: 'member' },
 };
 
 export const emails: Readonly<Record<string, EmailText>> = {
   shipped,
+  /** Editing is on, a text is published and another one waits as the draft. */
+  ready: {
+    ...shipped,
+    isEditingOn: true,
+    revision: 3,
+    published: {
+      ...defaultText(parts),
+      texts: { ...defaultText(parts).texts, heading: 'Your parcel is moving' },
+    },
+    draft: { ...shipped.draft!, isBaseChanged: false },
+  },
   locked: {
     ...shipped,
     mail: 'certification.sample',
@@ -123,3 +144,40 @@ export function previewOf(
     warnings: [],
   };
 }
+
+const version = {
+  action: 'published',
+  changeKind: 'meaning-changed',
+  note: null,
+  byDisplayName: 'Sample Admin',
+} as const;
+const heading = (before: string, after: string) => [
+  { part: 'heading', name: 'Heading', before, after },
+];
+export const historyOf: TextVersions = {
+  items: [
+    {
+      ...version,
+      revision: 3,
+      note: 'Shorter, as customers asked',
+      at: '2026-12-24T02:00:00.000Z',
+      changes: heading('On its way', 'Your parcel is moving'),
+    },
+    {
+      ...version,
+      revision: 2,
+      action: 'all-reset',
+      at: '2026-12-22T02:00:00.000Z',
+      byDisplayName: null,
+      changes: heading('Your parcel left', 'On its way'),
+    },
+    {
+      ...version,
+      revision: 1,
+      changeKind: 'small-fix',
+      at: '2026-12-20T02:00:00.000Z',
+      changes: heading('On its way', 'Your parcel left'),
+    },
+  ],
+  next: 1,
+};
