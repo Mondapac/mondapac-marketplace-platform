@@ -224,8 +224,9 @@ export interface ReportingKpiFacade {
   /**
    * The discount cost of the period against the period before (dashboards v2, phase 2): the
    * discounts of the orders paid in its Market days that still stand, Mondapac's and the sellers'
-   * shares, by kind, and what those orders gave back since; read from promotions, nothing stored.
-   * `not-enough-data` below five discounted orders. Keys `commission-payouts.settlement.view` and
+   * shares, by kind, and what those orders gave back since; with the commission not taken for shop
+   * referrals and the store credit given for points. `not-enough-data` below five discounted orders;
+   * without any, below five such commission orders, or without those too below five credits. Keys `commission-payouts.settlement.view` and
    * `promotions.promotion.manage`, platform admin only.
    */
   marketplaceDiscountCost(

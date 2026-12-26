@@ -72,7 +72,7 @@ export const COST_ALL: DiscountCostKpis = {
     { kind: 'coupon', uses: 92, amount: aud(115_000), platformShare: aud(0), shareBp: 767 },
   ],
 };
-/** Rewards taken with points: some coupons moved out of the coupons, and store credit beside them. */
+/** Rewards taken with points: beside the coupons. */
 export const COST_POINTS: DiscountCostKpis = {
   ...COST_ALL,
   amount: aud(1_530_000),

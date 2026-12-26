@@ -61,7 +61,7 @@ export class PointsCreditCostQuery extends UseCase<
     if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
     const length = window.to.epochMilliseconds - window.from.epochMilliseconds;
     if (
-      length <= 0 ||
+      !(length > 0) ||
       length > MAX_POINTS_CREDIT_WINDOW_DAYS * DAY_MS ||
       !/^[A-Z]{3}$/.test(currency)
     ) {

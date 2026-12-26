@@ -113,6 +113,7 @@ export {
   type DiscountCostCodes,
   type DiscountCostFailure,
   type DiscountCostKind,
+  type DiscountCostPoints,
   type DiscountCostRequest,
   type DiscountCostTotals,
   type DiscountedOrdersPage,

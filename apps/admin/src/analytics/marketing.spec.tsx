@@ -168,7 +168,7 @@ describe('Analytics > Marketing', () => {
 
   it('has a row for what buyers took with points, and only then', () => {
     page(answer({ ...PHASE_0, discountCost: { status: 'ok', kpis: COST_ALL } }));
-    expect(text('Marketing cost')).not.toContain('Mondapoint rewards');
+    expect(text('Marketing cost')).not.toContain('Points rewards');
     cleanup();
     const last = (kpis: typeof COST_POINTS) => {
       cleanup();
@@ -179,8 +179,8 @@ describe('Analytics > Marketing', () => {
       return within(rows).getAllByRole('listitem').at(-1)!.textContent;
     };
     expect(last(COST_POINTS)).toBe(
-      'Mondapoint rewards38 rewards' +
-        'Taken with points: store credit when given, coupons when used.$300.002%',
+      'Points rewards38 rewards' +
+        'Taken with points: store credit when given, coupons and free deliveries when used.$300.002%',
     );
     const few = {
       kind: 'points-reward',

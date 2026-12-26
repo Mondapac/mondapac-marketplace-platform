@@ -1192,7 +1192,8 @@ for an invite are still in this one (FE-20261225-marketing-cost-coupon-sources).
 
 ### Rewards taken with points (marketing plan PR 6.3 D, 2026-12-26)
 
-The kind `points-reward`, "Mondapoint rewards" in the panel: what buyers got for their points. Each cent is in
+The kind `points-reward`, "Points rewards" in the panel (the name of the program is a setting, so no text here
+has it): what buyers got for their points. Each cent is in
 one row and counts at one moment:
 
 - **Coupons and free deliveries** count when an order that used them is paid, like every discount, and leave

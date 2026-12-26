@@ -1,7 +1,10 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
-/** The reason of a grant that a buyer took with points: `loyalty` gives it, {@link WalletReportingFacade.pointsCreditCost} sums it. */
+/**
+ * The reason of a grant that a buyer took with points: {@link WalletReportingFacade.pointsCreditCost}
+ * sums it. Reserved for `loyalty`: a grant of anything else with it would be counted as a points reward.
+ */
 export const POINTS_CREDIT_REASON = 'points-reward';
 
 /** The longest window one {@link WalletReportingFacade.pointsCreditCost} covers. */

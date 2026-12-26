@@ -388,7 +388,7 @@
       "coupons": {
         "title": "Coupons",
         "action": "View coupons",
-        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. Coupons that buyers took with points are not here but in the row Mondapoint rewards. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
+        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. Coupons that buyers took with points are not here but in the row Points rewards. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
         "unit": "used",
         "too-few": "Shown once codes and coupons were used {minimum} or more times.",
         "public": "{count, number} of them with a code anybody can type",
@@ -609,7 +609,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Mondapoint rewards are what buyers took with points: store credit counts on the day it is given, also if it ends unused, and a coupon or free delivery when the order that used it is paid. Paying with store credit is never a cost again. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery, but not those taken with points; Promotions are those that need no code. Points rewards are what buyers took with points, also in the total and in Mondapac funded: store credit counts on the day it is given, even if it ends unused; a coupon or free delivery counts when the order that used it is paid. Paying with store credit is not counted again. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -949,10 +949,10 @@
           "first-order": "First-order discount",
           "free-shipping": "Free delivery",
           "coupon": "Coupons",
-          "points-reward": "Mondapoint rewards",
+          "points-reward": "Points rewards",
           "seller-referral": "Shop referrals"
         },
-        "points-reward-note": "Taken with points: store credit when given, coupons when used.",
+        "points-reward-note": "Taken with points: store credit when given, coupons and free deliveries when used.",
         "points-reward-uses": "{count, plural, one {# reward} other {# rewards}}",
         "points-reward-held-back": "Fewer than 5 rewards",
         "seller-referral-note": "Not a discount: commission Mondapac did not charge, after refunds.",
@@ -964,7 +964,7 @@
         "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders or rewards had a marketing cost.",
+        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost, or {minimum} or more rewards when no order had one.",
         "held": "Held back",
         "action": "View discounts",
         "of-gmv": "{share} of GMV",
@@ -29258,7 +29258,7 @@
         "title": "Marketing analytics",
         "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
         "good": [
-          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
+          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Store credit taken with points counts on the day it is given. Every cost is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
           "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
           "Sales by campaign link counts every order once, under one source: a partner code, then a friend's invite for a first order, then the last campaign link of the 7 days before. It needs access to campaigns.",

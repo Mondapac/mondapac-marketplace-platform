@@ -377,7 +377,7 @@ of the instant given (`[from, to)`, by id after a cursor, at most 500 a page).
   A pending, rejected or expired request publishes nothing. An admin credit cannot fail or be taken
   back after it was given, so there is no other event. If a reversal is ever built, it needs one.
 - Since marketing PR 6.3 D also `pointsCreditCost`: how many credits were given for points in a window (at most
-  400 days) of one currency, and their sum, for the row Mondapoint rewards of Marketing cost. Not `system`: both
+  400 days) of one currency, and their sum, for the row Points rewards of Marketing cost. Not `system`: both
   keys of that card, for a platform admin acting as themselves. The grants are told by their reason
   (`POINTS_CREDIT_REASON`, which loyalty uses to give them) and counted on the day of the grant, whatever became
   of the credit. No customer, account or journal leaves the module.

@@ -2,10 +2,10 @@
   "id": "FE-20261225-marketing-cost-coupon-sources",
   "area": "admin",
   "title": "Marketing cost rows that are still missing",
-  "desc": "Done in marketing 6.3 D: coupons and store credit taken with points have the row Mondapoint rewards. Still missing: (1) a row for friend invites: the store credits given to both friends are in no row, and the invite coupons are still inside Coupons; promotions has to tell the source INVITE of the coupon behind a use, and the hint of the Referrals card (marketing 3.10) then loses the sentence that says so. (2) Cashback that a promotion gives as store credit, and credits an admin gives by hand: Net revenue takes both off, Marketing cost shows neither. (3) Net revenue does not take off store credit given for points: it reads only referral rewards and admin credits, so once points are on, it is too high by that credit. Months of a level taken with points have no amount of their own (no money is given), so they need no row.",
+  "desc": "Done in marketing 6.3 D: coupons and store credit taken with points have the row Points rewards. Still missing: (1) a row for friend invites: the store credits given to both friends are in no row, and the invite coupons are still inside Coupons; promotions has to tell the source INVITE of the coupon behind a use, and the hint of the Referrals card (marketing 3.10) then loses the sentence that says so. (2) Cashback that a promotion gives as store credit, and credits an admin gives by hand: Net revenue takes both off, Marketing cost shows neither. Months of a level taken with points have no amount of their own (no money is given), so they need no row.",
   "src": "Marketing PR 1.6, 25 Dec 2026 (build brief, one discount in one row)",
   "date": "2026-12-25",
-  "trig": "Friend invites (1) before they open with real rewards; (3) before loyalty.enabled; (2) with the first cashback promotion",
+  "trig": "Friend invites (1) before they open with real rewards; (2) with the first cashback promotion",
   "prio": "متوسط",
   "status": "موکول"
 }
