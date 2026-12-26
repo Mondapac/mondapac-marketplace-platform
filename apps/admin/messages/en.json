@@ -6350,7 +6350,7 @@
         "follows": {
           "product-special": "While its product is on special",
           "promotion": "While its platform offer runs",
-          "first-order": "While the first order discount runs"
+          "first-order": "While the first-order discount runs"
         },
         "weekly": "Every week",
         "days": "Days",
@@ -6578,7 +6578,7 @@
         "promotions-off": "Promotions are off in this Market.",
         "promotions-failed": "The offers could not be read. Try again later.",
         "promotions-more": "Only the latest 100 offers are listed.",
-        "first-order-help": "The slide shows while the first order discount is on.",
+        "first-order-help": "The slide shows while the first-order discount is on.",
         "pick": "Choose the offer.",
         "not-fallback": "A slide that follows an offer cannot be the fallback.",
         "show-line": "Show the offer line on the slide",
@@ -6596,9 +6596,10 @@
           "paused": "The offer is paused: the slide waits.",
           "pending-approval": "The offer waits for approval: the slide waits.",
           "promotions-off": "Promotions are off in this Market: the slide waits.",
-          "first-order-off": "The first order discount is off: the slide waits.",
+          "first-order-off": "The first-order discount is off: the slide waits.",
           "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then.",
-          "budget-used-up": "The month’s budget of the first order discount is used up: the slide waits for the next month.",
+          "budget-too-small": "The monthly budget of the first-order discount is less than one discount: the slide waits.",
+          "budget-used-up": "The month’s budget of the first-order discount is used up: the slide waits for the next month.",
           "outside-hours": "The offer runs only on certain days or hours: the slide waits for them."
         },
         "line": {
@@ -7854,6 +7855,7 @@
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
           "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, that the buyer site shows those pages, and that a linked offer still exists and has not ended. If something is wrong, nothing is approved and it says what.",
+          "checks-sign-up": "A linked first-order discount must also be running, and be the one the form was saved with. The system does not read the texts: check that the headline, the text and the benefits name no amount or discount, because they stay when the discount stops.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it.",
           "preview": "Preview",
@@ -7903,6 +7905,7 @@
           "offer-changed": "The first-order discount was changed after this form was saved, so nothing was approved. Check the texts and pictures against the new discount, save the form and send it again.",
           "offer-held": "The first-order discount is not running, so nothing was approved. Turn it on in Settings › Promotions, or choose None in the form and send it again.",
           "offer-tax-ruling": "Discounts paid by the platform wait for the GST ruling, so nothing was approved. Approve this form after the ruling, or choose None in it and send it again.",
+          "offer-budget-small": "The monthly budget of the first-order discount is less than one discount, so nothing was approved. Raise it in Settings › Promotions, or choose None in the form and send it again.",
           "sign-up-off": "Sign-up forms are turned off in this Market, so nothing was changed.",
           "sign-up-not-served": "The buyer site does not show sign-up forms yet, so nothing was changed. This one can be approved after the next update of the site."
         }
@@ -8028,8 +8031,8 @@
         "loading": "Loading the preview…",
         "only": "Preview only. Nothing here changes what buyers see.",
         "offer": {
-          "hidden": "The offer isn’t available to buyers right now, so the site hides this popup. A sign-up form shows without its discount instead.",
-          "missing": "The offer no longer exists, so the site hides this popup. A sign-up form shows without its discount instead.",
+          "hidden": "The offer isn’t available to buyers right now. The site hides a popup with it, and shows a sign-up form as text only.",
+          "missing": "The offer no longer exists. The site hides a popup with it, and shows a sign-up form as text only.",
           "unavailable": "The offer could not be checked."
         },
         "show-again": "Show again",
@@ -8190,6 +8193,7 @@
           "offer": "Choose the offer, or choose None.",
           "offer-product": "Choose the product, or choose None.",
           "sign-up-offer": "The first-order discount could not be read now. Save again in a minute, or choose None.",
+          "no-cap": "A percentage needs a cap before a form can promise it. Set one in Settings › Promotions, or choose None.",
           "sign-up-offer-gone": "There is no first-order discount to link. Set it up in Settings › Promotions, or choose None.",
           "preview": "Some fields need attention before the popup can be previewed.",
           "trigger": "This popup cannot open this way. Choose another one, or change the devices.",
@@ -8263,7 +8267,10 @@
         "ends-offer": "The offer’s end. It is fixed when the popup is approved.",
         "ends-offer-capped": "The offer runs longer; a popup ends at most {days} days after its start. Fixed when the popup is approved.",
         "without-offer-title": "Guests see this form without its discount",
-        "without-offer-body": "The first-order discount is not running, or it is not the one this form was approved with. Guests see the text look, with no discount and no picture. When the same discount runs again, all of it comes back by itself. If the discount was changed, check the texts and pictures, save the form and send it for approval.",
+        "without-offer-body": "The first-order discount is not running, or it was changed after approval. Guests see only the text. When the approved discount runs again, it comes back by itself.",
+        "offer-changed-title": "The first-order discount was changed after this form was saved",
+        "offer-changed-body": "Check the texts and pictures against the new discount. Then save the form with it and send it for approval.",
+        "offer-changed-action": "Save with the new discount",
         "offer-extended-title": "The offer was extended, and this popup still ends on the old date",
         "offer-extended-body": "Create a draft with the offer’s new end, then send it for approval. Until it is approved the popup keeps its old end.",
         "offer-extended-draft": "The draft takes the offer’s new end when it is approved.",
@@ -8505,6 +8512,7 @@
           "promotions-off": "Hidden on the site: promotions are off in this Market.",
           "first-order-off": "Hidden on the site: the first-order discount is off (Settings › Promotions).",
           "tax-ruling": "Hidden on the site: platform-funded offers wait for the GST ruling (Settings › Promotions). You can send the popup for approval; it shows by itself afterwards.",
+          "budget-too-small": "Hidden on the site: the monthly budget of the first-order discount is less than one discount (Settings › Promotions).",
           "budget-used-up": "Hidden on the site: this month’s budget of the first-order discount is used up. The popup shows by itself next month.",
           "outside-hours": "Hidden on the site: the offer runs only on certain days or hours. The popup shows by itself in them.",
           "test-mode": "Hidden on the site: the offer is in test mode, so buyers do not get it.",
@@ -8512,13 +8520,16 @@
         },
         "sign-up": {
           "help-none": "The form promises no discount.",
-          "help": "The site writes the amount and the terms from the discount. While it is not running, or is not the approved one, guests see the text look without it.",
+          "help": "The site writes the amount and the terms. If the discount stops or changes, guests see the form as text only, without it.",
+          "promotions-off": "Promotions are off in this Market, so no discount can be linked. Turn them on in Settings › Promotions.",
           "live": "The discount is running.",
-          "missing": "The first-order discount is off, so guests see the form without it. The form cannot be saved with it until it is on in Settings › Promotions.",
+          "changed": "The discount was changed after this form was saved, so the form cannot be approved. Check the texts and pictures, save the form and send it again.",
+          "missing": "There is no first-order discount to link. Set it up in Settings › Promotions, or choose None.",
           "held": {
             "promotions-off": "Promotions are off in this Market, so guests see the form without the discount. A form with it cannot be approved now.",
             "first-order-off": "The first-order discount is off (Settings › Promotions), so guests see the form without it. A form with it cannot be approved now.",
             "tax-ruling": "Discounts paid by the platform wait for the GST ruling, so guests see the form without it. You can prepare and send the form now. It can be approved after the ruling.",
+            "budget-too-small": "The monthly budget is less than one discount (Settings › Promotions), so guests see the form without it. A form with it cannot be approved now.",
             "budget-used-up": "This month’s budget of the discount is used up, so guests see the form without it. It comes back by itself next month. You can approve the form now.",
             "unknown": "The discount is not running now, so guests see the form without it. A form with it cannot be approved now."
           }
@@ -8529,6 +8540,7 @@
           "promotions-off": "Promotions off",
           "first-order-off": "Off",
           "tax-ruling": "Waits for the GST ruling",
+          "budget-too-small": "Budget too small",
           "budget-used-up": "Budget used up",
           "outside-hours": "Outside its hours",
           "test-mode": "Test mode",

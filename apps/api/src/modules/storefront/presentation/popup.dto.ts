@@ -92,6 +92,7 @@ export class PopupOfferBody {
       'first-order-off',
       'tax-ruling',
       'outside-hours',
+      'budget-too-small',
       'budget-used-up',
       'test-mode',
     ],
@@ -263,6 +264,12 @@ export class PopupDetailBody extends PopupSummaryBody {
       'buyers see none.',
   })
   signUpForms!: boolean;
+  @ApiProperty({
+    description:
+      'The first-order discount is not the one the sign-up form was saved with (its draft; without ' +
+      'one its live version). An approval refuses it; a new save takes the discount of now.',
+  })
+  signUpOfferChanged!: boolean;
   @ApiProperty({ description: 'The draft was sent for approval.' }) pending!: boolean;
   @ApiProperty({
     type: Object,
@@ -492,6 +499,7 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     live: view.live === null ? null : popupVersionBody(view.live),
     blockedFields: [...view.blockedFields],
     signUpForms: view.signUpForms,
+    signUpOfferChanged: view.signUpOfferChanged,
     pending: view.pending,
     offers: Object.fromEntries(
       Object.entries(view.offers).map(([key, offer]) => [key, popupOfferBody(offer)]),

@@ -340,7 +340,16 @@ const shots = [
       await target(p).evaluate((node) => node.scrollIntoView({ block: 'center' }));
     },
   ]),
-  ['sign-up-offer-live', '#sign-up-offer-live', (p) => p.getByText('wait for the GST').waitFor()],
+  [
+    'sign-up-offer-live',
+    '#sign-up-offer-live',
+    (p) => p.getByText('was changed after this form was saved, so').waitFor(),
+  ],
+  [
+    'sign-up-promotions-off',
+    '#sign-up-promotions-off',
+    (p) => p.getByText('so no discount can be linked').waitFor(),
+  ],
   [
     'sign-up-offer-review',
     '#sign-up-offer-review',

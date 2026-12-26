@@ -227,6 +227,7 @@ export const POPUP_OFFER_HOLDS = [
   'promotions-off',
   'first-order-off',
   'tax-ruling',
+  'budget-too-small',
   'budget-used-up',
   'outside-hours',
   'test-mode',
@@ -372,6 +373,8 @@ export interface PopupDetail extends PopupSummary {
   readonly submittedBy: PopupStaff | null;
   /** Whether the Market may show sign-up forms; absent: an API of before the switch. */
   readonly signUpForms?: boolean;
+  /** Promotions has another first-order discount now than the sign-up form was saved with. */
+  readonly signUpOfferChanged?: boolean;
   /** The signed-in admin wrote or sent the draft that waits, so a second one must approve it. */
   readonly ownDraft: boolean;
   /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */

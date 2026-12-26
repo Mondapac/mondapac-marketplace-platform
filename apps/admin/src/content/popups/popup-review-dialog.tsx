@@ -198,13 +198,19 @@ export function PopupReviewDialog({
               csrfToken={csrfToken}
             />
             {draftOffer === undefined ? null : (
-              <PopupOfferState view={draftOffer} zone={zone} signUp={signUp} />
+              <PopupOfferState
+                view={draftOffer}
+                zone={zone}
+                signUp={signUp}
+                changed={popup.signUpOfferChanged === true}
+              />
             )}
             <section aria-labelledby={checksId} className="flex flex-col gap-2">
               <h3 id={checksId} className="text-sm font-semibold text-fg">
                 {t('checks')}
               </h3>
               <p className="text-sm">{t('checks-body')}</p>
+              {signUp ? <p className="text-sm">{t('checks-sign-up')}</p> : null}
             </section>
             {signUp ? (
               <Banner tone="attention" title={t(off ? 'sign-up-off-title' : 'sign-up-first-title')}>

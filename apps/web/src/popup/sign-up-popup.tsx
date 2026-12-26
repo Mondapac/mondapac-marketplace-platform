@@ -80,9 +80,15 @@ export function SignUpPopup({
 
   // The admin's text, and what a picture says, is written for somebody new, and so is a discount on
   // the first order.
-  const { offerText: _offer, terms: _terms, ...withoutOffer } = view;
   const words: PopupSignUp = known
-    ? { ...withoutOffer, headline: t('known-title'), body: undefined, art: undefined }
+    ? {
+        ...view,
+        headline: t('known-title'),
+        body: undefined,
+        art: undefined,
+        offerText: undefined,
+        terms: undefined,
+      }
     : view;
 
   return (

@@ -37,7 +37,7 @@ import type { PopupOfferFacts, PopupRewardFacts } from './ports/popup-offers';
 import type { SiteOffer, SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey, type SlideOfferRef } from '../domain/sliders';
 import type { SiteOfferList } from './ports/site-offers';
-import { NO_END, type PopupOfferRef } from '../domain/popups';
+import { parseNewPopup, NO_END, type PopupOfferRef } from '../domain/popups';
 import type { PublishedPopupDependencies } from './storefront-dependencies';
 import { MemoryPopupSettingsStore } from './popup-settings/memory-popup-settings-store';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
@@ -781,6 +781,54 @@ describe.each([
         expect(await create()).toEqual(refused('unverifiable'));
       });
 
+      it('is not saved with an uncapped percentage, nor where the discount takes it over the size', async () => {
+        const create = (input: object) => errorOf(run(CreateStorefrontPopup, editor, body(input)));
+        offers.offers.set('first-order', reward({ reward: { kind: 'percent', bps: 1000 } }));
+        expect(await create(text)).toMatchObject({
+          fields: [{ path: 'content.offer', code: 'no-cap' }],
+        });
+        offers.offers.set('first-order', reward());
+        const languages = (length: number) => ({
+          ...picture,
+          content: {
+            ...picture.content,
+            art: {
+              ...art,
+              byLanguage: Object.fromEntries(
+                [...'abcdefgh'].map((each) => [
+                  `x${each}`,
+                  { desktop: { ref: PICTURE }, phone: null, description: '😀'.repeat(length) },
+                ]),
+              ),
+            },
+          },
+        });
+        // The longest that fits without what the server adds.
+        let length = 250;
+        while (length > 0 && !parseNewPopup(body(languages(length))).ok) length -= 1;
+        expect(length).toBeLessThan(250);
+        expect(await create(languages(length))).toMatchObject({
+          fields: [{ path: 'content.art', code: 'too-large' }],
+        });
+      });
+
+      it('keeps the discount of its source in a copy, and says that it was changed', async () => {
+        const popup = await made(editor, text);
+        expect(popup.signUpOfferChanged).toBe(false);
+        offers.offers.set('first-order', reward({ minSpend: null }));
+        const copy = await value<PopupDetailView>(
+          run(DuplicateStorefrontPopup, editor, { popup: popup.id }),
+        );
+        expect(copy).toMatchObject({
+          signUpOfferChanged: true,
+          draft: { content: { offerFacts: kept } },
+        });
+        await value(run(SubmitStorefrontPopup, editor, { popup: copy.id }));
+        expect(await errorOf(approve(copy))).toEqual(refusal('changed'));
+        const saved = await value<PopupDetailView>(put(copy, text));
+        expect(saved.signUpOfferChanged).toBe(false);
+      });
+
       it('shows the discount and its picture while both are the approved ones', async () => {
         const popup = await value<PopupDetailView>(approve(await submitted(editor, picture)));
         expect(popup.attention).toEqual([]);
@@ -801,7 +849,7 @@ describe.each([
         expect((await askLater()).maxAgeSeconds).toBeLessThanOrEqual(30);
       });
 
-      it.each(['tax-ruling', 'first-order-off', 'promotions-off'] as const)(
+      it.each(['tax-ruling', 'first-order-off', 'promotions-off', 'budget-too-small'] as const)(
         'is prepared but not approved while the discount is held by %s, and says why',
         async (heldBy) => {
           holdBy(heldBy);

@@ -129,7 +129,7 @@ async function offerOfDraft(
   const none = { problems: [], endsAt: null };
   const id = popupIdOf(popupInput);
   if (id === null) return none;
-  const read = await deps.unitOfWork.run<PopupContent | null, never>(
+  const read = await deps.unitOfWork.run<PopupContent | null | undefined, never>(
     context.market,
     async () => {
       const popup = await deps.popups.findPopup(context.market, id);
@@ -137,12 +137,15 @@ async function offerOfDraft(
         popup === null || popup.draftVersionId === null
           ? null
           : await deps.popups.findVersion(context.market, popup.id, popup.draftVersionId);
-      if (popup === null || draft === null || draft.versionNo !== versionNo) return ok(null);
+      if (popup === null || draft === null || draft.versionNo !== versionNo) {
+        // The unit says so; should the draft be this one by then, nobody read its offer.
+        return ok(undefined);
+      }
       return ok(readContent(draft.content));
     },
     { readOnly: true },
   );
-  if (!read.ok) return refused('unverifiable');
+  if (!read.ok || read.value === undefined) return refused('unverifiable');
   const ref = read.value?.offer ?? null;
   if (read.value === null || ref === null) return none;
   const answers = await popupOfferAnswers(deps, context, [ref]);

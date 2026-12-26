@@ -103,9 +103,12 @@ export async function firstOrderBudgetLeft(
 ): Promise<boolean> {
   const month = budgetMonthOf(deps.clock.now(), settings.timeZone);
   const spent = await deps.redemptions.firstOrderSpent(context.market, month);
-  const promised = first.kind === 'PERCENT' ? (first.capMinor ?? 1n) : (first.amountMinor ?? 0n);
-  return first.monthlyBudgetMinor - spent >= promised;
+  return first.monthlyBudgetMinor - spent >= promisedMinor(first);
 }
+
+/** The most a page promises one customer; of a percentage without a cap only that it is something. */
+const promisedMinor = (first: FirstOrderSettings): bigint =>
+  first.kind === 'PERCENT' ? (first.capMinor ?? 1n) : (first.amountMinor ?? 0n);
 
 /** The public facts of the Market's first-order discount (its settings, whether on or off). */
 export function firstOrderOffer(
@@ -439,6 +442,8 @@ export async function describeSiteOffers(
           held({ ref, name, offer: facts }, 'first-order-off');
         else if (!settings.rules.gstRulingConfirmed)
           held({ ref, name, offer: facts }, 'tax-ruling');
+        else if (first.monthlyBudgetMinor < promisedMinor(first))
+          held({ ref, name, offer: facts }, 'budget-too-small');
         else if (!(await firstOrderBudgetLeft(deps, context, first, settings)))
           held({ ref, name, offer: facts }, 'budget-used-up');
         else answer.set('first-order', { ref, name, offer: facts, standing: 'open', heldBy: null });

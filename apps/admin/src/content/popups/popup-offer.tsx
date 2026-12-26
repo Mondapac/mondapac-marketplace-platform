@@ -84,12 +84,18 @@ const SIGN_UP_HOLDS = [
   'promotions-off',
   'first-order-off',
   'tax-ruling',
+  'budget-too-small',
   'budget-used-up',
 ] as const;
 
 /** How the discount of a sign-up form stands: the form is never hidden with it, only without it. */
-function signUpStateOf(view: PopupOfferView, t: Translate): ReturnType<typeof stateOf> {
+function signUpStateOf(
+  view: PopupOfferView,
+  changed: boolean,
+  t: Translate,
+): ReturnType<typeof stateOf> {
   if (view.status === 'missing') return { tone: 'critical', text: t('sign-up.missing') };
+  if (changed) return { tone: 'attention', text: t('sign-up.changed') };
   if (view.state === 'live') return { tone: 'plain', text: t('sign-up.live') };
   if (view.state === 'unknown') return { tone: 'attention', text: t('state.unknown') };
   const hold = SIGN_UP_HOLDS.find((each) => each === view.heldBy) ?? 'unknown';
@@ -101,16 +107,19 @@ export function PopupOfferState({
   view,
   zone,
   signUp,
+  changed,
 }: {
   readonly view: PopupOfferView;
   readonly zone: string;
   /** Of a sign-up form. */
   readonly signUp: boolean;
+  /** It is another discount than the form was saved with. */
+  readonly changed: boolean;
 }) {
   const t = useTranslations('content.popups.offer');
   const locale = useLocale();
   const { tone, text } = signUp
-    ? signUpStateOf(view, t)
+    ? signUpStateOf(view, changed, t)
     : stateOf(view, t, (at) => shortInstantInZone(at, locale, view.timeZone ?? zone, true));
   return tone === 'plain' ? (
     <p className="m-0 text-sm text-fg">{text}</p>
@@ -132,6 +141,7 @@ export function PopupOfferFields({
   disabled,
   error,
   signUp,
+  changed,
   onChange,
 }: {
   readonly offer: PopupOfferRef | null;
@@ -140,6 +150,8 @@ export function PopupOfferFields({
   readonly disabled: boolean;
   readonly error: string | undefined;
   readonly signUp: boolean;
+  /** Of a sign-up form: it was saved with another discount than this one. */
+  readonly changed: boolean;
   readonly onChange: (offer: PopupOfferRef | null) => void;
 }) {
   const t = useTranslations('content.popups.offer');
@@ -198,13 +210,21 @@ export function PopupOfferFields({
         />
         <p className="m-0 text-sm text-fg-muted">
           {signUp
-            ? t(offer === null ? 'sign-up.help-none' : 'sign-up.help')
+            ? t(
+                offer !== null
+                  ? 'sign-up.help'
+                  : off
+                    ? 'sign-up.promotions-off'
+                    : 'sign-up.help-none',
+              )
             : off
               ? t('promotions-off')
               : t(`kind-help.${offer?.kind ?? 'none'}`)}
         </p>
         {signUp && error !== undefined ? (
-          <p className="m-0 text-sm text-critical-fg">{error}</p>
+          <p role="alert" className="m-0 text-sm text-critical-fg">
+            {error}
+          </p>
         ) : null}
       </div>
       {failed ? (
@@ -281,7 +301,7 @@ export function PopupOfferFields({
               <p className="m-0 text-xs text-fg-muted">{t('written')}</p>
             </div>
           )}
-          <PopupOfferState view={view} zone={zone} signUp={signUp} />
+          <PopupOfferState view={view} zone={zone} signUp={signUp} changed={changed} />
         </div>
       )}
     </div>

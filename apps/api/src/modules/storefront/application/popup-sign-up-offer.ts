@@ -53,6 +53,11 @@ export async function offerToSave(
     .catch(() => undefined);
   if (answer === undefined || answer.status === 'unavailable') return refused('unverifiable');
   const line = answer.status === 'found' ? answer.offer.line : null;
+  // What is left of the budget cannot be compared with a percentage that has no cap, so its last
+  // orders could get less than the form says.
+  if (line?.kind === 'reward' && line.reward.kind === 'percent' && line.cap === null) {
+    return refused('no-cap');
+  }
   const facts = line?.kind === 'reward' ? signUpOfferFactsOf(line) : null;
   return facts === null ? refused('not-found') : { kind: 'facts', facts };
 }
@@ -96,6 +101,18 @@ export function signUpOfferRefusal(
   if (state === 'held' && heldBy !== 'budget-used-up') return heldBy ?? 'not-running';
   if (state !== 'held' && state !== 'live') return state === 'ended' ? 'ended' : 'not-running';
   return kept !== null && line?.kind === 'reward' && isSameDiscount(kept, line) ? null : 'changed';
+}
+
+/** Whether promotions has another discount now than the one this form was saved with. */
+export function isOfferChanged(
+  content: Pick<PopupContent, 'offerFacts'> | null,
+  answers: ReadonlyMap<string, SiteOfferAnswer>,
+): boolean {
+  const kept = content?.offerFacts ?? null;
+  const answer = answers.get(slideOfferKey(FIRST_ORDER));
+  if (kept === null || answer?.status !== 'found') return false;
+  const { line } = answer.offer;
+  return line?.kind === 'reward' && !isSameDiscount(kept, line);
 }
 
 /**

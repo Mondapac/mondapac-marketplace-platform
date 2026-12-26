@@ -25,12 +25,14 @@ const wireOrNull = (value: Money | null): WireMoney | null => (value === null ? 
 
 /**
  * The facts to keep of a discount. Null when it is not the plain first-order one: a condition that
- * has no place in the kept facts would change the terms and not be noticed.
+ * has no place in the kept facts would change the terms and not be noticed. Nor when it is a
+ * percentage without a cap, which the budget may pay only in part.
  */
 export function signUpOfferFactsOf(offer: RewardFacts): SignUpOfferFacts | null {
   if (offer.audience !== 'first-order' || offer.returningMinDays !== null) return null;
   if (!offer.oncePerCustomer || offer.limitedAreas || offer.limitedItems) return null;
   const { reward } = offer;
+  if (reward.kind === 'percent' && offer.cap === null) return null;
   return {
     reward:
       reward.kind === 'percent'

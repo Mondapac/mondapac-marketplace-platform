@@ -281,7 +281,7 @@ describe('the popup preview on the page', () => {
       if (answer.kind !== 'popup') throw new Error('not a popup');
       for (const [offer, said] of [
         ['hidden', 'or it is not the approved one'],
-        ['missing', 'The first order discount is off'],
+        ['missing', 'The first-order discount is off'],
         ['unavailable', 'could not be read just now'],
       ] as const) {
         stage({ popup: answer.popup, offer });

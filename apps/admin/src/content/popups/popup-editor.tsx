@@ -156,6 +156,7 @@ export function PopupEditor({
   const offers = usePopupOffers(editable, form.offer, detail?.offers ?? {});
   const offer =
     form.offer !== null && namesOffer(form.offer) ? offers.viewOf(form.offer) : undefined;
+  const offerChanged = detail?.signUpOfferChanged === true;
   // What a save sends: a popup that ends with its offer has the end the offer gives it now.
   const sent = withOfferEnd(form, offer, zone);
   // One read of the category tree for the button's page and the pages the popup shows on.
@@ -213,7 +214,13 @@ export function PopupEditor({
     if (field === 'linkPath' && code === 'path') return t('error.link-path');
     if (field === 'ctaPath' && code === 'path') return t('error.cta-path');
     if (field === 'offer' && form.layout === 'sign-up') {
-      return t(code === 'gone' ? 'error.sign-up-offer-gone' : 'error.sign-up-offer');
+      return t(
+        code === 'gone'
+          ? 'error.sign-up-offer-gone'
+          : code === 'no-cap'
+            ? 'error.no-cap'
+            : 'error.sign-up-offer',
+      );
     }
     if (field === 'offer') {
       return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
@@ -457,6 +464,18 @@ export function PopupEditor({
           {t('without-offer-body')}
         </Banner>
       ) : null}
+      {offerChanged && !dirty && !archived ? (
+        <Banner tone="attention" title={t('offer-changed-title')}>
+          <span className="flex flex-col items-start gap-3">
+            {t('offer-changed-body')}
+            {editable ? (
+              <Button variant="secondary" loading={pending} onClick={() => void save()}>
+                {t('offer-changed-action')}
+              </Button>
+            ) : null}
+          </span>
+        </Banner>
+      ) : null}
       {detail !== null && detail.attention.includes('offer-extended') ? (
         <Banner tone="attention" title={t('offer-extended-title')}>
           <span className="flex flex-col items-start gap-3">
@@ -530,6 +549,7 @@ export function PopupEditor({
                 disabled={!editable}
                 error={errorOf('offer')}
                 signUp={form.layout === 'sign-up'}
+                changed={offerChanged && !dirty}
                 onChange={(offer) => change({ offer }, 'offer')}
               />
             </EditorCard>

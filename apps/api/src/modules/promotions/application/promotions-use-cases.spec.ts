@@ -2980,6 +2980,20 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       });
     });
 
+    it('says that a budget of less than one discount pays none in any month', async () => {
+      await make(SetFirstOrderSettings).execute(admin(), {
+        enabled: true,
+        kind: 'FIXED',
+        amountMinor: '1000',
+        minSpendMinor: '3500',
+        monthlyBudgetMinor: '999',
+      });
+      expect(await standingOf({ kind: 'first-order' })).toMatchObject({
+        standing: 'held',
+        heldBy: ruled ? 'budget-too-small' : 'tax-ruling',
+      });
+    });
+
     it('leaves out what a slide may not follow: a code, a seller sale, an unknown id', async () => {
       const code = await create({ type: 'CART_CODE', code: 'SPRING10' });
       const own = await make(CreateOwnPromotion).execute(seller(), sale());

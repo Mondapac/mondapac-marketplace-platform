@@ -36,6 +36,7 @@ export type CommandMessage =
   | 'offer-changed'
   | 'offer-held'
   | 'offer-tax-ruling'
+  | 'offer-budget-small'
   | 'invalid'
   | 'generic';
 
@@ -57,7 +58,7 @@ const BY_CODE: Readonly<Record<string, CommandMessage>> = {
   'validation.failed': 'invalid',
 };
 
-/** Why the approval refuses the offer; the last five are of a sign-up form's discount alone. */
+/** Why the approval refuses the offer; all but the first two are of a sign-up form's discount alone. */
 const OFFER_REFUSAL: Readonly<Record<string, CommandMessage>> = {
   ended: 'offer-ended',
   unverifiable: 'offer-unverifiable',
@@ -65,6 +66,7 @@ const OFFER_REFUSAL: Readonly<Record<string, CommandMessage>> = {
   'tax-ruling': 'offer-tax-ruling',
   'first-order-off': 'offer-held',
   'promotions-off': 'offer-held',
+  'budget-too-small': 'offer-budget-small',
   'not-running': 'offer-held',
 };
 

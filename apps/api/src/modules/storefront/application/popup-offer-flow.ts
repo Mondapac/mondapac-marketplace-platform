@@ -6,7 +6,7 @@ import { offerEndAt, type PopupContent, type PopupOfferRef } from '../domain/pop
 import { offerStateAt, UNAVAILABLE_OFFER, type SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
-import { showsWithoutDiscount } from './popup-sign-up-offer';
+import { isOfferChanged, showsWithoutDiscount } from './popup-sign-up-offer';
 import { withStaff } from './popup-staff';
 import type { PopupAttention, PopupDetailView, PopupFailure, PopupSummaryView } from './popup-flow';
 import { untranslatedPopups, withTranslationAttention } from './popup-translation-flow';
@@ -191,7 +191,8 @@ export async function withOffers(
       : { ...live, content: live.content, offer: liveOffer };
   const named = await withStaff(deps, context, result.value);
   const row = withOfferAttention(named, linked, answers, now);
-  return ok({ ...withTranslationAttention(row, untranslated), offers });
+  const signUpOfferChanged = isOfferChanged((result.value.draft ?? live)?.content ?? null, answers);
+  return ok({ ...withTranslationAttention(row, untranslated), offers, signUpOfferChanged });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;

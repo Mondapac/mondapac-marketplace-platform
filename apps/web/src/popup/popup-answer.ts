@@ -31,9 +31,9 @@ interface PopupBase {
   readonly maxViews: number;
   /** The big number of the linked offer ("$10 off"), written from the offer by the API or, for a
    * page in another language, by ./popup-offer-words.ts; never by an admin. */
-  readonly offerText?: string;
+  readonly offerText?: string | undefined;
   /** The terms line of the linked offer, written the same way; always present with `offerText`. */
-  readonly terms?: string;
+  readonly terms?: string | undefined;
 }
 
 /** Words and a button, with a picture beside them or not. */

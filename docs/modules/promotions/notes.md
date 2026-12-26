@@ -1759,6 +1759,7 @@ the code, and never a coupon given to one customer. See docs/modules/dashboard/n
 
 `describeOffer` and `describeSiteOffers` now ask what is left of the first-order budget of the month
 (`firstOrderBudgetLeft`, the check My rewards already made): less than a whole discount (the amount, or the cap
-of a percentage) and the offer is not `live`, held by `budget-used-up`. Every page that follows the discount
+of a percentage) and the offer is not `live`, held by `budget-used-up`; `budget-too-small` when the whole budget
+is less than one discount, so no month pays it. Every page that follows the discount
 stops promising it until the next month. An order still takes what is left, as before. One indexed sum more
 per read of this one offer, and none while the tax ruling is open.

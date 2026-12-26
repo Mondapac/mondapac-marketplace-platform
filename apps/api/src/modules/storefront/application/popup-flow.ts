@@ -171,6 +171,11 @@ export interface PopupDetailView extends PopupSummaryView {
   readonly blockedFields: readonly string[];
   /** Whether this Market may show sign-up forms; false: one is not approved, resumed or shown. */
   readonly signUpForms: boolean;
+  /**
+   * The first-order discount is not the one the draft (without one: the live version) was saved
+   * with; set by `withOffers`.
+   */
+  readonly signUpOfferChanged: boolean;
   /** The draft was sent for approval. */
   readonly pending: boolean;
   /** The offers of the draft and of the live version as they stand now, by offer key. */
@@ -331,6 +336,7 @@ export async function detailOf(
             deps.blockedWords.termsFor(market),
           ),
     signUpForms: signUpFormsOn(deps, context),
+    signUpOfferChanged: false,
     pending,
     offers: {},
     submittedBy: pending && popup.submittedBy !== null ? named(popup.submittedBy) : null,

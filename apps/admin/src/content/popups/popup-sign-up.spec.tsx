@@ -374,7 +374,7 @@ describe('its first-order discount (guest sign-up PR 3.1)', () => {
       'First-order discount',
     ]);
     fireEvent.click(kinds.getByRole('radio', { name: 'First-order discount' }));
-    expect(screen.getByText(/guests see the text look without it\.$/u)).toBeTruthy();
+    expect(screen.getByText(/guests see the form as text only, without it\.$/u)).toBeTruthy();
     fill(/^Headline/u, 'Get $10 off');
     expect(screen.getByText(/this text stays when the discount stops/u)).toBeTruthy();
     press('Save to draft');
@@ -400,6 +400,32 @@ describe('its first-order discount (guest sign-up PR 3.1)', () => {
       expect(approval(popup).getByText(words)).toBeTruthy();
     },
   );
+
+  it('is saved again as it is when the discount was changed', async () => {
+    const popup = withOffer(discount(), { signUpOfferChanged: true, pending: false });
+    const asked = approval(popup);
+    expect(asked.getByText(/was changed after this form was saved, so/u)).toBeTruthy();
+    expect(asked.queryByText('The discount is running.')).toBeNull();
+    expect(asked.getByText(/The system does not read the texts/u)).toBeTruthy();
+    cleanup();
+    editor(popup);
+    press('Save with the new discount');
+    await waitFor(() => expect(sent('PUT')).toMatchObject({ content: { offer: ref } }));
+  });
+
+  it('says why no discount can be linked while promotions are off', async () => {
+    const off = discount({ state: 'held', heldBy: 'promotions-off' });
+    const body = { promotions: 'off', firstOrder: off, platform: [], more: false, chosen: null };
+    call.mockImplementation((_method, path) =>
+      Promise.resolve(
+        (path.includes('/popups/offers')
+          ? { ok: true, status: 200, body }
+          : { ok: false, failure: { status: 503, code: 'network' } }) as never,
+      ),
+    );
+    editor(detail({ pending: false }));
+    expect(await screen.findByText(/so no discount can be linked/u)).toBeTruthy();
+  });
 
   it('says that a live form is shown without it', () => {
     const live = withOffer(discount({ state: 'held', heldBy: 'tax-ruling' })).draft;

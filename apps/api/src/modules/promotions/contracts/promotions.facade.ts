@@ -59,6 +59,8 @@ export type OfferHold =
   /** It runs in given hours or weekdays, and this is not one of them; it comes back by itself. */
   | 'outside-hours'
   /** What is left of the month's first-order budget no longer pays the discount; back next month. */
+  /** The month's budget is less than one discount, so no month pays it. */
+  | 'budget-too-small'
   | 'budget-used-up'
   /** A test promotion, never used on a real order; answered only when asked for (`includeTest`). */
   | 'test-mode';

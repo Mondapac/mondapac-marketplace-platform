@@ -379,6 +379,7 @@ const signUpOffer = (live: boolean): PopupDetail => {
           draft: null,
           live: version,
           attention: ['sign-up-without-offer'] as const,
+          signUpOfferChanged: true,
         }
       : { draft: version }),
   };
@@ -651,7 +652,7 @@ window.fetch = withCampaigns(((input: string, init?: RequestInit) => {
     return Promise.resolve(new Response(JSON.stringify(CALENDAR()), { status: 200 }));
   }
   if (path.endsWith('/popups/offers')) {
-    const off = view === 'offer-off';
+    const off = view === 'offer-off' || view === 'sign-up-promotions-off';
     const choices: PopupOfferChoices = {
       promotions: off ? 'off' : 'on',
       firstOrder: FIRST_ORDER,
