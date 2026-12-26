@@ -3,12 +3,22 @@ import {
   checkEditedText,
   defaultFingerprint,
   defaultMailTexts,
+  EDITABLE_MAIL_IDS,
   MAX_PART_LENGTH,
   MAX_SUBJECT_LENGTH,
   type EditedMailText,
 } from './edited-text';
 import type { MailTexts } from './mail-parts';
-import { MAILS, TYPED_MAILS, type TypedMailId } from './mail-registry';
+import {
+  mailDefinition,
+  MAILS,
+  MAILS_WITH_PARTS,
+  mailTextsOf,
+  stateIdsOf,
+  TYPED_MAILS,
+  type MailWithPartsId,
+  type TypedMailId,
+} from './mail-registry';
 
 const READY_PICKUP = 'notifications.order-ready-pickup';
 const SHIPPED = 'notifications.order-shipped';
@@ -24,9 +34,11 @@ const VIEW_ONLY = [
 ];
 
 /** The edit that writes every editable part as the default has it. */
-function unchanged(mail: TypedMailId): EditedMailText {
+function unchanged(mail: MailWithPartsId, state: string | null = null): EditedMailText {
   const texts: Record<string, string> = {};
-  for (const { id, lock, text } of TYPED_MAILS[mail].parts) if (lock === null) texts[id] = text;
+  for (const { id, lock, text } of mailTextsOf(mail, state)!.parts) {
+    if (lock === null) texts[id] = text;
+  }
   return { texts, removed: [], added: [] };
 }
 const withTexts = (mail: TypedMailId, texts: Record<string, string>): EditedMailText => {
@@ -39,21 +51,57 @@ const codesOf = (mail: string, stored: unknown, state: string | null = null) => 
   const checked = checkEditedText(mail, state, stored);
   return checked.fits ? [] : checked.problems.map(({ code, part }) => [code, part]);
 };
-function fitting(mail: TypedMailId, edit: unknown): MailTexts {
-  const checked = checkEditedText(mail, null, edit);
+function fitting(mail: MailWithPartsId, edit: unknown, state: string | null = null): MailTexts {
+  const checked = checkEditedText(mail, state, edit);
   if (!checked.fits) throw new Error(JSON.stringify(checked.problems));
   return checked.texts;
 }
 const textOf = (mail: TypedMailId, edit: unknown) =>
   composeMail(mail, fitting(mail, edit), TYPED_MAILS[mail].samples).text;
 
+/** Every mail with parts that is not view only, in each of its states. */
+const EDITABLE = MAILS_WITH_PARTS.filter((id) => mailDefinition(id).access === 'editable').flatMap(
+  (id) => stateIdsOf(id).map((state) => [id, state] as const),
+);
+
 describe('an edited mail text', () => {
-  it.each(Object.keys(TYPED_MAILS) as TypedMailId[])(
-    'fits %s with the words of the default, and changes nothing',
-    (mail) => {
-      expect(fitting(mail, unchanged(mail)).parts).toEqual(TYPED_MAILS[mail].parts);
+  it.each(EDITABLE)(
+    'fits %s (state %s) with the words of the default, and changes nothing',
+    (mail, state) => {
+      const { parts } = mailTextsOf(mail, state)!;
+      expect(fitting(mail, unchanged(mail, state), state).parts).toEqual(parts);
     },
   );
+
+  it('belongs to one state of a mail, and says nothing in another', () => {
+    const receipt = 'sellers.application-receipt';
+    const same = unchanged(receipt, 'first');
+    const edit = { ...same, texts: { ...same.texts, opening: 'Thanks for applying.' } };
+    const { parts } = fitting(receipt, edit, 'first');
+    expect(parts.find(({ id }) => id === 'opening')?.text).toBe('Thanks for applying.');
+    for (const state of [null, 'late']) {
+      expect(codesOf(receipt, edit, state)).toEqual([['mail.unknown', undefined]]);
+    }
+  });
+
+  it('never adds or leaves out a paragraph in a mail about a certificate', () => {
+    const mail = 'certification.decision.approved';
+    const same = unchanged(mail);
+    expect(codesOf(mail, { ...same, texts: {}, removed: ['next-step'] })).toEqual([
+      ['part.not-removable', 'next-step'],
+    ]);
+    const added = [{ id: 'added-1', after: 'decision', text: 'Your badge stays for ever.' }];
+    expect(codesOf(mail, { ...same, added })).toEqual([['paragraph.not-allowed', 'added-1']]);
+  });
+
+  it('is not asked for when every part of the mail is locked', () => {
+    const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));
+    expect(closed.sort()).toEqual([
+      'certification.decision.revoked',
+      'certification.expiry.expired',
+      'certification.issuer-derecognised',
+    ]);
+  });
 
   it('puts the new words in the editable parts only', () => {
     const texts = fitting(SHIPPED, withTexts(SHIPPED, { subject: ' On its way to you ' }));

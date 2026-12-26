@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import { NestedUnitOfWorkError } from '../../unit-of-work/errors';
 import type { MailTexts } from './mail-parts';
-import type { TypedMailId } from './mail-registry';
+import type { MailWithPartsId } from './mail-registry';
 import {
   checkEditedText,
   defaultFingerprint,
@@ -40,7 +40,7 @@ export interface EditedMailTexts {
    * The whole mail with the edited words, or null: send the default of the code. `stateId` is null for
    * a mail without states.
    */
-  of(mailId: TypedMailId, stateId: string | null): MailTexts | null;
+  of(mailId: MailWithPartsId, stateId: string | null): MailTexts | null;
 }
 
 export const NO_EDITED_TEXTS: EditedMailTexts = { of: () => null };

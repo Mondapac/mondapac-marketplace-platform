@@ -6,7 +6,7 @@ import {
   type MailPart,
   type MailTexts,
 } from './mail-parts';
-import { TYPED_MAILS } from './mail-registry';
+import { MAILS_WITH_PARTS, mailTextsOf, stateIdsOf, TYPED_MAILS } from './mail-registry';
 
 const ID = 'test.every-part';
 const part = (id: string, type: string, text: string, extra: object = {}): MailPart =>
@@ -366,7 +366,11 @@ it.each([
   expect(Object.fromEntries(locked.map((entry) => [entry.id, entry.lock]))).toEqual(locks);
 });
 
-describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
+const ALL_TEXTS = MAILS_WITH_PARTS.flatMap((id) =>
+  stateIdsOf(id).map((stateId) => [id, stateId, mailTextsOf(id, stateId)!] as const),
+);
+
+describe.each(ALL_TEXTS)('the parts of %s (state %s)', (_id, _state, texts) => {
   it('have one subject, at most one heading, and ids of their own', () => {
     const { phrases = [] }: MailTexts = texts;
     const ids = [...texts.parts, ...phrases].map(({ id }) => id);

@@ -24,6 +24,7 @@ import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { CERTIFICATION_ISSUER_EDIT, CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
@@ -202,6 +203,7 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
       unitOfWork: registry.unitOfWork,
       registry,
       contacts: { emailOf: (_c, sellerId) => Promise.resolve(contacts.get(sellerId) ?? null) },
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message: MailMessage) => {
           sent.push(message);

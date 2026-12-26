@@ -4,10 +4,8 @@ import {
   type RegisteredSubscription,
   type SubscriberContext,
 } from '../../../../platform/events/event-subscriptions';
-import type {
-  MailedDecision,
-  SendDecisionMail,
-} from '../../application/use-cases/send-decision-mail.use-case';
+import type { MailedDecision } from '../../application/seller-mails';
+import type { SendDecisionMail } from '../../application/use-cases/send-decision-mail.use-case';
 import {
   SellerCertificationApproved,
   SellerCertificationChangesRequested,

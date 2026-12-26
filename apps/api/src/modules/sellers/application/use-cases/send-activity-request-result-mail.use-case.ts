@@ -4,13 +4,14 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { activityRequestMail } from '../../domain/activity-request-mail';
 import type { StoredActivityAssignment } from '../../domain/seller-business-activities';
 import type { SellerMailPolicy, SellerOwnerContact } from '../ports/ai-access-notice.ports';
 import type { BusinessActivityLabels } from '../ports/business-activity-directory';
 import type { SellerActivityChangeRequestRepository } from '../ports/seller-activity-change-request.repository';
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
+import { activityRequestMail } from '../seller-mails';
 
 export interface SendActivityRequestResultMailDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -19,6 +20,7 @@ export interface SendActivityRequestResultMailDependencies {
   readonly activityLabels: BusinessActivityLabels;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: SellerMailPolicy;
 }
 
@@ -105,19 +107,19 @@ export class SendActivityRequestResultMail extends UseCase<
         skipped = 'recipient.none';
       } else {
         const names = await this.#names(context, now);
-        const composed = activityRequestMail({
-          outcome: request.status,
-          main: names.main,
-          others: names.others,
-          reason: request.status === 'turned-down' ? request.decisionReason : null,
-        });
+        const composed = activityRequestMail(
+          {
+            outcome: request.status,
+            main: names.main,
+            others: names.others,
+            reason: request.status === 'turned-down' ? request.decisionReason : null,
+          },
+          await deps.mailTexts.inForce(market),
+        );
         await deps.transport.send({
-          mail: `sellers.activity-request.${request.status}`,
+          ...composed,
           to,
           from: deps.mailPolicy.sender(market),
-          subject: composed.subject,
-          text: composed.text,
-          family: 'account',
           marketId: market.marketId,
         });
       }

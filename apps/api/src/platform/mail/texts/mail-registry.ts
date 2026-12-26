@@ -1,6 +1,11 @@
 import type { MailFamily } from '../layout/email-tokens';
 import type { MailTexts } from './mail-parts';
 import { MAIL_PARTS as CATALOG_MAILS } from './english-parts/catalog-mails';
+import { MAIL_PARTS as CERTIFICATE_MAILS } from './english-parts/certificate-mails';
+import {
+  MAIL_PARTS as STORE_MAILS,
+  STATE_PARTS as STORE_STATES,
+} from './english-parts/store-mails';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
@@ -32,6 +37,8 @@ export type MailTopic =
 export interface MailState {
   readonly id: string;
   readonly sentWhen: string;
+  /** Its own typed parts, when the mail has them. */
+  readonly texts?: MailTexts;
 }
 
 export interface MailDefinition {
@@ -47,9 +54,17 @@ export interface MailDefinition {
    * admin's account must not be able to disarm the warnings about it.
    */
   readonly access: 'editable' | 'view-only';
+  /**
+   * `fixed`: an edit neither adds nor leaves out a paragraph, because the mail says what a certificate
+   * counts for. A mail with the topic `security` never does.
+   */
+  readonly paragraphs?: 'fixed';
   /** Absent: the mail always says the same. */
   readonly states?: readonly MailState[];
-  /** Null: the mail has no typed parts yet, and its layout is read from its plain text. */
+  /**
+   * Null: the mail has no typed parts yet, and its layout is read from its plain text; or each of its
+   * states has its own. Ask {@link mailTextsOf}.
+   */
   readonly texts: MailTexts | null;
 }
 
@@ -77,6 +92,9 @@ const typed = (
 });
 const sellerTyped = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>) =>
   typed(texts, { ...base, recipient: 'seller' });
+/** A certificate mail of `certification`. */
+const certificate = (texts: MailTexts, base: Pick<Base, 'name' | 'sentWhen'>) =>
+  sellerTyped(texts, { ...base, topic: 'certificates', paragraphs: 'fixed' });
 
 const customer = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'customer', ...base });
 const seller = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'seller', ...base });
@@ -373,26 +391,40 @@ export const MAILS = {
     topic: 'account',
     sentWhen: 'when a seller submits the application',
     states: [
-      { id: 'first', sentWhen: 'when the application is submitted for the first time' },
-      { id: 'again', sentWhen: 'when the application is submitted again' },
+      {
+        id: 'first',
+        sentWhen: 'when the application is submitted for the first time',
+        texts: STORE_STATES['sellers.application-receipt'].first,
+      },
+      {
+        id: 'again',
+        sentWhen: 'when the application is submitted again',
+        texts: STORE_STATES['sellers.application-receipt'].again,
+      },
     ],
   }),
-  'sellers.changes-requested': seller({
+  'sellers.changes-requested': sellerTyped(STORE_MAILS['sellers.changes-requested'], {
     name: 'Changes needed in the application',
     topic: 'account',
     sentWhen: 'when an admin asks for changes in an application',
   }),
-  'sellers.activity-request.approved': seller({
-    name: 'Business activity change approved',
-    topic: 'account',
-    sentWhen: 'when an admin approves a change of business activity',
-  }),
-  'sellers.activity-request.turned-down': seller({
-    name: 'Business activity change turned down',
-    topic: 'account',
-    sentWhen: 'when an admin turns down a change of business activity',
-  }),
-  'sellers.ai-access-enabled': seller({
+  'sellers.activity-request.approved': sellerTyped(
+    STORE_MAILS['sellers.activity-request.approved'],
+    {
+      name: 'Business activity change approved',
+      topic: 'account',
+      sentWhen: 'when an admin approves a change of business activity',
+    },
+  ),
+  'sellers.activity-request.turned-down': sellerTyped(
+    STORE_MAILS['sellers.activity-request.turned-down'],
+    {
+      name: 'Business activity change turned down',
+      topic: 'account',
+      sentWhen: 'when an admin turns down a change of business activity',
+    },
+  ),
+  'sellers.ai-access-enabled': sellerTyped(STORE_MAILS['sellers.ai-access-enabled'], {
     name: 'Write with AI available',
     topic: 'account',
     sentWhen: 'when an admin turns on Write with AI for a seller',
@@ -519,49 +551,61 @@ export const MAILS = {
     topic: 'certificates',
     sentWhen: 'before a product certificate its products rely on ends',
   }),
-  'certification.decision.approved': seller({
-    name: 'Certificate approved',
-    topic: 'certificates',
-    sentWhen: 'when its certificate is approved',
-  }),
-  'certification.decision.changes-requested': seller({
-    name: 'Certificate needs changes',
-    topic: 'certificates',
-    sentWhen: 'when a reviewer asks for changes to its certificate',
-  }),
-  'certification.decision.declined': seller({
-    name: 'Certificate not accepted',
-    topic: 'certificates',
-    sentWhen: 'when its certificate is declined',
-  }),
-  'certification.decision.revoked': seller({
-    name: 'Certificate revoked',
-    topic: 'certificates',
-    sentWhen: 'when its approved certificate is revoked',
-  }),
-  'certification.issuer-request.issuer-added': seller({
-    name: 'Requested issuer listed',
-    topic: 'certificates',
-    sentWhen: 'when an issuer the seller asked about is added',
-  }),
-  'certification.issuer-request.not-accepted': seller({
-    name: 'Requested issuer not listed',
-    topic: 'certificates',
-    sentWhen: 'when an issuer the seller asked about cannot be added',
-  }),
-  'certification.issuer-derecognised': seller({
-    name: 'Issuer no longer recognised',
-    topic: 'certificates',
-    sentWhen: 'when the issuer of its certificate is no longer recognised',
-  }),
-  'certification.expiry.warning': seller({
+  'certification.decision.approved': certificate(
+    CERTIFICATE_MAILS['certification.decision.approved'],
+    {
+      name: 'Certificate approved',
+      sentWhen: 'when its certificate is approved',
+    },
+  ),
+  'certification.decision.changes-requested': certificate(
+    CERTIFICATE_MAILS['certification.decision.changes-requested'],
+    {
+      name: 'Certificate needs changes',
+      sentWhen: 'when a reviewer asks for changes to its certificate',
+    },
+  ),
+  'certification.decision.declined': certificate(
+    CERTIFICATE_MAILS['certification.decision.declined'],
+    {
+      name: 'Certificate not accepted',
+      sentWhen: 'when its certificate is declined',
+    },
+  ),
+  'certification.decision.revoked': certificate(
+    CERTIFICATE_MAILS['certification.decision.revoked'],
+    {
+      name: 'Certificate revoked',
+      sentWhen: 'when its approved certificate is revoked',
+    },
+  ),
+  'certification.issuer-request.issuer-added': certificate(
+    CERTIFICATE_MAILS['certification.issuer-request.issuer-added'],
+    {
+      name: 'Requested issuer listed',
+      sentWhen: 'when an issuer the seller asked about is added',
+    },
+  ),
+  'certification.issuer-request.not-accepted': certificate(
+    CERTIFICATE_MAILS['certification.issuer-request.not-accepted'],
+    {
+      name: 'Requested issuer not listed',
+      sentWhen: 'when an issuer the seller asked about cannot be added',
+    },
+  ),
+  'certification.issuer-derecognised': certificate(
+    CERTIFICATE_MAILS['certification.issuer-derecognised'],
+    {
+      name: 'Issuer no longer recognised',
+      sentWhen: 'when the issuer of its certificate is no longer recognised',
+    },
+  ),
+  'certification.expiry.warning': certificate(CERTIFICATE_MAILS['certification.expiry.warning'], {
     name: 'Certificate expires soon',
-    topic: 'certificates',
     sentWhen: 'some weeks before its certificate expires',
   }),
-  'certification.expiry.expired': seller({
+  'certification.expiry.expired': certificate(CERTIFICATE_MAILS['certification.expiry.expired'], {
     name: 'Certificate expired',
-    topic: 'certificates',
     sentWhen: 'when its certificate has expired',
   }),
   // ---- agents ----
@@ -654,6 +698,33 @@ export const TRANSLATED_MAILS = {
   ...AUTOMATIC_MAILS,
   ...POINTS_MAILS,
 } as const;
-/** The mails that have typed parts, with them. */
-export const TYPED_MAILS = { ...TRANSLATED_MAILS, ...CATALOG_MAILS } as const;
+/** The mails that have typed parts and always say the same, with them. */
+export const TYPED_MAILS = {
+  ...TRANSLATED_MAILS,
+  ...CATALOG_MAILS,
+  ...CERTIFICATE_MAILS,
+  ...STORE_MAILS,
+} as const;
 export type TypedMailId = keyof typeof TYPED_MAILS;
+
+/** A mail that is composed from its parts: one text, or one for each of its states. */
+export type MailWithPartsId = TypedMailId | keyof typeof STORE_STATES;
+
+/** The states of a mail; a single null for a mail without states. */
+export const stateIdsOf = (id: RegisteredMailId): readonly (string | null)[] =>
+  mailDefinition(id).states?.map((state) => state.id) ?? [null];
+
+/** The typed parts of a mail in one of its states; null when it has no such state, or no parts. */
+export function mailTextsOf(id: RegisteredMailId, stateId: string | null): MailTexts | null {
+  const { states, texts } = mailDefinition(id);
+  if (stateId === null) return states === undefined ? texts : null;
+  const state = states?.find((candidate) => candidate.id === stateId);
+  return state === undefined ? null : (state.texts ?? texts);
+}
+
+/** Every mail that is composed from its parts, in the order of the registry. */
+export const MAILS_WITH_PARTS: readonly MailWithPartsId[] = (
+  Object.keys(MAILS) as RegisteredMailId[]
+).filter((id): id is MailWithPartsId =>
+  stateIdsOf(id).every((stateId) => mailTextsOf(id, stateId) !== null),
+);

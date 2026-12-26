@@ -12,6 +12,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/su
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { ConfigSellerMailPolicy } from '../../infrastructure/ai-access-notice-adapters';
@@ -58,6 +59,7 @@ function setUp(
     contacts: {
       emailOf: () => Promise.resolve(options.address === undefined ? OWNER : options.address),
     },
+    mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
     transport: {
       send: (message) => {
         if (mail.failing) return Promise.reject(new Error('mail is down'));
