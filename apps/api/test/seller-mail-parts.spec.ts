@@ -15,6 +15,21 @@ import {
   variantRequestMail,
   type SellerMail,
 } from '../src/modules/catalog/application/seller-mails';
+import {
+  approvedMail,
+  changesRequestedMail as certificateChangesMail,
+  declinedMail,
+  expiredMail,
+  expiryWarningMail,
+  issuerAddedMail,
+  issuerDerecognisedMail,
+  issuerNotAcceptedMail,
+  revokedMail,
+} from '../src/modules/certification/domain/decision-mail';
+import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
+import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
+import { applicationReceiptMail } from '../src/modules/sellers/domain/application-receipt-mail';
+import { changesRequestedMail } from '../src/modules/sellers/domain/changes-requested-mail';
 import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-transport';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
 import { TYPED_MAILS } from '../src/platform/mail/texts/mail-registry';
@@ -224,6 +239,89 @@ function mails(): Readonly<Record<string, SellerMail>> {
   };
 }
 
+/** The mails of `certification` and `sellers` (PR 2.4). */
+function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
+  const halal = { typeCode: 'halal' };
+  const reasonLabel = 'The scan is not readable';
+  const oddType = { typeCode: 'A\u202eB\r\n{reason} <b> & $&' };
+  const receipt = {
+    resubmission: false,
+    submittedAt: '25 December 2026 at 11:00 am AEST',
+    signInPage: `${PANEL}/sign-in`,
+  };
+  const activity = { main: 'Grocery', others: ['Butcher', 'Bakery'], reason: null };
+  const O = <T extends { subject: string; text: string }>(mail: T) =>
+    ({
+      mail: 'x',
+      family: 'account',
+      subject: mail.subject,
+      text: mail.text,
+    }) as unknown as SellerMail;
+  return {
+    'certificate.approved': O(approvedMail(halal)),
+    'certificate.approved:odd': O(approvedMail(oddType)),
+    'certificate.changes-requested': O(certificateChangesMail({ ...halal, reasonLabel })),
+    'certificate.changes-requested:no-reason': O(
+      certificateChangesMail({ ...halal, reasonLabel: null }),
+    ),
+    'certificate.declined': O(declinedMail({ ...halal, reasonLabel })),
+    'certificate.declined:no-reason': O(declinedMail({ ...halal, reasonLabel: null })),
+    'certificate.revoked': O(revokedMail({ ...halal, reasonLabel })),
+    'certificate.revoked:no-reason': O(revokedMail({ ...halal, reasonLabel: null })),
+    'certificate.revoked:odd': O(revokedMail({ ...oddType, reasonLabel: ODD })),
+    'certificate.issuer-added': O(issuerAddedMail(halal)),
+    'certificate.issuer-not-accepted': O(issuerNotAcceptedMail({ ...halal, reasonLabel })),
+    'certificate.issuer-not-accepted:no-reason': O(
+      issuerNotAcceptedMail({ ...halal, reasonLabel: null }),
+    ),
+    'certificate.expiry-warning': O(
+      expiryWarningMail({ ...halal, expiryDate: '2026-12-31', submitBy: '2026-12-17' }),
+    ),
+    'certificate.expiry-warning:now': O(
+      expiryWarningMail({ ...halal, expiryDate: '2026-12-31', submitBy: null }),
+    ),
+    'certificate.expired': O(expiredMail({ ...halal, expiryDate: '2026-12-31' })),
+    'certificate.issuer-derecognised': O(
+      issuerDerecognisedMail({ ...halal, issuerName: 'Example Halal Council' }),
+    ),
+    'certificate.issuer-derecognised:odd': O(
+      issuerDerecognisedMail({ ...oddType, issuerName: `${ODD}\r\nBcc: x` }),
+    ),
+    'store.application-receipt': O(applicationReceiptMail(receipt)),
+    'store.application-receipt:no-page': O(
+      applicationReceiptMail({ ...receipt, signInPage: null }),
+    ),
+    'store.application-receipt:again': O(
+      applicationReceiptMail({ ...receipt, resubmission: true }),
+    ),
+    'store.changes-requested': O(changesRequestedMail({ signInPage: `${PANEL}/sign-in` })),
+    'store.changes-requested:no-page': O(changesRequestedMail({ signInPage: null })),
+    'store.ai-access-enabled': O(aiAccessEnabledMail()),
+    'store.activity-approved': O(activityRequestMail({ ...activity, outcome: 'approved' })),
+    'store.activity-approved:none': O(
+      activityRequestMail({ outcome: 'approved', main: null, others: [], reason: null }),
+    ),
+    'store.activity-turned-down': O(
+      activityRequestMail({
+        ...activity,
+        outcome: 'turned-down',
+        reason: 'Please add your food business licence to your documents first.',
+      }),
+    ),
+    'store.activity-turned-down:no-reason': O(
+      activityRequestMail({ ...activity, outcome: 'turned-down' }),
+    ),
+    'store.activity-turned-down:lines': O(
+      activityRequestMail({
+        ...activity,
+        main: ODD,
+        outcome: 'turned-down',
+        reason: `${ODD}\n\nPlease send it again, with the licence`,
+      }),
+    ),
+  };
+}
+
 async function layOut(mail: SellerMail): Promise<OutgoingMail> {
   const sent: OutgoingMail[] = [];
   const adapter = {
@@ -255,13 +353,16 @@ it('covers every mail of catalog', () => {
   expect(new Set(Object.values(mails()).map(({ mail }) => mail))).toEqual(new Set(ids));
 });
 
-describe.each(Object.entries(mails()))('%s', (_name, mail) => {
-  it('is what the seller got before, byte by byte', async () => {
-    const { subject, text, html } = await layOut(mail);
-    expect({
-      subject,
-      text,
-      htmlSha256: createHash('sha256').update(html!).digest('hex'),
-    }).toMatchSnapshot();
-  });
-});
+describe.each(Object.entries({ ...mails(), ...certificateAndStoreMails() }))(
+  '%s',
+  (_name, mail) => {
+    it('is what the seller got before, byte by byte', async () => {
+      const { subject, text, html } = await layOut(mail);
+      expect({
+        subject,
+        text,
+        htmlSha256: createHash('sha256').update(html!).digest('hex'),
+      }).toMatchSnapshot();
+    });
+  },
+);

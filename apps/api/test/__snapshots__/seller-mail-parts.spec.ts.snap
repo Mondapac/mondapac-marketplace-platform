@@ -299,6 +299,381 @@ C
 }
 `;
 
+exports[`certificate.approved is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "8a39a2eb67c1185b6ee0d492bd59577c2e767f3a573696220a9546fba5bc4f95",
+  "subject": "Your certificate was approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate was approved
+
+Your halal certificate was reviewed and approved.
+
+Open your seller panel to see its status and the date by which it needs renewing.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.approved:odd is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "31b1a660dc80bb7c8c1f746a097bbe5db74bbbacfebceddda8dbec085adc2f18",
+  "subject": "Your certificate was approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate was approved
+
+Your A B {reason} <b> & $& certificate was reviewed and approved.
+
+Open your seller panel to see its status and the date by which it needs renewing.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.changes-requested is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "b4a5c371e03a5c3862e2804a337804cc5ca46c29eafcb99befecca972c970450",
+  "subject": "Changes are needed on your certificate",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Changes are needed on your certificate
+
+We reviewed your halal certificate and need you to change something.
+
+Reason: The scan is not readable
+
+Open your seller panel, correct the certificate and submit it again.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.changes-requested:no-reason is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "75c7e94a94b6f4fea08ebe01176714fe565a2d623c26085bc2a4364a1c31c1f2",
+  "subject": "Changes are needed on your certificate",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Changes are needed on your certificate
+
+We reviewed your halal certificate and need you to change something.
+
+Open your seller panel, correct the certificate and submit it again.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.declined is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "c87bc9490c04ffec2bc57b27a7f37af24519c47d70d59db670ee3e2276c4bc1c",
+  "subject": "Your certificate was not accepted",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate was not accepted
+
+We reviewed your halal certificate and could not accept it.
+
+Reason: The scan is not readable
+
+You can add a new certificate in your seller panel.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.declined:no-reason is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "96c50e573708723bced0130bf2aa3dcdabb4653b63a7ce68731dad901a63eb39",
+  "subject": "Your certificate was not accepted",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate was not accepted
+
+We reviewed your halal certificate and could not accept it.
+
+You can add a new certificate in your seller panel.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.expired is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "25d72db7edda37fa1c6e5c5866559cf3a9ed4db14e5025b240f4055e98d9ef15",
+  "subject": "Your certificate has expired",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate has expired
+
+Your halal certificate expired at the end of 2026-12-31, your local time.
+
+Your offers no longer show the halal certification. Submit a renewed certificate in your seller panel; the certification comes back once it is approved.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.expiry-warning is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "81b4c91e1d72c031b8f62edc84ae8469e55bb1a2979c143dbe8a55320324cf33",
+  "subject": "Your certificate expires on 2026-12-31",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate expires on 2026-12-31
+
+Your halal certificate is valid until the end of 2026-12-31, your local time.
+
+After that, your offers can no longer show the halal certification, and offers that rely on it cannot be bought with it, until a renewed certificate is approved.
+
+Please submit your renewed certificate by 2026-12-17, so it can be reviewed before it expires.
+
+Open your seller panel to renew it.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.expiry-warning:now is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "afb9e408a109a4d6d16dcaaceab6497f3777cb30a93375f2777e643f7d2e9930",
+  "subject": "Your certificate expires on 2026-12-31",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate expires on 2026-12-31
+
+Your halal certificate is valid until the end of 2026-12-31, your local time.
+
+After that, your offers can no longer show the halal certification, and offers that rely on it cannot be bought with it, until a renewed certificate is approved.
+
+Please submit your renewed certificate now, so it can be reviewed before it expires.
+
+Open your seller panel to renew it.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.issuer-added is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "967d4fe3183e6a840421606cbf4ff4d77ac6a72b28b649d9ed28c38d4a080ff3",
+  "subject": "The issuer you asked about is now listed",
+  "text": "MONDAPAC
+--------------------------------------------
+
+The issuer you asked about is now listed
+
+We checked your request for a missing halal issuer and added the issuer to the list.
+
+Open your seller panel, choose the issuer in your certificate and submit it for review.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.issuer-derecognised is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "92cbd260013b79c480a6fc692ae39afa29f51e0b4c2d48ae64541821e3a6126f",
+  "subject": "Your certificate no longer counts",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate no longer counts
+
+We no longer recognise Example Halal Council as an issuer of halal certificates. Your halal certificate from this issuer stopped counting at once.
+
+Your offers no longer show the halal certification. To show it again, add a certificate from an issuer we recognise in your seller panel and submit it for review.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.issuer-derecognised:odd is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "49bc36747d26ce51bef8fbffa0dd6d4e41dd6779bc5e347ac3cfad494d582dd0",
+  "subject": "Your certificate no longer counts",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate no longer counts
+
+We no longer recognise Büyük {reason} <b> & "Sons": No. 5 $& Bcc: x as an issuer of A B {reason} <b> & $& certificates. Your A B {reason} <b> & $& certificate from this issuer stopped counting at once.
+
+Your offers no longer show the A B {reason} <b> & $& certification. To show it again, add a certificate from an issuer we recognise in your seller panel and submit it for review.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.issuer-not-accepted is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "9e66f41b5f6034ea32fa6befbcc79705fd75d468055fafa84eb50f7095752630",
+  "subject": "We could not add the issuer you asked about",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We could not add the issuer you asked about
+
+We checked your request for a missing halal issuer and could not add it to the list.
+
+Reason: The scan is not readable
+
+You can choose another listed issuer in your seller panel, or contact support.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.issuer-not-accepted:no-reason is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "14afd538c58627f7b6ba3b1528277e52f95779e950ad2d0a0b9f98c0b3f45c24",
+  "subject": "We could not add the issuer you asked about",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We could not add the issuer you asked about
+
+We checked your request for a missing halal issuer and could not add it to the list.
+
+You can choose another listed issuer in your seller panel, or contact support.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.revoked is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "f7e7062772a349db6e2c3bb7e336410f6c768be903d9282bd55b78ee8f6c77cf",
+  "subject": "Your certificate was revoked",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate was revoked
+
+Your halal certificate has been revoked and no longer counts.
+
+Reason: The scan is not readable
+
+Your offers no longer show the halal certification. You can add a new certificate in your seller panel; the certification comes back once it is approved.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.revoked:no-reason is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "ab07b39d1b478fc19c5fc74df90715ff08858e2510831bc5a33c2c39dfb6a69a",
+  "subject": "Your certificate was revoked",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate was revoked
+
+Your halal certificate has been revoked and no longer counts.
+
+Your offers no longer show the halal certification. You can add a new certificate in your seller panel; the certification comes back once it is approved.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`certificate.revoked:odd is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "aba0b4c0198ed887d8d02b9717b17dc9dec02154fab1bedc65bdee7b84435da3",
+  "subject": "Your certificate was revoked",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your certificate was revoked
+
+Your A B {reason} <b> & $& certificate has been revoked and no longer counts.
+
+Reason: Büyük {reason} <b> & "Sons": No. 5 $&
+
+Your offers no longer show the A B {reason} <b> & $& certification. You can add a new certificate in your seller panel; the certification comes back once it is approved.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`certificate-expiry is what the seller got before, byte by byte 1`] = `
 {
   "htmlSha256": "752ac352d134ff1a116f4f0c81405002bc367d8bd096d695437a3f5e989f7c0b",
@@ -431,6 +806,281 @@ The Mondapac team
 
 --------------------------------------------
 This email was sent by Mondapac.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.activity-approved is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "2f217d78adea5183cd53cd01708a337bf6d32f8361df5ebf9f2e446336183342",
+  "subject": "Your business activity change was approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your business activity change was approved
+
+Mondapac approved your request to change the business activities of your store. Your store now has:
+
+Main activity: Grocery
+Other activities: Butcher, Bakery
+
+You can offer products in the departments these activities open. You can see them under Store profile in your seller panel.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.activity-approved:none is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "819a417a003d6542e4a6a45992151565974dca0d42f0275982d90524fa005e67",
+  "subject": "Your business activity change was approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your business activity change was approved
+
+Mondapac approved your request to change the business activities of your store. Your store now has:
+
+Main activity: none
+Other activities: none
+
+You can offer products in the departments these activities open. You can see them under Store profile in your seller panel.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.activity-turned-down is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "ed8e1033f84704bbe2eeafecc9d04254844928742bc1470883091e5d549d20f3",
+  "subject": "Your business activity change was not approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your business activity change was not approved
+
+Mondapac did not approve your request to change the business activities of your store. Your store keeps:
+
+Main activity: Grocery
+Other activities: Butcher, Bakery
+
+Reason: Please add your food business licence to your documents first.
+
+You can send a new request from Store profile in your seller panel.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.activity-turned-down:lines is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "26b336ae64f8555574c1b193b35ca2f3bd1fe6f0b7345ea90282f51fbca6832b",
+  "subject": "Your business activity change was not approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your business activity change was not approved
+
+Mondapac did not approve your request to change the business activities of your store. Your store keeps:
+
+Main activity: Büyük {reason} <b> & "Sons": No. 5 $&
+Other activities: Butcher, Bakery
+
+Reason: Büyük {reason} <b> & "Sons": No. 5 $&
+
+Please send it again, with the licence
+
+You can send a new request from Store profile in your seller panel.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.activity-turned-down:no-reason is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "2c7fa83dd7f5cf2127807897ce8c0720c1a00d4699f35586bc2b7d3fb75369de",
+  "subject": "Your business activity change was not approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your business activity change was not approved
+
+Mondapac did not approve your request to change the business activities of your store. Your store keeps:
+
+Main activity: Grocery
+Other activities: Butcher, Bakery
+
+You can send a new request from Store profile in your seller panel.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.ai-access-enabled is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "8aece1ae48726083d4248ce3c340910eb9cdabe33ecb1b46fe4b71300454e18c",
+  "subject": "Write with AI is now available in your seller panel",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Write with AI is now available in your seller panel
+
+Mondapac has switched on Write with AI for your store. It is a button in the product description form that drafts a description for you.
+
+You stay in control. It only suggests text: you read it, change it and save it yourself, and nothing is published until you submit it. Check the text before you save it, especially any claim about certification, ingredients or allergens.
+
+It works only from the product details you enter in that form. It is not given your sales, orders, customers or payment details.
+
+Using it is optional. If you would rather not have it, ask the Mondapac team and we will switch it off for your store.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.application-receipt is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "022278309bfe86602a894015ed77fff2d1dc15dbd63755ea07762501d3863e2f",
+  "subject": "We have your Mondapac seller application",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We have your application
+
+Thank you for submitting your seller application. We got your business and shop details on 25 December 2026 at 11:00 am AEST. We'll review them and email you when there's a decision.
+
+You don't need to do anything until then. If you change your details while you wait, your submission is withdrawn and you'll need to submit again. Your details stay saved.
+
+View your application (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.application-receipt:again is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "dba7cbc36bea893b8887b9a59d53dde05dcd3d5d5165d58a79c57f71b3d2bce0",
+  "subject": "We have your Mondapac seller application again",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We have your application again
+
+Thank you for submitting your seller application again. We got your business and shop details on 25 December 2026 at 11:00 am AEST. We'll review them and email you when there's a decision.
+
+You don't need to do anything until then. If you change your details while you wait, your submission is withdrawn and you'll need to submit again. Your details stay saved.
+
+View your application (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.application-receipt:no-page is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "f6cb4552984d89db4b7667d9a57e5fbc9cf98d7473b194193c1bae27f4db0f6c",
+  "subject": "We have your Mondapac seller application",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We have your application
+
+Thank you for submitting your seller application. We got your business and shop details on 25 December 2026 at 11:00 am AEST. We'll review them and email you when there's a decision.
+
+You don't need to do anything until then. If you change your details while you wait, your submission is withdrawn and you'll need to submit again. Your details stay saved.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.changes-requested is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "c47333272d4ccf5144836df12e63ff4a54b9f7ab7eb936f967f875f9311048c2",
+  "subject": "Your Mondapac seller application needs changes",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your application needs changes
+
+We've looked at your seller application, and we need you to change some details before we can decide.
+
+Sign in to see what to change, then submit your application again. The details you gave us are saved, so you only need to fix what we ask for.
+
+See what to change (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.changes-requested:no-page is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "b9daa075e8b5574a74c6cf3bf386b8c8e0e2b940ac167aff50daf25a9d50ba63",
+  "subject": "Your Mondapac seller application needs changes",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your application needs changes
+
+We've looked at your seller application, and we need you to change some details before we can decide.
+
+Sign in to see what to change, then submit your application again. The details you gave us are saved, so you only need to fix what we ask for.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
 Need help? s@x.test
 C
 ",
