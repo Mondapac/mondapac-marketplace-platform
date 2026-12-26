@@ -21,9 +21,10 @@ import {
   type FieldChange,
   type SaveResult,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { listText } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { SettingsConflictView } from './conflict-view.tsx';
 import { useChangeHistory } from './last-changed.tsx';
@@ -71,12 +72,20 @@ const FIELD_LABEL: Record<SellerFieldKey, string> = {
   reason: 'reason.label',
 };
 
-function shownValue(key: keyof typeof LABEL, form: SellerAssistantForm, t: Translate): string {
+function shownValue(
+  key: keyof typeof LABEL,
+  form: SellerAssistantForm,
+  t: Translate,
+  locale: string,
+): string {
   if (key === 'enabled') return t(`${P}.status.${form.enabled ? 'on' : 'off'}`);
   if (key === 'features') {
     return form.features.length === 0
       ? t(`${P}.features.none`)
-      : form.features.map((feature) => t(`${P}.features.${feature}`)).join(', ');
+      : listText(
+          form.features.map((feature) => t(`${P}.features.${feature}`)),
+          locale,
+        );
   }
   if (key === 'retention') return t(`${P}.retention.${form.retention}`);
   return form[key].trim();
@@ -86,15 +95,16 @@ function changesOf(
   saved: SellerAssistantSettingsAnswer,
   draft: SellerAssistantForm,
   t: Translate,
+  locale: string,
 ): readonly FieldChange[] {
   const baseline = sellerFormOf(saved.settings);
   return (Object.keys(LABEL) as (keyof typeof LABEL)[])
-    .filter((key) => shownValue(key, draft, t) !== shownValue(key, baseline, t))
+    .filter((key) => shownValue(key, draft, t, locale) !== shownValue(key, baseline, t, locale))
     .map((key) => ({
       key,
       label: t(`${P}.${LABEL[key]}`),
-      saved: shownValue(key, baseline, t),
-      yours: shownValue(key, draft, t),
+      saved: shownValue(key, baseline, t, locale),
+      yours: shownValue(key, draft, t, locale),
     }));
 }
 
@@ -115,6 +125,7 @@ export function SellerAssistantSettingsPanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const guarded = useGuardedCall();
   const [refusedKeys, setRefusedKeys] = useState<readonly SellerFieldKey[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -124,7 +135,7 @@ export function SellerAssistantSettingsPanel({
     toDraft,
     versionOf,
     reload,
-    changes: (saved, draft) => changesOf(saved, draft, t),
+    changes: (saved, draft) => changesOf(saved, draft, t, locale),
   });
   const answer = settings.saved;
   const changeHistory = useChangeHistory(answer.lastChanged, SELLER_ASSISTANT_HISTORY_PATH);
@@ -251,7 +262,7 @@ export function SellerAssistantSettingsPanel({
         {plansNote}
         <SettingsSection title={t(`${P}.summary.title`)}>
           <div className="px-5 py-4">
-            <DataList rows={summaryRows(answer.settings, t)} missing="-" />
+            <DataList rows={summaryRows(answer.settings, t, locale)} missing="-" />
           </div>
         </SettingsSection>
       </SettingsPage>
@@ -393,7 +404,11 @@ export function SellerAssistantSettingsPanel({
   );
 }
 
-function summaryRows(settings: SellerAssistantSettings, t: Translate): DataListRow[] {
+function summaryRows(
+  settings: SellerAssistantSettings,
+  t: Translate,
+  locale: string,
+): DataListRow[] {
   return [
     {
       label: t(`${P}.enabled.label`),
@@ -408,7 +423,10 @@ function summaryRows(settings: SellerAssistantSettings, t: Translate): DataListR
       value:
         settings.features.length === 0
           ? t(`${P}.features.none`)
-          : settings.features.map((feature) => t(`${P}.features.${feature}`)).join(', '),
+          : listText(
+              settings.features.map((feature) => t(`${P}.features.${feature}`)),
+              locale,
+            ),
     },
     { label: t(`${P}.user-rate.label`), value: String(settings.userMessagesPer10Minutes) },
     { label: t(`${P}.files-per-hour.label`), value: String(settings.sellerFilesPerHour) },

@@ -4,6 +4,7 @@ import { CARD_TABLE, PageHeader } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { partsText } from '../../shared/intl.ts';
 import { SiteMenuStatusBadges } from './site-menu-parts.tsx';
 import {
   BROWSE_MENU_PATH,
@@ -94,12 +95,14 @@ export function SiteMenusList({
                 <td className={CARD_TABLE.labelled} data-label={t('list.col.changed')}>
                   {row.updatedAt === null
                     ? t('list.never')
-                    : [
-                        shortInstantInZone(row.updatedAt, locale, zone, true),
-                        row.updatedBy?.displayName,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
+                    : partsText(
+                        [
+                          shortInstantInZone(row.updatedAt, locale, zone, true),
+                          row.updatedBy?.displayName,
+                        ].filter((part) => part !== undefined),
+                        locale,
+                        ', ',
+                      )}
                 </td>
               </tr>
             ))}

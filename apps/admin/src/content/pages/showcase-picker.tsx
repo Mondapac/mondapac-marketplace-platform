@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, Dialog, RadioGroup, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { partsText } from '../../shared/intl.ts';
 import { fitsKind, problemOf } from '../showcases/showcase-add-to-page.tsx';
 import {
   MAX_SHOWCASES_PER_PAGE,
@@ -50,6 +51,7 @@ export function ShowcasePickerDialog({
   readonly onPage: (page: PageDetail) => void;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.pages.editor.showcase-picker');
   const status = useTranslations('content.showcases.status');
   const layouts = useTranslations('content.showcases.layout');
@@ -111,8 +113,11 @@ export function ShowcasePickerDialog({
           : t('shows-now', { count: info.count });
     return {
       value: item.id,
-      label: `${item.internalName} · ${known}${layout === null ? '' : ` · ${layout}`}`,
-      help: [reason, now].filter((part) => part !== null).join(' · '),
+      label: partsText([item.internalName, known, ...(layout === null ? [] : [layout])], locale),
+      help: partsText(
+        [reason, now].filter((part) => part !== null),
+        locale,
+      ),
       disabled: reason !== null,
     };
   });

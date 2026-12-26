@@ -50,7 +50,8 @@ const Glyph = ({ name }: { readonly name: string | null }) =>
 /**
  * A drawing of the left menu as buyers get it from this draft: on a computer the side menu with its
  * "Show more" button, on a phone the end of the Browse drawer, where every link shows at once.
- * With no live link the site shows its usual links, and the preview says so.
+ * With no live link the site shows its usual links, and the preview says so. Left to right in every
+ * panel language, as the English site it draws.
  */
 export function LeftMenuPreview({
   device,
@@ -81,7 +82,10 @@ export function LeftMenuPreview({
   );
   if (device === 'mobile') {
     return (
-      <div className="mx-auto flex w-full max-w-[22rem] flex-col gap-3 rounded-lg border border-line bg-surface p-3">
+      <div
+        dir="ltr"
+        className="mx-auto flex w-full max-w-[22rem] flex-col gap-3 rounded-lg border border-line bg-surface p-3"
+      >
         <p className="m-0 text-sm font-semibold">{t('browse')}</p>
         <div aria-hidden="true" className="flex flex-col gap-1.5">
           {[70, 55, 60].map((width) => (
@@ -103,6 +107,7 @@ export function LeftMenuPreview({
   return (
     <nav
       aria-label={t('label')}
+      dir="ltr"
       className="flex w-full max-w-[15rem] flex-col gap-0.5 rounded-lg border border-line bg-surface p-2"
     >
       <p className="m-0 flex items-center gap-2 rounded-md bg-muted px-2 py-1.5 text-sm font-semibold">

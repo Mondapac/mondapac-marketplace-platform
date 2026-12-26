@@ -65,7 +65,9 @@ export function NameCard({
     <Card title={t('title')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="font-medium break-words">{name?.name ?? t('missing')}</p>
+          <p className="font-medium break-words">
+            <bdi>{name?.name ?? t('missing')}</bdi>
+          </p>
           <p className="text-sm text-fg-muted">{t('help')}</p>
         </div>
         {publisher ? (

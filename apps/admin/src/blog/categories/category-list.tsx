@@ -248,11 +248,11 @@ export function CategoryList({
                           : ''}
                       </span>
                     </span>
-                    <span className="hidden text-end tabular-nums md:block">
+                    <span className="hidden text-end rtl:text-start tabular-nums md:block">
                       <span className="sr-only">{t('column.live')}: </span>
                       {live}
                     </span>
-                    <span className="hidden text-end tabular-nums md:block">
+                    <span className="hidden text-end rtl:text-start tabular-nums md:block">
                       <span className="sr-only">{t('column.all')}: </span>
                       {all}
                     </span>

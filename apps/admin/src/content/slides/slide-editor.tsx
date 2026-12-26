@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
+import { listText } from '../../shared/intl.ts';
 import { BlockedWordsWarning, fieldKeyOf } from '../blocked-words-warning.tsx';
 import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
@@ -424,7 +425,7 @@ export function SlideEditor({
               {positions.length === 0
                 ? t('where-none')
                 : t('where', {
-                    positions: positions.map(positionLabel).join(', '),
+                    positions: listText(positions.map(positionLabel), locale),
                     window: span ?? '',
                     zone,
                   })}

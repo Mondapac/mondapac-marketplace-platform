@@ -141,7 +141,7 @@ function PreviewStage({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div ref={boxRef} data-testid="slider-preview" className="w-full min-w-0">
+      <div ref={boxRef} data-testid="slider-preview" dir="ltr" className="w-full min-w-0">
         {slide === undefined ? (
           <p className="m-0 rounded-lg border border-dashed border-line px-4 py-10 text-center text-sm text-fg-muted">
             {document.slides.length === 0 ? t('no-slides') : t('nothing')}

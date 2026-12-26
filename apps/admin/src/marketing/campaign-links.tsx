@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { PromotionStatusBadges } from '../promotions/promotion-labels.tsx';
 import { promotionHref } from '../promotions/types.ts';
+import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import {
   CampaignLinkDialog,
@@ -163,8 +164,10 @@ export function CampaignLinksSection({
         id: 'orders',
         header: t('col.orders'),
         numeric: true,
-        cell: ({ id }) =>
-          broughtBy(report, kind, id).orders?.toLocaleString(locale) ?? tc('report.held-back'),
+        cell: ({ id }) => {
+          const { orders } = broughtBy(report, kind, id);
+          return orders === null ? tc('report.held-back') : numberFormat(locale).format(orders);
+        },
       },
       {
         id: 'sales',
@@ -202,7 +205,7 @@ export function CampaignLinksSection({
       id: 'opens',
       header: t('col.opens'),
       numeric: true,
-      cell: ({ opens }) => opens.toLocaleString(locale),
+      cell: ({ opens }) => numberFormat(locale).format(opens),
     },
     ...resultColumns<CampaignLink>('link'),
     {

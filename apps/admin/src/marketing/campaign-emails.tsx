@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { CustomerGroup, CustomerGroupsAnswer } from '../customers/groups-types.ts';
 import { shortInstantInZone } from '../shared/format.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { numberFormat, partsText } from '../shared/intl.ts';
 import {
   EmailConfirmDialog,
   EmailScheduleDialog,
@@ -94,7 +94,7 @@ export function CampaignEmailsSection({
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
-  const number = (value: number) => value.toLocaleString(locale);
+  const number = (value: number) => numberFormat(locale).format(value);
 
   const load = useCallback(async () => {
     const [emails, links, groups] = await Promise.all([
@@ -192,7 +192,7 @@ export function CampaignEmailsSection({
         });
   const pageOf = ({ linkId }: CampaignEmail) => {
     const link = links.find((one) => one.id === linkId);
-    return link === undefined ? t('link.gone') : `${link.label} · ${link.path}`;
+    return link === undefined ? t('link.gone') : partsText([link.label, link.path], locale);
   };
   const usable = links.some((link) => link.active);
   const canAdd = manage && canEditCampaign(campaign.state);

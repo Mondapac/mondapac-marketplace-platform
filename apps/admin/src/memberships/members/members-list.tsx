@@ -29,6 +29,7 @@ import { callApi } from '../../api/client.ts';
 import { SalesSavedViews } from '../../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../../sales/sales-saved.ts';
 import { dayInZone } from '../../shared/format.ts';
+import { listText, partsText } from '../../shared/intl.ts';
 import { formatMinor } from '../../wallet/money.ts';
 import { MembersFilterPanel } from './filter-panel.tsx';
 import { GrantDialog, type GrantTarget } from './grant-dialog.tsx';
@@ -337,7 +338,9 @@ export function MembersList({
       corner: true,
       cell: (row) => (
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium wrap-anywhere">{row.plan?.name ?? t('no-level')}</span>
+          <span className="font-medium wrap-anywhere">
+            <bdi>{row.plan?.name ?? t('no-level')}</bdi>
+          </span>
           {row.pause === null ? null : (
             <span title={row.pause.reason}>
               <Badge tone="attention">{t('paused')}</Badge>
@@ -684,11 +687,16 @@ export function MembersList({
               onClose={() => setViews(null)}
               listKey={LIST_KEY}
               payload={payloadOf(query)}
-              summary={[
-                t(`view.${query.view}`),
-                ...filterChips.map(({ label }) => label),
-                ts('saved.summary-sort', { field: `${sortedBy.field}, ${sortedBy.order}` }),
-              ].join(' · ')}
+              summary={partsText(
+                [
+                  t(`view.${query.view}`),
+                  ...filterChips.map(({ label }) => label),
+                  ts('saved.summary-sort', {
+                    field: listText([sortedBy.field, sortedBy.order], locale),
+                  }),
+                ],
+                locale,
+              )}
               saved={saved}
               csrfToken={csrfToken}
               idPrefix="club-members"

@@ -154,10 +154,12 @@ export function CouponsList({
                     href={promotionHref(row.promotionId)}
                     className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                   >
-                    {row.name}
+                    <bdi>{row.name}</bdi>
                   </a>
                 ) : (
-                  <span className="font-semibold wrap-anywhere">{row.name}</span>
+                  <span className="font-semibold wrap-anywhere">
+                    <bdi>{row.name}</bdi>
+                  </span>
                 )}
                 <span className="text-sm wrap-anywhere text-fg-muted">
                   {row.code === null ? null : <span dir="ltr">{row.code} · </span>}

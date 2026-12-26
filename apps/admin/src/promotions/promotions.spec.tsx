@@ -633,6 +633,7 @@ describe('the page of one promotion', () => {
 describe('the rule in plain words', () => {
   // The key and its values, so the test reads which sentence a type picks.
   const words: RuleWords = {
+    locale: 'en-AU',
     t: (key, values) => (values === undefined ? key : `${key}${JSON.stringify(values)}`),
     money: (minor) => `m${minor}`,
     percent: (bps) => `${bps / 100}%`,

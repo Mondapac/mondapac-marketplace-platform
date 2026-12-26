@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, type RefObject } from 'react';
 import { formatInstantInZone } from '../../shared/format.ts';
+import { listText, partsText } from '../../shared/intl.ts';
 import type { DocumentProblem } from '../document-command.ts';
 import type {
   SiteMenuDocument,
@@ -167,13 +168,16 @@ export function Versions({
   const locale = useLocale();
   if (view.versions.length === 0) return <p className="m-0 text-fg-muted">{t('empty')}</p>;
   const changesOfVersion = ({ changes }: SiteMenuVersion) =>
-    [
-      ...(['added', 'removed', 'changed'] as const)
-        .filter((kind) => changes[kind] > 0)
-        .map((kind) => t(kind, { count: changes[kind] })),
-      ...(changes.reordered ? [t('reordered')] : []),
-      ...(changes.settings ? [settingText] : []),
-    ].join(', ');
+    listText(
+      [
+        ...(['added', 'removed', 'changed'] as const)
+          .filter((kind) => changes[kind] > 0)
+          .map((kind) => t(kind, { count: changes[kind] })),
+        ...(changes.reordered ? [t('reordered')] : []),
+        ...(changes.settings ? [settingText] : []),
+      ],
+      locale,
+    );
   return (
     <div className="flex flex-col gap-3">
       {blocked && canRestore ? (
@@ -193,13 +197,14 @@ export function Versions({
                   )}
                 </span>
                 <span className="text-sm text-fg-muted">
-                  {[
-                    formatInstantInZone(version.publishedAt, locale, zone),
-                    version.publishedBy?.displayName ?? '',
-                    changesOfVersion(version),
-                  ]
-                    .filter((part) => part !== '')
-                    .join(' · ')}
+                  {partsText(
+                    [
+                      formatInstantInZone(version.publishedAt, locale, zone),
+                      version.publishedBy?.displayName ?? '',
+                      changesOfVersion(version),
+                    ].filter((part) => part !== ''),
+                    locale,
+                  )}
                 </span>
               </span>
               {canRestore && !live ? (

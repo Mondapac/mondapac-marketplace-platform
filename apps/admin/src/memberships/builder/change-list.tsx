@@ -1,7 +1,8 @@
 'use client';
 
 import { Badge, Banner } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { listText } from '../../shared/intl.ts';
 import type { ConditionTree, Library, Offer, PlanConflict, VersionChange } from './types.ts';
 import type { PieceText } from './use-piece-text.ts';
 
@@ -18,6 +19,7 @@ export function ChangeList({
   readonly library: Library;
   readonly text: PieceText;
 }) {
+  const locale = useLocale();
   const t = useTranslations('memberships.builder');
 
   function labelOf({ part, key, before, after }: VersionChange): string {
@@ -50,7 +52,7 @@ export function ChangeList({
           ? t('change.not-in-plan')
           : text.benefitText({ key: key ?? '', value });
       case 'lifeCycle':
-        if (Array.isArray(value)) return value.join(', ') || t('none');
+        if (Array.isArray(value)) return listText(value, locale) || t('none');
         return value === null ? t('life.no-end') : t('unit.days', { count: Number(value) });
       case 'offers':
         return value === null ? t('change.not-in-plan') : text.offerText(value as Offer);

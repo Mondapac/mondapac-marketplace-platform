@@ -53,7 +53,9 @@ export function LinkForm({
           <span className="text-sm font-medium text-fg">{t('item.links-to')}</span>
           <div className="flex min-h-(--mp-size-control) min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-muted/40 px-3 py-1.5 text-sm">
             <span className="min-w-0">
-              <span className="block break-words">{known.name}</span>
+              <span className="block break-words">
+                <bdi>{known.name}</bdi>
+              </span>
               {known.detail === known.name ? null : (
                 <span className="block text-xs break-words text-fg-muted">{known.detail}</span>
               )}

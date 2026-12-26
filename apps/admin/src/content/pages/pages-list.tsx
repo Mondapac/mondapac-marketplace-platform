@@ -168,13 +168,15 @@ export function PagesList({
               return (
                 <span className="flex min-w-0 flex-col">
                   {ref === null ? (
-                    <span className="font-semibold wrap-anywhere">{row.title}</span>
+                    <span className="font-semibold wrap-anywhere">
+                      <bdi>{row.title}</bdi>
+                    </span>
                   ) : (
                     <a
                       href={pagePath(ref)}
                       className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                     >
-                      {row.title}
+                      <bdi>{row.title}</bdi>
                     </a>
                   )}
                   {row.kind === 'system' ? (

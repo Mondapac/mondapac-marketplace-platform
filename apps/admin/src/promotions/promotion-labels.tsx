@@ -4,6 +4,7 @@ import { Badge, weeklyHoursText, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { formatDay } from '../catalog/product-form/certificate-types.ts';
+import { useWeeklyHoursWords } from './hours-words.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import type { RuleWords } from './promotion-rule.ts';
@@ -114,15 +115,17 @@ export function BudgetBar({
 export function useRuleWords(): (currency: string) => RuleWords {
   const t = useTranslations('promotions.rule');
   const locale = useLocale();
+  const hoursWords = useWeeklyHoursWords();
   return useCallback(
     (currency) => ({
+      locale,
       t: (key, values) => t(key, values),
       money: (minor) => formatMinor(minor, currency, locale),
       percent: (bps) =>
         numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000),
-      hours: (hours) => weeklyHoursText(hours, locale),
+      hours: (hours) => weeklyHoursText(hours, locale, hoursWords),
       day: (date) => formatDay(date, locale),
     }),
-    [t, locale],
+    [t, locale, hoursWords],
   );
 }

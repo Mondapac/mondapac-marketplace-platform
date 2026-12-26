@@ -1,8 +1,9 @@
 'use client';
 
 import { Button, CARD_TABLE, EmptyState, PageHeader } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { listText } from '../../shared/intl.ts';
 import { NewPlanDialog, NewProgramDialog } from './create-dialogs.tsx';
 import { PlanBadges } from './plan-parts.tsx';
 import { ProgramStatusBadge } from './program-status.tsx';
@@ -16,6 +17,7 @@ interface ListProps {
 
 /** Every program of the Market. A Market has a handful, never more than the API's 50. */
 export function ProgramsList({ programs, canEdit, csrfToken }: ListProps) {
+  const locale = useLocale();
   const t = useTranslations('memberships.builder');
   const [adding, setAdding] = useState(false);
   const add = canEdit ? <Button onClick={() => setAdding(true)}>{t('new.program')}</Button> : null;
@@ -42,7 +44,7 @@ export function ProgramsList({ programs, canEdit, csrfToken }: ListProps) {
                 <tr key={program.id} className={CARD_TABLE.row}>
                   <td className={CARD_TABLE.cell}>
                     <a className="font-medium text-link underline" href={programHref(program.id)}>
-                      {program.name}
+                      <bdi>{program.name}</bdi>
                     </a>
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('col.for')}>
@@ -50,9 +52,10 @@ export function ProgramsList({ programs, canEdit, csrfToken }: ListProps) {
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('plans')}>
                     <span className="wrap-anywhere">
-                      {byRank(program.plans)
-                        .map((plan) => plan.name)
-                        .join(', ') || t('none')}
+                      {listText(
+                        byRank(program.plans).map((plan) => plan.name),
+                        locale,
+                      ) || t('none')}
                     </span>
                   </td>
                   <td className={CARD_TABLE.corner}>
@@ -91,7 +94,7 @@ export function PlansList({
           <div className="flex min-h-8 flex-wrap items-center gap-2">
             <h2 id={`program-${program.id}`} className="m-0 text-base font-semibold text-fg">
               <a className="text-link underline" href={programHref(program.id)}>
-                {program.name}
+                <bdi>{program.name}</bdi>
               </a>
             </h2>
             <ProgramStatusBadge status={program.status} />
@@ -112,7 +115,9 @@ export function PlansList({
               <EmptyState size="compact" icon="star" title={t('plans-empty')} />
             ) : (
               <table className={CARD_TABLE.table}>
-                <caption className="sr-only">{program.name}</caption>
+                <caption className="sr-only">
+                  <bdi>{program.name}</bdi>
+                </caption>
                 <thead className={CARD_TABLE.head}>
                   <tr>
                     {[t('plan'), t('col.rank'), t('col.live')].map((label) => (
@@ -135,7 +140,7 @@ export function PlansList({
                             className="font-medium text-link underline"
                             href={planHref(program.id, plan.id)}
                           >
-                            {plan.name}
+                            <bdi>{plan.name}</bdi>
                           </a>
                           <PlanBadges plan={plan} />
                         </span>

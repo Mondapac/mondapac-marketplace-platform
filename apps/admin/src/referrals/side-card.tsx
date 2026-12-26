@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useSelectLabels } from '../attributes/select-labels.ts';
 import type { CouponOptions } from '../coupons/types.ts';
 import { shortInstantInZone } from '../shared/format.ts';
+import { partsText } from '../shared/intl.ts';
 import { MoneyField } from '../wallet/money-field.tsx';
 import { formatMinor } from '../wallet/money.ts';
 import type { ProgramField, SideForm } from './program-form.ts';
@@ -99,14 +100,17 @@ export function SideCard({
             options={promotions.map((one) => ({
               value: one.id,
               label: one.name,
-              description: [
-                formatMinor(one.reward.amountMinor ?? '0', one.currency, locale),
-                one.endsAt === null || options === null
-                  ? tc('give.promotion.open')
-                  : tc('give.promotion.ends', {
-                      when: shortInstantInZone(one.endsAt, locale, options.timeZone, true),
-                    }),
-              ].join(' · '),
+              description: partsText(
+                [
+                  formatMinor(one.reward.amountMinor ?? '0', one.currency, locale),
+                  one.endsAt === null || options === null
+                    ? tc('give.promotion.open')
+                    : tc('give.promotion.ends', {
+                        when: shortInstantInZone(one.endsAt, locale, options.timeZone, true),
+                      }),
+                ],
+                locale,
+              ),
               ...(one.testMode ? { note: tc('test') } : {}),
             }))}
             value={

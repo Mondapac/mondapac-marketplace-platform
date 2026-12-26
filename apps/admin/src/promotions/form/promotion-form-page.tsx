@@ -27,6 +27,7 @@ import { useSelectLabels } from '../../attributes/select-labels.ts';
 import { formatDay } from '../../catalog/product-form/certificate-types.ts';
 import { localToInstant } from '../../content/slides/zone-time.ts';
 import type { CustomerGroup, CustomerGroupsAnswer } from '../../customers/groups-types.ts';
+import { useWeeklyHoursCopy, useWeeklyHoursWords } from '../hours-words.ts';
 import { bpsOf } from '../../promotions-settings/form.ts';
 import { formatInstantInZone } from '../../shared/format.ts';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
@@ -291,12 +292,15 @@ export function PromotionFormPage({
   );
   const detail = previewDetail(form, options, zone);
   const names = useRuleNames(detail, gates);
+  const hoursWords = useWeeklyHoursWords();
+  const hoursCopy = useWeeklyHoursCopy();
   const words: RuleWords = {
     names,
+    locale,
     t: (key, values) => tr(key, values),
     money,
     percent,
-    hours: (hours) => weeklyHoursText(hours, locale),
+    hours: (hours) => weeklyHoursText(hours, locale, hoursWords),
     day: (date) => formatDay(date, locale),
   };
   const when = (local: string) => {
@@ -721,6 +725,7 @@ export function PromotionFormPage({
                 savedZone={saved?.hours?.timeZone ?? null}
                 problem={hoursProblem}
                 locale={locale}
+                copy={hoursCopy}
                 onChange={(hours) => change({ hours }, 'hours')}
               />
             ) : null}

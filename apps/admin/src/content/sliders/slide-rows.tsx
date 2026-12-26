@@ -4,6 +4,7 @@ import { Badge, Button, Icon, Menu, SWITCH_HIT_AREA, Switch } from '@mondapac/ui
 import { useLocale, useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { partsText } from '../../shared/intl.ts';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { HiddenByCampaignNote } from '../campaign-dates/campaign-notes.tsx';
 import { isHidden } from '../campaign-dates/content-campaigns.ts';
@@ -82,12 +83,20 @@ export function SlideRows({
       rows={document.slides.map((slide, index) => ({
         value: slide.id,
         label: slideName(slide, index, t),
-        description: [
-          slide.target === null
-            ? t('opens.nothing')
-            : `${t(`kind.${slide.target.kind}`)}: ${facts.nameOf(slide.target)}`,
-          whenText(slide.when, t, (at) => shortInstantInZone(at, locale, tools.zone, true)),
-        ].join(' · '),
+        description: partsText(
+          [
+            slide.target === null
+              ? t('opens.nothing')
+              : `${t(`kind.${slide.target.kind}`)}: ${facts.nameOf(slide.target)}`,
+            whenText(
+              slide.when,
+              t,
+              (at) => shortInstantInZone(at, locale, tools.zone, true),
+              locale,
+            ),
+          ],
+          locale,
+        ),
         image: slide.picture === null ? null : tools.pictureUrl(slide.picture.ref),
       }))}
       onChange={actions.onOrder}

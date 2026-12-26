@@ -352,7 +352,7 @@ function ReviewBody({
                           href={promotionHref(past.promotionId)}
                           className="wrap-anywhere text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
                         >
-                          {past.name}
+                          <bdi>{past.name}</bdi>
                         </a>
                         <ReviewStatusBadge status={past.status} />
                       </span>

@@ -69,6 +69,7 @@ export function SlidePreview({
       </div>
       <div
         role="img"
+        dir="ltr"
         aria-label={t('frame', { width: size })}
         className={`relative mx-auto grid w-full min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden rounded-lg border border-line ${WIDTH[size]} ${tone === 'light' ? 'bg-accent text-on-accent' : 'bg-muted text-fg'}`}
       >

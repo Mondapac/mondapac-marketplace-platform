@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, ConfirmAction, Dialog, RadioGroup, SearchField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { listText } from '../../shared/intl.ts';
 import {
   API_TAGS,
   TAG_SEARCH_MAX,
@@ -291,6 +292,7 @@ export function BulkDeleteDialog({
   readonly onDelete: (deleting: readonly AdminTag[]) => void;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('blog.tags');
   const { deleting, skipping } = deletePlan(rows);
   return (
@@ -308,7 +310,10 @@ export function BulkDeleteDialog({
           {skipping.length === 0 ? null : (
             <p className="m-0 text-sm text-fg-muted">
               {t('bulk-delete.skipped-names', {
-                names: skipping.map((tag) => tag.name).join(', '),
+                names: listText(
+                  skipping.map((tag) => tag.name),
+                  locale,
+                ),
               })}
             </p>
           )}

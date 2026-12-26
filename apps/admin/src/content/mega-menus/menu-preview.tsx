@@ -113,7 +113,8 @@ function shownOf(document: MenuDocument, tools: MenuTools): readonly Shown[] {
 /**
  * The menu as buyers will see it, drawn from the unsaved draft: the bar with the panel of one item
  * open beside the left menu, or the menu's own drawer on a phone (design v6, sections 3 and 5). A plain mock, not the site's own component: the panel
- * never imports the storefront.
+ * never imports the storefront. It reads from left to right in every panel language, as the English
+ * site it draws.
  */
 export function MenuPreview({
   document,
@@ -138,6 +139,7 @@ export function MenuPreview({
   return (
     <div
       data-testid="menu-preview"
+      dir="ltr"
       className="min-w-0 overflow-x-auto rounded-md border border-line bg-surface"
     >
       {/* The bar starts at 900 px on the site; a narrower screen scrolls the preview sideways. */}
@@ -293,6 +295,7 @@ function PhoneMenu({ items }: { readonly items: readonly Shown[] }) {
   return (
     <div
       data-testid="menu-preview"
+      dir="ltr"
       className="mx-auto min-h-120 w-full max-w-[390px] overflow-hidden rounded-md border border-line bg-surface p-4 text-sm"
     >
       {current === undefined ? (
@@ -314,7 +317,7 @@ function PhoneMenu({ items }: { readonly items: readonly Shown[] }) {
                 }}
               >
                 {item.name}
-                <Icon name="chevron-right" />
+                <Icon name="chevron-right" mirror={false} />
               </button>
             ),
           )}
@@ -330,7 +333,7 @@ function PhoneMenu({ items }: { readonly items: readonly Shown[] }) {
             className="flex min-h-11 cursor-pointer items-center gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-focus"
             onClick={() => setLevel(null)}
           >
-            <Icon name="chevron-left" />
+            <Icon name="chevron-left" mirror={false} />
             {current.name}
           </button>
           {current.goes ? (

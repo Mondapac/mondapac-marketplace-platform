@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, Dialog, SearchSelect, toast, type SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel, partsText } from '../shared/intl.ts';
 import { languageProblemOf } from './errors.ts';
 import {
   LANGUAGES_PATH,
@@ -27,6 +28,7 @@ export function AddLanguageDialog({
   /** The API refused: the panel reads the list again. */
   readonly onRefused: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('languages.add');
   const errors = useTranslations('languages.error');
   const [picked, setPicked] = useState<SearchSelectOption | null>(null);
@@ -93,8 +95,8 @@ export function AddLanguageDialog({
           alwaysSearch
           options={addable.map((language) => ({
             value: language.code,
-            label: language.englishName,
-            description: `${language.nativeName} · ${language.direction.toUpperCase()}`,
+            label: languageLabel(language, locale),
+            description: partsText([language.nativeName, language.direction.toUpperCase()], locale),
           }))}
           placeholder={t('choose')}
           value={picked}

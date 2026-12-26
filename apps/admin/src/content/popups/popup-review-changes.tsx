@@ -4,6 +4,7 @@ import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { listText, partsText } from '../../shared/intl.ts';
 import { LANDING_PAGES } from '../../shared/picker/page-picker-field.tsx';
 import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
@@ -65,7 +66,7 @@ export function PopupReviewChanges({
 
   const categoryNameOf = (id: string): string | null => {
     const row = categories.rowOf(id);
-    return row === null ? null : [...categories.pathOf(id), row.name].join(' › ');
+    return row === null ? null : partsText([...categories.pathOf(id), row.name], locale, ' › ');
   };
   const nameOf = (scope: PopupPage['scope'], id: string): string | null => {
     switch (scope) {
@@ -169,8 +170,9 @@ export function PopupReviewChanges({
       {unchanged.length === 0 ? null : (
         <p className="m-0 text-sm text-fg-muted">
           {t('unchanged', {
-            parts: new Intl.ListFormat(locale, { type: 'unit', style: 'short' }).format(
+            parts: listText(
               unchanged.map((section) => te(`section.${section}`)),
+              locale,
             ),
           })}
         </p>

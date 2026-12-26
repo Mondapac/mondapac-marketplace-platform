@@ -3,6 +3,7 @@
 import { ChartEmpty, ChartError, ChartSkeleton, LineAreaChart } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { dateFormat, numberFormat } from '../../shared/intl.ts';
 import {
   PERFORMANCE_DAYS,
   readPopupPerformance,
@@ -52,10 +53,10 @@ export function PopupPerformance({
   }, [popupId, everLive, attempt]);
 
   const format = useMemo(() => {
-    const whole = new Intl.NumberFormat(locale);
-    const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
-    const point = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-    const day = new Intl.DateTimeFormat(locale, {
+    const whole = numberFormat(locale);
+    const percent = numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+    const point = numberFormat(locale, { maximumFractionDigits: 1 });
+    const day = dateFormat(locale, {
       day: 'numeric',
       month: 'short',
       timeZone: 'UTC',

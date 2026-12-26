@@ -3,6 +3,8 @@
 // `sellers.seller.view`; changing a name needs the edit key; a switch needs the protected manage
 // key and a fresh two-step code.
 
+import { isEnglish } from '../shared/intl.ts';
+
 export const AREAS_VIEW_PERMISSION = 'sellers.seller.view';
 export const AREAS_EDIT_PERMISSION = 'sellers.service-area.edit';
 /** Add, edit, archive and switch an area: the protected key (ADR-0060). */
@@ -381,4 +383,17 @@ export function entriesOf(text: string): string[] {
     .split(/[\s,;]+/)
     .map((entry) => entry.trim())
     .filter((entry) => entry !== '');
+}
+
+/**
+ * An area's name for a reader of `locale`: another language than English shows its own name of the
+ * area when there is one; English and everything else show the name in the Market's default language.
+ */
+export function areaNameIn(
+  names: Readonly<Record<string, { readonly name: string } | undefined>>,
+  defaultLanguage: string,
+  locale: string,
+): string | undefined {
+  const own = isEnglish(locale) ? undefined : names[new Intl.Locale(locale).language]?.name;
+  return own ?? names[defaultLanguage]?.name;
 }

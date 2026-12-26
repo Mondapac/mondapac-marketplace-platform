@@ -2,9 +2,10 @@
 
 import { Banner, Button, Dialog, Select, SettingsPage, SettingsSection, toast } from '@mondapac/ui';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel } from '../shared/intl.ts';
 import { AddLanguageDialog } from './add-language-dialog.tsx';
 import { HistoryList } from './history-list.tsx';
 import { SurfaceCell } from './surface-cell.tsx';
@@ -50,6 +51,7 @@ export function LanguagesPanel({
   readonly csrfToken: string;
   readonly canManage: boolean;
 }) {
+  const locale = useLocale();
   const t = useTranslations('languages');
   const [data, setData] = useState(initial);
   const [surfaces, setSurfaces] = useState(initialSurfaces);
@@ -62,7 +64,7 @@ export function LanguagesPanel({
   // The last asked history: a slow answer for another surface, or after Close, is dropped.
   const historyRead = useRef(0);
   const names = Object.fromEntries(
-    data.languages.map((language) => [language.code, language.englishName ?? language.code]),
+    data.languages.map((language) => [language.code, languageLabel(language, locale)]),
   );
   const onlyDefault = data.languages.every((language) => language.isDefault);
 
@@ -252,7 +254,8 @@ function LanguageRow({
   readonly surfaces: LanguageSurfaces | null;
 }) {
   const t = useTranslations('languages');
-  const english = language.englishName ?? language.code;
+  const locale = useLocale();
+  const name = languageLabel(language, locale);
   const states = surfaces?.languages.find((row) => row.code === language.code)?.surfaces ?? [];
   return (
     <tr className="max-sm:block max-sm:space-y-2 max-sm:p-4">
@@ -261,9 +264,9 @@ function LanguageRow({
           href={languageHref(language.code)}
           className="inline-flex items-center font-medium text-link hover:underline max-lg:min-h-11"
         >
-          {english}
+          {name}
         </Link>
-        {language.nativeName === null || language.nativeName === english ? null : (
+        {language.nativeName === null || language.nativeName === name ? null : (
           <div className="text-fg-muted">
             <bdi lang={language.code}>{language.nativeName}</bdi>
           </div>
@@ -283,7 +286,7 @@ function LanguageRow({
           ) : (
             <SurfaceCell
               code={language.code}
-              name={english}
+              name={name}
               surface={surface}
               state={states.find((state) => state.surface === surface) ?? null}
               isDefault={

@@ -17,6 +17,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { partsText } from '../../shared/intl.ts';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { useCampaignsOfMany, useContentCampaigns } from '../campaign-dates/campaign-notes.tsx';
 import { isHidden } from '../campaign-dates/content-campaigns.ts';
@@ -113,6 +114,7 @@ export function SliderEditor({
   readonly canOpenCampaigns?: boolean;
 }) {
   const t = useTranslations('content.sliders');
+  const locale = useLocale();
   const router = useRouter();
   const command = useDocumentCommand<SliderView>(csrfToken);
   const switching = useDocumentCommand<SliderView>(csrfToken);
@@ -453,7 +455,7 @@ export function SliderEditor({
       ) : null}
       <SliderWarnings view={view} zone={zone} />
       <BlockedWordsWarning
-        places={view.blockedFields.map((path) => placeText(baseline, path, t))}
+        places={view.blockedFields.map((path) => placeText(baseline, path, t, locale))}
       />
       <Tabs
         label={t('tabs.label')}
@@ -764,6 +766,7 @@ function Places({
   readonly onOpen: (path: string) => void;
 }) {
   const t = useTranslations('content.sliders');
+  const locale = useLocale();
   return (
     <ul className="m-0 list-disc ps-5">
       {places.map(({ path, code }) => (
@@ -773,7 +776,7 @@ function Places({
             variant="link"
             className="text-start"
             onClick={() => onOpen(path)}
-          >{`${placeText(document, path, t)}: ${textOf(code, path)}`}</Button>
+          >{`${placeText(document, path, t, locale)}: ${textOf(code, path)}`}</Button>
         </li>
       ))}
     </ul>
@@ -792,14 +795,23 @@ const FIELDS = [
 ] as const;
 
 /** A place of the document in the admin's own names: "Lamb and beef › Headline". */
-function placeText(document: SliderDocument, path: string, t: SliderTranslate): string {
+function placeText(
+  document: SliderDocument,
+  path: string,
+  t: SliderTranslate,
+  locale: string,
+): string {
   const { index, field } = placeOf(path);
   const slide = index === null ? undefined : document.slides[index];
   if (slide === undefined || index === null) {
     return t(path.startsWith('slides') || path === '' ? 'tabs.slides' : 'tabs.display');
   }
   const name = FIELDS.find(([start]) => field === start || field.startsWith(`${start}.`));
-  return [slideName(slide, index, t), ...(name === undefined ? [] : [t(name[1])])].join(' › ');
+  return partsText(
+    [slideName(slide, index, t), ...(name === undefined ? [] : [t(name[1])])],
+    locale,
+    ' › ',
+  );
 }
 
 const LINK_CODES = [

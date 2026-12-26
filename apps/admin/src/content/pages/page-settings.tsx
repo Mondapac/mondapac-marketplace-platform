@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormSaveBar } from '../../shared/form-save-bar.tsx';
 import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { categoryNameIn } from '../category-name.ts';
 import { instantToLocal, localToInstant } from '../slides/zone-time.ts';
 import { ImageInputs } from './module-form.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
@@ -149,12 +150,9 @@ export function PageSettings({
         tree.body.categories
           .filter((category) => category.status === 'active')
           .map((category) => {
-            const name =
-              category.names.find((entry) => entry.locale === tree.body.defaultLocale) ??
-              category.names[0];
             return {
               id: category.id,
-              label: `${'– '.repeat(category.depth)}${name?.name ?? category.id}`,
+              label: `${'– '.repeat(category.depth)}${categoryNameIn(category, locale)}`,
             };
           }),
       );
@@ -162,7 +160,7 @@ export function PageSettings({
     return () => {
       live = false;
     };
-  }, [dynamic, initial.templateKey]);
+  }, [dynamic, initial.templateKey, locale]);
 
   const guard = useUnsavedChangesGuard(dirty, {
     title: t('leave.title'),

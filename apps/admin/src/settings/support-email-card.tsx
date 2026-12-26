@@ -195,7 +195,9 @@ export function SupportEmailCard({
             {contact.email === null ? (
               <p className="break-words text-fg-muted">{t('settings.support.none')}</p>
             ) : (
-              <p className="break-words font-semibold text-fg">{contact.email}</p>
+              <p className="break-words font-semibold text-fg">
+                <bdi>{contact.email}</bdi>
+              </p>
             )}
           </SettingRow>
         )}

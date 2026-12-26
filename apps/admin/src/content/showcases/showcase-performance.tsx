@@ -3,6 +3,7 @@
 import { SegmentedControl } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { numberFormat } from '../../shared/intl.ts';
 import {
   PERFORMANCE_SPANS,
   clickRate,
@@ -53,13 +54,11 @@ export function ShowcaseStatCell({
       <span className="tabular-nums">
         {share === null
           ? '-'
-          : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
-              share,
-            )}
+          : numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(share)}
       </span>
     );
   }
-  return <span className="tabular-nums">{new Intl.NumberFormat(locale).format(value[kind])}</span>;
+  return <span className="tabular-nums">{numberFormat(locale).format(value[kind])}</span>;
 }
 
 type Loaded = { readonly span: PerformanceSpan; readonly stats: ShowcaseStats | null };
@@ -91,9 +90,9 @@ export function ShowcasePerformance({
     };
   }, [showcaseId, span]);
 
-  const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const numbers = useMemo(() => numberFormat(locale), [locale]);
   const percent = useMemo(
-    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    () => numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
     [locale],
   );
   const pending = loaded === null || loaded.span !== span;

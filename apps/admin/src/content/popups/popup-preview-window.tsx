@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, PreviewModal, Select, Spinner, useWidth } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { languageName } from '../../shared/intl.ts';
 import { framesIn, previewUrl, usePreviewFrameOrigin } from '../pages/page-preview.tsx';
 import {
   POPUP_PREVIEW_PATH,
@@ -33,15 +34,6 @@ export const FRAME_PATIENCE_MS = 20_000;
 
 /** English, the language every popup is written in. */
 const DEFAULT_LANGUAGE = 'en';
-
-/** The English name of a language code, or the code itself. */
-function languageName(code: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
 
 /** How big the frame is and how much it is scaled down, for the room there is. */
 export function fitFrame(device: Device, roomWidth: number, roomHeight: number) {
@@ -76,6 +68,7 @@ export function PopupPreviewWindow({
   /** The API refused fields of the unsaved form: the editor closes the window and marks them. */
   readonly onRefused?: (problems: readonly FieldProblem[]) => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.popups.preview');
   const router = useRouter();
   const frameOrigin = usePreviewFrameOrigin();
@@ -231,7 +224,7 @@ export function PopupPreviewWindow({
                   value={language}
                   options={[DEFAULT_LANGUAGE, ...languages].map((code) => ({
                     value: code,
-                    label: languageName(code),
+                    label: languageName(code, locale),
                   }))}
                   onChange={(event) => void show(subject, chosen, event.target.value)}
                 />
@@ -271,7 +264,7 @@ export function PopupPreviewWindow({
           ) : null}
           {translation === 'none' || translation === 'some' ? (
             <Banner tone="info">
-              {t(`translation.${translation}`, { language: languageName(language) })}
+              {t(`translation.${translation}`, { language: languageName(language, locale) })}
             </Banner>
           ) : null}
           {subject?.otherPages === true ? (

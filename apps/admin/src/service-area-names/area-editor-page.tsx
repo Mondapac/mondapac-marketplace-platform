@@ -1,6 +1,6 @@
 import { LoadError, NoAccess, SettingsTitle } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { serverGet } from '../server/server-fetch.ts';
 import { requireSession } from '../server/session.ts';
 import { SettingsShell } from '../server/settings-shell.tsx';
@@ -8,17 +8,18 @@ import { AreaEditor } from './area-editor.tsx';
 import {
   AREA_NAMES_PATH,
   AREA_SWITCHES_PATH,
-  AREAS_HREF,
-  AREAS_MANAGE_PERMISSION,
-  areaFormPath,
   type AreaForm,
+  areaFormPath,
+  areaNameIn,
   type AreaNames,
   type AreaRow,
+  AREAS_HREF,
+  AREAS_MANAGE_PERMISSION,
   type AreaSwitches,
 } from './types.ts';
 
 /**
- * The English names of the Market's areas by code, for the sellers a Check moves. A failed read
+ * The names of the Market's areas by code in the panel's language, for the sellers a Check moves. A failed read
  * shows codes instead: it never blocks the form.
  */
 async function areaNamesOf(): Promise<Readonly<Record<string, string>>> {
@@ -26,9 +27,10 @@ async function areaNamesOf(): Promise<Readonly<Record<string, string>>> {
   if (read?.kind !== 'ok') return {};
   const { areas, defaultLanguage }: AreaNames = read.body;
   if (!Array.isArray(areas)) return {};
+  const locale = await getLocale();
   const names: Record<string, string> = {};
   for (const area of areas as readonly AreaRow[]) {
-    const name = area.names[defaultLanguage]?.name;
+    const name = areaNameIn(area.names, defaultLanguage, locale);
     if (typeof name === 'string' && name !== '') names[area.code] = name;
   }
   return names;

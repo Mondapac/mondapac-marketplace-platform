@@ -9,9 +9,10 @@ import {
   toast,
   type SearchSelectOption,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel, partsText } from '../shared/intl.ts';
 import { languageProblemOf } from './errors.ts';
 import {
   LANGUAGE_SURFACES,
@@ -47,6 +48,7 @@ export function TranslatorScopeDialog({
   /** The API refused: the card reads the scopes again. */
   readonly onRefused: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('languages.translators');
   const surfaceName = useTranslations('languages.surface');
   const errors = useTranslations('languages.error');
@@ -62,7 +64,7 @@ export function TranslatorScopeDialog({
   const offered = [
     ...languages.map((language) => ({
       code: language.code,
-      label: language.englishName ?? language.code,
+      label: languageLabel(language, locale),
     })),
     ...(scope?.languages ?? [])
       .filter((code) => !languages.some((language) => language.code === code))
@@ -142,7 +144,8 @@ export function TranslatorScopeDialog({
             options={people.map((each) => ({
               value: each.accountId,
               label: each.name,
-              description: each.name === each.email ? each.role : `${each.email} · ${each.role}`,
+              description:
+                each.name === each.email ? each.role : partsText([each.email, each.role], locale),
             }))}
             placeholder={t('choose-person')}
             value={person}

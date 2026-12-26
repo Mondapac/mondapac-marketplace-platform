@@ -201,10 +201,12 @@ export function PromotionsList({
                     href={promotionHref(row.id)}
                     className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                   >
-                    {row.name}
+                    <bdi>{row.name}</bdi>
                   </a>
                 ) : (
-                  <span className="font-semibold wrap-anywhere">{row.name}</span>
+                  <span className="font-semibold wrap-anywhere">
+                    <bdi>{row.name}</bdi>
+                  </span>
                 )}
                 {row.code === null ? null : (
                   <span className="text-sm wrap-anywhere text-fg-muted" dir="ltr">

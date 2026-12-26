@@ -37243,6 +37243,25 @@
         "not-editable": "This promotion cannot be changed any more.",
         "below-spent": "The budget cannot be less than what is already used.",
         "generic": "Something went wrong. Nothing was saved. Try again."
+      },
+      "hours-fields": {
+        "limited": "Only on certain days or hours",
+        "limited-help": "For example every evening, or all day on Tuesdays.",
+        "days": "Days",
+        "from": "From",
+        "until": "To",
+        "times-help": "Leave both empty for the whole day. An end earlier than the start runs past midnight into the next day. An end at midnight (00:00) is the end of that day.",
+        "unknown-zone": "Days and hours cannot be set right now, because your time zone could not be loaded. Reload the page to try again.",
+        "zone": "Days and hours are on the clock of {zone}.",
+        "moved": "These hours were saved on the clock of {saved}. If you save, they move to the clock of {zone}.",
+        "problem": {
+          "weekdays": "Choose at least one day.",
+          "from": "Enter a start time, or leave both times empty.",
+          "until": "Enter an end time, or leave both times empty.",
+          "same-time": "The start and the end are the same time.",
+          "always": "This leaves no time out. Choose fewer days or set the hours, or turn this off.",
+          "value": "Check the days and hours."
+        }
       }
     },
     "try": {
@@ -37491,6 +37510,14 @@
         },
         "no-access": "You do not have access to the review of promotions."
       }
+    },
+    "hours": {
+      "every-day": "Every day",
+      "all-day": "all day",
+      "to-midnight": "{from} to midnight",
+      "between": "{from} to {until}",
+      "next-day": "{from} to {until} the next day",
+      "whole": "{days}, {times} ({zone} time)"
     }
   },
   "buyer-referral": {

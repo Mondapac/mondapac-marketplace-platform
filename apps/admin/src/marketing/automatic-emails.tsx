@@ -129,7 +129,7 @@ export function AutomaticEmailsView({
       headClassName: 'min-w-52',
       cell: ({ counts }) => (
         <span className="flex flex-col lg:items-end">
-          <span className="font-semibold">{counts.sent.toLocaleString(locale)}</span>
+          <span className="font-semibold">{numberFormat(locale).format(counts.sent)}</span>
           {OTHERS.filter((state) => counts[state] > 0).map((state) => (
             <span key={state} className="text-sm text-fg-muted">
               {state === 'weeklyLimit'

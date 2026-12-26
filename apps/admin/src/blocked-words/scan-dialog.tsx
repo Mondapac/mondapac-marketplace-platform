@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, Dialog } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiResult } from '../api/client.ts';
+import { listText } from '../shared/intl.ts';
 import { BLOCKED_WORDS_PATH, scanHitHref, type ScanAnswer, type ScanHit } from './types.ts';
 
 const P = 'blocked-words.scan';
@@ -31,6 +32,7 @@ export function ScanDialog({
   readonly csrfToken: string;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations(P);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [read, setRead] = useState(0);
@@ -193,7 +195,10 @@ export function ScanDialog({
                       <td className="py-2 pe-3">
                         {hit.categories.length === 0
                           ? t('no-category')
-                          : hit.categories.map((category) => category.name).join(', ')}
+                          : listText(
+                              hit.categories.map((category) => category.name),
+                              locale,
+                            )}
                       </td>
                     </tr>
                   );

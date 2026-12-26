@@ -1,11 +1,12 @@
 'use client';
 
 import { Banner, Button, Dialog, Select, TextAreaField, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import type { CustomerGroup } from '../customers/groups-types.ts';
 import { useEditorLeave } from '../shared/form-save-bar.tsx';
+import { languageName, partsText } from '../shared/intl.ts';
 import {
   EMAIL_KINDS,
   MAX_BUTTON,
@@ -52,14 +53,6 @@ const textsOf = (channel: EmailChannel, form: TextForm): CampaignEmail['texts'][
         button: form.button ?? '',
       };
 
-export const languageName = (tag: string): string => {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-};
-
 /**
  * Writes an email or a phone notification of a campaign, or changes a draft (marketing plan PR 5.3
  * and 5.5). The first language of
@@ -88,6 +81,7 @@ export function EmailFormDialog({
   readonly onClose: (stale: boolean) => void;
   readonly onDone: () => void;
 }) {
+  const locale = useLocale();
   const t = useMessageWords(channel);
   const td = useTranslations('campaigns.dialog');
   const first = languages[0] ?? 'en';
@@ -263,15 +257,15 @@ export function EmailFormDialog({
           {languages.length > 1 ? (
             <Select
               label={t('language.label')}
-              help={t('language.help', { language: languageName(first) })}
+              help={t('language.help', { language: languageName(first, locale) })}
               value={language}
               options={languages.map((one) => ({
                 value: one,
                 label: refused.some((each) => each.language === one)
-                  ? t('language.wrong', { language: languageName(one) })
+                  ? t('language.wrong', { language: languageName(one, locale) })
                   : isEmpty(form.texts[one] ?? EMPTY)
-                    ? t('language.empty', { language: languageName(one) })
-                    : languageName(one),
+                    ? t('language.empty', { language: languageName(one, locale) })
+                    : languageName(one, locale),
               }))}
               onChange={({ target }) => setLanguage(target.value)}
             />
@@ -325,7 +319,10 @@ export function EmailFormDialog({
             value={form.linkId}
             options={links
               .filter((link) => link.active || link.id === form.linkId)
-              .map((link) => ({ value: link.id, label: `${link.label} · ${link.path}` }))}
+              .map((link) => ({
+                value: link.id,
+                label: partsText([link.label, link.path], locale),
+              }))}
             onChange={({ target }) => {
               settle('linkId', null);
               setForm((current) => ({ ...current, linkId: target.value }));

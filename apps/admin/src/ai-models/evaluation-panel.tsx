@@ -1,10 +1,11 @@
 'use client';
 
 import { Badge, Banner, Button, Select, SettingsSection, type BadgeTone } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { gatewayProblemOf } from '../ai-gateway/errors.ts';
+import { listText } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
@@ -80,6 +81,7 @@ export function EvaluationPanel({
   /** The usage scorecard of the last 30 days (G5e), shown first. */
   readonly scorecard?: ReactNode;
 }) {
+  const locale = useLocale();
   const t = useTranslations('ai-models.evaluation');
   const instant = useInstant();
   const guarded = useGuardedCall();
@@ -383,7 +385,10 @@ export function EvaluationPanel({
                       <td className="py-2 pe-4">
                         {item.checks.length === 0
                           ? t('check.none')
-                          : item.checks.map((check) => t(`check.${check}`)).join(', ')}
+                          : listText(
+                              item.checks.map((check) => t(`check.${check}`)),
+                              locale,
+                            )}
                       </td>
                       <td className="py-2 pe-4">{item.inputTokens + item.outputTokens}</td>
                       <td className="py-2 pe-4">{microText(item.costMicroUsd)}</td>

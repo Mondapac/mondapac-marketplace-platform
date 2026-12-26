@@ -89,7 +89,7 @@ export function PopupBulkDialog({
             <ul className="list-disc ps-5 text-sm">
               {popups.slice(0, 10).map((popup) => (
                 <li key={popup.id} className="break-words">
-                  {popup.internalName}
+                  <bdi>{popup.internalName}</bdi>
                 </li>
               ))}
             </ul>

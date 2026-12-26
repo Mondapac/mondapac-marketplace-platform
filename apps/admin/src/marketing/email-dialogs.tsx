@@ -5,9 +5,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { instantToLocal, localToInstant } from '../content/slides/zone-time.ts';
 import { formatInstantInZone } from '../shared/format.ts';
+import { languageName, numberFormat } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { useMessageWords } from './use-message-words.ts';
-import { languageName } from './email-form-dialog.tsx';
 import {
   blockerWords,
   emailPath,
@@ -224,7 +224,9 @@ export function EmailScheduleDialog({
             <p className="text-sm text-fg-muted">
               {around.approvalAbove === null
                 ? t('schedule.code')
-                : t('schedule.approval', { above: around.approvalAbove.toLocaleString(locale) })}
+                : t('schedule.approval', {
+                    above: numberFormat(locale).format(around.approvalAbove),
+                  })}
             </p>
           </>
         ) : (
@@ -327,7 +329,7 @@ export function EmailViewDialog({
             { label: t('col.goes-to'), value: audience },
             {
               label: t('view.count'),
-              value: email.audience === null ? null : email.audience.toLocaleString(locale),
+              value: email.audience === null ? null : numberFormat(locale).format(email.audience),
             },
             {
               label: t('col.when'),
@@ -336,7 +338,12 @@ export function EmailViewDialog({
             { label: t('link.label'), value: page },
             ...(email.startedAt === null
               ? []
-              : [{ label: t('view.sent'), value: email.recipients.sent.toLocaleString(locale) }]),
+              : [
+                  {
+                    label: t('view.sent'),
+                    value: numberFormat(locale).format(email.recipients.sent),
+                  },
+                ]),
           ]}
         />
         {written.map((language) => {
@@ -344,11 +351,11 @@ export function EmailViewDialog({
           return (
             <section
               key={language}
-              aria-label={languageName(language)}
+              aria-label={languageName(language, locale)}
               className="flex flex-col gap-2 rounded-lg border border-line p-4"
             >
               {written.length > 1 ? (
-                <p className="text-sm text-fg-muted">{languageName(language)}</p>
+                <p className="text-sm text-fg-muted">{languageName(language, locale)}</p>
               ) : null}
               {isPushTexts(texts) ? (
                 <>

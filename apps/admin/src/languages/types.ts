@@ -1,3 +1,4 @@
+import { languageLabel, partsText } from '../shared/intl.ts';
 // Answers of the admin languages routes (apps/api languages module, ADR-0057; language module
 // build phase 3). The list needs `languages.language.view`; add and remove need the protected
 // `languages.language.manage`; publish also a two-step code. The publish gate is phase 10.
@@ -69,12 +70,12 @@ export interface LanguageHistory {
 export const languagePath = (code: string) => `${LANGUAGES_PATH}/${code}`;
 export const languageHref = (code: string) => `${LANGUAGES_HREF}/${code}`;
 
-/** The English name of a language for headings; the code when the registry gives none. */
-export function languageTitle(language: MarketLanguage): string {
-  const english = language.englishName ?? language.code;
-  return language.nativeName === null || language.nativeName === english
-    ? english
-    : `${english} · ${language.nativeName}`;
+/** The name of a language for headings, with its own name when that differs. */
+export function languageTitle(language: MarketLanguage, locale: string): string {
+  const name = languageLabel(language, locale);
+  return language.nativeName === null || language.nativeName === name
+    ? name
+    : partsText([name, language.nativeName], locale);
 }
 
 /** The checks of the publish gate, in the order of the design (section 5.2; build phase 10). */

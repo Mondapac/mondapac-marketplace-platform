@@ -49,6 +49,7 @@ export function browseShownOf(
 /**
  * A drawing of the Browse products panel as buyers get it from this draft: the shortcuts, the
  * categories (each opens its subcategories on the site) and the left menu's links at the end.
+ * Left to right in every panel language, as the English site it draws.
  */
 export function BrowseMenuPreview({
   document,
@@ -72,6 +73,7 @@ export function BrowseMenuPreview({
     <div
       aria-label={t('label')}
       role="group"
+      dir="ltr"
       className="mx-auto flex w-full max-w-[22rem] flex-col gap-3 rounded-lg border border-line bg-surface p-3"
     >
       <p className="m-0 flex items-center justify-between gap-2 text-sm font-semibold">
@@ -111,7 +113,7 @@ export function BrowseMenuPreview({
               className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm"
             >
               <span className="min-w-0 break-words">{line.name}</span>
-              <Icon name="chevron-right" />
+              <Icon name="chevron-right" mirror={false} />
             </li>
           ))}
         </ul>

@@ -96,7 +96,7 @@ export function OverridesSection({
                         className="font-medium wrap-anywhere text-link underline"
                         href={`/sellers/${row.sellerId}`}
                       >
-                        {row.storeName ?? t('unnamed-seller')}
+                        <bdi>{row.storeName ?? t('unnamed-seller')}</bdi>
                       </a>
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('overrides.col.for')}>
@@ -113,7 +113,9 @@ export function OverridesSection({
                       {formatInstantInZone(row.endsAt, locale, zone)}
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('overrides.col.reason')}>
-                      <span className="wrap-anywhere">{row.reason}</span>
+                      <span className="wrap-anywhere">
+                        <bdi>{row.reason}</bdi>
+                      </span>
                     </td>
                     {canManage ? (
                       <td className={`${CARD_TABLE.actions} whitespace-nowrap lg:w-auto!`}>

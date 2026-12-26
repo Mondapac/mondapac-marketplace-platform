@@ -22,9 +22,10 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ActionMenu, Badge, Banner, Button, Dialog, Icon, Menu, Switch } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
+import { partsText } from '../../shared/intl.ts';
 import { ModuleRow } from './module-row.tsx';
 import {
   addSection,
@@ -335,6 +336,7 @@ function SectionCard({
   readonly count: number;
   readonly onMoveTo: (id: string) => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.pages.editor.layout');
   const removal = useConfirmRemove();
   const open = a.openId === section.id;
@@ -371,14 +373,15 @@ function SectionCard({
           <p className="flex items-start gap-2 text-sm text-fg-muted">
             <LayoutGlyph preset={section.preset} className="mt-1 h-3 w-6 text-fg-secondary" />
             <span className="min-w-0">
-              {[
-                t(`preset.${section.preset}`),
-                t(`width.${section.width}`),
-                section.background === 'none' ? null : t(`background.${section.background}`),
-                section.showOn === 'all' ? null : t(`show-on.${section.showOn}`),
-              ]
-                .filter((part) => part !== null)
-                .join(' · ')}
+              {partsText(
+                [
+                  t(`preset.${section.preset}`),
+                  t(`width.${section.width}`),
+                  section.background === 'none' ? null : t(`background.${section.background}`),
+                  section.showOn === 'all' ? null : t(`show-on.${section.showOn}`),
+                ].filter((part) => part !== null),
+                locale,
+              )}
             </span>
           </p>
         </div>
@@ -677,6 +680,7 @@ function MoveToDialog({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('content.pages.editor.layout');
+  const locale = useLocale();
   const entry = a.placements.get(id);
   if (entry === undefined) return null;
   const module = entry.placement.module;
@@ -692,7 +696,14 @@ function MoveToDialog({
     const section = a.layout[d.slot]?.[d.section];
     const sectionName = section?.title ?? t('section-n', { number: d.section + 1 });
     const columns = section?.columns.length ?? 1;
-    return `${a.slotLabel(d.slot)} · ${sectionName}${columns > 1 ? ` · ${t('column-n', { number: d.column + 1 })}` : ''}`;
+    return partsText(
+      [
+        a.slotLabel(d.slot),
+        sectionName,
+        ...(columns > 1 ? [t('column-n', { number: d.column + 1 })] : []),
+      ],
+      locale,
+    );
   };
   return (
     <Dialog

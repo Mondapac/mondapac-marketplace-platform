@@ -4,6 +4,8 @@ import { isolate, listFormat } from '@mondapac/ui/format';
 
 export { dateFormat, numberFormat, relativeTimeFormat } from '@mondapac/ui/format';
 
+export const isEnglish = (locale: string): boolean => new Intl.Locale(locale).language === 'en';
+
 const LANGUAGE_NAMES = new Map<string, Intl.DisplayNames>();
 
 /** The name of a language in the page's language ("Japanese"); the code itself when it has none. */
@@ -20,7 +22,17 @@ export function languageName(code: string, locale: string): string {
   }
 }
 
-const isEnglish = (locale: string): boolean => new Intl.Locale(locale).language === 'en';
+/**
+ * A language of the platform or the Market as a reader of `locale` knows it: the registry's own
+ * English name in an English panel, else the name in the page's language.
+ */
+export const languageLabel = (
+  language: { readonly code: string; readonly englishName?: string | null | undefined },
+  locale: string,
+): string =>
+  isEnglish(locale)
+    ? (language.englishName ?? languageName(language.code, locale))
+    : languageName(language.code, locale);
 
 /**
  * Names in one line: "a, b, c" in English, the page language's own list elsewhere ("a, b und c").
@@ -30,6 +42,10 @@ export const listText = (items: readonly string[], locale: string): string =>
   listFormat(locale, { type: isEnglish(locale) ? 'unit' : 'conjunction' }).format(
     items.map((item) => isolate(item, locale)),
   );
+
+/** Names in one line with the language's own "and", in English too: "a, b and c". */
+export const andText = (items: readonly string[], locale: string): string =>
+  listFormat(locale, { type: 'conjunction' }).format(items.map((item) => isolate(item, locale)));
 
 /**
  * A label as it reads inside a sentence: English writes it in lower case. Other languages keep it
@@ -41,3 +57,7 @@ export const midSentence = (label: string, locale: string): string =>
 /** As `midSentence`, for a text whose first letter alone changes ("Courier changed"). */
 export const midSentenceStart = (text: string, locale: string): string =>
   isEnglish(locale) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+
+/** Short facts of one line ("a · b"), or a path with ' › ': each part keeps its own direction. */
+export const partsText = (items: readonly string[], locale: string, sign = ' · '): string =>
+  items.map((item) => isolate(item, locale)).join(sign);
