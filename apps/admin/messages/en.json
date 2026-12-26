@@ -12200,6 +12200,56 @@
           "unavailable": "That didn’t work. Reload the page to see what was saved, then try again."
         }
       },
+      "correct-tax": {
+        "title": "Correct the tax category of {count, plural, one {# product} other {# products}}",
+        "title-one": "Correct the tax category of {name}",
+        "target": "New tax category",
+        "by-category": "Same as the product’s category",
+        "by-category-help": "Each product gets the tax category its own category gives.",
+        "reason": "Reason",
+        "reason-help": "Required. 10 to 500 characters. The seller reads it in the product’s history, so leave out personal details.",
+        "loading": "Loading tax categories",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "continue": "Continue",
+        "back": "Back",
+        "close": "Close",
+        "confirm-title": "Correct {count, plural, one {# product} other {# products}}?",
+        "confirm": "Correct tax",
+        "group": "{count, plural, one {# product} other {# products}}: from {from} to {to}.",
+        "left-out": "{count, plural, one {# product is left out} other {# products are left out}}: {reasons}.",
+        "none": "None of these products can be corrected.",
+        "effect-orders": "The new tax category counts for orders placed from now on. Orders already placed do not change.",
+        "effect-sellers": "{count, plural, one {The seller gets one email.} other {# sellers get one email each.}}",
+        "effect-differ": "{count, plural, one {# product will differ from its category. This is recorded as an accepted difference, with your reason.} other {# products will differ from their categories. This is recorded as accepted differences, with your reason.}}",
+        "effect-pending": "{count, plural, one {# product has a change waiting for review. Its seller must send it again.} other {# products have a change waiting for review. Their sellers must send them again.}}",
+        "code-note": "You will be asked for a two-step code next.",
+        "progress-title": "Correcting {count, plural, one {# product} other {# products}}",
+        "progress": "{n, number} of {count, plural, one {# product} other {# products}} handled.",
+        "progress-note": "You can close this. The correction goes on.",
+        "goes-on": "The tax correction goes on in the background. Reload the list later to see it.",
+        "done": "{count, plural, one {# product corrected.} other {# products corrected.}}",
+        "skipped": "{count, number} skipped: {reasons}.",
+        "failed": "{count, plural, one {# product could not be corrected. Try it again.} other {# products could not be corrected. Try them again.}}",
+        "skip": {
+          "platform": "owned by Mondapac",
+          "not-published": "not published",
+          "unchanged": "with this tax category already",
+          "no-category-value": "in a category without a tax category",
+          "changed": "changed since you confirmed",
+          "not-offered": "with a tax category that is no longer offered",
+          "other": "not corrected"
+        },
+        "error": {
+          "load": "Tax categories could not be loaded.",
+          "denied": "You don’t have access to correct tax.",
+          "second-admin": "Tax changes need a second admin in this market, and that step is not available yet.",
+          "expired": "The summary is out of date. Continue to make a new one.",
+          "conflict": "Another admin was changing the same products. Try again.",
+          "invalid": "Some of these products can’t be found. Close this and reload the page.",
+          "unavailable": "That didn’t work. Try again."
+        }
+      },
       "seller-platform": "Platform",
       "seller-unknown": "Unnamed seller",
       "unnamed": "Unnamed product",
@@ -12243,6 +12293,8 @@
         "menu": {
           "resume": "Activate",
           "pause": "Deactivate",
+          "tax-correct": "Correct tax…",
+          "tax-correct-help": "Give the products another tax category",
           "tax-accept": "Accept tax difference…",
           "tax-accept-help": "The products keep their own tax category",
           "tax-reopen": "End accepted tax difference…",
@@ -12383,6 +12435,7 @@
         "menu": {
           "open": "Open",
           "edit": "Edit",
+          "tax-correct": "Correct tax…",
           "pause": "Deactivate…",
           "resume": "Activate",
           "delete": "Delete…"
@@ -14184,8 +14237,11 @@
         },
         "fact": {
           "decision": "Decision",
-          "reason": "Reason"
+          "reason": "Reason",
+          "tax-category": "Tax category",
+          "tax-reason": "Why"
         },
+        "tax-change": "{from} to {to}",
         "who": {
           "seller": "The seller",
           "system": "Platform",
@@ -18098,6 +18154,9 @@
         },
         "category-tax": {
           "change": "change the tax for new products in a category"
+        },
+        "tax-category": {
+          "override": "correct the tax category of these products"
         }
       },
       "storefront": {

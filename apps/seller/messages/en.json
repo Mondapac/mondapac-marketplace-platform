@@ -4248,8 +4248,11 @@
       },
       "fact": {
         "decision": "Decision",
-        "reason": "Reason"
+        "reason": "Reason",
+        "tax-category": "Tax category",
+        "tax-reason": "Why"
       },
+      "tax-change": "{from} to {to}",
       "who": {
         "platform": "Mondapac team",
         "system": "Mondapac",

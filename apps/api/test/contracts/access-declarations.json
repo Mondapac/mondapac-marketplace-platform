@@ -235,6 +235,7 @@
   { "name": "catalog.platform-import-run", "rule": "system" },
   { "name": "catalog.product-groups", "rule": "anonymous" },
   { "name": "catalog.product-groups-system", "rule": "system" },
+  { "name": "catalog.product-tax-corrections-run", "rule": "system" },
   { "name": "catalog.products-for-linking", "rule": "anonymous" },
   { "name": "catalog.public-brand", "rule": "anonymous" },
   { "name": "catalog.public-brands-az", "rule": "anonymous" },

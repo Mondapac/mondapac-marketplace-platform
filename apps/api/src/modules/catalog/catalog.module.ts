@@ -819,6 +819,14 @@ import {
 import { PRODUCT_LINKS_STORE } from './application/ports/product-links.store';
 import { ProductLinksRead } from './application/use-cases/product-links-read.use-case';
 import { PRODUCT_TAX_ACCEPTANCE_STORE } from './application/ports/product-tax-acceptance.store';
+import { PRODUCT_TAX_CORRECTION_STORE } from './application/ports/product-tax-correction.store';
+import { ProductTaxCorrectionConfirm } from './application/use-cases/product-tax-correction-confirm.use-case';
+import { ProductTaxCorrectionDraft } from './application/use-cases/product-tax-correction-draft.use-case';
+import { ProductTaxCorrectionOptions } from './application/use-cases/product-tax-correction-options.use-case';
+import { ProductTaxCorrectionRead } from './application/use-cases/product-tax-correction-read.use-case';
+import { ProductTaxCorrectionsRun } from './application/use-cases/product-tax-corrections-run.use-case';
+import { runProductTaxCorrectionsJob } from './presentation/jobs/run-product-tax-corrections.job';
+import { AdminProductTaxCorrectionController } from './presentation/product-tax-correction.controller';
 import { ProductTaxDifferenceAccept } from './application/use-cases/product-tax-difference-accept.use-case';
 import { ProductTaxDifferenceReopen } from './application/use-cases/product-tax-difference-reopen.use-case';
 import { ProductTaxReadiness } from './application/use-cases/product-tax-readiness.use-case';
@@ -1181,6 +1189,7 @@ const PORT = {
   presets: CATEGORY_ALLERGEN_PRESET_STORE,
   taxRules: CATEGORY_TAX_RULE_STORE,
   taxAcceptances: PRODUCT_TAX_ACCEPTANCE_STORE,
+  taxCorrections: PRODUCT_TAX_CORRECTION_STORE,
   taxProbe: CategoryTaxManageProbe,
   secondAdmin: TAX_SECOND_ADMIN,
   links: PRODUCT_LINKS_STORE,
@@ -1604,6 +1613,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     AdminCategoryTaxRuleController,
     AdminProductLinksController,
     AdminProductTaxDifferenceController,
+    AdminProductTaxCorrectionController,
     FoodBarcodeController,
     AdminDescriptionWriterController,
     OwnBusinessActivitiesController,
@@ -1878,6 +1888,47 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       adminProductsReader: true,
       policy: true,
+    }),
+    useCaseProvider(ProductTaxCorrectionDraft, {
+      unitOfWork: true,
+      taxCorrections: true,
+      treeReader: true,
+      taxRules: true,
+      policy: true,
+      secondAdmin: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(ProductTaxCorrectionConfirm, {
+      unitOfWork: true,
+      taxCorrections: true,
+      secondAdmin: true,
+      stepUp: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(ProductTaxCorrectionOptions, { policy: true }),
+    useCaseProvider(ProductTaxCorrectionRead, { unitOfWork: true, taxCorrections: true }),
+    useCaseProvider(ProductTaxCorrectionsRun, {
+      unitOfWork: true,
+      taxCorrections: true,
+      products: true,
+      revisions: true,
+      taxAcceptances: true,
+      workingCopies: true,
+      treeReader: true,
+      taxRules: true,
+      policy: true,
+      offers: true,
+      requests: true,
+      outbox: true,
+      audit: true,
+      clock: true,
+      ids: true,
+      ownerContacts: true,
+      mailSettings: true,
+      mailTransport: true,
+      mailTexts: true,
     }),
     useCaseProvider(ProductTaxDifferenceAccept, {
       unitOfWork: true,
@@ -4739,6 +4790,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SendOfferOwnerNotices,
         PlatformImportRun,
         CategoryMoveProductsRun,
+        ProductTaxCorrectionsRun,
         PlatformImportPurge,
         OwnImportRun,
         OwnImportPurge,
@@ -4766,6 +4818,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         notices: SendOfferOwnerNotices,
         importRun: PlatformImportRun,
         categoryMoves: CategoryMoveProductsRun,
+        taxCorrections: ProductTaxCorrectionsRun,
         importPurge: PlatformImportPurge,
         sellerRun: OwnImportRun,
         sellerPurge: OwnImportPurge,
@@ -4792,6 +4845,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         sendOfferOwnerNoticesJob(notices),
         platformImportRunJob(importRun),
         runCategoryProductMovesJob(categoryMoves),
+        runProductTaxCorrectionsJob(taxCorrections),
         purgePlatformImportsJob(importPurge),
         ownImportRunJob(sellerRun),
         purgeSellerImportsJob(sellerPurge),

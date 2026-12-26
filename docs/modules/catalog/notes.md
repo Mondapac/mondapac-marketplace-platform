@@ -1366,7 +1366,21 @@ version changes.
 - Audit: `catalog.product.tax-difference-accepted` and `-reopened`, per product, without the text of the reason. An acceptance made by an approval is on the version's decision, not a second audit entry.
 - `GET catalog/admin/product-tax-differences/readiness` gives the number for the readiness list of Tax settings (key `catalog.product.view`).
 - Release order: migration, every API node, then the admin panel.
-- Correcting a product's tax from the list is PR 1.6.
+- Correcting a product's tax from the list: the next section.
+
+## Correct the tax of sellers' products (tax section PR 1.6, ADR-0073 decisions 8 and 10.1, 2026-12-26)
+
+- `POST catalog/admin/product-tax-corrections` prepares a batch, `POST .../:id/confirm` gives it to the worker, `GET .../:id` says how far it is, `GET .../options` lists the tax categories. Key `catalog.tax-category.override` (protected; no default role lists it, so give it to a role before use), no acting-as session, and refused while the Market requires a second admin (`tax.second-admin-no-step`). One product or up to 200 ticked ones, never "Select all matching"; the same path for both.
+- The target is the tax category each product's main category gives (`category`) or one of the Market's for all (`tax-category`). The batch stores per product the version and tax category the admin saw and what it gets. Left out, with a count by why: a Mondapac product, a product that is not published, one that has the value already, one whose category gives none. When none is left nothing is stored.
+- The two-step code covers `<batch id>:<version>:<digest>`; the digest is over the reason and every line, and is worked out again from the stored rows when the batch is confirmed. A prepared batch can be confirmed for 30 minutes, once, by the admin who prepared it.
+- The worker job `catalog.run-product-tax-corrections` (every 5 seconds) takes the oldest batch under a lease and corrects each product in a unit of its own, in product id order: product row, revision, seller's draft, acceptance, tags, event, audit. It publishes a revision of kind `tax-override`: the published content with only the tax category changed, by the admin who confirmed. A product published again since is skipped (`product.changed`); a unit that fails leaves nothing behind, and the batch goes on. A runner that stops loses its lease and the next one goes on from the products still waiting.
+- The seller's draft takes the new tax category only when it still held the replaced one (its tax reason is dropped). A version waiting for review stays waiting and cannot be approved any more (`revision.base-changed`): the seller sends it again. The mail and the admin's summary say so.
+- A corrected product that then differs from its category gets an accepted difference (source `correction`, the batch's reason), only when the category still gives what the admin saw. Otherwise the product shows in the `differs` list.
+- Placed orders keep their tax. The new category counts from the next cart or checkout calculation.
+- Each seller gets one mail per batch (`catalog.tax-correction`), after the products are handled: at most 50 products by name, the rest as a number, never the reason or an admin. A failed send is tried again after 5, 10, 20 and 40 minutes and then given up (`notice_failed_at`). The seller also gets the usual notice that the changes of the product are published; an own notice is FE-20261226-tax-correction-seller-notice.
+- The history of the product shows the two tax categories and the reason in both panels; the seller sees "Mondapac team", never the admin's name.
+- Audit: `catalog.product-tax-correction.confirmed` (count, batch version, session and time of the code) and one `catalog.product.tax-category-overridden` per product (the two revision ids, the batch, who asked), never the reason.
+- Release order: migration, every API and worker node, then the panels.
 
 ## Picked related products (related products phase 5, 2026-12-22)
 

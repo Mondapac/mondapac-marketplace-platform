@@ -80,7 +80,10 @@ The 15 mails of `catalog` (PR 2.3) are composed in `catalog/application/seller-m
   happens to the badge follow the claim rules, ADR-0019), "stays on sale" (`category-move`, `missing-details`), the normal
   review (`variant-request.approved`) and "checked by us before they go live" (`topic-suggestion.*`). A lock can be opened
   later; a lock that comes after an edit makes that edit misfit.
-- Locked (`shared`): "Reply to this email" of `missing-details`. The footer looks for these words in the body
+- `tax-correction` (tax section PR 1.6, the 16th): `{yourProducts}` and the list `{products}` as in `missing-details`; the
+  tax categories are written as words from their codes. What the change does and does not touch is locked. The reason is
+  not in the mail: the seller reads it in the product's history.
+- Locked (`shared`): "Reply to this email" of `missing-details` and `tax-correction`. The footer looks for these words in the body
   (`render-mail.ts`) and else says that replies are not read.
 - The layout no longer reads a reason: one with words such as "do not share" was shown as a security notice and is now a
   plain paragraph. The plain text is the same.

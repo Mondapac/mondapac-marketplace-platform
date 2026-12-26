@@ -180,4 +180,23 @@ describe('ProductRevisions (seller)', () => {
     ).toBeNull();
     expect(parseVersionPage({ items: [], next: null })).toBeNull();
   });
+
+  it('says what a tax correction changed and why, and refuses one it cannot read', async () => {
+    const taxCorrection = {
+      fromTaxCode: 'gst_free',
+      toTaxCode: 'zz_standard',
+      reason: 'Sold as a drink.',
+    };
+    call.mockResolvedValueOnce(page([entry(2, { kind: 'tax-override', taxCorrection })], null, 1));
+    mount();
+    await screen.findByRole('button', { name: /Version 2/ });
+    expect(screen.getByText('GST-free to Zz standard', { selector: 'dd' })).toBeTruthy();
+    expect(screen.getByText('Why', { selector: 'dt' })).toBeTruthy();
+    expect(screen.getByText('Sold as a drink.', { selector: 'dd' })).toBeTruthy();
+
+    const broken = { ...entry(2), taxCorrection: { ...taxCorrection, reason: null } };
+    expect(parseVersionPage({ items: [broken], next: null, total: 1 })).toBeNull();
+    const none = { ...entry(2), taxCorrection: null };
+    expect(parseVersionPage({ items: [none], next: null, total: 1 })).not.toBeNull();
+  });
 });

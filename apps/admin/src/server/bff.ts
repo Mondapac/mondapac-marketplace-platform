@@ -180,6 +180,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/tax',
     'catalog/admin/category-tax/readiness',
     'catalog/admin/product-tax-differences/readiness',
+    // The tax categories "Correct tax" offers (protected key `catalog.tax-category.override`).
+    'catalog/admin/product-tax-corrections/options',
     'sellers/admin/tax/readiness',
     // The caps on seller refunds (ordering): the Market default, and one seller's (query: `sellerId`).
     'ordering/admin/refund-limits',
@@ -1012,6 +1014,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Accept that products differ from their category's tax, and take that back (at most 200 ids).
     'catalog/admin/product-tax-differences/accept',
     'catalog/admin/product-tax-differences/reopen',
+    // Prepare a tax correction of at most 200 sellers' products; its confirmation is by id below.
+    'catalog/admin/product-tax-corrections',
     // Import products (catalog): the checked file, as base64 in a JSON body (the one path with a
     // larger body cap, see UPLOAD_PATH).
     'catalog/admin/platform-imports',
@@ -1344,6 +1348,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // `catalog.category-tax.manage`): a stored draft, then the change with a two-step code for it;
     // and the draft of a move that changes inherited tax.
     'catalog/admin/categories/:id/tax-rule/drafts',
+    // Confirm a prepared tax correction, with a two-step code for it (tax section 1.6).
+    'catalog/admin/product-tax-corrections/:id/confirm',
     'catalog/admin/categories/:id/tax-rule',
     'catalog/admin/categories/:id/move/tax-draft',
     'catalog/admin/categories/:id/merge',
@@ -1816,6 +1822,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/changes/export',
     // The revisions of a seller product, for the version review's History card (phase 4).
     'catalog/admin/products/:id/revision-history',
+    // How far a confirmed tax correction is (tax section 1.6).
+    'catalog/admin/product-tax-corrections/:id',
     // The History card of the brand page (brands v2 phase 5).
     'catalog/admin/brands/:id/history',
     // What a merge into this brand would do, and the merges it took part in (brands upgrade 2.5).
