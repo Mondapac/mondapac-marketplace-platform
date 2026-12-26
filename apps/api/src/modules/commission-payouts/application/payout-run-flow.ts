@@ -18,6 +18,12 @@ import {
 } from '../domain/payout-schedule';
 import type { PayoutDependencies } from './payout-dependencies';
 import {
+  alertFailure,
+  MAX_UNRECORDED_FAILURES,
+  PayoutFailuresUnrecordedError,
+  type FailureCounts,
+} from './payout-failures';
+import {
   gateSeller,
   HOLDS_READ_LIMIT,
   planSeller,
@@ -53,16 +59,6 @@ export const RETRY_AFTER = Temporal.Duration.from({ hours: 1 });
 const REEVALUATE_AFTER = Temporal.Duration.from({ hours: 1 });
 /** An approval that has waited this long is an alert (raised once, in the run that crosses it). */
 export const APPROVAL_ALERT_AFTER = Temporal.Duration.from({ hours: 24 });
-/**
- * The most `run-failed` alerts of one run: a fault that every seller shares must not fill the
- * security feed and hide other money alerts. Every failure is in the log, with the seller.
- */
-export const MAX_FAILURE_ALERTS = 10;
-/**
- * When the alert of this many failures in one run could not be written either, the fault is not a
- * seller's (the database is gone, say) and the run stops.
- */
-export const MAX_UNRECORDED_FAILURES = 5;
 /** The cadence of the run; an alert is raised in the run whose window contains its instant. */
 export const RUN_INTERVAL = Temporal.Duration.from({ minutes: 15 });
 
@@ -83,7 +79,7 @@ export interface RunSummary {
 
 export type RunFailure = { readonly code: 'commission-payouts.terms-unavailable' };
 
-export class Tally {
+export class Tally implements FailureCounts {
   evaluated = 0;
   created = 0;
   settledByNetting = 0;
@@ -111,20 +107,9 @@ export class Tally {
       instructed: this.instructed,
       notSent: this.notSent,
       pendingAnswer: this.pendingAnswer,
-      alerts: this.alerts,
+      alerts: this.alerts + this.failureAlerts,
       failed: this.failed,
     };
-  }
-}
-
-/**
- * Some failures of a run could not be written down, so no admin was alerted by the run itself: the
- * job is reported as failed.
- */
-export class PayoutFailuresUnrecordedError extends Error {
-  constructor(readonly count: number) {
-    super(`The payout run could not record ${count} failure(s)`);
-    this.name = 'PayoutFailuresUnrecordedError';
   }
 }
 
@@ -222,23 +207,13 @@ async function recordFailure(
   tally.failed += 1;
   logger.error({ msg: 'commission-payouts.payout-run.seller-failed', ...about, err: error });
   // The alert first and in a unit of its own: what failed may be the seller's cursor lock.
-  const alerting = alert && tally.failureAlerts < MAX_FAILURE_ALERTS;
-  if (alerting) {
-    try {
-      await deps.unitOfWork.run<true, never>(market, async () => {
-        await deps.securityEvents.record(
-          context,
-          PayoutAlert.event({ payload: { sellerId, reason: 'run-failed' } }),
-        );
-        return ok(true as const);
-      });
-      tally.failureAlerts += 1;
-      tally.alerts += 1;
-    } catch (failure) {
-      tally.unrecorded += 1;
-      logger.error({ msg: 'commission-payouts.payout-run.alert-failed', ...about, err: failure });
-    }
-  }
+  const alerting =
+    alert &&
+    (await alertFailure(deps, context, logger, tally, {
+      sellerId,
+      payoutId,
+      reason: 'run-failed',
+    }));
   if (cursor === undefined) return;
   try {
     // Not when it moved: then the failing step had committed, and that decision stands.

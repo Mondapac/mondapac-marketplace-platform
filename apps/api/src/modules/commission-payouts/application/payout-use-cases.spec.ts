@@ -40,11 +40,11 @@ import { ConfigCommissionPolicy } from '../infrastructure/config-commission-poli
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import type { PayoutDependencies } from './payout-dependencies';
 import {
-  APPROVAL_ALERT_AFTER,
   MAX_FAILURE_ALERTS,
   MAX_UNRECORDED_FAILURES,
   PayoutFailuresUnrecordedError,
-} from './payout-run-flow';
+} from './payout-failures';
+import { APPROVAL_ALERT_AFTER } from './payout-run-flow';
 import { ApplyTransferChange } from './use-cases/apply-transfer-change.use-case';
 import { ApprovePayout } from './use-cases/approve-payout.use-case';
 import { ListOwnPayoutHolds } from './use-cases/list-own-payout-holds.use-case';
@@ -1126,6 +1126,79 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         amountMinor,
         currency,
       });
+
+    /** Open payouts of `count` sellers, the oldest first; payments says each was executed. */
+    const executed = async (count: number): Promise<readonly Payout[]> => {
+      const opened: Payout[] = [];
+      for (let n = 0; n < count; n += 1) {
+        const items: PayoutItem[] = [
+          { sellerOrderId: id<'SellerOrder'>(0x800 + n), amount: 9000n },
+        ];
+        const payout = openPayout({
+          id: id<'Payout'>(0xa00 + n),
+          sellerId: id<'Seller'>(0x700 + n),
+          currency: fixture.currency,
+          items,
+          netted: 0n,
+          approvalMode: 'AUTO',
+          firstPayout: false,
+          minimum: fixture.minimum,
+          slotAt: clock.now(),
+          now: clock.now(),
+        });
+        await stores.cursors.ensure(market, payout.sellerId, T0);
+        await payouts.insert(market, payout, items);
+        lookupIs(payout, 'executed', TRANSFER);
+        opened.push(payout);
+      }
+      return opened;
+    };
+    const breakSettlingOf = (broken: (payoutId: Id<'Payout'>) => boolean) => {
+      const change = payouts.change.bind(payouts);
+      return jest
+        .spyOn(payouts, 'change')
+        .mockImplementation((target, before, after) =>
+          broken(before.id) ? Promise.reject(new Error('boom')) : change(target, before, after),
+        );
+    };
+    const stateOf = async (payout: Payout) => (await payouts.find(market, payout.id))!.state;
+
+    it('settles the payouts after one that fails, and alerts once an hour while it lasts', async () => {
+      const [stuck, next] = await executed(2);
+      const broken = breakSettlingOf((payoutId) => payoutId === stuck!.id);
+      expect(await reconcile()).toMatchObject({ asked: 2, paid: 1, errors: 1 });
+      expect(await stateOf(stuck!)).toBe('instructing');
+      expect(await stateOf(next!)).toBe('paid');
+      expect(alerts().map((event) => event.payload)).toEqual([
+        { sellerId: stuck!.sellerId, reason: 'reconcile-failed' },
+      ]);
+      for (let pass = 1; pass <= 12; pass += 1) {
+        clock.advance(Temporal.Duration.from({ minutes: 5 }));
+        // Between two alerts the job itself is reported as failed.
+        if (pass < 12) await expect(reconcile()).rejects.toMatchObject({ count: 1 });
+        else expect(await reconcile()).toMatchObject({ errors: 1 });
+        expect([pass, alerts().length]).toEqual([pass, pass < 12 ? 1 : 2]);
+      }
+      broken.mockRestore();
+      expect(await reconcile()).toMatchObject({ paid: 1, errors: 0 });
+      // Settled by key: nothing was sent again.
+      expect(payments.instructed).toEqual([]);
+    });
+
+    it('bounds its alerts, and stops when no failure can be written down', async () => {
+      const opened = await executed(MAX_FAILURE_ALERTS + 3);
+      const change = breakSettlingOf(() => true);
+      await expect(reconcile()).rejects.toMatchObject({
+        count: opened.length - MAX_FAILURE_ALERTS,
+      });
+      expect(change).toHaveBeenCalledTimes(opened.length);
+      expect(alerts()).toHaveLength(MAX_FAILURE_ALERTS);
+
+      change.mockClear();
+      jest.spyOn(security, 'record').mockRejectedValue(new Error('no connection'));
+      await expect(reconcile()).rejects.toMatchObject({ count: MAX_UNRECORDED_FAILURES });
+      expect(change).toHaveBeenCalledTimes(MAX_UNRECORDED_FAILURES);
+    });
 
     it('asks again by key, and makes the first call itself when payments never saw the key', async () => {
       const payout = await instructing();
