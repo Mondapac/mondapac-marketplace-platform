@@ -49,9 +49,8 @@ The API and the worker run from one build, without a watcher: a change to the co
 after a new start (`scripts\pilot-local.bat`).
 
 After every start each page of the buyer site and the panels opens slowly the first time, because the
-development servers keep no build cache between runs. With that cache, Next.js 16.4 can reload an open page
-every few seconds after a restart on changed code (`turbopackFileSystemCacheForDev` in each
-`apps/*/next.config.ts`).
+development servers delete the build cache of the run before. With that old cache, Next.js 16.4 can reload an
+open page every few seconds after a restart on changed code (`packages/panel-server/src/dev-cache.ts`).
 
 ## First sign-in
 

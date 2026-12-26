@@ -30,10 +30,6 @@ const config: NextConfig = {
   poweredByHeader: false,
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,
-  // No Turbopack cache between two runs of `next dev`: after a restart on changed code Next.js 16.4 can
-  // reload every open page in a loop (github.com/vercel/next.js/issues/100267). Turn it back on
-  // only with a Next.js version that fixes that. A production build has neither the cache nor the loop.
-  experimental: { turbopackFileSystemCacheForDev: false },
   // No proxyClientMaxBodySize here: the proxy does not match `/api/` (see proxy.ts), so the relay
   // body (up to about 11.6 MB for the combined store-profile save) is never cloned by Next and
   // only the relay's own size cap buffers it.
