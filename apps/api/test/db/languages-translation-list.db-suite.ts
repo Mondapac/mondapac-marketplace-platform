@@ -169,6 +169,7 @@ export function describeTranslationListAtSize(): void {
           mine: group.mine,
           approvableByYou: group.approvableByYou,
           aiDraft: group.aiDraft,
+          aiWords: group.aiWords,
         }));
       const same = async (
         selector: TranslationSelector,
@@ -203,6 +204,7 @@ export function describeTranslationListAtSize(): void {
         claim: false,
         placeholders: false,
         doubt: false,
+        unedited: false,
       };
 
       beforeAll(async () => {
@@ -324,6 +326,8 @@ export function describeTranslationListAtSize(): void {
         await same({ ...ALL, claim: true }, 'area:asc');
         await same({ ...ALL, placeholders: true, area: 'checkout' }, 'english:asc');
         await same({ ...ALL, doubt: true }, 'area:asc');
+        await same({ ...ALL, unedited: true }, 'area:asc');
+        await same({ ...ALL, unedited: true, status: 'reviewed' }, 'uses:desc');
         await same({ ...ALL, doubt: true, view: 'to-translate' }, 'area:asc');
         await same({ ...ALL, doubt: true, view: 'needs-approval', claim: true }, 'uses:desc');
       });

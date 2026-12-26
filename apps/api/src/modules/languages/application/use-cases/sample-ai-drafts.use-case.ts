@@ -7,7 +7,7 @@ import type { TranslationsFailure } from '../translations-flow';
 
 export type { BulkSampleView } from '../bulk-approve-flow';
 
-/** `languages.sample-ai-drafts`: the drafts of one area that one approval takes: their number, a digest that names them, and a sample to read first. Rule `permissions [languages.translation.approve]`. */
+/** `languages.sample-ai-drafts`: the AI drafts of a language, a place or an area that one approval takes: their number, how many are doubtful or sensitive, a digest that names them, and a sample to read first. Rule `permissions [languages.translation.approve]`. */
 export class SampleAiDrafts extends UseCase<BulkPartInput, BulkSampleView, TranslationsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'languages.sample-ai-drafts',

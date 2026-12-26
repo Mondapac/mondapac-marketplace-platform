@@ -432,7 +432,7 @@ function wantedApprovals(
 }
 
 /** One text of an approval, checked and not yet written. */
-interface Approval {
+export interface Approval {
   readonly key: TranslationKeyRecord;
   readonly existing: TranslationRecord;
   readonly sensitive: boolean;
@@ -545,7 +545,7 @@ export async function approveTranslation(
 }
 
 /** Whether this person may approve the text now; the checks of a save run again. */
-function checkApproval(
+export function checkApproval(
   target: SaveTarget,
   key: TranslationKeyRecord,
   existing: TranslationRecord,
@@ -573,25 +573,55 @@ function checkApproval(
     : err({ code: 'translations.rejected', problems: judged.error });
 }
 
-/** The approved text with its revision and audit row; null when somebody changed it meanwhile. */
-async function writeApproval(
-  deps: TranslationsDependencies,
-  context: CallContext,
-  adminId: Id<'Account'>,
-  language: string,
-  { key, existing, sensitive }: Approval,
-  proof: ConsumedStepUp | null,
-  now: Temporal.Instant,
-): Promise<TranslationRowView | null> {
-  // The first of two people takes the AI draft over as its author; somebody else then approves it.
+/** The audit row of one approved text: which two-step code opened it, when it is a protected one. */
+export function approvalEntry({
+  language,
+  existing,
+  status,
+  proof,
+}: {
+  readonly language: string;
+  readonly existing: Approval['existing'];
+  readonly status: TranslationStatus;
+  readonly proof: ConsumedStepUp | null;
+}) {
+  return TranslationApproved.entry(existing.id, {
+    before: { status: existing.status },
+    after: {
+      language: language as SupportedLanguageCode,
+      status,
+      version: existing.version + 1,
+      author: existing.ai === null ? 'person' : 'ai',
+      stepUpSessionId: proof?.sessionId ?? null,
+      stepUpVerifiedAt: proof?.verifiedAt ?? null,
+    },
+  });
+}
+
+/** What an approval makes of a text. The first of two people takes an AI draft over as its author. */
+export function approvedState({ key, existing, sensitive }: Approval, adminId: Id<'Account'>) {
   const first = existing.ai !== null && needsTwoPeople(key.key);
-  const approved = {
+  return {
     status: first ? ('needs-approval' as const) : ('reviewed' as const),
     sensitive,
     authorAccountId: first ? adminId : existing.authorAccountId,
     ai: first ? null : existing.ai,
     approvedByAccountId: first ? null : adminId,
   };
+}
+
+/** The approved text with its revision and audit row; null when somebody changed it meanwhile. */
+async function writeApproval(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  adminId: Id<'Account'>,
+  language: string,
+  approval: Approval,
+  proof: ConsumedStepUp | null,
+  now: Temporal.Instant,
+): Promise<TranslationRowView | null> {
+  const { key, existing } = approval;
+  const approved = approvedState(approval, adminId);
   const version = existing.version + 1;
   const revision: TranslationRevision = {
     id: deps.ids.next<'TranslationRevision'>(),
@@ -622,17 +652,7 @@ async function writeApproval(
   if (!changed) return null;
   await deps.audit.record(
     context,
-    TranslationApproved.entry(existing.id, {
-      before: { status: existing.status },
-      after: {
-        language: language as SupportedLanguageCode,
-        status: approved.status,
-        version,
-        author: existing.ai === null ? 'person' : 'ai',
-        stepUpSessionId: proof?.sessionId ?? null,
-        stepUpVerifiedAt: proof?.verifiedAt ?? null,
-      },
-    }),
+    approvalEntry({ language, existing, status: approved.status, proof }),
   );
   return rowOf(language, key, { ...existing, ...approved, version, updatedAt: now }, adminId);
 }
