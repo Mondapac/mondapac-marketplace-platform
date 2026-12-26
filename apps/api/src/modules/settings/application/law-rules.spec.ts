@@ -418,6 +418,19 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     const values = { requiredMinor: 0, buyerDetailsMinor: 0 };
     const change = { rule: 'invoice-limits', values, startsNow: true, followsId: id(0x91) };
     expect(await preview(change)).toMatchObject({ value: { noticeHours: 72, tooEarly: true } });
+
+    // Taking the repair back is possible at once, and the other admins hear of it.
+    const starts = { startsNow: false, startsOn: day(5) };
+    const repair = await scheduled({ ...change, ...starts });
+    codes = [`settings.law-rule.cancel ${repair}`];
+    secondAdmin = 'on';
+    expect(await cancel(repair)).toEqual(err({ code: 'tax.second-admin-no-step' }));
+    secondAdmin = null;
+    outbox.appended.length = 0;
+    expect(await cancel(repair)).toEqual(ok({ id: repair }));
+    expect(outbox.appended).toMatchObject([
+      { payload: { rule: 'invoice-limits', decision: 'cancelled' } },
+    ]);
   });
 
   it('cancels a change that takes nothing away also while a second admin is required', async () => {

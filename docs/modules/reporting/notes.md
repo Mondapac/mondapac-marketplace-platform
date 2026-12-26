@@ -1571,8 +1571,8 @@ the median time from the stage before: started, email proven, business, store, a
   catalog the first Offer on sale, and reporting's own `seller_orders` the first sale. `reporting.sync-seller-sign-ups` copies them
   every hour into `reporting.seller_sign_ups`. It asks only for sellers without a sale yet, 100 at a time.
 - **A time never moves once kept**, so a file sent again, a new approval or a refund changes nothing, and the figures survive the
-  purge of the seller's file. The seller id stays in the row for its 14 months; it names nobody once the file is gone (for
-  PR 0.6b, the purge of abandoned files: also run identity's erasure of the seller's access, or the id still names somebody).
+  purge of the seller's file. The seller id stays in the row for its 14 months; it names nobody once the file is gone and
+  identity has erased the seller's access, which the purge of abandoned applications (PR 0.6b) does.
 - **A part that fails** is logged as `reporting.seller-sign-ups.part-failed` with its reason, the rest goes on, and the job then
   fails so the alarm sees it. The next run catches up; a stop of more than 35 days loses the sign-ups in between.
 - **Release order:** migration, then all API nodes and the worker, then the admin panel. An older API answers an unknown section with

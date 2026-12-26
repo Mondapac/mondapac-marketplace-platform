@@ -50,6 +50,7 @@ in Market configuration).
    there. One admin may do that, also while a second one is required, and every admin is told.
 3. What replaces a version that cannot be read needs the longest notice of its rule.
 4. Every admin who may change rules gets a bell notice when one of these is scheduled or cancelled.
+   Cancelling where a version cannot be read is possible at once, and counts as one of these.
 
 ### 4. Reading a rule
 1. Modules read `SETTINGS_FACADE.lawRule(context, rule)` before their unit, at the moment the rule is said to apply,
