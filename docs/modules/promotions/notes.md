@@ -110,7 +110,8 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   `promotions.invalid-state`.
 - **Quote shape.** The currency and size checks of a quote run before the switch is read, so a
   mixed or foreign currency is `validation.failed` with the switch on or off.
-- **Step-up.** A fresh code is also needed for a free-shipping threshold below the Market default
+- **Step-up.** (Free delivery: replaced on 2026-12-26, see "Free delivery settings".) A fresh code is
+  also needed for a free-shipping threshold below the Market default
   and for switching the first-order discount back on with a monthly budget above the step-up
   amount. The threshold CHECK is now `>= 1`.
 - **Per-seller maximum.** Market config `maxActivePromotionsPerSeller` (AU 50, ZZ 20) bounds the
@@ -770,17 +771,40 @@ subscriber reads the credit again and never applies the event as a delta. Report
 - The quote still emits one free-shipping offer per zone (`free-shipping:<zone>`, so redemption
   keys and their CHECK are unchanged); `perSellerMinSpend` makes the engine compare each charge
   with its own seller's goods. A charge of the whole order (no seller) never gets it.
-- Platform money: a change of mode, a lower default, or a change that lowers a seller's effective
-  number (a number below the one in force, or clearing a number above the default) needs a fresh
-  `promotions.platform-funding.approve` code. The mode row is created with the config defaults
-  before it is locked, so two first changes queue on the lock. Both changes are audited.
+- How the settings are changed: next section.
 - Buyers: `promotions.view-free-shipping-threshold` (facade `freeShippingTerms`) answers the
   whole-cart amount or each asked seller's amount, behind the same gates (promotions on, tax ruling
   confirmed). `POST /orders/summary` answers `sellerFreeDelivery` per delivering seller in this mode
   and `freeDelivery` null.
-- Follow-ups (non-blocking review notes): the zone threshold endpoints still accept writes in
-  `PER_SELLER` mode (the admin page of PR 5 shows the active mode); a seller number is not checked
-  against the sellers module.
+
+## Free delivery settings (2026-12-26)
+
+- **One switch per Market** (`free_shipping_modes.enabled`, migration
+  `20261225187400_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
+  means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
+  promotions and coupons and membership delivery do not depend on it.
+- **The tax ruling still comes first**: while `promotions.gstRulingConfirmed` is false no buyer gets a
+  discount the platform pays for, whatever the switch says. The gate is Market config and no route
+  opens it; the views only name it (`waitingFor: 'tax-ruling'`, also on the first-order setting).
+  Free delivery that is switched on earlier starts when the gate opens.
+- **Default amount** (`default_threshold_minor`): editable, null until an admin saves (the config
+  amount applies: AU A$99.00). It is never null while the switch is on (CHECK), so a later change of
+  the Market file cannot lower a live amount. The seller default of a Market with a stored row stays
+  as it was stored; only a Market without a row takes the new config amount.
+- **One request**: `GET` and `PUT promotions/admin/free-delivery` replace the zone, mode and seller
+  routes. A PUT carries the version the admin saw and any of: switch, mode, both defaults, up to 200
+  zones and 200 sellers. All of it is saved or nothing; an old version answers
+  `promotions.free-delivery-changed` (409). The Market's row is the lock of all of it.
+- **A fresh code** (`promotions.free-delivery.change`, bound to the version) is needed when it is
+  turned on, when the mode changes, and when the default or the effective amount (own or default) of
+  any zone or seller goes down, also by clearing a higher one and also while free delivery is off. Turning promotions back on
+  while free delivery is on needs `promotions.platform-funding.approve`.
+- An amount is taken only for a zone that is a service area and a seller that exists. An older
+  unknown code stays readable (it is not in `areas`) and can be cleared.
+- Audit: the settings row with switch, mode, defaults and version; one row per zone and seller with
+  the own and the effective amount. A zone's code is free text, which the audit log does not take:
+  the log line `promotions.free-delivery.zone-changed` holds it with the audit row's target id.
+- Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list.
 
 ## Which stores have an offer (storefront sellers page, phase 3, 2026-12-22)
 
