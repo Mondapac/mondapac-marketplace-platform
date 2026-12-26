@@ -123,6 +123,8 @@ describe.each(TEST_MARKETS)('dashboard seller tasks in market %s (database)', (c
           shippingTaxRateBps: null,
           shippingTax: null,
           shippingTaxInclusive: null,
+          sellerRegistered: null,
+          registrationPeriodId: null,
           total: 1000n,
           fulfilment: 'to-ship',
           carrier: null,

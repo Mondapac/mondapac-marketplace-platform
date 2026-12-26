@@ -456,6 +456,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       code: null,
       funding: 'PLATFORM',
       platformOwned: true,
+      platformKept: false,
       status: 'PAUSED',
       startsAt: START,
       endsAt: null,

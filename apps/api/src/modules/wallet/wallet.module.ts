@@ -1,4 +1,11 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import { CountCreditRequests } from './application/use-cases/count-credit-requests.use-case';
+import {
+  WALLET_WORK_QUEUE_COUNT_READER,
+  type WalletWorkQueueCountReader,
+} from './application/ports/work-queue-count.reader';
+import { WALLET_WORK_QUEUE_FACADE } from './contracts/wallet-work-queue.facade';
+import { WalletWorkQueueFacadeImplementation } from './presentation/wallet-work-queue.facade';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
@@ -333,7 +340,18 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         reconcileWalletJob(reconcile),
       ],
     ),
+    {
+      provide: CountCreditRequests,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, WALLET_WORK_QUEUE_COUNT_READER],
+      useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, counts: WalletWorkQueueCountReader) =>
+        new CountCreditRequests(gate, { unitOfWork, counts }),
+    },
+    {
+      provide: WALLET_WORK_QUEUE_FACADE,
+      inject: [CountCreditRequests],
+      useFactory: (count: CountCreditRequests) => new WalletWorkQueueFacadeImplementation(count),
+    },
   ],
-  exports: [WALLET_FACADE, WALLET_REPORTING_FACADE],
+  exports: [WALLET_WORK_QUEUE_FACADE, WALLET_FACADE, WALLET_REPORTING_FACADE],
 })
 export class WalletModule {}

@@ -39,6 +39,7 @@ import { MyFileValidateIdentifier } from '../application/use-cases/my-file-valid
 import { MyFileSaveGeneral } from '../application/use-cases/my-file-save-general.use-case';
 import { MyFileSubmit } from '../application/use-cases/my-file-submit.use-case';
 import { MyFileWithdraw } from '../application/use-cases/my-file-withdraw.use-case';
+import { changesRequestedBody } from './changes-requested.dto';
 import { errorOf, fail, type MyFileError } from './my-file.answer';
 import {
   parseAddressBody,
@@ -145,6 +146,7 @@ export class MyFileController {
     const view = this.settle('sellers.my-file-read', context, response, result, 'read');
     return {
       ...view,
+      changesRequested: changesRequestedBody(view.changesRequested),
       submission:
         view.submission === null
           ? null

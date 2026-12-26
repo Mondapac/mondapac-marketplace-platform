@@ -68,6 +68,7 @@ import { ApproveSystemRequests } from './use-cases/approve-system-requests.use-c
 import { ChangeAreaReviewPolicy } from './use-cases/change-area-review-policy.use-case';
 import { ChangeReviewDueDays } from './use-cases/change-review-due-days.use-case';
 import { CommentOnSystemRequest } from './use-cases/comment-on-system-request.use-case';
+import { CountRequestsToReview } from './use-cases/count-requests-to-review.use-case';
 import { CountSystemRequests } from './use-cases/count-system-requests.use-case';
 import { ExportSystemRequests } from './use-cases/export-system-requests.use-case';
 import { ListSystemRequests } from './use-cases/list-system-requests.use-case';
@@ -1751,6 +1752,53 @@ describe.each([['AU'], ['ZZ']] as const)('system requests in market %s', (code) 
       expect(result.ok && result.value.rows.map((r) => r.overdue)).toEqual([true]);
       const badge = await useCase(CountSystemRequests).execute(admin(CHECKER), {});
       expect(badge).toEqual({ ok: true, value: { needsMyReview: 1, overdue: 1 } });
+    });
+
+    it('counts for the dashboard what this admin may review, never their own requests', async () => {
+      const mine = await change(MAKER, 'a', { v: 1 }, { v: 2 });
+      await change(CHECKER, 'b', { v: 1 }, { v: 2 });
+      const count = (who: CallContext, signal = new AbortController().signal) =>
+        useCase(CountRequestsToReview).execute(who, {
+          now: clock.now(),
+          staleBefore: clock.now(),
+          signal,
+        });
+      const due = (await requests.find(market, mine.id))?.reviewDueAt;
+      expect(await count(admin(CHECKER))).toEqual({
+        ok: true,
+        value: { count: 1, overdue: 0, oldestAt: due },
+      });
+      // Reviews no area: nothing waits for them.
+      expect(await count(admin(OUTSIDER))).toEqual({
+        ok: true,
+        value: { count: 0, overdue: 0, oldestAt: null },
+      });
+      clock.advance(Temporal.Duration.from({ hours: 7 * 24 }));
+      // Overdue is a part of the count: the caller's own overdue request is in neither.
+      expect(await count(admin(CHECKER))).toEqual({
+        ok: true,
+        value: { count: 1, overdue: 1, oldestAt: due },
+      });
+      // A review key that cannot be checked is an error, never a number that is too low.
+      const check = authorisation.check;
+      authorisation.check = (context, declaration) =>
+        declaration.name === 'system-requests.review-area'
+          ? Promise.reject(new Error('down'))
+          : check(context, declaration);
+      try {
+        expect(await count(admin(CHECKER))).toEqual({
+          ok: false,
+          error: { code: 'access.unavailable' },
+        });
+      } finally {
+        authorisation.check = check;
+      }
+      const stopped = new AbortController();
+      stopped.abort();
+      expect(await count(admin(CHECKER), stopped.signal)).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
     });
 
     it('pages with numbers and a total, or with a cursor, over the same rows', async () => {

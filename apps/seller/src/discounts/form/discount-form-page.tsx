@@ -19,6 +19,7 @@ import {
   type WeeklyHoursProblem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useWeeklyHoursCopy, useWeeklyHoursWords } from '../../i18n/kit-words.tsx';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
@@ -98,6 +99,8 @@ export function DiscountFormPage({
   const tf = useTranslations('discounts.form');
   const tr = useTranslations('discounts.rule');
   const tl = useTranslations('settings.leave');
+  const hoursWords = useWeeklyHoursWords();
+  const hoursCopy = useWeeklyHoursCopy();
   const locale = useLocale();
   const router = useRouter();
   const [form, setForm] = useState(initial);
@@ -257,7 +260,7 @@ export function DiscountFormPage({
     t: (key, values) => tr(key, values),
     money,
     percent,
-    hours: (hours) => weeklyHoursText(hours, locale),
+    hours: (hours) => weeklyHoursText(hours, locale, hoursWords),
     day: (date) => formatDay(date, locale),
   };
   const when = (local: string) => {
@@ -642,6 +645,7 @@ export function DiscountFormPage({
                 zone={options.hoursTimeZone}
                 savedZone={saved?.hours?.timeZone ?? null}
                 problem={hoursProblem}
+                copy={hoursCopy}
                 locale={locale}
                 onChange={(hours) => change({ hours }, 'hours')}
               />

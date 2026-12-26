@@ -10,9 +10,11 @@ export {
   type RefundChargeInput,
   type RefundLineInput,
   type RefundTaxAnswer,
+  type SellerRegistration,
   type TaxFailure,
   type TaxLineAnswer,
   type TaxLineInput,
+  type TaxSupplier,
 } from './tax.facade';
 export {
   TAX_PREVIEW_FACADE,

@@ -105,9 +105,10 @@ export class MailModule {
         },
         {
           provide: MAIL_TEXTS,
-          inject: [MAIL_TEXT_STORE, CLOCK],
-          useFactory: (store: MailTextStore, clock: Clock) =>
-            mailTextsReader(store, MAIL_TEXTS_TIMING, () => clock.now().epochMilliseconds),
+          inject: [MAIL_TEXT_STORE],
+          // A steady clock: a step of the wall clock must not keep an old text in force.
+          useFactory: (store: MailTextStore) =>
+            mailTextsReader(store, MAIL_TEXTS_TIMING, () => performance.now()),
         },
         {
           provide: MAIL_TRANSPORT,

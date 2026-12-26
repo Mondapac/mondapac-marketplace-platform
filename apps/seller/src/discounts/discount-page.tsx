@@ -13,6 +13,7 @@ import {
   weeklyHoursText,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useWeeklyHoursWords } from '../i18n/kit-words.tsx';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatDay, formatInstant } from '../catalog/format.ts';
@@ -61,6 +62,7 @@ export function DiscountPage({
   const t = useTranslations('discounts');
   const td = useTranslations('discounts.detail');
   const tr = useTranslations('discounts.rule');
+  const hoursWords = useWeeklyHoursWords();
   const locale = useLocale();
   const [discount, setDiscount] = useState(initial);
   const [dialog, setDialog] = useState<'pause' | 'resume' | null>(null);
@@ -75,7 +77,7 @@ export function DiscountPage({
     t: (key, values) => tr(key, values),
     money,
     percent,
-    hours: (hours) => weeklyHoursText(hours, locale),
+    hours: (hours) => weeklyHoursText(hours, locale, hoursWords),
     day: (date) => formatDay(date, locale),
   };
 

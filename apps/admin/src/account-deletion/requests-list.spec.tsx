@@ -326,7 +326,10 @@ describe('Deletion requests list: page numbers', () => {
     await waitFor(() => expect(listUrls().length).toBe(reads + 1));
     await accountLink();
     expect(screen.getByText('1 request selected')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    // The page buttons wait for the answer; the rows before it stay on the screen meanwhile.
+    const page2 = screen.getByRole<HTMLButtonElement>('button', { name: 'Page 2' });
+    await waitFor(() => expect(page2.disabled).toBe(false));
+    fireEvent.click(page2);
     expect(await accountLink(2)).toBeTruthy();
     expect(screen.getByText('1 request selected')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelled (12)' }));

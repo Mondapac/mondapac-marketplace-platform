@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useDefinitions, useLabels } from './todays-tasks.tsx';
 import { TASKS_VIEWS as VIEWS, isTasksView, type TasksView } from './tasks-view.ts';
 import type { WorkQueueAnswer } from './queues.ts';
+import { numberFormat } from '@mondapac/ui/format';
 
 const inView = (row: WorkQueueRow, view: TasksView): boolean =>
   view === 'all' ? true : view === 'needs-action' ? needsAction(row) : row.level === view;
@@ -47,7 +48,7 @@ export function TasksList({
   const rows = byUrgency(workQueueRows(answer, define));
   const count = (candidate: TasksView) => rows.filter((row) => inView(row, candidate)).length;
   const shown = rows.filter((row) => inView(row, view));
-  const number = new Intl.NumberFormat(locale);
+  const number = numberFormat(locale);
   return (
     <div className="flex flex-col gap-4">
       <nav aria-label={t('views')} className="flex flex-wrap gap-2">

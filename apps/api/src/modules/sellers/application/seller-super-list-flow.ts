@@ -68,8 +68,8 @@ import {
 } from './use-cases/list.use-case';
 
 // The admin Sellers list as a super list (phase 3, list 15; CLAUDE.md rule 14) and its export.
-// The seven tabs of the older list (sellers design 7.8): three read from `sellers`' own rows with
-// SQL paging (OFFSET) and a total, four paged by `identity`'s access state, which the list walks
+// The seven tabs of the older list (sellers design 7.8): four read from `sellers`' own rows
+// with SQL paging (OFFSET) and a total, three paged by `identity`'s access state, which the list walks
 // (at most 20 calls of 100) to reach a page. A read: nothing here acts on a seller. The one row
 // action is Open (the seller's file); approve and reject stay on the review page.
 //
@@ -297,6 +297,7 @@ function readTab(
 ): Promise<readonly ListedSeller[]> {
   const { list } = deps;
   if (tab === 'awaiting-review') return list.awaitingReview(context.market, query);
+  if (tab === 'changes-needed') return list.changesNeeded(context.market, query);
   if (tab === 'incomplete') return list.incomplete(context.market, query);
   return list.all(context.market, query);
 }
@@ -349,7 +350,6 @@ async function filesOf(
 }
 
 const STATE_COUNT_OF: Readonly<Record<StateTab, keyof StateTabCounts>> = {
-  'changes-needed': 'changesNeeded',
   'not-approved': 'notApproved',
   approved: 'approved',
   suspended: 'suspended',
@@ -385,10 +385,10 @@ async function walkState(
     let answer;
     try {
       answer = await directory.idsByState(context, {
-        state: STATE_TABS[tab].state,
+        state: STATE_TABS[tab],
         before: next,
         limit: Math.max(1, Math.min(STATE_TAB_CALL_SIZE, want - ids.length)),
-        reapplyLimitReached: STATE_TABS[tab].reapplyLimitReached,
+        reapplyLimitReached: null,
       });
     } catch (error) {
       return listIdentityFailed(log, context, error);
@@ -689,10 +689,10 @@ async function walkStateForExport(
       read += ids.length;
       if (next === null || ids.length === 0 || read >= LIST_EXPORT_MAX_ROWS) return;
       const answer = await deps.directory.idsByState(context, {
-        state: STATE_TABS[tab].state,
+        state: STATE_TABS[tab],
         before: next,
         limit: STATE_TAB_CALL_SIZE,
-        reapplyLimitReached: STATE_TABS[tab].reapplyLimitReached,
+        reapplyLimitReached: null,
       });
       ids = answer.sellerIds;
       next = answer.next;

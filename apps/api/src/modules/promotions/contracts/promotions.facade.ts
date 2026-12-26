@@ -251,6 +251,8 @@ export const CODE_REFUSAL_REASONS = [
   'minimum-spend',
   /** It is valid, and takes nothing off this cart (other products, or a better offer won). */
   'no-saving',
+  /** It pays for a delivery, and the cart was priced without one: none is chosen yet. */
+  'delivery-not-chosen',
 ] as const;
 export type CodeRefusalReason = (typeof CODE_REFUSAL_REASONS)[number];
 
@@ -329,7 +331,9 @@ export interface CouponOffer {
   readonly code: string | null;
   readonly reward:
     | { readonly kind: 'percent'; readonly bps: number }
-    | { readonly kind: 'fixed'; readonly amount: Money };
+    | { readonly kind: 'fixed'; readonly amount: Money }
+    /** One delivery charge of the order. */
+    | { readonly kind: 'free-delivery' };
   /** The most it takes off; null for no cap. */
   readonly cap: Money | null;
   readonly endsAt: Temporal.Instant | null;

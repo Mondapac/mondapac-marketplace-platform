@@ -608,13 +608,25 @@ describe('the page of one promotion', () => {
   });
 
   it('gives a type only the tabs it has', () => {
-    expect(promotionTabs({ type: 'BATCH_CODE' })).toEqual(['overview', 'codes', 'activity']);
-    expect(promotionTabs({ type: 'REFERRAL' })).toEqual(['overview', 'credits', 'activity']);
-    expect(promotionTabs({ type: 'CO_FUNDED_CAMPAIGN' })).toEqual([
-      'overview',
-      'sellers',
-      'activity',
-    ]);
+    const tabs = (type: PromotionDetail['type'], budgetMinor: string | null = '5000') =>
+      promotionTabs({ type, budgetMinor });
+    expect(tabs('BATCH_CODE')).toEqual(['overview', 'codes', 'activity']);
+    expect(tabs('REFERRAL')).toEqual(['overview', 'credits', 'activity']);
+    expect(tabs('CO_FUNDED_CAMPAIGN')).toEqual(['overview', 'sellers', 'activity']);
+    expect(tabs('BATCH_CODE', null)).toEqual(['overview', 'activity']);
+  });
+
+  it('lets an admin only pause the promotion the platform keeps for the coupons of points', () => {
+    page(detail({ type: 'BATCH_CODE', code: null, budgetMinor: null, budgetUse: null }));
+    expect(screen.getByText(/The platform made this for the coupons buyers get/)).toBeTruthy();
+    expect(
+      screen.getByText('Coupons and free deliveries that buyers get for points.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pause…' })).toBeTruthy();
+    for (const name of ['Edit', 'Duplicate']) {
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(screen.queryByRole('button', { name: 'Change budget' })).toBeNull();
   });
 });
 

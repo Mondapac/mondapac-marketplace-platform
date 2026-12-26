@@ -1129,7 +1129,12 @@ export type DiscountCodeAnswer =
       readonly status: 'refused';
       readonly reason:
         /** One answer for every code this buyer cannot use, so it says nothing about the code. */
-        'not-usable' | 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts';
+        | 'not-usable'
+        | 'ended'
+        | 'own-limit-reached'
+        | 'no-saving'
+        | 'delivery-not-chosen'
+        | 'too-many-attempts';
     };
 
 /** The discount code kept for this cart. */
@@ -1151,7 +1156,9 @@ export interface CouponTerms {
   readonly code: string | null;
   readonly reward:
     | { readonly kind: 'percent'; readonly percent: number }
-    | { readonly kind: 'fixed'; readonly amount: Money };
+    | { readonly kind: 'fixed'; readonly amount: Money }
+    /** The delivery from one store of the order. */
+    | { readonly kind: 'free-delivery' };
   /** The most a percentage takes off; null for no limit. */
   readonly cap: Money | null;
   /** An ISO date-time, written as a day of `timeZone`; null for no end. */
@@ -1169,7 +1176,13 @@ export interface CartCoupon extends CouponTerms {
     | { readonly status: 'refused'; readonly reason: 'minimum-spend'; readonly remaining: Money }
     | {
         readonly status: 'refused';
-        readonly reason: 'not-usable' | 'ended' | 'own-limit-reached' | 'no-saving' | 'held';
+        readonly reason:
+          | 'not-usable'
+          | 'ended'
+          | 'own-limit-reached'
+          | 'no-saving'
+          | 'delivery-not-chosen'
+          | 'held';
       };
 }
 

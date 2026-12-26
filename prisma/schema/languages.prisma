@@ -325,6 +325,8 @@ model LanguagesPreviewSession {
   tenantId       String    @map("tenant_id")
   /// Bare language code (CHECK); never the Market's default language.
   language       String    @db.VarChar(3)
+  /// Where the preview is shown: `site`, `seller-panel` or `admin-panel` (CHECK).
+  surface        String    @default("site") @db.VarChar(16)
   adminAccountId String    @map("admin_account_id") @db.Uuid
   /// The admin session that started the preview (an id, never the token).
   adminSessionId String    @map("admin_session_id") @db.Uuid

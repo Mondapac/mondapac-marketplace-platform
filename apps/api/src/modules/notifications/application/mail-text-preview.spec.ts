@@ -285,7 +285,12 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
     it('translates a marketing email with its footer, or not at all', async () => {
       catalogue = catalogueOf(CART);
       expect((await shown({ mailId: CART, language: 'fa' })).language).toBe(standard);
-      catalogue['notifications.marketing-footer.body'] = '\n--\nFA footer {unsubscribeUrl}';
+      catalogue['notifications.marketing-footer.body'] = [
+        '--',
+        'FA footer {senderName}',
+        'FA stop: {unsubscribeUrl}',
+        'FA ask: {contactEmail}',
+      ].join('\n');
       const view = await shown({ mailId: CART, language: 'fa' });
       expect(view.language).toBe('fa');
       expect(view.text).toContain('FA footer');

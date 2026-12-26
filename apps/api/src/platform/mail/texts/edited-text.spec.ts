@@ -95,6 +95,7 @@ describe('an edited mail text', () => {
       '\u2800',
       '\uFE0F',
       '\uE000',
+      '\uFFFC',
     ]) {
       expect(heading(`One${hidden}two`)).toEqual([['part.hidden-characters', 'heading']]);
     }
@@ -172,6 +173,12 @@ describe('an edited mail text', () => {
       codesOf('notifications.order-refunded', {
         ...unchanged('notifications.order-refunded'),
         added: [{ id: 'added-1', after: 'refunded', text: 'Words' }],
+      }),
+    ).toEqual([['paragraph.misplaced', 'added-1']]);
+    expect(
+      codesOf('catalog.missing-details', {
+        ...unchanged('catalog.missing-details'),
+        added: [{ id: 'added-1', after: 'opening', text: 'Words' }],
       }),
     ).toEqual([['paragraph.misplaced', 'added-1']]);
   });

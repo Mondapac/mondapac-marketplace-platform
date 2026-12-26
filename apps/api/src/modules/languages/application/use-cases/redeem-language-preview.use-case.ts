@@ -1,5 +1,6 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { PreviewSurface } from '../../domain/preview';
 import {
   redeemPreview,
   type PreviewDependencies,
@@ -9,9 +10,9 @@ import {
 
 export type { RedeemedPreview } from '../preview-flow';
 
-/** `languages.redeem-language-preview`: the buyer site spends a preview link once and gets the preview cookie in its place (ADR-0057 decision 10). A spent, expired, ended or unknown link is `languages.preview-invalid`. Rule `anonymous`: the link token is the proof. */
+/** `languages.redeem-language-preview`: the buyer site or the seller panel's server spends a preview link once and gets the preview cookie in its place (ADR-0057 decision 10). A spent, expired, ended or unknown link is `languages.preview-invalid`. `surface` is the caller's own (its route says it, never the request). Rule `anonymous`: the link token is the proof. */
 export class RedeemLanguagePreview extends UseCase<
-  { readonly token?: unknown },
+  { readonly token?: unknown; readonly surface: PreviewSurface },
   RedeemedPreview,
   PreviewFailure
 > {
@@ -29,8 +30,8 @@ export class RedeemLanguagePreview extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: { readonly token?: unknown },
+    input: { readonly token?: unknown; readonly surface: PreviewSurface },
   ): Promise<Result<RedeemedPreview, PreviewFailure>> {
-    return redeemPreview(this.deps, context, input ?? {});
+    return redeemPreview(this.deps, context, input.surface, input);
   }
 }

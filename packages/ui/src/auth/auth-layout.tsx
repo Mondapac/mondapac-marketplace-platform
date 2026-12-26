@@ -14,6 +14,8 @@ export interface AuthLayoutProps {
   readonly title: string;
   readonly marketName: string;
   readonly supportLine: string;
+  /** The choice of language, at the end of the first line; left out where there is one language. */
+  readonly language?: ReactNode;
   /** Showcase text and product-card names, from the app's catalogue (fictional). */
   readonly showcaseTitle: string;
   readonly showcaseCards: readonly AuthShowcaseCard[];
@@ -31,6 +33,7 @@ export function AuthLayout({
   title,
   marketName,
   supportLine,
+  language,
   showcaseTitle,
   showcaseCards,
   children,
@@ -41,7 +44,14 @@ export function AuthLayout({
   return (
     <div className="grid min-h-screen grid-cols-1 bg-surface lg:grid-cols-[minmax(480px,45%)_1fr]">
       <main className="flex flex-col justify-between px-6 py-8 sm:px-12">
-        <div className="text-sm font-semibold text-fg">{marketName}</div>
+        {language === undefined ? (
+          <div className="text-sm font-semibold text-fg">{marketName}</div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm font-semibold text-fg">{marketName}</div>
+            {language}
+          </div>
+        )}
         <div className="mx-auto w-full max-w-(--mp-size-auth-card) py-10">
           <span className="inline-block rounded-md bg-selected px-2 py-1 text-xs font-medium text-link">
             {badge}

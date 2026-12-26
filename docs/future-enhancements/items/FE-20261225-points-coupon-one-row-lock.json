@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-coupon-one-row-lock",
+  "area": "orders",
+  "title": "Many points coupons at once on one promotion",
+  "desc": "Every checkout with a points coupon locks the usage row of the one promotion behind them for the whole calculation. It has no budget and no most uses, so redeem can leave out the early lock. The exact counts of the Coupons list also read every coupon.",
+  "src": "Marketing PR 6.3 B, review of Mojtaba",
+  "date": "2026-12-25",
+  "trig": "conflict.retry on redeem, more than 5 such checkouts a second in a Market, or about 200,000 coupons in one",
+  "prio": "پایین",
+  "status": "موکول"
+}

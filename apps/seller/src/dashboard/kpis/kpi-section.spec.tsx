@@ -128,10 +128,10 @@ describe('the seller KPI cards', () => {
     expect(next.getByText(/Scheduled for/)).toBeTruthy();
   });
 
-  it('formats money with the Market locale and its currency', () => {
+  it('formats money in its currency with the same marks in every language', () => {
     mount({ netEarnings: ok(net({ currency: 'JPY', netEarnings: '180000' })) }, 'de-DE');
-    expect(card('Net earnings').getByText(/180\.000/)).toBeTruthy();
-    expect(card('Sales (incl. GST)').getByText(/2\.200,00/)).toBeTruthy();
+    expect(card('Net earnings').getByText(/180,000/)).toBeTruthy();
+    expect(card('Sales (incl. GST)').getByText(/2,200\.00/)).toBeTruthy();
   });
 
   it('withholds net earnings until a week of ledger records, never as a number', () => {

@@ -18,6 +18,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { MailMessage, MailTransport } from '../../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import {
   CATALOG_ATTRIBUTE_SUGGESTION_DECIDE,
   CATALOG_OWN_PRODUCT_EDIT,
@@ -229,6 +230,7 @@ describe.each(['AU', 'ZZ'] as const)('attribute suggestion use cases in market %
         attributeStore: definitions,
         ownerContacts: { emailOf: () => Promise.resolve(address) },
         mailTransport,
+        mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
         mailSettings: {
           sender: () => ({ address: 'no-reply@example.test', name: 'Shop' }),
           zone: () => 'UTC',

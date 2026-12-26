@@ -205,6 +205,8 @@ describe.each(TEST_MARKETS)('storefront reads in market %s (database)', (code) =
             shippingTaxRateBps: null,
             shippingTax: null,
             shippingTaxInclusive: null,
+            sellerRegistered: null,
+            registrationPeriodId: null,
             total: 1000n * BigInt(offerIds.length),
             fulfilment: 'to-ship',
             carrier: null,

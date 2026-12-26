@@ -8,6 +8,7 @@ export interface CampaignOfferView extends OfferFacts {
   readonly type: string;
   readonly code: string | null;
   readonly platformOwned: boolean;
+  readonly platformKept: boolean;
   readonly startsAt: Temporal.Instant;
   readonly currency: string;
   readonly budgetMinor: bigint | null;
