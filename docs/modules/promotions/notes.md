@@ -808,8 +808,9 @@ subscriber reads the credit again and never applies the event as a delta. Report
   code it took.
 - A PUT that changes nothing in a Market without a row still creates the row (off, with the config
   amounts): it is the lock.
-- Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list,
-  FE-20261226-free-delivery-sellers-super-list.
+- Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list.
+- The own amounts are edited in a drawer for now; PR 2 of the design puts the areas and the sellers on
+  super lists ("Free delivery by area").
 
 ## Which stores have an offer (storefront sellers page, phase 3, 2026-12-22)
 
