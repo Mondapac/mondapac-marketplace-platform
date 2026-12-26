@@ -192,6 +192,7 @@ export const MAIL_PARTS = {
       name: 'How to collect',
       text: 'Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it.',
       lock: null,
+      keep: true,
     },
     {
       id: 'safety',

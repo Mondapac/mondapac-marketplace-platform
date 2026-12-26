@@ -65,6 +65,7 @@ import {
 import type { MailDocument } from '../src/platform/mail/layout/mail-document';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
 import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
+import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
 import {
   mailDefinition,
   MAILS,
@@ -161,7 +162,7 @@ function notificationSamples(): Sample[] {
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
   return (Object.keys(TYPED_MAILS) as TypedMailId[]).map((id) => {
-    const mail = renderMail(id, NOTIFICATION_VALUES);
+    const mail = renderMail(id, NOTIFICATION_VALUES, undefined, NO_EDITED_TEXTS);
     const marketing = mail.family === 'marketing';
     return {
       mail: id,

@@ -1,28 +1,21 @@
 import type { MailMessage } from '../../../platform/mail/mail-transport';
-import {
-  composeMail,
-  type ComposedParts,
-  type PartTexts,
-} from '../../../platform/mail/texts/compose-mail';
-import { TYPED_MAILS, type TypedMailId } from '../../../platform/mail/texts/mail-registry';
+import { composeInForce, type TypedMail } from '../../../platform/mail/texts/compose-in-force';
+import type { PartTexts } from '../../../platform/mail/texts/compose-mail';
+import type { TypedMailId } from '../../../platform/mail/texts/mail-registry';
+import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { BuyerLanguage } from './buyer-texts';
 
 // The mails of this module that have typed parts (docs/modules/notifications/mail-texts.md).
 
-export interface TypedMail extends ComposedParts {
-  readonly mail: TypedMailId;
-  readonly family: MailMessage['family'];
-}
+export type { TypedMail };
 
-/** Composes a mail from its typed parts, in the buyer's language when every part is translated. */
-export function renderMail(
+/** {@link composeInForce} for the mails of this module: none of them has states. */
+export const renderMail = (
   mail: TypedMailId,
   values: Readonly<Record<string, string>>,
-  translated?: PartTexts,
-): TypedMail {
-  const texts = TYPED_MAILS[mail];
-  return { mail, family: texts.family, ...composeMail(mail, texts, values, translated) };
-}
+  translated: PartTexts | undefined,
+  edited: EditedMailTexts,
+): TypedMail => composeInForce(mail, null, values, translated, edited);
 
 /** What the transport is told about a typed mail. `chosen` is the buyer's language, if any. */
 export function messageOf(

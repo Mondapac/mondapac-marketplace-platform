@@ -31,6 +31,7 @@ import { readMailText } from '../src/platform/mail/layout/mail-document';
 import type { MailMessage, OutgoingMail } from '../src/platform/mail/mail-transport';
 import { MAIL_KEY_MOVES } from '../src/platform/mail/texts/body-carry-over';
 import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
+import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
 import { TYPED_MAILS } from '../src/platform/mail/texts/mail-registry';
 
 const fixture = JSON.parse(
@@ -57,14 +58,29 @@ const LINES = [
 ];
 
 function mails(translated?: Record<string, string>): Readonly<Record<string, TypedMail>> {
-  const order = { reference: 'MP-24F7-K9Q2', orderUrl: `${SITE}/account/orders/1`, translated };
+  const order = {
+    reference: 'MP-24F7-K9Q2',
+    orderUrl: `${SITE}/account/orders/1`,
+    translated,
+    edited: NO_EDITED_TEXTS,
+  };
   const shipped = { ...order, carrier: 'Australia Post', trackingRef: null };
   const refund = (reason: string) =>
     orderRefundedMail({ ...order, locale: 'en-AU', reason, amount: aud(123456n) });
   const reminder = (id: 'cart-reminder-first' | 'cart-reminder-second') =>
-    renderMail(`notifications.${id}`, { lineCount: '3', cartUrl: `${SITE}/cart` }, translated);
+    renderMail(
+      `notifications.${id}`,
+      { lineCount: '3', cartUrl: `${SITE}/cart` },
+      translated,
+      NO_EDITED_TEXTS,
+    );
   const review = (id: 'review-request-first' | 'review-request-second') =>
-    renderMail(`notifications.${id}`, { reviewsUrl: `${SITE}/account/reviews` }, translated);
+    renderMail(
+      `notifications.${id}`,
+      { reviewsUrl: `${SITE}/account/reviews` },
+      translated,
+      NO_EDITED_TEXTS,
+    );
   return {
     'order-confirmation': orderConfirmationMail({ ...order, lines: LINES }),
     'order-confirmation:no-lines': orderConfirmationMail({ ...order, lines: [] }),

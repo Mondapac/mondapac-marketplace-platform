@@ -73,6 +73,11 @@ import { PrismaPushDeliveryRepository } from './prisma-push-delivery.repository'
 import { PrismaPushDeviceRepository } from './prisma-push-device.repository';
 import { SubjectKeyPushSubscriptionSealer } from './subject-key-push-subscription-sealer';
 import { WebPushTransport } from './web-push-transport';
+import {
+  MAIL_TEXT_REPOSITORY,
+  type MailTextRepository,
+} from '../application/ports/mail-text.repository';
+import { PrismaMailTextRepository } from './prisma-mail-text.repository';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
 import { PrismaAutomaticMailRepository } from './prisma-automatic-mail.repository';
@@ -87,6 +92,13 @@ import {
 import { PrismaSellerFirstDaysRepository } from './prisma-seller-first-days.repository';
 import { PrismaOfferQueueBacklogRepository } from './prisma-offer-queue-backlog.repository';
 import { PrismaSupportContactRepository } from './prisma-support-contact.repository';
+
+/** The edited mail texts, apart from the rest: `MailTextStoreModule` binds them for `platform/mail`. */
+export const mailTextRepositoryProvider: FactoryProvider<MailTextRepository> = {
+  provide: MAIL_TEXT_REPOSITORY,
+  inject: [PrismaService],
+  useFactory: (prisma: PrismaService) => new PrismaMailTextRepository(prisma),
+};
 
 /** Binds the ports of notifications. Only this layer may reach `PrismaService` and the secret. */
 export const notificationsProviders: readonly FactoryProvider[] = [

@@ -15,6 +15,7 @@ import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { IdentityFacade } from '../../identity';
@@ -102,6 +103,7 @@ describe.each([['AU'], ['ZZ']] as const)('the mail of a campaign in market %s', 
         translationCatalogue: (_context: CallContext, code: string) =>
           Promise.resolve(code === 'fa' ? { messages: {} } : null),
       } as unknown as LanguagesFacade,
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message: MailMessage) => {
           if (failure !== null) return Promise.reject(failure);

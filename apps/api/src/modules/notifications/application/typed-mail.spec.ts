@@ -1,4 +1,13 @@
 import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../platform/mail/texts/mail-texts-in-force';
+import {
+  mailDefinition,
+  TYPED_MAILS,
+  type TypedMailId,
+} from '../../../platform/mail/texts/mail-registry';
+import {
   orderAcceptedMail,
   orderConfirmationMail,
   orderReadyMail,
@@ -6,18 +15,46 @@ import {
 } from './customer-order-mail';
 import { messageOf, renderMail } from './typed-mail';
 
+/** No text was edited. */
+const edited = NO_EDITED_TEXTS;
+
 describe('customer order mails', () => {
+  it('has no mail with states, because renderMail asks for none', () => {
+    for (const id of Object.keys(TYPED_MAILS) as TypedMailId[]) {
+      if (id.startsWith('notifications.')) expect(mailDefinition(id).states).toBeUndefined();
+    }
+  });
+
   it('leaves no unfilled slot, and keeps text that looks like one inert', () => {
     const mails = [
-      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'https://s.test/o1' }),
-      orderShippedMail({ reference: 'o1', carrier: 'AP', trackingRef: null, orderUrl: 'u' }),
-      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'u', acceptance: 'accepted' }),
-      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'u', acceptance: 'awaiting' }),
-      orderAcceptedMail({ reference: 'o1', orderUrl: 'u' }),
-      orderReadyMail({ reference: 'o1', orderUrl: 'u' }),
+      orderConfirmationMail({ edited, reference: 'o1', lines: [], orderUrl: 'https://s.test/o1' }),
+      orderShippedMail({
+        edited,
+        reference: 'o1',
+        carrier: 'AP',
+        trackingRef: null,
+        orderUrl: 'u',
+      }),
+      orderConfirmationMail({
+        edited,
+        reference: 'o1',
+        lines: [],
+        orderUrl: 'u',
+        acceptance: 'accepted',
+      }),
+      orderConfirmationMail({
+        edited,
+        reference: 'o1',
+        lines: [],
+        orderUrl: 'u',
+        acceptance: 'awaiting',
+      }),
+      orderAcceptedMail({ edited, reference: 'o1', orderUrl: 'u' }),
+      orderReadyMail({ edited, reference: 'o1', orderUrl: 'u' }),
     ];
     for (const mail of mails) expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\{\w+\}/);
     const odd = orderShippedMail({
+      edited,
       reference: 'o1',
       carrier: '{orderId} $&',
       trackingRef: null,
@@ -27,7 +64,12 @@ describe('customer order mails', () => {
   });
 
   it('keeps the shipped mail layout with and without a tracking number', () => {
-    const base = { reference: 'o1', carrier: 'Australia Post', orderUrl: 'https://s.test/o1' };
+    const base = {
+      edited,
+      reference: 'o1',
+      carrier: 'Australia Post',
+      orderUrl: 'https://s.test/o1',
+    };
     expect(orderShippedMail({ ...base, trackingRef: 'AP1' }).text).toBe(
       [
         'Shipped',
@@ -69,7 +111,7 @@ describe('translated parts', () => {
   const chosen = { language: 'fa', messages: FA };
 
   it('writes the whole mail in the language, and names it to the transport', () => {
-    const mail = renderMail(ID, values, FA);
+    const mail = renderMail(ID, values, FA, edited);
     expect(mail.text).toBe(
       'تیتر\n\nخبر خوب: پذیرفته شد.\n\nمرجع سفارش: MP-1\n\nمی‌توانید لغو کنید.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\nhttps://s.test/o1\n',
     );
@@ -77,22 +119,38 @@ describe('translated parts', () => {
   });
 
   it.each(Object.keys(FA))('sends the whole mail in English without %s', (key) => {
-    const english = renderMail(ID, values);
+    const english = renderMail(ID, values, undefined, edited);
     const missing = Object.fromEntries(Object.entries(FA).filter(([name]) => name !== key));
     for (const texts of [{ ...FA, [key]: ' \n ' }, missing]) {
-      const mail = renderMail(ID, values, texts);
+      const mail = renderMail(ID, values, texts, edited);
       expect(mail).toEqual(english);
       expect(messageOf(mail, chosen)).not.toHaveProperty('language');
     }
   });
 
   it('keeps every part on one line, so no line break reaches the mail header', () => {
-    const mail = renderMail(ID, values, { ...FA, [`${ID}.subject`]: 'A\r\nBcc: x@evil.example' });
+    const texts = { ...FA, [`${ID}.subject`]: 'A\r\nBcc: x@evil.example' };
+    const mail = renderMail(ID, values, texts, edited);
     expect(mail.subject).toBe('A Bcc: x@evil.example');
   });
 
   it('does not expand a slot inside a value', () => {
-    const mail = renderMail(ID, { reference: '{orderUrl}', orderUrl: 'U' });
+    const mail = renderMail(ID, { reference: '{orderUrl}', orderUrl: 'U' }, undefined, edited);
     expect(mail.text).toContain('Order reference: {orderUrl}\n');
+  });
+
+  it('sends an edited mail in English: the translations belong to the default', () => {
+    const own = TYPED_MAILS[ID];
+    const parts = own.parts.map((part) =>
+      part.id === 'heading' ? { ...part, text: 'Our heading' } : part,
+    );
+    const inForce: EditedMailTexts = { of: (mail) => (mail === ID ? { ...own, parts } : null) };
+    const mail = renderMail(ID, values, FA, inForce);
+    const english = renderMail(ID, values, undefined, edited);
+    expect(mail).toMatchObject({ family: 'order', translated: false, subject: english.subject });
+    expect(mail.text).toBe(english.text.replace(/^.*\n/, 'Our heading\n'));
+    expect(messageOf(mail, chosen)).not.toHaveProperty('language');
+    // A mail on its default keeps its translation.
+    expect(renderMail(ID, values, FA, { of: () => null }).translated).toBe(true);
   });
 });

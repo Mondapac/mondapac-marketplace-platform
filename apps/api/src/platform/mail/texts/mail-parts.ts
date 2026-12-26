@@ -56,6 +56,8 @@ export interface TextPart extends PartBase {
   readonly type: TextPartType | NotePartType;
   /** The text opens with a greeting before a colon ("Good news: …"), which the preview line leaves out. */
   readonly greeting?: true;
+  /** May be reworded but not left out: a locked part speaks of what it says. */
+  readonly keep?: true;
 }
 
 export interface ValuePart extends PartBase {
