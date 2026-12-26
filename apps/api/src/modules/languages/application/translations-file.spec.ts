@@ -95,7 +95,17 @@ const PANELS = {
 const CONSENT = { checkout: { 'agree-order': 'You agree to the terms' } };
 const COOKIES = { cookies: { body: 'We remember your cart' } };
 
-const FILE_HEADER = ['#', 'Type', 'Key', 'English', 'Notes', 'Persian', 'Fingerprint', 'Status'];
+const FILE_HEADER = [
+  '#',
+  'Type',
+  'Key',
+  'English',
+  'Notes',
+  'Persian',
+  'Fingerprint',
+  'Status',
+  'Version',
+];
 
 describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code) => {
   const market = testMarketContext(code, 'default');
@@ -229,6 +239,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         '',
         fingerprintOf('Search'),
         'Missing',
+        '0',
       ]);
       const readMe = await tableOf(file.bytes, 'Read me');
       expect(readMe.header[0]).toContain('text for translation (Persian)');
@@ -269,7 +280,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       const table = await tableOf(await exported(), 'Persian');
       const search = table.rows.find((row) => row.cells[2] === 'header.search');
       expect(search?.cells[5]).toBe('جستجو');
-      expect(search?.cells[7]).toBe('Reviewed');
+      expect(search?.cells.slice(7)).toEqual(['Reviewed', '1']);
       manifest = manifestOf(101, { header: { cart: SITE.header.cart } });
       ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
       const later = await tableOf(await exported(), 'Persian');
@@ -617,6 +628,140 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         replaced: 0,
         confirmed: 0,
         unchanged: 3,
+      });
+    });
+
+    describe('a translation that changed after the file was made', () => {
+      const saved = async (key = 'header.search') => {
+        const found = await store.find(market, 'fa', key);
+        return [found?.text, found?.status];
+      };
+      const save = async (text: string, context = second(), extra: object = {}) => {
+        const now = await store.find(market, 'fa', 'header.search');
+        ok(
+          await new SaveTranslation(gate, deps).execute(context, {
+            language: 'fa',
+            key: 'header.search',
+            text,
+            expectedVersion: now?.version ?? 0,
+            ...extra,
+          }),
+        );
+      };
+      const second = () => admin('admin', SECOND);
+
+      it('is not put back by an untouched cell, in the check and in the import; the other rows are saved', async () => {
+        await save('قدیمی');
+        const file = asBase64(await filled(await exported(), { 'nav.back': 'بازگشت' }));
+        await save('درست');
+        for (const dryRun of [true, false]) {
+          const report = ok(await importFile({ language: 'fa', data: file, dryRun }));
+          expect(report).toMatchObject({
+            withoutVersions: false,
+            reviewed: 1,
+            replaced: 0,
+            refused: 1,
+            refusedRows: [{ rowNumber: 5, key: 'header.search', code: 'conflict' }],
+          });
+        }
+        expect(await saved()).toEqual(['درست', 'reviewed']);
+        // A new file knows the correction, so the translator can change it.
+        const fresh = await filled(await exported(), { 'header.search': 'درست‌تر' });
+        expect(ok(await importFile({ language: 'fa', data: asBase64(fresh) }))).toMatchObject({
+          replaced: 1,
+          refused: 0,
+        });
+      });
+
+      it('keeps an approved text against an older one', async () => {
+        const key = 'labels.halal';
+        ok(
+          await importFile({
+            language: 'fa',
+            data: asBase64(await filled(await exported(), { [key]: 'گوشت حلال' })),
+          }),
+        );
+        const untouched = asBase64(await exported());
+        const other = asBase64(await filled(await exported(), { [key]: 'گوشتِ حلال تازه' }));
+        ok(
+          await new ApproveTranslation(gate, deps).execute(second(), {
+            language: 'fa',
+            key,
+            expectedVersion: 1,
+          }),
+        );
+        expect(ok(await importFile({ language: 'fa', data: untouched }))).toMatchObject({
+          unchanged: 1,
+          refused: 0,
+        });
+        expect(ok(await importFile({ language: 'fa', data: other })).refusedRows).toMatchObject([
+          { key, code: 'conflict' },
+        ]);
+        expect(await saved(key)).toEqual(['گوشت حلال', 'reviewed']);
+      });
+
+      it('refuses the first text of a row that somebody filled in meanwhile', async () => {
+        const file = await filled(await exported(), { 'header.search': 'جستجو' });
+        await save('بگرد');
+        expect(
+          ok(await importFile({ language: 'fa', data: asBase64(file) })).refusedRows,
+        ).toMatchObject([{ key: 'header.search', code: 'conflict' }]);
+        expect(await saved()).toEqual(['بگرد', 'reviewed']);
+      });
+
+      it('does not make a text live again that a colleague took back to a Draft', async () => {
+        await save('جستجو', admin());
+        const file = asBase64(await exported());
+        await save('جستجو', second(), { asDraft: true });
+        expect(ok(await importFile({ language: 'fa', data: file })).refusedRows).toMatchObject([
+          { key: 'header.search', code: 'conflict' },
+        ]);
+        expect(await saved()).toEqual(['جستجو', 'draft']);
+      });
+
+      it.each([[null], ['x'], ['1.5'], ['-1']])(
+        'refuses the row with the version cell %j',
+        async (value) => {
+          const file = await filled(await exported(), { 'header.search': 'جستجو' }, (sheet) => {
+            sheet.eachRow((row, number) => {
+              if (number > 1) row.getCell(9).value = value;
+            });
+          });
+          expect(
+            ok(await importFile({ language: 'fa', data: asBase64(file) })).refusedRows,
+          ).toMatchObject([{ key: 'header.search', code: 'incomplete-row' }]);
+        },
+      );
+
+      it('reads a version that the spreadsheet turned into a number, and refuses the column twice', async () => {
+        const file = await filled(await exported(), { 'header.search': 'جستجو' }, (sheet) => {
+          sheet.eachRow((row, number) => {
+            if (number > 1) row.getCell(9).value = Number(row.getCell(9).text);
+          });
+        });
+        expect(ok(await importFile({ language: 'fa', data: asBase64(file) }))).toMatchObject({
+          reviewed: 1,
+          refused: 0,
+        });
+        const twice = await filled(await exported(), {}, (sheet) => {
+          sheet.getRow(1).getCell(10).value = 'Version';
+        });
+        expect(failure(await importFile({ language: 'fa', data: asBase64(twice) }))).toEqual({
+          code: 'translations.columns-invalid',
+          columns: ['Version'],
+        });
+      });
+
+      it('takes a file without the column as before, and says so', async () => {
+        await save('قدیمی');
+        const file = await filled(await exported(), {}, (sheet) => sheet.spliceColumns(9, 1));
+        await save('درست');
+        expect(ok(await importFile({ language: 'fa', data: asBase64(file) }))).toMatchObject({
+          withoutVersions: true,
+          replaced: 1,
+          refused: 0,
+        });
+        expect(await saved()).toEqual(['قدیمی', 'reviewed']);
       });
     });
 
