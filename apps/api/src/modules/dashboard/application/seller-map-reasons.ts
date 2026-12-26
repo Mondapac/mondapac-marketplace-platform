@@ -23,7 +23,6 @@ export interface NotSellingAnswer {
   readonly why: ReadonlyMap<string, NotSellingWhy>;
 }
 
-type Failed = { readonly code: 'access.unavailable' };
 type Batch<T> = (
   ids: readonly Id<'Seller'>[],
 ) => Promise<Result<ReadonlyMap<Id<'Seller'>, T>, { readonly code: string }>>;
