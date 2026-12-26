@@ -24,7 +24,7 @@ When you apply, you tell us whether you are registered for GST. The tax on your 
 
 ## When the business register shows something else
 
-We can compare your settled GST status with the business register again. If the register then shows a different status, you get a **warning**. Buyers can still buy from your store, also after the date in the warning has passed. Settle it all the same: the GST on your orders follows the status you gave us, so a wrong status means wrong GST.
+We can compare your settled GST status with the business register again. In Australia this check is not in use yet. If the register then shows a different status, you get a **warning**. Buyers can still buy from your store, also after the date in the warning has passed. Settle it all the same: the GST on your orders follows the status you gave us, so a wrong status means wrong GST.
 
 If you are no longer registered for GST, email us that too. We then record it. While the rule that closes a store is on, buying closes for now when we do.
 

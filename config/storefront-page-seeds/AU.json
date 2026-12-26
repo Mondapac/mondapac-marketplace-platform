@@ -1340,7 +1340,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Your GST status must be true and up to date. If it does not match the Australian Business Register, we may ask you to correct it or send proof, and we may not approve a new store until this is settled. Once your store is open, we show you a warning, and we don't stop your sales for this reason alone."
+                    "text": "Your GST status must be true and up to date. If it does not match the Australian Business Register, we may ask you to correct it or send proof, and we may not approve a new store until this is settled. Once your store is open, we show you a warning, and we don't stop your sales for this reason alone. The warning is not in use yet."
                   }
                 ]
               },

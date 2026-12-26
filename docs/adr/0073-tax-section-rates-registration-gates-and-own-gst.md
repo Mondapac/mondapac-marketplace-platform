@@ -123,8 +123,8 @@ unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mo
    buying, before or after its deadline: the seller sees a warning in its panel until a match or an admin's
    confirmation settles it, the text changes after the deadline, and the admin's page says that the difference
    does not stop buyers. With `close` the seller closes at the deadline while the switch of point 4 is on, and
-   both texts say so before. A Market that changes from `warn` to `close` closes at once every seller whose
-   deadline has passed, so its sellers are told first, and its Seller terms, which promise that sales stay open,
+   both texts say so before. A Market that changes from `warn` to `close` while the switch is on closes at once
+   every seller whose deadline has passed, so its sellers are told first, and its Seller terms, which promise that sales stay open,
    change first. The value is read in one place, a port of `sellers`, and both panels follow the
    answer, so an admin setting can replace it without other code (owner, 26 Dec 2026: tax and legal numbers
    and rules become settings). The warning does not wait for the switch; while that is off, a seller whose

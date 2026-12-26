@@ -268,7 +268,9 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   fixed in code, 5 s, 64 KiB, no redirect, no retry. The quotas are the existing ones of the caller.
 - **Off by default.** AU stays on `none`. It is on for a Market only with `adapter: "abr"` and an
   `ABR_LOOKUP_GUID` for that Market; named without the key, the stack starts, warns once
-  (`sellers.register-lookup.no-access-key`) and the Market behaves as with `none`.
+  (`sellers.register-lookup.no-access-key`) and the Market behaves as with `none`. The change that sets AU to `abr` also takes
+  "The warning is not in use yet" out of the Seller terms (FE-20261226-seller-terms-gst-warning-line) and "not in use yet"
+  out of the two help pages about the GST status.
 - An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
   `indirectTaxRegisteredFrom`, for PR 2.2 and the GST comparison. Nothing stores or shows them yet.
 - Only "No records found" (the text of the register's Exceptions page) means "not found", because

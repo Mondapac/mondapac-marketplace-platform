@@ -146,6 +146,7 @@ describe('the checked-in starting texts', () => {
     expect(paragraphs('terms')).toMatch(/Taking back store credit for this reason is not in use/);
     expect(paragraphs('seller-terms')).toMatch(/Not in use yet: we will tell you before we issue/);
     expect(paragraphs('seller-terms')).toMatch(/after 60 days are not in use yet/);
+    expect(paragraphs('seller-terms')).toMatch(/The warning is not in use yet/);
     expect(paragraphs('seller-terms')).toMatch(/The stop of sales is not in use yet/);
   });
 
