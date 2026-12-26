@@ -72,6 +72,12 @@ export interface BusinessFileRevisionRepository {
   saveWithdrawal(market: MarketContext, revision: BusinessFileRevision): Promise<boolean>;
 
   /**
+   * Writes that changes were asked for on a pending application (`changesRequestedOn` from the
+   * domain; ADR-0071 decision 1), guarded as {@link saveWithdrawal}.
+   */
+  saveChangesRequested(market: MarketContext, revision: BusinessFileRevision): Promise<boolean>;
+
+  /**
    * Writes the decision on a pending revision (`decidedByIdentity` from the domain; slice
    * 7a-decide): one `UPDATE … WHERE status = 'pending'` on the status columns, with the row count
    * checked. Answers false and writes nothing when the revision is no longer pending, so a second

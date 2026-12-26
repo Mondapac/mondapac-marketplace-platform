@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-coupon-cancel-paused",
+  "area": "orders",
+  "title": "Points back for a coupon that is cancelled or paused",
+  "desc": "A coupon made from points can be cancelled by an admin without the points going back, and its end date keeps running while Points rewards is paused. Say both in the panel (the cancel dialog and the banner), and give the points back or a later end.",
+  "src": "Marketing PR 6.3 B, review of Ali and Hassan",
+  "date": "2026-12-25",
+  "trig": "Before loyalty.enabled is turned on in any Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

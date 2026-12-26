@@ -5,6 +5,7 @@
 // that address (src/storefront/api.ts). Node 24 strips the types of the workspace TypeScript.
 import next from 'next';
 import {
+  clearDevCache,
   createPanelServer,
   parseClientAddressSource,
   withEdgeOnlyHeaders,
@@ -33,6 +34,8 @@ const source = withEdgeOnlyHeaders(parseClientAddressSource(process.env), geoHea
 await import('./scripts/copy-map-worker.mjs');
 // `next dev` sets TURBOPACK for its server process; the programmatic API needs to be told.
 if (dev) process.env.TURBOPACK = '1';
+// An old cache can make every open page reload in a loop (packages/panel-server/src/dev-cache.ts).
+if (dev) clearDevCache(import.meta.dirname);
 const app = next({ dir: import.meta.dirname, dev, port, hostname: dev ? 'localhost' : undefined });
 await app.prepare();
 

@@ -342,6 +342,7 @@ const POINTS_CHANGE_PORTS: readonly [keyof PointsChangeNoticeDependencies, Injec
   ['identity', IDENTITY_FACADE],
   ['languages', LANGUAGES_FACADE],
   ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
   ['policy', NOTIFICATIONS_POLICY],
   ['clock', CLOCK],
 ];

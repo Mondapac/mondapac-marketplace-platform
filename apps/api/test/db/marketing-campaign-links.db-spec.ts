@@ -189,6 +189,7 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
       code: 'COOK10',
       funding: 'PLATFORM',
       platformOwned: true,
+      platformKept: false,
       status: 'ACTIVE',
       startsAt: Temporal.Instant.from(START),
       endsAt: null,

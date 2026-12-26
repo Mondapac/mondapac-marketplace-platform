@@ -13,7 +13,7 @@ export function exponentOf(currency: string): number {
 /** The currency's sign in `locale` ("$", "NZ$", "RM"), for a price field's prefix. */
 export function currencySign(currency: string, locale: string): string {
   try {
-    const parts = new Intl.NumberFormat(locale, { style: 'currency', currency }).formatToParts(0);
+    const parts = numberFormat(locale, { style: 'currency', currency }).formatToParts(0);
     return parts.find((part) => part.type === 'currency')?.value ?? currency;
   } catch {
     return currency;

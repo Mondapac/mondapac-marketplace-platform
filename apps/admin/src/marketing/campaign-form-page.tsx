@@ -17,7 +17,7 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useEditorLeave } from '../shared/form-save-bar.tsx';
 import { ServiceAreaPickerField } from '../shared/picker/service-area-picker-field.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -96,7 +96,7 @@ export function CampaignFormPage({
   const { currency } = options;
 
   // After a Save that failed, the first wrong field takes the focus.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (attempts === 0) return;
     body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [attempts]);

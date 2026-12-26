@@ -70,6 +70,7 @@ function termsOf(entry: Record<string, unknown>): FirstOrder | undefined {
   const cap = amountOf(entry.capMinor, currency);
   const minSpend = amountOf(entry.minSpendMinor, currency);
   if (cap === undefined || minSpend === undefined) return undefined;
+  if (reward.kind === 'FREE_DELIVERY') return { reward: { kind: 'free-delivery' }, cap, minSpend };
   const { bps } = reward;
   if (reward.kind === 'PERCENT' && typeof bps === 'number' && bps > 0 && bps <= 10_000) {
     return { reward: { kind: 'percent', percent: bps / 100 }, cap, minSpend };

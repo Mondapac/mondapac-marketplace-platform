@@ -82,7 +82,7 @@ export const defaultFingerprint = (texts: MailTexts): string =>
 
 /** Control, format and private characters, and what is drawn as nothing (Hangul fillers, blank Braille). */
 const HIDDEN =
-  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
+  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\uFFFC\u{1D159}]/u;
 
 function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null {
   if (text.trim() === '') return 'part.blank';

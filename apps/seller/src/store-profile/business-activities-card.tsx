@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Banner, Button, Card } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { ActivityRequestDialog } from './activity-request-dialog.tsx';
@@ -17,6 +17,7 @@ import {
   type NamedActivity,
   type RequestProblem,
 } from './business-activities.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /**
  * The Store profile's Business activities card (business activities v2 phase 3): the main
@@ -37,7 +38,7 @@ export function BusinessActivitiesCard({
   readonly openOnLoad?: boolean;
 }) {
   const t = useTranslations();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const [requests, setRequests] = useState<ActivityRequests>(data.requests);
   const [dialogOpen, setDialogOpen] = useState(openOnLoad && data.requests.open === null);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -201,12 +202,12 @@ function ActivityRow({
   readonly main: boolean;
 }) {
   const t = useTranslations();
-  const format = useFormatter();
+  const format = usePanelFormat();
   return (
     <li className="flex flex-col gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium text-fg" dir="auto">
-          {activity.name}
+          <bdi>{activity.name}</bdi>
         </span>
         {main ? <Badge tone="info">{t('store-profile.activities.main')}</Badge> : null}
       </div>

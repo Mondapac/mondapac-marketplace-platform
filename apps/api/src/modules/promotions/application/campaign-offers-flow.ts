@@ -51,6 +51,7 @@ export async function campaignOffers(
             code: record.code,
             funding: record.funding,
             platformOwned: record.ownerSellerId === null,
+            platformKept: record.systemPurpose != null,
             status: displayStatusOf({ ...record, spentMinor }, now),
             startsAt: record.startsAt,
             endsAt: record.endsAt,
@@ -129,6 +130,7 @@ export async function stopCampaignOffers(
       if (!lock.ok || lock.value === null) return ok(false);
       const before = lock.value;
       if (before.status !== 'ACTIVE' || before.ownerSellerId !== null) return ok(false);
+      if (before.systemPurpose != null) return ok(false);
       await deps.promotions.update(context.market, {
         ...before,
         status: 'PAUSED',

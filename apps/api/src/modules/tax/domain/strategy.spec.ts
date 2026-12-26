@@ -8,7 +8,7 @@ describe('computeLineTax', () => {
   it('takes the tax out of an inclusive amount, rounding half up (AU worked examples)', () => {
     // $11.00 -> $1.00; $10.05 -> 0.9136 -> $0.91; $10.10 -> 0.9182 -> $0.92.
     expect(
-      computeLineTax({ amount: 1100n, taxInclusive: true, categoryCode: null }, flat(1000)),
+      computeLineTax({ amount: 1100n, taxInclusive: true, categoryCode: null }, flat(1000), null),
     ).toEqual({
       rateBps: 1000,
       tax: 100n,
@@ -16,17 +16,19 @@ describe('computeLineTax', () => {
       gross: 1100n,
     });
     expect(
-      computeLineTax({ amount: 1005n, taxInclusive: true, categoryCode: null }, flat(1000)).tax,
+      computeLineTax({ amount: 1005n, taxInclusive: true, categoryCode: null }, flat(1000), null)
+        .tax,
     ).toBe(91n);
     expect(
-      computeLineTax({ amount: 1010n, taxInclusive: true, categoryCode: null }, flat(1000)).tax,
+      computeLineTax({ amount: 1010n, taxInclusive: true, categoryCode: null }, flat(1000), null)
+        .tax,
     ).toBe(92n);
   });
 
   it('adds the tax on top of an exclusive amount, rounding an exact half up', () => {
     // 10 at 15 % = 1.5 -> 2; 10 at 5 % = 0.5 -> 1 (the half-unit cases of the tax design 4.3).
     expect(
-      computeLineTax({ amount: 10n, taxInclusive: false, categoryCode: null }, flat(1500)),
+      computeLineTax({ amount: 10n, taxInclusive: false, categoryCode: null }, flat(1500), null),
     ).toEqual({
       rateBps: 1500,
       tax: 2n,
@@ -34,13 +36,13 @@ describe('computeLineTax', () => {
       gross: 12n,
     });
     expect(
-      computeLineTax({ amount: 10n, taxInclusive: false, categoryCode: null }, flat(500)).tax,
+      computeLineTax({ amount: 10n, taxInclusive: false, categoryCode: null }, flat(500), null).tax,
     ).toBe(1n);
   });
 
   it('gives no tax at rate 0 and for a zero amount', () => {
     expect(
-      computeLineTax({ amount: 999n, taxInclusive: true, categoryCode: null }, flat(0)),
+      computeLineTax({ amount: 999n, taxInclusive: true, categoryCode: null }, flat(0), null),
     ).toEqual({
       rateBps: 0,
       tax: 0n,
@@ -48,7 +50,7 @@ describe('computeLineTax', () => {
       gross: 999n,
     });
     expect(
-      computeLineTax({ amount: 0n, taxInclusive: false, categoryCode: null }, flat(1000)).tax,
+      computeLineTax({ amount: 0n, taxInclusive: false, categoryCode: null }, flat(1000), null).tax,
     ).toBe(0n);
   });
 
@@ -58,6 +60,7 @@ describe('computeLineTax', () => {
         const line = computeLineTax(
           { amount, taxInclusive: inclusive, categoryCode: null },
           flat(1000),
+          null,
         );
         expect(line.net + line.tax).toBe(line.gross);
         expect(line.tax >= 0n && line.net >= 0n).toBe(true);
@@ -72,10 +75,33 @@ describe('computeLineTax', () => {
       categoryRatesBps: { gst_free: 0 },
     };
     const line = (categoryCode: string | null) =>
-      computeLineTax({ amount: 1100n, taxInclusive: true, categoryCode }, params);
+      computeLineTax({ amount: 1100n, taxInclusive: true, categoryCode }, params, null);
     expect(line('gst_free')).toMatchObject({ rateBps: 0, tax: 0n });
     expect(line('taxable')).toMatchObject({ rateBps: 1000, tax: 100n });
     expect(line(null)).toMatchObject({ rateBps: 1000, tax: 100n });
+  });
+
+  it.each([
+    ['AU', true],
+    ['ZZ', false],
+  ])('takes no tax from an unregistered seller, in any category (%s)', (_market, taxInclusive) => {
+    const params: TaxStrategyParams = {
+      kind: 'by-category',
+      defaultRateBps: 1000,
+      categoryRatesBps: { taxable: 1500 },
+    };
+    for (const categoryCode of ['taxable', 'gst_free', null]) {
+      expect(computeLineTax({ amount: 1100n, taxInclusive, categoryCode }, params, false)).toEqual({
+        rateBps: 0,
+        tax: 0n,
+        net: 1100n,
+        gross: 1100n,
+      });
+    }
+    // Unknown is not "no": it is taxed as a registered seller is.
+    const line = { amount: 1100n, taxInclusive, categoryCode: 'taxable' };
+    expect(computeLineTax(line, params, null)).toEqual(computeLineTax(line, params, true));
+    expect(computeLineTax(line, params, null).rateBps).toBe(1500);
   });
 });
 

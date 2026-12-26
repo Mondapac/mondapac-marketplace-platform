@@ -111,6 +111,12 @@ model OrderingSellerOrder {
   shippingTaxRateBps     Int?                            @map("shipping_tax_rate_bps")
   shippingTaxAmount      BigInt?                         @map("shipping_tax_amount")
   shippingTaxInclusive   Boolean?                        @map("shipping_tax_inclusive")
+  /// Whether the seller was registered for the Market's indirect tax at placement, and the opaque id
+  /// of the registration period that said so (a plain id, no foreign key: `sellers` owns it). Frozen,
+  /// from `tax`'s answer (ADR-0073 decision 2). Null together (CHECK): unknown, because the seller had
+  /// no period or the order was placed before it was recorded; never "not registered", no backfill.
+  sellerRegistered       Boolean?                        @map("seller_registered")
+  registrationPeriodId   String?                         @map("registration_period_id") @db.Uuid
   totalAmount            BigInt                          @map("total_amount")
   /// to-ship, shipped or delivered (CHECK). Moves only forward.
   fulfilment             String
