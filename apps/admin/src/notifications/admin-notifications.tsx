@@ -15,6 +15,7 @@ import {
 import { platformLanguage } from '@mondapac/ui/languages';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { onSellerMap } from '../seller-map/leave-map.tsx';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
@@ -229,7 +230,8 @@ export function AdminNotifications({
     if (!item.read) await feed.markRead(item.id);
     if (item.href === null) return;
     feed.close();
-    router.push(item.href);
+    if (onSellerMap()) window.location.assign(item.href);
+    else router.push(item.href);
   }
 
   function message(notice: AdminNotice): ReactNode {

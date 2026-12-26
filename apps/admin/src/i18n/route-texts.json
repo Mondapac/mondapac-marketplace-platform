@@ -138,6 +138,7 @@
   "(shell)/analytics": [
     "analytics.marketing.coupons",
     "analytics.marketing.new-buyers",
+    "analytics.seller-map",
     "dashboard.kpis.compared",
     "dashboard.kpis.delta",
     "delivery-costs.fleet",

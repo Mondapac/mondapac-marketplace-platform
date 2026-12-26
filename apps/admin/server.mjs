@@ -22,6 +22,8 @@ for (const file of ['.env.local', '.env']) {
 }
 
 const source = parseClientAddressSource(process.env);
+// The seller map's worker (ADR-0074), copied into public/vendor/ from the installed mapbox-gl.
+await import('./scripts/copy-map-worker.mjs');
 // `next dev` sets TURBOPACK for its server process; the programmatic API needs to be told.
 if (dev) process.env.TURBOPACK = '1';
 // An old cache can make every open page reload in a loop (packages/panel-server/src/dev-cache.ts).
