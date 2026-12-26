@@ -11,7 +11,8 @@
 // - Only a definite answer is kept: the body of a found page, or the API's own "no such thing"
 //   (for a store or a brand, the module's own code; for a product, a 404 of the product-detail route, which
 //   is what `loadProduct` already reads as "no such product"). A failure, a time-out, a fault or a
-//   store's bare 404 is never stored.
+//   store's bare 404 is never stored. The one exception says nothing about a page: whether Google One
+//   Tap is on, where a failure means "off" (one-tap/one-tap-source.ts).
 // - An entry lives a few seconds and the cache holds at most PAGE_READ_MAX_ENTRIES; the oldest go
 //   first. A body larger than PAGE_READ_MAX_BODY_BYTES is not kept, so the cache stays bounded
 //   in bytes too (500 x 256 KB at most).

@@ -11,6 +11,7 @@ sources:
   - apps/seller/messages/en.json#identity.sign-up
   - apps/seller/messages/en.json#identity.check-email
   - apps/seller/messages/en.json#identity.confirm-email
+  - apps/seller/src/referrals/sign-up-invite.tsx
 offByDefault:
   switch: Seller sign-up
   where: Admin panel, Settings, Seller sign-up. Each service area also has its own switch for sign-up.
@@ -44,6 +45,12 @@ If you also shop on Mondapac, you can use the same email address. The two accoun
 
 You are now signed in and can start with [the setup steps](/seller/get-started/setup-steps/). You do not have to finish today: everything you save is kept.
 
+### If another shop invited you
+
+Open the invite link that the shop sent you. The page shows the name of the shop and what you get. Create your account in the same browser tab: the invite code is then filled in for you in [step 1 of the setup](/seller/get-started/setup-steps/#who-told-you-about-us). If you use another tab or device, paste the invite link there.
+
+Invite codes are off until Mondapac opens the referral program.
+
 ## Example: signing up from a phone
 
 Aisha signs up on her phone at 21:00. She types her email address, opens the mail app, and sees the code 402 918. She goes back to the browser, types it, and chooses four words as her password. The page says "We're getting your account ready", and a moment later she sees the four steps of her store. She closes the phone. In the morning she signs in on her computer and goes on from there.
@@ -58,4 +65,5 @@ Aisha signs up on her phone at 21:00. She types her email address, opens the mai
 | "Let's start again"                                        | The time to choose a password ran out                 | Type your name and email address again. Nothing was saved                           |
 | "Check your email" when you sign in                        | Your email address is not confirmed yet               | Open the link in our email, or select **Send it again**                             |
 | "This is taking longer than usual"                         | Your account is still being made ready                | Your account is safe. Do not sign up again. Come back later                         |
+| "This invite code doesn't work"                            | The shop has a new code, or the program is closed     | Create your account anyway. Ask the shop for its new link                           |
 | "We're not taking new sellers right now"                   | Mondapac has closed sign-up for now                   | Look again later. If you already have an account, you can sign in                   |

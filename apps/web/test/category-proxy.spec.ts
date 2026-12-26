@@ -12,7 +12,8 @@ const asked: string[] = [];
 vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   apiGetWith: (_config: unknown, _headers: unknown, path: string) => {
-    asked.push(path);
+    // Read for every page, whatever its address (test/one-tap-document.spec.ts).
+    if (path !== 'identity/customer/social/providers') asked.push(path);
     const slug = new URLSearchParams(path.split('?')[1]).get('slug') ?? '';
     return Promise.resolve(answers.get(slug) ?? { kind: 'off' });
   },

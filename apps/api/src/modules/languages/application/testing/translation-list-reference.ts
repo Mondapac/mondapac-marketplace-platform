@@ -38,6 +38,7 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
       row.mine,
       row.approvableByYou,
       row.aiDraft,
+      row.aiWords,
     ]);
     const bucket = byIdentity.get(identity);
     if (bucket === undefined) byIdentity.set(identity, [row]);
@@ -61,6 +62,7 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
       mine: first.mine,
       approvableByYou: first.approvableByYou,
       aiDraft: first.aiDraft,
+      aiWords: first.aiWords,
       claimWord: hasClaimWord(first.english),
       hasPlaceholders: PLACEHOLDER.test(first.english),
     });
@@ -92,6 +94,7 @@ export function matchesFilters(group: ReferenceGroup, selector: TranslationSelec
   if (selector.claim && !group.claimWord) return false;
   if (selector.placeholders && !group.hasPlaceholders) return false;
   if (selector.doubt && !group.aiDraft?.doubts.length) return false;
+  if (selector.unedited && !group.aiWords) return false;
   if (selector.q !== null) {
     const needle = selector.q.toLowerCase();
     const hay = `${group.keys.map((k) => k.key).join('\n')}\n${group.english}\n${group.text ?? ''}`;

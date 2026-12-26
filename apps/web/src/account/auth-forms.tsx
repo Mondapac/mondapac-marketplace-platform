@@ -73,8 +73,8 @@ export function AuthForms({
 }: {
   /** `new` opens on Create account (an invite link's button does). */
   readonly startMode?: 'login' | 'new';
-  /** Opens on the password form or on Forgot password, with an address typed elsewhere. */
-  readonly startWith?: { readonly mode: 'login' | 'forgot'; readonly email: string };
+  /** Opens on that step with an address that is known already; `code` is the password form where no codes are. */
+  readonly startWith?: { readonly mode: 'code' | 'login' | 'forgot'; readonly email: string };
   /**
    * Draws a step's title. `back` is given on a step that has one before it (the log-in dialog
    * draws it as an arrow beside the title; the log-in page leaves it out, its links do the same).
@@ -101,7 +101,11 @@ export function AuthForms({
   const codeFirst = emailCode && signIn !== undefined && finishCodeSignIn !== undefined;
   // An invite link's Create account button keeps the password form until invites use the code.
   const [mode, setMode] = useState<Mode>(
-    startWith?.mode ?? (startMode === 'new' || !codeFirst ? startMode : 'code'),
+    startWith !== undefined && (codeFirst || startWith.mode !== 'code')
+      ? startWith.mode
+      : startMode === 'new' || !codeFirst
+        ? startMode
+        : 'code',
   );
   // Live: a refused sign-in or sign-up, and a call in flight.
   const [problem, setProblem] = useState<SignInOutcome | null>(null);

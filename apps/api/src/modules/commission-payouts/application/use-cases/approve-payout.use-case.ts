@@ -6,9 +6,13 @@ import { approvePayout, type ApprovedPayoutView, type PayoutFailure } from '../p
 
 export type { ApprovedPayoutView };
 
-type Input = { readonly payoutId: unknown; readonly amountMinor: unknown };
+type Input = {
+  readonly payoutId: unknown;
+  readonly amountMinor: unknown;
+  readonly aboveLimitReason?: unknown;
+};
 
-/** `commission-payouts.approve-payout`: an admin approves a waiting payout with the transfer amount they saw (protected key, step-up spent in the unit, audited). */
+/** `commission-payouts.approve-payout`: an admin approves a waiting payout with the amount they saw: the transfer, or the total of a split (protected key, step-up spent in the unit, audited). */
 export class ApprovePayout extends UseCase<Input, ApprovedPayoutView, PayoutFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.approve-payout',

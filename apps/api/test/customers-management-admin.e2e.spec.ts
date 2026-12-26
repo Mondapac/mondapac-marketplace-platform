@@ -386,7 +386,8 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
     expect(plain.body).toMatchObject({
       club: { state: 'hidden', programs: [] },
       credit: { state: 'hidden', currency: null },
-      items: [{ accountId: BUYER, clubs: null, creditMinor: null }],
+      points: { state: 'hidden' },
+      items: [{ accountId: BUYER, clubs: null, creditMinor: null, points: null }],
     });
     const bronze = club.planId('bronze');
     for (const filters of [{ club: bronze }, { credit: true }]) {

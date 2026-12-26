@@ -334,6 +334,8 @@ describe.each(TEST_MARKETS)('the admin Payouts list in market %s (database)', (c
         'not-sent',
         'paid',
         'pending',
+        'queued',
+        'queued-approved',
         'settled-by-netting',
         'voided',
       ].sort(),

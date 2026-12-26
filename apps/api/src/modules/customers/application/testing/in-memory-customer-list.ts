@@ -29,8 +29,10 @@ export class InMemoryCustomerList implements CustomerListReader {
   #match(market: MarketContext, query: CustomerListQuery): CustomerListRow[] {
     const { selector, now } = query;
     // An unresolved filter would match every customer: fail instead of selecting too many.
-    if (selector.club != null || selector.credit != null) {
-      throw new Error('customers.customer-list: the club or credit filter was not resolved');
+    if (selector.club != null || selector.credit != null || selector.points != null) {
+      throw new Error(
+        'customers.customer-list: the club, credit or points filter was not resolved',
+      );
     }
     const day = 24 * 3_600_000;
     return this.#all(market).filter((row) => {

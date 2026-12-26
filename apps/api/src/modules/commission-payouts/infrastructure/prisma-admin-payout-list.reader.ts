@@ -1,14 +1,15 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { AdminPayoutListReader } from '../application/ports/admin-payout-list.reader';
-import type {
-  PayoutListCursor,
-  PayoutListFilter,
-  PayoutSlotCursor,
-  PayoutSort,
-  PayoutStateCounts,
+import {
+  LISTED_STATES,
+  type ListedState,
+  type PayoutListCursor,
+  type PayoutListFilter,
+  type PayoutSlotCursor,
+  type PayoutSort,
+  type PayoutStateCounts,
 } from '../domain/admin-payout-list';
-import { PAYOUT_STATES, type PayoutState } from '../domain/payout';
 import { toPayout } from './prisma-payout.repository';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -23,11 +24,22 @@ function dateWindow(filter: PayoutListFilter) {
   return filter.dateOn === 'slot' ? { slotAt: range } : { createdAt: range };
 }
 
+/** The rows of these listed states: a queued part by whether its split is approved. */
+export function inListedStates(states: readonly ListedState[]) {
+  const plain = states.filter((state) => state !== 'queued' && state !== 'queued-approved');
+  const queued = [
+    ...(states.includes('queued') ? [{ state: 'queued', approvedBy: null }] : []),
+    ...(states.includes('queued-approved') ? [{ state: 'queued', approvedBy: { not: null } }] : []),
+  ];
+  const listed = { state: { in: plain } };
+  return queued.length === 0 ? listed : { OR: [listed, ...queued] };
+}
+
 /** The WHERE of a filter; every branch keeps the Market's own rows only. */
 function where(market: MarketContext, filter: PayoutListFilter) {
   const and: object[] = [];
   // The view and the one state are both kept, so a state outside the view matches nothing.
-  if (filter.states !== null) and.push({ state: { in: [...filter.states] } });
+  if (filter.states !== null) and.push(inListedStates(filter.states));
   if (filter.state !== null) and.push({ state: filter.state });
   if (filter.sellerIds !== null) and.push({ sellerId: { in: [...filter.sellerIds] } });
   return {
@@ -122,19 +134,24 @@ export class PrismaAdminPayoutListReader implements AdminPayoutListReader {
     market: MarketContext,
     sellerId: Id<'Seller'> | null = null,
   ): Promise<PayoutStateCounts> {
-    const groups = await this.prisma.tx(market).commissionPayoutsPayout.groupBy({
-      by: ['state'],
-      where: { marketId: market.marketId, ...(sellerId === null ? {} : { sellerId }) },
-      _count: { _all: true },
-    });
-    const counts = Object.fromEntries(PAYOUT_STATES.map((state) => [state, 0])) as Record<
-      PayoutState,
+    const payouts = this.prisma.tx(market).commissionPayoutsPayout;
+    const where = { marketId: market.marketId, ...(sellerId === null ? {} : { sellerId }) };
+    const groups = await payouts.groupBy({ by: ['state'], where, _count: { _all: true } });
+    const counts = Object.fromEntries(LISTED_STATES.map((state) => [state, 0])) as Record<
+      ListedState,
       number
     >;
     for (const group of groups) {
-      if ((PAYOUT_STATES as readonly string[]).includes(group.state)) {
-        counts[group.state as PayoutState] = group._count._all;
+      if ((LISTED_STATES as readonly string[]).includes(group.state)) {
+        counts[group.state as ListedState] = group._count._all;
       }
+    }
+    if (counts.queued > 0) {
+      const approved = await payouts.count({
+        where: { ...where, ...inListedStates(['queued-approved']) },
+      });
+      counts['queued-approved'] = approved;
+      counts.queued = Math.max(0, counts.queued - approved);
     }
     return counts;
   }

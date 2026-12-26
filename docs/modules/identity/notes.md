@@ -684,7 +684,7 @@ stops what is under way (404 `sign-in-provider.not-configured`). `GET .../social
 - The credential, nonce, ticket, address and Google id are in no log and no error, and in no answer except the nonce of
   `/start`. Google's name and picture are not stored.
 
-For the site (PR 4.1c):
+For the site (built in PR 4.1c: docs/modules/storefront/storefront.md, "Google One Tap on the site"):
 
 - The relay must send the customer session cookie, if there is one, to `/start`, the root and `/confirm`, or refuse such
   a request itself. The API cannot see a session the relay holds back, and `session.exists` protects it from being
@@ -694,7 +694,7 @@ For the site (PR 4.1c):
 - The page shows the address of the confirm step from the credential it already holds; the API never answers it.
 - Send `source: 'other'` and the browser's `arm` with `/confirm`, neither under Global Privacy Control.
 - Deploy: the migration, every API node and the worker, then the site; the Market switch last.
-- The page of the buyer documentation, marked "Off by default", comes with 4.1c.
+- The page of the buyer documentation, marked "Off by default": `buyer/account/quick-google-sign-in`.
 
 ## Forms with credentials
 
