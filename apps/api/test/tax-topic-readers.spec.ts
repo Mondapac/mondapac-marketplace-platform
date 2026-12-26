@@ -22,9 +22,9 @@ import { FakeTaxTopics } from './support/fake-tax-topics';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from './support/test-config';
 
-// What each answer of the tax adviser opens, reader by reader (ADR-0073 decision 4): the topic alone is
-// not enough while the Market's old flag is off, the flag alone is not enough, and another topic opens
-// nothing. ZZ has the flag on, AU has it off.
+// What each answer of the tax adviser opens, reader by reader (ADR-0073 decision 4), in both Markets:
+// nothing without its own answer, whatever else was answered. These were the readers of the one old flag
+// of the Market settings, which is gone: every one of them is closed until an admin records an answer.
 
 const configs = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS);
 const markets = new MarketRegistry(configs);
@@ -54,45 +54,46 @@ const READERS: readonly [string, readonly AdviserTopic[], Reader][] = [
   ],
 ];
 
-const au = testCallContext(testMarketContext('AU', 'default'), 'system');
-const zz = testCallContext(testMarketContext('ZZ', 'default'), 'system');
+const system = (code: string) => testCallContext(testMarketContext(code, 'default'), 'system');
+const CODES = ['AU', 'ZZ'] as const;
 
 beforeEach(() => {
   tax.open = new Set(ADVISER_TOPICS);
   tax.down = false;
 });
 
-describe.each(READERS)('%s', (_name, topics, read) => {
+describe.each(
+  CODES.flatMap((code) => READERS.map(([name, topics, read]) => ({ code, name, topics, read }))),
+)('$name in market $code', ({ code, topics, read }) => {
+  const context = system(code);
+
   it('opens with its own topics and nothing else', async () => {
     tax.open = new Set();
-    expect(await read(zz)).toBe(false);
+    expect(await read(context)).toBe(false);
     tax.open = new Set(ADVISER_TOPICS.filter((topic) => !topics.includes(topic)));
-    expect(await read(zz)).toBe(false);
+    expect(await read(context)).toBe(false);
     for (const missing of topics) {
       tax.open = new Set(topics.filter((topic) => topic !== missing));
-      expect(await read(zz)).toBe(false);
+      expect(await read(context)).toBe(false);
     }
     tax.open = new Set(topics);
-    expect(await read(zz)).toBe(true);
-  });
-
-  it('stays closed while the old flag of the Market is off, whatever was answered', async () => {
-    expect(await read(au)).toBe(false);
+    expect(await read(context)).toBe(true);
   });
 
   it('gives a fault as a fault, not as a "no"', async () => {
     tax.down = true;
-    await expect(read(zz)).rejects.toThrow('tax.unavailable');
+    await expect(read(context)).rejects.toThrow('tax.unavailable');
   });
 });
 
-describe('the promotions the platform pays for', () => {
+describe.each(CODES)('the promotions the platform pays for in market %s', (code) => {
+  const context = system(code);
   const deps = {
     unitOfWork: new FakeUnitOfWork(),
     policy: new ConfigPromotionsPolicy(markets, tax),
     settings: { find: () => Promise.resolve({ status: 'active' }) },
   } as unknown as PromotionsDependencies;
-  const openTypes = async (context: CallContext): Promise<readonly CreatableType[]> => {
+  const openTypes = async (): Promise<readonly CreatableType[]> => {
     const read = await activeSettings(deps, context);
     if (!read.ok) throw new Error(read.error.code);
     return CREATABLE_TYPES.filter((type) => taxAllowsType(read.value.rules, type));
@@ -102,23 +103,22 @@ describe('the promotions the platform pays for', () => {
 
   it('open by type: discounts, credit, and what is both only with both answers', async () => {
     tax.open = new Set();
-    expect(await openTypes(zz)).toEqual([]);
+    expect(await openTypes()).toEqual([]);
     tax.open = new Set(['gifts-and-credit']);
-    expect(await openTypes(zz)).toEqual(credit);
+    expect(await openTypes()).toEqual(credit);
     tax.open = new Set(['platform-discounts']);
-    expect(await openTypes(zz)).toEqual(
+    expect(await openTypes()).toEqual(
       CREATABLE_TYPES.filter((type) => !both.includes(type) && !credit.includes(type)),
     );
     tax.open = new Set(['platform-discounts', 'gifts-and-credit']);
-    expect(await openTypes(zz)).toEqual(CREATABLE_TYPES);
-    expect(await openTypes(au)).toEqual([]);
+    expect(await openTypes()).toEqual(CREATABLE_TYPES);
   });
 
   it('are closed for a request when the answers cannot be read, and what sellers pay goes on', async () => {
     tax.down = true;
-    expect(await openTypes(zz)).toEqual([]);
+    expect(await openTypes()).toEqual([]);
     // A caller whose refusal is kept for good is told to ask again instead.
-    expect(await activeSettings(deps, zz, 'unavailable')).toEqual({
+    expect(await activeSettings(deps, context, 'unavailable')).toEqual({
       ok: false,
       error: { code: 'promotions.unavailable' },
     });

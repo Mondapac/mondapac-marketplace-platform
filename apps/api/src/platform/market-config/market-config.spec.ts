@@ -2790,7 +2790,6 @@ describe('promotions.batchCodes (single-use code batches)', () => {
     newSellerDays: 30,
     priorApprovalDiscountBps: 5000,
     wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
-    gstRulingConfirmed: false,
     maxActivePromotionsPerSeller: 50,
   };
   const BATCH = {
@@ -2910,7 +2909,6 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
     newSellerDays: 30,
     priorApprovalDiscountBps: 5000,
     wasPrice: { windowDays: 90, minDaysAtPrice: 28 },
-    gstRulingConfirmed: false,
     maxActivePromotionsPerSeller: 50,
   };
   const REFERRAL = {

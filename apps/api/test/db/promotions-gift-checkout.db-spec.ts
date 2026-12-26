@@ -105,7 +105,9 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const policy: PromotionsPolicy = withGifts(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
+  const policy: PromotionsPolicy = withGifts(
+    new ConfigPromotionsPolicy(markets, new FakeTaxTopics()),
+  );
   const as = (
     population: 'admin' | 'seller' | 'customer',
     sellerId: Id<'Seller'> | null = null,

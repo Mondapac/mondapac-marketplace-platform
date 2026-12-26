@@ -48,8 +48,9 @@ const filled: Partial<Record<Topic, Partial<AdviserTopic>>> = {
         'Sample answer: split the delivery fee by the value of the goods, and show the two parts on the invoice. The long text of an answer is cut in the table and whole in View.',
     }),
   },
+  costs: { state: 'answered', recorded: answer(7) },
   'platform-discounts': {
-    state: 'answered',
+    state: 'in-use',
     recorded: answer(4),
     draft: { ...draft(5), verdict: 'must-change' },
     history: [

@@ -8,9 +8,12 @@ const LETTERS = '/tax/admin/adviser-letters';
 const HEADERS = { cookie: '__Host-session-admin-AU=token', 'x-csrf-token': 'csrf' };
 
 describe('tax evidence body route', () => {
-  it.each([PATH, `${PATH}/`, `${PATH}?x=1`, LETTERS, `${LETTERS}/`])('gives the file body to POST %s', (url) => {
-    expect(isTaxEvidenceUploadRequest('POST', url, HEADERS)).toBe(true);
-  });
+  it.each([PATH, `${PATH}/`, `${PATH}?x=1`, LETTERS, `${LETTERS}/`])(
+    'gives the file body to POST %s',
+    (url) => {
+      expect(isTaxEvidenceUploadRequest('POST', url, HEADERS)).toBe(true);
+    },
+  );
 
   it.each([
     ['GET', PATH, HEADERS],

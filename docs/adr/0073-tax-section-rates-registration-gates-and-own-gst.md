@@ -309,3 +309,14 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 - **One ruling flag:** the answer to one question opens the others.
 - **Mondapac's status as a setting:** a default or a seeded value would be a guess about tax.
 - **Net the commission's GST out of the 15 %:** decided by the owner: it is added on top.
+
+## Note of 27 December 2026 (PR 1.7, owner decisions)
+This changes decision 4 and point 4 of the roll-out; nothing else.
+1. The old flag `promotions.gstRulingConfirmed` goes in PR 1.7 itself, not in a PR of its own: every reader moved
+   to its topic in that PR, and the recorded answer is the only lock. The owner wants legal and tax locks
+   opened in the panel by a Platform Administrator with a two-step code, never by a release. Nothing opens by
+   the removal: the flag was off in Australia and every topic starts closed.
+2. The letter is optional. An answer without one still names the adviser, the registration number and the date.
+3. A topic can be **on hold** in code: its confirmed answer says something the calculation does not do yet, so it
+   stays closed until that is corrected. This is a safety lock of a known fault, not a second approval.
+   Today: `platform-discounts`.

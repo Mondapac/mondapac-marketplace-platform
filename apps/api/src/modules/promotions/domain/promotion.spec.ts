@@ -11,6 +11,7 @@ import {
   withMarketDefaults,
   type PromotionDraft,
   type PromotionRules,
+  taxAllows,
 } from './promotion';
 
 const AU_RULES: PromotionRules = {
@@ -18,7 +19,6 @@ const AU_RULES: PromotionRules = {
   priorApprovalDiscountBps: 5000,
   newSellerDays: 30,
   platformBudgetStepUpMinor: 200000n,
-  gstRulingConfirmed: false,
   giftWithPurchase: true,
   customerGroupReturningDays: 60,
   referral: {
@@ -30,13 +30,12 @@ const AU_RULES: PromotionRules = {
   },
   cashback: { maxBps: 1000, maxCapMinor: 5000n, sellerMinBps: 100 },
 };
-// The synthetic Market: other limits, and the tax ruling already confirmed.
+// The synthetic Market: other limits, and every tax answer in.
 const ZZ_RULES: PromotionRules = {
   sellerMaxDiscountBps: 5000,
   priorApprovalDiscountBps: 4000,
   newSellerDays: 14,
   platformBudgetStepUpMinor: 300000n,
-  gstRulingConfirmed: true,
   openTopics: new Set(['platform-discounts', 'gifts-and-credit']),
   giftWithPurchase: true,
   customerGroupReturningDays: 45,
@@ -230,7 +229,7 @@ describe.each([
       testMode: false,
     });
     expect(codes(parsed(live), platform).includes('testMode:required')).toBe(
-      !rules.gstRulingConfirmed,
+      !taxAllows(rules, 'platform-discounts'),
     );
     expect(codes(parsed({ ...live, testMode: true }), platform)).toEqual([]);
   });
@@ -551,7 +550,7 @@ describe.each([
   // Platform money stays in test mode until the Market's ruling is confirmed.
   const platformDraft = (raw: Record<string, unknown>) => ({
     ...raw,
-    testMode: !rules.gstRulingConfirmed,
+    testMode: !taxAllows(rules, 'platform-discounts'),
   });
 
   it('lets a seller make the seller types and an admin the platform ones, not the reverse', () => {
@@ -777,7 +776,7 @@ describe.each([
     checkDraft(draft, owner, rules).map((i) => `${i.path}:${i.code}`);
   const platformDraft = (raw: Record<string, unknown>) => ({
     ...raw,
-    testMode: !rules.gstRulingConfirmed,
+    testMode: !taxAllows(rules, 'platform-discounts'),
   });
 
   it('lets an admin make the platform types and a seller only the follower offer', () => {
@@ -914,7 +913,7 @@ describe.each([
     expect(codes(parsed(rawReferral({ budgetMinor: undefined })), platform)).toContain(
       'budgetMinor:required',
     );
-    if (!rules.gstRulingConfirmed) {
+    if (!taxAllows(rules, 'platform-discounts')) {
       expect(codes(parsed(rawCashback({ testMode: false })), platform)).toContain(
         'testMode:required',
       );
@@ -1216,7 +1215,7 @@ describe.each([
           funding: 'PLATFORM',
           budgetMinor: '100000',
           sellerIds: [SELLER],
-          testMode: !rules.gstRulingConfirmed,
+          testMode: !taxAllows(rules, 'platform-discounts'),
           ...over,
         }),
       );
@@ -1265,7 +1264,7 @@ describe.each([
 
     it('never spends platform money before the tax ruling', () => {
       expect(codes(platformGift({ testMode: false }), platform).length > 0).toBe(
-        !rules.gstRulingConfirmed,
+        !taxAllows(rules, 'platform-discounts'),
       );
     });
 

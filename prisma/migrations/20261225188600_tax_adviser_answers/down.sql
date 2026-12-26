@@ -1,4 +1,4 @@
--- Reverses 20261225188800_tax_adviser_answers. Refused once an answer was recorded: it is the proof the
+-- Reverses 20261225188600_tax_adviser_answers. Refused once an answer was recorded: it is the proof the
 -- platform acted on, and the release before would open its gates on `promotions.gstRulingConfirmed`
 -- alone. Until then only prepared answers and their letters are lost (the encrypted objects stay under
 -- the prefix tax/adviser-letters/, unreadable without their rows: delete it).

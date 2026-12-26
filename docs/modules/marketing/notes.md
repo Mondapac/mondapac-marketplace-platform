@@ -270,7 +270,7 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   `GIVEN` for a reached one. A run after the one that reached it reads the sales again and compares the two shops again,
   then gives each side the parts of its terms. An admin's approval stands for what they saw; a bank
   account changed after that comparison, or a new doubt, holds it again. While the Market's tax answer
-  is not open (`promotions.gstRulingConfirmed` and the adviser topic `commission`, tax section PR 1.7) nothing is given or compared, and it waits at `NONE`. `giving_since` is
+  is not open (the adviser topic `commission`, tax section PR 1.7) nothing is given or compared, and it waits at `NONE`. `giving_since` is
   written before the grant and cleared after it: a run that stopped in between is finished by the next
   one without asking again, and closing it takes back what was given.
 - **An early rate** (`shopRateStart: APPROVAL`) starts for a running one after the same comparison

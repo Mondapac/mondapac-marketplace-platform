@@ -63,7 +63,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
-import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../support/fake-tax-topics';
 
 // Marketing phase 1, PR 1.4 on the real stores in both Market fixtures: the limits of an apology
 // when admins race, what the database itself refuses for every role, and the queries of the admin
@@ -77,6 +77,7 @@ const RESTRICT = '23001';
 
 describe.each(TEST_MARKETS)('apologies and the coupon list in market %s (database)', (code) => {
   const market = marketOf(code);
+  const taxAnswered = taxAnsweredIn(market.marketId);
   // The limits of a gift have their own file (promotions-gift-coupons.db-spec.ts).
   const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const settings = policy.settings(market)!;
@@ -177,7 +178,7 @@ describe.each(TEST_MARKETS)('apologies and the coupon list in market %s (databas
           funding: 'PLATFORM',
           startsAt: clock.now().subtract({ hours: 24 }).toString(),
           budgetMinor: '100000',
-          testMode: !settings.rules.gstRulingConfirmed,
+          testMode: !taxAnswered,
           reward: { kind: 'FIXED', amountMinor: '10000' },
           ...extra,
         }),

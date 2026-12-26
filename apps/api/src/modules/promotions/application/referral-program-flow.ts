@@ -2,7 +2,13 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp } from '../../../platform/authz';
 import { ReferralProgramPublished } from '../domain/audit';
-import { type FieldIssue, type PromotionRecord, type ReferralRules, parseDraft, taxAllows } from '../domain/promotion';
+import {
+  type FieldIssue,
+  type PromotionRecord,
+  type ReferralRules,
+  parseDraft,
+  taxAllows,
+} from '../domain/promotion';
 import {
   monthStart,
   readReferralTerms,

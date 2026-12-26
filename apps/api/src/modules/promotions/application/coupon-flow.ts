@@ -16,7 +16,13 @@ import {
 } from '../domain/coupon';
 import { budgetUsedUp } from '../domain/display-status';
 import { goodsKindsOf } from '../domain/goods-target';
-import { instantOf, MAX_USES_PER_CODE, platformExposure, type PromotionRecord, taxAllowsType } from '../domain/promotion';
+import {
+  instantOf,
+  MAX_USES_PER_CODE,
+  platformExposure,
+  type PromotionRecord,
+  taxAllowsType,
+} from '../domain/promotion';
 import {
   ownLimitOf,
   savedCodeReference,
@@ -186,7 +192,11 @@ export function couponRefusal(
     if (promotion.reward.kind !== 'FIXED') return invalid('amountMinor', 'not-allowed');
     if (terms.amountMinor > promotion.reward.amount) return invalid('amountMinor', 'too-much');
   }
-  if (promotion.funding !== 'SELLER' && !taxAllowsType(settings.rules, promotion.type) && !promotion.testMode) {
+  if (
+    promotion.funding !== 'SELLER' &&
+    !taxAllowsType(settings.rules, promotion.type) &&
+    !promotion.testMode
+  ) {
     return { code: 'promotions.tax-ruling-pending' };
   }
   return null;

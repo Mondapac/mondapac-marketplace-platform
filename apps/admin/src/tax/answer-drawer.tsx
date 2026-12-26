@@ -69,7 +69,8 @@ export function AnswerDrawer({
   const stored = new Map<string, string>();
   for (const { draft, recorded, history } of answers.topics) {
     for (const one of [draft, recorded, ...history]) {
-      if (one?.letterStored === true) stored.set(one.letterId, letterLabel(one));
+      if (one?.letterStored === true && one.letterId !== null)
+        stored.set(one.letterId, letterLabel(one));
     }
   }
 
@@ -91,7 +92,6 @@ export function AnswerDrawer({
         : day > answers.today || day < FIRST_ANSWER_DAY
           ? t('day-wrong')
           : undefined,
-    letter: letter === null ? t('letter-required') : undefined,
   };
   const shown = (key: keyof typeof wrong) => (tried ? wrong[key] : undefined);
 
@@ -109,7 +109,7 @@ export function AnswerDrawer({
   async function save() {
     if (sending) return;
     setTries((n) => n + 1);
-    if (letter === null || Object.values(wrong).some((text) => text !== undefined)) return;
+    if (Object.values(wrong).some((text) => text !== undefined)) return;
     const saved = await send('POST', ANSWERS_PATH, {
       topic,
       verdict,
@@ -117,7 +117,7 @@ export function AnswerDrawer({
       adviserName: name.trim(),
       adviserNumber: number.trim(),
       answeredOn: day,
-      letterId: letter.id,
+      letterId: letter?.id ?? null,
     });
     if (saved === null) return;
     toast.success(t('saved'));
@@ -214,7 +214,6 @@ export function AnswerDrawer({
           letter={letter}
           stored={[...stored].map(([id, label]) => ({ id, label }))}
           csrfToken={csrfToken}
-          error={shown('letter')}
           disabled={pending}
           onLetter={setLetter}
           onBusy={setSending}

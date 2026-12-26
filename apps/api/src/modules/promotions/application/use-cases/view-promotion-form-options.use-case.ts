@@ -2,7 +2,12 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
-import { CODE_WARNING_BPS, CREATABLE_TYPES, taxAllowsType, type CreatableType } from '../../domain/promotion';
+import {
+  CODE_WARNING_BPS,
+  CREATABLE_TYPES,
+  taxAllowsType,
+  type CreatableType,
+} from '../../domain/promotion';
 import { adminAccountId } from '../caller';
 import type { PromotionsFailure } from '../failures';
 import { activeSettings } from '../market-switch';

@@ -32,7 +32,9 @@ const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TE
 
 describe.each(TEST_MARKETS)('promotions discount cost in market %s (database)', (code) => {
   const market = marketOf(code);
-  const currency = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(market)!.currency;
+  const currency = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(
+    market,
+  )!.currency;
   const ids = new UuidV7IdGenerator(new FixedClock(Temporal.Instant.from('2026-11-25T00:00:00Z')));
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   /** A tenant of the test's own (the column's pattern), so no other run's rows are summed. */

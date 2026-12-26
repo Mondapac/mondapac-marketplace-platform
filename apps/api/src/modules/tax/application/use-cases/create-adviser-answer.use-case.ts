@@ -8,7 +8,7 @@ import {
   type AnswerChanged,
 } from '../adviser-answer-flow';
 
-/** `tax.create-adviser-answer`: an admin prepares an answer with its letter. It opens nothing. */
+/** `tax.create-adviser-answer`: an admin prepares an answer, with or without a letter. It opens nothing. */
 export class CreateAdviserAnswer extends UseCase<
   { readonly body: unknown },
   AnswerChanged,

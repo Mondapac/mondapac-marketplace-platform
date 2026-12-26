@@ -19,7 +19,7 @@ export interface AnswerRecord extends AnswerContent {
   readonly endedAt: Temporal.Instant | null;
   readonly endedBy: Id<'Account'> | null;
   readonly withdrawReason: string | null;
-  /** False once the content of the letter was removed after the retention period. */
+  /** Whether there is a letter whose content is still kept; false after its retention period. */
   readonly letterStored: boolean;
 }
 

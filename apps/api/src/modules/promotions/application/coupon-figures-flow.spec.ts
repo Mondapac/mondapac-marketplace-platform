@@ -2,7 +2,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import { everyTaxTopicOpen, MemoryPromotionsSetting } from '../../../../test/support/promotions-fakes';
+import { MemoryPromotionsSetting, taxTopicsWhile } from '../../../../test/support/promotions-fakes';
 import { nonSystemCallers, openGate } from '../../../../test/support/system-only-denial';
 import {
   TEST_MARKET_CONFIG_DIRS,
@@ -93,13 +93,8 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       policy: {
-        openTopics: everyTaxTopicOpen,
-        settings: (target: typeof market) => {
-          const own = config.settings(target);
-          return own === null
-            ? null
-            : { ...own, rules: { ...own.rules, gstRulingConfirmed: taxRuling } };
-        },
+        openTopics: taxTopicsWhile(() => taxRuling),
+        settings: (target: typeof market) => config.settings(target),
       },
       settings,
       clock: new FixedClock(NOW),
@@ -147,7 +142,9 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
       endsLater: [1, 2, 3, 5, 6, 9].map((n) => id(n)),
     });
     const active = [1, 2, 9].map((n) => id(n));
-    const zone = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(market)!.timeZone;
+    const zone = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(
+      market,
+    )!.timeZone;
     expect(asked.ready).toEqual([
       {
         ids: active,

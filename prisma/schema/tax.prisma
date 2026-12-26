@@ -78,10 +78,11 @@ model TaxAdviserAnswer {
   adviserName    String           @map("adviser_name")
   /// The adviser's number in the Market's register of tax advisers.
   adviserNumber  String           @map("adviser_number")
-  /// The day written on the letter.
+  /// The day the adviser answered.
   answeredOn     DateTime         @map("answered_on") @db.Date
-  letterId       String           @map("letter_id") @db.Uuid
-  letter         TaxAdviserLetter @relation(fields: [marketId, letterId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  /// Null: the adviser answered without a letter that is kept here.
+  letterId       String?           @map("letter_id") @db.Uuid
+  letter         TaxAdviserLetter? @relation(fields: [marketId, letterId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   createdAt      DateTime         @map("created_at") @db.Timestamptz(6)
   createdBy      String           @map("created_by") @db.Uuid
   recordedAt     DateTime?        @map("recorded_at") @db.Timestamptz(6)

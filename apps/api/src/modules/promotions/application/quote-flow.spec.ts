@@ -7,7 +7,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import type { PromotionRecord, PromotionTaxTopic } from '../domain/promotion';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { promotionsForCart } from './quote-flow';
-import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // How stored promotions become the plain input of the pure calculation, on both Market fixtures
 // (AU: tax ruling open, so platform money applies to test orders only; ZZ: ruling confirmed).
@@ -25,10 +25,12 @@ const OTHER = id<'Seller'>(0x5e2);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (code) => {
   const own = policy.settings(testMarketContext(code, 'default'))!;
-  // As `activeSettings` gives them, with every answer of the tax adviser in.
-  const openTopics = new Set(['platform-discounts', 'gifts-and-credit'] as const);
+  const confirmed = taxAnsweredIn(code);
+  // As `activeSettings` gives them.
+  const openTopics = new Set(
+    confirmed ? (['platform-discounts', 'gifts-and-credit'] as const) : [],
+  );
   const settings = { ...own, rules: { ...own.rules, openTopics } };
-  const confirmed = settings.rules.gstRulingConfirmed;
 
   const record = (n: number, extra: Partial<PromotionRecord> = {}): PromotionRecord => ({
     id: id<'Promotion'>(0x900 + n),
@@ -112,16 +114,15 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
         batch,
         settings: {
           ...own,
-          rules: { ...own.rules, gstRulingConfirmed: true, openTopics: new Set(topics) },
+          rules: { ...own.rules, openTopics: new Set(topics) },
         },
       }).length;
     expect(given()).toBe(0);
     expect(given('gifts-and-credit')).toBe(0);
     expect(given('platform-discounts')).toBe(1);
     expect(given('platform-discounts', 'gifts-and-credit')).toBe(2);
-    // The old flag stays a lock of its own.
-    const rules = { ...own.rules, gstRulingConfirmed: false, openTopics };
-    expect(cart([record(1)], { settings: { ...own, rules } })).toHaveLength(0);
+    // Settings that never asked for the answers give nothing.
+    expect(cart([record(1)], { settings: own })).toHaveLength(0);
   });
 
   it('leaves out a row without the terms its type needs, so one bad row never fails a quote', () => {

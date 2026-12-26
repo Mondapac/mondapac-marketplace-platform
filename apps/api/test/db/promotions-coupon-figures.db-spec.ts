@@ -40,7 +40,9 @@ const START = at('2031-02-01T00:00:00Z');
 
 describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marketCode) => {
   const market = marketOf(marketCode);
-  const currency = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(market)!.currency;
+  const currency = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(
+    market,
+  )!.currency;
   const ids = new UuidV7IdGenerator(new FixedClock(START));
 
   let db: Persistence;

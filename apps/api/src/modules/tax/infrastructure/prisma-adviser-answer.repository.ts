@@ -19,7 +19,7 @@ const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 const maybeInstant = (date: Date | null) => (date === null ? null : toInstant(date));
 
-type AnswerRow = TaxAdviserAnswer & { readonly letter: Pick<TaxAdviserLetter, 'purgedAt'> };
+type AnswerRow = TaxAdviserAnswer & { readonly letter: Pick<TaxAdviserLetter, 'purgedAt'> | null };
 const WITH_LETTER = { letter: { select: { purgedAt: true } } } as const;
 
 // Only this module writes the rows, and CHECKs hold the closed lists.
@@ -33,8 +33,8 @@ const toAnswer = (row: AnswerRow): AnswerRecord => ({
   adviserName: row.adviserName,
   adviserNumber: row.adviserNumber,
   answeredOn: Temporal.PlainDate.from(row.answeredOn.toISOString().slice(0, 10)),
-  letterId: row.letterId as Id<'TaxAdviserLetter'>,
-  letterStored: row.letter.purgedAt === null,
+  letterId: row.letterId as Id<'TaxAdviserLetter'> | null,
+  letterStored: row.letter !== null && row.letter.purgedAt === null,
   createdAt: toInstant(row.createdAt),
   createdBy: row.createdBy as Id<'Account'>,
   recordedAt: maybeInstant(row.recordedAt),

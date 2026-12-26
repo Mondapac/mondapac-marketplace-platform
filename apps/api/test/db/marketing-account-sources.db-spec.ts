@@ -44,6 +44,7 @@ import type { ReferralRecord } from '../../src/modules/promotions/domain/credit'
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
 import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
+import { PrismaFreeShippingModeRepository } from '../../src/modules/promotions/infrastructure/prisma-settings.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
@@ -292,17 +293,13 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       accountSources: registry,
       promotions: new PrismaPromotionRepository(db.service),
       settings: new PrismaMarketSettingRepository(db.service),
+      freeShipping: new PrismaFreeShippingModeRepository(db.service),
       credits: new PrismaCreditRepository(db.service),
       referrals,
       // The Market's own policy with the tax ruling taken as confirmed, so a reward is real.
       policy: {
         openTopics: everyTaxTopicOpen,
-        settings: (m: MarketContext) => {
-          const found = own.settings(m);
-          return found === null
-            ? null
-            : { ...found, rules: { ...found.rules, gstRulingConfirmed: true } };
-        },
+        settings: (m: MarketContext) => own.settings(m),
       },
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
       stepUp: new FakeStepUp(() => clock.now()),

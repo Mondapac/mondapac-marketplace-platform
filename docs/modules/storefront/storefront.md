@@ -1085,8 +1085,8 @@ second person approves it, and it must not be approved before the list at the en
 ## Guest sign-up PR 3.1a: the first-order discount in the form (26 Dec 2026)
 
 A sign-up form may promise the first-order discount, in words and on its picture. **It is off in
-Australia, twice**: `guestSignUpForms.enabled` is false, and so is `promotions.gstRulingConfirmed`, which stays
-false until the tax adviser answers in writing. This PR changes neither. The result card is PR 3.1b.
+Australia, twice**: `guestSignUpForms.enabled` is false, and the adviser topic `platform-discounts` is closed
+until an admin records the tax adviser's answer. This PR changes neither. The result card is PR 3.1b.
 
 - **Content**: `offer` is null or `{kind: 'first-order'}`; every other kind is refused
   (`content.offer: not-allowed-here`). Beside it the server writes `offerFacts` (reward, cap, minimum

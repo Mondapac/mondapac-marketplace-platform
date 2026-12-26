@@ -97,7 +97,9 @@ function Answer({ answer }: { readonly answer: AdviserAnswer }) {
         [tv('day'), dayText(answer.answeredOn)],
         [
           tv('letter'),
-          answer.letterStored ? (
+          answer.letterId === null ? (
+            t('letter.none')
+          ) : answer.letterStored ? (
             <LetterDownload
               letterId={answer.letterId}
               answeredOn={answer.answeredOn}

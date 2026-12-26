@@ -1,6 +1,13 @@
 import { Logger } from '@nestjs/common';
-import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type {
+  CallContext,
+  Clock,
+  Id,
+  IdGenerator,
+  Result,
+  Temporal,
+} from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { ConsumedStepUp, StepUpProofConsumer } from '../../../platform/authz';
 import type { DocumentRefusal, DocumentType } from '../../../platform/documents/document';
@@ -20,6 +27,7 @@ import {
   type AnswerStatus,
   type TopicState,
 } from '../domain/adviser-answer';
+import { opensTopic } from '../domain/adviser-topic';
 import {
   TaxAdviserAnswerCreated,
   TaxAdviserAnswerDiscarded,
@@ -43,8 +51,8 @@ import type { SecondAdminPolicy } from './ports/second-admin-policy';
 import type { TaxPolicy } from './ports/tax-policy';
 import { adminOf } from './rate-version-flow';
 
-// The tax adviser's answers (ADR-0073 decision 4), for admins. An answer is prepared with its letter
-// and changes nothing; recording it takes a reason and a two-step code given for that row, and opens
+// The tax adviser's answers (ADR-0073 decision 4), for admins. An answer is prepared, with a letter
+// or without one, and changes nothing; recording it takes a reason and a two-step code given for that row, and opens
 // the topic when the adviser confirmed the plan. A recorded answer is never edited: a newer one
 // replaces it, or an admin withdraws it, and the topic closes for what is new from then on.
 
@@ -102,7 +110,7 @@ export interface AnswerView {
   readonly adviserName: string;
   readonly adviserNumber: string;
   readonly answeredOn: Temporal.PlainDate;
-  readonly letterId: Id<'TaxAdviserLetter'>;
+  readonly letterId: Id<'TaxAdviserLetter'> | null;
   /** False once its content was removed after the retention period. */
   readonly letterStored: boolean;
   /** What the two-step code of a change to this answer is given for. */
@@ -170,7 +178,10 @@ export async function readOpenTopics(
   try {
     return await deps.unitOfWork.run<ReadonlySet<AdviserTopic>, never>(
       market,
-      async () => ok(await deps.answers.confirmed(market, topics)),
+      async () => {
+        const confirmed = await deps.answers.confirmed(market, topics);
+        return ok(new Set([...confirmed].filter((topic) => opensTopic(topic, 'confirmed'))));
+      },
       { readOnly: true },
     );
   } catch (error) {
@@ -339,8 +350,8 @@ const auditAnswer = ({ topic, verdict, letterId, version }: AnswerRecord) => ({
 });
 
 /** A topic as the audit names it: open or not, and by which recorded answer. */
-const auditTopic = (recorded: Pick<AnswerRecord, 'id' | 'verdict'> | null) => ({
-  topicOpen: recorded?.verdict === 'confirmed',
+const auditTopic = (recorded: Pick<AnswerRecord, 'id' | 'topic' | 'verdict'> | null) => ({
+  topicOpen: recorded !== null && opensTopic(recorded.topic, recorded.verdict),
   inForceAnswerId: recorded?.id ?? null,
 });
 
@@ -353,8 +364,8 @@ export interface AnswerDecisionInput extends AnswerInput {
 }
 
 /**
- * An admin prepares an answer with its letter: a letter this admin uploaded, or one an answer of the
- * Market has already (one letter may answer several topics). It opens nothing.
+ * An admin prepares an answer, with or without a letter: one this admin uploaded, or one an answer of
+ * the Market has already (one letter may answer several topics). It opens nothing.
  */
 export function createAdviserAnswer(
   deps: AdviserDependencies,
@@ -366,12 +377,14 @@ export function createAdviserAnswer(
     const parsed = parseAnswer(body, now.toZonedDateTimeISO(timeZone).toPlainDate());
     if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.error });
     const content = parsed.value;
-    const letter = await deps.letters.find(market, content.letterId);
-    const mine =
-      letter !== null &&
-      letter.purgedAt === null &&
-      (letter.uploadedBy === accountId || (await deps.letters.isUsed(market, letter.id)));
-    if (!mine) return err({ code: 'tax.adviser-letter-not-found' });
+    if (content.letterId !== null) {
+      const letter = await deps.letters.find(market, content.letterId);
+      const mine =
+        letter !== null &&
+        letter.purgedAt === null &&
+        (letter.uploadedBy === accountId || (await deps.letters.isUsed(market, letter.id)));
+      if (!mine) return err({ code: 'tax.adviser-letter-not-found' });
+    }
     const prepared = (await deps.answers.current(market)).some(
       ({ topic, status }) => topic === content.topic && status === 'draft',
     );
@@ -432,7 +445,8 @@ export async function recordAdviserAnswer(
     const record = seen.value;
     const issue = secondAdminIssue(rule, accountId, record.createdBy);
     if (issue !== null) return err({ code: issue });
-    if (!record.letterStored) return err({ code: 'tax.adviser-letter-not-found' });
+    if (record.letterId !== null && !record.letterStored)
+      return err({ code: 'tax.adviser-letter-not-found' });
     const replaced =
       (await deps.answers.current(market)).find(
         ({ topic, status }) => topic === record.topic && status === 'recorded',

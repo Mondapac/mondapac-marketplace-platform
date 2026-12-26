@@ -12,7 +12,8 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import { everyTaxTopicOpen,
+import {
+  everyTaxTopicOpen,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -62,7 +63,7 @@ import { QuoteDiscounts } from './use-cases/quote-discounts.use-case';
 import { RedeemDiscounts } from './use-cases/redeem-discounts.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
 import { ViewBatchCodeSummary } from './use-cases/view-batch-code-summary.use-case';
-import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // The phase 2 discount types through the use cases and the quote, in memory, on both Market
 // fixtures (AU: step-up at 200 000, platform money in test mode; ZZ: step-up at 300 000, tax
@@ -96,6 +97,7 @@ class RecordingAudit implements AuditWriter {
 
 describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const rules = markets.get(market.marketId).promotions!;
   const batch = rules.batchCodes!;
   const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
@@ -214,7 +216,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
     funding: 'PLATFORM',
     startsAt: startsAt(),
     budgetMinor: '100000',
-    testMode: !rules.gstRulingConfirmed,
+    testMode: !taxAnswered,
     ...extra,
   });
   const tiered = (extra: Record<string, unknown> = {}) =>
@@ -490,7 +492,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       expect(high.totals.platformShare).toBe(1500n);
       // A real order in a Market with an open tax ruling gets no platform money.
       const real = await quote(request([line(1, 6000n, 1)], { testMode: false }));
-      expect(real.totals.goodsDiscount).toBe(rules.gstRulingConfirmed ? 500n : 0n);
+      expect(real.totals.goodsDiscount).toBe(taxAnswered ? 500n : 0n);
     });
 
     it('buy X get Y, multi-buy and bundle from a seller', async () => {
@@ -950,7 +952,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       const p = await adminCreate(batchPromotion());
       deps = {
         ...deps,
-        policy: { openTopics: everyTaxTopicOpen, settings: (m) => ({ ...policy.settings(m)!, batchCodes: null }) },
+        policy: {
+          openTopics: everyTaxTopicOpen,
+          settings: (m) => ({ ...policy.settings(m)!, batchCodes: null }),
+        },
       };
       expect(
         await make(GenerateBatchCodes).execute(admin(), { promotionId: p.id, count: 1 }),

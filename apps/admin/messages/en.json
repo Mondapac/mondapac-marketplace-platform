@@ -26712,12 +26712,14 @@
     "state": {
       "waiting": "Waiting",
       "must-change": "Must change",
+      "on-hold": "On hold",
       "answered": "Answered",
       "in-use": "In use"
     },
     "state-about": {
       "waiting": "The topic is closed until an answer is recorded.",
       "must-change": "The adviser said the plan is not right, so the topic is closed.",
+      "on-hold": "The adviser confirmed this, but Mondapac's calculation must change first. The topic stays closed until a new release.",
       "answered": "The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built.",
       "in-use": "The topic is open, and its feature follows it."
     },
@@ -26727,6 +26729,7 @@
     },
     "letter": {
       "of": "{day}, {name}",
+      "none": "No letter added",
       "download": "Download",
       "download-of": "Download letter: {name}",
       "deleted": "The letter was deleted after its retention period.",
@@ -26756,7 +26759,7 @@
     },
     "form": {
       "title": "Record answer",
-      "about": "Write down what the adviser answered in writing. It opens nothing yet: next, you confirm it with a reason and your two-step code.",
+      "about": "Write down what the adviser answered. It opens nothing yet: next, you confirm it with a reason and your two-step code.",
       "topic": "Topic",
       "topic-choose": "Choose a topic",
       "topic-required": "Choose the topic.",
@@ -26773,15 +26776,15 @@
       "number": "Registration number",
       "number-help": "The adviser's number in the register of tax advisers.",
       "number-required": "Enter the registration number.",
-      "day": "Date of the letter",
-      "day-required": "Choose the date on the letter.",
+      "day": "Date of the answer",
+      "day-required": "Choose the date of the answer.",
       "day-wrong": "Choose a date from 2000 up to today.",
-      "letter": "Letter",
+      "letter": "Letter (optional)",
       "letter-choose": "Choose file",
       "letter-another": "Choose another file",
+      "letter-clear": "Clear",
       "letter-sending": "Checking the file…",
       "letter-help": "PDF, JPG, PNG or WebP, up to 5 MB. It is stored encrypted, and only admins with this page can download it.",
-      "letter-required": "Add the adviser's letter.",
       "letter-stored": "Or use a letter that is already here",
       "letter-stored-none": "None",
       "save": "Continue",
@@ -26841,7 +26844,7 @@
       "answer": "Answer",
       "adviser": "Adviser",
       "number": "Registration number",
-      "day": "Date of the letter",
+      "day": "Date of the answer",
       "letter": "Letter",
       "prepared-by": "Prepared by",
       "recorded-by": "Recorded by",
@@ -33481,8 +33484,8 @@
         "about": "What the tax adviser answered on each topic, with the letter, and what each answer opens.",
         "good": [
           "Every topic starts closed. Only a recorded answer that says the plan is right opens one.",
-          "Record only what the adviser gave in writing. The name, registration number, date and letter are required.",
-          "Answered means the topic is open, but its feature is still off or not built. In use means its feature follows it.",
+          "Record only what the adviser answered. The name, registration number and date are required, the letter is optional.",
+          "On hold means the topic stays closed until a new release corrects the calculation. Answered means the topic is open, but its feature is still off or not built. In use means its feature follows it.",
           "Withdrawing an answer closes its topic for what is new. Earlier orders do not change.",
           "An answer is never edited. Record a new one and it replaces the old one."
         ],

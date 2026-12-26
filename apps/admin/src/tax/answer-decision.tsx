@@ -8,6 +8,7 @@ import {
   ANSWER_WITHDRAW_ACTION,
   ANSWERS_PATH,
   isOpen,
+  TOPICS_ON_HOLD,
   type AdviserAnswer,
   type AdviserTopic,
 } from './answers-types.ts';
@@ -20,10 +21,10 @@ import { useTaxCall } from './use-tax-call.ts';
 /** What recording or withdrawing does to the topic; the answer in force stays the one it is. */
 function effectOf(
   kind: 'record' | 'withdraw',
-  { state }: AdviserTopic,
+  { state, topic }: AdviserTopic,
   { verdict }: AdviserAnswer,
 ): 'opens' | 'stays-open' | 'closes' | 'stays-closed' {
-  const opens = kind === 'record' && verdict === 'confirmed';
+  const opens = kind === 'record' && verdict === 'confirmed' && !TOPICS_ON_HOLD.includes(topic);
   if (opens) return isOpen(state) ? 'stays-open' : 'opens';
   return isOpen(state) ? 'closes' : 'stays-closed';
 }
@@ -135,6 +136,11 @@ export function AnswerDecision({
             <dt className="text-sm text-fg-muted">{td('happens')}</dt>
             <dd className="m-0" data-testid="tax-answer-effect">
               {td(`effect.${effect}`)}
+              {kind === 'record' &&
+              answer.verdict === 'confirmed' &&
+              TOPICS_ON_HOLD.includes(topic.topic) ? (
+                <p className="m-0 mt-1 text-sm">{t('state-about.on-hold')}</p>
+              ) : null}
               {effect === 'opens' || effect === 'closes' ? (
                 <p className="m-0 mt-1 text-sm text-fg-muted">
                   {td('covers', { what: t(`unlocks.${topic.topic}`) })}

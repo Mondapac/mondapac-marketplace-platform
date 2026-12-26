@@ -18,7 +18,6 @@ import {
   rejectReferral,
   type SellerReferralDependencies,
 } from './seller-referral-dependencies';
-import type { MarketingSettings } from './ports/marketing-policy';
 import { closeRewards, compareShops } from './seller-referral-reward-flow';
 
 export interface ReferralCheckReport {

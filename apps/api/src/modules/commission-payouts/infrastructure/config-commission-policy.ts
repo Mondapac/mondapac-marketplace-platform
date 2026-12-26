@@ -1,6 +1,9 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { topicsAreOpen, type AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
+import {
+  topicsAreOpen,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import type {
   CommissionPolicy,
   CommissionRewardTax,
@@ -14,10 +17,7 @@ export class ConfigCommissionPolicy implements CommissionPolicy, CommissionRewar
     private readonly tax: AdviserTopicsFacade,
   ) {}
 
-  async rewardsOpen(context: CallContext): Promise<boolean> {
-    const { promotions } = this.markets.get(context.market.marketId);
-    // The topic is asked only once the Market's own flag is on: both locks are needed.
-    if (promotions?.gstRulingConfirmed !== true) return false;
+  rewardsOpen(context: CallContext): Promise<boolean> {
     return topicsAreOpen(this.tax, context, ['commission']);
   }
 

@@ -59,7 +59,7 @@ export async function changeProgramStatus(
     return invalid(...fields);
   }
   const { market } = context;
-  const gstRulingConfirmed =
+  const taxConfirmed =
     status === 'on' && (await deps.marketFacts.taxConfirmed(context).catch(() => false));
   const result = await deps.unitOfWork.run<ProgramStatusResult, MembershipsFailure>(
     market,
@@ -80,7 +80,7 @@ export async function changeProgramStatus(
           candidatesWith(plans, null, null),
           program.audience,
           { currency },
-          { on: true, gstRulingConfirmed },
+          { on: true, taxConfirmed },
           null,
         );
         if (conflicts.some((conflict) => conflict.blocking)) {

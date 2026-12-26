@@ -8,7 +8,28 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import { type MemoryCoupons, FakeBatchCodeCrypto, FakeFlashSales, FakePriceHistory, FakeProductNames, FakeSellerActivity, FakeSellerCatalogue, FakeSellerCommission, FakeStepUp, MemoryCouponList, MemoryFirstOrder, MemoryFreeShipping, MemoryOptIns, MemoryPromotions, MemoryPromotionsSetting, MemoryRedemptions, MemoryReviewQueue, MemoryThresholds, phase3Fakes, withRoomyGiftLimits } from '../../../../test/support/promotions-fakes';
+import {
+  type MemoryCoupons,
+  FakeBatchCodeCrypto,
+  FakeFlashSales,
+  FakePriceHistory,
+  FakeProductNames,
+  FakeSellerActivity,
+  FakeSellerCatalogue,
+  FakeSellerCommission,
+  FakeStepUp,
+  MemoryCouponList,
+  MemoryFirstOrder,
+  MemoryFreeShipping,
+  MemoryOptIns,
+  MemoryPromotions,
+  MemoryPromotionsSetting,
+  MemoryRedemptions,
+  MemoryReviewQueue,
+  MemoryThresholds,
+  phase3Fakes,
+  withRoomyGiftLimits,
+} from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -20,7 +41,7 @@ import { cancelCoupon } from './coupon-flow';
 import { giveGiftCoupon } from './gift-coupon-flow';
 import { countCouponList, exportCouponList, listCouponPage } from './coupon-list-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
-import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // The admin list of coupons in both Market fixtures: what a row is, the tabs and filters over both
 // halves (promotions and personal coupons), the pages where they meet, and who sees what. The
@@ -44,9 +65,9 @@ const GROUP = id<'Promotion'>(0x903);
 
 describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const settings = policy.settings(market)!;
   const { currency } = settings;
-  const { gstRulingConfirmed } = settings.rules;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
       market,
@@ -155,7 +176,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
       code: null,
       startsAt: T0.subtract(DAY),
       endsAt: null,
-      testMode: !gstRulingConfirmed,
+      testMode: !taxAnswered,
       specialCampaign: false,
       reward: { kind: 'FIXED', amount: 2000n },
       capMinor: null,
@@ -240,7 +261,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
       reward: { kind: 'FIXED', amount: 700n },
       personal: { customerAccountId: OWNER, source: 'GIFT', state: 'ready', apologyReason: null },
       currency,
-      testMode: !gstRulingConfirmed,
+      testMode: !taxAnswered,
     });
   });
 
@@ -280,7 +301,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
     expect(await idsOf({ customer: OTHER, kind: 'CODE' })).toEqual([]);
     expect(await idsOf({ q: 'spring' })).toEqual([PUBLIC]);
     expect(await idsOf({ q: 'secret gift' })).toHaveLength(4);
-    const mode = gstRulingConfirmed ? 'real' : 'test';
+    const mode = taxAnswered ? 'real' : 'test';
     expect(await idsOf({ mode })).toHaveLength(6);
     expect(await idsOf({ mode: mode === 'test' ? 'real' : 'test' })).toEqual([]);
   });

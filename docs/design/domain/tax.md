@@ -36,7 +36,8 @@ A design, not an implementation. Signatures appear only where the signature is t
 | Refund | `reverseRefundTax` from frozen values; on in AU | Adjustment document (3.2) |
 | Invoice | An order confirmation without a number | Numbering and tax invoice (3.1) |
 | Commission GST | Nothing | Readers (3.3), then rows (3.4) and the commission invoice (3.5) |
-| Adviser answers, Mondapac's status, settings page | Nothing (one flag, `promotions.gstRulingConfirmed`) | 1.1, 1.7, 1.8 |
+| Adviser answers, settings page | One lock per topic (PR 1.7, `docs/modules/tax/notes.md`); Tax settings (PR 1.1) | The features of the topics nobody reads yet |
+| Mondapac's status | Nothing | 1.8 |
 
 The code names differ from the signatures of 6.2 and the class names of 2.2: 6.2 stays the target for documents and commission, the code is the truth for the rest.
 

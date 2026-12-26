@@ -62,12 +62,11 @@ export class ConfigAdviserPolicy implements AdviserPolicy {
   constructor(private readonly markets: MarketRegistry) {}
 
   switchedOn(market: MarketContext): ReadonlySet<AdviserTopic> {
-    const { promotions, sellers } = this.markets.get(market.marketId);
+    const { commissionPayouts, promotions, sellers } = this.markets.get(market.marketId);
     const on = new Set<AdviserTopic>();
-    // The lock of the release before topics; it stays as an extra one until it is removed.
-    if (promotions?.gstRulingConfirmed === true) {
-      on.add('platform-discounts').add('gifts-and-credit').add('commission');
-    }
+    // Nothing else holds these: the recorded answer is what opens them.
+    if (promotions !== undefined) on.add('platform-discounts').add('gifts-and-credit');
+    if (commissionPayouts !== undefined) on.add('commission');
     // Left out means enforced, as `sellers` reads it.
     if (sellers !== undefined && sellers.taxRegistrationGate?.enforced !== false) {
       on.add('unregistered-sellers');

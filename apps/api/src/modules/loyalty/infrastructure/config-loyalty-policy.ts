@@ -18,10 +18,7 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
     private readonly tax: AdviserTopicsFacade,
   ) {}
 
-  async taxConfirmed(context: CallContext): Promise<boolean> {
-    const { promotions } = this.markets.get(context.market.marketId);
-    // The topic is asked only once the Market's own flag is on: both locks are needed.
-    if (promotions?.gstRulingConfirmed !== true) return false;
+  taxConfirmed(context: CallContext): Promise<boolean> {
     return topicsAreOpen(this.tax, context, ['gifts-and-credit']);
   }
 

@@ -11,8 +11,7 @@ export interface LoyaltySettings {
 /** The tax answer on rewards the platform pays. Points are given and turned into rewards only with it. */
 export interface RewardTax {
   /**
-   * Whether it is in: the Market's own lock (`promotions.gstRulingConfirmed`) and the adviser topic
-   * `gifts-and-credit` are both open (ADR-0073 decision 4). Asked before a unit, never inside one.
+   * Whether it is in: the adviser topic `gifts-and-credit` is open (ADR-0073 decision 4). Asked before a unit, never inside one.
    * Throws when it cannot be read: a job tries again, a request does as if it were closed.
    */
   taxConfirmed(context: CallContext): Promise<boolean>;

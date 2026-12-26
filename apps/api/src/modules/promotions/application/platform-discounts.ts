@@ -10,4 +10,5 @@ export type PlatformDiscountsWait = 'tax-ruling';
  */
 export const platformDiscountsWait = (
   settings: PromotionsSettings,
-): PlatformDiscountsWait | null => (taxAllows(settings.rules, 'platform-discounts') ? null : 'tax-ruling');
+): PlatformDiscountsWait | null =>
+  taxAllows(settings.rules, 'platform-discounts') ? null : 'tax-ruling';

@@ -80,7 +80,7 @@ const pick = (name: string, item: string) => {
 };
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const DISCOUNTS = 'Discounts Mondapac pays';
+const TOPIC = 'GST on commission';
 const writes = () => call.mock.calls.filter(([method]) => method !== 'GET');
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -108,9 +108,9 @@ describe('the Adviser answers page', () => {
   });
 
   it('only shows without the manage key', () => {
-    mount(answersOf({ 'platform-discounts': { state: 'answered', recorded: RECORDED } }), false);
+    mount(answersOf({ commission: { state: 'answered', recorded: RECORDED } }), false);
     expect(screen.queryByRole('button', { name: 'Record answer' })).toBeNull();
-    menu(DISCOUNTS);
+    menu(TOPIC);
     expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['View']);
     expect(screen.getByRole('button', { name: /^Download letter: 12 Jan 2027/ })).toBeTruthy();
   });
@@ -118,15 +118,14 @@ describe('the Adviser answers page', () => {
   it('prepares an answer with its letter, then asks for the reason and the code', async () => {
     const draft = answerOf(1);
     mount();
-    pick(DISCOUNTS, 'Record answer…');
+    pick(TOPIC, 'Record answer…');
     press('Continue');
     for (const text of [
       'Choose what the adviser says.',
       'Write the answer.',
       "Enter the adviser's name.",
       'Enter the registration number.',
-      'Choose the date on the letter.',
-      "Add the adviser's letter.",
+      'Choose the date of the answer.',
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
@@ -135,9 +134,9 @@ describe('the Adviser answers page', () => {
     type('Answer', draft.answer);
     type("Adviser's name", draft.adviserName);
     type('Registration number', draft.adviserNumber);
-    type('Date of the letter', '2027-01-16');
+    type('Date of the answer', '2027-01-16');
     expect(screen.getByText('Choose a date from 2000 up to today.')).toBeTruthy();
-    type('Date of the letter', draft.answeredOn);
+    type('Date of the answer', draft.answeredOn);
     call.mockResolvedValueOnce(ok({ id: draft.letterId }));
     fireEvent.change(document.querySelector('input[type="file"]')!, {
       target: { files: [new File(['%PDF-1.7'], 'letter.pdf', { type: 'application/pdf' })] },
@@ -150,14 +149,14 @@ describe('the Adviser answers page', () => {
       'csrf',
     );
     call.mockResolvedValueOnce(ok({ id: draft.id, version: 1 }));
-    call.mockResolvedValueOnce(ok(answersOf({ 'platform-discounts': { draft } })));
+    call.mockResolvedValueOnce(ok(answersOf({ commission: { draft } })));
     press('Continue');
-    expect(await screen.findByText(`Record the answer on ${DISCOUNTS}?`)).toBeTruthy();
+    expect(await screen.findByText(`Record the answer on ${TOPIC}?`)).toBeTruthy();
     expect(writes().at(-1)!.slice(0, 3)).toEqual([
       'POST',
       PATH,
       {
-        topic: 'platform-discounts',
+        topic: 'commission',
         verdict: 'confirmed',
         answer: draft.answer,
         adviserName: draft.adviserName,
@@ -176,7 +175,7 @@ describe('the Adviser answers page', () => {
     fireEvent.change(dialog.getByLabelText(/^Reason/), { target: { value: ` ${REASON} ` } });
     call.mockResolvedValueOnce(ok({ id: draft.id, version: 2 }));
     call.mockResolvedValueOnce(
-      ok(answersOf({ 'platform-discounts': { state: 'answered', recorded: RECORDED } })),
+      ok(answersOf({ commission: { state: 'answered', recorded: RECORDED } })),
     );
     fireEvent.click(dialog.getByRole('button', { name: 'Record answer' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -187,11 +186,48 @@ describe('the Adviser answers page', () => {
       'csrf',
       { actionKey: 'tax.adviser-answer.record', subject: draft.subject },
     ]);
-    expect(within(rowOf(DISCOUNTS)).getByText('Answered')).toBeTruthy();
+    expect(within(rowOf(TOPIC)).getByText('Answered')).toBeTruthy();
   });
 
-  it('offers a letter that is already here for another topic', async () => {
-    mount(answersOf({ 'platform-discounts': { state: 'answered', recorded: RECORDED } }));
+  it('takes an answer without a letter, also after a chosen file was cleared', async () => {
+    const draft = answerOf(1, { letterId: null, letterStored: false });
+    mount();
+    pick(TOPIC, 'Record answer…');
+    fireEvent.click(screen.getByLabelText('The plan is right'));
+    type('Answer', draft.answer);
+    type("Adviser's name", draft.adviserName);
+    type('Registration number', draft.adviserNumber);
+    type('Date of the answer', draft.answeredOn);
+    call.mockResolvedValueOnce(ok({ id: id(9) }));
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File(['%PDF-1.7'], 'wrong.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear: wrong.pdf' }));
+    expect(screen.queryByText('wrong.pdf')).toBeNull();
+    call.mockResolvedValueOnce(ok({ id: draft.id, version: 1 }));
+    call.mockResolvedValueOnce(ok(answersOf({ commission: { draft } })));
+    press('Continue');
+    expect(await screen.findByText(`Record the answer on ${TOPIC}?`)).toBeTruthy();
+    expect(writes().at(-1)![2]).toMatchObject({ letterId: null });
+  });
+
+  it('says that no letter was added', () => {
+    const recorded = { ...RECORDED, letterId: null, letterStored: false };
+    mount(answersOf({ commission: { state: 'in-use', recorded } }));
+    expect(within(rowOf(TOPIC)).getByText('No letter added')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Download letter/ })).toBeNull();
+  });
+
+  it('says that a topic on hold stays closed when its answer is confirmed', () => {
+    mount(answersOf({ 'platform-discounts': { draft: answerOf(1) } }));
+    pick('Discounts Mondapac pays', 'Record prepared answer…');
+    const effect = within(screen.getByTestId('tax-answer-effect'));
+    expect(effect.getByText(/This topic stays closed/)).toBeTruthy();
+    expect(effect.getByText(/calculation must change first/)).toBeTruthy();
+  });
+
+  it('offers a letter that is already here for another topic', () => {
+    mount(answersOf({ commission: { state: 'answered', recorded: RECORDED } }));
     press('Record answer');
     const letters = screen.getByLabelText('Or use a letter that is already here');
     expect(within(letters).getAllByRole('option')).toHaveLength(2);
@@ -201,16 +237,16 @@ describe('the Adviser answers page', () => {
 
   it('says that an answer against the plan closes the topic, and names what it replaces', () => {
     const draft = answerOf(1, { verdict: 'must-change' });
-    mount(answersOf({ 'platform-discounts': { state: 'in-use', recorded: RECORDED, draft } }));
-    pick(DISCOUNTS, 'Record prepared answer…');
+    mount(answersOf({ commission: { state: 'in-use', recorded: RECORDED, draft } }));
+    pick(TOPIC, 'Record prepared answer…');
     const effect = within(screen.getByTestId('tax-answer-effect'));
     expect(effect.getByText(/This topic closes/)).toBeTruthy();
     expect(effect.getByText(/It replaces the answer of 12 Jan 2027/)).toBeTruthy();
   });
 
   it('withdraws with a reason; another admin was first: it is read again', async () => {
-    mount(answersOf({ 'platform-discounts': { state: 'in-use', recorded: RECORDED } }));
-    pick(DISCOUNTS, 'Withdraw answer…');
+    mount(answersOf({ commission: { state: 'in-use', recorded: RECORDED } }));
+    pick(TOPIC, 'Withdraw answer…');
     const dialog = within(screen.getByRole('dialog'));
     fireEvent.change(dialog.getByLabelText(/^Reason/), { target: { value: REASON } });
     call.mockResolvedValueOnce(fail(409, 'tax.adviser-answer-state'));
@@ -229,8 +265,8 @@ describe('the Adviser answers page', () => {
 
   it('keeps Record off for the admin who prepared it while a second admin is required', () => {
     const draft = answerOf(1, { blockedBy: 'tax.second-admin-required' });
-    mount(answersOf({ 'platform-discounts': { draft } }));
-    pick(DISCOUNTS, 'Record prepared answer…');
+    mount(answersOf({ commission: { draft } }));
+    pick(TOPIC, 'Record prepared answer…');
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText(/another admin has to approve it/)).toBeTruthy();
     expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Record answer' }).disabled).toBe(
@@ -239,8 +275,8 @@ describe('the Adviser answers page', () => {
   });
 
   it('asks before a prepared answer is discarded', async () => {
-    mount(answersOf({ 'platform-discounts': { draft: answerOf(1) } }));
-    pick(DISCOUNTS, 'Discard prepared answer…');
+    mount(answersOf({ commission: { draft: answerOf(1) } }));
+    pick(TOPIC, 'Discard prepared answer…');
     expect(writes()).toEqual([]);
     call.mockResolvedValueOnce(ok({ id: id(1), version: 2 }));
     call.mockResolvedValueOnce(ok(answersOf()));
@@ -256,8 +292,8 @@ describe('the Adviser answers page', () => {
       recorded: step,
       ended: { ...step, by: null },
     });
-    mount(answersOf({ 'platform-discounts': { history: [old] } }));
-    pick(DISCOUNTS, 'View');
+    mount(answersOf({ commission: { history: [old] } }));
+    pick(TOPIC, 'View');
     expect(screen.getByRole('heading', { name: 'Earlier answer, withdrawn' })).toBeTruthy();
     expect(screen.getByText('The letter was deleted after its retention period.')).toBeTruthy();
     expect(screen.getByText(/Unknown admin/)).toBeTruthy();

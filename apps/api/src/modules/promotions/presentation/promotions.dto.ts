@@ -18,7 +18,10 @@ import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, SEGMENT_KINDS } from '..
 import { PACK_DATE_KINDS } from '../domain/pack-date';
 import { clockText, isWholeDay } from '../domain/promotion-hours';
 import type { CampaignMembers } from '../application/use-cases/view-campaign-members.use-case';
-import type { PromotionsPage, PromotionUsageView } from '../application/use-cases/list-promotions.use-case';
+import type {
+  PromotionsPage,
+  PromotionUsageView,
+} from '../application/use-cases/list-promotions.use-case';
 import type { ActivityPage } from '../application/use-cases/view-promotion-activity.use-case';
 import type { FirstOrderView } from '../application/use-cases/view-first-order-settings.use-case';
 import type { ReviewItem } from '../application/use-cases/list-promotion-reviews.use-case';
@@ -908,7 +911,8 @@ export class PromotionFormOptionsBody {
   @ApiProperty({
     enum: CREATABLE_TYPES,
     isArray: true,
-    description: 'The types whose platform money must stay in test mode until the tax answer is in.',
+    description:
+      'The types whose platform money must stay in test mode until the tax answer is in.',
   })
   testModeTypes!: string[];
   @ApiProperty({ description: 'Whether the Market has gifts with purchase.' }) gifts!: boolean;

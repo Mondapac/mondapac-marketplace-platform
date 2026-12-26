@@ -63,15 +63,8 @@ describe('who may ask which adviser topics are open (ADR-0073 decision 4)', () =
     ]);
   });
 
-  it('leaves no reader of the old flag that skips the topics', () => {
-    // Each of these asks its topic too. A file that joins them reads only half of the lock.
-    expect(reads(/^(?!\s*(?:\*|\/[/*])).*promotions\??\.gstRulingConfirmed/m)).toEqual([
-      'modules/commission-payouts/infrastructure/config-commission-policy.ts',
-      'modules/loyalty/infrastructure/config-loyalty-policy.ts',
-      'modules/marketing/infrastructure/config-marketing-policy.ts',
-      'modules/memberships/infrastructure/config-market-facts.ts',
-      'modules/promotions/infrastructure/config-promotions-policy.ts',
-    ]);
+  it('is the only lock: the old flag of the Market settings is gone', () => {
+    expect(naming(/gstRulingConfirmed/)).toEqual([]);
   });
 });
 

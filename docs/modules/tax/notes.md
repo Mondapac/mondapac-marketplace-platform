@@ -152,8 +152,14 @@ sale and refund".
 
 - **A fault is not a "no".** `tax.unavailable`: a request does as if the topic were closed, a job tries again and
   remembers nothing.
-- **The old flag stays.** Every reader needs `promotions.gstRulingConfirmed` AND its topic. FE-20261226-remove-old-tax-ruling-flag
-  removes the flag in a PR of its own; nobody turns it on to get there.
+- **The recorded answer is the only lock.** `promotions.gstRulingConfirmed` of the Market file is gone (john, 27 Dec 2026):
+  legal and tax locks are opened on this page, by a Platform Administrator with a two-step code, never by code.
+  `test/tax-topic-readers.spec.ts` holds every former reader of the flag closed without its answer, in both Markets.
+- **On hold.** `TOPICS_ON_HOLD` (`domain/adviser-topic.ts`, and its copy in the admin panel's `answers-types.ts`): a topic whose
+  confirmed answer the calculation does not follow yet stays closed, and the page says "On hold". Today `platform-discounts`:
+  the adviser says that a discount Mondapac pays does not lower the seller's taxable amount, and the software lowers it.
+  The PR that puts the corrected calculation to use takes the topic off both lists.
+- **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
 - **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
   `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
   say "In use") and the words under `tax-answers.unlocks` of the admin messages.

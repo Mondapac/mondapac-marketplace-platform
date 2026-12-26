@@ -43,7 +43,6 @@ export function LetterField({
   letter,
   stored,
   csrfToken,
-  error,
   disabled,
   onLetter,
   onBusy,
@@ -51,7 +50,6 @@ export function LetterField({
   readonly letter: PickedLetter | null;
   readonly stored: readonly PickedLetter[];
   readonly csrfToken: string;
-  readonly error?: string | undefined;
   readonly disabled: boolean;
   readonly onLetter: (letter: PickedLetter | null) => void;
   readonly onBusy: (busy: boolean) => void;
@@ -61,7 +59,7 @@ export function LetterField({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const ids = useId();
-  const shown = problem === null ? error : t(`letter-error.${problem}`);
+  const shown = problem === null ? undefined : t(`letter-error.${problem}`);
   const choose = t(letter === null ? 'form.letter-choose' : 'form.letter-another');
   const sent = letter !== null && stored.every(({ id }) => id !== letter.id);
 
@@ -94,6 +92,18 @@ export function LetterField({
         <p className="m-0 flex items-center gap-2 text-sm text-fg">
           <Icon name="file" className="shrink-0 text-icon" />
           <bdi className="min-w-0 wrap-anywhere">{letter.label}</bdi>
+          <Button
+            variant="quiet"
+            size="sm"
+            disabled={disabled || busy}
+            aria-label={`${t('form.letter-clear')}: ${letter.label}`}
+            onClick={() => {
+              onLetter(null);
+              input.current?.focus();
+            }}
+          >
+            {t('form.letter-clear')}
+          </Button>
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">

@@ -20,7 +20,19 @@ import type {
   CalculationPromotion,
   CustomerFacts,
 } from '../domain/calculation/types';
-import { CODE_TYPES, isCreditType, isShopHistorySegment, layerOfRecord, normaliseCode, platformShareBps, type DiscountType, type PromotionRecord, type PromotionRules, taxAllows, taxAllowsType } from '../domain/promotion';
+import {
+  CODE_TYPES,
+  isCreditType,
+  isShopHistorySegment,
+  layerOfRecord,
+  normaliseCode,
+  platformShareBps,
+  type DiscountType,
+  type PromotionRecord,
+  type PromotionRules,
+  taxAllows,
+  taxAllowsType,
+} from '../domain/promotion';
 import {
   coveredProductIds,
   coversProduct,
@@ -263,7 +275,8 @@ export function promotionsForCart(args: {
     if (!isDiscount(record)) continue;
     if (record.currency !== settings.currency) continue;
     if (record.testMode && !testMode) continue;
-    if (record.funding !== 'SELLER' && !testMode && !taxAllowsType(settings.rules, record.type)) continue;
+    if (record.funding !== 'SELLER' && !testMode && !taxAllowsType(settings.rules, record.type))
+      continue;
     if (isSwitchedOff(record, settings.rules)) continue;
     const usage = args.usage.get(record.id);
     if (record.maxTotalUses !== null && (usage?.usesCount ?? 0) >= record.maxTotalUses) continue;

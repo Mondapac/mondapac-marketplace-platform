@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
-import { FixedClock, testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { TaxSecondAdminRule } from '../../src/modules/settings';
 import type { AdviserDependencies } from '../../src/modules/tax/application/adviser-answer-flow';
@@ -163,7 +167,7 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
     return uploaded.value.id;
   };
   const prepare = async (topic: AdviserTopic, over: Record<string, unknown> = {}, by = admin) => {
-    const letterId = over.letterId ?? (await letterBy(by));
+    const letterId = 'letterId' in over ? over.letterId : await letterBy(by);
     return new CreateAdviserAnswer(gate, deps).execute(by, {
       body: {
         topic,
@@ -248,10 +252,8 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
     expect(await isOpen('delivery')).toBe(false);
     const elsewhere = testCallContext(marketOf(otherMarketOf(code)), 'system');
     expect((await facade().openTopics(elsewhere, ['delivery'])).ok).toBe(true);
-    // `in-use` only where the Market's own flag is on as well.
-    const flag = markets.get(market.marketId).promotions?.gstRulingConfirmed === true;
     expect(await topicOf('commission')).toMatchObject({
-      state: flag ? 'in-use' : 'answered',
+      state: 'in-use',
       draft: null,
       recorded: { id, status: 'recorded', recorded: { reason: REASON } },
     });
@@ -289,7 +291,10 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
       }),
     ).toMatchObject({ error: { code: 'validation.failed' } });
     expect(await withdraw(id)).toMatchObject({ error: { code: 'conflict.stale' } });
-    expect(await topicOf('delivery')).toMatchObject({ state: 'waiting', draft: { id, version: 1 } });
+    expect(await topicOf('delivery')).toMatchObject({
+      state: 'waiting',
+      draft: { id, version: 1 },
+    });
     expect(await isOpen('delivery')).toBe(false);
     // One prepared answer per topic.
     expect(await prepare('delivery')).toMatchObject({
@@ -328,6 +333,30 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
     });
     expect(await record(id)).toMatchObject({ error: { code: 'tax.second-admin-required' } });
     expect(await isOpen('accounting-method')).toBe(false);
+  });
+
+  it('records an answer without a letter', async () => {
+    const id = await prepared('commission', { letterId: null });
+    expect(await topicOf('commission')).toMatchObject({
+      draft: { id, letterId: null, letterStored: false },
+    });
+    expect(await record(id)).toEqual(ok({ id, version: 2 }));
+    expect(await isOpen('commission')).toBe(true);
+    await withdraw(id);
+    // Something that is no letter is refused, never taken for "none".
+    expect(await prepare('commission', { letterId: 'x' })).toMatchObject({
+      error: { code: 'validation.failed', fields: [{ path: 'letterId', code: 'format' }] },
+    });
+  });
+
+  it('keeps a topic on hold closed, also with a confirmed answer', async () => {
+    const id = await prepared('platform-discounts');
+    expect(await record(id)).toEqual(ok({ id, version: 2 }));
+    expect(await isOpen('platform-discounts')).toBe(false);
+    expect(await topicOf('platform-discounts')).toMatchObject({ state: 'on-hold' });
+    expect(audited.at(-1)).toMatchObject({ action: 'tax.adviser-answer.record' });
+    await withdraw(id);
+    expect(await topicOf('platform-discounts')).toMatchObject({ state: 'waiting' });
   });
 
   it('takes a letter of this admin, or one an answer has already', async () => {
@@ -404,9 +433,9 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
     const letterId = (await topicOf('platform-discounts')).draft!.letterId;
     await record(id);
     for (const client of [sql, owner]) {
-      expect(
-        await refusedBy(client, 'DELETE FROM tax.adviser_answers WHERE id = $1', [id]),
-      ).toBe(REFUSED);
+      expect(await refusedBy(client, 'DELETE FROM tax.adviser_answers WHERE id = $1', [id])).toBe(
+        REFUSED,
+      );
       expect(
         await refusedBy(
           client,

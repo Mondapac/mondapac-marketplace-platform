@@ -24,7 +24,17 @@ import {
   type BudgetUse,
   type DisplayStatus,
 } from '../domain/display-status';
-import { CREATABLE_TYPES, FUNDINGS, isCreditType, type CreatableType, type FieldIssue, type Funding, type PausedBy, type PromotionRecord, taxAllowsType } from '../domain/promotion';
+import {
+  CREATABLE_TYPES,
+  FUNDINGS,
+  isCreditType,
+  type CreatableType,
+  type FieldIssue,
+  type Funding,
+  type PausedBy,
+  type PromotionRecord,
+  taxAllowsType,
+} from '../domain/promotion';
 import { adminAccountId } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';

@@ -49,7 +49,7 @@ import {
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
-import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../support/fake-tax-topics';
 
 // The phase 2 discount types on the real stores in both Market fixtures: the guards of the new
 // columns and tables (parameters per type, flash window, tiers, bundle items, single-use codes),
@@ -67,6 +67,7 @@ const HASH = (n: number) => n.toString(16).padStart(64, '0');
 
 describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', (code) => {
   const market = marketOf(code);
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const mk = market.marketId;
   const config = markets.get(market.marketId);
   const rules = config.promotions!;
@@ -684,7 +685,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       funding: 'PLATFORM',
       startsAt: startsAt(),
       budgetMinor: '100000',
-      testMode: !rules.gstRulingConfirmed,
+      testMode: !taxAnswered,
       ...extra,
     });
     const request = (code: string | null) => ({
@@ -700,7 +701,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       shipping: [],
       code,
       isFirstOrder: false,
-      testMode: !rules.gstRulingConfirmed,
+      testMode: !taxAnswered,
       orderCommission: money(50000n, currency),
     });
     const on = () => make(SetPromotionsStatus).execute(admin, { status: 'active' });

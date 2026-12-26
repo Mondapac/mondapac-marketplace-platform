@@ -14,7 +14,8 @@ import {
 import { cashbackBody, promotionBody } from '../../../../../seller/src/customers/perk-bodies';
 import { olderReferralPromotion } from '../../../../test/support/older-referral';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import { everyTaxTopicOpen,
+import {
+  everyTaxTopicOpen,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -73,7 +74,7 @@ import { ViewMyReferral } from './use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from './use-cases/view-my-upcoming-cashback.use-case';
 import { ViewStoreFollowGift } from './use-cases/view-store-follow-gift.use-case';
 import type { PromotionRecord } from '../domain/promotion';
-import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // The phase 3 types through the use cases, in memory, on both Market fixtures (AU: platform money
 // in test mode, GST ruling open; ZZ: ruling confirmed, other limits and alphabet): who may make
@@ -113,16 +114,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
   const rules = policy.settings(market)!.rules;
   const currency = policy.settings(market)!.currency;
   const DAY = { hours: 24 };
-  const rulingConfirmed = rules.gstRulingConfirmed;
+  const rulingConfirmed = taxAnsweredIn(market.marketId);
   /** The ruling the current test runs with: the Market's own, or the override of a money path. */
   let rulingInForce = rulingConfirmed;
   /** The Market's own policy with the tax ruling taken as confirmed. */
   const confirmedPolicy: PromotionsPolicy = {
     openTopics: everyTaxTopicOpen,
-    settings: (m) => {
-      const own = policy.settings(m);
-      return own === null ? null : { ...own, rules: { ...own.rules, gstRulingConfirmed: true } };
-    },
+    settings: (m) => policy.settings(m),
   };
 
   let clock: FixedClock;

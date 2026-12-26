@@ -18,8 +18,6 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
   ) {}
 
   async openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>> {
-    const { promotions } = this.markets.get(context.market.marketId);
-    if (promotions?.gstRulingConfirmed !== true) return new Set();
     const read = await this.tax.openTopics(context, TOPICS);
     if (!read.ok) throw new Error(`tax topics: ${read.error.code}`);
     return new Set(TOPICS.filter((topic) => read.value.has(topic)));
@@ -51,7 +49,6 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
         priorApprovalDiscountBps: promotions.priorApprovalDiscountBps,
         newSellerDays: promotions.newSellerDays,
         platformBudgetStepUpMinor: BigInt(promotions.platformBudgetStepUpMinor),
-        gstRulingConfirmed: promotions.gstRulingConfirmed,
         giftWithPurchase: promotions.giftWithPurchase ?? false,
         shopCustomerGroups: promotions.shopCustomerGroups ?? false,
         nearExpirySale: promotions.nearExpirySale ?? false,

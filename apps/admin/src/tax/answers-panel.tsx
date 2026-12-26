@@ -36,6 +36,7 @@ import { useTaxCall } from './use-tax-call.ts';
 const TONES: Readonly<Record<TopicState, BadgeProps['tone']>> = {
   waiting: 'attention',
   'must-change': 'critical',
+  'on-hold': 'attention',
   answered: 'info',
   'in-use': 'success',
 };
@@ -179,7 +180,9 @@ export function AnswersPanel({
                         <span className="text-sm text-fg-muted wrap-anywhere">
                           <bdi>{recorded.adviserName}</bdi>, {dayText(recorded.answeredOn)}
                         </span>
-                        {recorded.letterStored ? (
+                        {recorded.letterId === null ? (
+                          <span className="text-fg-muted">{t('letter.none')}</span>
+                        ) : recorded.letterStored ? (
                           <LetterDownload
                             letterId={recorded.letterId}
                             answeredOn={recorded.answeredOn}

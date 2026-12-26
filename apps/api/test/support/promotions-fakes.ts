@@ -102,7 +102,16 @@ import type { PriceHistory } from '../../src/modules/promotions/application/port
 import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
-import { LockContendedError, type CriterionCounts, type LiveScope, type PromotionFilter, type PromotionRepository, type PromotionSearch, type StatusCriterion, type UsageRecord } from '../../src/modules/promotions/application/ports/promotion.repository';
+import {
+  LockContendedError,
+  type CriterionCounts,
+  type LiveScope,
+  type PromotionFilter,
+  type PromotionRepository,
+  type PromotionSearch,
+  type StatusCriterion,
+  type UsageRecord,
+} from '../../src/modules/promotions/application/ports/promotion.repository';
 import type {
   FirstOrderSettings,
   PromotionsPolicy,
@@ -856,9 +865,15 @@ export class FakeProductNames implements ProductNames {
   }
 }
 
-/** Every tax answer about the platform's money is in, for a policy whose flag a test switches on. */
+/** Every tax answer about the platform's money is in, whatever the Market of the test has. */
 export const everyTaxTopicOpen: PromotionsPolicy['openTopics'] = () =>
   Promise.resolve(new Set(['platform-discounts', 'gifts-and-credit'] as const));
+
+/** Every tax answer about the platform's money is in, or none, as a test says while it runs. */
+export const taxTopicsWhile =
+  (answered: () => boolean): PromotionsPolicy['openTopics'] =>
+  (context) =>
+    answered() ? everyTaxTopicOpen(context) : Promise.resolve(new Set());
 
 /** The Market's own settings with gifts with purchase switched on. */
 export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({

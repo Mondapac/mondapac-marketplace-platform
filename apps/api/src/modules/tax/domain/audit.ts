@@ -1,5 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
-import { ADVISER_TOPICS } from '../contracts/adviser-topics.contract';
+import { ADVISER_TOPICS } from './adviser-topic';
 import { ADVISER_VERDICTS } from './adviser-answer';
 import { MAX_CATEGORY_RATES } from './rate-version';
 
@@ -99,7 +99,7 @@ export const TAX_ADVISER_LETTER_TARGET = 'tax.adviser-letter';
 const ANSWER = {
   topic: auditField.enumOf(ADVISER_TOPICS),
   verdict: auditField.enumOf(ADVISER_VERDICTS),
-  letterId: auditField.id(),
+  letterId: auditField.optional(auditField.id()),
   version: auditField.integer(),
 };
 /** The topic around the change: whether it is open, and by which answer. */

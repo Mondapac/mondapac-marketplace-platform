@@ -110,10 +110,8 @@ export interface PromotionRules {
   readonly priorApprovalDiscountBps: number;
   readonly newSellerDays: number;
   readonly platformBudgetStepUpMinor: bigint;
-  /** Market config `promotions.gstRulingConfirmed`: the old lock over all platform money. */
-  readonly gstRulingConfirmed: boolean;
   /**
-   * What the tax adviser's answers have opened (ADR-0073 decision 4): the second lock, one per topic.
+   * What the tax adviser's answers have opened (ADR-0073 decision 4): the lock over platform money.
    * Absent: nothing. Ask it with {@link taxAllows} or {@link taxAllowsType}, never on its own.
    */
   readonly openTopics?: ReadonlySet<PromotionTaxTopic>;
@@ -137,11 +135,11 @@ export interface PromotionRules {
   readonly cashback?: CashbackRules | null;
 }
 
-type TaxRules = Pick<PromotionRules, 'gstRulingConfirmed' | 'openTopics'>;
+type TaxRules = Pick<PromotionRules, 'openTopics'>;
 
 /** Whether the platform may really pay for what these topics are about. */
 export const taxAllows = (rules: TaxRules, ...topics: readonly PromotionTaxTopic[]): boolean =>
-  rules.gstRulingConfirmed && topics.every((topic) => rules.openTopics?.has(topic) === true);
+  topics.length > 0 && topics.every((topic) => rules.openTopics?.has(topic) === true);
 
 /** Cashback and referral rewards are credit; a coupon or a gift is a discount and a gift at once. */
 const TOPICS_OF_TYPE: Partial<Record<PromotionType | CreditType, readonly PromotionTaxTopic[]>> = {

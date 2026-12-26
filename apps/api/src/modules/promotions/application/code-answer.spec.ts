@@ -37,7 +37,7 @@ import type { RedemptionRecord } from '../domain/redemption';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { quote } from './quote-flow';
-import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // What the quote tells a buyer about their code and names their discounts, on both Market fixtures
 // (AU: tax ruling open; ZZ: confirmed). The codes are a seller's own, as buyers have them today.
@@ -61,6 +61,7 @@ const NOT_USABLE = { reason: 'not-usable', remaining: null };
 
 describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const settings = policy.settings(market)!;
   const { currency } = settings;
   const context = testCallContext(
@@ -275,7 +276,7 @@ describe.each([['AU'], ['ZZ']] as const)('the answer to a discount code in marke
     await stored(1, { ownerSellerId: null, funding: 'PLATFORM', budgetMinor: 1000n, endsAt: T0 });
 
     expect(await refusal()).toEqual(
-      settings.rules.gstRulingConfirmed ? { reason: 'ended', remaining: null } : NOT_USABLE,
+      taxAnswered ? { reason: 'ended', remaining: null } : NOT_USABLE,
     );
   });
 

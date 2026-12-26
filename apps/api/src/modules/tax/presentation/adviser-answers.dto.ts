@@ -1,15 +1,16 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   AdviserAnswersView,
   AnswerStep,
   AnswerView,
-} from '../application/adviser-answer-flow';
+} from '../application/use-cases/list-adviser-answers.use-case';
 import { ADVISER_TOPICS } from '../contracts/adviser-topics.contract';
 import {
   ADVISER_VERDICTS,
   MAX_ADVISER_NAME_LENGTH,
   MAX_ADVISER_NUMBER_LENGTH,
   MAX_ANSWER_LENGTH,
+  TOPIC_STATES,
 } from '../domain/adviser-answer';
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../domain/rate-version';
 
@@ -31,10 +32,10 @@ export class AdviserAnswerBody {
   @ApiProperty() answer!: string;
   @ApiProperty() adviserName!: string;
   @ApiProperty() adviserNumber!: string;
-  @ApiProperty({ format: 'date', description: 'The day written on the letter.' })
+  @ApiProperty({ format: 'date', description: 'The day the adviser answered.' })
   answeredOn!: string;
-  @ApiProperty({ format: 'uuid' }) letterId!: string;
-  @ApiProperty({ description: 'False once the letter is past its retention period.' })
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) letterId!: string | null;
+  @ApiProperty({ description: 'False without a letter, and once it is past its retention period.' })
   letterStored!: boolean;
   @ApiProperty({ description: 'What the two-step code of a change to this answer is for.' })
   subject!: string;
@@ -56,9 +57,10 @@ export class AdviserAnswerBody {
 export class AdviserTopicBody {
   @ApiProperty({ enum: ADVISER_TOPICS }) topic!: string;
   @ApiProperty({
-    enum: ['waiting', 'must-change', 'answered', 'in-use'],
+    enum: TOPIC_STATES,
     description:
-      "Open for `answered` and `in-use` only; `in-use`: the feature's own setting is on as well.",
+      'Open for `answered` and `in-use` only; `on-hold`: confirmed, but closed until the software ' +
+      "follows the answer; `in-use`: the feature's own setting is on as well.",
   })
   state!: string;
   @ApiProperty({ type: AdviserAnswerBody, nullable: true, description: 'Prepared, not recorded.' })
@@ -98,8 +100,13 @@ export class AdviserAnswerDraftRequest {
   @ApiProperty({ maxLength: MAX_ADVISER_NAME_LENGTH }) adviserName!: string;
   @ApiProperty({ maxLength: MAX_ADVISER_NUMBER_LENGTH }) adviserNumber!: string;
   @ApiProperty({ format: 'date', example: '2027-01-15' }) answeredOn!: string;
-  @ApiProperty({ format: 'uuid', description: "This admin's upload, or an answer's letter." })
-  letterId!: string;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: "This admin's upload, or an answer's letter; null or left out: no letter.",
+  })
+  letterId?: string | null;
 }
 
 export class AdviserAnswerDiscardRequest {

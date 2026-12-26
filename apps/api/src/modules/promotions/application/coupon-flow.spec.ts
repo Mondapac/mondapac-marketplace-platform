@@ -63,7 +63,7 @@ import { couponOffers, MAX_COUPON_OFFERS } from './coupon-offers-flow';
 import { quote } from './quote-flow';
 import { saveCode } from './saved-code-flow';
 import { redeem, settleRedemptions } from './redemption-flow';
-import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // Personal coupons in both Market fixtures (AU: tax ruling open; ZZ: confirmed): who may be given
 // one, what its owner and everybody else are told, and its states. The races are in the database
@@ -100,12 +100,14 @@ describe('the reference of a coupon', () => {
 
 describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const own = policy.settings(market)!;
-  // As `activeSettings` gives them, with every answer of the tax adviser in.
-  const openTopics = new Set(['platform-discounts', 'gifts-and-credit'] as const);
+  // As `activeSettings` gives them.
+  const openTopics = new Set(
+    taxAnswered ? (['platform-discounts', 'gifts-and-credit'] as const) : [],
+  );
   const settings = { ...own, rules: { ...own.rules, openTopics } };
   const { currency } = settings;
-  const { gstRulingConfirmed } = settings.rules;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
       market,
@@ -196,7 +198,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       giftProductId: null,
       packDate: null,
       endsAt: null,
-      testMode: !gstRulingConfirmed,
+      testMode: !taxAnswered,
       specialCampaign: false,
       reward: { kind: 'FIXED', amount: 2000n },
       capMinor: null,
@@ -333,7 +335,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
         customerAccountId: OWNER,
         source: 'GIFT',
         grantedByAccountId: ADMIN,
-        testMode: !gstRulingConfirmed,
+        testMode: !taxAnswered,
         maxUses: 1,
       });
       expect(coupon.codeHash).toBe(deps.codeCrypto.hash(couponCodeText(coupon.id)));
@@ -401,7 +403,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
 
     it('refuses to give platform money for real until the tax ruling is confirmed', async () => {
       await stored({ testMode: false });
-      if (gstRulingConfirmed) {
+      if (taxAnswered) {
         expect((await given()).testMode).toBe(false);
         return;
       }
@@ -620,7 +622,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
     it("shows the customer their own coupons' terms and no more, and none of a test", async () => {
       const coupon = await given({ amountMinor: '700', endsAt: T0.add(DAY).toString() });
       await given({ customerAccountId: OTHER, issueKey: 'gift-0002' });
-      if (!gstRulingConfirmed) {
+      if (!taxAnswered) {
         expect(await mine()).toEqual([]);
         return;
       }
@@ -767,7 +769,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
         minSpend: money(3000n, currency),
         currency,
       };
-      expect((await read()).firstOrder).toEqual(gstRulingConfirmed ? there : null);
+      expect((await read()).firstOrder).toEqual(taxAnswered ? there : null);
       firstOrder.row = { ...FIRST, enabled: false };
       expect((await read()).firstOrder).toBeNull();
       firstOrder.row = { ...FIRST, monthlyBudgetMinor: 0n };
@@ -816,12 +818,12 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       const isThere = async () => (await read()).firstOrder !== null;
 
       rows.push(taken(OTHER, month, 99_200n));
-      expect(await isThere()).toBe(gstRulingConfirmed);
+      expect(await isThere()).toBe(taxAnswered);
       // Less left than the 8.00 it promises.
       rows[0] = taken(OTHER, month, 99_201n);
       expect(await isThere()).toBe(false);
       rows[0] = taken(OTHER, '2020-01', 100_000n);
-      expect(await isThere()).toBe(gstRulingConfirmed);
+      expect(await isThere()).toBe(taxAnswered);
       rows[0] = taken(OWNER, '2020-01', 800n);
       expect(await isThere()).toBe(false);
     });
@@ -921,7 +923,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       const offer = () => firstOrderOfferOf(deps, system, { accountId: OWNER });
       expect(await offer()).toEqual(
         ok(
-          gstRulingConfirmed
+          taxAnswered
             ? {
                 reward: { kind: 'fixed', amount: money(800n, currency) },
                 cap: null,
@@ -1099,7 +1101,7 @@ describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code)
       // The platform's money waits for the Market's tax ruling here too; a test is never shown.
       await stored({ type: 'CART_CODE', code: 'GIFT2000', testMode: false });
       const answer = await add('GIFT2000');
-      if (gstRulingConfirmed) expect(answer).toMatchObject({ value: { refusal: null } });
+      if (taxAnswered) expect(answer).toMatchObject({ value: { refusal: null } });
       else expect(answer).toEqual(REFUSED);
       await stored({ type: 'CART_CODE', code: 'TESTS2000', testMode: true });
       expect(await add('TESTS2000', OTHER)).toEqual(REFUSED);

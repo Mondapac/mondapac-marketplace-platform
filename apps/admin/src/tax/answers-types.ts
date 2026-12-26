@@ -35,7 +35,7 @@ export const TOPICS = [
 export type Topic = (typeof TOPICS)[number];
 
 export type Verdict = 'confirmed' | 'must-change';
-export type TopicState = 'waiting' | 'must-change' | 'answered' | 'in-use';
+export type TopicState = 'waiting' | 'must-change' | 'on-hold' | 'answered' | 'in-use';
 
 export interface AnswerStep {
   readonly at: string;
@@ -51,10 +51,11 @@ export interface AdviserAnswer {
   readonly answer: string;
   readonly adviserName: string;
   readonly adviserNumber: string;
-  /** The day on the letter. */
+  /** The day the adviser answered. */
   readonly answeredOn: string;
-  readonly letterId: string;
-  /** False once the letter is past its retention period. */
+  /** Null: no letter is kept with the answer. */
+  readonly letterId: string | null;
+  /** False without a letter, and once it is past its retention period. */
   readonly letterStored: boolean;
   readonly subject: string;
   /** The code of what stops this admin from recording the prepared answer; null when nothing does. */
@@ -79,6 +80,9 @@ export interface AdviserAnswers {
   readonly timeZone: string;
   readonly topics: readonly AdviserTopic[];
 }
+
+/** Closed even when confirmed, until the software follows the answer (`TOPICS_ON_HOLD` of the API). */
+export const TOPICS_ON_HOLD: readonly Topic[] = ['platform-discounts'];
 
 /** Only an answer that says the plan is right opens its topic. */
 export const isOpen = (state: TopicState): boolean => state === 'answered' || state === 'in-use';

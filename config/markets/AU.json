@@ -152,7 +152,6 @@
     "newSellerDays": 30,
     "priorApprovalDiscountBps": 5000,
     "wasPrice": { "windowDays": 90, "minDaysAtPrice": 28 },
-    "gstRulingConfirmed": false,
     "maxActivePromotionsPerSeller": 50,
     "batchCodes": {
       "codeLength": 12,

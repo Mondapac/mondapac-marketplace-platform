@@ -1,6 +1,6 @@
 ---
 title: Record what the tax adviser answered
-description: Write down each answer of the tax adviser with its letter. An answer opens only its own topic.
+description: Write down each answer of the tax adviser. An answer opens only its own topic.
 reviewed: 2026-12-26
 covers:
   - admin:/settings/tax/answers
@@ -26,8 +26,8 @@ Some parts of Mondapac wait until a tax adviser confirms that the tax on them is
 
 1. Select **Record answer**.
 2. Choose the **Topic**, and what the adviser says: **The plan is right** or **The plan must change**.
-3. Fill in the answer, the adviser's name, the registration number and the date of the letter.
-4. Add the letter: a PDF or a picture of at most 5 MB. If one letter answers several topics, choose it under **Or use a letter that is already here**.
+3. Fill in the answer, the adviser's name, the registration number and the date of the answer.
+4. If you have the letter, add it: a PDF or a picture of at most 5 MB. If one letter answers several topics, choose it under **Or use a letter that is already here**.
 5. Select **Continue**. The answer is **Prepared**. Nothing has opened yet.
 6. Read what happens, write the **Reason**, select **Record answer** and enter your two-step code.
 
@@ -41,6 +41,7 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | --- | --- |
 | **Waiting** | No answer is recorded. The topic is closed |
 | **Must change** | The adviser said that the plan is not right. The topic is closed |
+| **On hold** | The adviser confirmed it, but Mondapac's calculation must change first. The topic is closed until a new release |
 | **Answered** | The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built |
 | **In use** | The topic is open and its feature follows it |
 
@@ -56,7 +57,9 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 
 A membership with paid benefits, and a gift with a purchase, need both of the last two topics.
 
-A second lock for all of Mondapac's own discounts and rewards is still in the settings of the release. While it is closed, an open topic shows **Answered** and changes nothing for buyers. Only a new release opens it.
+**Discounts Mondapac pays** is on hold for now. You can record its answer, but these discounts stay closed until the way GST is counted on them has changed.
+
+For the other topics, the recorded answer is the only lock. What is already set up and waits for it, such as commission rewards, starts as soon as the topic opens.
 
 ## Withdraw an answer
 
@@ -64,7 +67,7 @@ In the **Actions** menu of the topic, select **Withdraw answer…**, write the r
 
 ## Example
 
-The adviser's letter of 12 January says that a discount paid by Mondapac lowers the seller's taxable amount, as planned. You record it for **Discounts Mondapac pays** with **The plan is right**. Only this topic opens. Cashback stays closed, because it belongs to another topic.
+On 12 January the adviser confirms how GST applies to a lower commission for sellers. You record it for **GST on commission** with **The plan is right**. Only this topic opens. Cashback stays closed, because it belongs to another topic.
 
 ## How the letter is kept
 

@@ -236,7 +236,9 @@ export async function runningDiscounts(
             .filter((one) => displayStatusOf({ ...one, status: 'ACTIVE' }, now) === 'ACTIVE')
             .map(promotionRow),
           ...(firstOrder === null ? [] : [firstOrder]),
-          ...(taxAllows(settings.rules, 'platform-discounts') && freeDelivery ? [FREE_DELIVERY] : []),
+          ...(taxAllows(settings.rules, 'platform-discounts') && freeDelivery
+            ? [FREE_DELIVERY]
+            : []),
         ]);
       },
       { readOnly: true },

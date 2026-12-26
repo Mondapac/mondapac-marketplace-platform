@@ -1,7 +1,7 @@
 -- The tax adviser's answers and one lock per topic (ADR-0073 decision 4; tax section PR 1.7): two new
 -- tables, nothing existing is changed and nothing is backfilled, so every topic starts closed. The node of
--- the release before knows neither table and still needs `promotions.gstRulingConfirmed`, which stays
--- off, so it gives the same "closed" answer during the roll-out.
+-- the release before knows neither table and reads `promotions.gstRulingConfirmed` of its own settings,
+-- which is off, so it gives the same "closed" answer during the roll-out.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -20,7 +20,7 @@ CREATE TABLE "tax"."adviser_answers" (
     "adviser_name" TEXT NOT NULL,
     "adviser_number" TEXT NOT NULL,
     "answered_on" DATE NOT NULL,
-    "letter_id" UUID NOT NULL,
+    "letter_id" UUID,
     "created_at" TIMESTAMPTZ(6) NOT NULL,
     "created_by" UUID NOT NULL,
     "recorded_at" TIMESTAMPTZ(6),

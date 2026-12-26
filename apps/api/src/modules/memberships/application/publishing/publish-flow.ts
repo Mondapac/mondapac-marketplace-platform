@@ -77,7 +77,7 @@ export async function findingsOf(
   { program, plan, plans }: PlanOfProgram,
   content: DraftContent,
   /** `marketFacts.taxConfirmed`, asked before the unit. */
-  gstRulingConfirmed: boolean,
+  taxConfirmed: boolean,
 ): Promise<PublishFindings> {
   const { currency } = deps.marketFacts.of(market);
   const on = program.status === 'on';
@@ -91,7 +91,7 @@ export async function findingsOf(
       candidatesWith(plans, plan.id, content),
       program.audience,
       { currency },
-      { on, gstRulingConfirmed },
+      { on, taxConfirmed },
       plan.id,
     ),
     changes,
@@ -139,13 +139,7 @@ export async function checkPublish(
       if (found === null) return err({ code: 'memberships.not-found' });
       const { plan, program } = found;
       if (plan.draft === null) return invalid({ path: 'draftVersion', code: 'no-draft' });
-      const findings = await findingsOf(
-        deps,
-        market,
-        found,
-        contentOf(plan.draft),
-        taxConfirmed,
-      );
+      const findings = await findingsOf(deps, market, found, contentOf(plan.draft), taxConfirmed);
       const [openSchedule = null] = await deps.schedules.openOf(market, [planId]);
       return ok({
         ...findings,

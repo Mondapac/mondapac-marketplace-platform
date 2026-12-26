@@ -1,24 +1,12 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
+import { ADVISER_TOPICS, type AdviserTopic } from '../domain/adviser-topic';
 
 // The adviser topics (ADR-0073 decision 4): one lock per thing the tax adviser has to answer. A
 // contract of its own and not a method of `TaxFacade`, so that dependency-cruiser can confine it:
 // `tax-topics-contract-is-for-its-readers` lets only the listed readers import it, and
 // `contracts/index.ts` does not export it.
 
-/** The closed list; a new topic comes with a migration (CHECK `adviser_answers_topic_check`). */
-export const ADVISER_TOPICS = [
-  'own-registration',
-  'unregistered-sellers',
-  'tax-invoice',
-  'adjustment-document',
-  'commission',
-  'delivery',
-  'platform-discounts',
-  'gifts-and-credit',
-  'costs',
-  'accounting-method',
-] as const;
-export type AdviserTopic = (typeof ADVISER_TOPICS)[number];
+export { ADVISER_TOPICS, type AdviserTopic };
 
 /** What a reader of a topic asks. It never learns the answer, the adviser or the letter. */
 export interface AdviserTopicsFacade {

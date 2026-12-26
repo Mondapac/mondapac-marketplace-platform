@@ -11,7 +11,11 @@ import {
   type ReferralRejectReason,
   type SellerReferral,
 } from '../domain/seller-referral';
-import type { ReferralRewardTax, MarketingPolicy, MarketingSettings } from './ports/marketing-policy';
+import type {
+  ReferralRewardTax,
+  MarketingPolicy,
+  MarketingSettings,
+} from './ports/marketing-policy';
 import type { ReferralBankAccounts, ReferralSales, ReferralShops } from './ports/referral-facts';
 import type { ReferralRewards } from './ports/referral-rewards';
 import type {

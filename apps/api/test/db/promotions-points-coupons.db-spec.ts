@@ -38,7 +38,8 @@ import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
-import { everyTaxTopicOpen,
+import {
+  everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
   FakeProductNames,
@@ -84,7 +85,6 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
         ? null
         : {
             ...own,
-            rules: { ...own.rules, gstRulingConfirmed: true },
             pointsRewardMaxMinor: 2000n,
           };
     },

@@ -53,7 +53,8 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
-import { everyTaxTopicOpen,
+import {
+  everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
   FakeProductNames,
@@ -158,10 +159,7 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       freeShipping: new PrismaFreeShippingModeRepository(db.service),
       policy: {
         openTopics: everyTaxTopicOpen,
-        settings: (m) => {
-          const found = own.settings(m);
-          return found && { ...found, rules: { ...found.rules, gstRulingConfirmed: true } };
-        },
+        settings: (m) => own.settings(m),
       },
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),

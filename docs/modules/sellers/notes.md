@@ -313,7 +313,7 @@ answer leaves the module; what was opened is never returned, logged or audited.
 - An application that waited before this PR has no answer: it can be approved, writes no period and flags
   the seller `tax-registration-missing`. The GST card of the seller page shows the missing answer and an admin records it there, which clears the flag.
 - The reviewer sees the answer in the register card. A difference with the register holds the approval since tax PR 0.5 (below).
-- `promotions.gstRulingConfirmed` and `tax.invoice.enabled` are not touched. What checkout does for a seller
+- The adviser topics and `tax.invoice.enabled` are not touched. What checkout does for a seller
   that is not registered is a separate decision.
 - Deploy: the migration, then API and worker, then the panels. Between API and seller panel a seller without
   an answer cannot submit, so keep that gap short. After the last old API node is gone, or after an API

@@ -2,10 +2,11 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import { everyTaxTopicOpen,
+import {
   freeDeliveryOn,
   MemoryFirstOrder,
   MemoryPromotionsSetting,
+  taxTopicsWhile,
 } from '../../../../test/support/promotions-fakes';
 import {
   expectSystemOnly,
@@ -98,13 +99,8 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     read = [];
     const config = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
     const policy: PromotionsPolicy = {
-      openTopics: everyTaxTopicOpen,
-      settings: (target) => {
-        const own = config.settings(target);
-        return own === null
-          ? null
-          : { ...own, rules: { ...own.rules, gstRulingConfirmed: taxRuling } };
-      },
+      openTopics: taxTopicsWhile(() => taxRuling),
+      settings: (target) => config.settings(target),
     };
     deps = {
       unitOfWork: new FakeUnitOfWork(),

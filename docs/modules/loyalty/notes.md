@@ -40,10 +40,9 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 
 ## When points are given (PR 6.1, part 2)
 
-Two switches in Market config, both needed: `loyalty.enabled` (AU false) and
-`promotions.gstRulingConfirmed`, the one tax answer for every reward the platform pays. The adviser's
-answer must cover points too. No code flips either. Since tax section PR 1.7 the adviser topic `gifts-and-credit` must be open as
-well (docs/modules/tax/notes.md, "The tax adviser's answers").
+Two locks, both needed: `loyalty.enabled` in Market config (AU false) and the adviser topic
+`gifts-and-credit`, which an admin opens by recording the tax adviser's answer; that answer must cover
+points too (docs/modules/tax/notes.md, "The tax adviser's answers").
 
 1. **Paid.** `ordering.order-paid.v1` runs `loyalty.earn-order-points`. It reads the order from
    ordering, the rates in force when it was placed, and the plan the buyer was on then

@@ -22,8 +22,7 @@ export async function runSchedule(
 ): Promise<Result<ScheduleStep, MembershipsFailure>> {
   const { market } = context;
   // Only a start asks it. A fault throws: the schedule waits for the next run and is not refused.
-  const taxConfirmed =
-    due.state === 'scheduled' && (await deps.marketFacts.taxConfirmed(context));
+  const taxConfirmed = due.state === 'scheduled' && (await deps.marketFacts.taxConfirmed(context));
   return deps.unitOfWork.run<ScheduleStep, MembershipsFailure>(
     market,
     async () => {

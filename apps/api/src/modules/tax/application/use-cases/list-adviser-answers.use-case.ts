@@ -8,6 +8,8 @@ import {
   type AdviserFailure,
 } from '../adviser-answer-flow';
 
+export type { AdviserAnswersView, AnswerStep, AnswerView } from '../adviser-answer-flow';
+
 /** `tax.list-adviser-answers`: an admin reads every topic with the answers of the tax adviser. */
 export class ListAdviserAnswers extends UseCase<
   Record<string, never>,
