@@ -256,8 +256,9 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 - `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
 - Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
 - A translated safety line or a web address in a part is not held for a second person yet (1.3).
-- Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. A date or
-  an amount typed by hand is refused there (`content.fixed-offer`, 1.1). `phrases` have no `lock`: they are locked, and their translations sensitive (1.3).
+- Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. An amount
+  typed by hand is refused in both (`content.fixed-offer`, 1.1); a date only in `welcome-offer` (marketing). In `points-change` (account) `{day}` is
+  required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive (1.3).
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
 - **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed for the
   topic `security` and where the registry says `paragraphs: 'fixed'`: decide it for the `account` mails with a code or link (confirm email, confirm email change, existing
