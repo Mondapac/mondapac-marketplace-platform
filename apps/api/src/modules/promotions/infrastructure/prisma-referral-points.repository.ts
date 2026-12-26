@@ -31,6 +31,16 @@ export class PrismaReferralPointsRepository implements ReferralPointsRepository 
     return created.count === 1 ? ('inserted' as const) : ('duplicate' as const);
   }
 
+  async pointsOf(market: MarketContext, referralId: Id<'Referral'>, side: ReferralSide) {
+    const row = await this.prisma.tx(market).promotionsReferralPoints.findUnique({
+      where: {
+        marketId_referralId_side: { marketId: market.marketId, referralId, side: SIDE[side] },
+      },
+      select: { points: true },
+    });
+    return row?.points ?? null;
+  }
+
   async earnedByReferrer(market: MarketContext, accountId: Id<'Account'>) {
     const { _sum: sum } = await this.prisma.tx(market).promotionsReferralPoints.aggregate({
       where: { marketId: market.marketId, accountId, side: SIDE.referrer },

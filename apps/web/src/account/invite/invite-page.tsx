@@ -21,7 +21,9 @@ import { InviteShare } from './invite-share.tsx';
 function Terms({ invites: { mine, friend, maxRewarded } }: { readonly invites: MyInvites }) {
   const t = useTranslations('account.invite');
   const within = useTranslations('invite.friend');
-  const { moneyOf, rewardOf, termsOf } = useInviteWords();
+  const { moneyOf, rewardOf, couponTermsOf, pointsWhereOf } = useInviteWords();
+  // Once, also when both sides get points.
+  const pointsWhere = pointsWhereOf(friend.reward) || pointsWhereOf(mine);
   const sides = [
     { key: 'friend-gets', reward: friend.reward },
     { key: 'you-get', reward: mine },
@@ -35,7 +37,7 @@ function Terms({ invites: { mine, friend, maxRewarded } }: { readonly invites: M
             <dt>{t(key)}</dt>
             <dd>
               <b>{rewardOf(reward)}</b>
-              {termsOf(reward) === '' ? null : <span>{termsOf(reward)}</span>}
+              {couponTermsOf(reward) === '' ? null : <span>{couponTermsOf(reward)}</span>}
             </dd>
           </div>
         ))}
@@ -50,6 +52,7 @@ function Terms({ invites: { mine, friend, maxRewarded } }: { readonly invites: M
         </li>
         <li>{t('rule-max', { count: maxRewarded })}</li>
         <li>{t('rule-check')}</li>
+        {pointsWhere === '' ? null : <li>{pointsWhere}</li>}
       </ul>
     </section>
   );

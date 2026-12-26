@@ -1,9 +1,11 @@
 -- Reverses 20261225188510_referral_points.
 SET lock_timeout = '5s';
+SET statement_timeout = '60s';
 
 BEGIN;
 -- Before the check, so that nothing is promised or given between the check and the change.
-LOCK TABLE "promotions"."referral_terms", "promotions"."referral_points", "loyalty"."point_entries"
+LOCK TABLE "promotions"."referrals", "promotions"."referral_terms", "promotions"."referral_points",
+  "loyalty"."point_entries"
   IN ACCESS EXCLUSIVE MODE;
 
 -- Refuses once points were promised or given: the version before this one cannot read them.

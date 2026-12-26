@@ -35,7 +35,7 @@ export function InviteShare({
   const url = origin === '' ? '' : `${origin}${path}`;
   // Read at the click: a tap before the page has set `origin` must not send a message without a link.
   const linkNow = () => `${window.location.origin}${path}`;
-  const message = t(friend.reward.points === null ? 'message' : 'message-points', {
+  const message = t(friend.reward.total.amount === 0 ? 'message-points' : 'message', {
     store,
     amount: worthOf(friend.reward),
   });

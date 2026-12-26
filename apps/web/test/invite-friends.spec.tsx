@@ -545,7 +545,7 @@ describe('/account/invite', () => {
     answers[ME] = me({
       refereeRewardMinor: '0',
       referee: points,
-      referrer: { ...CREDIT, points: 1 },
+      referrer: { ...COUPON, creditMinor: '200', points: 1 },
       pointsName: 'Mondapoint',
       earnedMinor: '0',
       earnedPoints: 1500,
@@ -558,10 +558,10 @@ describe('/account/invite', () => {
     open.mockRestore();
     const how = await region('How it works');
     expect(within(how).getByText('500 points')).toBeTruthy();
-    expect(within(how).getByText('A$10 of store credit and 1 point')).toBeTruthy();
-    expect(within(how).getAllByText(/^The points are Mondapoint\. You can use them/)).toHaveLength(
-      2,
-    );
+    expect(
+      within(how).getByText('A$2 of store credit, a coupon for A$8 off and 1 point'),
+    ).toBeTruthy();
+    expect(within(how).getAllByText(/^Our points are called Mondapoint\. You can/)).toHaveLength(1);
     expect((await region('Your invites')).textContent).toContain('You earned1,500 points');
   });
 

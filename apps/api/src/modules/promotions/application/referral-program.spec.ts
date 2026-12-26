@@ -1384,6 +1384,27 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(received).toMatchObject({ value: { invite: { referee: { points: 300 } } } });
     });
 
+    it('shows a rewarded friend what was given, also once points are worth more', async () => {
+      const most = Number(limits.maxRewardMinor);
+      await publish({
+        monthlyBudgetMinor: String(most * 4),
+        referee: { creditMinor: null, coupon: null, points: most },
+      });
+      await joined(FRIEND);
+      expect(await deliver(FRIEND)).toBe('issued');
+      p3.invitePoints.answer = { ...OPEN, price: { points: 500, amountMinor: 1000n } };
+      expect(await viewReceivedInvite(deps, as('customer', FRIEND))).toMatchObject({
+        value: { invite: { state: 'rewarded', referee: { points: most } } },
+      });
+    });
+
+    it('tells the name of the points only beside points', async () => {
+      await publish();
+      const unnamed = { value: { pointsName: null } };
+      expect(await viewReferralOffer(deps, visitor)).toMatchObject(unnamed);
+      expect(await viewMyReferral(deps, as('customer', REFERRER))).toMatchObject(unnamed);
+    });
+
     it('promises nothing while points cannot be used, and holds what was promised', async () => {
       await publish(POINTS);
       await joined(FRIEND);

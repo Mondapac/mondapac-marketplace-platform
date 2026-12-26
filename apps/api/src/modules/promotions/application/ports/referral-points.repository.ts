@@ -15,6 +15,12 @@ export interface ReferralPointsRecord {
 export interface ReferralPointsRepository {
   /** `duplicate`: this side of the referral has its points already. */
   insert(market: MarketContext, record: ReferralPointsRecord): Promise<'inserted' | 'duplicate'>;
+  /** What one side of a referral was given; null for none. */
+  pointsOf(
+    market: MarketContext,
+    referralId: Id<'Referral'>,
+    side: ReferralSide,
+  ): Promise<number | null>;
   /** What a buyer earned with their invites, in all. */
   earnedByReferrer(market: MarketContext, accountId: Id<'Account'>): Promise<number>;
 }

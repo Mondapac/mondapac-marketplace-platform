@@ -225,6 +225,27 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       { kind: 'PENDING', delta: '70/0', step: '1', ...none },
       { kind: 'FINAL', delta: '-70/70', step: '1', ...none },
     ]);
+    // The database takes no other step, kind or source.
+    const { rows } = await sql.query<{ name: string }>(
+      `SELECT column_name AS name FROM information_schema.columns
+        WHERE table_schema = 'loyalty' AND table_name = 'point_entries'`,
+    );
+    const names = rows.map((row) => row.name);
+    for (const [column, value] of [
+      ['source_step', '2'],
+      ['kind', "'REVERSAL'"],
+      ['award_id', 'source_id'],
+      ['rate', '1'],
+    ] as const) {
+      const other: Record<string, string> = { id: '$3', seq: 'seq + 100', [column]: value };
+      const state = await refusedWith(
+        `INSERT INTO loyalty.point_entries (${names.join(', ')})
+         SELECT ${names.map((name) => other[name] ?? name).join(', ')} FROM loyalty.point_entries
+          WHERE market_id = $1 AND account_id = $2 AND seq = 1`,
+        [code, accountId, ids.next()],
+      );
+      expect([column, state]).toEqual([column, CHECK]);
+    }
     await erase(accountId);
     const late = await give.execute(system, { ...invite, referralId: next<'Referral'>() });
     expect(late).toEqual({ ok: true, value: 'account-closed' });

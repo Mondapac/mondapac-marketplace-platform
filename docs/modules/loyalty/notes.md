@@ -358,7 +358,7 @@ many months after the last purchase, in the Market's zone. All usable points end
 row, and the account goes on.
 
 - **What starts the months again** (`accounts.active_at`): any paid order, also one that earns nothing, one
-  paid while the program is off and one refunded later; and points an admin gives by hand. Points taken by
+  paid while the program is off and one refunded later; points an admin gives by hand; and points for an invite. Points taken by
   hand, a redemption and points that come back from one do not. Without a value the account counts from
   `created_at`.
 - **`loyalty.end-unused-points`** (every hour) writes `accounts.ends_at` when 30 days are left, and takes the
@@ -401,8 +401,10 @@ prices them and gives them.
   nothing takes them back. A repeated event finds the side's entries and does nothing.
 - They were promised, so they are given also when the program was turned off between the reward and the event. A
   closed account gets nothing.
-- They are no purchase: the months of "The end of unused points" go on. But an end that is already written is
-  taken off, as with points that come back, so nobody gets points that end tomorrow.
+- They start the months of "The end of unused points" again, like points an admin gives by hand, for all points
+  of the buyer: nobody gets points that end tomorrow.
+- **While an admin has stopped the rewards** (the stop of PR 6.3) invites still promise and give points, as
+  purchases do: they can be used once the stop is over. A stop that lasts is a reason to turn the invites off.
 - They are not in the monthly points budget nor the most a buyer gets for activities: the invites have a budget
   and a cap of their own.
 - The member page of the panel reads them in the field `invite` of an entry (`referrer` or `friend`).

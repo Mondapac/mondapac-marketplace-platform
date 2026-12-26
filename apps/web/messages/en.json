@@ -3201,10 +3201,11 @@
       "both": "{credit} of store credit and a coupon for {coupon} off",
       "points": "{count, plural, one {# point} other {# points}}",
       "with-points": "{reward} and {points}",
+      "all-three": "{credit} of store credit, a coupon for {coupon} off and {points}",
       "coupon-min": "The coupon works on an order of {amount} or more.",
       "coupon-days": "{days, plural, one {It is good for # day.} other {It is good for # days.}}",
       "points-where": "You can use the points on your Rewards page.",
-      "points-where-name": "The points are {name}. You can use them on your Rewards page.",
+      "points-where-name": "Our points are called {name}. You can use them on your Rewards page.",
       "order-from": "Place a first order with {amount} or more of products from one store.",
       "order-any": "Place a first order."
     },

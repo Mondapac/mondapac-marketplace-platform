@@ -1,5 +1,7 @@
 -- Points of the points program as a reward of an invite (marketing PR 6.7).
 SET lock_timeout = '5s';
+-- Programs and points are off, so both tables whose checks are read again are empty or nearly so.
+SET statement_timeout = '60s';
 
 -- What each side gets in points, and what they were worth when the version was published.
 ALTER TABLE "promotions"."referral_terms"

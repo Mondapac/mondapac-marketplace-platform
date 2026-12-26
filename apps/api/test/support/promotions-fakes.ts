@@ -2608,6 +2608,10 @@ export class MemoryReferralPoints implements ReferralPointsRepository {
     this.rows.push(record);
     return Promise.resolve('inserted' as const);
   }
+  pointsOf(_market: MarketContext, referralId: Id<'Referral'>, side: string) {
+    const row = this.rows.find((r) => r.referralId === referralId && r.side === side);
+    return Promise.resolve(row?.points ?? null);
+  }
   earnedByReferrer(_market: MarketContext, accountId: Id<'Account'>) {
     return Promise.resolve(
       this.rows

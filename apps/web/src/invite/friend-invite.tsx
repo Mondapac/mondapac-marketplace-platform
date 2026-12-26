@@ -42,7 +42,7 @@ export function FriendInvite({
         </span>
         <h1 id="invf-h">{t('friend.title', { store })}</h1>
         <p className="invf-lead">
-          {t(offer.reward.points === null ? 'friend.lead' : 'friend.lead-points', {
+          {t(offer.reward.total.amount === 0 ? 'friend.lead-points' : 'friend.lead', {
             amount: worthOf(offer.reward),
           })}
         </p>

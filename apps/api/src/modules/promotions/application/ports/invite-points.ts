@@ -5,7 +5,7 @@ import type { PointsPrice } from '../../domain/referral-terms';
 export type InvitePointsNow =
   | {
       readonly known: true;
-      /** Buyers can earn and use points. */
+      /** The program is on and published. An admin's stop of the rewards does not close it. */
       readonly open: boolean;
       /** What buyers call the points; null before the program has a name. */
       readonly name: string | null;

@@ -128,7 +128,9 @@ export async function invitesOpen(
   return offer !== null && !offer.testMode && !offer.unread;
 }
 
-const nameOf = (points: InvitePointsNow): string | null => (points.known ? points.name : null);
+/** Told only beside points: before the program opens its name is nobody's business. */
+const nameOf = (points: InvitePointsNow, hasPoints: boolean): string | null =>
+  points.known && hasPoints ? points.name : null;
 
 /** A reward as a buyer is told of it: with what a coupon asks of an order. */
 export interface OfferedReward {
@@ -251,6 +253,10 @@ export async function viewMyReferral(
         status,
         notExpiredAt,
       );
+    const earnedPoints = await deps.referralPoints.earnedByReferrer(
+      context.market,
+      customer.accountId,
+    );
     return ok({
       code,
       referrerRewardMinor: moneyValue(program.referrer),
@@ -272,8 +278,11 @@ export async function viewMyReferral(
           program.promotionId,
           customer.accountId,
         )) + (await deps.coupons.referrerCouponTotal(context.market, customer.accountId)),
-      earnedPoints: await deps.referralPoints.earnedByReferrer(context.market, customer.accountId),
-      pointsName: nameOf(points),
+      earnedPoints,
+      pointsName: nameOf(
+        points,
+        program.referrer.points !== null || program.referee.points !== null || earnedPoints > 0,
+      ),
     });
   });
 }
@@ -312,7 +321,7 @@ export async function viewReferralOffer(
       return ok({
         refereeRewardMinor: moneyValue(program.referee),
         referee: await offeredReward(deps, context, program.referee),
-        pointsName: nameOf(points),
+        pointsName: nameOf(points, program.referee.points !== null),
         currency: program.currency,
         minFirstOrderMinor: program.minFirstOrderMinor,
         qualifyWithinDays: program.qualifyWithinDays,
@@ -401,14 +410,20 @@ export async function viewReceivedInvite(
       const state = stateOf(referral, now);
       const isOpen =
         state === 'waiting' && referral.expiresAt.epochMilliseconds > now.epochMilliseconds;
+      const referee = await offeredReward(deps, context, pay.referee);
+      // Once rewarded: what was given then, not what the terms would give at today's price.
+      const given =
+        state === 'rewarded'
+          ? await deps.referralPoints.pointsOf(context.market, referral.id, 'referee')
+          : null;
       return ok({
         joined: true,
         live: false,
         invite: {
           state,
           refereeRewardMinor: moneyValue(pay.referee),
-          referee: await offeredReward(deps, context, pay.referee),
-          pointsName: nameOf(points),
+          referee: given === null ? referee : { ...referee, points: given },
+          pointsName: nameOf(points, (given ?? referee.points) !== null),
           currency: settings.currency,
           minFirstOrderMinor: minFirstOrderOf(program),
           expiresAt: isOpen ? referral.expiresAt : null,

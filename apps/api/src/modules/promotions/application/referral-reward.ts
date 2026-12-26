@@ -292,7 +292,7 @@ export async function shortageOf(
     monthStart(now, settings.timeZone),
   );
   if (used + pay.costMinor > newest.monthlyBudgetMinor) return 'BUDGET_USED';
-  // Points nobody can use now are not given silently. A test gives none.
+  // Points of a program that is off are not given silently. A test gives none.
   if (givesPoints(pay) && pay.mode === 'REAL' && !(points.known && points.open)) {
     return 'REWARD_UNAVAILABLE';
   }
@@ -359,7 +359,8 @@ async function publishPoints(
 /**
  * Gives both rewards in the unit that marks the referral rewarded: the coupons at once, the credits
  * as PENDING rows for the wallet call after the unit, and the points as an event loyalty gives them
- * from. In test mode the credits are only noted, and no coupon and no points are given. Answers the credits; a coupon that cannot be made fails the whole unit.
+ * from. In test mode the credits are only noted, and no coupon and no points are given. Answers the
+ * credits; a coupon that cannot be made fails the whole unit.
  */
 export async function reserveRewards(
   deps: PromotionsDependencies,
