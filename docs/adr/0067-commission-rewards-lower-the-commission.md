@@ -40,7 +40,8 @@ reward is written, when it counts as spent, and who decides that it was earned.
 - Four tables in `commission_payouts`: the sources, the rewards, the holds and their insert-only
   movements. What a reward has given is a counter that must equal the sum of its movements; the tests
   check it after every case, and the reconciliation should too before the first Market opens.
-- Every unit takes its locks in one order: source, holds, rewards by id, and only then reads the ledger.
+- Every unit takes its locks in one order: source, the sellers' lower rates by seller id,
+  holds, rewards by id, and only then reads the ledger.
 - An order that is never paid ties up its part of a reward until its payment window ends.
 - The buyer never sees a reward: it is not in any answer of checkout.
 - Going back to the version before is safe while no Market gives rewards. After that, the ledger rows

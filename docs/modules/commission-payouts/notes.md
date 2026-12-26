@@ -288,8 +288,9 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   a window (at most 400 days), less every later return, by the key `commission-payouts.settlement.view`. It is
   the one read of that facade that is not rule `system`. Served by the partial index of migration 20261225185500.
 - **The lower rates of one shop follow each other.** A second one starts when the first ends, by date, also
-  when the first ran out of its limit earlier. Two grants from different sources at the same moment: the
-  database refuses one, which is tried again in a new unit and starts after the other.
+  when the first ran out of its limit earlier. Two grants from different sources at the same moment: each
+  first takes the shop's advisory lock (`commission-payouts.lock-seller-rewards`, class 1715), so the second
+  reads the end of the first and starts there. The EXCLUDE constraint is the backstop.
 - The seller ledger answers and exports `rewardAmount` ("Reward"); the admin ledger list has it as an
   optional column.
 
