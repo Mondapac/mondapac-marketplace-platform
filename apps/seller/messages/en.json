@@ -182,6 +182,8 @@
     "inviteCustomersWords": "invite link, QR code, share, sign-ups",
     "exclusivePerks": "Exclusive perks",
     "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward",
+    "extraPoints": "Extra points",
+    "extraPointsWords": "loyalty points, bonus points, reward buyers, points on products",
     "referSeller": "Refer a seller",
     "referSellerWords": "refer a shop, invite a store, referral, invite code, reward"
   },
@@ -8274,6 +8276,25 @@
         ],
         "related": []
       },
+      "extra-points": {
+        "title": "Extra points",
+        "about": "Buyers get more points on your products, and you pay for those points.",
+        "good": [
+          "You pay when an order can no longer be returned, not when it is placed.",
+          "You keep the price you saved with, until you save again.",
+          "Turning it off counts for new orders. Earlier orders keep their extra points."
+        ],
+        "related": [
+          {
+            "label": "Discounts",
+            "href": "/discounts"
+          },
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
+      },
       "refer-a-seller": {
         "title": "Refer a seller",
         "about": "Invite another shop to sell on Mondapac. The rewards are a lower commission.",
@@ -10235,6 +10256,57 @@
         "not-eligible": "Your store can't use this invite code. Clear this field to go on.",
         "unavailable": "We can't check invite codes right now. Save again: we try once more, and you go on either way. You can add the code until your store is approved."
       }
+    }
+  },
+  "extra-points": {
+    "title": "Extra points",
+    "no-access": {
+      "title": "Extra points are not available",
+      "body": "Shops cannot give extra points now, or your role cannot open this page."
+    },
+    "loading": "Loading your extra points",
+    "failed": "Couldn’t load your extra points.",
+    "closed": "Shops cannot give extra points now. Buyers get none on new orders. You can still turn yours off.",
+    "reload": "Load again",
+    "give": {
+      "title": "What buyers get",
+      "on": "Give extra points",
+      "on-help": "Buyers get them on top of the points from Mondapac, and you pay for them. Counts for orders placed after you save.",
+      "per": "Extra points for each {amount}",
+      "points": "{count, plural, one {# point} other {# points}}",
+      "products": "On which products",
+      "all": "All my products",
+      "chosen": "Chosen products",
+      "chosen-help": "Up to {max, number} products.",
+      "none-chosen": "Choose at least one product, or choose All my products.",
+      "no-products": "{count, plural, one {# chosen product. You need access to offers to change it.} other {# chosen products. You need access to offers to change them.}}"
+    },
+    "cost": {
+      "title": "What it costs you",
+      "old-price": "You pay {agreed} for 100 points, the price when you last saved. The price is now {now}. It counts for you once you save again.",
+      "price": "Price of 100 points",
+      "points": "Extra points on a sale of {goods}",
+      "pay": "You pay",
+      "tax": "Tax on top",
+      "all": "In all",
+      "rule": {
+        "when": "You pay when the order can no longer be returned. It is taken from your payout.",
+        "refund": "If you refund later, you get back your payment for the refunded goods.",
+        "unused": "Points that a buyer never uses are not paid back.",
+        "new-orders": "A change counts for new orders only. Orders placed before keep the points and the price they had.",
+        "less": "Delivery and what a buyer pays with store credit earn no extra points."
+      }
+    },
+    "save": "Save",
+    "save-price": "Save at the new price",
+    "saved": "Extra points saved",
+    "saved-off": "Extra points turned off",
+    "problem": {
+      "changed": "The price or your extra points just changed. Load again and check them before you save.",
+      "closed": "Shops cannot give extra points any more. Nothing was saved.",
+      "check": "Choose fewer points or other products. Nothing was saved.",
+      "denied": "Your role cannot change this.",
+      "generic": "Something went wrong. Nothing was saved."
     }
   }
 }

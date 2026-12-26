@@ -445,6 +445,8 @@ no, and `loyalty.shopPoints.enabled` is off in Australia.
 - **Points that end unused** give nothing back to the shop (owner decision).
 - **An erased buyer**: waiting extra points end without a charge. A refund after the erasure gives the shop nothing
   back: the closed account takes no entry any more.
+- **Pages**: the shop sets it on Marketing › Extra points (hidden while closed, except for a shop that still has it on);
+  the admin sets the price on the Points program page.
 - **What a buyer sees**: `mine/earning?shops=...` answers the shops that give extra points now, for up to 50 shops.
 
 **Before the gate opens:** the document a shop gets for the charge, the adviser's other two answers, the topic

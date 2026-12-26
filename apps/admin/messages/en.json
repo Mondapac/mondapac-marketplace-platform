@@ -40685,6 +40685,26 @@
       "wrong": "Use 1 to 30 letters, digits, spaces and ’ & . - only.",
       "done": "The points are now called {name}"
     },
+    "shop-price": {
+      "title": "Extra points from shops",
+      "open": "Shops can give extra points",
+      "closed": "Not open to shops yet",
+      "change": "Change the price",
+      "price": "A shop pays for 100 points, without tax",
+      "worth": "100 points give a buyer up to",
+      "no-money": "No reward gives money",
+      "loss": "The points are worth more to a buyer than a shop pays for them. Mondapac pays the difference.",
+      "help": "A shop can give extra points on its products. It pays when an order can no longer be returned, out of its payout.",
+      "cancel": "Cancel",
+      "save": "Save price",
+      "reload": "Load again",
+      "changed": "Another admin changed the price. Load it again to see it.",
+      "label": "Price of 100 points ({currency}), without tax",
+      "label-help": "At most {most}.",
+      "wrong": "Enter an amount above zero, at most {most}.",
+      "from-now": "The new price is for shops that save their extra points from now on. A shop that already gives them keeps the price it agreed to. You need your two-step code.",
+      "done": "Price saved"
+    },
     "earning": {
       "rates": "Points for purchases",
       "rates-help": "Points for every {unit} of goods, after discounts. Delivery and what is paid with store credit earn nothing. The rate of a range counts for the whole order.",
