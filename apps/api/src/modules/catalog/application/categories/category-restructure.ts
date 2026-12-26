@@ -52,7 +52,7 @@ import {
   type CategoryWriteFailure,
   type CategoryWriteView,
 } from './category-editor';
-import { rulesById, type TaxStepUpFailure } from './category-tax-rules';
+import { rulesById, type TaxSecondAdminMissing, type TaxStepUpFailure } from './category-tax-rules';
 import type { ValidationFailure } from './category-admin-views';
 
 /**
@@ -86,6 +86,7 @@ export type CategoryRestructureFailure =
   /** Live categories would inherit another tax rule (`total` of them) and nobody confirmed it. */
   | { readonly code: 'category.tax-changes'; readonly total: number }
   | { readonly code: 'category.tax-draft-not-found' }
+  | TaxSecondAdminMissing
   | TaxStepUpFailure;
 
 export interface CategoryRestructureDependencies {

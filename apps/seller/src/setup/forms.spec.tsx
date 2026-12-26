@@ -124,7 +124,8 @@ describe('Your business', () => {
     press();
     expect(await screen.findByText('Enter a phone number.')).toBeTruthy();
     expect(screen.getByText('Enter this detail.')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByLabelText(NUMBER));
+    // The focus moves in an effect after the render that shows the message.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(NUMBER)));
     expect(sent().map(([path]) => path)).toEqual(['sellers/my-file/tax-registration']);
     expect(screen.getByLabelText<HTMLInputElement>('Business name').value).toBe('Noor Pty Ltd');
     expect(router.push).not.toHaveBeenCalled();

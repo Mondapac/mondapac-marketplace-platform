@@ -30,6 +30,11 @@ import {
   type VersionState,
 } from '../domain/rate-version';
 import { isActingAsSession } from './acting-as';
+import {
+  secondAdminIssue,
+  type TaxSecondAdminIssue,
+  type TaxSecondAdminRule,
+} from '../../settings';
 import type { RateVersionRecord } from './ports/rate-version.repository';
 import type { TaxSettings } from './ports/tax-policy';
 import type { TaxDependencies } from './tax-dependencies';
@@ -62,7 +67,9 @@ export type RateVersionFailure =
   | { readonly code: 'tax.rate-version-start-passed' }
   /** Another scheduled version starts at the same moment. */
   | { readonly code: 'tax.rate-version-start-taken' }
-  | { readonly code: 'tax.rate-version-too-many-drafts' };
+  | { readonly code: 'tax.rate-version-too-many-drafts' }
+  /** A second admin is required, and this one prepared the draft or does not count yet. */
+  | { readonly code: TaxSecondAdminIssue };
 
 export interface DecisionView {
   readonly at: Temporal.Instant;
@@ -93,6 +100,8 @@ export interface RateVersionView {
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: string | null;
+  /** Of a draft: what stops the admin who reads it from scheduling it; null: nothing. */
+  readonly blockedBy: TaxSecondAdminIssue | null;
   readonly scheduled: DecisionView | null;
   readonly cancelled: DecisionView | null;
 }
@@ -150,6 +159,7 @@ function viewOf(
   scheduled: readonly RateVersionRecord[],
   now: Temporal.Instant,
   names: ReadonlyMap<string, string>,
+  blockedBy: (record: RateVersionRecord) => TaxSecondAdminIssue | null,
 ): RateVersionView {
   const nameOf = (id: Id<'Account'> | null) => (id === null ? null : (names.get(id) ?? null));
   const takenOver = record.unnamedCategoryRateBps !== null;
@@ -170,6 +180,7 @@ function viewOf(
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     updatedBy: nameOf(record.updatedBy),
+    blockedBy: blockedBy(record),
     scheduled:
       scheduledAt === null || scheduleReason === null
         ? null
@@ -187,10 +198,12 @@ export async function listRateVersions(
   context: CallContext,
 ): Promise<Result<RateVersionListView, RateVersionFailure>> {
   const { market } = context;
-  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const reader = adminOf(context);
+  if (reader === null) return err({ code: 'access.denied' });
   const settings = deps.policy.settings(market);
   if (settings === null) return err({ code: 'tax.unavailable' });
   const now = deps.clock.now();
+  const rule = await deps.secondAdmin.rule(context);
   const read = await deps.unitOfWork.run(
     market,
     async () =>
@@ -206,6 +219,8 @@ export async function listRateVersions(
     [record.updatedBy, record.scheduledBy, record.cancelledBy].filter((id) => id !== null),
   );
   const names = await deps.adminNames.namesOf(context, people);
+  const blockedBy = (record: RateVersionRecord) =>
+    record.status === 'draft' ? preparedBySecond(rule, reader.accountId, record) : null;
   return ok({
     now,
     timeZone: settings.timeZone,
@@ -215,7 +230,7 @@ export async function listRateVersions(
     categories: settings.categories,
     builtIn: settings.builtIn,
     inForceId: inForceAt(scheduled, now)?.id ?? null,
-    versions: records.map((record) => viewOf(record, settings, scheduled, now, names)),
+    versions: records.map((record) => viewOf(record, settings, scheduled, now, names, blockedBy)),
   });
 }
 
@@ -329,8 +344,18 @@ async function spendCode(
   return err({ code: error.code === 'access.unavailable' ? error.code : 'access.denied' });
 }
 
-const approved = (spent: ConsumedStepUp) => ({
-  decision: 'single-admin' as const,
+/** The last admin who changed a draft proposed it: another one approves while that is required. */
+const preparedBySecond = (
+  rule: TaxSecondAdminRule,
+  approver: Id<'Account'>,
+  { updatedBy }: Pick<RateVersionRecord, 'updatedBy'>,
+): TaxSecondAdminIssue | null => secondAdminIssue(rule, approver, updatedBy);
+
+const approved = (
+  spent: ConsumedStepUp,
+  decision: 'single-admin' | 'second-admin' = 'single-admin',
+) => ({
+  decision,
   reasonGiven: true,
   stepUpSessionId: spent.sessionId,
   stepUpVerifiedAt: spent.verifiedAt,
@@ -428,14 +453,18 @@ export function discardRateVersion(
 
 /**
  * An admin schedules a draft. `followsId` is the version the admin compared it with (null: the built-in
- * rates): when another one was scheduled or started since, the admin looks again.
+ * rates): when another one was scheduled or started since, the admin looks again. While a second admin is
+ * required, the one who prepared the draft cannot (decision 10.2). Cancelling before a start stays with
+ * one admin.
  */
-export function scheduleRateVersion(
+export async function scheduleRateVersion(
   deps: TaxDependencies,
   context: CallContext,
   input: DecisionInput & { readonly followsId: unknown },
 ): Promise<Result<VersionChanged, RateVersionFailure>> {
   const { market } = context;
+  // settings' and identity's own reads, before the unit (units do not nest).
+  const rule = await deps.secondAdmin.rule(context);
   return writeVersions(deps, context, async ({ accountId, settings, now }) => {
     const reason = parseReason(input.reason);
     if (reason === null) return err(invalid('reason', 'length'));
@@ -446,6 +475,8 @@ export function scheduleRateVersion(
     const record = seen.value;
     const { id, version, startsNow } = record;
     if (record.status !== 'draft') return err({ code: 'tax.rate-version-state' });
+    const issue = preparedBySecond(rule, accountId, record);
+    if (issue !== null) return err({ code: issue });
     // A draft names every category of the Market; one added since the draft was made is a new decision.
     if (settings.categoryCodes.some((code) => record.rates?.categoryRatesBps[code] === undefined)) {
       return err(invalid('categoryRatesBps', 'missing-category'));
@@ -489,7 +520,10 @@ export function scheduleRateVersion(
           version: version + 1,
           startsAt,
           startsNow,
-          ...approved(spent.value),
+          ...approved(
+            spent.value,
+            record.updatedBy === accountId ? 'single-admin' : 'second-admin',
+          ),
         },
       }),
     );

@@ -17,6 +17,7 @@ import type { RegisterCheckRepository } from '../ports/register-check.repository
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { ShopSlugRepository } from '../ports/shop-slug.repository';
 import type { TaxProfileRepository } from '../ports/tax-profile.repository';
+import type { TaxControls } from '../ports/tax-controls';
 import type { TaxRegistrationStore } from '../ports/tax-registration.store';
 import { taxProfileAggregateId } from '../tax-registration/tax-profile-events';
 import { seedStanding } from '../tax-registration/tax-standing';
@@ -41,6 +42,8 @@ export interface SettlementDependencies {
   readonly taxProfiles: TaxProfileRepository;
   readonly registerChecks: RegisterCheckRepository;
   readonly taxRecords: TaxRegistrationStore;
+  /** The days of a new difference: read by the caller, before the unit it settles in. */
+  readonly taxControls: TaxControls;
   readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
@@ -82,6 +85,8 @@ export async function settleDecision(
   sellerId: Id<'Seller'>,
   revisionId: Id<'BusinessFileRevision'>,
   decision: IdentityDecision,
+  /** The Market's days to settle a difference, read before the caller's unit. */
+  differenceDays: number,
 ): Promise<Result<Settled, SettlementFailure>> {
   const { market } = context;
   const { files, revisions, claims, flags, slugs, ids, clock } = deps;
@@ -158,7 +163,7 @@ export async function settleDecision(
       return err({ code: 'conflict.stale' });
     }
     await slugs.markPublic(market, sellerId);
-    if (!(await recordFirstTaxPeriod(deps, context, revision, now))) {
+    if (!(await recordFirstTaxPeriod(deps, context, revision, now, differenceDays))) {
       return err({ code: 'conflict.stale' });
     }
     return ok(flagged ? 'claim-conflict-flagged' : 'approved');
@@ -184,6 +189,7 @@ async function recordFirstTaxPeriod(
   context: CallContext,
   revision: BusinessFileRevision,
   now: Temporal.Instant,
+  differenceDays: number,
 ): Promise<boolean> {
   const { market } = context;
   const { sellerId, taxRegistration: answer } = revision;
@@ -206,7 +212,7 @@ async function recordFirstTaxPeriod(
       // What the register said of the answer at sign-up counts for the period it became.
       const { identifierIndex: index } = revision;
       const check = index === null ? null : await deps.registerChecks.find(market, sellerId, index);
-      return seedStanding(deps.taxRecords, market, revision, check);
+      return seedStanding(deps.taxRecords, market, revision, check, differenceDays);
     }
     // Unreachable for an answer the submission accepted; the approval still stands.
     refused = recorded.error.code;

@@ -534,6 +534,7 @@ export class PrismaAccountRepository implements AccountRepository {
           // Slice 8b: disable and enable. Written under the version guard, in the caller's
           // serializable unit (HF8: every writer of accounts.status).
           status: state.status,
+          ...(account.enabledAt === null ? {} : { enabledAt: toDate(account.enabledAt) }),
           emailVerifiedAt: state.emailVerifiedAt === null ? null : toDate(state.emailVerifiedAt),
           signedUpAt: toDate(state.signedUpAt),
           existingAccountNoticeAt:

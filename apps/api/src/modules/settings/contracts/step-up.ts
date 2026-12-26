@@ -86,6 +86,13 @@ export const SETTINGS_SELLER_SIGN_UP_STEP_UP = 'settings.seller-sign-up.change';
 export const SETTINGS_SIGN_IN_METHODS_STEP_UP = 'settings.sign-in-methods.change';
 
 /**
+ * Applying a proposed value of a tax control (ADR-0073 decision 10.1): the code opens one stored
+ * proposal at the setting's version it was made on, and is spent in the unit of the change, so the
+ * route carries no `@RequiresStepUp`.
+ */
+export const SETTINGS_TAX_CONTROL_STEP_UP = 'settings.tax-control.change';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -151,4 +158,12 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   },
   // Buyer sign-in providers: every change.
   { key: SETTINGS_SIGN_IN_METHODS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  // The tax controls (tax section PR 1.1): every change, for its own proposal only.
+  {
+    key: SETTINGS_TAX_CONTROL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
 ];

@@ -84,6 +84,7 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { marketOf } from './persistence-support';
+import { FakeTaxControls } from '../support/tax-controls-fakes';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // Structure changes of area catalogue (Admin Inbox › System requests, owner decision of 18 Nov
@@ -602,6 +603,7 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
     const moved = await atTreeVersion((treeVersion) =>
       new CategoryMove(gate, {
         ...restructureDeps,
+        secondAdmin: new FakeTaxControls(),
         taxRules: app.select(CatalogModule).get(CATEGORY_TAX_RULE_STORE, { strict: true }),
         stepUp: { consume: () => Promise.reject(new Error('no code is asked')) },
         taxProbe: { execute: () => Promise.resolve(ok({ held: true })) },

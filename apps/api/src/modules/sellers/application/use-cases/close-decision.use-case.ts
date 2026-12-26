@@ -84,6 +84,7 @@ export class CloseDecision extends UseCase<
         ? null
         : parseId<'BusinessFileRevision'>(input.basisId);
     const decision = parseId<'AccessDecision'>(input.decisionId);
+    const differenceDays = await this.deps.taxControls.differenceDays(context);
     const handled = await this.deps.unitOfWork.runOnce<CloseDecisionOutput, { code: string }>(
       market,
       input.delivery,
@@ -91,10 +92,14 @@ export class CloseDecision extends UseCase<
         if (basis === null || !seller.ok || !basis.ok || !decision.ok) {
           return ok({ code: 'close-decision.no-basis' });
         }
-        const settled = await settleDecision(this.deps, context, seller.value, basis.value, {
-          outcome: input.outcome,
-          decisionId: decision.value,
-        });
+        const settled = await settleDecision(
+          this.deps,
+          context,
+          seller.value,
+          basis.value,
+          { outcome: input.outcome, decisionId: decision.value },
+          differenceDays,
+        );
         if (settled.ok) return ok({ code: 'close-decision.settled' });
         if (settled.error.code === 'file.not-found') {
           return ok({ code: 'close-decision.unknown-revision' });

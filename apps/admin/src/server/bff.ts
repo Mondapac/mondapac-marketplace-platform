@@ -176,6 +176,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'wallet/admin/settings',
     // The Market's tax rates and their versions (tax), read again after a change.
     'tax/admin/rate-versions',
+    // The Tax settings page (settings) and the two counts of its readiness list (catalog, sellers).
+    'settings/admin/tax',
+    'catalog/admin/category-tax/readiness',
+    'sellers/admin/tax/readiness',
     // The caps on seller refunds (ordering): the Market default, and one seller's (query: `sellerId`).
     'ordering/admin/refund-limits',
     // Seller membership plans (memberships, M1): the plans with what they give and the open
@@ -652,6 +656,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer account deletion setting (customers), behind a fresh two-step code.
     'customers/admin/account-deletion-settings',
     // One editable Market setting (settings): code, value and `expectedVersion`.
+    // The plain settings of the Tax settings page (protected key).
+    'settings/admin/tax',
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings): `{target, expectedVersion, note?}`;
     // refused in an acting-as session (judged by the API).
@@ -930,6 +936,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A draft of the tax rates and what is done with one (tax; protected key), and "Try an amount".
     'tax/admin/rate-versions',
     'tax/admin/rate-versions/try',
+    // Propose another value for a tax control (settings; protected key, with a reason).
+    'settings/admin/tax/proposals',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',
@@ -1385,6 +1393,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id/discard',
     'tax/admin/rate-versions/:id/schedule',
     'tax/admin/rate-versions/:id/cancel',
+    // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
+    'settings/admin/tax/proposals/:id/approve',
+    'settings/admin/tax/proposals/:id/withdraw',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).

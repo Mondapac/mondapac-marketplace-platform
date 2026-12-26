@@ -20,8 +20,12 @@ const OTHER = identifierIndexKeyOf(new Uint8Array(32).fill(2));
 const T0 = Temporal.Instant.from('2026-12-01T00:00:00Z');
 const at = (days: number) => T0.add({ hours: 24 * days });
 const fresh = newStanding(PERIOD, INDEX);
-const check = (standing: typeof fresh, register: boolean | null, days: number) =>
-  standingAfterCheck(standing, { register, registered: true }, at(days));
+const check = (
+  standing: typeof fresh,
+  register: boolean | null,
+  days: number,
+  differenceDays = 14,
+) => standingAfterCheck(standing, { register, registered: true }, at(days), differenceDays);
 
 describe('the standing of a tax period', () => {
   it('is settled by a register that says the same', () => {
@@ -50,6 +54,13 @@ describe('the standing of a tax period', () => {
     expect(again.difference).toEqual(first.difference);
     expect(again.lastCheck?.at.equals(at(9))).toBe(true);
     expect(standingStateOf(again)).toBe('differs');
+  });
+
+  it('takes the days of the Market`s setting, 0 included, for a new deadline only', () => {
+    const none = check(fresh, false, 0, 0);
+    expect(none.difference?.deadline.equals(T0)).toBe(true);
+    expect(check(fresh, false, 0, 30).difference?.deadline.equals(at(30))).toBe(true);
+    expect(check(none, false, 1, 30).difference).toEqual(none.difference);
   });
 
   it('clears the deadline with a match or an admin confirmation only', () => {

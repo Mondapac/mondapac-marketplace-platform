@@ -46,6 +46,8 @@ export interface RateVersion {
   /** The version in force up to its start (a null id: the built-in rates). */
   readonly follows: { readonly versionId: string | null } | null;
   readonly subject: string;
+  /** The code of what stops this admin from scheduling the draft; null when nothing does. */
+  readonly blockedBy: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly updatedBy: string | null;

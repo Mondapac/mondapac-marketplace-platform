@@ -623,6 +623,13 @@ the API: the test data loaders use them, and links in mails already sent must wo
 - Deploy: the migration first, then every API and worker node, before any page calls the routes: an old worker
   does not know the event of the mail.
 
+## Admins who count as one of two (tax section PR 1.1, 2026-12-26)
+
+- `settledPlatformAdmins(context)` answers the active Platform Administrators with a second factor who have held the
+  system role for at least `SECOND_ADMIN_WAIT_HOURS` (72); enabling a disabled account
+  starts the wait again (`accounts.enabled_at`). A custom role with the same keys does not count. Only
+  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings").
+
 ## Seller sign-up: the pages (seller sign-up PR 1.2, 2026-12-26)
 
 - `/sell` on the buyer site asks for the name and the email only. Its server action starts the request and

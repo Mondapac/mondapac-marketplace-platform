@@ -104,6 +104,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'conflict.stale': 'stale',
   'tax.draft-not-found': 'expired',
   'tax.period-order': 'order',
+  'tax.second-admin-no-step': 'second-admin-no-step',
   'tax.effective-from-future': 'future',
   'tax.effective-from-range': 'range',
   'tax.evidence-not-found': 'evidence-gone',

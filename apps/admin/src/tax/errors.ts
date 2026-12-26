@@ -9,12 +9,25 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'tax.rate-version-start-passed': 'start-passed',
   'tax.rate-version-start-taken': 'start-taken',
   'tax.rate-version-too-many-drafts': 'too-many-drafts',
+  'tax.second-admin-required': 'second-admin-required',
+  'tax.second-admin-waiting': 'second-admin-waiting',
+  'tax.second-admin-missing': 'second-admin-missing',
+  'settings.conflict': 'setting-changed',
+  'settings.proposal-not-found': 'proposal-not-found',
   'tax.unavailable': 'unavailable',
   'access.unavailable': 'unavailable',
   'request.throttled': 'throttled',
   'request.csrf': 'csrf',
   'access.denied': 'denied',
 };
+
+const OUTDATED: ReadonlySet<string> = new Set([
+  'changed',
+  'started',
+  'not-found',
+  'setting-changed',
+  'proposal-not-found',
+]);
 
 /** The message key (under `tax.error`) for a failed call. */
 export function taxProblemOf(failure: ApiFailure): string {
@@ -30,6 +43,9 @@ export function taxProblemOf(failure: ApiFailure): string {
   return status === 503 || status === 0 ? 'unavailable' : 'unknown';
 }
 
+/** The words (under `tax.error`) for the `blockedBy` code of a draft or a proposal. */
+export const blockedText = (code: string): string => BY_CODE[code] ?? 'second-admin-required';
+
 /** The page is out of date: it is read again before the admin tries once more. */
 export const isOutdated = (problem: string | null): boolean =>
-  problem === 'changed' || problem === 'started' || problem === 'not-found';
+  problem !== null && OUTDATED.has(problem);

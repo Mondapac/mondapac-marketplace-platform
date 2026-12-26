@@ -58,6 +58,7 @@ import { CategoryMerge } from './category-merge.use-case';
 import { CategoryMove, type CategoryMoveDependencies } from './category-move.use-case';
 import { CategoryMoveTaxDraft } from './category-move-tax-draft.use-case';
 import { CategoryTaxManageProbe } from './category-tax-manage-probe.use-case';
+import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
 import { ReportRetiredCategories } from './report-retired-categories.use-case';
 
 // Move, merge and archive in memory (categories package C4a), on both Market fixtures: the key,
@@ -251,11 +252,13 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
     },
   };
   const clock = new FixedClock(T0);
+  let taxControls: FakeTaxControls;
   let ids: SequenceIdGenerator;
 
   const build = () => {
     const gate = createUseCaseGate(markets, check);
     const deps: CategoryMoveDependencies = {
+      secondAdmin: taxControls,
       unitOfWork,
       store,
       restructure,
@@ -336,6 +339,7 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
     restructure = new MemoryCategoryRestructureStore();
     taxRules = new MemoryCategoryTaxRuleStore(market.marketId);
     stepUp = new MemoryStepUp();
+    taxControls = new FakeTaxControls();
     allowTax = true;
     tree = new MemoryTreeVersion();
     ids = new SequenceIdGenerator(clock);
@@ -471,6 +475,19 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
           stepUpSessionId: PROOF_SESSION,
         },
       });
+    });
+
+    it('refuses the draft while a second admin is required; a move that keeps the tax goes', async () => {
+      const uc = build();
+      const draft = await drafted(uc);
+      stepUp.proofs.add(draft.subject);
+      taxControls.require();
+      expect(await uc.move.execute(context(), moveBody({ taxDraftId: draft.draftId }))).toEqual(
+        err({ code: 'tax.second-admin-no-step' }),
+      );
+      expect(store.rows.get(cat(3))!.parentId).toBe(cat(2));
+      taxRules.put(cat(7), FIRST);
+      expect(await uc.move.execute(context(), moveBody())).toMatchObject({ ok: true });
     });
 
     it('refuses a draft of another parent or category, and a caller without the tax key', async () => {

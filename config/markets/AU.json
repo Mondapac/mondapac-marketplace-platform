@@ -266,7 +266,9 @@
     "defaultRateBps": 1000,
     "categoryRatesBps": { "taxable": 1000, "gst_free": 0 },
     "refundCredit": { "enabled": true },
-    "invoice": { "enabled": false }
+    "invoice": { "enabled": false, "limitsMinor": { "required": 8250, "buyerDetails": 100000 } },
+    "yearStartMonth": 7,
+    "sellerThresholdMinor": 7500000
   },
   "notifications": {
     "supportEmail": "support@mondapac.com.au",

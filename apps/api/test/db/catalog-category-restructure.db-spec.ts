@@ -40,6 +40,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { FakeTaxControls } from '../support/tax-controls-fakes';
 import { ownerTestDatabaseUrl } from './test-database';
 
 // The move, merge and archive store on PostgreSQL, for both Market fixtures (categories package
@@ -585,6 +586,7 @@ describe.each(TEST_MARKETS)(
         ).forModule('catalog');
         requests = new PrismaTagReevaluationRequests(db.service);
         deps = {
+          secondAdmin: new FakeTaxControls(),
           review: NO_REVIEW,
           proposer: NO_PROPOSAL,
           unitOfWork: db.unitOfWork,

@@ -8,6 +8,11 @@ import {
   BLOCKED_WORD_REPOSITORY,
   type BlockedWordRepository,
 } from '../application/ports/blocked-word.repository';
+import {
+  TAX_SETTING_PROPOSAL_REPOSITORY,
+  type TaxSettingProposalRepository,
+} from '../application/ports/tax-setting-proposal.repository';
+import { PrismaTaxSettingProposalRepository } from './prisma-tax-setting-proposal.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaBlockedWordRepository } from './prisma-blocked-word.repository';
 
@@ -18,6 +23,12 @@ export const settingsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketSettingRepository =>
       new PrismaMarketSettingRepository(prisma),
+  },
+  {
+    provide: TAX_SETTING_PROPOSAL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxSettingProposalRepository =>
+      new PrismaTaxSettingProposalRepository(prisma),
   },
   {
     provide: BLOCKED_WORD_REPOSITORY,

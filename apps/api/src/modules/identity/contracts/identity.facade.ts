@@ -136,6 +136,12 @@ export interface TeamMemberLabel {
 }
 
 /**
+ * How long an admin must have held the role before they count as the second admin of a change: a new
+ * role is live before it is reviewed, and this is the time for the review to take it back.
+ */
+export const SECOND_ADMIN_WAIT_HOURS = 72;
+
+/**
  * One account of {@link IdentityFacade.changeActors}: who made a change, as the asking side may
  * see it. PERSONAL DATA for the actor who asked: no module logs it or puts it in an event, an
  * audit row, a cache, an outbox or an error body; rendered as escaped text only.
@@ -559,6 +565,18 @@ export interface IdentityFacade {
     context: CallContext,
     accountIds: readonly Id<'Account'>[],
   ): Promise<Result<readonly ChangeActorLabel[], AccessDenied | IdentityValidationFailed>>;
+
+  /**
+   * The admins who count where two must agree on a change (ADR-0073 decision 10.2): active Platform
+   * Administrators of the Market with a second factor who have held the role for
+   * {@link SECOND_ADMIN_WAIT_HOURS} hours. For an admin asking about a decision of their own.
+   * `access.unavailable` when it cannot be read: the caller then refuses.
+   */
+  settledPlatformAdmins(
+    context: CallContext,
+  ): Promise<
+    Result<readonly Id<'Account'>[], AccessDenied | { readonly code: 'access.unavailable' }>
+  >;
 
   /**
    * Ends every session of the calling customer's own account except the one making the call

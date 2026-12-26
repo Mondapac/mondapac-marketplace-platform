@@ -27,6 +27,10 @@ import { InviteAdmin } from '../../src/modules/identity/application/use-cases/in
 import { ResendAdminInvitation } from '../../src/modules/identity/application/use-cases/resend-admin-invitation.use-case';
 import { ResetOtherAdminSecondFactor } from '../../src/modules/identity/application/use-cases/reset-other-admin-second-factor.use-case';
 import { RevokeAdminInvitation } from '../../src/modules/identity/application/use-cases/revoke-admin-invitation.use-case';
+import {
+  ACCOUNT_REPOSITORY,
+  type AccountRepository,
+} from '../../src/modules/identity/application/ports/account.repository';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
 import { openSession } from '../../src/modules/identity/domain/session';
 import { RejectSystemRequest } from '../../src/modules/system-requests/application/use-cases/reject-system-request.use-case';
@@ -391,6 +395,42 @@ describe.each(TEST_MARKETS)('admin roles and statuses in market %s (database, HF
         return ok(undefined);
       }),
     ).rejects.toBeInstanceOf(StaleAggregateError);
+  });
+
+  it('counts a holder from the last time the account was enabled again (tax section PR 1.1)', async () => {
+    const [steady, back] = [
+      await admin('platform-administrator'),
+      await admin('platform-administrator'),
+    ];
+    const accounts = app.get<AccountRepository>(ACCOUNT_REPOSITORY);
+    const unitOfWork = app.get<UnitOfWork>(UNIT_OF_WORK);
+    const enabled = Temporal.Instant.from('2026-12-26T09:00:00Z');
+    for (const change of ['disable', 'enable'] as const) {
+      const run = await unitOfWork.run(market, async () => {
+        const account = (await accounts.findById(market, back))!;
+        expect(account[change](enabled).ok).toBe(true);
+        await accounts.save(market, account);
+        return ok(undefined);
+      });
+      expect(run.ok).toBe(true);
+    }
+    const administrator = await roleId('platform-administrator');
+    const read = await unitOfWork.run(market, async () =>
+      ok(
+        await app
+          .get<RoleAssignmentRepository>(ROLE_ASSIGNMENT_REPOSITORY)
+          .activeHoldersSince(market, administrator),
+      ),
+    );
+    if (!read.ok) throw new Error('unreachable');
+    expect(
+      new Map(read.value.map(({ accountId, since }) => [accountId, since.toString()])),
+    ).toEqual(
+      new Map([
+        [steady, Temporal.Instant.from(CREATED).toString()],
+        [back, enabled.toString()],
+      ]),
+    );
   });
 
   /** A live admin session and an open challenge of `accountId`, through the real stores. */

@@ -644,6 +644,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // AI Gateway G6e2: the relay's claim index of settings.outbox (the in-house rollback notice).
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Tax section PR 1.1: one open proposal per Market and protected tax setting.
+  'settings.tax_setting_proposals_open_key':
+    "CREATE UNIQUE INDEX tax_setting_proposals_open_key ON settings.tax_setting_proposals USING btree (market_id, code) WHERE ((state)::text = 'open'::text)",
   // Reviews v2 phase 0 PR 1b: one live row of a blocked word per Market, language and word.
   'settings.blocked_words_live_key':
     'CREATE UNIQUE INDEX blocked_words_live_key ON settings.blocked_words USING btree (market_id, language, word) WHERE (removed_at IS NULL)',

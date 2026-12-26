@@ -136,7 +136,9 @@
     "defaultRateBps": 1500,
     "categoryRatesBps": { "zz_standard": 1500, "zz_reduced": 500, "zz_zero": 0 },
     "refundCredit": { "enabled": false },
-    "invoice": { "enabled": false }
+    "invoice": { "enabled": false, "limitsMinor": { "required": 500, "buyerDetails": 20000 } },
+    "yearStartMonth": 1,
+    "sellerThresholdMinor": 4000000
   },
   "search": {
     "textSearchConfig": "simple",

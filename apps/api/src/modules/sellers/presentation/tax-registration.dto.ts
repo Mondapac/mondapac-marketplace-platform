@@ -198,3 +198,13 @@ export class TaxRegistrationAppliedBody {
   @ApiProperty() periodId!: string;
   @ApiProperty() ordersAffected!: number;
 }
+
+export class TaxReadinessBody {
+  @ApiProperty({ description: 'The approved sellers of the Market.' }) approved!: number;
+  @ApiProperty({ description: 'Of them, those the register says something else about.' })
+  differs!: number;
+  @ApiProperty({
+    description: 'Of them, those neither the register nor an admin has settled, and no answer yet.',
+  })
+  notChecked!: number;
+}

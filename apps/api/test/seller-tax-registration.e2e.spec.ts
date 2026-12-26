@@ -42,6 +42,8 @@ import {
   InMemoryTaxRegistrations,
 } from './support/sellers-tax-registration-fakes';
 import { createTestApp } from './support/test-app';
+import { FakeTaxControls } from './support/tax-controls-fakes';
+import { TAX_CONTROLS } from '../src/modules/sellers/application/ports/tax-controls';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The GST card of the admin seller page over HTTP (tax section PR 0.5): the routes under
@@ -78,6 +80,7 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
   let files: InMemoryFiles;
   let revisions: InMemoryRevisions;
   let profiles: InMemoryTaxProfiles;
+  let taxControls: FakeTaxControls;
   const http = () => request(app.getHttpServer());
 
   async function boot(env: Record<string, string> = {}) {
@@ -90,6 +93,7 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
       [SELLER_FILE_REPOSITORY, files],
       [BUSINESS_FILE_REVISION_REPOSITORY, revisions],
       [TAX_PROFILE_REPOSITORY, profiles],
+      [TAX_CONTROLS, taxControls],
       [TAX_REGISTRATION_STORE, new InMemoryTaxRegistrations(profiles)],
       [TAX_EVIDENCE_REPOSITORY, new InMemoryTaxEvidence()],
       [TAX_EVIDENCE_VAULT, new SubjectKeyTaxEvidenceVault(new MemoryObjectStore(), keys.port)],
@@ -233,6 +237,7 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
   beforeEach(() => {
     fakes.reset();
     clock = new FixedClock(START);
+    taxControls = new FakeTaxControls();
   });
   afterEach(async () => {
     await app.close();
@@ -311,6 +316,33 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
         code: 'second-factor.required',
         details: { actionKey: STEP_UP },
       });
+    });
+
+    it('refuses a change while a second admin is required, and counts for the readiness list', async () => {
+      await boot();
+      await seeded(code);
+      const headers = sessionHeaders(code, ROOT, 1);
+      taxControls.require(ROOT);
+      const body = { kind: 'first', registered: true, effectiveFrom: '2026-12-01' };
+      const refused = await call('post', code, '/drafts', headers, {
+        ...body,
+        reason: REASON,
+        evidenceIds: [REVISION],
+      });
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({ code: 'tax.second-admin-no-step' });
+
+      const counts = (path: string, with_: Record<string, string>) =>
+        http()
+          .get(path)
+          .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...with_ });
+      const path = '/sellers/admin/tax/readiness';
+      const answer = await counts(path, headers);
+      expect(answer.status).toBe(200);
+      expect(answer.headers['cache-control']).toBe('no-store');
+      expect(answer.body).toEqual({ approved: 0, differs: 0, notChecked: 0 });
+      expect((await counts(path, sessionHeaders(code, VIEWER, 2))).status).toBe(403);
+      expect((await counts(path, {})).status).toBe(401);
     });
 
     it('applies the change with the right code and serves its file as an attachment', async () => {

@@ -138,3 +138,9 @@ export {
   SETTINGS_STOREFRONT_LISTING_MANAGE,
   SETTINGS_STOREFRONT_LISTING_VIEW,
 } from './permissions';
+// The rule of ADR-0073 decision 10.2, for the modules that own a sensitive tax change.
+export {
+  secondAdminIssue,
+  type TaxSecondAdminIssue,
+  type TaxSecondAdminRule,
+} from '../domain/tax-control';

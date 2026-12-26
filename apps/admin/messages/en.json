@@ -3851,7 +3851,8 @@
         "invalid": "Check the values and try again.",
         "unavailable": "The service can't be reached. Try again later.",
         "unknown": "Something went wrong. Try again.",
-        "file-protected": "This PDF has a password. Save it without one and add it again."
+        "file-protected": "This PDF has a password. Save it without one and add it again.",
+        "second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a seller's GST details cannot be changed here."
       },
       "status-from": "{status} from {date}",
       "change-before": "Before: {status}"
@@ -10902,6 +10903,7 @@
         "delivery": "Delivery rules",
         "fleets": "Delivery fleets",
         "wallet": "Customer wallet",
+        "tax-settings": "Tax settings",
         "tax-rates": "Tax rates",
         "refund-limits": "Seller refund limits",
         "admins": "Admins",
@@ -10963,7 +10965,9 @@
         "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview",
         "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates",
         "site-search": "search,popular searches,suggested searches,search words,no results,search panel",
-        "mega-menu": "header, bar, navigation, topics, default menu"
+        "mega-menu": "header, bar, navigation, topics, default menu",
+        "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
+        "tax-rates": "GST,tax rate,tax version"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -10973,6 +10977,7 @@
         "seller-sign-up": "Whether new sellers can create an account themselves",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
+        "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
@@ -17546,6 +17551,9 @@
         },
         "seller-sign-up": {
           "change": "open or close seller sign-up"
+        },
+        "tax-control": {
+          "change": "change a tax control"
         }
       },
       "assistant": {
@@ -19437,7 +19445,8 @@
       "system-requests_already-pending": "This category already has a change waiting for approval ({number}). Wait for it to be decided.",
       "category_tax-rule-unchanged": "This is already the saved choice. Read it again.",
       "category_tax-draft-not-found": "This change expired or was replaced. Nothing was changed. Read the page again and start once more.",
-      "category_tax-draft-not-needed": "This move no longer changes the tax. Reload and move it again."
+      "category_tax-draft-not-needed": "This move no longer changes the tax. Reload and move it again.",
+      "tax_second-admin-no-step": "A second admin is required for tax changes, and this page has no second step yet. Nothing was saved. While that rule is on, a category's tax rule cannot be changed here."
     },
     "move-products": {
       "title": "Move products of {name}",
@@ -26044,7 +26053,147 @@
       "denied": "Your role cannot do this.",
       "unavailable": "Tax is not available right now. Nothing was saved. Try again shortly.",
       "unknown": "Something went wrong. Try again.",
-      "draft-changed": "This draft was changed meanwhile. Nothing was saved. Close this form and open the draft again."
+      "draft-changed": "This draft was changed meanwhile. Nothing was saved. Close this form and open the draft again.",
+      "second-admin-required": "You prepared this change, so another admin has to approve it.",
+      "second-admin-waiting": "A second admin is required. You or the admin who prepared this do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
+      "second-admin-missing": "At least two Platform Administrators must count before a second admin can be required. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
+      "setting-changed": "Another admin changed this setting meanwhile. Nothing was saved. Look at it again.",
+      "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it."
+    }
+  },
+  "tax-settings": {
+    "title": "Tax settings",
+    "permission-view": "Tax settings: view",
+    "unavailable": "The tax settings could not be loaded. Try again.",
+    "reload-failed": "The page could not be read again. Reload it to see how it is now.",
+    "read-only": "You can see the tax settings. Changing them needs the permission to manage tax settings.",
+    "saved": "Tax settings saved.",
+    "readiness": {
+      "title": "Before real sales",
+      "about": "This list is not complete yet. Mondapac's own GST registration, tax invoices and the tax adviser's answers will be added to it.",
+      "open": "{count, plural, one {Not ready for real sales. # check below is open.} other {Not ready for real sales. # checks below are open.}}",
+      "unknown": "Some checks could not be read, so this page cannot say that tax is ready.",
+      "none": "The checks below are done. That does not mean tax is ready for real sales: more checks will be added.",
+      "state-open": "Needs you",
+      "state-done": "Done",
+      "state-unknown": "Not known",
+      "unread": "This count could not be read.",
+      "no-access": "Your role cannot see this count. It needs: {permission}.",
+      "read-again": "Try again",
+      "read-again-for": "Try again: {name}",
+      "categories": {
+        "name": "Categories without a tax rule",
+        "open": "{count, plural, one {{open} of {total} category.} other {{open} of {total} categories.}}",
+        "done": "{count, plural, =0 {There are no categories yet.} one {The only category has a tax rule.} other {All {total} categories have a tax rule.}}",
+        "link": "Open categories",
+        "permission": "Categories: view"
+      },
+      "sellers": {
+        "name": "Sellers without a checked GST status",
+        "open": "{count, plural, one {{open} of {total} approved seller.} other {{open} of {total} approved sellers.}}",
+        "done": "{count, plural, =0 {There are no approved sellers yet.} one {The only approved seller has a checked status.} other {All {total} approved sellers have a checked status.}}",
+        "link": "Open sellers",
+        "permission": "Sellers' GST details: view"
+      }
+    },
+    "section": "Settings",
+    "threshold": {
+      "label": "Seller warning threshold ({currency})",
+      "help": "No warning is sent yet. The yearly sales at which a seller must register for GST; only Mondapac sales are counted. Leave it empty for no warning.",
+      "none": "No warning",
+      "invalid": "Enter an amount above zero, for example 75000.00, or leave it empty."
+    },
+    "percent": {
+      "label": "Warn from (%)",
+      "help": "The share of the threshold at which the warning starts. No warning is sent yet.",
+      "invalid": "Enter a whole number from {min} to {max}."
+    },
+    "period": {
+      "label": "Report period",
+      "help": "The period of the tax reports. The reports are not built yet.",
+      "help-year": "The period of the tax reports. The tax year starts in {month}. The reports are not built yet.",
+      "month": "Month",
+      "quarter": "Quarter"
+    },
+    "limits": {
+      "label": "Tax invoice limits",
+      "help": "Set by law, so they cannot be changed here.",
+      "none": "None are set for this Market.",
+      "required": "From {amount}, the buyer can ask for a tax invoice.",
+      "buyer": "From {amount}, the invoice names the buyer."
+    },
+    "controls": {
+      "title": "Protected settings",
+      "about": "Each change needs a reason and a two-step code, and is saved on its own."
+    },
+    "second": {
+      "label": "Second admin required",
+      "on": "On",
+      "off": "Off",
+      "help-off": "One admin confirms a tax change with a two-step code and a reason.",
+      "help-on": "One admin prepares a tax change and another approves it. While this is on, a seller's GST details and a category's tax rule cannot be changed."
+    },
+    "days": {
+      "label": "Time to settle a GST difference",
+      "help": "How long a seller gets when the business register shows a different GST status. A date already given does not move.",
+      "value": "{count, plural, =0 {No extra time} one {# day} other {# days}}",
+      "change": "Change",
+      "change-label": "Change the time to settle a GST difference"
+    },
+    "waiting": {
+      "title": "Changes that wait",
+      "about": "Nothing changes until one of these is approved.",
+      "change": "{name}: {to}",
+      "state": "Waiting",
+      "unknown-admin": "Unknown admin",
+      "stale": "The setting changed since, so this can only be withdrawn.",
+      "approve": "Approve",
+      "approve-label": "Approve {name}: {to}",
+      "withdraw": "Withdraw",
+      "withdraw-label": "Withdraw {name}: {to}",
+      "withdraw-title": "Withdraw this change?",
+      "withdraw-body": "The change to {name} ({to}) will be dropped. The setting stays as it is.",
+      "keep": "Keep",
+      "withdrawn": "Change withdrawn."
+    },
+    "change": {
+      "title-turn-on": "Require a second admin?",
+      "title-turn-off": "Stop requiring a second admin?",
+      "title-days": "Change the time to settle a GST difference",
+      "about-turn-on": "From then on, one admin alone cannot make a sensitive tax change.",
+      "about-turn-off": "One admin alone will then be able to make every tax change. Another admin has to approve this.",
+      "about-days": "It counts for differences found from now on. A date already given to a seller does not move.",
+      "on-rates": "Tax rates: one admin prepares a version and another schedules it.",
+      "on-blocked": "A seller's GST details and a category's tax rule cannot be changed while it is on: those pages have no second step yet.",
+      "on-counts": "Only Platform Administrators count, from 3 days after they got the role, and only with two-step codes switched on.",
+      "too-few": "{count, plural, =0 {No admin counts now. Two are needed.} one {Only # admin counts now. Two are needed.} other {# admins count now.}}",
+      "days": "Days",
+      "days-help": "A whole number from 0 to {max}.",
+      "days-invalid": "Enter a whole number from 0 to {max}.",
+      "days-same": "This is already the saved number.",
+      "reason": "Reason",
+      "reason-help": "Say why. Do not write personal details.",
+      "reason-required": "Write a reason.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this change only.",
+      "second-note": "Another admin approves it on this page with a two-step code. Until then nothing changes.",
+      "confirm-turn-on": "Turn on",
+      "confirm-turn-off": "Turn off",
+      "confirm-days": "Change",
+      "propose": "Send for approval",
+      "back": "Back",
+      "reload": "Show it as it is now",
+      "done-turn-on": "A second admin is now required.",
+      "done-turn-off": "A second admin is no longer required.",
+      "done-days": "The time was changed.",
+      "proposed": "Sent for approval. Another admin has to approve it on this page.",
+      "waits": "This change is not in force. It now waits under \"Changes that wait\". Try again here, or go back and approve or withdraw it there."
+    },
+    "approve": {
+      "title": "Approve this change?",
+      "change": "{name}: from {from} to {to}.",
+      "reason": "Reason:",
+      "confirm": "Approve",
+      "done": "The change is in force."
     }
   },
   "serviceAreas": {
@@ -32351,6 +32500,26 @@
           "Built-in rates count until the first version starts."
         ],
         "related": [
+          {
+            "label": "Invoices",
+            "href": "/invoices"
+          }
+        ]
+      },
+      "settings-tax": {
+        "title": "Tax settings",
+        "about": "What is still open before real sales, and the settings tax follows in this Market.",
+        "good": [
+          "A count that cannot be read is never shown as done.",
+          "The two protected settings are changed with a reason and a two-step code.",
+          "While a second admin is required, the admin who prepares a change cannot approve it.",
+          "Invoice limits come from the law and are only shown."
+        ],
+        "related": [
+          {
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
+          },
           {
             "label": "Invoices",
             "href": "/invoices"

@@ -56,6 +56,8 @@ import {
   MemoryAttributeAdminReader,
 } from './support/catalog-attribute-admin-fakes';
 import { current, SharedTestApps } from './support/shared-test-app';
+import { TAX_SECOND_ADMIN } from '../src/modules/catalog/application/ports/tax-second-admin';
+import { FakeTaxControls } from './support/tax-controls-fakes';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The admin category read routes over HTTP (categories package C1): the real guards, the gate with
@@ -100,6 +102,7 @@ const tokens = new RandomSessionTokens();
 const editStore = new MemoryCategoryEditStore();
 const categoryImages = new MemoryCategoryImages();
 let taxRules = new MemoryCategoryTaxRuleStore();
+let taxControls = new FakeTaxControls();
 let imageFiles = new MemoryObjectStore();
 /** Decodes nothing: three fixed renditions for any upload. */
 const imageProcessor = {
@@ -269,6 +272,7 @@ describe.each(TEST_MARKETS)(
       retirementAnswer = { ok: true, value: undefined };
       treeVersion.version = 1;
       taxRules = new MemoryCategoryTaxRuleStore(code);
+      taxControls = new FakeTaxControls();
       linkFacts = new Map([[code, [{ categoryId: ROOT, familyId: SET_PANTRY, filters: [] }]]]);
       categoriesOverride = null;
       featureSets.reset();
@@ -300,6 +304,8 @@ describe.each(TEST_MARKETS)(
             .useValue(editStore)
             .overrideProvider(CATEGORY_RESTRUCTURE_STORE)
             .useValue(restructureStore)
+            .overrideProvider(TAX_SECOND_ADMIN)
+            .useValue(current(() => taxControls))
             .overrideProvider(CATEGORY_TAX_RULE_STORE)
             .useValue(current(() => taxRules))
             .overrideProvider(CATEGORY_RETIREMENT_CHECK)
@@ -1287,6 +1293,24 @@ describe.each(TEST_MARKETS)(
           .expect(403);
         expect(taxRules.drafts.size).toBe(0);
         expect(taxRules.rules.size).toBe(0);
+      });
+
+      it('counts the categories without a rule, and drafts nothing while a second admin is required', async () => {
+        seedTree();
+        taxRules.put(ROOT, null);
+        const path = BASE.replace(/categories$/, 'category-tax/readiness');
+        await http().get(path).set('x-market-id', code).expect(401);
+        await http().get(path).set(adminSession(NOKEY, 56)).expect(403);
+        const counted = await http().get(path).set(adminSession(VIEWER, 57)).expect(200);
+        expect(counted.headers['cache-control']).toBe('no-store');
+        expect(counted.body).toEqual({ categories: 3, withoutRule: 1 });
+        taxControls.require();
+        const refused = await http()
+          .post(taxPath(OTHER, '/drafts'))
+          .set(adminSession(TAX_ADMIN, 58))
+          .send({ treeVersion: 1, choice: 'seller-chooses', reason: REASON })
+          .expect(409);
+        expect(refused.body).toMatchObject({ code: 'tax.second-admin-no-step' });
       });
 
       it('sets a rule only with a code given for its draft, and shows it in the history', async () => {
