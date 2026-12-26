@@ -81,6 +81,14 @@ import { ViewOfferPrices } from './application/use-cases/view-offer-prices.use-c
 import { ViewOffersPrices } from './application/use-cases/view-offers-prices.use-case';
 import { PRICING_PERMISSIONS } from './contracts/permissions';
 import { PRICING_STEP_UP_ACTIONS } from './contracts/step-up';
+import { SELLER_DRAFT_PRICES } from './application/ports/seller-draft-prices';
+import { PurgeSellerPrices } from './application/use-cases/purge-seller-prices.use-case';
+import { SellerDraftWorkQuery } from './application/use-cases/seller-draft-work.use-case';
+import {
+  PRICING_SELLER_DRAFTS_FACADE,
+  type PricingSellerDraftsFacade,
+} from './contracts/pricing-seller-drafts.facade';
+import { sellerFilePurgedSubscriptions } from './presentation/subscribers/seller-file-purged.subscriptions';
 import { PRICING_FACADE } from './contracts/pricing.facade';
 import { PRICING_AUDIT_ACTIONS } from './domain/audit';
 import { PRICING_EVENTS } from './domain/events';
@@ -128,6 +136,7 @@ const PORT = {
   reference: FIRST_PRICE_REFERENCE,
   ownCommission: OWN_COMMISSION_SOURCE,
   drafting: SELLER_DRAFTING_READER,
+  draftPrices: SELLER_DRAFT_PRICES,
   catalog: CATALOG_FACADE,
 } as const satisfies Record<string, InjectionToken>;
 
@@ -444,6 +453,19 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       outbox: true,
       clock: true,
     }),
+    // Seller sign-up PR 0.6b: what the purge of abandoned applications asks and deletes.
+    useCaseProvider(SellerDraftWorkQuery, { unitOfWork: true, draftPrices: true }),
+    {
+      provide: PRICING_SELLER_DRAFTS_FACADE,
+      inject: [SellerDraftWorkQuery],
+      useFactory: (work: SellerDraftWorkQuery): PricingSellerDraftsFacade => ({
+        sellerDraftWork: (context, sellerIds) => work.execute(context, { sellerIds }),
+      }),
+    },
+    useCaseProvider(PurgeSellerPrices, { unitOfWork: true, draftPrices: true, clock: true }),
+    registerSubscriptionsFrom('pricing', [PurgeSellerPrices], (purge: PurgeSellerPrices) =>
+      sellerFilePurgedSubscriptions(purge),
+    ),
     useCaseProvider(ReferOfferForPostReview, { catalog: true }),
     registerSubscriptionsFrom(
       'pricing',
@@ -483,6 +505,7 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
     PRICING_FACADE,
     PRICING_SPECIALS_FACADE,
     PRICING_SELLER_ASSISTANT_FACADE,
+    PRICING_SELLER_DRAFTS_FACADE,
   ],
 })
 export class PricingModule {}

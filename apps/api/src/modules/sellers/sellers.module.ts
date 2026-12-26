@@ -485,6 +485,17 @@ import { StoreProfileSaveAbout } from './application/use-cases/store-profile-sav
 import { storeProfileProviders } from './infrastructure/store-profile-providers';
 import { PublicStoreImageController } from './presentation/public-store-image.controller';
 import { StoreProfileController } from './presentation/store-profile.controller';
+import {
+  ABANDONED_APPLICATION_STORE,
+  APPLICATION_RETENTION_POLICY,
+  SELLER_ACCESS_ERASER,
+  SELLER_DRAFT_WORK,
+} from './application/ports/abandoned-applications';
+import { ErasePurgedSellerAcceptances } from './application/use-cases/erase-purged-seller-acceptances.use-case';
+import { ErasePurgedSellerAccess } from './application/use-cases/erase-purged-seller-access.use-case';
+import { PurgeAbandonedApplications } from './application/use-cases/purge-abandoned-applications.use-case';
+import { purgeAbandonedFilesJob } from './presentation/jobs/purge-abandoned-files.job';
+import { sellerFilePurgedSubscriptions } from './presentation/subscribers/seller-file-purged.subscriptions';
 import { sellerFileSubscriptions } from './presentation/subscribers/seller-file.subscriptions';
 
 /**
@@ -523,6 +534,10 @@ const PORT = {
   taxEvidencePolicy: TAX_EVIDENCE_POLICY,
   taxReasons: TAX_REASON_CIPHER,
   placedOrders: SELLER_PLACED_ORDERS,
+  abandoned: ABANDONED_APPLICATION_STORE,
+  retention: APPLICATION_RETENTION_POLICY,
+  draftWork: SELLER_DRAFT_WORK,
+  accessEraser: SELLER_ACCESS_ERASER,
   buyingGate: BUYING_GATE_READER,
   buyingGatePolicy: BUYING_GATE_POLICY,
   buyingGateStates: BUYING_GATE_STATES,
@@ -2423,6 +2438,40 @@ const REVIEW_DECISION_PORTS = {
       healthRequests: true,
       clock: true,
     }),
+    useCaseProvider(PurgeAbandonedApplications, {
+      unitOfWork: true,
+      abandoned: true,
+      retention: true,
+      accessReader: true,
+      draftWork: true,
+      objectStore: true,
+      taxEvidenceVault: true,
+      audit: true,
+      outbox: true,
+      clock: true,
+    }),
+    useCaseProvider(ErasePurgedSellerAccess, {
+      unitOfWork: true,
+      abandoned: true,
+      accessEraser: true,
+      clock: true,
+    }),
+    useCaseProvider(ErasePurgedSellerAcceptances, {
+      unitOfWork: true,
+      abandoned: true,
+      acceptances: true,
+    }),
+    registerJobsFrom(
+      'sellers',
+      [PurgeAbandonedApplications],
+      (purge: PurgeAbandonedApplications) => [purgeAbandonedFilesJob(purge)],
+    ),
+    registerSubscriptionsFrom(
+      'sellers',
+      [ErasePurgedSellerAccess, ErasePurgedSellerAcceptances],
+      (access: ErasePurgedSellerAccess, acceptances: ErasePurgedSellerAcceptances) =>
+        sellerFilePurgedSubscriptions(access, acceptances),
+    ),
     registerJobsFrom(
       'sellers',
       [
@@ -2503,12 +2552,14 @@ const REVIEW_DECISION_PORTS = {
   // SELLER_HEALTH_SIGNALS: SellerHealthModule binds the three feeds to it at start.
   // STORE_OPEN_ORDERS and LATER_ORDER_METHODS: SellerStoreStatusModule binds ordering and shipping
   // to them at start. SELLER_PLACED_ORDERS: SellerTaxRegistrationModule binds ordering to it.
+  // SELLER_DRAFT_WORK: SellerDraftWorkModule binds catalog and pricing to it.
   exports: [
     SELLERS_WORK_QUEUE_FACADE,
     SELLERS_BUSINESS_IDENTIFIER_CHECK,
     SELLERS_BUSINESS_MATCH_FACADE,
     SELLERS_FACADE,
     SELLER_PLACED_ORDERS,
+    SELLER_DRAFT_WORK,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,

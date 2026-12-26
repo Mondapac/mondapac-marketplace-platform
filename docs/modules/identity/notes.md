@@ -442,9 +442,9 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 
 ## Erasing a seller that was never approved (sellers R-9, seller sign-up journey 0.6a)
 
-- `SellerAccessContract.eraseSellerAccess(context, sellerId)`, for the system actor only. **Nothing
-  calls it yet**, and it cannot be undone. The purge of `sellers` (0.6b) will, from its handler of
-  `sellers.seller-file-purged.v1`, once the retention period is decided.
+- `SellerAccessContract.eraseSellerAccess(context, sellerId)`, for the system actor only; it
+  cannot be undone. The purge of `sellers` (0.6b) calls it from its handler of
+  `sellers.seller-file-purged.v1`. No Market has a retention period yet, so nothing is purged.
 - Refused `seller-access.not-erasable` unless the seller is `pending` or `rejected` and no decision
   shows an approval, ever. An unknown, unregistered or other Market's seller is `seller.unknown`.
   Safe to call twice (`seller-access.already-erased`). An error thrown means nothing was erased.
@@ -454,17 +454,16 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - Kept: the `seller_access` row (`erased_at` set) and its decisions, as ids and codes, their reasons
   unreadable; the step-up rules and team access steps of the seller (ids and switches only); the
   sign-in records until their own retention ends; the audit rows.
-- **For 0.6b.** `identity` knows neither the period nor the activity on the file, and a seller that
+- **What `sellers` checks.** `identity` knows neither the period nor the activity on the file, and a seller that
   applied again is `pending`, so still erasable here: `sellers` checks both and deletes the file in
   its own unit first. What is sealed under the seller's key is unreadable afterwards, so nothing
   that must survive may be sealed under it. No event is published.
-- **For 0.6b, the time between the two units.** The erasure comes later, from an at-least-once
+- **The time between the two units.** The erasure comes later, from an at-least-once
   handler, and until then the seller is registered and can sign in, and
   `backfill-seller-files.use-case.ts` makes a new file for a registered seller without one. A
-  delayed event could then erase a new application. So `sellers` needs a lasting "purged" mark,
-  written with the deletion of the file, that stops the backfill, a new file and a submission
-  until the erasure answered. Treat `seller.unknown` and `already-erased` both as done (Hassan M1,
-  Mojtaba L2).
+  delayed event could then erase a new application. So `sellers` writes a lasting mark
+  (`sellers.purged_applications`) with the deletion of the file, and the database refuses a new file for a
+  marked seller. `seller.unknown` and `already-erased` both count as done (Hassan M1, Mojtaba L2).
 - A new read of `identity.seller_access` for "registered" sellers must also filter
   `erased_at IS NULL`; in the domain `SellerAccess.isRegistered` covers both.
 - Migration `20261225185400_identity_seller_access_erased`: one nullable column and a CHECK. Its

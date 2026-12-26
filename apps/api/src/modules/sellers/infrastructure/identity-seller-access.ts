@@ -8,6 +8,7 @@ import {
   type SellerAccountEntry,
   type SellerStateCounts,
 } from '../application/ports/seller-account-directory';
+import type { SellerAccessEraser } from '../application/ports/abandoned-applications';
 import type { SellerAccessReader } from '../application/ports/seller-access-reader';
 import type { AccessState } from '../domain/seller-status';
 
@@ -62,6 +63,21 @@ export class IdentitySellerAccess implements SellerAccessReader {
     const result = await this.identity.sellerAccessOf(context, sellerIds);
     if (!result.ok) throw refusal('sellerAccessOf', result.error.code);
     return new Map(result.value.map((summary) => [summary.sellerId, summary.state]));
+  }
+}
+
+/**
+ * {@link SellerAccessEraser} on the same contract (sellers design R-9). `erased`, `already-erased` and
+ * an unknown seller all mean that nothing is left to erase.
+ */
+export class IdentitySellerAccessEraser implements SellerAccessEraser {
+  constructor(private readonly identity: SellerAccessContract) {}
+
+  async erase(context: CallContext, sellerId: Id<'Seller'>): Promise<'done' | 'not-erasable'> {
+    const result = await this.identity.eraseSellerAccess(context, sellerId);
+    if (result.ok || result.error.code === 'seller.unknown') return 'done';
+    if (result.error.code === 'seller-access.not-erasable') return 'not-erasable';
+    throw new Error(`identity.eraseSellerAccess refused: ${result.error.code}`);
   }
 }
 

@@ -419,3 +419,19 @@ model PricingFirstPriceCheck {
   @@map("first_price_checks")
   @@schema("pricing")
 }
+
+/// A seller whose application was purged before it was ever approved (sellers design 8.4; seller
+/// sign-up PR 0.6b). The only thing that lets a regular price record, a first-price check or a series
+/// be deleted, and only those of this seller. Insert-only; the guard refuses a seller that has a
+/// special price or a cost. The CHECKs, the triggers and the grants are hand-written.
+model PricingPurgedSeller {
+  sellerId     String   @id @map("seller_id") @db.Uuid
+  marketId     String   @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  purgedAt     DateTime @map("purged_at") @db.Timestamptz(6)
+  /// sellers' event id, for tracing.
+  causeEventId String   @map("cause_event_id") @db.Uuid
+
+  @@map("purged_sellers")
+  @@schema("pricing")
+}

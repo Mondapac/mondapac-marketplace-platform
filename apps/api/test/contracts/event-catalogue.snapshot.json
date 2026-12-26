@@ -1523,6 +1523,13 @@
     }
   },
   {
+    "type": "sellers.seller-file-purged.v1",
+    "aggregateType": "seller-file",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.store-profile-published.v1",
     "aggregateType": "store-profile",
     "fields": {

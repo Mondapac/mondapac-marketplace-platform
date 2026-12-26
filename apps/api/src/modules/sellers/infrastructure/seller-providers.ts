@@ -185,6 +185,18 @@ import { ClosedUnregisteredSellersTopic } from './closed-unregistered-sellers-to
 import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
+import {
+  ABANDONED_APPLICATION_STORE,
+  APPLICATION_RETENTION_POLICY,
+  SELLER_ACCESS_ERASER,
+  SELLER_DRAFT_WORK,
+  type AbandonedApplicationStore,
+  type ApplicationRetentionPolicy,
+  type SellerAccessEraser,
+} from '../application/ports/abandoned-applications';
+import { LateBoundSellerDraftWork } from './late-bound-seller-draft-work';
+import { MarketConfigApplicationRetention } from './market-config-application-retention';
+import { PrismaAbandonedApplicationStore } from './prisma-abandoned-application.store';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
 import { MarketConfigTaxEvidencePolicy } from './market-config-tax-evidence-policy';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
@@ -375,6 +387,7 @@ import {
 import { REVIEWER_NOTIFIER, type ReviewerNotifier } from '../application/ports/reviewer-notifier';
 import {
   IdentitySellerAccess,
+  IdentitySellerAccessEraser,
   IdentitySellerAccessStates,
   IdentitySellerAccountDirectory,
 } from './identity-seller-access';
@@ -537,6 +550,26 @@ export const sellerProviders: readonly FactoryProvider[] = [
   {
     provide: UNREGISTERED_SELLERS_TOPIC,
     useFactory: (): UnregisteredSellersTopic => new ClosedUnregisteredSellersTopic(),
+  },
+  {
+    provide: APPLICATION_RETENTION_POLICY,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): ApplicationRetentionPolicy =>
+      new MarketConfigApplicationRetention(markets),
+  },
+  {
+    provide: ABANDONED_APPLICATION_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AbandonedApplicationStore =>
+      new PrismaAbandonedApplicationStore(prisma),
+  },
+  // Bound to catalog and pricing at start by SellerDraftWorkModule.
+  { provide: SELLER_DRAFT_WORK, useFactory: () => new LateBoundSellerDraftWork() },
+  {
+    provide: SELLER_ACCESS_ERASER,
+    inject: [SELLER_ACCESS_CONTRACT],
+    useFactory: (identity: SellerAccessContract): SellerAccessEraser =>
+      new IdentitySellerAccessEraser(identity),
   },
   // Bound to ordering at start by SellerTaxRegistrationModule.
   { provide: SELLER_PLACED_ORDERS, useFactory: () => new LateBoundSellerPlacedOrders() },

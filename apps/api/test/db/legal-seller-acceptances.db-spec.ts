@@ -151,19 +151,30 @@ describe.each(TEST_MARKETS)('seller acceptances in market %s (database)', (code)
     expect(await found(other, sellerId)).toEqual([]);
   });
 
-  it('lets no role change a row or empty the table, and the application delete none', async () => {
+  it('lets no role change a row or empty the table, and deletes those of one seller of one Market', async () => {
     const sellerId = ids.next<'Seller'>();
     await accept.execute(member(sellerId), { sellerTerms: 1, licenceStatement: 1 });
     const update = 'UPDATE legal.seller_acceptances SET version_no = 9';
     const truncate = 'TRUNCATE legal.seller_acceptances';
-    // The owner of the table meets the triggers; the application has no grant at all.
+    // The owner of the table meets the triggers; the application has no grant for either.
     for (const sql of [update, truncate]) {
       await expect(owner.query(sql)).rejects.toMatchObject({ code: '23001' });
     }
-    for (const sql of [update, truncate, 'DELETE FROM legal.seller_acceptances']) {
+    for (const sql of [update, truncate]) {
       await expect(app.query(sql)).rejects.toMatchObject({ code: '42501' });
     }
     expect(await rowsOf(sellerId)).toHaveLength(2);
+
+    // The purge of an application that was never approved (seller sign-up PR 0.6b).
+    const kept = ids.next<'Seller'>();
+    await accept.execute(member(kept), { sellerTerms: 1, licenceStatement: 1 });
+    const erase = (target: typeof market) =>
+      db.unitOfWork.run(target, async () => ok(await acceptances.deleteOf(target, sellerId)));
+    expect(await erase(other)).toEqual({ ok: true, value: 0 });
+    expect(await erase(market)).toEqual({ ok: true, value: 2 });
+    expect(await erase(market)).toEqual({ ok: true, value: 0 });
+    expect(await rowsOf(sellerId)).toEqual([]);
+    expect(await rowsOf(kept)).toHaveLength(2);
   });
 
   it.each([

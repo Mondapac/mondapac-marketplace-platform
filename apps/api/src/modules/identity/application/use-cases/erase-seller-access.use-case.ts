@@ -47,7 +47,7 @@ const NOT_ERASABLE = Object.freeze({ code: 'seller-access.not-erasable' as const
 /**
  * `identity.erase-seller-access`: erases a seller that was never approved (sellers design 8.4,
  * 14.2, R-9; Hassan M7; seller sign-up journey 0.6a). Rule `system`; only `sellers` can reach it,
- * through the seller-access contract, after it deleted the seller's file. Nothing calls it yet.
+ * through the seller-access contract, after it deleted the seller's file. `sellers.erase-purged-access` calls it.
  *
  * One serializable unit, so an approval, a re-application, an invitation or its acceptance that
  * runs at the same time either wins, and this unit starts again and reads it, or finds the seller

@@ -17,7 +17,7 @@ export interface SellerAcceptanceRecord {
 }
 
 /**
- * `legal.seller_acceptances`, insert-only: one row per seller, document and version. Every read
+ * `legal.seller_acceptances`, never changed: one row per seller, document and version. Every read
  * and write is scoped by the Market and the seller; runs inside the caller's unit of work.
  */
 export interface SellerAcceptanceRepository {
@@ -38,6 +38,9 @@ export interface SellerAcceptanceRepository {
     sellerId: Id<'Seller'>,
     ids: readonly Id<'SellerAcceptance'>[],
   ): Promise<readonly SellerAcceptanceRecord[]>;
+
+  /** Deletes every acceptance of the seller: only for a purged application. Answers how many. */
+  deleteOf(market: MarketContext, sellerId: Id<'Seller'>): Promise<number>;
 }
 
 export const SELLER_ACCEPTANCE_REPOSITORY = Symbol('SELLER_ACCEPTANCE_REPOSITORY');

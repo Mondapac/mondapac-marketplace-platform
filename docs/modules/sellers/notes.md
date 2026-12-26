@@ -372,13 +372,34 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
-  is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that,
-  once the other conditions in `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
+  is explicitly `development` or `test`. The purge of these rows and pictures is built (PR 0.6b, below); the
+  refusal stays until a Market has a retention period and the other conditions in
+  `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
 - **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
   API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).
+
+## The purge of abandoned applications (ADR-0071; seller sign-up PR 0.6b, 2026-12-26)
+
+- **Off.** `sellers.purge-abandoned-files` runs every six hours and deletes nothing until a Market has
+  `sellers.applicationRetention` in `config/markets`. The period is a legal question (proposal: 6 months unfinished,
+  12 months rejected). Design: domain design 8.4, data design 10.
+- **What it covers.** Everything `sellers` holds of a seller that was never approved: the application with every
+  submission and changes request, checks, tax answer and evidence, hours, status, order alerts, store text and
+  pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, the
+  accepted terms, and the accounts and keys in `identity`. The person can sign up again with the same address.
+- **What it never touches.** A seller that is approved, suspended, waiting, being decided, unknown to `identity`,
+  worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
+- **What stays.** Data design 10.3.
+- **Before a Market gets a period:** every API and worker node runs this version (an old node has no
+  subscriber, and its backfill meets the trigger); FE-20261226-purge-certificates-of-abandoned-applicants (work on a
+  certificate does not count as work yet) and FE-20261226-purge-offer-shell-text; the period from counsel.
+- **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
+  after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
+- **A new table with a `seller_id`** joins the purge in the same PR: `test/db/sellers-purge-abandoned.db-spec.ts`
+  counts the rows of a purged seller in every table of every module and fails when one is left.
 
 ## Asking a seller for changes (ADR-0071 decision 1; seller sign-up PR 2.3, 2026-12-25)
 

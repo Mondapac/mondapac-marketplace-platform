@@ -411,6 +411,14 @@ import { SendFoodFactsReminders } from './application/use-cases/send-food-facts-
 import { sendFoodFactsRemindersJob } from './presentation/jobs/send-food-facts-reminders.job';
 import { PurgeDietReports } from './application/use-cases/purge-diet-reports.use-case';
 import { purgeDietReportsJob } from './presentation/jobs/purge-diet-reports.job';
+import { SELLER_DRAFTS_READER } from './application/ports/seller-drafts.reader';
+import { PurgeSellerDrafts } from './application/use-cases/purge-seller-drafts.use-case';
+import { SellerDraftWorkQuery } from './application/use-cases/seller-draft-work.use-case';
+import {
+  CATALOG_SELLER_DRAFTS_FACADE,
+  type CatalogSellerDraftsFacade,
+} from './contracts/catalog-seller-drafts.facade';
+import { sellerFilePurgedSubscriptions } from './presentation/subscribers/seller-file-purged.subscriptions';
 import { ForgetDietReporter } from './application/use-cases/forget-diet-reporter.use-case';
 import {
   CATALOG_PRIVACY_FACADE,
@@ -1057,6 +1065,7 @@ const PORT = {
   pendingRevisionsReader: PENDING_PRODUCT_REVISIONS_READER,
   productOwnersReader: SELLER_PRODUCT_OWNERS_READER,
   sellersWithProductsReader: SELLERS_WITH_PRODUCTS_READER,
+  sellerDrafts: SELLER_DRAFTS_READER,
   productLinkingReader: PRODUCT_LINKING_READER,
   productGroupsReader: PRODUCT_GROUPS_READER,
   productCardsReader: PUBLISHED_PRODUCT_CARDS_READER,
@@ -3611,6 +3620,31 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     // Retention and erasure of the buyers' diet reports (FE-20261220-diet-report-retention-erasure).
     useCaseProvider(PurgeDietReports, { unitOfWork: true, dietReports: true, clock: true }),
+    // Seller sign-up PR 0.6b: what the purge of abandoned applications asks and deletes.
+    useCaseProvider(SellerDraftWorkQuery, { unitOfWork: true, sellerDrafts: true }),
+    {
+      provide: CATALOG_SELLER_DRAFTS_FACADE,
+      inject: [SellerDraftWorkQuery],
+      useFactory: (work: SellerDraftWorkQuery): CatalogSellerDraftsFacade => ({
+        sellerDraftWork: (context, sellerIds) => work.execute(context, { sellerIds }),
+      }),
+    },
+    useCaseProvider(PurgeSellerDrafts, {
+      unitOfWork: true,
+      sellerDrafts: true,
+      products: true,
+      offers: true,
+      offerFinder: true,
+      workingCopies: true,
+      sellUnits: true,
+      images: true,
+      objectStore: true,
+      outbox: true,
+      clock: true,
+    }),
+    registerSubscriptionsFrom('catalog', [PurgeSellerDrafts], (purge: PurgeSellerDrafts) =>
+      sellerFilePurgedSubscriptions(purge),
+    ),
     useCaseProvider(ForgetDietReporter, { unitOfWork: true, dietReports: true }),
     {
       provide: CATALOG_PRIVACY_FACADE,
@@ -5196,6 +5230,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
   ],
   exports: [
     CATALOG_PRIVACY_FACADE,
+    CATALOG_SELLER_DRAFTS_FACADE,
     CATALOG_WORK_QUEUE_FACADE,
     CATALOG_FACADE,
     CATALOG_INDEX_FACADE,

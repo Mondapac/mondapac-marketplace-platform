@@ -1,0 +1,886 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
+import { Client } from 'pg';
+import sharp from 'sharp';
+import request from 'supertest';
+import { PurgeSellerDrafts } from '../../src/modules/catalog/application/use-cases/purge-seller-drafts.use-case';
+import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
+import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
+import { LEGAL_PAGE_VERSIONS } from '../../src/modules/legal';
+import { PurgeSellerPrices } from '../../src/modules/pricing/application/use-cases/purge-seller-prices.use-case';
+import {
+  ABANDONED_APPLICATION_STORE,
+  APPLICATION_RETENTION_POLICY,
+  type AbandonedApplicationStore,
+  type ApplicationRetention,
+} from '../../src/modules/sellers/application/ports/abandoned-applications';
+import { BUSINESS_REGISTER_LOOKUPS } from '../../src/modules/sellers/application/ports/business-register-lookup';
+import {
+  MARKET_HOURS_SOURCE,
+  type MarketHours,
+} from '../../src/modules/sellers/application/ports/market-hours';
+import { REGISTER_LOOKUP_POLICY } from '../../src/modules/sellers/application/ports/register-lookup-policy';
+import { REVIEWER_NOTIFIER } from '../../src/modules/sellers/application/ports/reviewer-notifier';
+import {
+  SERVICE_AREAS,
+  type ServiceAreas,
+} from '../../src/modules/sellers/application/ports/seller-market-formats';
+import { BackfillSellerFiles } from '../../src/modules/sellers/application/use-cases/backfill-seller-files.use-case';
+import { ErasePurgedSellerAcceptances } from '../../src/modules/sellers/application/use-cases/erase-purged-seller-acceptances.use-case';
+import { ErasePurgedSellerAccess } from '../../src/modules/sellers/application/use-cases/erase-purged-seller-access.use-case';
+import { MyFileSaveAddress } from '../../src/modules/sellers/application/use-cases/my-file-save-address.use-case';
+import { MyFileSaveGeneral } from '../../src/modules/sellers/application/use-cases/my-file-save-general.use-case';
+import { MyFileSaveIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
+import { MyFileSaveSlug } from '../../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from '../../src/modules/sellers/application/use-cases/my-file-save-tax-registration.use-case';
+import { MyFileSubmit } from '../../src/modules/sellers/application/use-cases/my-file-submit.use-case';
+import { MyFileWithdraw } from '../../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
+import { PurgeAbandonedApplications } from '../../src/modules/sellers/application/use-cases/purge-abandoned-applications.use-case';
+import { ReviewApprove } from '../../src/modules/sellers/application/use-cases/review-approve.use-case';
+import { ReviewRecordManualCheck } from '../../src/modules/sellers/application/use-cases/review-record-manual-check.use-case';
+import { ReviewReject } from '../../src/modules/sellers/application/use-cases/review-reject.use-case';
+import { ReviewRequestChanges } from '../../src/modules/sellers/application/use-cases/review-request-changes.use-case';
+import { weekOfBusinessHours } from '../../src/modules/sellers/domain/store-schedule';
+import { abnScheme } from '../../src/modules/sellers/infrastructure/identifier-schemes/abn';
+import { zzCorpNoScheme } from '../../src/modules/sellers/infrastructure/identifier-schemes/zz-corp-no';
+import { MarketConfigRegisterLookups } from '../../src/modules/sellers/infrastructure/register-lookups';
+import {
+  FAKE_REGISTER_ADAPTER,
+  FakeRegisterLookup,
+} from '../../src/modules/sellers/infrastructure/register-lookups/fake';
+import { CLOCK } from '../../src/platform/clock/clock.module';
+import { OUTBOX_RELAY, type OutboxRelay } from '../../src/platform/events/event-bus';
+import { EVENT_DISPATCHER, type EventDispatcher } from '../../src/platform/events/event-delivery';
+import {
+  MAIL_TRANSPORT,
+  type MailMessage,
+  type MailTransport,
+} from '../../src/platform/mail/mail-transport';
+import { MemoryObjectStore } from '../../src/platform/storage/disk-object-store';
+import { OBJECT_STORE } from '../../src/platform/storage/object-store';
+import { RATE_LIMIT_COUNTERS } from '../../src/platform/rate-limit/rate-limit-counters';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import type { MemoryRateLimitCounters } from '../support/memory-rate-limit-counters';
+import { AGREED, PublishedSellerTerms } from '../support/seller-agreement';
+import { FixedRegisterLookupPolicy, validIdentifiers } from '../support/sellers-register-fakes';
+import { FakeNotifier } from '../support/sellers-submit-fakes';
+import { createTestApp } from '../support/test-app';
+import { panelHeaders, TEST_MARKETS } from '../support/test-config';
+import { marketOf } from './persistence-support';
+import { sellerPurgeOwnerTestDatabaseUrl, sellerPurgeTestDatabaseUrl } from './test-database';
+
+/** A version 7 UUID: catalog reads activity ids only in that form. */
+const v7 = (): string => uuidV7(Date.now(), randomBytes(10));
+
+// The purge of applications that were never approved (sellers design 8.4; seller sign-up PR 0.6b) on
+// PostgreSQL, for both Market fixtures, in the whole application: real sign-up, real submission and
+// review, drafting on, and the events delivered to identity, legal, catalog and pricing. It shows that
+// everything of an abandoned application goes, table by table, and that nothing of a seller that is
+// approved, suspended, waiting or being decided ever does, by the job or by the application's own SQL.
+// The clock of the application moves; nothing waits. Runs on its own copy of the run database.
+
+const PASSWORD = 'correct horse battery staple';
+const TOKEN_IN_URL = /#(ml1_[A-Za-z0-9_-]{43})$/m;
+const ORIGIN = '203.0.113.7';
+const T0 = '2026-10-08T00:00:00Z';
+
+/** One published claim term per Market: a store text is checked against the vocabulary. */
+const CLAIM_TERM = { AU: 'ausealed', ZZ: 'zzsealed' } as const;
+
+/** Store hours are on, with an ordinary week (the Market's switch starts off). */
+const MARKET_HOURS: MarketHours = {
+  enabled: true,
+  week: weekOfBusinessHours({ days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' })!,
+  acceptanceMinutes: 480,
+};
+
+class CapturingTransport implements MailTransport {
+  readonly sent: MailMessage[] = [];
+
+  send(message: MailMessage): Promise<void> {
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+}
+
+const tokenOf = (mail: MailMessage): string => {
+  const match = TOKEN_IN_URL.exec(mail.text);
+  if (match === null) throw new Error('the mail carries no link token');
+  return match[1]!;
+};
+
+const png = (width: number, height: number, background = '#1a7a5a') =>
+  sharp({ create: { width, height, channels: 3, background } })
+    .png()
+    .toBuffer();
+
+describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const clock = new FixedClock(Temporal.Instant.from(T0));
+  const transport = new CapturingTransport();
+  const ids = new SequenceIdGenerator(clock);
+  const registerPolicy = new FixedRegisterLookupPolicy();
+  const areas: ServiceAreas = {
+    areaFor: () => Promise.resolve({ code: 'test-area', sellerOnboardingEnabled: true }),
+    lookup: () => Promise.resolve(() => ({ code: 'test-area', sellerOnboardingEnabled: true })),
+  };
+  const PERIODS: ApplicationRetention = { unfinished: 180, rejected: 365 };
+  let retention: ApplicationRetention = PERIODS;
+  let app: NestExpressApplication;
+  let sql: Client;
+  let owner: Client;
+  let relay: OutboxRelay;
+  let dispatcher: EventDispatcher;
+  let store: MemoryObjectStore;
+  let reviewer: Id<'Account'>;
+  let logs: jest.SpyInstance[];
+  const http = () => request(app.getHttpServer());
+
+  const FIXTURE = {
+    AU: {
+      address: { line1: '1 George St', suburb: 'Brisbane', state: 'QLD', postcode: '4000' },
+      // Distinct valid numbers whose last digit the register fake answers `active` for.
+      identifiers: validIdentifiers(abnScheme, 11, 24, ['3']),
+    },
+    ZZ: {
+      address: { street: '1 Main', district: 'Central', prefecture: 'ZB', postalCode: '1000001' },
+      identifiers: validIdentifiers(zzCorpNoScheme, 9, 24, ['3']),
+    },
+  }[code];
+  let identifierNo = 0;
+  const GENERAL = {
+    storeName: 'Al Noor Grocer',
+    businessName: 'Al Noor Trading Pty Ltd',
+    phone: '+61 7 3000 0000',
+    contactEmail: 'shop.canary@example.com',
+  };
+
+  beforeAll(async () => {
+    sql = new Client({ connectionString: sellerPurgeTestDatabaseUrl() });
+    await sql.connect();
+    owner = new Client({ connectionString: sellerPurgeOwnerTestDatabaseUrl() });
+    await owner.connect();
+    logs = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
+      jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
+    );
+    registerPolicy.set(code, { kind: 'none' });
+    store = new MemoryObjectStore();
+    ({ app } = await createTestApp({
+      env: {
+        DATABASE_URL: sellerPurgeTestDatabaseUrl(),
+        SELLER_DRAFTING_BEFORE_APPROVAL: 'on',
+      },
+      panelOrigins: true,
+      override: (builder) =>
+        builder
+          .overrideProvider(CLOCK)
+          .useValue(clock)
+          .overrideProvider(APPLICATION_RETENTION_POLICY)
+          .useValue({ retentionOf: () => retention })
+          .overrideProvider(MAIL_TRANSPORT)
+          .useValue(transport)
+          .overrideProvider(OBJECT_STORE)
+          .useValue(store)
+          .overrideProvider(LEGAL_PAGE_VERSIONS)
+          .useValue(new PublishedSellerTerms())
+          .overrideProvider(SERVICE_AREAS)
+          .useValue(areas)
+          .overrideProvider(MARKET_HOURS_SOURCE)
+          .useValue({ read: () => Promise.resolve(MARKET_HOURS) })
+          .overrideProvider(REVIEWER_NOTIFIER)
+          .useValue(new FakeNotifier())
+          .overrideProvider(REGISTER_LOOKUP_POLICY)
+          .useValue(registerPolicy)
+          .overrideProvider(BUSINESS_REGISTER_LOOKUPS)
+          .useValue(
+            new MarketConfigRegisterLookups(
+              registerPolicy,
+              new Map([[FAKE_REGISTER_ADAPTER, new FakeRegisterLookup()]]),
+            ),
+          ),
+    }));
+    relay = app.get<OutboxRelay>(OUTBOX_RELAY);
+    dispatcher = app.get<EventDispatcher>(EVENT_DISPATCHER);
+    await app
+      .get(SeedRoles)
+      .execute(testCallContext(market, 'system', `db-purge-${randomUUID()}`), {});
+    reviewer = await newReviewer();
+    await seedFamily();
+    await seedClaimTerm();
+  });
+  afterAll(async () => {
+    await app.close();
+    await sql.end();
+    await owner.end();
+    logs.forEach((spy) => spy.mockRestore());
+  });
+  beforeEach(() => {
+    // ZZ approves at sign-up; here every seller of both Markets waits, as in a Market that reviews.
+    jest
+      .spyOn(MarketConfigIdentityPolicy.prototype, 'sellerApprovalRequired')
+      .mockReturnValue(true);
+    retention = PERIODS;
+  });
+
+  /** Publishes a vocabulary of one claim term in this Market's default locale (as the seed would). */
+  async function seedClaimTerm(): Promise<void> {
+    const typeId = randomUUID();
+    const revisionId = randomUUID();
+    const scope = [code, 'default'];
+    const locale = code === 'AU' ? 'en' : 'ja';
+    await owner.query('BEGIN');
+    try {
+      await owner.query(
+        `INSERT INTO certification.certification_types
+           (id, market_id, tenant_id, code, verification_mode, status, published_revision_id, version, created_at)
+         VALUES ($1, $2, $3, 'sp-claim', 'THIRD_PARTY_DOCUMENT', 'active', NULL, 1, $4)`,
+        [typeId, ...scope, T0],
+      );
+      await owner.query(
+        `INSERT INTO certification.certification_type_revisions
+           (id, market_id, tenant_id, type_id, revision_no, verification_mode, requires_issuer_registry,
+            requires_document, requires_expiry, default_basis, auto_approve_self_declaration,
+            badge_icon_key, author_account_id, created_at)
+         VALUES ($1, $2, $3, $4, 1, 'THIRD_PARTY_DOCUMENT', true, true, true, 'SELLER_REQUIRED', false,
+                 'halal', $5, $6)`,
+        [revisionId, ...scope, typeId, randomUUID(), T0],
+      );
+      await owner.query(
+        `INSERT INTO certification.type_revision_texts
+           (market_id, tenant_id, type_revision_id, locale, name, customer_description)
+         VALUES ($1, $2, $3, $4, 'Name', 'Description')`,
+        [...scope, revisionId, locale],
+      );
+      await owner.query(
+        `INSERT INTO certification.claim_terms (market_id, tenant_id, type_revision_id, locale, phrase)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [...scope, revisionId, locale, CLAIM_TERM[code]],
+      );
+      await owner.query(
+        'UPDATE certification.certification_types SET published_revision_id = $1 WHERE id = $2',
+        [revisionId, typeId],
+      );
+      await owner.query('COMMIT');
+    } catch (error) {
+      await owner.query('ROLLBACK');
+      throw error;
+    }
+  }
+
+  /** The published attribute family a product form needs. */
+  async function seedFamily(): Promise<void> {
+    const [familyId, revisionId] = [v7(), v7()];
+    await owner.query(
+      `INSERT INTO catalog.attribute_families
+         (id, market_id, tenant_id, code, status, created_by_kind, version, created_at)
+       VALUES ($1, $2, 'default', 'default', 'active', 'seed', 1, now())`,
+      [familyId, code],
+    );
+    await owner.query(
+      `INSERT INTO catalog.attribute_family_revisions
+         (id, market_id, tenant_id, family_id, revision_no, groups, author_kind, created_at)
+       VALUES ($1, $2, 'default', $3, 1, '[]', 'seed', now())`,
+      [revisionId, code, familyId],
+    );
+    await owner.query(
+      'UPDATE catalog.attribute_families SET published_revision_id = $1 WHERE id = $2',
+      [revisionId, familyId],
+    );
+  }
+
+  async function settle(): Promise<void> {
+    for (;;) {
+      const published = (await relay.runOnce()).published;
+      const claimed = (await dispatcher.runOnce()).claimed;
+      if (published === 0 && claimed === 0) return;
+    }
+  }
+
+  /** An active admin of this Market holding the platform administrator role. */
+  async function newReviewer(): Promise<Id<'Account'>> {
+    const id = `01990000-0000-7000-8000-${randomUUID().slice(-12)}` as Id<'Account'>;
+    const email = `reviewer.${id}@purge.example`;
+    await owner.query(
+      `INSERT INTO identity.accounts (id, market_id, tenant_id, population, email,
+         email_normalized, display_name, status, email_verified_at, signed_up_at, version, created_at)
+       VALUES ($1, $2, 'default', 'admin', $3, $3, 'Reviewer', 'active', now(), now(), 1, now())`,
+      [id, code, email],
+    );
+    await owner.query(
+      `INSERT INTO identity.password_credentials (market_id, tenant_id, account_id, password_hash, changed_at)
+       VALUES ($1, 'default', $2, '$argon2id$v=19$m=65536,t=3,p=1$c2FsdHNhbHRzYWx0c2FsdA$dGFn', now())`,
+      [code, id],
+    );
+    await owner.query(
+      `INSERT INTO identity.role_assignments (id, market_id, tenant_id, account_id, role_id,
+         assigned_by_account_id, assigned_at, version)
+       SELECT $3::uuid, market_id, tenant_id, $2::uuid, id, NULL, now(), 1 FROM identity.roles
+        WHERE market_id = $1 AND scope = 'platform' AND seed_code = 'platform-administrator'`,
+      [code, id, randomUUID()],
+    );
+    return id;
+  }
+
+  const admin = (): CallContext =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: reviewer,
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      `db-purge-${randomUUID()}`,
+    );
+
+  async function signUpSeller(email = `Seller.Owner+${randomUUID()}@Example.com`): Promise<{
+    email: string;
+    sellerId: Id<'Seller'>;
+    headers: Record<string, string>;
+  }> {
+    const post = (path: string, body: object) =>
+      http()
+        .post(`/identity/seller/${path}`)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'seller') })
+        .send(body);
+    // Every sign-up of this file comes from one address: each starts with the whole allowance.
+    await owner.query('DELETE FROM identity.sign_in_throttles WHERE market_id = $1', [code]);
+    app.get<MemoryRateLimitCounters>(RATE_LIMIT_COUNTERS).reset();
+    expect(
+      (await post('sign-up', { displayName: 'Amina Rahman', email, password: PASSWORD })).status,
+    ).toBe(202);
+    await settle();
+    const mail = transport.sent.filter((message) => message.to === email).at(-1)!;
+    const confirmed = await post('confirm-email', { token: tokenOf(mail), password: PASSWORD });
+    expect(confirmed.status).toBe(200);
+    await settle();
+    const { rows } = await sql.query<{ seller_id: string; account_id: string }>(
+      `SELECT m.seller_id, m.account_id FROM identity.seller_memberships m
+         JOIN identity.accounts a ON a.market_id = m.market_id AND a.id = m.account_id
+        WHERE a.market_id = $1 AND a.email_normalized = $2 AND a.status = 'active'`,
+      [code, email.toLowerCase()],
+    );
+    const [cookie] = (confirmed.headers['set-cookie'] as unknown as string[])[0]!.split(';', 1);
+    return {
+      email,
+      sellerId: rows[0]!.seller_id as Id<'Seller'>,
+      headers: {
+        'x-market-id': code,
+        ...panelHeaders(code, 'seller'),
+        cookie: cookie!,
+        'x-csrf-token': (confirmed.body as { csrfToken: string }).csrfToken,
+      },
+    };
+  }
+
+  /** A seller whose file is complete and was sent, waiting for the reviewer. */
+  async function waitingSeller(
+    given: { readonly email?: string; readonly slug?: string } = {},
+  ): Promise<{
+    email: string;
+    sellerId: Id<'Seller'>;
+    headers: Record<string, string>;
+    slug: string;
+    revisionId: string;
+    context: CallContext;
+  }> {
+    const { email, sellerId, headers } = await signUpSeller(given.email);
+    const { rows } = await sql.query<{ account_id: string }>(
+      'SELECT account_id FROM identity.seller_memberships WHERE seller_id = $1',
+      [sellerId],
+    );
+    const context = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: rows[0]!.account_id as Id<'Account'>,
+        sessionId: ids.next<'Session'>(),
+        sellerId,
+      }),
+      `db-purge-${randomUUID()}`,
+    );
+    const slug = given.slug ?? `shop-${randomUUID().slice(0, 8)}`;
+    // The mandatory choice of activities (plain ids, no foreign key).
+    await owner.query(
+      `INSERT INTO sellers.seller_activity_requests
+         (market_id, tenant_id, seller_id, main_activity_id, extra_activity_ids, requested_by, requested_at)
+       SELECT market_id, tenant_id, seller_id, $3::uuid, '{}', $4::uuid, $5
+         FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
+      [code, sellerId, v7(), randomUUID(), clock.now().toString()],
+    );
+    for (const step of [
+      await app.get(MyFileSaveGeneral).execute(context, GENERAL),
+      await app.get(MyFileSaveAddress).execute(context, { address: FIXTURE.address }),
+      await app.get(MyFileSaveSlug).execute(context, { slug }),
+      await app
+        .get(MyFileSaveIdentifier)
+        .execute(context, { identifier: FIXTURE.identifiers[identifierNo++]!, origin: ORIGIN }),
+    ]) {
+      expect(step.ok).toBe(true);
+    }
+    const { rows: files } = await sql.query<{ version: number }>(
+      'SELECT version FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2',
+      [code, sellerId],
+    );
+    const answered = await app.get(MyFileSaveTaxRegistration).execute(context, {
+      registered: false,
+      effectiveFrom: null,
+      expectedVersion: files[0]!.version,
+    });
+    expect(answered.ok).toBe(true);
+    expect(
+      (await app.get(MyFileSubmit).execute(context, { agreed: AGREED, origin: ORIGIN })).ok,
+    ).toBe(true);
+    const { rows: revisions } = await sql.query<{ id: string }>(
+      'SELECT id FROM sellers.business_file_revisions WHERE market_id = $1 AND seller_id = $2',
+      [code, sellerId],
+    );
+    return { email, sellerId, headers, slug, revisionId: revisions[0]!.id, context };
+  }
+
+  async function approve({
+    sellerId,
+    revisionId,
+  }: {
+    readonly sellerId: Id<'Seller'>;
+    readonly revisionId: string;
+  }): Promise<void> {
+    // ADR-0040 decision 4: an approval needs the seller's main activity (a plain id, no foreign key).
+    await owner.query(
+      `INSERT INTO sellers.seller_business_activities
+         (market_id, tenant_id, seller_id, activity_id, is_main, assigned_by, assigned_at)
+       SELECT market_id, tenant_id, seller_id, $3::uuid, true, $4::uuid, now()
+         FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
+      [code, sellerId, v7(), randomUUID()],
+    );
+    const first = await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId });
+    if (!first.ok) {
+      expect(first.error.code).toBe('review.manual-register-check-required');
+      expect(
+        (
+          await app.get(ReviewRecordManualCheck).execute(admin(), {
+            sellerId,
+            revisionId,
+            observedOutcome: 'active',
+          })
+        ).ok,
+      ).toBe(true);
+      const second = await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId });
+      expect(second).toMatchObject({ ok: true });
+    }
+    await settle();
+  }
+
+  const image = async (width: number, height: number) => ({
+    data: (
+      await sharp({ create: { width, height, channels: 3, background: '#1a7a5a' } })
+        .png()
+        .toBuffer()
+    ).toString('base64'),
+  });
+  const system = () => testCallContext(market, 'system', `db-purge-${randomUUID()}`);
+  const setState = (sellerId: string, state: string) =>
+    owner.query(
+      `UPDATE identity.seller_access SET state = $3 WHERE market_id = $1 AND seller_id = $2`,
+      [code, sellerId, state],
+    );
+  const pass = (days: number) => clock.advance(Temporal.Duration.from({ hours: 24 * days }));
+  const purge = async () => {
+    const result = await app.get(PurgeAbandonedApplications).execute(system());
+    if (!result.ok) throw new Error('refused');
+    return result.value;
+  };
+
+  /** Every table with a column that names a seller, with the number of this seller's rows. */
+  async function rowsOf(sellerId: string): Promise<Record<string, number>> {
+    const { rows: columns } = await owner.query<{ name: string; col: string }>(
+      `SELECT format('%I.%I', c.table_schema, c.table_name) AS name, c.column_name AS col
+         FROM information_schema.columns c
+         JOIN information_schema.tables t USING (table_schema, table_name)
+        WHERE c.column_name IN ('seller_id', 'owner_seller_id') AND c.data_type = 'uuid'
+          AND t.table_type = 'BASE TABLE' ORDER BY 1`,
+    );
+    const { rows } = await owner.query<{ name: string; n: number }>(
+      columns
+        .map(
+          ({ name, col }) =>
+            `SELECT '${name}' AS name, count(*)::int AS n FROM ${name} WHERE ${col} = $1`,
+        )
+        .join(' UNION ALL '),
+      [sellerId],
+    );
+    return Object.fromEntries(rows.filter((row) => row.n > 0).map((row) => [row.name, row.n]));
+  }
+
+  /** Hours, a profile with a logo, and one priced product draft with a photo, over HTTP. */
+  async function draftEverything({ headers }: { readonly headers: Record<string, string> }) {
+    const send = (method: 'put' | 'post' | 'delete', route: string, body: object = {}) =>
+      http()[method](route).set(headers).send(body);
+    const page = await http().get('/sellers/store-profile').set(headers);
+    const { defaultLocale } = page.body as { defaultLocale: string };
+    const saved = await send('put', '/sellers/store-profile', {
+      expectedVersion: 0,
+      about: { [defaultLocale]: 'We bake bread.' },
+      logo: await image(300, 300),
+    });
+    expect(saved.status).toBe(200);
+    const hours = await send('put', '/sellers/store-hours', {
+      expectedVersion: 0,
+      week: [{ startDay: 1, startMinute: 600, lengthMinutes: 480 }],
+      specialDays: [{ date: clockDate(30), periods: [] }],
+    });
+    expect(hours.status).toBe(200);
+    const create = async (sellerSku: string) => {
+      const created = await send('post', '/catalog/seller/products', {
+        typeCode: 'simple',
+        sellerSku,
+        conditionCode: 'new',
+        description: {},
+      });
+      expect(created.status).toBe(201);
+      return created.body as { productId: string; offerId: string; variantIds: string[] };
+    };
+    const { productId, offerId, variantIds } = await create('SKU-1');
+    const named = await send('put', `/catalog/seller/products/${productId}/draft`, {
+      content: { texts: { [defaultLocale]: { name: 'Sourdough loaf' } } },
+      variantIds,
+    });
+    expect(named.status).toBe(200);
+    const photo = await send(
+      'post',
+      `/catalog/seller/products/${productId}/images`,
+      await image(600, 400),
+    );
+    expect(photo.status).toBe(201);
+    const prices = `/pricing/seller/offers/${offerId}`;
+    const { currency } = (await http().get(`${prices}/prices`).set(headers)).body as {
+      currency: string;
+    };
+    let expectedVersion: number | null = null;
+    for (const amount of ['100', '900']) {
+      const priced = await send('put', `${prices}/variants/${variantIds[0]!}/regular-price`, {
+        amount,
+        currency,
+        expectedVersion,
+      });
+      expect(priced.status).toBe(200);
+      expectedVersion = (priced.body as { seriesVersion: number }).seriesVersion;
+    }
+    await settle();
+    return { productId, offerId };
+  }
+  const clockDate = (days: number) =>
+    clock
+      .now()
+      .add({ hours: 24 * days })
+      .toZonedDateTimeISO('UTC')
+      .toPlainDate()
+      .toString();
+
+  /** Tables whose rows of a purged seller stay, each for a reason the data design gives. */
+  const LEFT_AFTER_A_PURGE = [
+    'catalog.offers',
+    'catalog.products',
+    'pricing.purged_sellers',
+    'sellers.purged_applications',
+  ];
+
+  it('deletes everything of an application left with a changes request, in every module', async () => {
+    const seller = await waitingSeller();
+    const { sellerId, revisionId, slug, context, email } = seller;
+    const { productId } = await draftEverything(seller);
+    expect(
+      await app.get(ReviewRequestChanges).execute(admin(), {
+        sellerId,
+        revisionId,
+        changes: [{ part: 'business-name', reason: 'incorrect', note: 'canary note' }],
+      }),
+    ).toMatchObject({ ok: true });
+    await settle();
+    const before = await rowsOf(sellerId);
+    expect(Object.keys(before)).toEqual(
+      expect.arrayContaining([
+        'catalog.products',
+        'identity.seller_memberships',
+        'legal.seller_acceptances',
+        'pricing.price_series',
+        'sellers.business_file_revisions',
+        'sellers.change_requests',
+        'sellers.seller_activity_requests',
+        'sellers.shop_slugs',
+        'sellers.store_hours',
+        'sellers.store_images',
+      ]),
+    );
+    expect(store.objects.size).toBeGreaterThan(0);
+
+    // No period, or not yet over it: nothing changes at all.
+    pass(179);
+    expect(await purge()).toMatchObject({ unfinished: 0, rejected: 0 });
+    pass(2);
+    retention = { unfinished: null, rejected: null };
+    expect(await purge()).toMatchObject({ unfinished: 0, rejected: 0, kept: 0 });
+    expect(await rowsOf(sellerId)).toEqual(before);
+
+    retention = PERIODS;
+    expect(await purge()).toMatchObject({ unfinished: 1, rejected: 0, failed: 0 });
+    // Until the events arrive the other modules still have theirs; the session opens no file.
+    expect((await rowsOf(sellerId))['legal.seller_acceptances']).toBe(2);
+    expect(await app.get(MyFileSaveGeneral).execute(context, GENERAL)).toMatchObject({ ok: false });
+    await settle();
+
+    const left = await rowsOf(sellerId);
+    expect(Object.keys(left).filter((name) => !name.startsWith('identity.'))).toEqual(
+      LEFT_AFTER_A_PURGE,
+    );
+    expect(left).not.toHaveProperty(['identity.seller_memberships']);
+    expect([...store.objects.keys()].filter((key) => key.includes(sellerId))).toEqual([]);
+    expect([...store.objects.keys()].filter((key) => key.includes(productId))).toEqual([]);
+    const { rows: shells } = await owner.query(
+      `SELECT p.status, o.deleted_at IS NOT NULL AS deleted,
+              (SELECT count(*)::int FROM catalog.product_working_copies w WHERE w.product_id = p.id)
+              + (SELECT count(*)::int FROM catalog.product_images i WHERE i.product_id = p.id) AS content
+         FROM catalog.products p JOIN catalog.offers o ON o.product_id = p.id WHERE p.id = $1`,
+      [productId],
+    );
+    expect(shells).toEqual([{ status: 'discarded', deleted: true, content: 0 }]);
+    const { rows: marks } = await sql.query(
+      `SELECT reason, access_erased_at IS NOT NULL AS erased FROM sellers.purged_applications
+        WHERE market_id = $1 AND seller_id = $2`,
+      [code, sellerId],
+    );
+    expect(marks).toEqual([{ reason: 'unfinished', erased: true }]);
+    const { rows: audits } = await owner.query<{ after: unknown }>(
+      `SELECT after FROM platform.audit_log WHERE action = 'sellers.seller-file.purged' AND target_id = $1`,
+      [sellerId],
+    );
+    expect(audits).toMatchObject([{ after: { reason: 'unfinished', keptDays: 180 } }]);
+    expect(JSON.stringify(audits)).not.toMatch(/canary|noor/i);
+
+    // Again, in any order: nothing more happens, and nothing brings the file back.
+    expect(await purge()).toMatchObject({ unfinished: 0, rejected: 0, accessNotErased: 0 });
+    const causeEventId = v7();
+    for (const again of [
+      await app.get(PurgeSellerPrices).execute(system(), { sellerId, causeEventId }),
+      await app.get(PurgeSellerDrafts).execute(system(), { sellerId }),
+      await app.get(ErasePurgedSellerAcceptances).execute(system(), { sellerId }),
+      await app.get(ErasePurgedSellerAccess).execute(system(), { sellerId }),
+      await app.get(BackfillSellerFiles).execute(system(), {}),
+    ]) {
+      expect(again.ok).toBe(true);
+    }
+    await settle();
+    expect(await rowsOf(sellerId)).toEqual(left);
+
+    // The person starts again with the same address of mail and of the store.
+    const fresh = await waitingSeller({ email, slug });
+    expect(fresh.sellerId).not.toBe(sellerId);
+  });
+
+  it('never touches a seller that is approved, suspended, waiting, being decided or at work', async () => {
+    const approved = await waitingSeller();
+    await draftEverything(approved);
+    await approve(approved);
+    const suspended = await waitingSeller();
+    await approve(suspended);
+    await setState(suspended.sellerId, 'suspended');
+    const waiting = await waitingSeller();
+    // A decision began and identity has not answered; the pending revision is gone from the picture.
+    const deciding = await waitingSeller();
+    expect((await app.get(MyFileWithdraw).execute(deciding.context, {})).ok).toBe(true);
+    await owner.query(
+      `UPDATE sellers.seller_files
+          SET decision_intent = 'reject-requested', decision_attempt_id = $3,
+              decision_revision_id = $4, decision_intent_since = $5, version = version + 1
+        WHERE market_id = $1 AND seller_id = $2`,
+      [code, deciding.sellerId, v7(), deciding.revisionId, clock.now().toString()],
+    );
+    // Withdrawn, and at work on nothing but opening hours, or on nothing but a price.
+    const working = await waitingSeller();
+    expect((await app.get(MyFileWithdraw).execute(working.context, {})).ok).toBe(true);
+    const pricing = await waitingSeller();
+    await draftEverything(pricing);
+    expect((await app.get(MyFileWithdraw).execute(pricing.context, {})).ok).toBe(true);
+    const all = [approved, suspended, waiting, deciding, working, pricing];
+
+    pass(3000);
+    const at = clock.now().toString();
+    await owner.query(
+      `INSERT INTO sellers.store_hours (seller_id, market_id, tenant_id, version, hours_version, updated_at, updated_by_account_id)
+       SELECT seller_id, market_id, tenant_id, 1, 1, $2, seller_id FROM sellers.seller_files WHERE seller_id = $1`,
+      [working.sellerId, at],
+    );
+    await owner.query('UPDATE pricing.price_series SET created_at = $2 WHERE seller_id = $1', [
+      pricing.sellerId,
+      at,
+    ]);
+    const before = await Promise.all(all.map(({ sellerId }) => rowsOf(sellerId)));
+    // Whatever identity says of them: the file itself keeps the approved, waiting and decided ones.
+    for (const state of ['own', 'pending', 'rejected']) {
+      if (state !== 'own') {
+        for (const { sellerId } of [approved, suspended, waiting, deciding]) {
+          await setState(sellerId, state);
+        }
+      }
+      expect(await purge()).toMatchObject({ unfinished: 0, rejected: 0, failed: 0 });
+    }
+    await settle();
+    expect(await Promise.all(all.map(({ sellerId }) => rowsOf(sellerId)))).toEqual(before);
+  });
+
+  it('is refused by the database for an approved, waiting or decided seller, and without the mark', async () => {
+    const approved = await waitingSeller();
+    await draftEverything(approved);
+    await approve(approved);
+    const waiting = await waitingSeller();
+    const draft = await waitingSeller();
+    expect((await app.get(MyFileWithdraw).execute(draft.context, {})).ok).toBe(true);
+    const mark = (sellerId: string) =>
+      `INSERT INTO sellers.purged_applications (seller_id, market_id, tenant_id, reason, purged_at)
+       VALUES ('${sellerId}', '${code}', 'default', 'unfinished', now())`;
+    const refused = { code: '23001' };
+    for (const { sellerId } of [approved, waiting, { sellerId: v7() }]) {
+      for (const client of [sql, owner]) {
+        await expect(client.query(mark(sellerId))).rejects.toMatchObject(refused);
+      }
+    }
+
+    const { rows: guarded } = await owner.query<{ name: string }>(
+      `SELECT format('%I.%I', n.nspname, c.relname) AS name FROM pg_trigger t
+         JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE t.tgname LIKE '%_delete_only_when_purged' ORDER BY 1`,
+    );
+    expect(guarded).toHaveLength(19);
+    let met = 0;
+    for (const { name } of guarded) {
+      for (const { sellerId } of [approved, waiting, draft]) {
+        const { rows } = await sql.query(`SELECT 1 FROM ${name} WHERE seller_id = $1`, [sellerId]);
+        if (rows.length === 0) continue;
+        met += 1;
+        await expect(
+          sql.query(`DELETE FROM ${name} WHERE seller_id = $1`, [sellerId]),
+        ).rejects.toMatchObject(refused);
+      }
+    }
+    expect(met).toBeGreaterThan(12);
+    await expect(
+      sql.query(
+        `DELETE FROM pricing.regular_price_records r USING pricing.price_series s
+          WHERE s.id = r.series_id AND s.seller_id = $1`,
+        [approved.sellerId],
+      ),
+    ).rejects.toMatchObject(refused);
+    // Another Market's mark opens nothing, and a mark is never taken back or moved.
+    await expect(
+      sql.query(mark(draft.sellerId).replace(`'${code}'`, `'${code === 'AU' ? 'ZZ' : 'AU'}'`)),
+    ).rejects.toMatchObject(refused);
+    for (const change of [
+      'DELETE FROM sellers.purged_applications',
+      `UPDATE sellers.purged_applications SET reason = 'rejected'`,
+      'DELETE FROM pricing.purged_sellers',
+    ]) {
+      await expect(sql.query(change)).rejects.toMatchObject({ code: '42501' });
+    }
+  });
+
+  it('lets the seller win when it acts between the selection and the deletion', async () => {
+    const unitOfWork = app.get<UnitOfWork>(UNIT_OF_WORK, { strict: false });
+    const abandoned = app.get<AbandonedApplicationStore>(ABANDONED_APPLICATION_STORE, {
+      strict: false,
+    });
+    const seller = await waitingSeller();
+    const { sellerId, context } = seller;
+    expect((await app.get(MyFileWithdraw).execute(context, {})).ok).toBe(true);
+    pass(200);
+    const now = clock.now();
+    const before = now.subtract({ hours: 24 * 180 });
+    const select = async () => {
+      const page = await unitOfWork.run(market, async () =>
+        ok(await abandoned.page(market, { before, now }, null, 100)),
+      );
+      return page.ok ? page.value.find((row) => row.sellerId === sellerId) : undefined;
+    };
+    const tryPurge = async (found: NonNullable<Awaited<ReturnType<typeof select>>>) => {
+      const rows = await rowsOf(sellerId);
+      const unit = await unitOfWork.run<void, 'kept'>(market, async () => {
+        const purged = await abandoned.purge(market, found, 'unfinished', before, now);
+        return purged === null ? { ok: false, error: 'kept' } : ok(undefined);
+      });
+      expect(unit).toEqual({ ok: false, error: 'kept' });
+      expect(await rowsOf(sellerId)).toEqual(rows);
+    };
+
+    // Work that does not change the file: the check under the lock sees it.
+    const found = (await select())!;
+    await owner.query(
+      `INSERT INTO sellers.store_hours (seller_id, market_id, tenant_id, version, hours_version, updated_at, updated_by_account_id)
+       SELECT seller_id, market_id, tenant_id, 1, 1, $2, seller_id FROM sellers.seller_files WHERE seller_id = $1`,
+      [sellerId, now.toString()],
+    );
+    await tryPurge(found);
+    await owner.query('DELETE FROM sellers.store_hours WHERE seller_id = $1', [sellerId]);
+
+    // A submission: the version of the selection is gone.
+    const again = (await select())!;
+    expect(
+      (await app.get(MyFileSubmit).execute(context, { agreed: AGREED, origin: ORIGIN })).ok,
+    ).toBe(true);
+    await tryPurge(again);
+    expect(await select()).toBeUndefined();
+  });
+
+  it('one of a submission and the purge at the same moment wins, never both', async () => {
+    const seller = await waitingSeller();
+    const { sellerId, context } = seller;
+    expect((await app.get(MyFileWithdraw).execute(context, {})).ok).toBe(true);
+    pass(200);
+    const [, sent] = await Promise.all([
+      purge(),
+      app
+        .get(MyFileSubmit)
+        .execute(context, { agreed: AGREED, origin: ORIGIN })
+        .then(
+          (result) => result.ok,
+          () => false,
+        ),
+    ]);
+    await settle();
+    const { rows } = await sql.query(
+      `SELECT (SELECT count(*)::int FROM sellers.seller_files WHERE seller_id = $1) AS files,
+              (SELECT count(*)::int FROM sellers.purged_applications WHERE seller_id = $1) AS purged,
+              (SELECT count(*)::int FROM sellers.business_file_revisions
+                WHERE seller_id = $1 AND status = 'pending') AS pending`,
+      [sellerId],
+    );
+    expect(rows).toEqual([{ files: Number(sent), purged: Number(!sent), pending: Number(sent) }]);
+  });
+
+  it('keeps a rejected application for its own, longer period', async () => {
+    const { sellerId, revisionId, slug } = await waitingSeller();
+    expect(
+      await app.get(ReviewReject).execute(admin(), { sellerId, revisionId, reason: 'No' }),
+    ).toMatchObject({ ok: true });
+    await settle();
+    pass(364);
+    expect(await purge()).toMatchObject({ rejected: 0 });
+    pass(2);
+    expect(await purge()).toMatchObject({ rejected: 1, failed: 0 });
+    await settle();
+    const left = await rowsOf(sellerId);
+    expect(Object.keys(left).filter((name) => !name.startsWith('identity.'))).toEqual([
+      'pricing.purged_sellers',
+      'sellers.purged_applications',
+    ]);
+    const { rows } = await sql.query('SELECT 1 FROM sellers.shop_slugs WHERE slug = $1', [slug]);
+    expect(rows).toEqual([]);
+  });
+});

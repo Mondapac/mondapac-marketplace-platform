@@ -20,6 +20,7 @@ import type { SellerAcceptanceDependencies } from './seller-acceptance-flow';
 import { InMemorySellerAcceptances } from './testing/in-memory-seller-acceptances';
 import { AcceptSellerDocuments } from './use-cases/accept-seller-documents.use-case';
 import { AdminSellerAcceptance } from './use-cases/admin-seller-acceptance.use-case';
+import { EraseSellerAcceptances } from './use-cases/erase-seller-acceptances.use-case';
 import { ViewSellerDocuments } from './use-cases/view-seller-documents.use-case';
 
 // The seller's acceptance of the Seller terms and the licence statement, in memory on both Market
@@ -97,6 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
       new ViewSellerDocuments(gate, deps),
       new AcceptSellerDocuments(gate, deps),
       new AdminSellerAcceptance(gate, deps),
+      new EraseSellerAcceptances(gate, deps),
     );
   });
 
@@ -107,6 +109,27 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
         sellerTerms: { versionNo: 3, publishedAt: T0 },
         licenceStatement: { versionNo: 1, text: LICENCE_STATEMENT.text },
       },
+    });
+  });
+
+  it('erases every acceptance of one purged seller, for the system only', async () => {
+    const other = id<'Seller'>(0x52);
+    expect((await facade.acceptSellerDocuments(owner, NOW)).ok).toBe(true);
+    expect((await facade.acceptSellerDocuments(as('seller', OWNER, other), NOW)).ok).toBe(true);
+    for (const caller of [owner, as('admin'), as('customer')]) {
+      expect(await facade.eraseSellerAcceptances(caller, SELLER)).toMatchObject({ ok: false });
+    }
+    expect(store.rows).toHaveLength(4);
+
+    const system = testCallContext(market, 'system', 'acc-system-abcd');
+    expect(await facade.eraseSellerAcceptances(system, SELLER)).toEqual({
+      ok: true,
+      value: { erased: 2 },
+    });
+    expect(store.rows.map((row) => row.sellerId)).toEqual([other, other]);
+    expect(await facade.eraseSellerAcceptances(system, SELLER)).toEqual({
+      ok: true,
+      value: { erased: 0 },
     });
   });
 
