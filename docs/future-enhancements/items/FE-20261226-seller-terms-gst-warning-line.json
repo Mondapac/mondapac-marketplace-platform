@@ -2,10 +2,10 @@
   "id": "FE-20261226-seller-terms-gst-warning-line",
   "area": "seller",
   "title": "Remove \"The warning is not in use yet\" from the GST clause of the Seller terms",
-  "desc": "Lawyer answer 26: a GST status that does not match the register gives a warning and sales stay open. The clause (section 3 of the AU Seller terms draft) says the warning is not in use yet, because the built gate closes sales and its switch sellers.taxRegistrationGate.enforced is off. The change to a warning is a PR of its own; ADR-0073 decision 3.1 must follow it.",
+  "desc": "Lawyer answer 26: a GST status that does not match the register gives a warning and sales stay open. Done in PR 2596: a difference only warns, ADR-0073 decisions 3.1 and 3.8 say so, and the sentence is out of section 3 of the AU Seller terms draft.",
   "src": "PR 2595, reviews by Hassan and Hadi, 26 Dec 2026",
   "date": "2026-12-26",
-  "trig": "When the GST warning is switched on; never switch the gate on while it still closes sales",
+  "trig": "Done with PR 2596",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }
