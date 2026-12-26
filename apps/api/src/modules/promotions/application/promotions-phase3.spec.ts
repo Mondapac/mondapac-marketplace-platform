@@ -11,6 +11,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { cashbackBody, promotionBody } from '../../../../../seller/src/customers/perk-bodies';
 import { olderReferralPromotion } from '../../../../test/support/older-referral';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
@@ -54,6 +55,7 @@ import { ViewFreeShippingThreshold } from './use-cases/view-free-shipping-thresh
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
+import { EditOwnPromotion } from './use-cases/edit-own-promotion.use-case';
 import { EditPromotion } from './use-cases/edit-promotion.use-case';
 import { ListCustomerPromotionCredits } from './use-cases/list-customer-promotion-credits.use-case';
 import { ListCustomerPromotionUsages } from './use-cases/list-customer-promotion-usages.use-case';
@@ -768,6 +770,65 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       p3.exclusiveCustomers.sellers.set(REFERRER, SELLER);
       await quote(cart());
       expect(p3.exclusiveCustomers.reads).toBe(0);
+    });
+
+    describe('made by the forms of the seller panel, which name no start', () => {
+      const discount = (endsAt: string | null = null) =>
+        promotionBody({
+          name: 'For our customers',
+          reward: { kind: 'PERCENT', bps: 1000 },
+          startsAt: null,
+          endsAt,
+        });
+      const cashback = () =>
+        cashbackBody({
+          name: 'Exclusive cashback',
+          bps: 500,
+          capMinor: '400',
+          startsAt: null,
+          endsAt: null,
+        });
+
+      it('starts the discount when it is made, and applies it at once', async () => {
+        const made = await sellerCreate(discount());
+        expect(made).toMatchObject({ status: 'ACTIVE', startsAt: T0, endsAt: null });
+        p3.exclusiveCustomers.sellers.set(REFERRER, SELLER);
+        expect((await quote(cart())).totals.goodsDiscount).toBe(1000n);
+      });
+
+      it('starts the cashback when it is made', async () => {
+        expect(await sellerCreate(cashback())).toMatchObject({ status: 'ACTIVE', startsAt: T0 });
+      });
+
+      it('still refuses an end before that start', async () => {
+        const past = T0.subtract(DAY).toString();
+        expect(fields(await make(CreateOwnPromotion).execute(seller(), discount(past)))).toEqual([
+          'endsAt:before-start',
+        ]);
+      });
+
+      it('asks for the start of an edit, of any other promotion and of an admin', async () => {
+        const made = await sellerCreate(discount());
+        expect(
+          fields(
+            await make(EditOwnPromotion).execute(seller(), {
+              promotionId: made.id,
+              ...discount(),
+            }),
+          ),
+        ).toContain('startsAt:required');
+        expect(
+          fields(
+            await make(CreateOwnPromotion).execute(seller(), {
+              ...discount(),
+              segment: { kind: 'SELLER_NEW' },
+            }),
+          ),
+        ).toContain('startsAt:required');
+        expect(fields(await make(CreatePromotion).execute(admin(), discount()))).toContain(
+          'startsAt:required',
+        );
+      });
     });
 
     it('is held to the seller maximum and takes no days, zones, platform money or test mode', async () => {
