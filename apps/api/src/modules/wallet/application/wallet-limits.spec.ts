@@ -145,7 +145,7 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s", (code) => {
           ok: true,
         });
       }
-      clock.advance({ hours: 72 });
+      clock.advance(Temporal.Duration.from({ hours: 72 }));
       const after = await inForce();
       for (const [other, read] of Object.entries(readers)) {
         expect([other, read(after)]).toEqual([other, other === setting ? amount : read(before)]);
@@ -203,7 +203,7 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s", (code) => {
   it('records who raised a staff cap, who approved it, and tells the admins at every step', async () => {
     const asked = await change('admin-issue-cap', starting.adminIssueCapMinor + 1n);
     if (!asked.ok) throw new Error(asked.error.code);
-    clock.advance({ hours: 5 });
+    clock.advance(Temporal.Duration.from({ hours: 5 }));
     expect(await approveLimit(deps, as(SARA), { id: asked.value.id })).toEqual({
       ok: false,
       error: { code: 'limit.second-admin-required' },
@@ -225,9 +225,9 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s", (code) => {
     ]);
     // The text of the reason stays on the row.
     expect(JSON.stringify(audit)).not.toContain(REASON);
-    clock.advance({ hours: 71 });
+    clock.advance(Temporal.Duration.from({ hours: 71 }));
     expect(await announceStartedLimits({ ...deps, outbox, repository }, system())).toEqual(ok(0));
-    clock.advance({ hours: 1 });
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
     expect(await announceStartedLimits({ ...deps, outbox, repository }, system())).toEqual(ok(1));
     expect(await announceStartedLimits({ ...deps, outbox, repository }, system())).toEqual(ok(0));
     expect(
@@ -247,7 +247,7 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s", (code) => {
     const asked = await change('balance-cap', starting.balanceCapMinor + 1n);
     if (!asked.ok) throw new Error(asked.error.code);
     await cancelLimit(deps, as(OMAR), { id: asked.value.id, reason: REASON });
-    clock.advance({ hours: 100 });
+    clock.advance(Temporal.Duration.from({ hours: 100 }));
     expect(await inForce()).toEqual(starting);
     expect(await announceStartedLimits({ ...deps, outbox, repository }, system())).toEqual(ok(0));
     expect(news().at(-1)).toEqual({ setting: 'balance-cap', news: 'cancelled' });
