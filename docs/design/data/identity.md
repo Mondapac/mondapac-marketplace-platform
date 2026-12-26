@@ -699,6 +699,23 @@ request it follows; no foreign key, that row lives about an hour), `started_at`,
 CHECK: a row whose address had an account names no seller. Unique `(market_id, request_id)`; index
 `(market_id, started_at, id)` for the hourly read and the purge. No address, name or account id. Kept 35 days.
 
+### 3.16 `identity.one_tap_tokens` (Google One Tap, guest sign-up phase 4, 26 Dec 2026)
+
+What makes a Google One Tap credential and the confirm step work once. Columns: `market_id`, `tenant_id`,
+`purpose` (`nonce` or `ticket`; CHECK), `token_hash` (SHA-256, 32 bytes; CHECK), `provider` (CHECK: `google`),
+`subject` and `email` (both set on a ticket, both null on a nonce; CHECK), `expires_at`, `created_at`. Primary key
+`(market_id, purpose, token_hash)`: single use, and the only lookup. Index `(market_id, expires_at)`: the purge.
+
+- `nonce`: a credential that gave an answer. The row is written in the unit that opens the session or issues the
+  ticket (`INSERT ... ON CONFLICT DO NOTHING`; no row added means used). It is kept until the credential fails its age
+  check on every node: `iat` plus 10 minutes plus 60 seconds of clock skew.
+- `ticket`: a person the provider vouched for who has no account, for 10 minutes. Deleted by the
+  serializable confirm unit whatever it answers, and by "Not now"; an unused one goes with the purge. `subject` and `email` are personal data that live minutes, at
+  most about 70 with the hourly purge.
+
+Rows are added and deleted, never changed (no UPDATE grant). In PostgreSQL and not in Redis: the mark must commit or
+roll back with the session. One table for both, because both are a hash that works once and ends.
+
 ## 4. What is never stored
 
 | Never in the database | Instead |
@@ -746,6 +763,11 @@ then fail with `40001`, and the UnitOfWork runs the work again, three attempts i
 sign-in's closing unit write none of the three tables and stay READ COMMITTED. Since slice 4 the
 sign-in closing unit writes the account row (`version + 0`, the credential lock of 3.3) and stays
 READ COMMITTED.
+
+**Google One Tap's confirm** (`ConfirmOneTapSignUp`, 26 Dec 2026) is one of these units. Its table 3.16 stays small
+because of the hourly purge, so it is read whole and two people who confirm at the same moment can conflict; the rate
+does not fall with growth. The four attempts absorb it. An exhausted unit answers 503, nothing is committed and the
+ticket still works. After switch-on, watch the log line `identity.confirm-one-tap-sign-up.unit-unavailable`.
 
 **Writers added in slices 8a-2 and 8b** (Mojtaba F3, PR #187), each in one `serializable` unit:
 an admin's role change (`role_assignments`); disabling and enabling an admin or a customer
@@ -827,6 +849,7 @@ function and gets no grant.
 | `identity.external_identities` | `SELECT, INSERT` | Written once; removed only by the cascade from its account |
 | `identity.sign_up_sources` | `SELECT, INSERT, DELETE`, `UPDATE (source, arm, created_day)` | Replaced or removed when an unconfirmed account is signed up again; deleted by the roll-up and the purge |
 | `identity.seller_sign_up_journeys` | `SELECT, INSERT, DELETE`, `UPDATE (request_id, email_proven_at, seller_id, had_account)` | When it started is written once; deleted by the purge |
+| `identity.one_tap_tokens` | `SELECT, INSERT, DELETE` | Added and deleted, never changed; deleted by use, by "Not now" and by the purge |
 | `identity.role_permissions` | `SELECT, INSERT, DELETE` | A key row is never edited |
 | `identity.role_access_additions` | `SELECT, INSERT, DELETE` | Written by the seed; a row is never edited |
 | `identity.seller_team_access` | `SELECT, INSERT` | Append-only: who confirmed what stays; removed only by the cascade from its seller |
@@ -952,6 +975,7 @@ measured; at these row counts every table is far below the point where partition
 | `sign_in_challenges` | Hundreds, short-lived | Hourly purge |
 | `sign_up_sources` | New customers of the last 30 days: 10³ to 10⁴ | Deleted once counted (day 30), at the latest by the hourly purge 34 days after its day |
 | `seller_sign_up_journeys` | One per seller sign-up started in the last 35 days: 10² to 10³ | Hourly purge after 35 days |
+| `one_tap_tokens` | One or two per use of Google One Tap: at most hundreds | Hourly purge of rows past `expires_at` |
 | `one_time_links`, `invitations` | At most four per account; open invitations | Hourly purge of consumed, expired and decided rows (except accepted `admin` invitations, kept for the people review), and of never-dispatched invitations older than their kind's lifetime |
 | `outbox` | A few events per account plus admin actions: 10⁵ to 10⁶ a year | Kept (P 6.5); pruning or partitioning is decided at 10⁶ rows |
 | `event_delivery`, `inbox` | The mail-causing events times their subscribers | The platform prune job, before the first deployed environment (P 7) |

@@ -156,6 +156,21 @@ describe('customer social sign-in over HTTP (integration)', () => {
         .get('/identity/customer/social/providers')
         .set({ 'x-market-id': code });
       expect(configured.body).toEqual({ providers: ['google'] });
+
+      // Google One Tap (guest sign-up phase 4): the public client id, only while it is on.
+      fakes.provider.oneTap = true;
+      const withOneTap = await http()
+        .get('/identity/customer/social/providers')
+        .set({ 'x-market-id': code });
+      expect(withOneTap.body).toEqual({
+        providers: ['google'],
+        googleOneTapClientId: 'client-123.apps.googleusercontent.com',
+      });
+      fakes.provider.switchedOn = false;
+      const switchedOff = await http()
+        .get('/identity/customer/social/providers')
+        .set({ 'x-market-id': code });
+      expect(switchedOff.body).toEqual({ providers: [] });
     });
 
     it('refuses a provider the admin switched off, on the page, at the start and on the way back', async () => {
