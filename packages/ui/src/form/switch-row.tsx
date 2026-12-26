@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { useKitWords } from '../words/kit-words.tsx';
 import { Switch } from './switch.tsx';
 
 export interface SwitchStateTextProps {
@@ -42,14 +43,15 @@ export const SWITCH_HIT_AREA =
 /** The state in words, always shown next to a switch. */
 export function SwitchStateText({
   checked,
-  onText = 'On',
-  offText = 'Off',
+  onText,
+  offText,
 }: SwitchStateTextProps & {
   readonly checked: boolean;
 }) {
+  const words = useKitWords();
   return (
     <span aria-hidden="true" className="min-w-8 text-sm text-fg-secondary">
-      {checked ? onText : offText}
+      {checked ? (onText ?? words.on) : (offText ?? words.off)}
     </span>
   );
 }

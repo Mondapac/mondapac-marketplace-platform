@@ -147,8 +147,8 @@ export function BusinessForm({
           <span className="text-sm font-medium text-fg">
             {t('sellers.business.label.sign-in-email')}
           </span>
-          <span dir="ltr" className="text-fg">
-            {signInEmail}
+          <span className="text-fg">
+            <bdi>{signInEmail}</bdi>
           </span>
         </div>
       </Card>

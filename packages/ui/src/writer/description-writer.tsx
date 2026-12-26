@@ -13,7 +13,8 @@ import {
   type WriterStatus,
 } from './writer-api.ts';
 import {
-  WRITER_COPY as C,
+  WRITER_COPY,
+  type WriterCopy,
   clampCategory,
   clampDetails,
   clampTitle,
@@ -40,6 +41,8 @@ export interface DescriptionWriterProps {
   readonly current: string;
   /** Puts the new description into the field; the caller marks the form as edited. */
   readonly onText: (next: string) => void;
+  /** The writer's words; English without it. */
+  readonly copy?: WriterCopy;
 }
 
 /** What the description becomes: the draft, or the draft after the text that is there. */
@@ -53,7 +56,7 @@ export function mergeDraft(current: string, draft: string, mode: InsertMode): st
  * the API whether the writer is on and renders nothing when it is not (or when the answer fails).
  */
 export function DescriptionWriter(props: DescriptionWriterProps) {
-  const { call, base, csrfToken } = props;
+  const { call, base, csrfToken, copy: C = WRITER_COPY } = props;
   const [status, setStatus] = useState<WriterStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -114,6 +117,7 @@ export function DescriptionWriter(props: DescriptionWriterProps) {
           hasText={props.current.trim() !== ''}
           resetZone={status.resetZone}
           generate={generate}
+          copy={C}
           onWriting={setWriting}
           onOff={() => setStatus({ available: false, resetZone: status.resetZone })}
           onUse={(text, mode) => {

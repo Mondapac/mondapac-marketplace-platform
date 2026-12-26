@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { rateVerdict, type RateLimit } from '../../domain/rate-limits';
+import { rateVerdict, type RateLimit, type RateReservation } from '../../domain/rate-limits';
 import type { DraftRequirements } from '../../domain/seller-file';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
@@ -57,12 +57,14 @@ export interface RateLimitDependencies {
  * a read-write unit of its own: the keys are hashed first (no hashing in a unit), then the
  * repository takes the counters in the fixed order. Over a limit: `request.throttled`, and the
  * attempt keeps its count. A store that errors: `access.unavailable`, never a pass (Hassan L10).
+ * `raised` answers the limits to judge by, in the reservation's unit, after every attempt is counted.
  */
 export async function reserveRateLimits(
   deps: RateLimitDependencies,
   context: CallContext,
   limits: readonly RateLimit[],
   subject: string,
+  raised?: (reserved: readonly RateReservation[]) => Promise<readonly RateLimit[]>,
 ): Promise<Result<void, RequestThrottled | AccessUnavailable>> {
   const { market } = context;
   try {
@@ -71,11 +73,12 @@ export async function reserveRateLimits(
       keyHash: deps.counterKeys.keyOf(market, limit.kind, subject),
     }));
     const now = deps.clock.now();
-    const reserved = await deps.unitOfWork.run(market, async () =>
-      ok(await deps.counters.reserve(market, counters, now)),
-    );
+    const reserved = await deps.unitOfWork.run(market, async () => {
+      const counts = await deps.counters.reserve(market, counters, now);
+      return ok({ counts, judged: raised === undefined ? limits : await raised(counts) });
+    });
     if (!reserved.ok) return err({ code: 'access.unavailable' });
-    const verdict = rateVerdict(limits, reserved.value, now);
+    const verdict = rateVerdict(reserved.value.judged, reserved.value.counts, now);
     if (verdict.allowed) return ok(undefined);
     logger.warn({
       msg: 'sellers.request-throttled',

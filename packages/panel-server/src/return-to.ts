@@ -26,6 +26,7 @@ const EXCLUDED = [
   '/reset-password',
   '/accept-invitation',
   '/session-ended',
+  '/language-preview',
   '/sign-out',
   '/api',
   '/_next',

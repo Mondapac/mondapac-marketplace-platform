@@ -60,3 +60,7 @@ export {
   SYSTEM_REQUESTS_POLICY_VIEW,
   SYSTEM_REQUESTS_REQUEST_VIEW,
 } from './permissions';
+export {
+  SYSTEM_REQUESTS_WORK_QUEUE_FACADE,
+  type SystemRequestsWorkQueueFacade,
+} from './system-requests-work-queue.facade';

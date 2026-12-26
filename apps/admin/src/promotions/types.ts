@@ -241,6 +241,12 @@ export const canResume = (status: PromotionStatus): boolean => status === 'PAUSE
  */
 export const isReferralReward = (type: PromotionType, budgetMinor: string | null): boolean =>
   type === 'REFERRAL' && budgetMinor === null;
+/**
+ * The promotion the platform keeps for the coupons made from points: the only one with codes that has
+ * no budget. It can be paused and resumed; nothing else of it changes.
+ */
+export const isPointsReward = (type: PromotionType, budgetMinor: string | null): boolean =>
+  type === 'BATCH_CODE' && budgetMinor === null;
 /** The platform sets the budget of its own promotions; a seller sets its own. */
 export const canChangeBudget = (status: PromotionStatus, seller: PromotionOwner | null): boolean =>
   seller === null && status !== 'REJECTED' && status !== 'ENDED';

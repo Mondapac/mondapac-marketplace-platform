@@ -20,14 +20,16 @@ export function useRewardWords() {
   const timeZone = marketTimezone;
   const tag = intlLocale(locale);
 
-  /** "A$8" or "10%". */
+  /** "A$8", "10%" or "Free delivery". */
   const valueOf = ({ reward }: Pick<MyCoupon, 'reward'>): string =>
-    reward.kind === 'fixed'
-      ? formatMoney(reward.amount, locale, { whole: true })
-      : formatNumber(reward.percent / 100, locale, {
-          style: 'percent',
-          maximumFractionDigits: 2,
-        });
+    reward.kind === 'free-delivery'
+      ? t('free-delivery')
+      : reward.kind === 'fixed'
+        ? formatMoney(reward.amount, locale, { whole: true })
+        : formatNumber(reward.percent / 100, locale, {
+            style: 'percent',
+            maximumFractionDigits: 2,
+          });
   const storeOf = ({ store }: MyCoupon) => (store === null ? null : isolate(store.name, locale));
   /** The shop, the code the buyer typed, or plainly a coupon. */
   const nameOf = (coupon: MyCoupon): string =>
@@ -40,7 +42,8 @@ export function useRewardWords() {
     const { minSpend, cap, code, maxUses, uses, limitedItems, store } = coupon;
     return new Intl.ListFormat(tag, { type: 'unit', style: 'short' }).format([
       ...(minSpend === null ? [] : [t('orders-over', { amount: formatMoney(minSpend, locale) })]),
-      ...(cap === null || coupon.reward.kind === 'fixed'
+      ...(coupon.reward.kind === 'free-delivery' ? [t('one-delivery')] : []),
+      ...(cap === null || coupon.reward.kind !== 'percent'
         ? []
         : [t('up-to', { amount: formatMoney(cap, locale) })]),
       ...(maxUses !== null && maxUses > 1 ? [t('uses', { used: uses, all: maxUses })] : []),

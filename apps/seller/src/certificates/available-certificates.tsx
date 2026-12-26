@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, SearchField, SEARCH_THRESHOLD } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId, useState, type Ref } from 'react';
 import { availableTypes, fixedRowsOf, isLimited } from './type-conditions.ts';
@@ -13,6 +13,7 @@ import {
   type CertificateSummary,
   type CertificateTypeOption,
 } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /**
  * "Available to you" (certificate structure design, sample 5): the types this seller can apply
@@ -38,7 +39,7 @@ export function AvailableCertificates({
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const headingId = useId();
   const [search, setSearch] = useState('');
   const nameOf = (type: CertificateTypeOption) => typeName(type.names, type.code, locale);

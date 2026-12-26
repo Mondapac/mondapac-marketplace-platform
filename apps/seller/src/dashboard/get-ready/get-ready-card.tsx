@@ -80,7 +80,7 @@ function StepRow({
           </p>
           {pickup && address !== null ? (
             <address className="whitespace-pre-line break-words text-sm not-italic text-fg">
-              {address}
+              <bdi>{address}</bdi>
             </address>
           ) : null}
           {pickup && step.state === 'todo' && supportEmail !== '' ? (

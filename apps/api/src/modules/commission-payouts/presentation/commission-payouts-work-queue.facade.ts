@@ -1,6 +1,7 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import type { CountFailedPayouts } from '../application/use-cases/count-failed-payouts.use-case';
+import type { CountPayoutsToApprove } from '../application/use-cases/count-payouts-to-approve.use-case';
 import type { CountPayoutHolds } from '../application/use-cases/count-payout-holds.use-case';
 import type { CountDisputesDue } from '../application/use-cases/count-disputes-due.use-case';
 import type { CountSellerDisputesNeedingReply } from '../application/use-cases/count-seller-disputes-needing-reply.use-case';
@@ -17,6 +18,7 @@ export class CommissionPayoutsWorkQueueFacadeImplementation implements Commissio
     private readonly sellerDisputesUseCase: CountSellerDisputesNeedingReply,
     private readonly sellerHoldsUseCase: CountSellerPayoutHolds,
     private readonly disputesOpenedUseCase: CountDisputesOpened,
+    private readonly payoutsToApproveUseCase: CountPayoutsToApprove,
   ) {}
 
   disputesOpened(context: CallContext, query: DisputesOpenedQuery) {
@@ -25,6 +27,10 @@ export class CommissionPayoutsWorkQueueFacadeImplementation implements Commissio
 
   failedPayouts(context: CallContext, query: WorkQueueCountQuery) {
     return this.failedPayoutsUseCase.execute(context, query);
+  }
+
+  payoutsToApprove(context: CallContext, query: WorkQueueCountQuery) {
+    return this.payoutsToApproveUseCase.execute(context, query);
   }
 
   payoutHolds(context: CallContext, query: WorkQueueCountQuery) {

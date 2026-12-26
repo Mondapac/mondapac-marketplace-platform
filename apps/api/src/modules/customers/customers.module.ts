@@ -1,4 +1,11 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import { CountDeletionRequests } from './application/use-cases/count-deletion-requests.use-case';
+import {
+  CUSTOMERS_WORK_QUEUE_COUNT_READER,
+  type CustomersWorkQueueCountReader,
+} from './application/ports/work-queue-count.reader';
+import { CUSTOMERS_WORK_QUEUE_FACADE } from './contracts/customers-work-queue.facade';
+import { CustomersWorkQueueFacadeImplementation } from './presentation/customers-work-queue.facade';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
@@ -15,7 +22,7 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import type { AccountDeletionDependencies } from './application/account-deletion-dependencies';
 import type { CustomersDependencies } from './application/customers-dependencies';
 import {
@@ -1057,8 +1064,24 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (read: ReadDeliveryAddress, exclusive: ReadOwnExclusiveSeller) =>
         new CustomersCheckoutFacadeImplementation(read, exclusive),
     },
+    {
+      provide: CountDeletionRequests,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CUSTOMERS_WORK_QUEUE_COUNT_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: CustomersWorkQueueCountReader,
+      ) => new CountDeletionRequests(gate, { unitOfWork, counts }),
+    },
+    {
+      provide: CUSTOMERS_WORK_QUEUE_FACADE,
+      inject: [CountDeletionRequests],
+      useFactory: (count: CountDeletionRequests) =>
+        new CustomersWorkQueueFacadeImplementation(count),
+    },
   ],
   exports: [
+    CUSTOMERS_WORK_QUEUE_FACADE,
     ACCOUNT_SOURCE_REGISTRY,
     CUSTOMER_GROUP_AUDIENCE_FACADE,
     CUSTOMERS_INVITED_FACADE,

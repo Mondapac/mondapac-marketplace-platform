@@ -422,10 +422,14 @@ export interface TranslationRepository {
   ): Promise<ReadonlyMap<string, string>>;
   /**
    * The text of every saved translation of a language that is not Obsolete (Draft, Reviewed, Needs
-   * approval, Changed), by key, page and panel texts left out: what a staff preview shows (ADR-0057 decision 10).
-   * Never a buyer's.
+   * approval, Changed), by key, of the kinds asked for: what a staff preview shows (ADR-0057 decision
+   * 10). Never a buyer's or a panel user's.
    */
-  previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>>;
+  previewTexts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<ReadonlyMap<string, string>>;
   /**
    * Notes that the language's texts on a surface changed: the first change after a quiet window moves the
    * version at once; changes inside the window only mark it pending, and the next read after the

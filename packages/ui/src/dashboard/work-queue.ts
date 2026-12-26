@@ -39,6 +39,11 @@ export interface WorkQueueRow {
   readonly href: string | null;
   readonly level: WorkQueueLevel;
   readonly signal: WorkQueueSignal;
+  /**
+   * For a `deadline` that is normally days away (a scheduled deletion): a date further ahead than
+   * this is the queue's normal state, so its tone stays neutral until then.
+   */
+  readonly calmBeyondMinutes?: number;
   readonly state: WorkQueueState;
 }
 
@@ -65,6 +70,11 @@ export interface WorkQueueDefinition {
   readonly label: string;
   readonly href: string | null;
   readonly signal: WorkQueueSignal;
+  /**
+   * For a `deadline` that is normally days away (a scheduled deletion): a date further ahead than
+   * this is the queue's normal state, so its tone stays neutral until then.
+   */
+  readonly calmBeyondMinutes?: number;
 }
 
 const isLevel = (value: string): value is WorkQueueLevel =>
@@ -162,7 +172,8 @@ export type WorkQueueStatus =
       readonly all: boolean;
       readonly deadline: boolean;
     }
-  | { readonly kind: 'due-in'; readonly minutes: number }
+  /** `calm`: the date is still further ahead than the queue calls near. */
+  | { readonly kind: 'due-in'; readonly minutes: number; readonly calm?: true }
   | { readonly kind: 'oldest'; readonly minutes: number }
   | { readonly kind: 'waiting' };
 
@@ -179,7 +190,11 @@ export function workQueueStatus(row: WorkQueueRow, now: number): WorkQueueStatus
   if (row.signal === 'fix') return { kind: 'fix' };
   const all = state.overdue === state.count;
   if (row.signal === 'deadline') {
-    if (known && at > now) return { kind: 'due-in', minutes: Math.ceil((at - now) / MINUTE_MS) };
+    if (known && at > now) {
+      const minutes = Math.ceil((at - now) / MINUTE_MS);
+      const calm = row.calmBeyondMinutes !== undefined && minutes > row.calmBeyondMinutes;
+      return { kind: 'due-in', minutes, ...(calm ? { calm } : {}) };
+    }
     if (known) {
       return { kind: 'overdue', minutes: Math.floor((now - at) / MINUTE_MS), all, deadline: true };
     }
@@ -204,7 +219,7 @@ export function workQueueTone(status: WorkQueueStatus): WorkQueueTone {
     case 'fix':
       return 'critical';
     case 'due-in':
-      return 'attention';
+      return status.calm === true ? 'neutral' : 'attention';
     default:
       return 'neutral';
   }

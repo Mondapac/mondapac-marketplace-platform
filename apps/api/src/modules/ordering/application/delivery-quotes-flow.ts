@@ -257,6 +257,8 @@ export async function deliveryQuotes(
           amount: quote?.kind === 'quoted' ? quote.quote.total.amount : 0n,
           taxInclusive: true,
           categoryCode: null,
+          // The platform books the fleet and charges its price: never the seller's supply.
+          supplier: { kind: 'platform' as const },
         };
       }),
     );

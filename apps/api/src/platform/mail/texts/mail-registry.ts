@@ -374,6 +374,11 @@ export const MAILS = {
       { id: 'again', sentWhen: 'when the application is submitted again' },
     ],
   }),
+  'sellers.changes-requested': seller({
+    name: 'Changes needed in the application',
+    topic: 'account',
+    sentWhen: 'when an admin asks for changes in an application',
+  }),
   'sellers.activity-request.approved': seller({
     name: 'Business activity change approved',
     topic: 'account',

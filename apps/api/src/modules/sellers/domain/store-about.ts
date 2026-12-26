@@ -51,6 +51,24 @@ function foldForUrlTest(text: string): string {
 }
 
 /**
+ * Plain text that may have paragraphs: trimmed, line endings made `\n`, NFC; at most `maxLength`
+ * characters; no control or bidi character (a line feed is fine) and no hidden character. An empty
+ * text is valid.
+ */
+export function parseParagraphs(
+  raw: unknown,
+  maxLength: number,
+): Result<string, 'length' | 'characters'> {
+  if (typeof raw !== 'string') return err('characters');
+  const text = raw.replace(/\r\n?/gu, LINE_FEED).trim().normalize('NFC');
+  if ([...text].length > maxLength) return err('length');
+  if (!parsePlainText(text).ok || FORBIDDEN.test(text.replaceAll(LINE_FEED, ''))) {
+    return err('characters');
+  }
+  return ok(text);
+}
+
+/**
  * One locale's About text: trimmed, line endings made `\n`, NFC; at most
  * {@link STORE_ABOUT_MAX_LENGTH} characters; no control or bidi character (a line feed is fine) and
  * no hidden character (zero-width joiners stay only between letters of a joining script, as the
@@ -58,14 +76,9 @@ function foldForUrlTest(text: string): string {
  * Personal data: the text never reaches a log, an event or an audit row.
  */
 export function parseAboutText(raw: unknown): Result<string, AboutInvalid> {
-  if (typeof raw !== 'string') return err({ code: 'about.invalid', rule: 'characters' });
-  const text = raw.replace(/\r\n?/gu, LINE_FEED).trim().normalize('NFC');
-  if ([...text].length > STORE_ABOUT_MAX_LENGTH) {
-    return err({ code: 'about.invalid', rule: 'length' });
-  }
-  if (!parsePlainText(text).ok || FORBIDDEN.test(text.replaceAll(LINE_FEED, ''))) {
-    return err({ code: 'about.invalid', rule: 'characters' });
-  }
+  const parsed = parseParagraphs(raw, STORE_ABOUT_MAX_LENGTH);
+  if (!parsed.ok) return err({ code: 'about.invalid', rule: parsed.error });
+  const text = parsed.value;
   const folded = foldForUrlTest(text);
   if (URL_LIKE.some((pattern) => pattern.test(folded))) {
     return err({ code: 'about.invalid', rule: 'url' });

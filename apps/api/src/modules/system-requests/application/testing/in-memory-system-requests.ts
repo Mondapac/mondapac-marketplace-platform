@@ -1,12 +1,5 @@
-import { ok } from '@mondapac/shared-kernel';
-import type {
-  CallContext,
-  Clock,
-  Id,
-  MarketContext,
-  Result,
-  Temporal,
-} from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type {
   ConsumedStepUp,
   StepUpProofConsumer,
@@ -326,6 +319,14 @@ export class InMemoryRequests implements RequestRepository {
       (row) => row.market === market.marketId && matches(row, filter),
     ).length;
     return Promise.resolve(Math.min(found, cap));
+  }
+
+  dueSummary(market: MarketContext, filter: RequestFilter) {
+    const due = this.rows
+      .filter((row) => row.market === market.marketId && matches(row, filter))
+      .map((row) => row.reviewDueAt)
+      .sort((a, b) => Temporal.Instant.compare(a, b));
+    return Promise.resolve({ count: due.length, nearestDue: due[0] ?? null });
   }
 }
 

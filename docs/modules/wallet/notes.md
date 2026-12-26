@@ -676,3 +676,9 @@ every state but off.
 - `ownPromoCreditSpent`: the promo lots of the holds captured in a window, less what was returned to them since.
   It goes through the journals of the wallet (`market_id, wallet_account_id, created_at`), because captured holds
   have no index by wallet.
+
+## Credit requests in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
+
+`wallet.count-credit-requests` (`wallet.credit.view`, platform admins only) counts the credit
+requests a second admin can still decide, through the new `WalletWorkQueueFacade`. A request past
+its expiry that the sweep has not closed yet is left out. The count carries no amount and no person.

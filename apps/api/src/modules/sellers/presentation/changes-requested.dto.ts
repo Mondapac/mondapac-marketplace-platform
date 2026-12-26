@@ -1,0 +1,31 @@
+import { ApiProperty } from '@nestjs/swagger';
+import type { ChangesRequestedView } from '../application/use-cases/my-file-read.use-case';
+import { CHANGE_PARTS, CHANGE_REASONS } from '../domain/changes-request';
+
+export class RequestedChangeBody {
+  @ApiProperty({ enum: CHANGE_PARTS }) part!: string;
+  @ApiProperty({ enum: CHANGE_REASONS }) reason!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The reviewer's text, plain text. Personal data: shown, never logged.",
+  })
+  note!: string | null;
+}
+
+/** What a reviewer asked the seller to change (ADR-0071 decision 1). */
+export class ChangesRequestedBody {
+  @ApiProperty({ description: 'ISO instant.' }) requestedAt!: string;
+  @ApiProperty({ type: [RequestedChangeBody], description: 'In the order of the form.' })
+  changes!: RequestedChangeBody[];
+}
+
+export const changesRequestedBody = (
+  view: ChangesRequestedView | null,
+): ChangesRequestedBody | null =>
+  view === null
+    ? null
+    : {
+        requestedAt: view.requestedAt.toString(),
+        changes: view.changes.map((change) => ({ ...change })),
+      };
