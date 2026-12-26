@@ -186,7 +186,9 @@ describe('seller sign-up card', () => {
     const back = new Event('pageshow');
     Object.defineProperty(back, 'persisted', { value: true });
     act(() => void window.dispatchEvent(back));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: SUBMIT }).disabled).toBe(false);
+    // `leave` is called inside the transition, so React may end it only after the page is back.
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: SUBMIT });
+    expect(button.disabled).toBe(false);
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe(GOOD.email);
   });
 
