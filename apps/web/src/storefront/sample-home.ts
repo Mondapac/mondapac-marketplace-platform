@@ -25,7 +25,7 @@ export const SAMPLE_HERO: SlideSet = {
     {
       id: 'sample-fresh',
       title: 'Fresh from Brisbane sellers you can trust',
-      body: 'Halal butchers, bakers and pantry makers, all in one cart. Every price includes GST.',
+      body: 'Halal butchers, bakers and pantry makers, all in one cart. Every price includes any GST.',
       ctaLabel: 'Shop special prices',
       href: '/offers',
       image: { src: '/placeholders/fruits.jpg', alt: '', decorative: true },

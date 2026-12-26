@@ -192,7 +192,7 @@ describe('buy bar', () => {
       const bar = document.querySelector<HTMLElement>('.buybar')!;
       const expected = formatMoney({ amount: 2290, currency }, 'en');
       expect(within(bar).getByText(expected)).toBeTruthy();
-      expect(bar.textContent).toBe(expected + 'including GSTAdd to cart');
+      expect(bar.textContent).toBe(expected + 'incl. any GSTAdd to cart');
     }
     expect(formatMoney({ amount: 2290, currency: 'JPY' }, 'en')).not.toBe(
       formatMoney({ amount: 2290, currency: 'AUD' }, 'en'),

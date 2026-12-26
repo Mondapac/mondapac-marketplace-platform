@@ -7557,7 +7557,7 @@
           "phone": "Phones only",
           "desktop": "Desktop only"
         },
-        "card-note": "Price and \"Including GST\" always show.",
+        "card-note": "Price and \"incl. any GST\" always show.",
         "card": {
           "discountBadge": "Discount badge",
           "wasPrice": "Was price",

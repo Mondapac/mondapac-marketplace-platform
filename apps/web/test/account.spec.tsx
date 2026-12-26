@@ -474,7 +474,9 @@ describe('order details', () => {
     renderStore(<OrderDetails reference="MP-20481" />);
     const page = main();
     expect(within(page).getByText(/This order comes from 2 sellers/)).toBeTruthy();
-    expect(within(page).getByText('Prices include GST. Includes A$8.46 GST.')).toBeTruthy();
+    expect(
+      within(page).getByText('Prices include any GST. GST in this order: A$8.46.'),
+    ).toBeTruthy();
     expect(within(page).getByText('Please ring the bell twice.')).toBeTruthy();
     expect(within(page).queryByRole('button', { name: 'Cancel order' })).toBeNull();
     expect(

@@ -123,7 +123,7 @@ function offerNode(offer: ProductOffer, url: string, origin: string): JsonLdNode
     url,
     price,
     priceCurrency: offer.price.currency,
-    // Every price on the page is shown "including GST" (inferred in the plan; see the PR).
+    // Every price on the page is shown "incl. any GST" (inferred in the plan; see the PR).
     priceSpecification: {
       '@type': 'UnitPriceSpecification',
       price,
