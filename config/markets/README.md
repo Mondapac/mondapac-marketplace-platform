@@ -174,7 +174,8 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
 
 - `minimumOrderMax` (required; sellers design 18): the largest minimum order a seller may set, a whole
   number of minor units of the Market's `defaultCurrency` (AU 100000 = AUD 1,000.00). The use case
-  checks it; a seller's minimum is also > 0.
+  checks it; a seller's minimum is also > 0. This is the starting value: an admin changes it in the panel
+  (Settings, Delivery rules), and from the first change on the file is not read for it.
 - `taxEvidenceRetentionDays` (optional; ADR-0073 decision 10.4): how long the evidence files of a
   seller's tax registration are kept after the period they prove has ended, 365 to 7305 days (AU 1827,
   five years). Left out, they are kept for good.
@@ -490,7 +491,10 @@ seller ships as in SHP-01.
   30 s). The whole call must fit in 6 s.
 - `quoteBounds.minMinor` and `quoteBounds.maxMinor` (required): the range, in minor units of the
   Market's currency, a live quote must fall in to be charged at checkout; outside it the seller's
-  flat fee is charged (AU 500 to 10000, that is 5 to 100 AUD).
+  flat fee is charged (AU 500 to 10000, that is 5 to 100 AUD). Starting values: an admin changes both in the
+  panel (Settings, Delivery rules), like `fleetFallbackAbsorbCapMinor` and `limits.maxOrderValueMinor`
+  of `uberDirect`, `zoom2u`, `doordashDrive` and `auspost` below. From the first change of a value on, the
+  file is not read for it.
 
 ### `shipping.uberDirect` (optional, Phase 6 package 5b)
 

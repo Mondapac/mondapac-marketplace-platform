@@ -20,8 +20,9 @@ import {
   type SaveResult,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import type { LimitsParts } from '../limits/use-limits.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import {
   isNoteFailure,
@@ -156,10 +157,13 @@ export function DeliverySettingsPanel({
   initial,
   canManage,
   csrfToken,
+  limits = [],
 }: {
   readonly initial: DeliverySettings;
   readonly canManage: boolean;
   readonly csrfToken: string;
+  /** The limits that change one by one, outside the save bar; their dialogs stay outside the form. */
+  readonly limits?: readonly Pick<LimitsParts, 'section' | 'overlay'>[];
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -342,7 +346,14 @@ export function DeliverySettingsPanel({
     <SettingsPage
       title={t(`${P}.title`)}
       lastChanged={changeHistory.line}
-      overlay={changeHistory.drawer}
+      overlay={
+        <>
+          {changeHistory.drawer}
+          {limits.map(({ overlay }, index) => (
+            <Fragment key={index}>{overlay}</Fragment>
+          ))}
+        </>
+      }
       banner={
         banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
       }
@@ -516,6 +527,10 @@ export function DeliverySettingsPanel({
           </Banner>
         </div>
       </SettingsSection>
+
+      {limits.map(({ section }, index) => (
+        <Fragment key={index}>{section}</Fragment>
+      ))}
 
       {reviewed && canManage ? (
         <SettingsSection title={t(`${P}.review-section`)}>

@@ -1025,6 +1025,28 @@ describe('relay allowlist for seller decisions', () => {
     );
   });
 
+  it.each(['shipping/admin/delivery-limits', 'sellers/admin/minimum-order-limit'])(
+    'relays the limits of %s: read, history, change and cancel',
+    async (base) => {
+      const read = async (path: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${path}`, { headers: sameOrigin }),
+          path.split('/'),
+          vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}'))),
+        );
+      expect((await read(base)).status).toBe(200);
+      expect((await read(`${base}/history`)).status).toBe(200);
+      expect((await call('POST', base)).status).toBe(200);
+      expect((await call('POST', `${base}/${ID}/cancel`)).status).toBe(200);
+      expect((await call('POST', `${base}/nope/cancel`)).status).toBe(404);
+      // No limit here needs a second admin.
+      expect((await call('POST', `${base}/${ID}/approve`)).status).toBe(404);
+      expect((await call('PUT', base)).status).toBe(404);
+      expect((await call('DELETE', `${base}/${ID}`)).status).toBe(404);
+    },
+  );
+
   it('relays the commission rate for a seller UUID (GET, PUT, DELETE) and the ledger (GET)', async () => {
     const send = (method: string, path: string) =>
       relay(

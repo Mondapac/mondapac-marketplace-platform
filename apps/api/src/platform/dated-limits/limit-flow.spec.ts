@@ -322,7 +322,25 @@ describe.each([['AU'], ['ZZ']] as const)('dated limits in market %s', (code) => 
     const history = await viewLimitHistory(deps, admin);
     if (!history.ok) throw new Error('refused');
     expect(limitHistoryBody(history.value).changes).toMatchObject([
-      { id: pending.id, amount: '1500', requestedBy: 'Sara', cancelledAt: null },
+      {
+        id: pending.id,
+        before: file['fee-cap']!.toString(),
+        amount: '1500',
+        requestedBy: 'Sara',
+        cancelledAt: null,
+      },
+    ]);
+  });
+
+  it('shows in the history what each change replaced', async () => {
+    const first = await made(admin, 'fee-cap', 450n);
+    clock.set(T0.add({ hours: 1 }));
+    await made(admin, 'fee-cap', 400n, first.id);
+    const history = await viewLimitHistory(deps, admin);
+    if (!history.ok) throw new Error('refused');
+    expect(history.value.map(({ before, version }) => [before, version.amount])).toEqual([
+      [450n, 400n],
+      [file['fee-cap'], 450n],
     ]);
   });
 });

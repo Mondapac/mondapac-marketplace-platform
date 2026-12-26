@@ -440,7 +440,7 @@
     "picker",
     "showcase"
   ],
-  "(shell)/settings/delivery": ["deliverySettings"],
+  "(shell)/settings/delivery": ["deliverySettings", "limits"],
   "(shell)/catalog/attributes": ["attributes", "confirm-remove", "settings.bar", "settings.leave"],
   "(shell)/catalog/categories": [
     "bulk-decide",

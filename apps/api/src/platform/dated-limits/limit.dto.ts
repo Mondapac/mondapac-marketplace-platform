@@ -64,6 +64,12 @@ export class LimitsDto {
 export class LimitChangeDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() setting!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The amount in force when the change was asked for; null when not known any more.',
+  })
+  before!: string | null;
   @ApiProperty() amount!: string;
   @ApiProperty() reason!: string;
   @ApiProperty(INSTANT) requestedAt!: string;

@@ -261,6 +261,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'commission-payouts/admin/payouts/export',
     // The delivery settings of the Market (shipping), read again after a conflict.
     'shipping/admin/delivery-settings',
+    // The dated limits of the Delivery rules page and their latest changes: the couriers' (shipping)
+    // and the highest minimum order (sellers).
+    'shipping/admin/delivery-limits',
+    'shipping/admin/delivery-limits/history',
+    'sellers/admin/minimum-order-limit',
+    'sellers/admin/minimum-order-limit/history',
     // The service areas with their names (sellers, ADR-0041), read-only.
     'sellers/admin/service-areas',
     // The Seller sign-up and Delivery switches of every area with their counts, and the history
@@ -787,6 +793,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/preview',
     'loyalty/admin/program/publish',
     'loyalty/admin/program/cancel',
+    // Another amount of one of those limits (shipping, sellers): asks a two-step code for this change.
+    'shipping/admin/delivery-limits',
+    'sellers/admin/minimum-order-limit',
     // The file of the members (PR 6.6; loyalty.member.export, a fresh two-step code).
     'loyalty/admin/members/export',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
@@ -1424,6 +1433,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id/discard',
     'tax/admin/rate-versions/:id/schedule',
     'tax/admin/rate-versions/:id/cancel',
+    // Take back a change of a limit before it starts, with a two-step code for it (shipping, sellers).
+    'shipping/admin/delivery-limits/:id/cancel',
+    'sellers/admin/minimum-order-limit/:id/cancel',
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',

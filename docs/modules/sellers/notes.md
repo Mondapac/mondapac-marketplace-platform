@@ -568,3 +568,11 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
+
+## The highest minimum order is an admin setting (commission, payouts and money settings PR 7, 26 Dec 2026)
+
+- `sellers.minimumOrderMax` of the Market file is the starting value. An admin changes it under Settings, Delivery rules
+  (`sellers/admin/minimum-order-limit`); raising waits 72 hours. Mechanism: ADR-0078. Tables `sellers.limit_versions` and
+  `sellers.limit_locks`; hard bounds in `domain/minimum-order.ts` and in a CHECK.
+- Seeing it needs `sellers.seller.view`; changing it needs the protected key `sellers.minimum-order-limit.manage`.
+- A seller's saved minimum above a lowered limit stays and keeps working; the limit is checked when a seller saves one.
