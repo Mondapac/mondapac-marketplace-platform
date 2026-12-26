@@ -1,6 +1,7 @@
 // The storefront BFF's call that starts a seller sign-up: `POST identity/seller/sign-up/code`
 // (ADR-0071 decision 6). The API takes it from the storefront only when the request is same-origin from the Market's storefront origin and its
-// client address is proved under a storefront key (ADR-0037), so this side sends exactly that.
+// client address is proved under a storefront key (ADR-0037), so this side sends exactly that
+// (a local run without a key: see `localPanelOrigin`).
 // Answers are mapped to invalid, throttled, closed or failed only; no API text reaches the page, and
 // nothing personal is logged (Hassan, PR #442).
 import 'server-only';
@@ -191,7 +192,7 @@ export async function callSellerSignUp(
   } catch (error) {
     log({
       msg: 'storefront.seller-sign-up.unreachable',
-      // A missing address means the request did not come through server.mjs; never sent unsigned.
+      // A missing address means the request did not come through server.mjs; with a key, never sent unsigned.
       reason:
         error instanceof MissingClientAddressError
           ? 'client-address-missing'
