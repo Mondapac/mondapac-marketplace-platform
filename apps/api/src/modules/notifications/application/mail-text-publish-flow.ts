@@ -26,6 +26,7 @@ import {
 } from '../domain/mail-text';
 import {
   changedParts,
+  movedParagraphs,
   isSameText,
   keepsTranslations,
   mailTextProofSubject,
@@ -185,6 +186,7 @@ function reviewText(
 export function reviewValues(
   row: Pick<MailTextRow, 'mailId' | 'stateId' | 'revision'>,
   changes: readonly ChangedPart[],
+  moved: ReturnType<typeof movedParagraphs> = null,
 ): { readonly before: ChangeReviewValues; readonly after: ChangeReviewValues } {
   const valuesAt = (cut: number) => {
     const side = (revision: number, words: 'before' | 'after') => ({
@@ -192,6 +194,7 @@ export function reviewValues(
       state: row.stateId,
       revision,
       ...(cut === Infinity || words === 'before' ? {} : { isShortened: true }),
+      ...(moved === null ? {} : { paragraphs: moved[words] }),
       texts: Object.fromEntries(
         changes.map((change) => [change.part, reviewText(change[words], cut, firstChange(change))]),
       ),
@@ -285,7 +288,7 @@ export async function publishMailText(
       area: MAIL_TEXT_REVIEW_AREA,
       subjectKind: MAIL_TEXT_SUBJECT_KIND,
       subjectRef: row.id,
-      ...reviewValues(row, changedParts(inForce, draft)),
+      ...reviewValues(row, changedParts(inForce, draft), movedParagraphs(inForce, draft)),
       note,
       risk: 'high',
     });

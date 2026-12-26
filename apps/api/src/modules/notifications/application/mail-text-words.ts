@@ -81,3 +81,14 @@ export function changedParts(
     .filter((part) => was.get(part) !== is.get(part))
     .map((part) => ({ part, before: was.get(part) ?? null, after: is.get(part) ?? null }));
 }
+
+/** Where the added paragraphs stand, in their order, when that differs; the same words may only have moved. */
+export function movedParagraphs(
+  before: EditedMailText,
+  after: EditedMailText,
+): { readonly before: readonly string[]; readonly after: readonly string[] } | null {
+  const places = (text: EditedMailText) =>
+    text.added.map(({ id, after: place }) => `${id} after ${place}`);
+  const [was, is] = [places(before), places(after)];
+  return was.join('|') === is.join('|') ? null : { before: was, after: is };
+}

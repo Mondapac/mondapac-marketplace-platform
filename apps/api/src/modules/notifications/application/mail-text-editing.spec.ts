@@ -467,6 +467,24 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       expect(codeOf(await next())).toBe('ok');
     });
 
+    it('shows the review paragraphs that only moved', async () => {
+      const [one, two] = (['added-1', 'added-2'] as const).map((id) => ({
+        id,
+        after: 'heading',
+        text: `Hi from ${id}`,
+      }));
+      const put = (added: readonly unknown[], version: number) =>
+        save({ from: 'written', text: { ...words(CART), added } }, version, CART);
+      await put([one, two], 0);
+      expect(codeOf(await publish(1, { mailId: CART }))).toBe('ok');
+      await put([two, one], 2);
+      expect(codeOf(await publish(3, { mailId: CART }))).toBe('ok');
+      expect(reviews.at(-1)).toMatchObject({
+        before: { texts: {}, paragraphs: ['added-1 after heading', 'added-2 after heading'] },
+        after: { texts: {}, paragraphs: ['added-2 after heading', 'added-1 after heading'] },
+      });
+    });
+
     it('refuses the publish when the review needs a note', async () => {
       await write('One', 0);
       const refused = err({
