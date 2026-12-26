@@ -1235,16 +1235,16 @@ false until the tax adviser answers in writing. This PR changes neither. The res
     (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion). `file-page-seeds.spec.ts`
     fails when one changes alone. The admin can set another wait in Settings › Account deletion: change the
     published Privacy policy first.
-  - Gaps still open: the start of the 7 years; how long marketing choices, referral and points history,
-    certificate files and GST proof are kept; Meta's countries; the courier, notification, email, hosting and
-    support providers; whether a coupon comes back when a paid order is cancelled; store credit left at
-    deletion; fee details; the money
-    after day 90 and the first day of the count; the seller's own tax invoice; the use of content after a
-    seller leaves; insurance per food group; the shares when food spoils; who pays when a seller does not
-    refund.
+  - **Owner decision (27 Dec 2026)**: the drafts are approved, no further approval of a lawyer is needed, and
+    the team fills the gaps. All gaps of the three drafts are filled except the names and countries of Zoom2u
+    and of the email and hosting providers. The chosen values that a person may want to change: coupon stays
+    used after a cancelled paid order, 7 years for history, $20 million and $10 million insurance, the loss
+    with a courier we booked is ours, money after day 90 stays held. The DRAFT line stays until the owner
+    says to publish.
   - Countries come from the companies' own pages, read on 26 Dec 2026: Stripe
     (stripe.com/en-nz/legal/privacy-center), Mapbox (mapbox.com/legal/privacy), Google
-    (policies.google.com/privacy/frameworks). Read them again before publishing.
+    (policies.google.com/privacy/frameworks). Uber (uber.com/au/en/legal/collection-notice)
+    and DoorDash (help.doordash.com, Consumer Privacy Policy AUS). Read them again before publishing.
 - Help pages (footer pages phase 2, 8 Dec 2026): the same file holds AU starting texts of `help`
   (topics list and 11 questions in the `faq` slot), `help-delivery`, `help-returns` and
   `help-contact`. They have no gap and are not legal pages, so one admin publishes each: open it in
