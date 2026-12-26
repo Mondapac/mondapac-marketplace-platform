@@ -48,7 +48,7 @@ const views = [
     'seller',
     async (page) => {
       await page.getByRole('button', { name: 'Manage sellers' }).click();
-      await page.getByLabel('Mt Gravatt Fresh Produce').waitFor();
+      await page.getByLabel('Mt Gravatt Fresh Produce', { exact: true }).waitFor();
     },
   ],
 ];
