@@ -173,7 +173,7 @@ export function UploadTranslatorFile({
   const outcome = [title, [detail, switched].filter(Boolean).join(' ')].filter(Boolean).join('. ');
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <BackLink href={back} label={t('back')} />
       {problem === null ? null : (
         <div ref={problemBox} tabIndex={-1} className="outline-none!">
