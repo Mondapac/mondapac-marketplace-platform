@@ -21,6 +21,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import { AllowingStepUp } from '../support/commission-payouts-fakes';
 import { RecordingCpOutbox } from '../support/commission-payouts-dispute-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
+import { holdMarketCommissionTable } from './market-commission-table';
 import {
   createPersistence,
   marketOf,
@@ -104,6 +105,7 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
+    await holdMarketCommissionTable(owner);
   });
   beforeEach(clean);
   afterAll(async () => {
