@@ -95,6 +95,7 @@ function setUp() {
       ...common,
       hasher: fakes.hasher,
       commonPasswords: { isCommon: () => false },
+      signUpSources: fakes.signUpSourceRepository,
     }),
     signIn: new SignInCustomer(gate, signInDeps),
     confirm: new ConfirmCustomerEmail(gate, { ...signInDeps, linkTokens }),

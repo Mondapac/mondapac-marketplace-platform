@@ -5,6 +5,7 @@ import type { DeliveriesMatchingQuery } from '../application/use-cases/deliverie
 import type { DeliveriesOverCostCapQuery } from '../application/use-cases/deliveries-over-cost-cap.use-case';
 import type { DeliveryRowLabelsQuery } from '../application/use-cases/delivery-row-labels.use-case';
 import type { DeliveryReportFactsQuery } from '../application/use-cases/delivery-report-facts.use-case';
+import type { FirstOrdersPaidBeforeQuery } from '../application/use-cases/first-orders-paid-before.use-case';
 import type { OrderDiscountFactsQuery } from '../application/use-cases/order-discount-facts.use-case';
 import type { OrderNetRevenueFactsQuery } from '../application/use-cases/order-net-revenue-facts.use-case';
 import type { RefundReportFactsQuery } from '../application/use-cases/refund-report-facts.use-case';
@@ -35,6 +36,7 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     private readonly netRevenue: OrderNetRevenueFactsQuery,
     private readonly discounts: OrderDiscountFactsQuery,
     private readonly repeat: CountRepeatBuyers,
+    private readonly firstOrders: FirstOrdersPaidBeforeQuery,
   ) {}
 
   sellerOrderReportFacts(
@@ -130,5 +132,12 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     },
   ) {
     return this.checkouts.execute(context, request);
+  }
+
+  firstOrdersPaidBefore(
+    context: CallContext,
+    request: { readonly accountIds: readonly Id<'Account'>[]; readonly before: Temporal.Instant },
+  ) {
+    return this.firstOrders.execute(context, request);
   }
 }

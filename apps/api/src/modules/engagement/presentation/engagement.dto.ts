@@ -14,6 +14,7 @@ import {
   SLIDER_EVENT_TYPES,
 } from '../domain/slider-count';
 import { MAX_POPUP_STATS_DAYS, POPUP_DEVICES, POPUP_EVENT_TYPES } from '../domain/popup-count';
+import { SIGN_UP_ARMS, SIGN_UP_STEPS } from '../domain/sign-up-count';
 import type { PopupStatsView } from '../application/use-cases/view-popup-stats.use-case';
 import type { SliderStatsView } from '../application/use-cases/view-slider-stats.use-case';
 import { BEHAVIOUR_KINDS, MAX_SEARCH_QUERY_LENGTH } from '../domain/behaviour-event';
@@ -353,6 +354,33 @@ export class PopupEventRequest {
     description: 'shown; used: its button; closed: by the buyer, not by another panel or page.',
   })
   type!: string;
+}
+
+export class SignUpStepRequest {
+  @ApiProperty({ format: 'uuid', description: 'The sign-up popup (CMS > Popups).' })
+  popupId!: string;
+  @ApiProperty({
+    minimum: 1,
+    description: 'The version the browser was given; only the live one counts.',
+  })
+  versionNo!: number;
+  @ApiProperty({
+    enum: SIGN_UP_ARMS,
+    description: 'The browser’s group: A is shown the popup, B is the comparison group.',
+  })
+  arm!: string;
+  @ApiProperty({
+    enum: POPUP_DEVICES,
+    description: 'The width class of the screen. Not a device id.',
+  })
+  device!: string;
+  @ApiProperty({
+    enum: SIGN_UP_STEPS,
+    description:
+      'reached: the page the popup opens on; shown: in group B, the moment it would have been ' +
+      'shown; closed: by the buyer; code-requested, code-confirmed and account-created: in the popup.',
+  })
+  step!: string;
 }
 
 export class PopupCountsBody {

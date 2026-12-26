@@ -512,6 +512,32 @@ model ReportingDailyEngagement {
   @@schema("reporting")
 }
 
+/// The customer accounts created on one UTC day by where they signed up and by group of the sign-up
+/// popup's comparison test, and how many of them had their first order paid within 30 days (guest
+/// sign-up PR 1.2). Written once by the daily roll-up, after which identity deletes the rows it was
+/// counted from; never changed. Aggregate only, but a group can be one account: a reader adds the
+/// days up first and hides any total under 5. Kept 13 months. The CHECKs and the grants (SELECT,
+/// INSERT and DELETE) are hand-written in the migration.
+model ReportingGuestSignUpDay {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  tenantId   String   @map("tenant_id")
+  /// UTC calendar day.
+  createdDay DateTime @map("created_day") @db.Date
+  /// popup, cart, checkout, follow or other.
+  source     String   @db.VarChar(16)
+  /// A, B or none.
+  arm        String   @db.VarChar(4)
+  /// Confirmed accounts created that day.
+  signedUp   Int      @map("signed_up")
+  /// Accounts whose first order was paid before 30 days, counted from the created day, had passed.
+  ordered    Int
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, createdDay, source, arm])
+  @@map("guest_sign_up_days")
+  @@schema("reporting")
+}
+
 /// The Market days whose zero-result searches the nightly snapshot has written (dashboards v2,
 /// phase 2), with how many queries it kept for the day (0 is a day with none). Written once, in
 /// the same unit as the day's rows, and never changed. Aggregate only. The CHECKs and the grants

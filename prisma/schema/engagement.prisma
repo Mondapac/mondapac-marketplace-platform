@@ -142,6 +142,34 @@ model EngagementPopupCount {
   @@schema("engagement")
 }
 
+/// How far browsers went with the guest sign-up popup, per group of its comparison test, screen
+/// class and UTC day (guest sign-up PR 1.2). Aggregate only: no account, guest token, cookie, IP
+/// address or user agent column. Counted from the browser, so the numbers are approximate. Kept 13
+/// months.
+model EngagementSignUpCount {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  tenantId       String   @map("tenant_id")
+  /// The UTC calendar day of the Clock when the step was counted.
+  day            DateTime @db.Date
+  /// The group the browser is in: A is shown the popup, B is the comparison group (never shown it).
+  arm            String   @db.VarChar(1)
+  /// The screen's width class: phone or desktop (not a device id).
+  device         String   @db.VarChar(8)
+  /// Browsers that reached the page the popup opens on.
+  reached        Int      @default(0)
+  /// The popup shown; in group B the moment it would have been shown.
+  shown          Int      @default(0)
+  closed         Int      @default(0)
+  codeRequested  Int      @default(0) @map("code_requested")
+  codeConfirmed  Int      @default(0) @map("code_confirmed")
+  accountCreated Int      @default(0) @map("account_created")
+  updatedAt      DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, day, arm, device])
+  @@map("sign_up_counts")
+  @@schema("engagement")
+}
+
 /// A customer follows a seller's store (customers management phase 3). Added and removed by the
 /// customer (one row per account and store; following again after an unfollow is a new row),
 /// removed with everything engagement holds when the account is erased. Never updated. The seller is

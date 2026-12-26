@@ -11,6 +11,9 @@ export interface LivePopupVersion {
    * nothing is counted for it.
    */
   of(context: CallContext, popupId: string): Promise<number | null>;
+
+  /** The same, only when that version is a sign-up form; null for any other look. */
+  ofSignUpForm(context: CallContext, popupId: string): Promise<number | null>;
 }
 
 export const LIVE_POPUP_VERSION = Symbol('LIVE_POPUP_VERSION');
