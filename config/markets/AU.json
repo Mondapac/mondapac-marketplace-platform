@@ -505,6 +505,7 @@
   "sellers": {
     "minimumOrderMax": 100000,
     "taxEvidenceRetentionDays": 1827,
+    "taxRegistrationGate": { "enforced": false },
     "storeHours": {
       "periodsPerDayMax": 4,
       "specialDaysMax": 60,

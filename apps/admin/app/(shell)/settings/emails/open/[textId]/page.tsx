@@ -3,6 +3,7 @@ import {
   EMAILS_HREF,
   EMAILS_PATH,
   emailTextHref,
+  isTextId,
   type EmailRow,
 } from '../../../../../../src/mail-texts/types.ts';
 import { serverGet } from '../../../../../../src/server/server-fetch.ts';
@@ -19,8 +20,9 @@ export default async function EmailOfTextRoute({
 }) {
   const { textId } = await params;
   await requireSession();
+  if (!isTextId(textId)) redirect(EMAILS_HREF);
   const found = await serverGet<Pick<EmailRow, 'mail' | 'state'>>(
-    `${EMAILS_PATH}/by-text/${encodeURIComponent(textId)}`,
+    `${EMAILS_PATH}/by-text/${textId}`,
   );
   if (found.kind === 'signed-out') redirect('/session-ended');
   redirect(found.kind === 'ok' ? emailTextHref(found.body) : EMAILS_HREF);

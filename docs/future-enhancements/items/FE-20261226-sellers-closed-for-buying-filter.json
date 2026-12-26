@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-sellers-closed-for-buying-filter",
+  "area": "seller",
+  "title": "Filter of the sellers list: closed for buying",
+  "desc": "Tax settings counts the sellers that the GST rule closes, and its link opens the whole sellers list. Add a filter 'Closed for buying' with the reason, and let the link open it.",
+  "src": "Reviews of tax section PR 0.6 (PR 2563)",
+  "date": "2026-12-26",
+  "trig": "Before sellers.taxRegistrationGate.enforced is turned on in a Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

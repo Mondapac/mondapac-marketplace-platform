@@ -33,7 +33,13 @@ import {
   type MailTextRow,
   type StoredMailText,
 } from '../domain/mail-text';
-import { changedParts, spokenWords, textOrDefault, type ChangedPart } from './mail-text-words';
+import {
+  changedParts,
+  movedPlaces,
+  spokenWords,
+  textOrDefault,
+  type ChangedPart,
+} from './mail-text-words';
 import { draftView, type DraftView } from './mail-text-draft-flow';
 import { fittingText } from './mail-text-publish-flow';
 import {
@@ -242,8 +248,8 @@ export interface MailTextView {
   readonly draft: DraftView | null;
   readonly lastChanged: LastChanged | null;
   /**
-   * In how many added languages the mail has a translation; null when it is sent in the default language
-   * only, or when nobody can count them now.
+   * In how many added languages the mail has a translation: 0 when it is sent in the default language only,
+   * null when nobody can count them now.
    */
   readonly translationLanguages: number | null;
 }
@@ -283,7 +289,7 @@ export async function viewMailText(
     lastChanged: await lastChangeOf(deps, context, row),
     translationLanguages: Object.hasOwn(TRANSLATED_MAILS, mailId)
       ? await deps.languages.mailLanguageCount(context, mailKey(mailId, stateId))
-      : null,
+      : 0,
   });
 }
 
@@ -320,9 +326,11 @@ export type MailTextName = Pick<NamedMail, 'mailId' | 'stateId'>;
 /** Which email a stored text is of: a notice and a System request know the text only by its id. */
 export async function findMailText(
   deps: Pick<MailTextDependencies, 'texts' | 'unitOfWork'>,
-  { market }: CallContext,
+  context: CallContext,
   { textId }: FindMailTextInput,
 ): Promise<Result<MailTextName, MailTextFailure>> {
+  if (editorOf(context) === null) return err({ code: 'access.denied' });
+  const { market } = context;
   const id = typeof textId === 'string' ? parseId<'MailText'>(textId) : null;
   if (id?.ok !== true) return err({ code: 'notifications.mail-text-not-found' });
   const read = await deps.unitOfWork.run<MailTextRow | null, never>(
@@ -371,20 +379,30 @@ export async function viewMailTextHistory(
       ? new Map<string, never>()
       : await deps.actors.labelsOf(context, [...new Set(page.map(({ changedBy }) => changedBy))]);
   const nameOf = (part: string) =>
-    texts.parts.find(({ id }) => id === part)?.name ?? 'Added paragraph';
+    texts.parts.find(({ id }) => id === part)?.name ??
+    `Added paragraph ${part.replace('added-', '')}`;
   return ok({
-    items: page.map((item, index) => ({
-      revision: item.revision,
-      action: item.action,
-      changeKind: item.changeKind,
-      note: item.note,
-      at: item.changedAt,
-      byDisplayName: names.get(item.changedBy)?.displayName ?? null,
-      changes: changedParts(
-        textOrDefault(revisions[index + 1]?.text ?? null, texts),
-        textOrDefault(item.text, texts),
-      ).map((change) => ({ ...change, name: nameOf(change.part) })),
-    })),
+    items: page.map((item, index) => {
+      const was = textOrDefault(revisions[index + 1]?.text ?? null, texts);
+      const is = textOrDefault(item.text, texts);
+      return {
+        revision: item.revision,
+        action: item.action,
+        changeKind: item.changeKind,
+        note: item.note,
+        at: item.changedAt,
+        byDisplayName: names.get(item.changedBy)?.displayName ?? null,
+        changes: [
+          ...changedParts(was, is).map((change) => ({ ...change, name: nameOf(change.part) })),
+          ...movedPlaces(was, is).map(({ part, before, after }) => ({
+            part,
+            name: `Place of added paragraph ${part.replace('added-', '')}`,
+            before: `After ${nameOf(before)}`,
+            after: `After ${nameOf(after)}`,
+          })),
+        ],
+      };
+    }),
     next: revisions.length > HISTORY_PAGE ? page.at(-1)!.revision : null,
   });
 }

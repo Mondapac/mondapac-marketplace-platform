@@ -67,13 +67,19 @@ describe('API skeleton (integration)', () => {
   });
 
   it('pins the bound placeholder set of the real composition root (ADR-0031 decision 4)', () => {
-    // Every entry refuses a production start; the release gate reads this list. The one entry
-    // today is the SEL-12 interim (sellers answers `all` until its slice 14, catalog design 15.1).
+    // Every entry refuses a production start; the release gate reads this list: the SEL-12
+    // interim (sellers answers `all` until its slice 14, catalog design 15.1) and the adviser's topic
+    // of the buying gate, closed until tax section PR 1.7 (ADR-0073 decision 3.5).
     expect(boundPlaceholders(app.get(ModulesContainer))).toEqual([
       {
         kind: 'permissive-interim',
         port: 'sellers.allowedProductTypesOf',
         className: 'SellersAllowedProductTypesReader',
+      },
+      {
+        kind: 'fail-closed-placeholder',
+        port: 'tax.unregisteredSellersTopic',
+        className: 'ClosedUnregisteredSellersTopic',
       },
     ]);
   });

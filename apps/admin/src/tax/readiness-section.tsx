@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { numberFormat } from '../shared/intl.ts';
 import {
+  isDone,
   READINESS_CHECKS,
   type Counted,
   type Readiness,
@@ -19,7 +20,7 @@ export function readinessOf(readiness: Readiness): {
 } {
   const counts = READINESS_CHECKS.map(({ id }) => readiness[id]);
   return {
-    open: counts.filter((count) => typeof count === 'object' && count !== null && count.open > 0)
+    open: counts.filter((count) => count !== null && count !== 'no-access' && !isDone(count))
       .length,
     unknown: counts.some((count) => count === null || count === 'no-access'),
   };
@@ -59,7 +60,7 @@ export function ReadinessSection({
         {READINESS_CHECKS.map((check) => {
           const count = readiness[check.id];
           const known = count !== null && count !== 'no-access';
-          const done = known && count.open === 0;
+          const done = isDone(count);
           const name = t(`${check.id}.name`);
           return (
             <li
@@ -76,7 +77,7 @@ export function ReadinessSection({
                 </div>
                 <p className="m-0 text-sm text-fg-muted">
                   {known
-                    ? t(`${check.id}.${done ? 'done' : 'open'}`, {
+                    ? t(`${check.id}.${done ? 'done' : count.off === true ? 'off' : 'open'}`, {
                         open: figure(count.open),
                         total: figure(count.total),
                         count: count.total,
