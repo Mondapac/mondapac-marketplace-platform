@@ -327,6 +327,18 @@
       "severity": "s2"
     },
     {
+      "action": "wallet.limit.approved",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.cancelled",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.requested",
+      "severity": "s2"
+    },
+    {
       "action": "wallet.market-status.changed",
       "severity": "s2"
     }

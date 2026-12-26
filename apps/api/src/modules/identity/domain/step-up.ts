@@ -104,6 +104,9 @@ export const STEP_UP_ACTION_KEYS = [
   'wallet.credit.approve',
   'wallet.credit.issue',
   'wallet.credit.spend',
+  'wallet.limit.approve',
+  'wallet.limit.cancel',
+  'wallet.limit.change',
   'wallet.settings.change',
 ] as const;
 

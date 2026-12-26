@@ -1418,7 +1418,6 @@ export const ADMIN_ALERT_KINDS = [
   'page-schedule-alert',
   'push-delivery-failing',
   'wallet-books-mismatch',
-  'wallet-limit-changed',
   'cancels-held',
   'order-credit-stuck',
   'email-code-cap',
@@ -1436,6 +1435,7 @@ export const ADMIN_ALERT_KINDS = [
   'slider-alert',
   'campaign-budget-alert',
   'mail-text-changed',
+  'wallet-limit-changed',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 

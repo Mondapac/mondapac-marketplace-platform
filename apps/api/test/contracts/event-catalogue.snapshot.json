@@ -1823,6 +1823,14 @@
     }
   },
   {
+    "type": "wallet.limit-changed.v1",
+    "aggregateType": "wallet-limit-version",
+    "fields": {
+      "news": "enumOf(waiting|scheduled|changed|cancelled|started)",
+      "setting": "enumOf(balance-cap|promo-expiry-months|admin-issue-cap|admin-daily-cap|request-expiry-days|expiring-soon-days|spend-confirm-above)"
+    }
+  },
+  {
     "type": "wallet.points-credit-given.v1",
     "aggregateType": "wallet-journal",
     "fields": {
