@@ -17,7 +17,7 @@ export interface OwnCustomerPushDevices {
   readonly publicKey: string | null;
   readonly limit: number;
   /** What the customer is promised beside the switch; null: no rule, or it cannot be read now. */
-  readonly marketing: MarketingMailLimits | null;
+  readonly marketing: (MarketingMailLimits & { readonly timeZone: string }) | null;
   /** Whether the customer agrees to marketing notifications now. */
   readonly granted: boolean;
   /** The customer's own devices, newest first. */
@@ -55,7 +55,7 @@ export class ListOwnCustomerPushDevices extends UseCase<
     if (customer === null) return err({ code: 'access.denied' });
     const consent = await this.deps.legal.ownPushConsent(context);
     if (!consent.ok) return err({ code: 'access.denied' });
-    const marketing = await this.deps.rules.inForce(context);
+    const limits = await this.deps.rules.inForce(context);
     const edge = customerPushEdge(this.deps.clock);
     const read = await this.deps.unitOfWork.run(
       market,
@@ -66,7 +66,8 @@ export class ListOwnCustomerPushDevices extends UseCase<
     return ok({
       publicKey: customerPublicKey(this.deps, context),
       limit: CUSTOMER_PUSH_DEVICES_PER_ACCOUNT,
-      marketing,
+      marketing:
+        limits === null ? null : { ...limits, timeZone: this.deps.policy.marketTimezone(market) },
       granted: consent.value.granted,
       devices: read.value.map((device) => viewOfCustomerDevice(device, customer.sessionId)),
     });

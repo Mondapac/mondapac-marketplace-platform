@@ -23,7 +23,7 @@ export interface CustomerPushDependencies {
   readonly sealer: PushSubscriptionSealer;
   readonly transport: Pick<PushTransport, 'publicKey'>;
   readonly legal: Pick<LegalFacade, 'ownPushConsent' | 'setOwnPushConsent'>;
-  readonly policy: Pick<NotificationsPolicy, 'customerPushEnabled'>;
+  readonly policy: Pick<NotificationsPolicy, 'customerPushEnabled' | 'marketTimezone'>;
   readonly rules: MarketingMailRules;
   readonly ids: IdGenerator;
   readonly clock: Clock;

@@ -138,7 +138,7 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
           return ok({ granted: consent.granted });
         },
       },
-      policy: { customerPushEnabled: () => enabled },
+      policy: { customerPushEnabled: () => enabled, marketTimezone: () => 'Etc/UTC' },
       rules: marketingRules(() => quiet),
       ids: { next: <T extends string>() => id<T>(nextId++) },
       clock,
@@ -169,7 +169,7 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
       ok: true,
       value: {
         ...{ publicKey: KEY, limit: 10, granted: true, devices: [device] },
-        marketing: { perWindow: 2, windowDays: 7, quiet },
+        marketing: { perWindow: 2, windowDays: 7, quiet, timeZone: 'Etc/UTC' },
       },
     });
     // Without the rule nothing is promised.

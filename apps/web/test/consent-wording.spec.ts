@@ -46,7 +46,7 @@ describe('the words of the marketing consent, by version', () => {
     expect([title, offers, body, plain]).toEqual([
       'Notifications on this device',
       'Offers and news',
-      'Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most {count, plural, one {# marketing message} other {# marketing messages}} in {days, plural, one {# day} other {# days}}, emails included, and none from {from} to {until}. Turn it off here at any time.',
+      'Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most {count, plural, one {# marketing message} other {# marketing messages}} in {days, plural, one {# day} other {# days}}, emails included, and none from {from} to {until} ({zone} time). Turn it off here at any time.',
       'Get our offers, coupons and news on this phone or computer, even when the site is closed. Turn it off here at any time.',
     ]);
   });

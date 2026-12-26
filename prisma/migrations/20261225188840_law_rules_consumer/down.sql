@@ -16,6 +16,12 @@ BEGIN
     RAISE EXCEPTION 'settings.law_rule_versions: a consumer rule was changed; this migration cannot be reversed';
   END IF;
   IF EXISTS (
+    SELECT 1 FROM "loyalty"."program_versions"
+    WHERE "worse" AND "effective_from" < "published_at" + INTERVAL '1440 hours'
+  ) THEN
+    RAISE EXCEPTION 'loyalty.program_versions: a change was decided with a shorter notice; this migration cannot be reversed';
+  END IF;
+  IF EXISTS (
     SELECT 1 FROM "memberships"."plan_schedules" WHERE "notice_days" <> 30 AND "state" <> 'closed'
   ) THEN
     RAISE EXCEPTION 'memberships.plan_schedules: a start waits that was decided with another notice; cancel it first';

@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SettingToggle } from '../account/setting-toggle.tsx';
 import { formatClock } from '../format/clock.ts';
+import { zoneLabel } from '../checkout/schedule.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { readPushView, type PushView } from './push-api.ts';
@@ -171,6 +172,7 @@ export function PhoneNotificationsCard({ phone }: { readonly phone: PhoneNotific
                   days: marketing.windowDays,
                   from: clock(marketing.quiet.from),
                   until: clock(marketing.quiet.until),
+                  zone: zoneLabel(marketing.timeZone, locale),
                 })
           }
           on={here !== null}

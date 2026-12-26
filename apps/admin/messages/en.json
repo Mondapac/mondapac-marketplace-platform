@@ -244,7 +244,7 @@
   "automatic-emails": {
     "title": "Automatic emails",
     "card": "Emails that go out by themselves",
-    "help": "They go only to customers who agreed to offers by email, within the limit of marketing messages they share with your campaigns, and never in quiet hours (both are under Settings > Tax settings > Rules). For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
+    "help": "They go only to customers who agreed to offers by email, within the limit of marketing messages, which counts your campaigns too, and never in quiet hours (both are under Settings > Money & tax > Rules). For each email, {part} of the customers are left out, so that its effect can be measured later. Switching one on also reaches the customers who are already inside its time.",
     "mode-off": "Automatic emails are switched off for this market. You can set the switches now, but nothing is sent. The setting of the market is not on this page.",
     "sender": "Nothing is sent until the business name, number and address are filled in under Settings, General, Business details, and there is a support email address.",
     "mode-test": "Automatic emails are being tried. They go to test accounts only, never to customers.",
@@ -11467,7 +11467,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits"
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -26998,19 +26998,19 @@
         "name": "Marketing messages to buyers",
         "about": "Marketing emails and phone notifications together. Emails about an order or an account do not count.",
         "effect": "It counts from the start, also for campaigns already scheduled. A message that is due in quiet hours waits until they end.",
-        "too-early": "Allowing more messages, or shorter quiet hours, needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled. The earliest it can start is {day}."
+        "too-early": "More messages, a shorter counting period, or sending in hours that are quiet now needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled. The earliest it can start is {day}."
       },
       "points-notice": {
         "name": "Notice before points get worse",
         "about": "Buyers are told this long before a worse points program starts.",
         "effect": "It counts for programs published after the start. Buyers already told of a change keep its day.",
-        "too-early": "A shorter notice needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled. The earliest it can start is {day}."
+        "too-early": "Fewer days of notice can start {days, plural, one {# day} other {# days}} from now at the earliest, so that a mistake can be cancelled. The earliest it can start is {day}."
       },
       "plan-notice": {
         "name": "Notice before a plan gets worse",
         "about": "A worse membership plan of buyers or sellers starts at least this long after you publish it. Nothing tells the members automatically yet.",
         "effect": "It counts for plan versions published after the start. A version already scheduled keeps its day.",
-        "too-early": "A shorter notice needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled. The earliest it can start is {day}."
+        "too-early": "Fewer days of notice can start {days, plural, one {# day} other {# days}} from now at the earliest, so that a mistake can be cancelled. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27050,9 +27050,9 @@
         "help": "1 or 2. The platform remembers the last two messages of a buyer, so it cannot count more."
       },
       "perDays": {
-        "name": "Within",
-        "label": "Within (days)",
-        "help": "The most messages are counted over this many days."
+        "name": "Counted over",
+        "label": "Counted over (days)",
+        "help": "The limit is for any period of this many days."
       },
       "quietFrom": {
         "name": "Quiet hours start",
@@ -27062,7 +27062,7 @@
       "quietUntil": {
         "name": "Quiet hours end",
         "label": "Quiet hours end",
-        "help": "Messages leave again from this time. An earlier time than the start means the next morning."
+        "help": "Messages leave again from this time. If it is earlier than the start, it means the next day."
       },
       "days": {
         "name": "Notice",
@@ -33449,7 +33449,7 @@
         "good": [
           "A change starts on a day and is never edited. Until one minute before its start you can cancel it. If cancelling takes something away, it needs the same notice.",
           "Raising an invoice limit needs 3 days' notice. Keeping GST evidence for a shorter time needs 30 days' notice.",
-          "A change that protects buyers less needs 3 days' notice: looser earlier prices, more marketing messages, shorter quiet hours or fewer days of notice.",
+          "A change that protects buyers less needs 3 days' notice: looser earlier prices, more marketing messages, sending in hours that are quiet now or fewer days of notice.",
           "The admins who can change rules get a notice when such a change is scheduled.",
           "While a second admin is required for tax changes, rules cannot be changed."
         ],
@@ -34097,7 +34097,7 @@
         "about": "The draft of a plan: its names, who it is for, the ways in, the benefits and how long a membership lasts. Review shows all of it on one page.",
         "good": [
           "Save draft saves every tab at once. Publish takes the saved draft live, now or at a set time.",
-          "A change that is worse for members starts only after a notice. Its length is under Settings > Tax settings > Rules.",
+          "A change that is worse for members starts only after a notice. Its length is under Settings > Money & tax > Rules.",
           "Versions compares any two versions, or makes an older one the draft.",
           "The estimate on Review uses only the numbers you type."
         ],
@@ -34230,7 +34230,7 @@
         "about": "Three emails that go to a customer by themselves: a welcome, a coupon that ends soon, and a reminder after a while without an order.",
         "good": [
           "They go only to customers who agreed to offers by email.",
-          "A customer never gets more marketing messages than the limit, campaigns included, and none in quiet hours. Both are under Settings > Tax settings > Rules.",
+          "A customer never gets more marketing messages than the limit, campaigns included, and none in quiet hours. Both are under Settings > Money & tax > Rules.",
           "A small part of the customers is left out of each email, so that its effect can be measured later.",
           "Switching one on asks for a two-step code. Switching one off does not."
         ],
@@ -34423,7 +34423,7 @@
           "Earning holds the points for every 1.00 of goods: a column for each plan of the buyers’ club, a row for each order amount.",
           "Rewards holds what buyers get for points: a coupon, store credit, a free delivery or some months of a higher plan.",
           "Rates, rewards, other ways to earn and how long points last are published together as one version, with a two-step code.",
-          "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts only after a notice, so buyers can use their points first. Its length is under Settings > Tax settings > Rules.",
+          "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts only after a notice, so buyers can use their points first. Its length is under Settings > Money & tax > Rules.",
           "Taking something from the other ways to earn starts on the first day of a month. Their monthly budget is the most points they give to all buyers.",
           "Only one change can wait at a time. You can cancel it until it starts.",
           "The cost check shows what the points give back of a purchase, before you publish."
@@ -42314,7 +42314,7 @@
     },
     "emails": {
       "title": "Emails",
-      "help": "One email to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, and none in quiet hours (Settings > Tax settings > Rules). {part} of the customers get nothing, so you can compare later.",
+      "help": "One email to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, and none in quiet hours (Settings > Money & tax > Rules). {part} of the customers get nothing, so you can compare later.",
       "mode-off": "Sending is switched off in this market. You can write drafts, but nothing is sent.",
       "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get an email.",
       "waiting": "An email needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
@@ -42521,7 +42521,7 @@
       },
       "push": {
         "title": "Emails and phone notifications",
-        "help": "One email or phone notification to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, emails and notifications together, and none in quiet hours (Settings > Tax settings > Rules). {part} of the customers get nothing, so you can compare later.",
+        "help": "One email or phone notification to the customers who agreed to it. Nobody gets more marketing messages than the limit allows, emails and notifications together, and none in quiet hours (Settings > Money & tax > Rules). {part} of the customers get nothing, so you can compare later.",
         "mode-test": "Sending is in test mode. Only the test accounts of the staff are counted and get a notification.",
         "waiting": "A message needs the approval of a second admin, not of the one who wrote or scheduled it. To approve, open its Actions menu and choose Read and approve.",
         "empty": "No emails or notifications yet",

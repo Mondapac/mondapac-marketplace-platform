@@ -49,7 +49,7 @@ The most marketing messages are 1 or 2. The platform remembers the last two mess
 | Keeps GST evidence for a shorter time | 30 days after you decide it |
 | Raises a tax invoice limit | 3 days after you decide it |
 | Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
-| Allows more marketing messages, or makes any quiet hour not quiet | 3 days after you decide it |
+| Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
 | Gives fewer days of notice for points or plans | 3 days after you decide it |
 | Anything else | At once |
 

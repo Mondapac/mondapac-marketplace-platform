@@ -58,6 +58,8 @@ export class MarketingLimitsBody {
   perWindow!: number;
   @ApiProperty()
   windowDays!: number;
+  @ApiProperty({ description: 'The IANA name of the time zone of the Market.' })
+  timeZone!: string;
   @ApiProperty({ type: QuietHoursBody, description: 'No marketing message leaves in these hours.' })
   quiet!: QuietHoursBody;
 }

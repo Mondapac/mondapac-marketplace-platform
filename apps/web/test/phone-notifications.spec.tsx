@@ -130,7 +130,10 @@ beforeEach(() => {
   subscription = null;
   closed.mockClear();
   api = { publicKey: KEY, devices: [] };
-  marketing = { perWindow: 1, windowDays: 14, quiet: { from: '20:30', until: '08:00' } };
+  marketing = {
+    ...{ perWindow: 1, windowDays: 14, timeZone: 'Australia/Brisbane' },
+    quiet: { from: '20:30', until: '08:00' },
+  };
   answers = {
     'GET identity/customer/session': {
       status: 200,
@@ -206,7 +209,7 @@ describe('notifications on this device', () => {
   it('promise the limits in force, and none that the API does not name', async () => {
     open();
     const limits =
-      /at most 1 marketing message in 14 days, emails included, and none from 8:30 pm to 8 am/i;
+      /at most 1 marketing message in 14 days, emails included, and none from 8:30 pm to 8 am \(Brisbane time\)/i;
     expect((await card()).getByText(limits)).toBeTruthy();
     for (const absent of [undefined, null, { perWindow: 2, windowDays: 7 }]) {
       cleanup();

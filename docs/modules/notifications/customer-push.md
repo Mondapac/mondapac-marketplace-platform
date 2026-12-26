@@ -94,10 +94,11 @@ Code in `apps/web/src/push/`; the worker is `apps/web/public/sw.js`. Account > S
   است. در هفته حداکثر دو پیام تبلیغاتی می‌فرستیم (ایمیل‌ها هم حساب می‌شوند) و شب‌ها پیامی نمی‌آید. هر وقت
   بخواهید همین‌جا خاموشش کنید.»
 - **The numbers in the words** are the rule in force (ADR-0076): `GET notifications/me/push` answers
-  `marketing: { perWindow, windowDays, quiet }`, and the card says "We send at most 2 marketing messages in
-  7 days, emails included, and none from 8 pm to 9 am". When it is null the card leaves the sentence out.
+  `marketing: { perWindow, windowDays, quiet, timeZone }`, and the card says "We send at most 2 marketing messages in
+  7 days, emails included, and none from 8 pm to 9 am (Brisbane time)". When it is null the card leaves the sentence out.
   The version stays `phone-1`: the promise is the same, "within the limits shown", and the rule keeps
-  every number with its dates. Customer notifications were off in every Market when this changed.
+  every number with its dates. Customer notifications were off in every Market when this changed. Before they go on:
+  FE-20261226-push-consent-shown-limits.
 - **Turning on** asks the browser's permission in the click, subscribes, then sends the consent. When the
   API refuses, the subscription ends again. The consent goes once, with the session token
   the page held at the press, so it never lands on another customer who signed in here meanwhile.

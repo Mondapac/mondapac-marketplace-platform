@@ -12,7 +12,9 @@ export const PUSH_WORDING = 'phone-1';
 export interface MarketingLimits {
   readonly perWindow: number;
   readonly windowDays: number;
-  /** `HH:MM` in the Market's time zone. */
+  /** The Market's time zone, by its IANA name: the quiet hours are on its clock. */
+  readonly timeZone: string;
+  /** `HH:MM` in it. */
   readonly quiet: { readonly from: string; readonly until: string };
 }
 
@@ -36,10 +38,14 @@ const isCount = (value: unknown): value is number =>
 
 function limitsOf(json: unknown): MarketingLimits | null {
   if (!isRecord(json) || !isRecord(json.quiet)) return null;
-  const { perWindow, windowDays } = json;
+  const { perWindow, windowDays, timeZone } = json;
   const { from, until } = json.quiet;
-  return isCount(perWindow) && isCount(windowDays) && isTime(from) && isTime(until)
-    ? { perWindow, windowDays, quiet: { from, until } }
+  return isCount(perWindow) &&
+    isCount(windowDays) &&
+    typeof timeZone === 'string' &&
+    isTime(from) &&
+    isTime(until)
+    ? { perWindow, windowDays, timeZone, quiet: { from, until } }
     : null;
 }
 
