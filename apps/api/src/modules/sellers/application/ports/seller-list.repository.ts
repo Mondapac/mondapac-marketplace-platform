@@ -35,6 +35,8 @@ export interface ListedSeller {
     readonly kind: ListKind;
     readonly revisionNo: number;
     readonly submittedAt: Temporal.Instant;
+    /** By when it is answered; null when no time was promised (ADR-0071 decision 5). */
+    readonly reviewDueAt: Temporal.Instant | null;
   } | null;
 }
 
@@ -81,7 +83,10 @@ export interface SearchCandidates {
  * only (no join into another module). A seller of another Market is never returned.
  */
 export interface SellerListRepository {
-  /** "Awaiting review": pending submissions, oldest first (A3). */
+  /**
+   * "Awaiting review": pending submissions (A3), oldest first; in the super list's own order the one to
+   * be answered soonest first.
+   */
   awaitingReview(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]>;
 
   /**

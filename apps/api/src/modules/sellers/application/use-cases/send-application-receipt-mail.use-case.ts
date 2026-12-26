@@ -1,11 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { isAnswerLate } from '../../domain/review-due-time';
 import type { RevisionAuthorKind, RevisionKind } from '../../domain/revision-kinds';
 import type { SellerMailPolicy, SellerOwnerContact } from '../ports/ai-access-notice.ports';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
@@ -18,6 +19,7 @@ export interface SendApplicationReceiptMailDependencies {
   readonly transport: MailTransport;
   readonly mailTexts: MailTextsReader;
   readonly mailPolicy: SellerMailPolicy;
+  readonly clock: Clock;
 }
 
 /** One delivery of `sellers.business-file-submitted.v1`: ids and closed codes. */
@@ -129,6 +131,10 @@ export class SendApplicationReceiptMail extends UseCase<
 
     const to = await deps.contacts.emailOf(context, sellerId.value);
     if (to === null) return 'recipient.none';
+    // A delivery that was held up past the day it would name promises nothing that is already broken.
+    const dueAt = revision.reviewDueAt;
+    const promised =
+      dueAt !== null && !isAnswerLate(dueAt, revision.operatingTimezone, deps.clock.now());
     const composed = applicationReceiptMail(
       {
         resubmission: input.resubmission,
@@ -137,6 +143,7 @@ export class SendApplicationReceiptMail extends UseCase<
           revision.createdAt,
           revision.operatingTimezone,
         ),
+        answerBy: promised ? deps.mailPolicy.day(market, dueAt, revision.operatingTimezone) : null,
         signInPage: deps.mailPolicy.signInPage(market),
       },
       await deps.mailTexts.inForce(market),

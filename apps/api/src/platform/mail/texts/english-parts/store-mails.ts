@@ -4,7 +4,8 @@
 // text. The subject and the heading of the receipt and of the AI mail announce no decision: they are open.
 //
 // The mails about an application never say which part needs a change or why (ADR-0071 decision 1.7), and
-// promise no answer time. So their paragraphs are fixed too (mail-registry.ts).
+// name an answer time only in the locked part that is there when the application holds one (decision 5).
+// So their paragraphs are fixed too (mail-registry.ts).
 import type { MailPart, MailTexts, TextPart } from '../mail-parts';
 import {
   account,
@@ -44,6 +45,19 @@ const receipt = (words: {
           ),
         ),
       ),
+      {
+        ...beside(
+          condition(
+            paragraph(
+              'answer-by',
+              'By when we answer',
+              "We'll answer by {answerBy}.",
+              kept('answerBy'),
+            ),
+          ),
+        ),
+        optional: true,
+      },
       condition(
         paragraph(
           'while-waiting',
@@ -54,7 +68,11 @@ const receipt = (words: {
       ...signInButton('View your application'),
       ...applicationEnd,
     ],
-    { ...SIGN_IN, submittedAt: '25 December 2026 at 11:00 am AEST' },
+    {
+      ...SIGN_IN,
+      submittedAt: '25 December 2026 at 11:00 am AEST',
+      answerBy: 'Wednesday 30 December (AEST)',
+    },
   );
 
 /** "Main activity: Grocery": the names of the Market's own list. */

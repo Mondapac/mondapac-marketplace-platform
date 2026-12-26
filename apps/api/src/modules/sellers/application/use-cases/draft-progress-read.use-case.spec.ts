@@ -216,6 +216,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
         agreement: TEST_AGREEMENT,
+        reviewDueAt: null,
         now: START,
       }),
       SEALED,

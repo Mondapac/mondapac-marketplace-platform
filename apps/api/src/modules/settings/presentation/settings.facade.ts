@@ -29,6 +29,7 @@ import {
   SIGN_IN_METHODS_SAFE,
   type ReadSignInMethods,
 } from '../application/use-cases/read-sign-in-methods.use-case';
+import type { ReadSellerAnswerDays } from '../application/use-cases/read-seller-answer-days.use-case';
 import type { ReadTaxDifferenceDays } from '../application/use-cases/read-tax-difference-days.use-case';
 import type { ReadTaxDifferenceDaysSystem } from '../application/use-cases/read-tax-difference-days-system.use-case';
 import type { ReadTaxSecondAdmin } from '../application/use-cases/read-tax-second-admin.use-case';
@@ -57,6 +58,7 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readOrderAlertsSystem?: ReadOrderAlertsSystem,
     private readonly readStoreHoursLimits?: ReadStoreHoursLimits,
     private readonly readSignInMethods?: ReadSignInMethods,
+    private readonly readSellerAnswerDays?: ReadSellerAnswerDays,
     private readonly readTax?: {
       readonly days: ReadTaxDifferenceDays;
       readonly daysSystem: ReadTaxDifferenceDaysSystem;
@@ -86,6 +88,16 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       // Required, and nobody counts, below.
     }
     return { required: true, admins: [] };
+  }
+
+  async sellerAnswerDays(context: CallContext) {
+    try {
+      const answer = await this.readSellerAnswerDays?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Null below.
+    }
+    return null;
   }
 
   async signInMethods(context: CallContext) {

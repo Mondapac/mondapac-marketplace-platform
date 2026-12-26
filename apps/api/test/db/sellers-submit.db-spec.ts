@@ -53,6 +53,11 @@ import {
   FakeRegisterLookup,
 } from '../../src/modules/sellers/infrastructure/register-lookups/fake';
 import { AUTHORISATION_CHECK, type AuthorisationCheck } from '../../src/platform/authz';
+import {
+  REVIEW_ANSWER_POLICY,
+  type ReviewAnswerPolicy,
+} from '../../src/modules/sellers/application/ports/review-answer-policy';
+import { reviewDueAt } from '../../src/modules/sellers/domain/review-due-time';
 import { CLOCK } from '../../src/platform/clock/clock.module';
 import { OUTBOX_RELAY, type OutboxRelay } from '../../src/platform/events/event-bus';
 import { EVENT_DISPATCHER, type EventDispatcher } from '../../src/platform/events/event-delivery';
@@ -500,6 +505,39 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
     expect((await submit(context)).ok).toBe(true);
     expect(await agreements(sellerId)).toEqual([agreement, agreement]);
     expect(await acceptanceCount(sellerId)).toBe(2);
+  });
+
+  it('stores by when it is answered; the time stays when the admin changes the days', async () => {
+    const { sellerId, context } = await readySeller();
+    const sentAt = clock.now();
+    const dueTimes = async () => {
+      const { rows } = await owner.query<{ due: Date | null }>(
+        `SELECT review_due_at AS due FROM sellers.business_file_revisions
+          WHERE seller_id = $1 ORDER BY revision_no`,
+        [sellerId],
+      );
+      return rows.map(({ due }) => due?.toISOString() ?? null);
+    };
+    const dueWith = async (days: number) => {
+      const rule = await app.get<ReviewAnswerPolicy>(REVIEW_ANSWER_POLICY).ruleOf(context);
+      expect(rule?.days).toBe(days);
+      return new Date(reviewDueAt(sentAt, rule!)!.epochMilliseconds).toISOString();
+    };
+
+    expect((await submit(context)).ok).toBe(true);
+    const first = await dueWith(code === 'AU' ? 2 : 3);
+    expect(await dueTimes()).toEqual([first]);
+
+    await owner.query(
+      `INSERT INTO settings.market_settings
+         (market_id, tenant_id, code, value, version, updated_at, updated_by_account_id)
+       VALUES ($1, $2, 'seller-application-answer-days', '5', 1, now(), $3)`,
+      [code, market.tenantId, randomUUID()],
+    );
+    expect(await dueTimes()).toEqual([first]);
+    expect((await withdraw(context)).ok).toBe(true);
+    expect((await submit(context)).ok).toBe(true);
+    expect(await dueTimes()).toEqual([first, await dueWith(5)]);
   });
 
   it('sends nothing without published Seller terms or for an old version', async () => {

@@ -223,6 +223,7 @@ const pendingOf = (n: number, kind: 'onboarding' | 'identity-change' = 'onboardi
   kind,
   revisionNo: 1,
   submittedAt: Temporal.Instant.fromEpochMilliseconds(START_MS + n * 1000),
+  reviewDueAt: null,
 });
 
 const logged: string[] = [];
@@ -705,6 +706,7 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
         'status',
         'storeName',
         'submittedAt',
+        'reviewDueAt',
         'timezone',
       ].sort(),
     );

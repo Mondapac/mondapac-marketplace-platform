@@ -21,6 +21,7 @@ const RECEIPT = 'sellers.application-receipt';
 const receipt = {
   resubmission: false,
   submittedAt: '25 December 2026 at 11:00 am AEST',
+  answerBy: 'Wednesday 30 December (AEST)',
   signInPage: 'https://seller.au.mondapac.test/sign-in',
 };
 
@@ -50,8 +51,8 @@ it('locks decisions, promises, what happens to an application and what AI is giv
   );
   const end = ['button-note', 'account-line', 'footer'];
   expect(Object.fromEntries(locked)).toEqual({
-    'sellers.application-receipt first': ['review', 'while-waiting', ...end],
-    'sellers.application-receipt again': ['review', 'while-waiting', ...end],
+    'sellers.application-receipt first': ['review', 'answer-by', 'while-waiting', ...end],
+    'sellers.application-receipt again': ['review', 'answer-by', 'while-waiting', ...end],
     'sellers.changes-requested': ['subject', 'heading', 'decision', 'saved', ...end],
     'sellers.activity-request.approved': [
       'subject',
@@ -85,6 +86,15 @@ describe('applicationReceiptMail', () => {
     const without = applicationReceiptMail({ ...receipt, signInPage: null }, NONE);
     expect(without.document!.actions).toEqual([]);
     expect(without.text).not.toContain('sign in');
+  });
+
+  it('names the day of the answer only when one is promised', () => {
+    expect(applicationReceiptMail(receipt, NONE).text).toContain(
+      "email you when there's a decision. We'll answer by Wednesday 30 December (AEST).",
+    );
+    const without = applicationReceiptMail({ ...receipt, answerBy: null }, NONE);
+    expect(without.text).not.toContain('answer by');
+    expect(without.text).toContain("email you when there's a decision.\n");
   });
 
   it('takes the words in force of its own state only', () => {

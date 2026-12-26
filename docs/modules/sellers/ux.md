@@ -411,6 +411,9 @@ admin sees the same words; "Changes needed" and "Not approved" are two tabs.
 No review time is promised (Open 1). *ADR-0071, 2026-12-25: an answer within two business days is promised
 (decision 5). `changes-needed` means only that a reviewer asked for changes, and every rejected seller
 reads `not-approved`; `mayApplyAgain` says whether they may apply again (decision 1.8, built in PR 2.3).*
+*Seller sign-up PR 2.4a, 2026-12-26: S1 in `awaiting-review` says "We'll answer by {weekday day month} ({city} time)."
+above "Sent on …", in the store's own zone. Once that time has passed it says "This is taking longer than we said.
+We're sorry." instead. A submission without a due time shows neither line.*
 
 **Proposed S1 states, missing from the table above (finding 7b; pending Jafar/owner approval).** The 1.9.0
 frames show a time zone that cannot be resolved (S3, S6 Blocked) and a negative register result (S4, S6
@@ -676,7 +679,7 @@ sections 3.1 F13 notes and 3.2 P3); "Submitted by MondaPac" on S1 (Jafar accepte
 
 **Still open**
 1. **Review time (owner question 16.1-2).** *Answered by the owner on 2026-12-25: two business days
-   (ADR-0071 decision 5).* The spec follows the team recommendation: no promised time, and
+   (ADR-0071 decision 5; built in seller sign-up PR 2.4a).* The spec follows the team recommendation: no promised time, and
    S1 and emails say none. If the owner answers otherwise, only the `sellers.status.awaiting-review` body
    and the identity keys change. Who reviews at launch is the owner's call; the UI shows nobody's name.
 2. **Support contact (ID-UX 7.4; Jafar 6).** S1, S2 to S6 and S6's blocked rows ("Contact us"), A10 and

@@ -198,6 +198,7 @@ const row = (n: number): ListedSeller => ({
     kind: 'onboarding',
     revisionNo: 1,
     submittedAt: START,
+    reviewDueAt: START.add({ hours: 48 }),
   },
 });
 
@@ -438,6 +439,7 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
         origin: 'self',
         kind: 'onboarding',
         submittedAt: START.toString(),
+        reviewDueAt: START.add({ hours: 48 }).toString(),
         serviceAreaCode: 'open',
         // 'open' is no area of the test Market configuration: no name, never a guess.
         serviceAreaName: null,

@@ -70,6 +70,8 @@ export interface SellerListRow {
   readonly kind: ListKind | null;
   /** ISO instant the pending submission was made, or null. */
   readonly submittedAt: string | null;
+  /** ISO instant by which the pending submission is answered; null when none was promised. */
+  readonly reviewDueAt: string | null;
   readonly serviceAreaCode: string | null;
   /** The area's English display name, or null when no code or the area left the configuration. */
   readonly serviceAreaName: string | null;
@@ -583,6 +585,7 @@ export function rowOf(
     origin: row.origin,
     kind: row.pending?.kind ?? null,
     submittedAt: row.pending?.submittedAt.toString() ?? null,
+    reviewDueAt: row.pending?.reviewDueAt?.toString() ?? null,
     serviceAreaCode: row.serviceAreaCode,
     serviceAreaName: areaName,
     mainActivityId: row.mainActivityId ?? null,
