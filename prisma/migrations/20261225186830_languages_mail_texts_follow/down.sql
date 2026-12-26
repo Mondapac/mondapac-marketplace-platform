@@ -1,4 +1,4 @@
--- Reverses 20261225187700_languages_mail_texts_follow. Refuses while a mail is edited (a key would keep
+-- Reverses 20261225186830_languages_mail_texts_follow. Refuses while a mail is edited (a key would keep
 -- the admin's words as if they were the code's: return every email to its default first) and once a small
 -- fix moved a text (the CHECKs find its row in the history, which nothing deletes). The image of the
 -- release before may be started again without a down. A NEWER release without this code may not, while a
