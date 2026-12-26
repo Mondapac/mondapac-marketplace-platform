@@ -485,12 +485,13 @@ describe('ExclusivePerks', () => {
     expect(call.mock.calls.find((c) => c[0] === 'POST')).toEqual([
       'POST',
       'promotions/seller/promotions',
-      expect.objectContaining({
+      {
         type: 'CUSTOMER_GROUP',
+        name: 'Friends',
         funding: 'SELLER',
         segment: { kind: 'SELLER_EXCLUSIVE' },
         reward: { kind: 'PERCENT', bps: 9000 },
-      }),
+      },
       'csrf',
     ]);
   });
