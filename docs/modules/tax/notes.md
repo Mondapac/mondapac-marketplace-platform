@@ -155,11 +155,12 @@ sale and refund".
 - **The recorded answer is the only lock.** `promotions.gstRulingConfirmed` of the Market file is gone (john, 27 Dec 2026):
   legal and tax locks are opened on this page, by a Platform Administrator with a two-step code, never by code.
   `test/tax-topic-readers.spec.ts` holds every former reader of the flag closed without its answer, in both Markets.
-- **On hold.** `TOPICS_ON_HOLD` (`domain/adviser-topic.ts`, and its copy in the admin panel's `answers-types.ts`): a topic whose
-  confirmed answer the calculation does not follow yet stays closed, and the page says "On hold". Today `platform-discounts`:
-  the adviser says that a discount Mondapac pays does not lower the seller's taxable amount, and the software lowers it.
-  The PR that puts the corrected calculation to use takes the topic off both lists; a confirmed answer recorded
-  meanwhile then opens the topic. The admin was told so when recording it.
+- **On hold.** `TOPICS_ON_HOLD` (`domain/adviser-topic.ts`, and its copy in the admin panel's `answers-types.ts`): a topic that
+  opens something not settled yet stays closed although its answer is confirmed, and the page says "On hold". Today
+  `platform-discounts`: the calculation follows the adviser's answer on discounts (below), but the topic also opens free
+  delivery that Mondapac pays, which the adviser did not answer. The PR that takes the topic off both lists makes sure of
+  that answer, or splits the topic; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
+  recording it.
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
 - **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
   `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
@@ -169,3 +170,10 @@ sale and refund".
   than `tax.adviserLetterRetentionDays` (AU 1827). `sellers` and this module check base64 without a pattern over the whole
   text: on megabytes a pattern sometimes ran out of the engine's stack and answered 500.
 - **Release.** The migration first, then every API and worker node, then the admin panel. Nothing changes for buyers.
+
+## Discounts Mondapac pays do not lower the seller's taxable amount (26 Dec 2026)
+
+- The rule, the adviser's example ($33.00 with $8.00 off keeps GST of $3.00) and what is still open: ADR-0073, addendum of
+  2026-12-26. No code of `tax` changed: it computes on the amount `ordering` gives it.
+- **For PR 3.1 (tax invoices):** such a line's GST is more than one eleventh of what the buyer paid ($3.00 on $25.00). Ask the adviser
+  how the invoice shows it, for example with Mondapac's part of the price on a line of its own.

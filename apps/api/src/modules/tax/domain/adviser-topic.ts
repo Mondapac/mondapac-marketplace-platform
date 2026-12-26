@@ -16,9 +16,9 @@ export const ADVISER_TOPICS = [
 export type AdviserTopic = (typeof ADVISER_TOPICS)[number];
 
 /**
- * Topics whose confirmed answer the software does not follow yet: they stay closed until the change that
- * makes the calculation match the answer takes them off this list. `platform-discounts`: a discount
- * Mondapac pays must not lower the seller's taxable amount, and today it does.
+ * Topics that open something not settled yet: they stay closed, also when confirmed, until a change takes
+ * them off this list. `platform-discounts`: it also opens free delivery that Mondapac pays, and how GST
+ * counts on that is not answered (ADR-0073, addendum of 2026-12-26).
  */
 export const TOPICS_ON_HOLD: ReadonlySet<AdviserTopic> = new Set<AdviserTopic>([
   'platform-discounts',

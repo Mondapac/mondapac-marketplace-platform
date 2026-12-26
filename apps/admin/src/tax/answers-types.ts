@@ -81,7 +81,7 @@ export interface AdviserAnswers {
   readonly topics: readonly AdviserTopic[];
 }
 
-/** Closed even when confirmed, until the software follows the answer (`TOPICS_ON_HOLD` of the API). */
+/** Closed even when confirmed, until all they open is settled (`TOPICS_ON_HOLD` of the API). */
 export const TOPICS_ON_HOLD: readonly Topic[] = ['platform-discounts'];
 
 /** Only an answer that says the plan is right opens its topic. */

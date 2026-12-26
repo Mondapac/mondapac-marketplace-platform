@@ -26836,7 +26836,7 @@
     "state-about": {
       "waiting": "The topic is closed until an answer is recorded.",
       "must-change": "The adviser said the plan is not right, so the topic is closed.",
-      "on-hold": "The adviser confirmed this, but Mondapac's calculation must change first. The topic stays closed until a new release changes it, and then opens.",
+      "on-hold": "The adviser confirmed this, but part of it is not settled in Mondapac yet. The topic stays closed until a new release changes it, and then opens.",
       "answered": "The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built.",
       "in-use": "The topic is open, and its feature follows it."
     },
@@ -26883,7 +26883,7 @@
       "verdict": "What does the adviser say?",
       "verdict-required": "Choose what the adviser says.",
       "confirmed-help": "Opens the topic once the answer is recorded.",
-      "on-hold-help": "The topic stays closed until Mondapac's calculation has changed. Then it opens.",
+      "on-hold-help": "The topic stays closed until a new release changes it. Then it opens.",
       "must-change-help": "The topic stays closed, or closes.",
       "answer": "Answer",
       "answer-help": "The adviser's words, or a short summary of them.",
@@ -33597,7 +33597,7 @@
         "good": [
           "Every topic starts closed. Only a recorded answer that says the plan is right opens one.",
           "Record only what the adviser answered. The name, registration number and date are required, the letter is optional.",
-          "On hold means the topic stays closed until a new release corrects the calculation. Answered means the topic is open, but its feature is still off or not built. In use means its feature follows it.",
+          "On hold means the topic stays closed until a new release changes it. Answered means the topic is open, but its feature is still off or not built. In use means its feature follows it.",
           "Withdrawing an answer closes its topic for what is new. Earlier orders do not change.",
           "An answer is never edited. Record a new one and it replaces the old one."
         ],

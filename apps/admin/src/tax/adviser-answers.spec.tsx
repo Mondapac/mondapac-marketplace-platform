@@ -228,7 +228,7 @@ describe('the Adviser answers page', () => {
     pick('Discounts Mondapac pays', 'Record prepared answer…');
     const effect = within(screen.getByTestId('tax-answer-effect'));
     expect(effect.getByText(/This topic stays closed/)).toBeTruthy();
-    expect(effect.getByText(/calculation must change first/)).toBeTruthy();
+    expect(effect.getByText(/part of it is not settled/)).toBeTruthy();
   });
 
   it('does not promise in the form that a topic on hold opens', () => {
@@ -237,7 +237,7 @@ describe('the Adviser answers page', () => {
     expect(screen.getByText(/^Opens the topic once/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Topic'), { target: { value: 'platform-discounts' } });
     expect(screen.queryByText(/^Opens the topic once/)).toBeNull();
-    expect(screen.getByText(/^The topic stays closed until Mondapac's calculation/)).toBeTruthy();
+    expect(screen.getByText(/^The topic stays closed until a new release/)).toBeTruthy();
   });
 
   it('offers a letter that is already here for another topic', () => {

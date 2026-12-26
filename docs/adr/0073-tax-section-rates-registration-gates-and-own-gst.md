@@ -317,8 +317,38 @@ This changes decision 4 and point 4 of the roll-out; nothing else.
    opened in the panel by a Platform Administrator with a two-step code, never by a release. Nothing opens by
    the removal: the flag was off in Australia and every topic starts closed.
 2. The letter is optional. An answer without one still names the adviser, the registration number and the date.
-3. A topic can be **on hold** in code: its confirmed answer says something the calculation does not do yet, so it
-   stays closed until that is corrected. This is a safety lock of a known fault, not a second approval.
-   Today: `platform-discounts`. When the hold is lifted, a confirmed answer recorded meanwhile opens the topic;
+3. A topic can be **on hold** in code: part of what it opens is not settled yet, so it stays closed although its
+   answer is confirmed. This is a safety lock of a known gap, not a second approval. Today: `platform-discounts`,
+   which also opens free delivery that Mondapac pays; the adviser did not answer that part (addendum of
+   2026-12-26, point 6). The PR that lifts the hold makes sure of an answer to it, or splits the topic. Then
+   a confirmed answer recorded meanwhile opens the topic;
    the dialog says so before the two-step code, so the admin's own act still opens it.
 4. ADR-0067 decision 7 names the old flag; it now means the topic `commission` alone.
+
+## Addendum, 2026-12-26: a discount Mondapac pays does not lower the seller's taxable amount
+
+The tax adviser answered questions 16 and 27; the owner confirmed the answers as final on 2026-12-26.
+
+1. **The rule.** The taxable amount of a goods line is its price less **the seller's own share** of the
+   discount. The share that Mondapac pays does not lower it: the seller is paid that share. An item of $33.00
+   with $8.00 off, paid by Mondapac: the buyer pays $25.00 and the GST is $3.00, not $2.27.
+2. **It also holds** for points turned into a coupon that Mondapac pays for, and for Mondapac's part of a discount shared with
+   the seller. A discount the seller pays lowers the taxable amount, as before.
+3. **Where prices exclude tax**, the tax added on top is worked out on the same amount.
+4. **One place.** `ledgerLineAmount` (`ordering`, `domain/discounts.ts`) gives what the seller is paid for a line
+   before commission; checkout taxes it and the ledger books it. `tax` still computes on the amount
+   it is given. A Market whose own adviser answers otherwise needs its own rule there before its
+   topic `platform-discounts` opens.
+5. **Placed orders keep their frozen tax**; nothing is recomputed. No real order has a discount on goods
+   that Mondapac paid, because the lock was never open.
+6. **Not answered, so not changed:**
+   - free delivery that Mondapac pays (GST $0.00 or $0.90 on a $9.90 delivery): a delivery is still taxed on what the buyer pays;
+   - the effect of cashback on the sale at the moment it is given;
+   - the effect on the sale of extra points that a seller pays Mondapac for;
+   - how a tax invoice shows a GST above one eleventh of the amount paid. PR 3.1 settles it with the adviser. Checkout
+     and the order page say "GST $3.00" on $25.00 of goods; a buyer can tell from it that Mondapac paid the discount. That is accepted.
+7. **This answer alone opens nothing.** The topic `platform-discounts` also covers free
+   delivery, so it is on hold (note of 27 December 2026); `gifts-and-credit` covers cashback, so it is recorded as
+   confirmed only once that is answered.
+8. **A side effect.** Cashback and referral rewards count the goods without their frozen tax. For the example that base
+   is now $30.00, the price without GST, and no longer $30.73. How cashback works is not changed.

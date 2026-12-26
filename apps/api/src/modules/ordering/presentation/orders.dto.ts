@@ -370,7 +370,8 @@ export class OrderLineBody {
     type: MoneyView,
     description:
       'The discount on the line from promotions, frozen at placement; zero without one. The ' +
-      'buyer paid lineAmount less discount, and the tax is the tax of that amount.',
+      'buyer paid lineAmount less discount. The tax can be the tax of a higher amount: not every ' +
+      'discount lowers it. Read it, never work it out.',
   })
   discount!: MoneyView;
   @ApiProperty({ description: 'True when the unit price already includes GST.' })

@@ -67,7 +67,7 @@ model TaxAdviserAnswer {
   id             String           @id @db.Uuid
   marketId       String           @map("market_id") @db.VarChar(8)
   tenantId       String           @map("tenant_id")
-  /// One of the closed list in code (`tax/contracts/adviser-topics.ts`).
+  /// One of the closed list in code (`tax/domain/adviser-topic.ts`).
   topic          String
   status         String
   /// 1 a draft, 2 recorded, 3 ended; a two-step code opens one version of the row.
