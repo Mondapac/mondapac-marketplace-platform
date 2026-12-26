@@ -201,3 +201,28 @@ it('says that the rows on show may be old when a later read fails', async () => 
   expect(screen.queryByText('error.unavailable')).toBeNull();
   expect(screen.getByText('one')).toBeTruthy();
 });
+
+it.each([
+  ['address', { endpoint: 'things/other' }, 'things/other?'],
+  ['parameters of the tab', { tabParams: () => ({ language: 'fa' }) }, 'language=fa'],
+])('asks a GET list again when the %s changes', async (_name, change, part) => {
+  const plain: { postBody?: unknown } & PagedListConfig<Row> = { ...config };
+  delete plain.postBody;
+  const page = (over: Partial<PagedListConfig<Row>>) => (
+    <PagedSuperList
+      config={{ ...plain, ...over }}
+      paging="pages"
+      accountId="a"
+      marketId="ZZ"
+      runtime={runtime}
+    />
+  );
+  const reads = () => callApi.mock.calls.map(([, path]) => String(path));
+  const { rerender } = render(page({}));
+  await screen.findByText('one');
+  rerender(page({}));
+  expect(reads()).toHaveLength(1);
+  rerender(page(change));
+  await waitFor(() => expect(reads()).toHaveLength(2));
+  expect(reads()[1]).toContain(part);
+});

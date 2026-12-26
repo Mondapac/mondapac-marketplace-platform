@@ -269,6 +269,7 @@ export function PagedSuperList<Row>({
 
   // What is asked decides when to ask, not the identity of the config: a page may build its config anew
   // from each answer (a filter's options), and that must not ask again.
+  // A page that changes something else of the config that is asked needs a `key` or a `refreshKey`.
   const configRef = useRef(config);
   configRef.current = config;
   const sourceKey = JSON.stringify([
