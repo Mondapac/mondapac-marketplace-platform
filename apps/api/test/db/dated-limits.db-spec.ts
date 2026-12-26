@@ -45,7 +45,7 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
 
   beforeAll(async () => {
     db = createPersistence();
-    limits = repo(db.service) as unknown as LimitRepository<string>;
+    limits = repo(db.service);
     sql = new Client({ connectionString: testDatabaseUrl() });
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await sql.connect();

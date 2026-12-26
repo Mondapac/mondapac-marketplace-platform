@@ -247,7 +247,7 @@ describe.each(MARKETS)('sellers store settings in $code (design 18)', (fixture) 
       cancelledBy: null,
       cancelReason: null,
     });
-    expect(await t.read.execute(context)).toMatchObject({
+    expect(await t.read.execute(context, {})).toMatchObject({
       ok: true,
       value: { minimumOrder: money(BigInt(max), currency), maximumAmount: 2000n },
     });
@@ -262,7 +262,7 @@ describe.each(MARKETS)('sellers store settings in $code (design 18)', (fixture) 
     const { context } = ownerOf(t, code);
     t.limits.failure = new Error('database down');
     const unavailable = { ok: false, error: { code: 'sellers.unavailable' } };
-    expect(await t.read.execute(context)).toEqual(unavailable);
+    expect(await t.read.execute(context, {})).toEqual(unavailable);
     expect(await t.save.execute(context, { expectedVersion: 1, minimumOrder: sized(max) })).toEqual(
       unavailable,
     );

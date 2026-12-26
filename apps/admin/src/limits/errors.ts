@@ -19,10 +19,10 @@ const BY_CODE: Readonly<Record<string, string>> = {
 export function limitProblemOf({
   code,
   status,
-  fields,
-}: Pick<ApiFailure, 'code' | 'status' | 'fields'>): string {
+  details,
+}: Pick<ApiFailure, 'code' | 'status' | 'details'>): string {
   // Two limits of one module would cross, e.g. a lowest price above the highest one.
-  if (fields?.some((field) => field.code === 'order')) return 'order';
+  if (details?.fields?.some((field) => field.code === 'order')) return 'order';
   const named = BY_CODE[code];
   if (named !== undefined) return named;
   if (status === 403) return 'denied';

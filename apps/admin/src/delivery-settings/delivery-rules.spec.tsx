@@ -185,7 +185,7 @@ describe('the limits on the Delivery rules page', () => {
       failure: {
         status: 400,
         code: 'validation.failed',
-        fields: [{ path: 'amount', code: 'order' }],
+        details: { fields: [{ path: 'amount', code: 'order' }] },
       },
     });
     mount();
