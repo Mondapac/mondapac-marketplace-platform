@@ -33,9 +33,11 @@ If you set the same filter every day, save it once. It becomes a tab of the list
 | The conditions of **Filter** | The seller, when you came to the list from a seller |
 | The sort, when it is not the usual one | The columns and the page you were on |
 
+If a search or a seller is on when you save, the window says that it is not saved.
+
 A date is kept as words, not as days. **Last 7 days** always means the seven days up to the day you open the tab. In credit requests, a filter on the requests you made yourself shows each admin their own requests.
 
-When the lists of your Market use **Previous** and **Next** instead of page numbers, payouts, disputes and credit requests have one fixed sort, so no sort is kept there. If a search or a seller was on, the window says that it is not saved.
+When the lists of your Market use **Previous** and **Next** instead of page numbers, payouts, disputes and credit requests have one fixed sort, so no sort is kept there.
 
 ## Change or delete a saved filter
 
