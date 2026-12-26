@@ -26,7 +26,13 @@ import {
   type Candidate,
 } from '../domain/fleet-selection';
 import { readAvailability } from './delivery-settings-flow';
-import { capableFleets, quoteFleets, serviceAreaOrUnreadable, UNREADABLE } from './fleet-router';
+import {
+  capableFleets,
+  limitsOrUnreadable,
+  quoteFleets,
+  serviceAreaOrUnreadable,
+  UNREADABLE,
+} from './fleet-router';
 import type { CarrierParcel, CarrierQuote, CarrierQuoteStop } from './ports/carrier-gateway';
 import { sellerIdsOf } from './seller-ids';
 import type { ShippingDependencies } from './shipping-dependencies';
@@ -191,6 +197,8 @@ async function askFleets(
     pickupArea,
     dropoffArea,
   };
+  const limits = await limitsOrUnreadable(deps, context);
+  if (limits === UNREADABLE) return 'failed';
   const capable = await capableFleets(deps, context, need);
   if (capable === UNREADABLE) return 'failed';
   if (capable.length === 0) return 'no-fleet';
@@ -214,7 +222,7 @@ async function askFleets(
     method,
     mode: method === 'scheduled' ? 'scheduled' : 'on_demand',
   });
-  const bounds = deps.policy.quoteBounds(market);
+  const bounds = limits.quoteBounds;
   // A price outside the Market's sanity range, in another currency, or already expired is a fleet
   // fault or a misconfiguration, never a price to charge.
   const usable = new Map<FleetCode, CarrierQuote>();

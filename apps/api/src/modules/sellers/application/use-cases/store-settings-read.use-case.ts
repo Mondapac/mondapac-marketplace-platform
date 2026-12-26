@@ -41,7 +41,7 @@ export class StoreSettingsRead extends UseCase<
   ): Promise<Result<StoreSettingsView, StoreSettingsFailure>> {
     const owner = sellerActorOf(context);
     if (owner === null) return err({ code: 'access.denied' });
-    const rule = ruleOf(this.deps.minimumOrderPolicy, context);
+    const rule = await ruleOf(this.deps.minimumOrderPolicy, context);
     if (rule === null) return err({ code: 'sellers.unavailable' });
     try {
       const read = await this.deps.unitOfWork.run<StoreSettingsView, StoreSettingsFailure>(

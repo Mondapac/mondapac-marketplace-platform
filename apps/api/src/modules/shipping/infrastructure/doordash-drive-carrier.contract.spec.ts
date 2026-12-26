@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -444,7 +445,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
     const pricey = {
       ...request.parcel,
       declaredValue: {
-        amount: BigInt(configured.limits.maxOrderValueMinor) + 1n,
+        amount: FLEET_ORDER_VALUE_HARD_MAX.doordash_drive + 1n,
         currency: real.defaultCurrency,
       },
     };

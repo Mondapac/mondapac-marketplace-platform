@@ -311,6 +311,22 @@
       "severity": "s2"
     },
     {
+      "action": "sellers.minimum-order-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "sellers.minimum-order-limit.change",
+      "severity": "s3"
+    },
+    {
+      "action": "shipping.delivery-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "shipping.delivery-limit.change",
+      "severity": "s3"
+    },
+    {
       "action": "tax.rate-version.cancel",
       "severity": "s2"
     },

@@ -284,6 +284,11 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.seller-free-shipping-threshold.changed.after.threshold',
   'promotions.seller-free-shipping-threshold.changed.before.effective',
   'promotions.seller-free-shipping-threshold.changed.before.threshold',
+  // The highest minimum order and the delivery limits an admin sets: limits, never Cost.
+  'sellers.minimum-order-limit.cancel.after.amount',
+  'sellers.minimum-order-limit.cancel.before.amount',
+  'sellers.minimum-order-limit.change.after.amount',
+  'sellers.minimum-order-limit.change.before.amount',
   'sellers.minimum-order.changed.after.minimumOrder',
   'sellers.minimum-order.changed.before.minimumOrder',
   // Dashboards v2 phase 2: the Market's monthly revenue target an admin sets or clears (a GMV
@@ -302,6 +307,10 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   // Marketing 3.1a: the credit an order gave back to its customer, and the part that had expired.
   'wallet.order-credit.returned.after.amount',
   'wallet.order-credit.returned.after.expired',
+  'shipping.delivery-limit.cancel.after.amount',
+  'shipping.delivery-limit.cancel.before.amount',
+  'shipping.delivery-limit.change.after.amount',
+  'shipping.delivery-limit.change.before.amount',
 ];
 
 /** Every field of every action, as `<action>.<side>.<field>` with its kind. */

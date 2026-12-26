@@ -503,6 +503,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'sellers.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'sellers.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
     // Order alerts of a shop (panel sound phase 1): never deleted; a save updates only the choices.
     'sellers.seller_order_alerts': {
       table: ['INSERT', 'SELECT'],
@@ -2375,6 +2389,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'engagement.personalization_settings': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'enabled'],
+    },
+    // The dated limits an admin sets: a change is added, then approved or cancelled; a trigger holds
+    // which step may change what. The other row serialises the writers of one Market.
+    'shipping.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'shipping.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
     },
     // Delivery models, package 5: a quote is written once and the buyer's expired ones removed;
     // a fee a fleet charged the platform is written once; a fallback booking is written once.

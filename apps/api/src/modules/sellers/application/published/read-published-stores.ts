@@ -117,7 +117,7 @@ export async function publishedStoresOf(
     for (const [sellerId, minimum] of result.value) minimums.set(sellerId, minimum);
   }
   const edited = await deps.areaNames.edited(market);
-  const rule = deps.minimumOrderPolicy.rule(market);
+  const currency = deps.minimumOrderPolicy.currency(market);
   // Unreadable areas place no postcode: every store keeps the code stored at submission.
   const areaOf = await deps.areas.lookup(market).catch(() => () => null);
   // Configured names read once for the page; unreadable areas give none (the edited name stays).
@@ -139,7 +139,7 @@ export async function publishedStoresOf(
     const minimum = minimums.get(store.sellerId);
     if (minimum === undefined) return base;
     if (minimum === null) return { ...base, minimumOrder: null };
-    if (rule === null || minimum.currency !== rule.currency) {
+    if (minimum.currency !== currency) {
       logger.error({
         msg: 'sellers.published-stores.minimum-order-currency-mismatch',
         sellerId: store.sellerId,

@@ -1,4 +1,5 @@
 import { unusedChangeTrail } from '../../../../test/support/change-trail-fakes';
+import { fixedDeliveryLimits } from '../../../../test/support/dated-limits-fake';
 import { encodePayload, err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import {
@@ -162,8 +163,6 @@ describe.each([
         deliversTo: () => Promise.resolve(true),
         deliveryAnswer: () => Promise.resolve({ area: 'any' }),
         fleetNoUpdateMinutes: () => 30,
-        fleetFallbackCapMinor: () => 1000,
-        quoteBounds: () => null,
         regionOfPostcode: () => null,
         deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
       },
@@ -183,6 +182,7 @@ describe.each([
           return Promise.resolve();
         },
       },
+      limits: fixedDeliveryLimits(),
       bookings,
       fleets: registry,
       selection,
@@ -323,6 +323,28 @@ describe.each([
       };
       const result = await book();
       expect(result.ok).toBe(false);
+      expect(asked()).toEqual([]);
+      expect(bookings.rows.size).toBe(0);
+    });
+
+    it('skips a fleet whose highest order value, as an admin set it, is below the order', async () => {
+      // Each fleet declares room for the order; the admin's limit decides, also for a fleet above it.
+      deps = {
+        ...deps,
+        limits: fixedDeliveryLimits({
+          maxOrderValueMinor: new Map([
+            ['mondapac_drive', 4999n],
+            ['uber_direct', 5000n],
+          ]),
+        }),
+      };
+      await book({ parcel: { declaredValueMinor: 5000 } });
+      expect(asked()).toEqual(['uber_direct']);
+    });
+
+    it('books nothing and answers unavailable when the delivery limits cannot be read', async () => {
+      deps = { ...deps, limits: { inForce: () => Promise.reject(new Error('database down')) } };
+      expect((await book()).ok).toBe(false);
       expect(asked()).toEqual([]);
       expect(bookings.rows.size).toBe(0);
     });
@@ -706,8 +728,6 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
           deliversTo: () => Promise.resolve(true),
           deliveryAnswer: () => Promise.resolve({ area: 'any' }),
           fleetNoUpdateMinutes: () => 30,
-          fleetFallbackCapMinor: () => 1000,
-          quoteBounds: () => null,
           regionOfPostcode: () => null,
           deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
         },
@@ -717,6 +737,7 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
         clock,
         ids: new SequenceIdGenerator(clock),
         outbox: { append: () => Promise.resolve() },
+        limits: fixedDeliveryLimits(),
         bookings,
         fleets: new ListRegistry([fake]),
         selection: new MemorySelection(),

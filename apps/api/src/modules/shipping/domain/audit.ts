@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { DELIVERY_LIMIT_NAMES } from './delivery-limits';
 
 // The audited actions of shipping, registered at boot with
 // `registerAuditActions('shipping', SHIPPING_AUDIT_ACTIONS)`. Ids and whole numbers only.
@@ -273,7 +274,44 @@ export const CourierInvoiceGstEntered = defineAuditAction({
   },
 });
 
+/** The two-step code of a change of a limit. */
+const LIMIT_APPROVED = {
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+const DELIVERY_LIMIT_FIELD = auditField.enumOf(DELIVERY_LIMIT_NAMES);
+
+/** An admin changed a delivery limit: `before` is the amount in force, `after` the one that starts. */
+export const DeliveryLimitChanged = defineAuditAction({
+  action: 'shipping.delivery-limit.change',
+  targetType: 'shipping.delivery-limit',
+  actors: ['authenticated'],
+  before: { amount: auditField.money() },
+  after: {
+    setting: DELIVERY_LIMIT_FIELD,
+    amount: auditField.money(),
+    startsAt: auditField.instant(),
+    ...LIMIT_APPROVED,
+  },
+});
+
+/** An admin cancelled a change of a delivery limit before its start: `after` is the amount that stays. */
+export const DeliveryLimitCancelled = defineAuditAction({
+  action: 'shipping.delivery-limit.cancel',
+  targetType: 'shipping.delivery-limit',
+  actors: ['authenticated'],
+  before: {
+    setting: DELIVERY_LIMIT_FIELD,
+    amount: auditField.money(),
+    startsAt: auditField.instant(),
+  },
+  after: { amount: auditField.money(), ...LIMIT_APPROVED },
+});
+
 export const SHIPPING_AUDIT_ACTIONS = [
+  DeliveryLimitChanged,
+  DeliveryLimitCancelled,
   CourierInvoiceAdded,
   CourierInvoiceLinesDecided,
   CourierInvoiceConfirmed,

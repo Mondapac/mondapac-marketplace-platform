@@ -18116,6 +18116,10 @@
           "confirm": "confirm a courier invoice",
           "enter-gst": "change the GST of a confirmed courier invoice",
           "void": "void a confirmed courier invoice"
+        },
+        "delivery-limit": {
+          "change": "change a delivery limit",
+          "cancel": "cancel a change of a delivery limit"
         }
       },
       "memberships": {
@@ -18356,6 +18360,10 @@
         },
         "tax-registration": {
           "change": "record or change a seller's GST registration"
+        },
+        "minimum-order-limit": {
+          "change": "change the highest minimum order",
+          "cancel": "cancel a change of the highest minimum order"
         }
       },
       "system-requests": {

@@ -119,6 +119,7 @@ describe.each(TEST_MARKETS)('delivery reviews in market %s (database)', (code) =
     const reviews = app.select(SystemRequestsModule);
     deps = {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
+      limits: undefined as never,
       policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
       sellers: { exists: () => Promise.resolve(sellerKnown) },
       audit: {

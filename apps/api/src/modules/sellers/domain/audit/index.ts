@@ -636,7 +636,44 @@ export const TaxEvidenceDownloaded = defineAuditAction({
 });
 
 /** Every audited action of sellers, for its module's registration. */
+/** The two-step code of a change of a limit. */
+const LIMIT_APPROVED = {
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+const MINIMUM_ORDER_LIMIT_FIELD = auditField.enumOf(['minimum-order-max'] as const);
+
+/** An admin changed the highest minimum order a seller may set: `before` is the amount in force, `after` the one that starts. */
+export const MinimumOrderLimitChanged = defineAuditAction({
+  action: 'sellers.minimum-order-limit.change',
+  targetType: 'sellers.minimum-order-limit',
+  actors: ['authenticated'],
+  before: { amount: auditField.money() },
+  after: {
+    setting: MINIMUM_ORDER_LIMIT_FIELD,
+    amount: auditField.money(),
+    startsAt: auditField.instant(),
+    ...LIMIT_APPROVED,
+  },
+});
+
+/** An admin cancelled a change of the highest minimum order a seller may set before its start: `after` is the amount that stays. */
+export const MinimumOrderLimitCancelled = defineAuditAction({
+  action: 'sellers.minimum-order-limit.cancel',
+  targetType: 'sellers.minimum-order-limit',
+  actors: ['authenticated'],
+  before: {
+    setting: MINIMUM_ORDER_LIMIT_FIELD,
+    amount: auditField.money(),
+    startsAt: auditField.instant(),
+  },
+  after: { amount: auditField.money(), ...LIMIT_APPROVED },
+});
+
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
+  MinimumOrderLimitChanged,
+  MinimumOrderLimitCancelled,
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
   ChangesRequested,

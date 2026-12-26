@@ -23,6 +23,7 @@ import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../domain/ev
 import { isFleetCode, TEMPERATURES, type FleetCode, type FleetNeed } from '../domain/fleet';
 import {
   capableFleets,
+  limitsOrUnreadable,
   quoteFleets,
   quoteRequestOf,
   routeBooking,
@@ -288,6 +289,9 @@ export async function bookCarrierDelivery(
     pickupArea,
     dropoffArea,
   };
+  // Read before a courier is booked: a booking is never lost to a limit that cannot be read.
+  const limits = await limitsOrUnreadable(deps, context);
+  if (limits === UNREADABLE) return err(UNAVAILABLE);
   const capable = await capableFleets(deps, context, need);
   if (capable === UNREADABLE) return err(UNAVAILABLE);
   if (capable.length === 0) {
@@ -366,7 +370,7 @@ export async function bookCarrierDelivery(
       routed.answer.price,
       routedRequest,
     );
-    const capMinor = deps.policy.fleetFallbackCapMinor(market);
+    const capMinor = limits.fallbackCapMinor;
     const assessed = assessFallback({
       chargedQuote: charged.charged.quote,
       bookedPrice,
@@ -400,7 +404,7 @@ export async function bookCarrierDelivery(
         chargedQuote: charged.charged.quote,
         bookedPrice: charged.charged.quote,
         difference: money(0n, charged.charged.quote.currency),
-        capMinor: deps.policy.fleetFallbackCapMinor(market),
+        capMinor: limits.fallbackCapMinor,
         overCap: false,
         recordedAt: deps.clock.now(),
       };

@@ -24,7 +24,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys';
-import { MarketConfigMinimumOrderPolicy } from '../../infrastructure/market-config-minimum-order-policy';
+import { MemoryLimits, minimumOrderPolicyOf } from '../../../../../test/support/dated-limits-fake';
 import { InMemoryStoreProfiles } from '../testing/in-memory-store-profiles';
 import { StoreSettingsRead } from './store-settings-read.use-case';
 import { StoreSettingsSaveHandledAllergens } from './store-settings-save-handled-allergens.use-case';
@@ -36,7 +36,6 @@ import { StoreSettingsSaveMinimumOrder } from './store-settings-save-minimum-ord
 
 const START = Temporal.Instant.from('2026-10-15T10:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const minimumOrderPolicy = new MarketConfigMinimumOrderPolicy(markets);
 const market = (code: string): MarketContext => testMarketContext(code, 'default');
 
 const MARKETS = [
@@ -46,6 +45,8 @@ const MARKETS = [
 
 function setUp() {
   const clock = new FixedClock(START);
+  const limits = new MemoryLimits<'minimum-order-max'>();
+  const minimumOrderPolicy = minimumOrderPolicyOf(markets, limits);
   const ids = new SequenceIdGenerator(clock);
   const profiles = new InMemoryStoreProfiles();
   const counters = new InMemoryCounters();
@@ -90,6 +91,7 @@ function setUp() {
   return {
     clock,
     ids,
+    limits,
     profiles,
     counters,
     audits,
@@ -225,6 +227,46 @@ describe.each(MARKETS)('sellers store settings in $code (design 18)', (fixture) 
       expect(t.audits).toEqual([]);
     },
   );
+
+  it('takes the limit an admin set, and keeps a saved minimum above a lowered one', async () => {
+    const t = setUp();
+    const { context } = ownerOf(t, code, true, BigInt(max));
+    await t.limits.insert(market(code), {
+      id: t.ids.next<'LimitVersion'>(),
+      setting: 'minimum-order-max',
+      amount: 2000n,
+      supersedesId: null,
+      reason: 'Agreed with the seller team.',
+      requestedAt: START,
+      requestedBy: t.ids.next<'Account'>(),
+      needsApproval: false,
+      approvedAt: null,
+      approvedBy: null,
+      startsAt: START,
+      cancelledAt: null,
+      cancelledBy: null,
+      cancelReason: null,
+    });
+    expect(await t.read.execute(context)).toMatchObject({
+      ok: true,
+      value: { minimumOrder: money(BigInt(max), currency), maximumAmount: 2000n },
+    });
+    const save = (amount: number) =>
+      t.save.execute(context, { expectedVersion: 1, minimumOrder: sized(amount) });
+    expect(await save(2001)).toEqual({ ok: false, error: { code: 'minimum-order.amount' } });
+    expect((await save(2000)).ok).toBe(true);
+  });
+
+  it('refuses to read or save while the limit cannot be read', async () => {
+    const t = setUp();
+    const { context } = ownerOf(t, code);
+    t.limits.failure = new Error('database down');
+    const unavailable = { ok: false, error: { code: 'sellers.unavailable' } };
+    expect(await t.read.execute(context)).toEqual(unavailable);
+    expect(await t.save.execute(context, { expectedVersion: 1, minimumOrder: sized(max) })).toEqual(
+      unavailable,
+    );
+  });
 
   it("refuses another Market's currency with minimum-order.currency", async () => {
     const t = setUp();

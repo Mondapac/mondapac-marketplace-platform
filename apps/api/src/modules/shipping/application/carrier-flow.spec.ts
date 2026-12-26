@@ -1,4 +1,5 @@
 import { unusedChangeTrail } from '../../../../test/support/change-trail-fakes';
+import { fixedDeliveryLimits } from '../../../../test/support/dated-limits-fake';
 import { createHmac } from 'node:crypto';
 import { encodePayload, err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, PendingEvent, Result } from '@mondapac/shared-kernel';
@@ -176,8 +177,6 @@ describe.each([
         deliversTo: () => Promise.resolve(true),
         deliveryAnswer: () => Promise.resolve({ area: 'any' }),
         fleetNoUpdateMinutes: () => 30,
-        fleetFallbackCapMinor: () => 1000,
-        quoteBounds: () => null,
         regionOfPostcode: () => null,
         deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
       },
@@ -198,6 +197,7 @@ describe.each([
           return Promise.resolve();
         },
       },
+      limits: fixedDeliveryLimits(),
       bookings,
       fleets: registry,
       selection: new MemorySelection(),

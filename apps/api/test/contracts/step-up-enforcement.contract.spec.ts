@@ -66,6 +66,10 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
+  'shipping.delivery-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
+  'shipping.delivery-limit.cancel', // cancelLimit: every one, for that change only
+  'sellers.minimum-order-limit.change', // changeLimit, as for shipping
+  'sellers.minimum-order-limit.cancel', // cancelLimit, as for shipping
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
