@@ -368,7 +368,7 @@ function signUpOf(
 ): PopupSignUp | null {
   const headline = plainText(raw.headline, translated(60));
   const body = optionalText(raw.body, translated(160));
-  if (shared.format !== 'modal' || shared.offerText !== undefined) return null;
+  if (shared.format !== 'modal') return null;
   if (headline === undefined || body === null || !isObject(raw.signUp)) return null;
   const { benefits: lines } = raw.signUp;
   if (!Array.isArray(lines) || lines.length > MAX_BENEFITS) return null;

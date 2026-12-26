@@ -50,6 +50,7 @@ export class PopupSummaryBody {
       'offer-missing',
       'offer-ended',
       'offer-not-running',
+      'sign-up-without-offer',
       'not-seen',
       'offer-extended',
       'ends-soon',
@@ -60,6 +61,8 @@ export class PopupSummaryBody {
       'live version is aimed, in part or in whole, at a delivery area saved before areas ' +
       'had codes, which the buyer site cannot use. sign-up-off: a sign-up form while the Market has them turned off, so nobody sees it. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
       'over, or on hold, not started or without a special now, so it is hidden. ' +
+      'sign-up-without-offer: a sign-up form shown as text without its discount, which does not run ' +
+      'or is not the approved one any more. ' +
       'offer-extended: it ends with its offer, which now ends later. no-translation: a word of it ' +
       'has no Reviewed translation in a Published language, whose buyers read it in English. Only in the list ' +
       'and the calendar: target-gone (a category, product, seller store or landing page it is ' +
@@ -89,6 +92,7 @@ export class PopupOfferBody {
       'first-order-off',
       'tax-ruling',
       'outside-hours',
+      'budget-used-up',
       'test-mode',
     ],
   })
@@ -199,7 +203,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ layout: "card" | "picture" | "sign-up", eyebrow, headline, body, look: "text" | "picture-text" | "designed" | null, art: { desktop: { ref }, phone: { ref } | null, description | null, byLanguage: { [language]: { desktop, phone, description } } } | null, benefits: string[], ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image; a sign-up form (modal only) has a headline, maybe a body, up to 3 benefits, a look, with art unless it is text, and nothing else but dismissLabel. The art is for the default language and byLanguage (at most 8) for the others, whose buyers else see the text look; a null description says that the picture is decorative and has no words (picture-text only), and then it serves every language.',
+      '{ layout: "card" | "picture" | "sign-up", eyebrow, headline, body, look: "text" | "picture-text" | "designed" | null, art: { desktop: { ref }, phone: { ref } | null, description | null, byLanguage: { [language]: { desktop, phone, description } } } | null, benefits: string[], ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, offerFacts: { reward: { kind: "fixed", amount } | { kind: "percent", bps }, cap | null, minSpend | null } | null, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image; a sign-up form (modal only) has a headline, maybe a body, up to 3 benefits, a look, with art unless it is text, maybe the first-order offer, and nothing else but dismissLabel. `offerFacts` is the discount that form was saved with, written by the server; buyers see the offer and the pictures only while the running discount is the same, else the text look without an offer. The art is for the default language and byLanguage (at most 8) for the others, whose buyers else see the text look; a null description says that the picture is decorative and has no words (picture-text only), and then it serves every language.',
   })
   content!: object | null;
   @ApiProperty({
@@ -292,7 +296,7 @@ export class PopupRequest {
   @ApiProperty({
     type: Object,
     description:
-      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none), and one of a sign-up form its look, art (null: none; with byLanguage), benefits, holdoutPercent, pageNumber and delaySeconds. `art.desktop` must be a library image with `hasMobile` (the tall 4:5 one), `art.phone` one uploaded wide alone (`shape`). A popup never turns into a sign-up form or out of one (`fixed`).',
+      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.offerFacts` is never sent (`unknown-field`). The offer of a sign-up form may only be first-order. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none), and one of a sign-up form its look, art (null: none; with byLanguage), benefits, holdoutPercent, pageNumber and delaySeconds. `art.desktop` must be a library image with `hasMobile` (the tall 4:5 one), `art.phone` one uploaded wide alone (`shape`). A popup never turns into a sign-up form or out of one (`fixed`).',
   })
   content!: object;
   @ApiProperty({ type: Object }) targeting!: object;

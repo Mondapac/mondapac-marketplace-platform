@@ -17,6 +17,7 @@ const content = (over: Partial<PopupContent> = {}): PopupContent => ({
   image: { ref: 'fruits', alt: 'A bowl of fruit', decorative: false, phone: null },
   picture: null,
   offer: null,
+  offerFacts: null,
   alignment: 'center',
   ...over,
 });

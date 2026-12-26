@@ -556,7 +556,8 @@ function contentOf(form: PopupFormState): Record<string, unknown> {
       look: form.look,
       art: artOf(form),
       dismissLabel,
-      offer: null,
+      // The server writes its amount and terms into the form at the save.
+      offer: form.offer,
     };
   }
   return {

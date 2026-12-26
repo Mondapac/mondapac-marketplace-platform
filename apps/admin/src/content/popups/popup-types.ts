@@ -86,6 +86,7 @@ export const POPUP_ATTENTION = [
   'offer-missing',
   'offer-ended',
   'offer-not-running',
+  'sign-up-without-offer',
   'not-seen',
   'offer-extended',
   'ends-soon',
@@ -203,6 +204,8 @@ export type PopupOfferRef =
   | { readonly kind: 'promotion'; readonly id: string }
   | { readonly kind: 'product-special'; readonly productId: string };
 
+/** The offers a sign-up form may have: its reward is the first-order discount or nothing. */
+export const SIGN_UP_OFFER_KINDS = ['none', 'first-order'] as const;
 /** The choices of the editor's Offer section, in their order. */
 export const POPUP_OFFER_KINDS = ['none', 'first-order', 'promotion', 'product-special'] as const;
 export type PopupOfferKind = PopupOfferRef['kind'];
@@ -224,6 +227,7 @@ export const POPUP_OFFER_HOLDS = [
   'promotions-off',
   'first-order-off',
   'tax-ruling',
+  'budget-used-up',
   'outside-hours',
   'test-mode',
 ] as const;

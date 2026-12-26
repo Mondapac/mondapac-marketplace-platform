@@ -33,6 +33,9 @@ export type CommandMessage =
   | 'offer-invalid'
   | 'offer-ended'
   | 'offer-unverifiable'
+  | 'offer-changed'
+  | 'offer-held'
+  | 'offer-tax-ruling'
   | 'invalid'
   | 'generic';
 
@@ -54,19 +57,24 @@ const BY_CODE: Readonly<Record<string, CommandMessage>> = {
   'validation.failed': 'invalid',
 };
 
+/** Why the approval refuses the offer; the last five are of a sign-up form's discount alone. */
+const OFFER_REFUSAL: Readonly<Record<string, CommandMessage>> = {
+  ended: 'offer-ended',
+  unverifiable: 'offer-unverifiable',
+  changed: 'offer-changed',
+  'tax-ruling': 'offer-tax-ruling',
+  'first-order-off': 'offer-held',
+  'promotions-off': 'offer-held',
+  'not-running': 'offer-held',
+};
+
 export function messageOf(failure: ApiFailure): CommandMessage {
   if (failure.code === 'network') return 'network';
   // The approval refuses a page, an area or the offer with one code; the refused field says which.
   const refused =
     failure.code === 'storefront.popup-target-invalid' ? (failure.details?.fields ?? []) : [];
   const offer = refused.find((field) => field.path === 'content.offer');
-  if (offer !== undefined) {
-    return offer.code === 'ended'
-      ? 'offer-ended'
-      : offer.code === 'unverifiable'
-        ? 'offer-unverifiable'
-        : 'offer-invalid';
-  }
+  if (offer !== undefined) return OFFER_REFUSAL[offer.code] ?? 'offer-invalid';
   // Only areas: a refused page as well keeps the text about pages.
   if (refused.length > 0 && refused.every((field) => field.path.startsWith('targeting.areas['))) {
     return 'area-invalid';

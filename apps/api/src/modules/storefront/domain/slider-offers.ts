@@ -15,6 +15,8 @@ export type SiteOfferHold =
   | 'tax-ruling'
   /** Outside the hours or weekdays it runs in; it comes back by itself. */
   | 'outside-hours'
+  /** The month's budget of the first-order discount is used up; it comes back with the next month. */
+  | 'budget-used-up'
   /** A test promotion; only in a read that asks for test ones (the popups), else `missing`. */
   | 'test-mode';
 

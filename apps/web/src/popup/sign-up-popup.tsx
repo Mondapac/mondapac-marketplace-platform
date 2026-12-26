@@ -78,9 +78,11 @@ export function SignUpPopup({
   });
   const providers = useSignInProviders(SOCIAL_SIGN_IN_SHOWN);
 
-  // The admin's text, and what a picture says, is written for somebody new.
+  // The admin's text, and what a picture says, is written for somebody new, and so is a discount on
+  // the first order.
+  const { offerText: _offer, terms: _terms, ...withoutOffer } = view;
   const words: PopupSignUp = known
-    ? { ...view, headline: t('known-title'), body: undefined, art: undefined }
+    ? { ...withoutOffer, headline: t('known-title'), body: undefined, art: undefined }
     : view;
 
   return (

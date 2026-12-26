@@ -2,10 +2,11 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Problems } from '../domain/fields';
 import { popupFactsOf, type PopupOfferView } from './popup-offer-facts';
-import { offerEndAt, type PopupOfferRef } from '../domain/popups';
+import { offerEndAt, type PopupContent, type PopupOfferRef } from '../domain/popups';
 import { offerStateAt, UNAVAILABLE_OFFER, type SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
+import { showsWithoutDiscount } from './popup-sign-up-offer';
 import { withStaff } from './popup-staff';
 import type { PopupAttention, PopupDetailView, PopupFailure, PopupSummaryView } from './popup-flow';
 import { untranslatedPopups, withTranslationAttention } from './popup-translation-flow';
@@ -78,6 +79,7 @@ export function popupOfferView(
 /** What the attention of a popup needs of its live version. */
 export interface LiveOffer {
   readonly offer: PopupOfferRef;
+  readonly content: Pick<PopupContent, 'layout' | 'offerFacts'>;
   readonly startsAt: Temporal.Instant;
   readonly endsWithOffer: boolean;
 }
@@ -108,8 +110,8 @@ export function offerReasonOf(
 /**
  * A popup row that also says when its live version's offer hides it and, when the popup ends with the
  * offer, that the offer now ends later than the end approval fixed (`offer-extended`). An offer that
- * ends sooner needs no new end: the site hides the popup with it. Not once the popup is archived or
- * over.
+ * ends sooner needs no new end: the site hides the popup with it. A sign-up form is never hidden with
+ * its discount, only shown without it (`sign-up-without-offer`). Not once the popup is archived or over.
  */
 export function withOfferAttention<T extends PopupSummaryView>(
   row: T,
@@ -120,6 +122,12 @@ export function withOfferAttention<T extends PopupSummaryView>(
   const over = row.status === 'archived' || Temporal.Instant.compare(now, row.endsAt) >= 0;
   if (live === null || over) return row;
   const answer = answers.get(slideOfferKey(live.offer));
+  if (live.content.layout === 'sign-up') {
+    const shown = row.status === 'live' && !row.attention.includes('sign-up-off');
+    return shown && showsWithoutDiscount(live.content.offerFacts, answer, now)
+      ? { ...row, attention: [...row.attention, 'sign-up-without-offer'] }
+      : row;
+  }
   const hides = offerReasonOf(answer, row.status === 'live', now);
   const reasons: PopupAttention[] = [
     ...(hides === null ? [] : [hides]),
@@ -177,7 +185,10 @@ export async function withOffers(
       ];
     }),
   );
-  const linked = live === null || liveOffer === null ? null : { ...live, offer: liveOffer };
+  const linked =
+    live?.content == null || liveOffer === null
+      ? null
+      : { ...live, content: live.content, offer: liveOffer };
   const named = await withStaff(deps, context, result.value);
   const row = withOfferAttention(named, linked, answers, now);
   return ok({ ...withTranslationAttention(row, untranslated), offers });

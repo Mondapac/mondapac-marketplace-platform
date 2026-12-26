@@ -41,6 +41,7 @@ import type {
 } from './ports/popup.repository';
 import { blockedPaths } from './blocked-fields';
 import type { PopupOfferView } from './popup-offer-facts';
+import { offerToSave, withOfferFacts } from './popup-sign-up-offer';
 import { notePopupTexts } from './popup-translation-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -95,6 +96,9 @@ export type PopupFailure =
  * - `offer-ended`: its offer is over, so it is hidden.
  * - `offer-not-running`: it is live, but its offer is on hold, has not started or (a product) has no
  *   special now, so it is hidden until the offer runs.
+ * - `sign-up-without-offer`: a sign-up form whose discount does not run now, or is not the one it was
+ *   approved with: buyers get the form as text, without the discount and its pictures (guest sign-up
+ *   PR 3.1). The form is still shown.
  * - `offer-extended`: it ends with its offer and the offer now ends later, so the popup stops before
  *   it does (popup upgrade PR 3.4). The popup is still shown.
  * - `no-translation`: a word of it has no Reviewed translation in a Published language, so buyers of
@@ -115,6 +119,7 @@ export const POPUP_ATTENTION = [
   'offer-missing',
   'offer-ended',
   'offer-not-running',
+  'sign-up-without-offer',
   'not-seen',
   'offer-extended',
   'ends-soon',
@@ -524,7 +529,9 @@ export async function createPopup(
   if (admin === null) return err({ code: 'access.denied' });
   const parsed = parseNewPopup(body);
   if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
-  const input = parsed.value;
+  const priced = withOfferFacts(parsed.value, await offerToSave(deps, context, body));
+  if (!priced.ok) return err({ code: 'validation.failed', fields: priced.problems });
+  const input = priced.value;
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
     const missing = await libraryImageProblems(deps, context, input.content);
@@ -549,6 +556,7 @@ export async function updatePopupDraft(
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
+  const offer = await offerToSave(deps, context, input?.body);
   return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
     const locked = await lockForChange(deps, context, input?.popup);
     if (!locked.ok) return err(locked.error);
@@ -565,9 +573,11 @@ export async function updatePopupDraft(
     if (current[0] !== undefined && isStoredSignUp(current[0].content) !== signUp) {
       return err(invalidField('content.layout', 'fixed'));
     }
-    const missing = await libraryImageProblems(deps, context, parsed.value.content);
+    const priced = withOfferFacts(parsed.value, offer);
+    if (!priced.ok) return err({ code: 'validation.failed', fields: priced.problems });
+    const missing = await libraryImageProblems(deps, context, priced.value.content);
     if (missing.length > 0) return err({ code: 'validation.failed', fields: missing });
-    const saved = await saveNextDraft(deps, context, popup, parsed.value, stamp);
+    const saved = await saveNextDraft(deps, context, popup, priced.value, stamp);
     if (!saved.ok) return err(saved.error);
     await deps.audit.record(
       context,

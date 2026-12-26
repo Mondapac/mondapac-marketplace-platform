@@ -6598,6 +6598,7 @@
           "promotions-off": "Promotions are off in this Market: the slide waits.",
           "first-order-off": "The first order discount is off: the slide waits.",
           "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then.",
+          "budget-used-up": "The month’s budget of the first order discount is used up: the slide waits for the next month.",
           "outside-hours": "The offer runs only on certain days or hours: the slide waits for them."
         },
         "line": {
@@ -7640,6 +7641,7 @@
         "offer-ended-on": "Offer ended {date}",
         "offer-held": "Offer on hold",
         "offer-waiting": "No special price now",
+        "sign-up-without-offer": "Shown without its discount",
         "offer-starts-on": "Offer starts {date}",
         "not-seen": "Not seen for 7 days",
         "ends-soon": "Ends soon: {date}",
@@ -7860,6 +7862,8 @@
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
           "art-words": "Check in every language that the words on the pictures match the descriptions, and that no picture promises a discount or an amount: this form has no offer.",
+          "art-words-offer": "Check in every language that the words on the pictures match the descriptions, and that every discount, amount and condition on them is exactly this one: {offer} The system cannot read a picture.",
+          "art-words-offer-unknown": "The discount could not be read now, so the pictures cannot be checked against it. Try again before you approve.",
           "art-wordless": "No words on it, so screen readers skip it.",
           "art-no-phone": "Phones show the text only.",
           "art-desktop-only": "This form is not shown on phones.",
@@ -7896,6 +7900,9 @@
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute.",
+          "offer-changed": "The first-order discount was changed after this form was saved, so nothing was approved. Check the texts and pictures against the new discount, save the form and send it again.",
+          "offer-held": "The first-order discount is not running, so nothing was approved. Turn it on in Settings › Promotions, or choose None in the form and send it again.",
+          "offer-tax-ruling": "Discounts paid by the platform wait for the GST ruling, so nothing was approved. Approve this form after the ruling, or choose None in it and send it again.",
           "sign-up-off": "Sign-up forms are turned off in this Market, so nothing was changed.",
           "sign-up-not-served": "The buyer site does not show sign-up forms yet, so nothing was changed. This one can be approved after the next update of the site."
         }
@@ -8021,8 +8028,8 @@
         "loading": "Loading the preview…",
         "only": "Preview only. Nothing here changes what buyers see.",
         "offer": {
-          "hidden": "The offer isn’t available to buyers right now, so the site hides this popup.",
-          "missing": "The offer no longer exists, so the site hides this popup.",
+          "hidden": "The offer isn’t available to buyers right now, so the site hides this popup. A sign-up form shows without its discount instead.",
+          "missing": "The offer no longer exists, so the site hides this popup. A sign-up form shows without its discount instead.",
           "unavailable": "The offer could not be checked."
         },
         "show-again": "Show again",
@@ -8182,6 +8189,8 @@
           "benefit-duplicate": "Another benefit already says this.",
           "offer": "Choose the offer, or choose None.",
           "offer-product": "Choose the product, or choose None.",
+          "sign-up-offer": "The first-order discount could not be read now. Save again in a minute, or choose None.",
+          "sign-up-offer-gone": "There is no first-order discount to link. Set it up in Settings › Promotions, or choose None.",
           "preview": "Some fields need attention before the popup can be previewed.",
           "trigger": "This popup cannot open this way. Choose another one, or change the devices.",
           "category-required": "Choose the category, or tick “Every category page”.",
@@ -8253,6 +8262,8 @@
         },
         "ends-offer": "The offer’s end. It is fixed when the popup is approved.",
         "ends-offer-capped": "The offer runs longer; a popup ends at most {days} days after its start. Fixed when the popup is approved.",
+        "without-offer-title": "Guests see this form without its discount",
+        "without-offer-body": "The first-order discount is not running, or it is not the one this form was approved with. Guests see the text look, with no discount and no picture. When the same discount runs again, all of it comes back by itself. If the discount was changed, check the texts and pictures, save the form and send it for approval.",
         "offer-extended-title": "The offer was extended, and this popup still ends on the old date",
         "offer-extended-body": "Create a draft with the offer’s new end, then send it for approval. Until it is approved the popup keeps its old end.",
         "offer-extended-draft": "The draft takes the offer’s new end when it is approved.",
@@ -8401,7 +8412,6 @@
         "keep-browsing": "“Keep browsing” text",
         "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
         "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
-        "sign-up-no-offer": "A sign-up form has no offer.",
         "look": "Look",
         "look-option": {
           "text": "Text only",
@@ -8420,7 +8430,9 @@
           "edges": "Keep a tenth of the picture free of words along every edge.",
           "phone": "On the phone picture keep both top corners empty, 340 × 340 px each: the ✕ stands there, on the right or, in Persian and Arabic, on the left.",
           "file": "JPEG, PNG or WebP, up to 4 MB.",
-          "never": "Leave out buttons, email fields, small print, countdowns, amounts or discounts, and claims such as Halal or Organic. The site’s own form follows the picture."
+          "never": "Leave out buttons, email fields, small print, countdowns, and claims such as Halal or Organic. The site’s own form follows the picture.",
+          "amounts": "Leave out amounts and discounts: this form has no offer.",
+          "amounts-offer": "A discount on the picture must be exactly the one under Offer, with the same amount. When it changes or stops, the picture is not shown."
         },
         "art-decorative": "There are no words on this picture",
         "art-decorative-help": "Screen readers skip it. The person who approves the form confirms this.",
@@ -8435,7 +8447,9 @@
         "art-language-add": "Add language",
         "art-language-remove": "Remove {language} pictures",
         "art-of-language": "the {language} pictures",
-        "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
+        "numbers-warning-sign-up": "Amounts, percentages and dates typed here are not checked. To promise a discount, link it under Offer and let it write the amount.",
+        "numbers-warning-sign-up-offer": "Leave the discount’s amount out of this text. The site writes it from the offer, and this text stays when the discount stops.",
+        "numbers-warning-picture-offer": "Amounts typed here are not checked. Write exactly what is on the picture, and only the discount under Offer.",
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",
         "holdout-help": "0 to {max}. This share of guests never sees the form, so its effect can be measured.",
@@ -8491,9 +8505,23 @@
           "promotions-off": "Hidden on the site: promotions are off in this Market.",
           "first-order-off": "Hidden on the site: the first-order discount is off (Settings › Promotions).",
           "tax-ruling": "Hidden on the site: platform-funded offers wait for the GST ruling (Settings › Promotions). You can send the popup for approval; it shows by itself afterwards.",
+          "budget-used-up": "Hidden on the site: this month’s budget of the first-order discount is used up. The popup shows by itself next month.",
           "outside-hours": "Hidden on the site: the offer runs only on certain days or hours. The popup shows by itself in them.",
           "test-mode": "Hidden on the site: the offer is in test mode, so buyers do not get it.",
           "unknown": "Hidden on the site: the offer is not running now."
+        },
+        "sign-up": {
+          "help-none": "The form promises no discount.",
+          "help": "The site writes the amount and the terms from the discount. While it is not running, or is not the approved one, guests see the text look without it.",
+          "live": "The discount is running.",
+          "missing": "The first-order discount is off, so guests see the form without it. The form cannot be saved with it until it is on in Settings › Promotions.",
+          "held": {
+            "promotions-off": "Promotions are off in this Market, so guests see the form without the discount. A form with it cannot be approved now.",
+            "first-order-off": "The first-order discount is off (Settings › Promotions), so guests see the form without it. A form with it cannot be approved now.",
+            "tax-ruling": "Discounts paid by the platform wait for the GST ruling, so guests see the form without it. You can prepare and send the form now. It can be approved after the ruling.",
+            "budget-used-up": "This month’s budget of the discount is used up, so guests see the form without it. It comes back by itself next month. You can approve the form now.",
+            "unknown": "The discount is not running now, so guests see the form without it. A form with it cannot be approved now."
+          }
         },
         "note": {
           "paused": "Paused",
@@ -8501,6 +8529,7 @@
           "promotions-off": "Promotions off",
           "first-order-off": "Off",
           "tax-ruling": "Waits for the GST ruling",
+          "budget-used-up": "Budget used up",
           "outside-hours": "Outside its hours",
           "test-mode": "Test mode",
           "unknown": "Not running",

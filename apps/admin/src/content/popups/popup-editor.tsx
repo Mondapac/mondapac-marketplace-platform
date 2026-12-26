@@ -212,6 +212,9 @@ export function PopupEditor({
     if (field === 'description' && code === 'required') return t('error.description-required');
     if (field === 'linkPath' && code === 'path') return t('error.link-path');
     if (field === 'ctaPath' && code === 'path') return t('error.cta-path');
+    if (field === 'offer' && form.layout === 'sign-up') {
+      return t(code === 'gone' ? 'error.sign-up-offer-gone' : 'error.sign-up-offer');
+    }
     if (field === 'offer') {
       return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
     }
@@ -449,6 +452,11 @@ export function PopupEditor({
           {t('offer-missing-body')}
         </Banner>
       ) : null}
+      {detail !== null && detail.attention.includes('sign-up-without-offer') ? (
+        <Banner tone="attention" title={t('without-offer-title')}>
+          {t('without-offer-body')}
+        </Banner>
+      ) : null}
       {detail !== null && detail.attention.includes('offer-extended') ? (
         <Banner tone="attention" title={t('offer-extended-title')}>
           <span className="flex flex-col items-start gap-3">
@@ -515,18 +523,15 @@ export function PopupEditor({
           />
           <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
             <EditorCard section="offer" title={t('section.offer')}>
-              {form.layout === 'sign-up' ? (
-                <p className="m-0 text-sm text-fg-muted">{t('sign-up-no-offer')}</p>
-              ) : (
-                <PopupOfferFields
-                  offer={form.offer}
-                  offers={offers}
-                  zone={zone}
-                  disabled={!editable}
-                  error={errorOf('offer')}
-                  onChange={(offer) => change({ offer }, 'offer')}
-                />
-              )}
+              <PopupOfferFields
+                offer={form.offer}
+                offers={offers}
+                zone={zone}
+                disabled={!editable}
+                error={errorOf('offer')}
+                signUp={form.layout === 'sign-up'}
+                onChange={(offer) => change({ offer }, 'offer')}
+              />
             </EditorCard>
             <PopupWhereSection
               {...section}

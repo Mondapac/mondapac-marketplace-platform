@@ -8,6 +8,7 @@ import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx
 import {
   POPUP_OFFER_HOLDS,
   POPUP_OFFER_KINDS,
+  SIGN_UP_OFFER_KINDS,
   namesOffer,
   type PopupOfferKind,
   type PopupOfferRef,
@@ -78,19 +79,39 @@ function stateOf(
   }
 }
 
+/** The holds of the first-order discount, which a sign-up form has words of its own for. */
+const SIGN_UP_HOLDS = [
+  'promotions-off',
+  'first-order-off',
+  'tax-ruling',
+  'budget-used-up',
+] as const;
+
+/** How the discount of a sign-up form stands: the form is never hidden with it, only without it. */
+function signUpStateOf(view: PopupOfferView, t: Translate): ReturnType<typeof stateOf> {
+  if (view.status === 'missing') return { tone: 'critical', text: t('sign-up.missing') };
+  if (view.state === 'live') return { tone: 'plain', text: t('sign-up.live') };
+  if (view.state === 'unknown') return { tone: 'attention', text: t('state.unknown') };
+  const hold = SIGN_UP_HOLDS.find((each) => each === view.heldBy) ?? 'unknown';
+  return { tone: 'attention', text: t(`sign-up.held.${hold}`) };
+}
+
 /** How a linked offer stands now: a plain line while it runs, else a banner with the reason. */
 export function PopupOfferState({
   view,
   zone,
+  signUp,
 }: {
   readonly view: PopupOfferView;
   readonly zone: string;
+  /** Of a sign-up form. */
+  readonly signUp: boolean;
 }) {
   const t = useTranslations('content.popups.offer');
   const locale = useLocale();
-  const { tone, text } = stateOf(view, t, (at) =>
-    shortInstantInZone(at, locale, view.timeZone ?? zone, true),
-  );
+  const { tone, text } = signUp
+    ? signUpStateOf(view, t)
+    : stateOf(view, t, (at) => shortInstantInZone(at, locale, view.timeZone ?? zone, true));
   return tone === 'plain' ? (
     <p className="m-0 text-sm text-fg">{text}</p>
   ) : (
@@ -101,7 +122,8 @@ export function PopupOfferState({
 /**
  * The offer a popup advertises: none, the first-order discount, one platform offer (searched by
  * name) or a product on special. The amount and the terms are written by the server from the offer
- * and cannot be edited; under them stands how the offer is now and why buyers would not see it.
+ * and cannot be edited; under them stands how the offer is now and why buyers would not see it. A
+ * sign-up form has the first-order discount or none.
  */
 export function PopupOfferFields({
   offer,
@@ -109,6 +131,7 @@ export function PopupOfferFields({
   zone,
   disabled,
   error,
+  signUp,
   onChange,
 }: {
   readonly offer: PopupOfferRef | null;
@@ -116,6 +139,7 @@ export function PopupOfferFields({
   readonly zone: string;
   readonly disabled: boolean;
   readonly error: string | undefined;
+  readonly signUp: boolean;
   readonly onChange: (offer: PopupOfferRef | null) => void;
 }) {
   const t = useTranslations('content.popups.offer');
@@ -159,7 +183,7 @@ export function PopupOfferFields({
           value={offer?.kind ?? 'none'}
           disabled={disabled}
           className="w-full flex-wrap [&>button]:flex-auto"
-          options={POPUP_OFFER_KINDS.map((kind) => ({
+          options={(signUp ? SIGN_UP_OFFER_KINDS : POPUP_OFFER_KINDS).map((kind) => ({
             value: kind,
             label: t(`kinds.${kind}`),
             // Nothing of promotions can run while they are off; what is linked already stays.
@@ -173,8 +197,15 @@ export function PopupOfferFields({
           }}
         />
         <p className="m-0 text-sm text-fg-muted">
-          {off ? t('promotions-off') : t(`kind-help.${offer?.kind ?? 'none'}`)}
+          {signUp
+            ? t(offer === null ? 'sign-up.help-none' : 'sign-up.help')
+            : off
+              ? t('promotions-off')
+              : t(`kind-help.${offer?.kind ?? 'none'}`)}
         </p>
+        {signUp && error !== undefined ? (
+          <p className="m-0 text-sm text-critical-fg">{error}</p>
+        ) : null}
       </div>
       {failed ? (
         <Banner tone="attention">
@@ -250,7 +281,7 @@ export function PopupOfferFields({
               <p className="m-0 text-xs text-fg-muted">{t('written')}</p>
             </div>
           )}
-          <PopupOfferState view={view} zone={zone} />
+          <PopupOfferState view={view} zone={zone} signUp={signUp} />
         </div>
       )}
     </div>
