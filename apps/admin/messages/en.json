@@ -485,7 +485,7 @@
       "no-address": "Your own email address is not confirmed yet, so a test has nowhere to go. Confirm it first.",
       "send": "{count, plural, one {Send test} other {Send # tests}}",
       "done": "{count, plural, one {A test was sent to {address}} other {# tests were sent to {address}}}",
-      "some": "{sent, number} of {all, number} tests were sent.",
+      "some": "{sent, number} of {all, plural, one {# test was} other {# tests were}} sent.",
       "retry": "You can send more on {day} at {time}.",
       "outcome": {
         "sent": "Sent",
@@ -506,8 +506,8 @@
       "left-out": "{count, plural, one {# chosen email has its default text already or cannot be edited, and stays as it is.} other {# chosen emails have their default text already or cannot be edited, and stay as they are.}}",
       "none": "The chosen emails have their default text already, or cannot be edited.",
       "confirm": "Reset to default",
-      "done": "{count, plural, one {The draft of # email changed. What is sent has not changed.} other {The drafts of # emails changed. What is sent has not changed.}}",
-      "some": "{done, number} of {all, number} emails were reset.",
+      "done": "{count, plural, one {# email was reset.} other {# emails were reset.}} What is sent has not changed.",
+      "some": "{done, number} of {all, plural, one {# email was} other {# emails were}} reset.",
       "why": {
         "changed": "Not reset: somebody else changed it meanwhile",
         "other": "Not reset: try again",

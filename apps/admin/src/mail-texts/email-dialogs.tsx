@@ -177,7 +177,7 @@ export function TestEmailsDialog({
       title={
         answer !== null
           ? t('title-done')
-          : ready.length === 0
+          : !canSend
             ? t('title-none')
             : t('title', { count: ready.length })
       }

@@ -403,6 +403,26 @@ describe('readSelection', () => {
     expect(found?.map(({ id }) => id)).toEqual(['ordering.mail-140']);
   });
 
+  it('reads in an order that does not move, and a row once', async () => {
+    call.mockClear();
+    call.mockImplementation(((_: string, path: string) =>
+      Promise.resolve(
+        ok(page([PLAIN], { hasNext: new URLSearchParams(path.split('?')[1]).get('page') === '1' })),
+      )));
+    const found = await readSelection(
+      { kind: 'all', query: {} as never, total: 2 } as never,
+      () => 'view=all&sort=changed&direction=desc',
+    );
+    expect(found).toEqual([PLAIN]);
+    const asked = call.mock.calls.map(
+      ([, path]) => new URLSearchParams(String(path).split('?')[1]),
+    );
+    expect(asked).toHaveLength(2);
+    for (const query of asked) {
+      expect([query.get('sort'), query.get('direction')]).toEqual(['recipient', 'asc']);
+    }
+  });
+
   it('is null when a page cannot be read, so that nothing is done to half of a selection', async () => {
     call.mockResolvedValueOnce(refused(503, 'x'));
     expect(await readSelection({ kind: 'ids', ids: ['ordering.mail-1'] }, () => '')).toBeNull();
