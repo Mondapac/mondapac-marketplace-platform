@@ -410,6 +410,9 @@ importers:
 
   packages/panel-server:
     dependencies:
+      '@mondapac/translation-kit':
+        specifier: workspace:*
+        version: link:../translation-kit
       server-only:
         specifier: 0.0.1
         version: 0.0.1

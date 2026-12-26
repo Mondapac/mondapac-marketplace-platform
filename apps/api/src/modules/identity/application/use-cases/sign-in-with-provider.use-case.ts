@@ -14,6 +14,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { Account } from '../../domain/account';
 import type { EmailAddress } from '../../domain/email-address';
 import { openSession } from '../../domain/session';
+import type { SignUpSource } from '../../domain/sign-up-source';
 import type { AccountRepository } from '../ports/account.repository';
 import type { ExternalIdentityRepository } from '../ports/external-identity.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -23,17 +24,24 @@ import type { SessionTokens } from '../ports/session-secrets';
 import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type { SignInProviderFlowSecrets, SignInProviders } from '../ports/sign-in-providers';
 import type { SignInRecord, SignInRecordRepository } from '../ports/sign-in-record.repository';
+import type { SignUpSourceRepository } from '../ports/sign-up-source.repository';
 import {
   verifyProviderCallback,
   type ProviderCallbackFailure,
   type ProviderCallbackInput,
 } from '../social/provider-callback';
+import { signUpDayOf } from '../sign-up/sign-up-source-days';
 import type { SignInClient } from './sign-in-customer.use-case';
 import type { SecurityEvents } from '../../../../platform/security-events/security-events';
 import { recordSignInSecurityEvent } from '../security-events';
 
 export interface SignInWithProviderInput extends ProviderCallbackInput {
   readonly client: SignInClient;
+  /**
+   * Where on the site the account is created, as the browser says (guest sign-up PR 1.2); null or
+   * absent when it said nothing or sent Global Privacy Control. Counted only; written only with a new account.
+   */
+  readonly signUpSource?: SignUpSource | null;
 }
 
 /** A new customer session. The token goes into the cookie only, never a body or a log. */
@@ -77,6 +85,8 @@ export interface SignInWithProviderDependencies {
   readonly policy: IdentityMarketPolicy;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** Where new accounts were created, kept for at most 34 days. */
+  readonly signUpSources: SignUpSourceRepository;
 }
 
 type Decided =
@@ -258,6 +268,14 @@ export class SignInWithProvider extends UseCase<
       createdAt: now,
     });
     if (!linked.ok) throw new Error(`SignInWithProvider: ${linked.error.code}`);
+    if (input.signUpSource != null) {
+      await this.deps.signUpSources.put(
+        market,
+        account.state.id,
+        input.signUpSource,
+        signUpDayOf(now),
+      );
+    }
     await this.deps.outbox.append(context, [...account.pendingEvents]);
     return {
       kind: 'signed-in',

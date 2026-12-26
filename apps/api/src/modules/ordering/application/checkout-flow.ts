@@ -1026,6 +1026,8 @@ export async function placeOrder<T>(
       shippingTaxRateBps: shippingTax.get(seller.sellerId)!.rateBps,
       shippingTax: shippingTax.get(seller.sellerId)!.tax,
       shippingTaxInclusive: shippingInclusive.get(seller.sellerId)!,
+      sellerRegistered: prices.registrations.get(seller.sellerId)!.registered,
+      registrationPeriodId: prices.registrations.get(seller.sellerId)!.periodId,
       total: sellerTotals.get(seller.sellerId)!,
       ...(creditParts[index] === 0n ? {} : { credit: creditParts[index]! }),
       fulfilment: 'to-ship' as const,

@@ -5,6 +5,7 @@ import type {
   Funding,
   PromotionRecord,
   PromotionStatus,
+  SystemPurpose,
 } from '../../domain/promotion';
 import type { SaleRun } from '../../domain/was-price';
 
@@ -100,13 +101,18 @@ export interface LiveScope {
 
 /** The promotions of a Market (`promotions.promotions` and its targets and counters). */
 export interface PromotionRepository {
-  /** Inserts the promotion with its targets and a zeroed usage row; `duplicate-code` when the Market already has the code. */
+  /**
+   * Inserts the promotion with its targets and a zeroed usage row; `duplicate-code` when the Market
+   * already has the code, or a promotion of the same `systemPurpose`.
+   */
   insert(market: MarketContext, record: PromotionRecord): Promise<'inserted' | 'duplicate-code'>;
   /** Changes the editable columns and replaces the targets as a set. */
   update(market: MarketContext, record: PromotionRecord): Promise<void>;
   /** Which of these (normalised) codes a promotion of the Market already has, in one lookup. */
   existingCodes(market: MarketContext, codes: readonly string[]): Promise<ReadonlySet<string>>;
   find(market: MarketContext, id: Id<'Promotion'>): Promise<PromotionRecord | null>;
+  /** The promotion the platform keeps for this purpose, whatever its status; null before it is made. */
+  findByPurpose(market: MarketContext, purpose: SystemPurpose): Promise<PromotionRecord | null>;
   /** The promotion with this (normalised) public code, whatever its status; null for none. */
   findByCode(market: MarketContext, code: string): Promise<PromotionRecord | null>;
   /**

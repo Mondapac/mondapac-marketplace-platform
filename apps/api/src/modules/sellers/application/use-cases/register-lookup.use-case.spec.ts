@@ -18,6 +18,8 @@ import {
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import {
   FakeAccess,
+  FakeChangeNoteCipher,
+  InMemoryChangesRequests,
   InMemoryRevisions,
   RecordingOutbox,
 } from '../../../../../test/support/sellers-submit-fakes';
@@ -332,6 +334,8 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
       unitOfWork,
       files,
       revisions,
+      changesRequests: new InMemoryChangesRequests(),
+      noteCipher: new FakeChangeNoteCipher(),
       accessReader: access,
       policy,
       identifierSchemes,

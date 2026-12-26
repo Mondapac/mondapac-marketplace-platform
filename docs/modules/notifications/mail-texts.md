@@ -8,7 +8,7 @@ Code: `apps/api/src/platform/mail/texts/`.
 
 ## The registry (`mail-registry.ts`)
 
-`MAILS` lists the 91 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
+`MAILS` lists the 92 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
 sent, family, and their states when one mail says different things (for example the welcome mail
 of a seller with and without approval). Six security mails of admins are `access: 'view-only'`.
 

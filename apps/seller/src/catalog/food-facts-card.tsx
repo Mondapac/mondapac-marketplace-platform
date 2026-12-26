@@ -14,6 +14,7 @@ import { callApi } from '../api/client.ts';
 import { CategoryPresetLine } from './category-preset-line.tsx';
 import { CopyFoodFactsDialog } from './copy-food-facts-dialog.tsx';
 import { attributeProblem, type AttributeInputs } from './draft-content.ts';
+import { useFoodFactsCopy } from './form-copy.ts';
 import { FoodVerificationLine } from './food-verification.tsx';
 import { ReadFoodLabelDialog } from './read-food-label-dialog.tsx';
 import {
@@ -57,6 +58,7 @@ export function FoodFactsCard({
   readonly onChange: (changes: readonly FoodChange[]) => void;
 }) {
   const t = useTranslations();
+  const copy = useFoodFactsCopy();
   const [copying, setCopying] = useState(false);
   /** The product the facts were last copied from: the card keeps asking for a label check. */
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
@@ -144,6 +146,7 @@ export function FoodFactsCard({
           </>
         }
         marksResetKey={copies}
+        copy={copy}
       />
       {reading ? (
         <ReadFoodLabelDialog

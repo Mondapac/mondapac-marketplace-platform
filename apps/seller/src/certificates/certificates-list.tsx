@@ -9,7 +9,7 @@ import {
   SettingsPage,
   SettingsViewOnlyBanner,
 } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { AvailableCertificates } from './available-certificates.tsx';
@@ -34,6 +34,7 @@ import {
   type CertificateSummary,
   type SellerAccountState,
 } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /** The row button: the sticky end column on a wide screen, a full-width last line on a card. */
 const ROW_BUTTON_CELL =
@@ -68,7 +69,7 @@ export function CertificatesList({
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const viewOnlyId = useId();
   const noTypesId = useId();
   const yoursId = useId();
@@ -178,7 +179,7 @@ function CertificateRows({
   readonly zone: string | null;
 }) {
   const t = useTranslations();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const dateTime = (value: Date, options: { dateStyle: 'medium'; timeZone: string }) =>
     format.dateTime(value, options);
   const none = t('certification.list.none');
@@ -227,7 +228,7 @@ function CertificateRows({
                     href={certificatePath(row.certificateId)}
                     className="text-link underline-offset-2 hover:underline"
                   >
-                    {name}
+                    <bdi>{name}</bdi>
                   </Link>
                 </th>
                 <td className={CARD_TABLE.corner}>

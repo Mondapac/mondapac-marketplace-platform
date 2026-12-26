@@ -36,6 +36,48 @@ short sign (`$`, not `A$`).
 The buyer site follows the same rules through `apps/web/src/format`; it keeps the sign `A$`
 (docs/modules/languages/notes.md, "The buyer site in twelve languages").
 
+### In the seller panel
+
+- `apps/seller/src/shared/intl.ts` passes these on. `usePanelFormat()` (`shared/use-panel-format.ts`) stands in
+  for next-intl's `useFormatter()`.
+- Names kept per language in the data (categories, business activities, field labels) are read with
+  `localizedEntry` (`@mondapac/ui/format`): the page's language, then English, then the first. What is
+  typed per content locale keeps the Market's default locale; only names shown to the reader follow the page.
+- A time zone's short name comes from the language when it has one, else from the Market's English
+  (`AEST`): most languages have no short name for it.
+
+### Words of the kit
+
+- The few words a kit component shows by itself (On, Off, Loading…, the labels of a `SearchSelect`) come
+  from `KitWordsProvider`; without one they are English. The seller panel fills it once, in its shell
+  (`src/i18n/kit-words.tsx`).
+- Bigger texts are a `copy` property with an English default: `FoodFactsSection`, `DescriptionWriter`,
+  `WeeklyHoursFields`, and the third argument of `weeklyHoursText`. `kit-words.spec.tsx` compares each
+  with the panel's English, so the two cannot drift apart.
+
+## Names, numbers and addresses inside a right-to-left page
+
+- A text value inside a translated sentence (`{name}`, `{email}`) becomes an island of its own direction by
+  itself: `withPanelMessages(config, cwd, { isolateValues: true })` (`icu-messages-isolated.ts`; the seller
+  panel uses it). English and other left-to-right texts do not change. The result can hold invisible
+  marks: never save it or compare it.
+  A sentence that is all Latin ("Mondapac Australia", or an English fallback) is one island.
+- Write an arrow between two values as `→`: the same file turns it round on a right-to-left page.
+- A value on its own needs `<bdi>`, or `50 000 000 120` reads `120 000 000 50`. `DataList` does it for text
+  values.
+- A field without a `dir` keeps the order of what is typed (`styles.css`); a field for digits reads from left to
+  right.
+
+## Choosing the language
+
+- The account's language wins everywhere. On the sign-in pages, before there is an account, the choice is
+  the cookie `mp-language` of that browser, which only holds the code of a published language.
+- `LanguageSelect` of the kit is the control on the sign-in page and in the account menu: while it saves it keeps the
+  focus (`aria-busy`, not `disabled`) and afterwards says the new language to a screen reader. Profile has a
+  plain `Select`, saved with the rest of the page. During a staff preview neither control is shown.
+- The bar of a staff preview is always the English of `messages/en.json`, never the texts being looked at.
+- Nothing is offered while the panel has no published language: it looks as it did in English.
+
 ## Direction
 
 - The page's `dir` decides; components never ask for the language. Layout uses logical classes only
@@ -50,6 +92,7 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   and email, password, phone and web address fields (`TextField` and `SettingInput` do it).
 - Columns of figures stay on the right in both directions, so their decimals line up:
   `text-end rtl:text-start` on the header and the cells.
+- Long words of German and Greek must not push a layout: give a narrow label `break-words hyphens-auto`.
 - Letter spacing breaks the joined Arabic letters: a heading with `tracking-wide` also needs
   `rtl:tracking-normal`.
 

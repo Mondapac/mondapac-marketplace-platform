@@ -24,6 +24,7 @@ import {
 } from '../src/modules/certification/domain/decision-mail';
 import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
 import { applicationReceiptMail } from '../src/modules/sellers/domain/application-receipt-mail';
+import { changesRequestedMail as sellerChangesRequestedMail } from '../src/modules/sellers/domain/changes-requested-mail';
 import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
 import {
   AUTOMATIC_TEMPLATES,
@@ -405,6 +406,11 @@ function sellerNoticeSamples(): Sample[] {
         }),
         resubmission ? 'again' : 'first',
       ),
+    ),
+    account(
+      'sellers-changes-requested',
+      'sellers.changes-requested',
+      sellerChangesRequestedMail({ signInPage: 'https://seller.au.mondapac.test/sign-in' }),
     ),
     account('sellers-ai-access-enabled', 'sellers.ai-access-enabled', aiAccessEnabledMail()),
     account(

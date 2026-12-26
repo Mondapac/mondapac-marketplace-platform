@@ -1,4 +1,9 @@
 import type { FactoryProvider } from '@nestjs/common';
+import {
+  CUSTOMERS_WORK_QUEUE_COUNT_READER,
+  type CustomersWorkQueueCountReader,
+} from '../application/ports/work-queue-count.reader';
+import { PrismaCustomersWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
 import { ADMIN_DAY_ZONE, type AdminDayZone } from '../application/ports/admin-day-zone';
@@ -129,6 +134,12 @@ import { SubjectKeyFoodPreferencesCipher } from './subject-key-food-preferences-
 
 /** Binds the ports of customers. Only this layer may reach `PrismaService` and subject keys. */
 export const customersProviders: readonly FactoryProvider[] = [
+  {
+    provide: CUSTOMERS_WORK_QUEUE_COUNT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CustomersWorkQueueCountReader =>
+      new PrismaCustomersWorkQueueCountReader(prisma),
+  },
   {
     provide: ADDRESS_REPOSITORY,
     inject: [PrismaService],

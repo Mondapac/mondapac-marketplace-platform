@@ -1485,3 +1485,10 @@ FE-20261222-related-products-picked-follow-match.
 - **After a rejection** the drafts stay readable and cannot be changed or deleted; PR 0.6b purges them.
 - **Tests.** `test/db/catalog-own-product-drafts.db-spec.ts` (cap under concurrency, delete) and "product
   drafts" in `test/db/sellers-store-profile-http.db-spec.ts` (every state of the seller over HTTP).
+
+## Offer edits, checks after publication and diet reviews in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
+
+`CatalogWorkQueueFacade` has three more counts, all `catalog.product.view` and platform admins only:
+`offerChanges` (pending edits of live Offers), `offerPostReviews` (open checks after publication)
+and `dietReviews` (open diet reviews). Each counts what its list's open rows are. Definitions:
+dashboard notes.

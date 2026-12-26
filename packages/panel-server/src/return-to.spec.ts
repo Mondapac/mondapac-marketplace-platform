@@ -26,6 +26,7 @@ describe('safeReturnTo', () => {
     ['too long', `/${'a'.repeat(600)}`],
     ['sign-in', '/sign-in?next=/orders'],
     ['session-ended', '/session-ended'],
+    ['a language preview link', '/language-preview?token=mlp1_x'],
     ['relay', '/api/identity/admin/session'],
     ['next internals', '/_next/static/x.js'],
     ['dot segments out to sign-in', '/orders/../sign-in'],

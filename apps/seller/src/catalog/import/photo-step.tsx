@@ -18,6 +18,7 @@ import {
 } from './photo-queue.ts';
 import { PHOTO_ZIP_LIMITS, unzipPhotos, ZIP_ACCEPT } from './photo-zip.ts';
 import { ZipCancelled, ZipError } from './zip-reader.ts';
+import { dateFormat } from '@mondapac/ui/format';
 
 // The photo step of a finished or stopped my-products import (catalog design 14c, "Photos"). The
 // seller picks photos, a folder or one ZIP (opened here in the browser, never sent); the panel
@@ -169,9 +170,7 @@ export function PhotoStep({
     (phase.stop.kind === 'throttled' || phase.stop.kind === 'unavailable');
   const canContinue = goesOn && waitingMs <= 0;
   const clock = (instant: number) =>
-    new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
-      new Date(instant),
-    );
+    dateFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(instant));
 
   return (
     <ImportSection title={t('title')} sub={t('sub')}>
@@ -308,7 +307,9 @@ export function PhotoStep({
                 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm"
               >
                 <Icon name="file" className="size-4 shrink-0 self-center text-fg-muted" />
-                <span className="min-w-0 break-all font-medium text-fg">{problem.name}</span>
+                <span className="min-w-0 break-all font-medium text-fg">
+                  <bdi>{problem.name}</bdi>
+                </span>
                 <span className="min-w-0 text-fg-secondary sm:ms-auto">
                   {t(`problems.${problem.outcome}`)}
                 </span>

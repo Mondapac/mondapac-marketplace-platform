@@ -7,23 +7,19 @@ import { STORE_NAME_KEY_MAX_LENGTH, storeNameKey } from './store-name';
 // and the one status a row shows. Pure rules; no Market, no I/O.
 
 /** The tabs read from `sellers`' own rows (design 7.8); text search works on these only. */
-export const FILE_TABS = ['awaiting-review', 'incomplete', 'all'] as const;
+export const FILE_TABS = ['awaiting-review', 'changes-needed', 'incomplete', 'all'] as const;
 export type FileTab = (typeof FILE_TABS)[number];
 
 /**
  * The tabs that page through `identity`'s state (design 7.8, R-6; slices 6b, 7b), and what each
- * reads: a state, and for the two tabs of rejected sellers whether the re-apply limit is reached
- * ("Not approved") or not ("Changes needed").
+ * reads. "Not approved" is every rejected seller, whether or not it may apply again (ADR-0071
+ * decision 1.8).
  */
 export const STATE_TABS = {
-  'changes-needed': { state: 'rejected', reapplyLimitReached: false },
-  'not-approved': { state: 'rejected', reapplyLimitReached: true },
-  approved: { state: 'approved', reapplyLimitReached: null },
-  suspended: { state: 'suspended', reapplyLimitReached: null },
-} as const satisfies Record<
-  string,
-  { readonly state: AccessState; readonly reapplyLimitReached: boolean | null }
->;
+  'not-approved': 'rejected',
+  approved: 'approved',
+  suspended: 'suspended',
+} as const satisfies Record<string, AccessState>;
 export type StateTab = keyof typeof STATE_TABS;
 
 export const LIST_TABS = [...FILE_TABS, ...(Object.keys(STATE_TABS) as StateTab[])] as const;
@@ -53,7 +49,7 @@ export interface ListSearch {
 
 /** Where the previous page ended; it names the tab it belongs to. */
 export type ListCursor =
-  | { readonly tab: 'all' | StateTab; readonly sellerId: Id<'Seller'> }
+  | { readonly tab: 'all' | 'changes-needed' | StateTab; readonly sellerId: Id<'Seller'> }
   | {
       readonly tab: 'incomplete';
       readonly changedAt: Temporal.Instant;
@@ -100,7 +96,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * The text of a cursor: `all.<id>` (and `<state tab>.<id>`), `incomplete.<epoch ms>.<id>`,
+ * The text of a cursor: `all.<id>` (and `changes-needed.<id>`, `<state tab>.<id>`), `incomplete.<epoch ms>.<id>`,
  * `awaiting-review.<epoch ms>.<id>`.
  */
 export function cursorText(cursor: ListCursor): string {
@@ -126,7 +122,7 @@ function parseCursor(text: string, tab: ListTab): ListCursor | null {
     const parsed = value === undefined ? null : parseId<K>(value);
     return parsed !== null && parsed.ok ? parsed.value : null;
   };
-  if (tab === 'all' || isStateTab(tab)) {
+  if (tab === 'all' || tab === 'changes-needed' || isStateTab(tab)) {
     const sellerId = parts.length === 2 ? idOf<'Seller'>(parts[1]) : null;
     return sellerId === null ? null : { tab, sellerId };
   }
@@ -279,6 +275,8 @@ export interface ListStatusInput {
   /** `identity`'s "no re-application left" for a rejected seller; null when unknown. */
   readonly reapplyLimitReached: boolean | null;
   readonly hasApprovedRevision: boolean;
+  /** The file has an open changes request (ADR-0071 decision 1.8). */
+  readonly changesRequested: boolean;
   /** The kind of the seller's pending submission, or null when none is pending. */
   readonly pendingKind: ListKind | null;
   /** The file's own flag, written by the aggregate on every save (design 2.1). */
@@ -303,6 +301,7 @@ export function listStatusOf(input: ListStatusInput): SellerStatus | null {
     outsideServiceArea: input.outsideServiceArea,
     registerNegative: false,
     reapplyLimitReached: input.reapplyLimitReached,
+    changesRequested: input.changesRequested,
   });
 }
 

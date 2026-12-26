@@ -66,6 +66,8 @@ describe('activityName', () => {
   it('uses the seller language, then the default, then any name, then the code', () => {
     expect(activityName(choices[0]!, 'fa', 'en-AU')).toBe('قصاب');
     expect(activityName(choices[1]!, 'fa', 'en-AU')).toBe('Grocery');
+    const zh = { id: 'z', code: 'z', names: { 'en-AU': 'Butcher', 'zh-Hans': '肉店' } };
+    expect(activityName(zh, 'zh-Hans-AU', 'en-AU')).toBe('肉店');
     expect(activityName(choices[2]!, 'en-AU', 'en-AU')).toBe('نانوایی');
     expect(activityName({ id: 'x', code: 'code-only', names: {} }, 'en-AU', 'en-AU')).toBe(
       'code-only',

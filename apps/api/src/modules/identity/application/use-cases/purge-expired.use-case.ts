@@ -1,8 +1,10 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ALL_INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
+import { lastPurgedSignUpDay } from '../../domain/sign-up-source';
 import type { EmailMarks } from '../accounts/email-marks';
 import type { EmailChangeStore } from '../ports/account.repository';
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
@@ -12,8 +14,10 @@ import type { InvitationRepository } from '../ports/invitation.repository';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { SessionRepository } from '../ports/session.repository';
 import type { SignInChallengeRepository } from '../ports/sign-in-challenge.repository';
+import type { SignUpSourceRepository } from '../ports/sign-up-source.repository';
 import type { SignInRecordRepository } from '../ports/sign-in-record.repository';
 import type { ThrottleRepository } from '../ports/throttle.repository';
+import { signUpDayOf } from '../sign-up/sign-up-source-days';
 
 /** A session row leaves 30 days after its absolute expiry (data design 3.4; M6, H8). */
 export const SESSION_KEPT_AFTER_EXPIRY_HOURS = 30 * 24;
@@ -41,6 +45,8 @@ export interface PurgeExpiredOutput {
   readonly emailMarks?: number;
   /** Marketing 3.1e: expired credit confirmation codes. */
   readonly creditCodes?: number;
+  /** Guest sign-up 1.2: source rows past their 34 days, rolled up or not. */
+  readonly signUpSources?: number;
 }
 
 export type PurgeExpiredFailure = { readonly code: 'access.denied' };
@@ -66,7 +72,11 @@ export interface PurgeExpiredDependencies {
   readonly emailMarks?: EmailMarks;
   /** Marketing 3.1e: the credit confirmation codes (absent in tests that predate them). */
   readonly creditConfirmations?: CreditConfirmationRepository;
+  /** Guest sign-up 1.2: where accounts were created (absent in tests that predate it). */
+  readonly signUpSources?: SignUpSourceRepository;
 }
+
+const logger = new Logger('PurgeExpired');
 
 /**
  * `identity.purge-expired` (identity design 12.2; data design 3.4 to 3.6, 9): for one Market,
@@ -80,7 +90,9 @@ export interface PurgeExpiredDependencies {
  * - sign-in challenges past their expiry; pending invitations past their expiry; accepted and
  *   revoked invitations 30 days after the decision (slice 7); pending invitations never
  *   dispatched, once older than their kind's lifetime from Market configuration (slice 7b, Ali's
- *   ruling 4; a kind without a configured lifetime is left alone).
+ *   ruling 4; a kind without a configured lifetime is left alone);
+ * - where accounts were created, 34 days after their UTC day, also when the daily roll-up never
+ *   counted them (guest sign-up PR 1.2).
  *
  * Each statement runs in its own short unit. Rule `system`: run by the hourly job only.
  */
@@ -108,6 +120,26 @@ export class PurgeExpired extends UseCase<
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
     const { unitOfWork, sessions, throttles, records, links, clock } = this.deps;
     const now = clock.now();
+
+    // First: a later step that keeps throwing must not keep these rows past their 35 days.
+    const signUpSources = this.deps.signUpSources;
+    const purgedSources =
+      signUpSources === undefined
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(await signUpSources.purgeUntil(market, lastPurgedSignUpDay(signUpDayOf(now)))),
+          );
+
+    if (purgedSources?.ok && purgedSources.value > 0) {
+      // The roll-up deletes these rows on day 30, so some left for the purge may never have been
+      // counted. Said here, before a later step can throw.
+      logger.warn({
+        msg: 'identity.sign-up-sources-lost',
+        rows: purgedSources.value,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+    }
 
     const purgedSessions = await unitOfWork.run(market, async () =>
       ok(
@@ -207,6 +239,9 @@ export class PurgeExpired extends UseCase<
             ok(await creditConfirmations.purgeExpired(market, now)),
           );
     return ok({
+      ...(purgedSources === null
+        ? {}
+        : { signUpSources: purgedSources.ok ? purgedSources.value : 0 }),
       ...(purgedMarks === null ? {} : { emailMarks: purgedMarks.ok ? purgedMarks.value : 0 }),
       ...(purgedCreditCodes === null
         ? {}

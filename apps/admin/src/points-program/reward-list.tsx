@@ -2,7 +2,7 @@
 
 import { Button, Card, CARD_TABLE, EmptyState, IconButton, Switch, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   leastPoints,
   MAX_REWARDS,
@@ -36,7 +36,7 @@ export function RewardList({
   const adder = useRef<HTMLButtonElement>(null);
   /** The list grew or shrank: its button takes the focus, also when it moved to or from the empty state. */
   const [changed, setChanged] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!changed) return;
     adder.current?.focus();
     setChanged(false);

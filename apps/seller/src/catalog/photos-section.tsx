@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Banner, Button, Card, PhotoStudioControl, useConfirm } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
@@ -12,6 +12,7 @@ import { PhotoEditDialog } from './photo-edit-dialog.tsx';
 import type { PhotoEdit } from './photo-edit.ts';
 import { preparePhoto } from './photo-prepare.ts';
 import type { PhotoQuota, ProductPhoto } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /** The most photos a product's library holds (the API refuses more). */
 export const MAX_PHOTOS = 8;
@@ -90,7 +91,7 @@ export function PhotosSection({
   const t = useTranslations();
   const confirm = useConfirm();
   const removal = useConfirmRemove();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const [quota, setQuota] = useState<PhotoQuota | null>(initialQuota);
   const [removing, setRemoving] = useState<string | null>(null);
   const quotaShown = initialQuota !== null;

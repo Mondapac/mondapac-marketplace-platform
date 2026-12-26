@@ -306,6 +306,14 @@ answer leaves the module; what was opened is never returned, logged or audited.
 - The data loaders answer the question before they submit (`answerTaxRegistration`); a seller of a data set can
   carry `taxRegisteredFrom` (`YYYY-MM-DD`), otherwise it is not registered.
 
+## Who is registered, for `tax` only (tax section PR 0.4, ADR-0073 decision 2.1, 2026-12-25)
+
+`taxRegistrationOf` (contract file `seller-tax-registration.contract.ts`, token
+`SELLER_TAX_REGISTRATION`) answers up to 100 sellers of the Market at an instant from
+`tax_registration_periods`: registered or not with the period's id, or no period (also for an unknown
+id or one of another Market). It is `anonymous`, because a guest's cart shows its included tax, and is
+not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` or a barrel.
+
 ## What the seller agrees to when sending the application (VER-11; seller sign-up PR 0.5b, 2026-12-25)
 
 - **Three ticks on the review step.** The Seller terms, the licence statement and "These details are true."
@@ -354,3 +362,16 @@ answer leaves the module; what was opened is never returned, logged or audited.
   nothing that submits or sells does.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
   API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).
+
+## Asking a seller for changes (ADR-0071 decision 1; seller sign-up PR 2.3, 2026-12-25)
+
+- **What it is.** Design 11.10. A reviewer marks 1 to 11 parts of a waiting application instead of deciding it. The
+  seller stays `pending` in `identity`, keeps the draft and the shop address, and submits again.
+- **Deploy in two releases.** 1: migration, then every API and worker node, then both panels. 2: only when every node
+  and both panels run release 1; API and worker, then the admin panel. A node older than release 1 cannot read a
+  file with a request, and an older seller panel locks out a rejected seller who may still apply again. Rolling back release 2 is safe; rolling back release 1 is not, once a request exists.
+- **Release 2 changes a meaning.** Every rejected seller is under "Not approved"; `mayApplyAgain` says who may
+  submit again. "Changes needed" holds only sellers a reviewer asked, is read from the seller files and needs no
+  `identity.seller-access.view`. Its count is in `counts`, no longer in `stateCounts`.
+- **No button yet.** The admin panel's server forwards the route from PR 2.4b on. That waits until the seller panel
+  shows the marks (PR 2.5, or a plain list before it): the mail says "sign in to see what to change".

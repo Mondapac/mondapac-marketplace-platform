@@ -71,6 +71,7 @@ import { StartLanguagePreview } from './application/use-cases/start-language-pre
 import {
   AdminLanguagePreviewController,
   PublicLanguagePreviewController,
+  SellerLanguagePreviewController,
 } from './presentation/preview.controller';
 import { ApproveAiDrafts } from './application/use-cases/approve-ai-drafts.use-case';
 import { ListAiDraftParts } from './application/use-cases/list-ai-draft-parts.use-case';
@@ -324,6 +325,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     PublicCatalogueController,
     AdminLanguagePreviewController,
     PublicLanguagePreviewController,
+    SellerLanguagePreviewController,
     AdminLanguageGateController,
     AdminLegalSignOffController,
     AdminPanelLanguagesController,

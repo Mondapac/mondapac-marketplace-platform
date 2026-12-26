@@ -14,11 +14,13 @@ import {
 } from '../../../../../test/support/sellers-register-fakes';
 import {
   FakeAccess,
+  FakeChangeNoteCipher,
   FakeSealer,
+  InMemoryChangesRequests,
   InMemoryFiles,
+  InMemoryReviewChecks,
   InMemoryRevisions,
   TransactionalUnitOfWork,
-  InMemoryReviewChecks,
 } from '../../../../../test/support/sellers-submit-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
@@ -103,6 +105,8 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
   let files: InMemoryFiles;
   let revisions: InMemoryRevisions;
+  let changesRequests: InMemoryChangesRequests;
+  let noteCipher: FakeChangeNoteCipher;
   let sealer: FakeSealer;
   let checks: InMemoryRegisterChecks;
   let reviewChecks: InMemoryReviewChecks;
@@ -121,6 +125,8 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
       unitOfWork: new TransactionalUnitOfWork([files, revisions, checks]),
       files,
       revisions,
+      changesRequests,
+      noteCipher,
       sealer,
       registerChecks: checks,
       registerPolicy: policy,
@@ -202,6 +208,8 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     files = new InMemoryFiles();
     revisions = new InMemoryRevisions();
+    changesRequests = new InMemoryChangesRequests();
+    noteCipher = new FakeChangeNoteCipher();
     sealer = new FakeSealer();
     checks = new InMemoryRegisterChecks();
     reviewChecks = new InMemoryReviewChecks();
@@ -254,6 +262,38 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     for (const secret of ['Al Noor', '3000 0000', 'example.com', '51824753556', 'George']) {
       expect(logged).not.toContain(secret);
     }
+  });
+
+  it('shows what an earlier submission was asked to change; the texts only in a clear answer', async () => {
+    const asked = await addRevision('onboarding', 1, CONTENT, { status: 'changes-requested' });
+    await addRevision('onboarding', 2);
+    files.add(
+      SellerFile.restore({
+        ...(await files.findById(market, sellerId))!.state,
+        changesRevisionId: asked.id,
+      }),
+    );
+    const note = await noteCipher.seal(market, sellerId, 'The street number is missing');
+    if (!note.ok) throw new Error('seal failed');
+    changesRequests.put(market, sellerId, {
+      revisionId: asked.id,
+      requestedByAccountId: ids.next<'Account'>(),
+      requestedAt: START,
+      marks: [{ part: 'address', reason: 'incomplete', note: note.value }],
+    });
+
+    const clear = await useCase().execute(admin(), { sellerId, reveal: true });
+    expect(clear.ok && clear.value.changesRequested).toEqual({
+      requestedAt: START,
+      changes: [{ part: 'address', reason: 'incomplete', note: 'The street number is missing' }],
+    });
+    expect(JSON.stringify(audit.rows)).not.toContain('street number');
+
+    access.set(sellerId, 'suspended');
+    const masked = await useCase().execute(admin(), { sellerId });
+    expect(masked.ok && masked.value.changesRequested?.changes).toEqual([
+      { part: 'address', reason: 'incomplete', note: null },
+    ]);
   });
 
   it('lists the claim words of the store name as a reviewer hint, and none for a plain name', async () => {

@@ -158,7 +158,7 @@ export async function settleDecision(
     }
     return ok(flagged ? 'claim-conflict-flagged' : 'approved');
   }
-  file.closeDecision(revisionId, now);
+  file.recordRejection(revisionId, now);
   if (!(await files.recordDecision(market, file, null))) return err({ code: 'conflict.stale' });
   return ok('rejected');
 }

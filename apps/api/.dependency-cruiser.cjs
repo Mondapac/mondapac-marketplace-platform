@@ -22,6 +22,9 @@ const SELLER_ACCESS_CONTRACT_FILE =
 // application layer does (sellers design 7.1a; Hassan L4). It is not exported by sellers' index.ts.
 // identity's agent join facade: a restricted contract, only for agents' join adapter (part 3b).
 const AGENT_JOIN_CONTRACT_FILE = '^src/modules/identity/contracts/agent-join\\.facade\\.ts$';
+// identity's short-lived sign-up sources: account ids, only for reporting's roll-up adapter.
+const SIGN_UP_SOURCES_CONTRACT_FILE =
+  '^src/modules/identity/contracts/sign-up-sources\\.facade\\.ts$';
 // identity's binding of the buyer sign-in switches: only settings' binding module sets them.
 const SIGN_IN_SWITCHES_BINDING_FILE =
   '^src/modules/identity/contracts/sign-in-switches\\.binding\\.ts$';
@@ -39,6 +42,10 @@ const CULTURE_DEMOTE_PORT_FILE = '^src/modules/sellers/contracts/culture-demote\
 // so notifications cannot take these from assistant's index.ts without a cycle.
 const ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE =
   '^src/modules/assistant/contracts/admin-notice\\.contract\\.ts$';
+// sellers' tax-registration contract: importable by tax's adapter and provider file only (rule
+// seller-tax-registration-contract-is-for-tax; ADR-0073 decision 2.1).
+const SELLER_TAX_REGISTRATION_CONTRACT_FILE =
+  '^src/modules/sellers/contracts/seller-tax-registration\\.contract\\.ts$';
 
 const MARKET_EXEMPTION_FILE = '^src/platform/market-context/no-market-context\\.decorator\\.ts$';
 const MARKET_EXEMPTION_IMPORTERS = [
@@ -661,10 +668,12 @@ module.exports = {
           SELLER_ACCESS_CONTRACT_FILE,
           APPROVED_SELLER_ZONES_CONTRACT_FILE,
           AGENT_JOIN_CONTRACT_FILE,
+          SIGN_UP_SOURCES_CONTRACT_FILE,
           SIGN_IN_SWITCHES_BINDING_FILE,
           INVENTORY_ORDERING_PORT_FILE,
           CULTURE_DEMOTE_PORT_FILE,
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
+          SELLER_TAX_REGISTRATION_CONTRACT_FILE,
         ],
       },
     },
@@ -750,6 +759,42 @@ module.exports = {
       to: { path: APPROVED_SELLER_ZONES_CONTRACT_FILE },
     },
     {
+      name: 'seller-tax-registration-contract-is-for-tax',
+      comment:
+        "Only sellers and tax's adapter and provider file import sellers' tax-registration contract " +
+        '(SELLER_TAX_REGISTRATION: is this seller registered, and by which period). Every other ' +
+        'module asks tax for a tax and never judges who is registered (ADR-0073 decision 2.1). ' +
+        "sellers' barrels do not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          // Never through a barrel: a re-export would open the token to every module.
+          '^src/modules/sellers/(?!(?:contracts/)?index\\.ts$)',
+          '^src/modules/tax/infrastructure/sellers-registrations\\.ts$',
+          '^src/modules/tax/infrastructure/tax-providers\\.ts$',
+          '\\.spec\\.ts$',
+        ],
+      },
+      to: { path: SELLER_TAX_REGISTRATION_CONTRACT_FILE },
+    },
+    {
+      name: 'tax-is-only-for-its-callers',
+      comment:
+        'Only the listed modules import tax: ordering (checkout, delivery options, refunds), ' +
+        "pricing and promotions (a seller's previews) and cart (the included tax, for display). " +
+        'Its use cases are not behind a permission, so a new caller is a decision with a security ' +
+        'review (docs/design/domain/tax.md 5.2, condition a of H1; ADR-0073).',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          '^src/modules/(tax|ordering|pricing|promotions|cart)/',
+          '^src/modules/index\\.ts$',
+        ],
+      },
+      to: { path: '^src/modules/tax/' },
+    },
+    {
       name: 'agent-join-contract-is-for-agents-join-adapter',
       comment:
         "Only identity itself and agents' join adapter (and its provider file) import identity's " +
@@ -767,6 +812,24 @@ module.exports = {
         ],
       },
       to: { path: AGENT_JOIN_CONTRACT_FILE },
+    },
+    {
+      name: 'sign-up-sources-contract-is-for-reporting-roll-up',
+      comment:
+        "Only identity itself and reporting's adapter of the daily roll-up of guest sign-ups (and " +
+        "its module file) import identity's sign-up sources facade (IDENTITY_SIGN_UP_SOURCES): it " +
+        'answers account ids with where each account was created, which must never feed a reward, ' +
+        "a price or targeting (guest sign-up PR 1.2). identity's contracts index does not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          // Never through a barrel: a re-export would open the token to every module.
+          '^src/modules/identity/(?!(?:contracts/)?index\\.ts$)',
+          '^src/modules/reporting/infrastructure/facade-guest-sign-up-sources\\.ts$',
+          '^src/modules/reporting/reporting\\.module\\.ts$',
+        ],
+      },
+      to: { path: SIGN_UP_SOURCES_CONTRACT_FILE },
     },
     {
       name: 'sign-in-switches-binding-is-for-settings',

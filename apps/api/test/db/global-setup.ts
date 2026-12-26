@@ -104,6 +104,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'PROMOTIONS_REDEMPTIONS');
   await createCopy(name, 'REFERRAL_PROGRAM');
   await createCopy(name, 'NET_REVENUE_SYNC');
+  await createCopy(name, 'CUSTOMER_RULE_GROUPS');
+  await createCopy(name, 'ACCOUNT_DELETION');
 }
 
 /**
@@ -249,6 +251,12 @@ async function commitWithoutDiskWait(admin: Client, name: string): Promise<void>
  *   (the right answer to a buyer). No other file's promotion is live there.
  * - `net_revenue_sync`: reporting-net-revenue-sync.db-spec.ts checks every unsettled order of a Market
  *   and moves the Market's one backfill progress row per kind, so no other file's live there.
+ * - `customer_rule_groups`: customers-rule-groups.db-spec.ts lists every customer of a Market who meets
+ *   a rule and then counts them, two statements that must agree, while other files add (and one
+ *   deletes) customers who meet the same rules, so none of theirs lives there.
+ * - `account_deletion`: customers-account-deletion.db-spec.ts compares the export ids and the status
+ *   counts of every deletion request of a Market, read one after the other, while
+ *   customers-read-models.db-spec.ts inserts requests in the same Market, so none of its live there.
  * Copied before any test connects, since a template must have no other session.
  */
 async function createCopy(
@@ -307,7 +315,9 @@ async function createCopy(
     | 'PROMOTIONS_CORE'
     | 'PROMOTIONS_REDEMPTIONS'
     | 'REFERRAL_PROGRAM'
-    | 'NET_REVENUE_SYNC',
+    | 'NET_REVENUE_SYNC'
+    | 'CUSTOMER_RULE_GROUPS'
+    | 'ACCOUNT_DELETION',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;
   const admin = new Client({ connectionString: migrationDatabaseUrl() });

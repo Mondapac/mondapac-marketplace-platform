@@ -71,6 +71,9 @@ export function DataList({
           >
             {row.value === null ? (
               <span className="font-normal text-fg-muted">{missing}</span>
+            ) : typeof row.value === 'string' ? (
+              // An address or a number keeps its own order on a right-to-left page.
+              <bdi>{row.value}</bdi>
             ) : (
               row.value
             )}

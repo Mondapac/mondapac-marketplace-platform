@@ -308,6 +308,28 @@ describe('seller accounts over HTTP (integration)', () => {
         .set({ 'x-market-id': code, cookie });
       expect(after.body).toMatchObject({ displayName: 'Amina R.' });
 
+      // A null of either preference is "no choice": the default time zone with a language.
+      const mine = { cookie, 'x-csrf-token': csrfToken };
+      const chosen = await put('profile/preferences', { timezone: null, locale: 'en' }, mine);
+      expect(chosen.status).toBe(200);
+      expect(chosen.body).toEqual({ code: 'panel-preferences-changed', changed: true });
+      const refused = await put(
+        'profile/preferences',
+        { timezone: 7, locale: null, x: null },
+        mine,
+      );
+      expect(refused.body).toMatchObject({
+        code: 'validation.failed',
+        details: {
+          fields: [
+            { path: 'x', code: 'unknown-field' },
+            { path: 'timezone', code: 'type' },
+          ],
+        },
+      });
+      const cleared = await put('profile/preferences', { timezone: null, locale: null }, mine);
+      expect(cleared.body).toEqual({ code: 'panel-preferences-changed', changed: true });
+
       const second = await post('sign-in', code, { email: EMAIL, password: PASSWORD });
       cookie = cookieOf(second.headers['set-cookie']);
       csrfToken = (second.body as { csrfToken: string }).csrfToken;

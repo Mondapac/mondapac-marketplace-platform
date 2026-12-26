@@ -24,9 +24,11 @@ export function NextStepCard({ step }: { readonly step: NextStep }) {
       <h2 id="rw-next-h" tabIndex={-1}>
         {step.kind === 'credit'
           ? t('use-credit', { amount: formatMoney(step.credit.amount, locale) })
-          : store === null
-            ? t('save', { value: valueOf(step.coupon) })
-            : t('save-at', { value: valueOf(step.coupon), store })}
+          : step.coupon.reward.kind === 'free-delivery'
+            ? t('use-free-delivery')
+            : store === null
+              ? t('save', { value: valueOf(step.coupon) })
+              : t('save-at', { value: valueOf(step.coupon), store })}
       </h2>
       <p>
         {t(step.kind === 'credit' ? 'credit-ends-soon' : 'ends-soon', { days })}

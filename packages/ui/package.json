@@ -16,6 +16,7 @@
     "./navigation-progress": "./src/loading/navigation-progress.tsx",
     "./format": "./src/format/index.ts",
     "./icu-messages": "./src/format/icu-messages.ts",
+    "./icu-messages-isolated": "./src/format/icu-messages-isolated.ts",
     "./panel-messages": "./src/format/panel-messages.ts",
     "./styles.css": "./src/styles.css"
   },
