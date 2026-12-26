@@ -14349,6 +14349,13 @@ button.login {
   overflow: hidden;
   background: var(--sf-white);
   container-type: size;
+  /* Every finger on the photo is the script's (src/product/use-photo-view.ts), unless the browser
+     itself has the page zoomed in. */
+  touch-action: none;
+  user-select: none;
+}
+.gzoom-stage.page-zoomed {
+  touch-action: auto;
 }
 .gzoom-stage:focus-visible {
   outline: 3px solid var(--sf-teal);
@@ -14361,6 +14368,31 @@ button.login {
   aspect-ratio: var(--ar);
   background: var(--sf-white);
   cursor: zoom-in;
+  transition: transform 0.2s ease-out;
+}
+/* Under a finger or the mouse, the photo follows at once. */
+.gzoom-photo.free {
+  transition: none;
+}
+@keyframes gzoom-turn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+.gzoom-photo.from-left {
+  --from: -30%;
+  animation: gzoom-turn 0.2s ease-out;
+}
+.gzoom-photo.from-right {
+  --from: 30%;
+  animation: gzoom-turn 0.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gzoom-photo {
+    transition: none;
+    animation: none !important;
+  }
 }
 .gzoom-photo img {
   position: absolute;
@@ -14370,17 +14402,12 @@ button.login {
   block-size: 100%;
   object-fit: contain;
 }
-/* Zoomed in: the photo at its width (set by the script), and the view scrolls over it. */
-.gzoom .gzoom-stage.zoomed {
-  display: block;
-  padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
+/* Zoomed in, the script enlarges and moves the photo (transform) inside the stage. */
 .zoomed .gzoom-photo {
-  max-inline-size: none;
-  cursor: zoom-out;
+  cursor: grab;
+}
+.gzoom-stage.zoomed:active .gzoom-photo {
+  cursor: grabbing;
 }
 .gzoom-prev,
 .gzoom-next {
@@ -14395,15 +14422,106 @@ button.login {
 .gzoom-next {
   justify-self: end;
 }
+/* Zoom in, the percentage, Zoom out. */
 .gzoom-scale {
+  z-index: 1;
   grid-area: 2 / 1;
   place-self: end;
+  display: grid;
+  justify-items: center;
   margin: 12px;
+  border: 1px solid var(--sf-line);
+  border-radius: 24px;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+}
+.gzoom-scale button {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.gzoom-scale button:hover {
+  color: var(--sf-teal);
+}
+.gzoom-scale button[aria-disabled='true'] {
+  color: var(--sf-slate);
+  opacity: 0.5;
+  cursor: default;
+}
+.gzoom-scale button:focus-visible {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: -3px;
+}
+.gzoom-scale .ico {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.gzoom-scale span {
+  min-inline-size: 44px;
+  text-align: center;
+  font: 700 calc(13px * var(--fs)) / calc(18px * var(--fs)) var(--sf-font-body);
+}
+/* What part of the photo is in view; a press on it goes there. */
+.gzoom-map {
+  z-index: 1;
+  grid-area: 2 / 1;
+  place-self: end start;
+  margin: 12px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--sf-white);
+  box-shadow: 0 2px 8px var(--sf-shadow-bar);
+  cursor: pointer;
+}
+.gzoom-map > div {
+  position: relative;
+}
+.gzoom-map img {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 96px;
+  max-block-size: 96px;
+}
+.gzoom-map span {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--sf-teal);
+  border-radius: 3px;
+  /* A white line on both sides, for a dark photo. */
+  box-shadow:
+    0 0 0 1px var(--sf-white),
+    inset 0 0 0 1px var(--sf-white);
+}
+.gzoom-hint {
+  z-index: 1;
+  grid-area: 2 / 1;
+  place-self: end center;
+  margin: 20px 68px;
+  border: 1px solid transparent;
+  padding: 6px 14px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-ink);
+  color: var(--sf-white);
+  font: 600 calc(13px * var(--fs)) / calc(18px * var(--fs)) var(--sf-font-body);
+  text-align: center;
+  pointer-events: none;
 }
 .gzoom-prev,
 .gzoom-next,
 .gzoom-scale {
   box-shadow: 0 2px 8px var(--sf-shadow-bar);
+}
+/* The note of a first add stands where the hint does. */
+.gzoom-panel:has(.gzoom-foot .addnote.bar) .gzoom-hint {
+  display: none;
 }
 /* The thumbnails and the buy area. A note of the buy bar ("Added from ...") stands above both, over
    the photo and not over the thumbnails. */
@@ -14474,6 +14592,8 @@ button.login {
   min-block-size: 0;
 }
 .gzoom-facts {
+  /* A link that gets the focus stops above the price, which stays at the bottom edge (below). */
+  scroll-padding-block-end: calc(80px * var(--fs));
   min-block-size: 0;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -14536,6 +14656,42 @@ button.login {
   overflow-wrap: anywhere;
 }
 @media (max-width: 899.98px) {
+  /* Fitted, one button is enough; the rest comes with the zoom. */
+  .gzoom-scale:not(.on) > :not(:first-child) {
+    display: none;
+  }
+  /* Zoomed in on an upright phone, the photo has the whole screen: the bars fade away, and Close and
+     the zoom buttons stay. */
+  @media (prefers-reduced-motion: no-preference) {
+    .gzoom-foot,
+    .gzoom-count {
+      transition: opacity 0.2s;
+    }
+  }
+  .gzoom-panel.whole {
+    overflow: hidden;
+  }
+  .whole .gzoom-foot,
+  .whole .gzoom-count {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .whole .gzoom-stage {
+    overflow: visible;
+  }
+  /* The stage hears the fingers over the whole screen. */
+  .whole .gzoom-stage::before {
+    content: '';
+    position: absolute;
+    inset: -100cqmax;
+  }
+  .whole .gzoom-head {
+    z-index: 1;
+    pointer-events: none;
+  }
+  .whole .gzoom-close {
+    pointer-events: auto;
+  }
   /* The buy bar names the product; the heading stays for a screen reader. */
   .gzoom-name {
     position: absolute;
@@ -14556,7 +14712,9 @@ button.login {
       padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
     }
     .gzoom-stage,
-    .gzoom-scale {
+    .gzoom-scale,
+    .gzoom-map,
+    .gzoom-hint {
       grid-area: 1 / 1 / -1 / 2;
     }
     .gzoom-head,
@@ -14600,6 +14758,18 @@ button.login {
       position: sticky;
       inset-block-start: 18px;
       z-index: 2;
+    }
+    /* The page scrolls under a finger here; pinch and double tap still zoom. */
+    .gzoom-stage:not(.zoomed) {
+      touch-action: pan-y;
+    }
+    /* No room for the map, and the zoom buttons lie flat, or they would cover the arrows. */
+    .gzoom-map {
+      display: none;
+    }
+    .gzoom-scale.on {
+      grid-auto-flow: column;
+      align-items: center;
     }
     .gzoom-ths {
       display: none;
@@ -14658,6 +14828,8 @@ button.login {
   .gzoom-count,
   .gzoom-prev,
   .gzoom-next,
+  .gzoom-map,
+  .gzoom-hint,
   .gzoom-scale {
     grid-area: 1 / 1 / -1 / 2;
   }
@@ -14687,12 +14859,16 @@ button.login {
     margin-inline: 20px;
   }
   .gzoom-prev,
-  .gzoom-next,
-  .gzoom-scale {
+  .gzoom-next {
     inline-size: 48px;
     block-size: 48px;
   }
-  .gzoom-scale {
+  .gzoom-prev,
+  .gzoom-next {
+    z-index: 1;
+  }
+  .gzoom-scale,
+  .gzoom-map {
     margin: 20px;
   }
   .gzoom-head {
@@ -14773,6 +14949,10 @@ button.login {
   }
   /* A food warning needs the room more than the badge, which stays for a screen reader. */
   @container gzoom (max-height: 699.98px) {
+    /* A food warning needs the room more than a third line of the name. */
+    :where(.gzoom-panel:has(.fd-match.bad)) .gzoom-head h2 {
+      -webkit-line-clamp: 2;
+    }
     .gzoom-facts > .fd-match + div .badge {
       position: absolute;
       inline-size: 1px;
@@ -14813,6 +14993,15 @@ button.login {
     }
     .gzoom-buy {
       padding-block: 12px;
+    }
+  }
+  @container gzoom (max-height: 359.98px) {
+    .gzoom-map {
+      display: none;
+    }
+    .gzoom-scale {
+      grid-auto-flow: column;
+      align-items: center;
     }
   }
   @container gzoom (max-height: 479.98px) {
