@@ -1,16 +1,19 @@
 // Machine drafts of the platform's own texts (ADR-0068 decision 5; docs/modules/languages/drafts.md):
 // cuts the English of one language and one place into parts for a machine translator that works
 // OUTSIDE the product, checks what it wrote, asks for a second reading, and writes the XLSX files the
-// admin imports as AI drafts. This script calls no model and reads no database: its only source is the
-// key manifest of the release, which holds the fixed texts of the code and no seller or customer data.
+// admin imports as AI drafts. This script calls no model and reads no database. Its sources are the key
+// manifest of the release, which holds the fixed texts of the code and no seller or customer data, and
+// for the published pages (kind `page`) the translator's file that the admin panel makes.
 //
 // Usage (first: pnpm --filter "@mondapac/api^..." build; run it with
 // node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON):
 //   drafts.mjs prepare --dir <folder> --language fa --kind site [--area cart]
+//   drafts.mjs prepare --dir <folder> --language fa --kind page --pages <translator file.xlsx>
 //   drafts.mjs check   --dir <folder>
 //   drafts.mjs compare --dir <folder>
 //   drafts.mjs package --dir <folder> --model <name> --run <name>
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -78,20 +81,58 @@ async function loadLanguage(code) {
   return { language, glossary };
 }
 
+/** The rows of a translator's file as texts; the sheet is the first one with its columns. */
+async function readPages(file) {
+  const kit = requireOfApi('@mondapac/translation-kit');
+  const ExcelJS = requireOfApi('exceljs');
+  const { unguardCell } = requireOfApi('@mondapac/platform-import');
+  const book = new ExcelJS.Workbook();
+  try {
+    await book.xlsx.readFile(file);
+  } catch (error) {
+    throw new UsageError(`--pages ${file}: ${error.message}`);
+  }
+  const sheets = book.worksheets.map((sheet) => {
+    const rows = [];
+    sheet.eachRow({ includeEmpty: true }, (row) => {
+      rows.push(
+        Array.from({ length: row.cellCount }, (_, i) => unguardCell(row.getCell(i + 1).text)),
+      );
+    });
+    return rows;
+  });
+  const rows = sheets.find(([header = []]) =>
+    kit.PAGE_FILE_COLUMNS.every((name) => header.includes(name)),
+  );
+  if (rows === undefined) throw new UsageError(`--pages ${file}: no translator's file`);
+  try {
+    return kit.pageTextsOf(rows);
+  } catch (error) {
+    if (error instanceof kit.PageFileError) throw new UsageError(`--pages: ${error.message}`);
+    throw error;
+  }
+}
+
+/** Where `prepare` keeps the translator's file, so that every later command reads the same pages. */
+const pagesFile = (dir) => path.join(dir, 'pages.xlsx');
+
 /**
- * The texts of a job, always from this release's manifest: the folder keeps only the choice, so no file
- * in it can bring in another text or key.
+ * The texts of a job. Those of the code always come from this release's manifest: the folder keeps only the
+ * choice, so no file in it can bring in another text or key. Page texts come from the kept file; the import
+ * compares each key and fingerprint with the store and refuses a text that is not there.
  */
-async function planOf({ language: code, kind, area }) {
+async function planOf(dir, { language: code, kind, area }) {
   const kit = requireOfApi('@mondapac/translation-kit');
   const { MANIFEST } = requireOfApi('@mondapac/translation-kit/manifest');
-  if (!kit.TRANSLATION_KINDS.includes(kind)) {
-    throw new UsageError(`--kind is one of ${kit.TRANSLATION_KINDS.join(', ')}`);
-  }
+  const kinds = [...kit.TRANSLATION_KINDS, 'page'];
+  if (!kinds.includes(kind)) throw new UsageError(`--kind is one of ${kinds.join(', ')}`);
   const { language, glossary } = await loadLanguage(code);
-  const keys = MANIFEST.keys.filter(
-    (entry) => entry.kind === kind && (area === undefined || kit.areaOf(entry.key) === area),
-  );
+  const keys =
+    kind === 'page'
+      ? (await readPages(pagesFile(dir))).texts
+      : MANIFEST.keys.filter(
+          (entry) => entry.kind === kind && (area === undefined || kit.areaOf(entry.key) === area),
+        );
   if (keys.length === 0) throw new UsageError('no texts there');
   return { kit, language, glossary, kind, job: kit.planJob(keys, glossary) };
 }
@@ -107,13 +148,23 @@ function readDrafts(dir, texts) {
 }
 
 /** Writes the texts that have no draft yet, so a later release or a new part of the work continues. */
-async function prepare(dir, { language: code, kind, area }) {
+async function prepare(dir, { language: code, kind, area, pages }) {
   const file = path.join(dir, 'job.json');
   const choice = { language: code, kind, ...(area === undefined ? {} : { area }) };
   if (existsSync(file) && JSON.stringify(readJson(file)) !== JSON.stringify(choice)) {
     throw new UsageError(`${dir} holds another job: use a new folder`);
   }
-  const { kit, language, glossary, job } = await planOf(choice);
+  if (kind === 'page') {
+    if (area !== undefined) throw new UsageError('--area: page texts are drafted together');
+    if (pages === undefined) throw new UsageError("--kind page needs --pages <translator's file>");
+    const { leftOut } = await readPages(pages);
+    mkdirSync(dir, { recursive: true });
+    if (path.resolve(pages) !== pagesFile(dir)) copyFileSync(pages, pagesFile(dir));
+    if (leftOut.length > 0) {
+      console.log(`${leftOut.length} texts of campaigns, popups and showcases left to people`);
+    }
+  } else if (pages !== undefined) throw new UsageError('--pages goes with --kind page');
+  const { kit, language, glossary, job } = await planOf(dir, choice);
   for (const name of ['drafts', 'verdicts']) mkdirSync(path.join(dir, name), { recursive: true });
   writeJson(file, choice);
   const drafts = readDrafts(dir, job.texts);
@@ -137,7 +188,10 @@ async function prepare(dir, { language: code, kind, area }) {
 
 /** Reads the answers and judges every one. */
 async function judge(dir) {
-  const { kit, language, glossary, kind, job } = await planOf(readJson(path.join(dir, 'job.json')));
+  const { kit, language, glossary, kind, job } = await planOf(
+    dir,
+    readJson(path.join(dir, 'job.json')),
+  );
   const { hasClaimWord, hasClaimWordIn } = requireOfApi('@mondapac/shared-kernel');
   const drafts = readDrafts(dir, job.texts);
   const verdicts = new Map();
@@ -254,7 +308,15 @@ async function main() {
   const text = { type: 'string' };
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { dir: text, language: text, kind: text, area: text, model: text, run: text },
+    options: {
+      dir: text,
+      language: text,
+      kind: text,
+      area: text,
+      pages: text,
+      model: text,
+      run: text,
+    },
   });
   const command = Object.hasOwn(COMMANDS, positionals[0] ?? '') ? COMMANDS[positionals[0]] : null;
   if (command === null || positionals.length !== 1 || values.dir === undefined) {

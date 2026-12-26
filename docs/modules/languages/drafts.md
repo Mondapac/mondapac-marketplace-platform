@@ -7,12 +7,15 @@ model call, no key and no draft. (Nightly drafts inside the product are plan 2.6
 category first.)
 
 ## What a model may see
-Only the texts of the release manifest: the site, the buyer mails and the two panels. The manifest is built from
-files of the repository, so it holds no text or data of a seller or a customer. Never add anything else to a
-file for the translator.
+Only the platform's own texts: those of the release manifest (the site, the buyer mails and the two panels) and
+those of its published pages. The manifest is built from files of the repository, so it holds no text or data of
+a seller or a customer. Never add anything else to a file for the translator.
 
-Page texts (kind `page`) are not in the manifest: they are the published words of the Market's own pages, in the
-database. This tool cannot prepare them; slice 2.2s needs a way to export them first.
+Page texts (kind `page`) are the published words of the Market's own pages, in the database. The tool takes them
+from the translator's file of the admin panel (step 1). It keeps only pages that have a name of their own (help,
+about, seller guidelines, home …). An admin writes landing pages, popups and showcases for a campaign, and their
+words may name a seller or a product: `prepare` counts them and leaves them to people. A page that is not
+published has no texts to translate yet, and legal pages are read in English.
 
 `HUMAN_ONLY_KEYS` (`packages/translation-kit/src/human-only.ts`) lists the texts that people write (ADR-0019 R10):
 legal pages, what a user agrees to or declares, badge texts and the texts that name a certificate type or say its
@@ -38,14 +41,20 @@ Run `pnpm --filter "@mondapac/api^..." build` first, so that the manifest is tha
 folder **outside** the repository. Each command is
 `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/translation/drafts.mjs <command> --dir <job>`.
 
-The folder keeps only the choice (`job.json`) and the answers; every command takes the texts from the manifest of
-your commit. After a release run `prepare` again on the same folder: `todo` then holds only what has no draft yet.
+The folder keeps only the choice (`job.json`), the answers and, for pages, the translator's file (`pages.xlsx`);
+every command takes the other texts from the manifest of your commit. After a release run `prepare` again on the same folder: `todo` then holds only what has no draft yet.
 Give the translator and the second reader **only their own files**, never the folder: whoever can write to
 `verdicts` can also say "same" about their own work, and the tool cannot tell.
 
 1. `prepare --language fa --kind site [--area cart]` writes `todo/001.json`, … of about 3,000 words. A text that
    stands in many places is there once, with all its places. Addresses and texts without words are copied, not
    translated.
+
+   For the pages: in the admin panel, Content › Translations › Translator file › Download with Where: Pages (any
+   language: the English is the same), then `prepare --language fa --kind page --pages <file.xlsx>`. The file must
+   be unchanged: a row whose English does not fit its fingerprint is refused. When a page is published again,
+   run `prepare` with a new file on the same folder. The keys hold the ids of the page's modules, so the drafts
+   fit the store the file came from.
 2. The translator (a model session) gets one `todo` file at a time and writes `drafts/<any name>.json`:
    `{ "<id>": "<translation>" }`. Where one English text needs other words in some place:
    `{ "<id>": { "text": "…", "except": { "<key>": "…" } } }`.

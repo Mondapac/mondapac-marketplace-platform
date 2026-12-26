@@ -1,6 +1,6 @@
 // Draft tools check (translation plan 2.1): after `pnpm build`, runs scripts/translation/drafts.mjs from
 // `prepare` to `package` on the cart texts of the built manifest, with made-up answers, and reads the
-// files back. The rules have their unit tests in packages/translation-kit; this is about the script.
+// files back; then `prepare` on the page texts of a small translator's file. The rules have their unit tests in packages/translation-kit; this is about the script.
 //
 // Usage: node scripts/check-draft-tools.mjs   (run by `pnpm build`)
 import assert from 'node:assert/strict';
@@ -131,6 +131,37 @@ try {
   );
   const other = data.filter(([, , , check]) => check.split(' ').includes('meaning'));
   assert.ok(other.length > 0 && other.every(([, , , , details]) => details.includes('=other')));
+
+  // Page texts: from a translator's file, not from the manifest.
+  const { fingerprintOf } = fromApi('@mondapac/translation-kit');
+  const translatorFile = async (name, english, fingerprint = fingerprintOf(english)) => {
+    const pages = new ExcelJS.Workbook();
+    pages.addWorksheet('Read me').addRow(['Mondapac']);
+    const sheet = pages.addWorksheet('Japanese');
+    sheet.addRow(['#', 'Type', 'Key', 'English', 'Notes', 'Japanese', 'Fingerprint', 'Status']);
+    // The panel writes a text that starts like a formula with a leading quote.
+    sheet.addRow(['1', 'page', 'page.help.m1.b0', `'${english}`, '', '', fingerprint, 'Missing']);
+    const popup = 'page.p-019b0000-0000-7000-8000-000000000001.title';
+    sheet.addRow(['2', 'page', popup, 'Sale', '', '', fingerprintOf('Sale'), 'Missing']);
+    const file = path.join(temp, name);
+    await pages.xlsx.writeFile(file);
+    return file;
+  };
+  const pageDir = path.join(temp, 'pages');
+  const pageJob = ['--dir', pageDir, '--language', 'ja', '--kind', 'page'];
+  const english = '- Read our <l0>help page</l0>';
+  refused(/needs --pages/u, 'prepare', ...pageJob);
+  const edited = await translatorFile('edited.xlsx', english, fingerprintOf('Other words'));
+  refused(/row 2: the English/u, 'prepare', ...pageJob, '--pages', edited);
+  const pages = await translatorFile('pages.xlsx', english);
+  const said = ok('prepare', ...pageJob, '--pages', pages);
+  assert.match(said, /^1 texts of campaigns.*\n1 texts to draft/u);
+  const todo = JSON.parse(readFileSync(path.join(pageDir, 'todo/001.json'), 'utf8')).texts;
+  assert.deepEqual(
+    todo.map((text) => [text.english, text.places]),
+    [[english, ['page.help.m1.b0']]],
+  );
+  refused(/draft\.missing 1/u, 'check', '--dir', pageDir);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
