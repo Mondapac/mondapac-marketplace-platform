@@ -99,7 +99,7 @@ describe('settings navigation', () => {
 
   it('draws one pin on a wallet page: in the top bar, not beside the title', () => {
     const wallet = read('src/wallet/wallet-page.tsx');
-    expect(wallet).toContain('<SettingsTitle>');
+    expect(wallet).toContain('<PageHeader title={title}');
     expect(wallet).not.toContain('pinInPage');
   });
 

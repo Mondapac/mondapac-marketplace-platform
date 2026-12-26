@@ -6338,7 +6338,7 @@
     "after": {
       "decision": "enumOf(single-admin)",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|gst-evidence|platform-discount-tax)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"
     }
@@ -6358,7 +6358,7 @@
       "decision": "enumOf(single-admin)",
       "noticeHours": "integer",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|gst-evidence|platform-discount-tax)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
       "startsAt": "instant",
       "startsNow": "boolean",
       "stepUpSessionId": "id",

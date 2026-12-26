@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
 import { AGENTS_SAFE_SETTINGS } from '../application/use-cases/read-agents-settings.use-case';
@@ -39,6 +40,8 @@ import type { ReadLawRule } from '../application/use-cases/read-law-rule.use-cas
 import type { ReadLawRuleSystem } from '../application/use-cases/read-law-rule-system.use-case';
 import type { LawRuleAnswer, SettingsFacade } from '../contracts/settings.facade';
 import type { LawRule, LawRuleValues } from '../domain/law-rules';
+
+const logger = new Logger('SettingsFacade');
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
  * `multi-store` for the Cart mode). */
@@ -85,8 +88,13 @@ export class SettingsFacadeImplementation implements SettingsFacade {
         const values = value.values as unknown as LawRuleValues[R];
         return ok<LawRuleAnswer<R>>({ values, versionId: value.versionId });
       }
-    } catch {
-      // Unavailable below.
+    } catch (error) {
+      // The reader then does nothing the rule would have to allow: somebody has to hear of it.
+      logger.error({
+        ...{ msg: 'settings.law-rule-unavailable', rule, marketId: context.market.marketId },
+        error: error instanceof Error ? error.name : 'unknown',
+        correlationId: context.correlationId,
+      });
     }
     return err({ code: 'access.unavailable' as const });
   }

@@ -11,7 +11,8 @@ export const LAW_RULE_VERSIONS_PATH = `${LAW_RULES_PATH}/versions`;
 export const LAW_RULE_SCHEDULE_ACTION = 'settings.law-rule.schedule';
 export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 
-export type LawRuleCode = 'invoice-limits' | 'tax-year' | 'gst-evidence' | 'platform-discount-tax';
+export type LawRuleCode =
+  'invoice-limits' | 'tax-year' | 'tax-status-evidence' | 'platform-discount-tax';
 /** Whole numbers (amounts in minor units of the Market's currency) or an option, by field name. */
 export type LawRuleValues = Readonly<Record<string, number | string>>;
 
@@ -77,6 +78,8 @@ export interface LawRulePreview {
   /** Null: as soon as it is confirmed. */
   readonly startsAt: string | null;
   readonly noticeHours: number;
+  /** It can be cancelled until this long before its start; 0: until a minute before. */
+  readonly cancelNoticeHours: number;
   readonly tooEarly: boolean;
   /** `YYYY-MM-DD` in the Market's zone. */
   readonly earliestDay: string;

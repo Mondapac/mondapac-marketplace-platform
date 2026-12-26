@@ -2,7 +2,11 @@ export const adminRest = [
   {
     label: 'Accounting',
     icon: 'wallet',
-    items: ['admin/accounting/find-the-order', 'admin/accounting/saved-filters'],
+    items: [
+      'admin/accounting/find-the-order',
+      'admin/accounting/store-credit',
+      'admin/accounting/saved-filters',
+    ],
   },
   { label: 'Catalog', icon: 'package', items: ['admin/catalog/correct-tax'] },
   {
@@ -18,6 +22,10 @@ export const adminRest = [
   {
     label: 'Settings',
     icon: 'sliders',
-    items: ['admin/settings/emails', 'admin/settings/email-text'],
+    items: [
+      'admin/settings/emails',
+      'admin/settings/email-text',
+      'admin/settings/law-and-tax-rules',
+    ],
   },
 ];

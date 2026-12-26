@@ -18,6 +18,8 @@ const TABLE = 'settings.law_rule_versions';
 const [CHECK, UNIQUE, RESTRICT, NO_PRIVILEGE] = ['23514', '23505', '23001', '42501'];
 const REASON = 'The law changed on 1 July.';
 
+const sleep = (ms: number) => new Promise<string>((done) => setTimeout(() => done('waits'), ms));
+
 describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) => {
   const market = marketOf(code);
   // The trigger compares with the clock of the database, so these tests live in real time.
@@ -95,7 +97,9 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
           (error: { constraint?: string }) => error.constraint,
         );
         await app.query('ROLLBACK');
-        if (refused !== null) expect(refused).toBe('law_rule_versions_values_check');
+        if (refused !== null) {
+          expect(refused).toBe(`law_rule_versions_${rule.replaceAll('-', '_')}_check`);
+        }
         return refused === null;
       };
       expect(await fits(values('min'))).toBe(true);
@@ -181,17 +185,60 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
   it('is in force from its start on, in its own Market only, and then never cancelled', async () => {
     const at = now();
     const version = versionOf({
-      ...{ rule: 'gst-evidence', values: { retentionDays: 2000 }, scheduledAt: at, startsAt: at },
+      ...{
+        rule: 'tax-status-evidence',
+        values: { retentionDays: 2000 },
+        scheduledAt: at,
+        startsAt: at,
+      },
     });
     await add(version);
     const inForce = (where: MarketContext, when: Temporal.Instant) =>
-      inUnit(() => store.inForce(where, 'gst-evidence', when), where);
+      inUnit(() => store.inForce(where, 'tax-status-evidence', when), where);
     expect(await inForce(market, at.subtract({ seconds: 1 }))).toBeNull();
     expect(await inForce(market, at)).toEqual(version);
     const other = marketOf(TEST_MARKETS.find((one) => one !== code)!);
     expect((await inForce(other, at))?.id).not.toBe(version.id);
     expect(await inUnit(() => store.find(other, version.id), other)).toBeNull();
     await expect(cancel(version)).rejects.toThrow();
+  });
+
+  it('lets nobody cancel a change while another one is following it', async () => {
+    const first = versionOf();
+    await add(first);
+    const other = new Client({ connectionString: testDatabaseUrl() });
+    await other.connect();
+    const end = `UPDATE ${TABLE} SET cancelled_at = clock_timestamp(), cancelled_by = scheduled_by,
+      cancel_reason = reason WHERE market_id = $1 AND id = $2`;
+    const second = ids.next();
+    await app.query('BEGIN');
+    await insert({ id: second, starts_at: first.startsAt.add({ hours: 1 }), follows_id: first.id });
+    const cancelled = other.query(end, [code, first.id]).then(
+      () => null,
+      (error: { code?: string }) => error.code,
+    );
+    // It waits for the one that follows, and then sees it.
+    expect(await Promise.race([cancelled, sleep(300)])).toBe('waits');
+    await app.query('COMMIT');
+    expect(await cancelled).toBe(RESTRICT);
+    await other.end();
+    await app.query(end, [code, second]);
+    await app.query(end, [code, first.id]);
+  });
+
+  it('takes a cancellation now only, never one of another day', async () => {
+    const version = versionOf();
+    await add(version);
+    const at = (moment: string) =>
+      app.query(
+        `UPDATE ${TABLE} SET cancelled_at = ${moment}, cancelled_by = scheduled_by,
+         cancel_reason = reason WHERE market_id = $1 AND id = $2`,
+        [code, version.id],
+      );
+    for (const moment of [`'1970-01-01'`, `now() + interval '2 minutes'`]) {
+      await expect(at(moment)).rejects.toMatchObject({ code: RESTRICT });
+    }
+    await at('now()');
   });
 
   it('never changes what a code was given for, and keeps every row', async () => {

@@ -11,8 +11,9 @@ import {
 } from '../contracts/step-up';
 import { LawRuleCancelled, LawRuleScheduled } from '../domain/audit';
 import { TAX_SECOND_ADMIN_CODE } from '../domain/definitions';
-import { LawRuleRiskScheduled } from '../domain/events';
+import { LawRuleRiskDecided } from '../domain/events';
 import {
+  cancelNoticeHours,
   dayAfter,
   hasStarted,
   inForceAt,
@@ -70,7 +71,9 @@ export type LawRuleFailure =
   /** The change has started, or starts within the minute: schedule another one. */
   | { readonly code: 'settings.law-rule-started' }
   /** A later change follows this one: cancel that one first. */
-  | { readonly code: 'settings.law-rule-followed' };
+  | { readonly code: 'settings.law-rule-followed' }
+  /** Cancelling it takes something away, and that needs more notice than is left before its start. */
+  | { readonly code: 'settings.law-rule-cancel-notice' };
 
 /** How many decisions the page shows, newest first. */
 const HISTORY_LIMIT = 200;
@@ -90,7 +93,7 @@ export interface LawRuleVersionView {
     readonly by: string | null;
     readonly reason: string;
   } | null;
-  /** The last change of its rule and not started: it can be cancelled. */
+  /** The last change of its rule, not started, and with the notice its cancellation needs. */
   readonly cancellable: boolean;
 }
 
@@ -119,6 +122,50 @@ export interface LawRulesView {
 
 const ofRule = (live: readonly LawRuleVersion[], rule: LawRule) =>
   live.filter((version) => version.rule === rule);
+
+/** The notice a change needs over the last one, or over the starting value. */
+function noticeOver(
+  rule: LawRule,
+  last: LawRuleVersion | null,
+  starting: AnyLawRuleValues | null,
+  after: AnyLawRuleValues,
+): number {
+  const { noticeHours, mostNoticeHours } = LAW_RULES[rule];
+  if (last !== null && last.values === null) return mostNoticeHours;
+  return noticeHours(last === null ? starting : last.values, after);
+}
+
+/**
+ * The notice that not letting a change start needs: cancelling a longer retention takes as much away as
+ * shortening it. 0 where nothing readable would be lost, or nothing readable would come back.
+ */
+function cancelNotice(
+  versions: readonly LawRuleVersion[],
+  version: LawRuleVersion,
+  starting: AnyLawRuleValues | null,
+): number {
+  const back =
+    version.followsId === null
+      ? starting
+      : (versions.find(({ id }) => id === version.followsId)?.values ?? null);
+  return cancelNoticeHours(version.rule, version.values, back);
+}
+
+/** Why a change cannot be cancelled now; null: it can. */
+function cancelIssue(
+  versions: readonly LawRuleVersion[],
+  version: LawRuleVersion,
+  starting: AnyLawRuleValues | null,
+  now: Temporal.Instant,
+): LawRuleFailure | null {
+  if (version.cancelled !== null) return { code: 'settings.conflict' };
+  if (hasStarted(version.startsAt, now)) return { code: 'settings.law-rule-started' };
+  if (lastOf(versions)?.id !== version.id) return { code: 'settings.law-rule-followed' };
+  const ready = now.add({ hours: cancelNotice(versions, version, starting) });
+  return Temporal.Instant.compare(version.startsAt, ready) < 0
+    ? { code: 'settings.law-rule-cancel-notice' }
+    : null;
+}
 
 /** An admin reads every rule and its changes. */
 export async function viewLawRules(
@@ -188,9 +235,7 @@ export async function viewLawRules(
           ? null
           : { ...version.cancelled, by: nameOf(version.cancelled.by) },
       cancellable:
-        version.cancelled === null &&
-        !hasStarted(version.startsAt, now) &&
-        lastOf(ofRule(live, version.rule))?.id === version.id,
+        cancelIssue(ofRule(live, version.rule), version, starting[version.rule], now) === null,
     })),
   });
 }
@@ -220,6 +265,8 @@ export interface LawRuleChangePreview {
   /** Null: at once. */
   readonly startsAt: Temporal.Instant | null;
   readonly noticeHours: number;
+  /** Once scheduled, it can be cancelled until this long before its start; 0: until a minute before. */
+  readonly cancelNoticeHours: number;
   /** It would start before `earliestDay`: only shown, never scheduled. */
   readonly tooEarly: boolean;
   /** The first day this change may start on (`YYYY-MM-DD` in the Market's zone). */
@@ -253,6 +300,14 @@ const changeSubject = (
   return `${rule}:${createHash('sha256').update(JSON.stringify(content)).digest('hex')}`;
 };
 
+async function needsSecondAdmin(
+  { settings }: LawRuleDependencies,
+  { market }: CallContext,
+): Promise<boolean> {
+  const stored = await settings.settings.find(market, TAX_SECOND_ADMIN_CODE);
+  return secondAdminRequired(stored?.value ?? null);
+}
+
 /** Checks a change against what is stored, in an open unit; the preview and the write both ask here. */
 async function prepareChange(
   deps: LawRuleDependencies,
@@ -263,8 +318,7 @@ async function prepareChange(
   const { market } = context;
   const { rule } = input;
   if (!isLawRule(rule)) return invalid('rule', 'value');
-  const second = await deps.settings.settings.find(market, TAX_SECOND_ADMIN_CODE);
-  if (secondAdminRequired(second?.value ?? null)) return err({ code: 'tax.second-admin-no-step' });
+  if (await needsSecondAdmin(deps, context)) return err({ code: 'tax.second-admin-no-step' });
   const issues = lawRuleIssues(rule, input.values);
   const after = lawRuleValues(rule, input.values);
   if (after === null) return err({ code: 'validation.failed', fields: issues });
@@ -276,7 +330,7 @@ async function prepareChange(
   const { starting, timeZone } = deps.marketOf(context);
   const before = last === null ? starting[rule] : last.values;
   if (before !== null && sameValues(rule, before, after)) return invalid('values', 'unchanged');
-  const noticeHours = LAW_RULES[rule].noticeHours(before, after);
+  const noticeHours = noticeOver(rule, last, starting[rule], after);
 
   let startsAt: Temporal.Instant | null = null;
   if (input.startsNow === true) {
@@ -292,6 +346,7 @@ async function prepareChange(
   const ready = notBefore(noticeHours, last, now);
   const change = {
     ...{ rule, before, after, startsAt, noticeHours },
+    cancelNoticeHours: cancelNoticeHours(rule, after, before),
     tooEarly: Temporal.Instant.compare(startsAt ?? now, ready) < 0,
     earliestDay: dayAfter(ready, timeZone).toString(),
   };
@@ -371,6 +426,22 @@ export interface LawRuleRef {
   readonly id: Id<'LawRuleVersion'>;
 }
 
+/** Every admin who may change rules hears that one takes something away, scheduled or cancelled. */
+const tellAdmins = (
+  deps: LawRuleDependencies,
+  context: CallContext,
+  { id, rule, decision }: LawRuleRef & { rule: LawRule; decision: 'scheduled' | 'cancelled' },
+  now: Temporal.Instant,
+) =>
+  deps.outbox.append(context, [
+    LawRuleRiskDecided.record({
+      aggregateId: id,
+      aggregateVersion: decision === 'scheduled' ? 1 : 2,
+      occurredAt: now,
+      payload: { rule, decision },
+    }),
+  ]);
+
 /** An admin schedules a change, with the two-step code given for exactly this one. */
 export function scheduleLawRuleChange(
   deps: LawRuleDependencies,
@@ -414,21 +485,15 @@ export function scheduleLawRuleChange(
         },
       }),
     );
-    if (noticeHours > 0) {
-      await deps.outbox.append(context, [
-        LawRuleRiskScheduled.record({
-          aggregateId: id,
-          aggregateVersion: 1,
-          occurredAt: now,
-          payload: { rule },
-        }),
-      ]);
-    }
+    if (noticeHours > 0) await tellAdmins(deps, context, { id, rule, decision: 'scheduled' }, now);
     return ok({ id });
   });
 }
 
-/** An admin cancels a change before its start, with the two-step code given for it. */
+/**
+ * An admin cancels a change before its start, with the two-step code given for it. While a second admin
+ * is required, only a cancellation that takes nothing away: it leaves the rule as it is.
+ */
 export function cancelLawRuleChange(
   deps: LawRuleDependencies,
   context: CallContext,
@@ -441,10 +506,13 @@ export function cancelLawRuleChange(
     const id = versionIdOf(input.versionId);
     const version = id === null ? null : await deps.rules.find(market, id);
     if (version === null) return err({ code: 'settings.law-rule-not-found' });
-    if (version.cancelled !== null) return err({ code: 'settings.conflict' });
-    if (hasStarted(version.startsAt, now)) return err({ code: 'settings.law-rule-started' });
-    if (lastOf(ofRule(await deps.rules.live(market), version.rule))?.id !== version.id) {
-      return err({ code: 'settings.law-rule-followed' });
+    const versions = ofRule(await deps.rules.live(market), version.rule);
+    const starting = deps.marketOf(context).starting[version.rule];
+    const issue = cancelIssue(versions, version, starting, now);
+    if (issue !== null) return err(issue);
+    const risky = cancelNotice(versions, version, starting) > 0;
+    if (risky && (await needsSecondAdmin(deps, context))) {
+      return err({ code: 'tax.second-admin-no-step' });
     }
     if (!(await deps.rules.cancel(market, version.id, { at: now, by, reason }))) {
       return err({ code: 'settings.conflict' });
@@ -459,6 +527,10 @@ export function cancelLawRuleChange(
         after: approved(version.rule, spent.value),
       }),
     );
+    if (risky) {
+      const { rule } = version;
+      await tellAdmins(deps, context, { id: version.id, rule, decision: 'cancelled' }, now);
+    }
     return ok({ id: version.id });
   });
 }
@@ -494,6 +566,12 @@ export async function readLawRule(
     const values = marketOf(context).starting[rule];
     return ok(values === null ? null : { rule, values, versionId: null });
   }
-  if (version.values === null) return err({ code: 'access.unavailable' });
+  if (version.values === null) {
+    logger.error({
+      ...{ msg: 'settings.law-rule-damaged', rule, versionId: version.id },
+      ...{ marketId: market.marketId, correlationId: context.correlationId },
+    });
+    return err({ code: 'access.unavailable' });
+  }
   return ok({ rule, values: version.values, versionId: version.id });
 }

@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { LawRuleChangePreview } from '../application/use-cases/preview-law-rule-change.use-case';
 import type {
-  LawRuleChangePreview,
   LawRulesView,
   LawRuleVersionView,
-} from '../application/law-rules';
+} from '../application/use-cases/view-law-rules.use-case';
 import {
   LAW_RULE_NAMES,
   LAW_RULE_OPTIONS,
@@ -80,7 +80,9 @@ export class LawRuleVersionBody {
   @ApiProperty(NAME) scheduledBy!: string | null;
   @ApiProperty({ type: LawRuleCancelledBody, nullable: true })
   cancelled!: LawRuleCancelledBody | null;
-  @ApiProperty({ description: 'Not started, and no later change follows it.' })
+  @ApiProperty({
+    description: 'Not started, followed by none, and with the notice its cancellation needs.',
+  })
   cancellable!: boolean;
 }
 
@@ -123,6 +125,10 @@ export class LawRulePreviewBody {
   @ApiProperty({ ...NULLABLE_TIME, description: 'Null: at once.' }) startsAt!: string | null;
   @ApiProperty({ description: 'The notice this change needs, in hours; 0: none.' })
   noticeHours!: number;
+  @ApiProperty({
+    description: 'Hours before its start until which it can be cancelled; 0: a minute.',
+  })
+  cancelNoticeHours!: number;
   @ApiProperty({ description: 'It would start before `earliestDay` and cannot be scheduled.' })
   tooEarly!: boolean;
   @ApiProperty({ example: '2027-07-01' }) earliestDay!: string;
@@ -161,6 +167,7 @@ export const lawRulePreviewBody = (preview: LawRuleChangePreview): LawRulePrevie
   after: preview.after,
   startsAt: preview.startsAt?.toString() ?? null,
   noticeHours: preview.noticeHours,
+  cancelNoticeHours: preview.cancelNoticeHours,
   tooEarly: preview.tooEarly,
   earliestDay: preview.earliestDay,
   subject: preview.subject,

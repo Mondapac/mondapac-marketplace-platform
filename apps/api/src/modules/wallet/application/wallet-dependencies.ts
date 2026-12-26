@@ -6,6 +6,7 @@ import type { SystemRequestRecorder } from '../../system-requests';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { CreditPeople } from './ports/credit-people';
 import type { AdminCreditRepository } from './ports/admin-credit.repository';
 import type { MarketSettingRepository } from './ports/market-setting.repository';
 import type { WalletPolicy } from './ports/wallet-policy';
@@ -41,4 +42,6 @@ export interface AdminCreditDependencies extends WalletDependencies {
    * through identity's facade, never its tables.
    */
   readonly identity: Pick<IdentityFacade, 'customerAccountOf'>;
+  /** Who the credit is for, by the admin's own right to see customers. */
+  readonly people: CreditPeople;
 }

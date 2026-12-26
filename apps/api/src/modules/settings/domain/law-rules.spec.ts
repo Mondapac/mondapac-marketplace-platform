@@ -54,7 +54,7 @@ describe('the law and tax rules', () => {
       expect(lawRuleValues('invoice-limits', values)).toBeNull();
     }
     expect(lawRuleValues('tax-year', { startMonth: 13 })).toBeNull();
-    expect(lawRuleValues('gst-evidence', { retentionDays: 1826 })).toBeNull();
+    expect(lawRuleValues('tax-status-evidence', { retentionDays: 1826 })).toBeNull();
   });
 
   it('takes one of the options of a choice, and nothing else', () => {
@@ -82,9 +82,12 @@ describe('the law and tax rules', () => {
     expect(invoice(8251, 100000)).toBe(RISKY_NOTICE_HOURS);
     expect(invoice(8000, 100001)).toBe(RISKY_NOTICE_HOURS);
     const evidence = (before: number | null, after: number) =>
-      LAW_RULES['gst-evidence'].noticeHours(before === null ? null : { retentionDays: before }, {
-        retentionDays: after,
-      });
+      LAW_RULES['tax-status-evidence'].noticeHours(
+        before === null ? null : { retentionDays: before },
+        {
+          retentionDays: after,
+        },
+      );
     expect(evidence(2000, 2500)).toBe(0);
     expect(evidence(2500, 2000)).toBe(LONG_NOTICE_HOURS);
     expect(evidence(null, 7305)).toBe(LONG_NOTICE_HOURS);

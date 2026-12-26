@@ -314,6 +314,9 @@ function ViewChange({
     [t('col.status'), t(`state.${version.state}`)],
     [t('col.value'), values],
     [t('col.starts'), starts],
+    ...(version.state === 'scheduled' && !version.cancellable
+      ? [[t('view.cancelling'), t('view.not-now')] as const]
+      : []),
     [t('view.scheduled'), decidedBy(version.scheduledBy, version.scheduledAt)],
     [t('view.reason'), version.reason],
     ...(cancelled === null

@@ -194,6 +194,8 @@ export interface AdminNoticeParams {
   readonly step?: 'refund' | 'payment';
   /** admin.law-rule-risk: the rule whose risky change was scheduled. */
   readonly rule?: LawRuleCode;
+  /** admin.law-rule-risk: whether that change was scheduled or cancelled. */
+  readonly decision?: 'scheduled' | 'cancelled';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: PlatformLanguageCode;
 }

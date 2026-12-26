@@ -1846,10 +1846,11 @@
     }
   },
   {
-    "type": "settings.law-rule-risk-scheduled.v1",
+    "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|gst-evidence|platform-discount-tax)"
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
+      "decision": "enumOf(scheduled|cancelled)"
     }
   },
   {
