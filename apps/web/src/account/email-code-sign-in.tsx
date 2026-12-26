@@ -1,41 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
-import {
-  giveMarketingConsent,
-  signUpWithCode,
-  startEmailCode,
-  verifyEmailCode,
-  type ApiResult,
-  type EmailCodeSource,
-} from './customer-api.ts';
+import type { EmailCodeSource } from './customer-api.ts';
 import { CodeBoxes } from './code-boxes.tsx';
 import { AcField } from './fields.tsx';
 import { useLegalLinks } from './legal-links.tsx';
-import {
-  clearPendingCode,
-  keepPendingCode,
-  readPendingCode,
-  type CodeForm,
-} from './pending-code.ts';
-
-type Step = 'email' | 'code' | 'welcome';
-
-/** What the last call said, as the step words it. `locked` carries its wait in hours. */
-type Problem =
-  | { readonly kind: 'email-invalid' }
-  | { readonly kind: 'throttled' }
-  | { readonly kind: 'failed' }
-  | { readonly kind: 'invalid'; readonly attemptsLeft: number | null }
-  | { readonly kind: 'format' }
-  | { readonly kind: 'exhausted' }
-  | { readonly kind: 'expired' }
-  | { readonly kind: 'locked'; readonly hours: number }
-  | { readonly kind: 'disabled' }
-  | { readonly kind: 'name-invalid' };
+import { readPendingCode } from './pending-code.ts';
+import { useEmailCode, type CodeProblem, type CodeStep } from './use-email-code.ts';
 
 /** Why the buyer is asked to log in, in place of the first step's general title. */
 export interface SignInIntro {
@@ -46,10 +20,6 @@ export interface SignInIntro {
 
 /** The digits of what was typed or pasted (spaces and dashes are allowed), at most six. */
 export const digitsOf = (value: string): string => value.replace(/\D/gu, '').slice(0, 6);
-
-/** Whole hours to show for a lock, rounded up, at least one. */
-const hoursOf = (seconds: number | undefined): number =>
-  Math.max(1, Math.ceil((seconds ?? 24 * 3600) / 3600));
 
 /**
  * Sign in with an emailed one-time code (buyer sign-in redesign, phase 2). Three steps: email,
@@ -98,27 +68,40 @@ export function EmailCodeSignIn({
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const legalLinks = useLegalLinks(inline);
-  const form: CodeForm = inline ? 'page' : 'other';
   const [pendingCode] = useState(() => (inline ? readPendingCode() : null));
-  const [step, setStep] = useState<Step>(pendingCode === null ? 'email' : 'code');
-  const [email, setEmail] = useState(pendingCode?.email ?? '');
-  const [digits, setDigits] = useState('');
+  const {
+    step,
+    email,
+    setEmail,
+    digits,
+    setDigits,
+    problem,
+    clearProblem,
+    pending,
+    wait,
+    resent,
+    readyNote,
+    welcomeEmail,
+    sendCode,
+    check,
+    createAccount,
+    changeEmail,
+  } = useEmailCode({
+    form: inline ? 'page' : 'other',
+    startWith: pendingCode,
+    source,
+    finishSignIn,
+    onSignedIn,
+    onUnavailable,
+  });
   const [firstName, setFirstName] = useState('');
   const [marketing, setMarketing] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [pending, setPending] = useState(false);
-  // Seconds until "Send it again" works, and what the last send said.
-  const [wait, setWait] = useState(pendingCode?.resendIn ?? 0);
-  const [resent, setResent] = useState<'idle' | 'sending' | 'sent'>('idle');
-  const [readyNote, setReadyNote] = useState(false);
-  // The address the Welcome step creates the account for (the API's own answer).
-  const [welcomeEmail, setWelcomeEmail] = useState('');
 
   // A new step puts the keyboard on its first field, whose description says what happened.
   // A layout effect moves focus in the same commit that shows the field: a passive effect
   // runs in a later scheduler task, so the field could be on screen (and read by a test or
   // typed into by a fast buyer) before focus arrived.
-  const shown = useRef<Step | null>(null);
+  const shown = useRef<CodeStep | null>(null);
   useLayoutEffect(() => {
     if (shown.current === step) return;
     const first = shown.current === null;
@@ -136,145 +119,15 @@ export function EmailCodeSignIn({
     if (locked) box.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
   }, [locked]);
 
-  // The resend countdown: a tick a second; the live region speaks only when it reaches zero.
-  useEffect(() => {
-    if (wait <= 0) return;
-    const timer = setTimeout(() => {
-      setWait((left) => left - 1);
-      if (wait === 1) setReadyNote(true);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [wait]);
+  // What the field says is wrong: the keyboard goes back to it, so the reason is read out.
+  useLayoutEffect(() => {
+    if (problem?.kind === 'email-invalid' || problem?.kind === 'invalid')
+      box.current
+        ?.querySelector<HTMLElement>('input')
+        ?.focus({ preventScroll: problem.kind === 'invalid' });
+  }, [problem]);
 
-  /** Maps a refused call to what the step says. */
-  function refuse(result: ApiResult<unknown>): Problem {
-    if (result.kind === 'throttled')
-      return result.code === 'code.locked'
-        ? { kind: 'locked', hours: hoursOf(result.retryAfterSeconds) }
-        : { kind: 'throttled' };
-    if (result.kind === 'invalid') {
-      if (result.code === 'validation.failed')
-        return result.fields.some((field) => field.path === 'firstName')
-          ? { kind: 'name-invalid' }
-          : step === 'email'
-            ? { kind: 'email-invalid' }
-            : { kind: 'format' };
-      if (result.code === 'code.invalid') {
-        const left = result.details.attemptsLeft;
-        return { kind: 'invalid', attemptsLeft: typeof left === 'number' ? left : null };
-      }
-      if (result.code === 'code.attempts-exhausted') return { kind: 'exhausted' };
-      if (result.code === 'code.expired') return { kind: 'expired' };
-      if (result.code === 'account.disabled') return { kind: 'disabled' };
-    }
-    return { kind: 'failed' };
-  }
-
-  /** Asks for a code (first time or "Send it again") and opens the code step. */
-  function sendCode(to: string, again: boolean) {
-    setProblem(null);
-    if (again) setResent('sending');
-    else setPending(true);
-    void startEmailCode(to, source).then((result) => {
-      setPending(false);
-      if (result.kind === 'ok') {
-        keepPendingCode(to, result.value, form);
-        setEmail(to);
-        setDigits('');
-        setWait(result.value.resendAfterSeconds);
-        setReadyNote(false);
-        setResent(again ? 'sent' : 'idle');
-        setStep('code');
-        return;
-      }
-      setResent('idle');
-      if (result.kind === 'invalid' && result.code === 'email-code.unavailable')
-        return onUnavailable(to);
-      // A refused "again" keeps the buyer on the code step with the message.
-      const next = refuse(result);
-      setProblem(next);
-      if (next.kind === 'email-invalid') toEmail();
-    });
-  }
-
-  /** The field says what is wrong; the keyboard goes back to it, so the reason is read out. */
-  function toEmail() {
-    box.current?.querySelector<HTMLElement>('input')?.focus();
-  }
-
-  function check(code: string) {
-    if (pending) return;
-    if (code.length !== 6) {
-      setProblem({ kind: 'format' });
-      return;
-    }
-    setProblem(null);
-    setPending(true);
-    void verifyEmailCode(code).then(async (result) => {
-      if (result.kind === 'ok' && result.value.kind === 'welcome') {
-        setPending(false);
-        // The code did its work. A reload starts from the email: the API answers a request it has
-        // verified with Welcome whatever is typed, so the code step must not come back for it.
-        clearPendingCode(form);
-        setWelcomeEmail(result.value.email);
-        setStep('welcome');
-        return;
-      }
-      if (result.kind === 'ok') {
-        const done = await finishSignIn();
-        setPending(false);
-        if (done === 'ok') onSignedIn();
-        else setProblem({ kind: 'failed' });
-        return;
-      }
-      setPending(false);
-      const next = refuse(result);
-      setProblem(next);
-      // No code of this request works any more: a reload starts from the email.
-      if (['expired', 'exhausted', 'locked', 'disabled'].includes(next.kind))
-        clearPendingCode(form);
-      // A wrong code is retyped from the start.
-      if (next.kind === 'invalid') {
-        setDigits('');
-        box.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
-      }
-    });
-  }
-
-  function createAccount() {
-    setProblem(null);
-    setPending(true);
-    void signUpWithCode(firstName.trim()).then(async (result) => {
-      if (result.kind !== 'ok') {
-        setPending(false);
-        const next = refuse(result);
-        if (next.kind === 'expired') {
-          // The window closed: start again from the email, with the reason said there.
-          clearPendingCode(form);
-          setStep('email');
-          setDigits('');
-        }
-        setProblem(next);
-        return;
-      }
-      // Ticked only: consent is never given by default, and a failure here never undoes sign-in.
-      const done = await finishSignIn();
-      if (done === 'ok' && marketing) await giveMarketingConsent();
-      setPending(false);
-      if (done === 'ok') onSignedIn();
-      else setProblem({ kind: 'failed' });
-    });
-  }
-
-  /** Back from the code step to the email (Change email and the dialog's back arrow). */
-  function changeEmail() {
-    clearPendingCode(form);
-    setProblem(null);
-    setDigits('');
-    setStep('email');
-  }
-
-  const note = (kind: Problem['kind'], values?: Record<string, number>): string =>
+  const note = (kind: CodeProblem['kind'], values?: Record<string, number>): string =>
     t(`problem.${kind}`, values);
   const message =
     problem === null
@@ -300,7 +153,7 @@ export function EmailCodeSignIn({
           className="ac-f"
           onSubmit={(event) => {
             event.preventDefault();
-            createAccount();
+            createAccount(firstName, marketing);
           }}
         >
           <p id={`${id}-welcome`}>{t('welcome.body', { email: welcomeEmail })}</p>
@@ -388,7 +241,7 @@ export function EmailCodeSignIn({
               describedBy={problem !== null ? `${id}-sent ${id}-problem` : `${id}-sent`}
               onChange={(next) => {
                 setDigits(next);
-                if (problem !== null) setProblem(null);
+                if (problem !== null) clearProblem();
                 // The sixth digit sends the code; Continue stays for anyone who prefers it.
                 if (next.length === 6) check(next);
               }}
@@ -440,13 +293,7 @@ export function EmailCodeSignIn({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          const to = email.trim();
-          if (to === '') {
-            setProblem({ kind: 'email-invalid' });
-            toEmail();
-            return;
-          }
-          sendCode(to, false);
+          sendCode(email.trim(), false);
         }}
       >
         <AcField
@@ -459,7 +306,7 @@ export function EmailCodeSignIn({
           required
           value={email}
           onText={(text) => {
-            if (problem?.kind === 'email-invalid') setProblem(null);
+            if (problem?.kind === 'email-invalid') clearProblem();
             setEmail(text);
           }}
           error={problem?.kind === 'email-invalid' ? note('email-invalid') : undefined}

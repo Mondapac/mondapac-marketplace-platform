@@ -6990,7 +6990,8 @@
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
-          "sign-up-later": "The buyer site does not show sign-up forms yet, so this cannot be approved before its next update.",
+          "sign-up-first-title": "Before guests see a sign-up form",
+          "sign-up-first-body": "Bot protection must be on, the hourly limit of code emails must fit your traffic, and the Privacy and Cookie policies must describe the form and its comparison group.",
           "window-no-end": "It would run from {from}, with no end date ({zone})."
         },
         "problem": {
@@ -7491,8 +7492,6 @@
         "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
         "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
         "sign-up-no-offer": "A sign-up form has no offer.",
-        "sign-up-later-title": "The buyer site does not show sign-up forms yet",
-        "sign-up-later-body": "You can write it, preview every step and send it for approval. It can be approved after the next update of the buyer site.",
         "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",
@@ -7501,7 +7500,7 @@
         "page-number-help": "{min} to {max}. 3 means the third page a guest opens in a visit.",
         "frequency-note-sign-up": "After a buyer closes any popup, no other popup shows for a while.",
         "no-end": "No end date",
-        "no-end-help": "It runs until someone pauses or archives it. Turned off, it gets an end 30 days ahead.",
+        "no-end-help": "It runs until someone pauses or archives it. Turned off, it ends 30 days after its start. If that day has passed, it starts again now.",
         "window-written-no-end": "Starts {starts}, with no end date.",
         "order-no-end": "from {from}, no end date"
       },

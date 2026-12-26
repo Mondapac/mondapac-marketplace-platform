@@ -19,8 +19,19 @@ import { under } from '../shell/breakpoints.ts';
 import { closesPopup, holdsPopup } from '../shell/open-layers.ts';
 import { useStore } from '../shell/store-context.tsx';
 import { PhoneFirstPicture } from '../home/promo-picture.tsx';
+import { beenHere } from '../account/been-here.ts';
+import { readPendingCode } from '../account/pending-code.ts';
+import type { CodeProgress } from '../account/use-email-code.ts';
 import { reportPopupEvent } from '../storefront/popup-stats.ts';
-import type { PopupAnswer, PopupPoster, PopupView } from './popup-answer.ts';
+import { reportSignUpStep, type SignUpCount } from '../storefront/sign-up-steps.ts';
+import { joinGroup, type Arm } from './comparison-group.ts';
+import type {
+  PopupAnswer,
+  PopupPoster,
+  PopupSignUp,
+  PopupView,
+  RankedPopup,
+} from './popup-answer.ts';
 import {
   DEFAULT_REST_DAYS,
   firstAllowed,
@@ -31,13 +42,16 @@ import {
   recordClosed,
   recordRest,
   recordShown,
+  renewMemory,
   resting,
   type MemoryStore,
 } from './popup-memory.ts';
 import { popupPageOf } from './popup-page.ts';
+import { clearSignUpMarker, keepSignUpMarker, readSignUpMarker } from './sign-up-marker.ts';
+import { SignUpPopup } from './sign-up-popup.tsx';
 
 // The promotion popup (design promo-popup v2, popup-upgrade v3). One popup per visit at most. The
-// server answers up to three ranked popups for the path and device; this browser takes the first its
+// server answers a few ranked popups for the path and device; this browser takes the first its
 // memory allows (not closed, used or seen too often) and none during the rest after any close (a
 // Market setting, sent with the answer; another holds popups back while the cart has items). It is
 // shown after its trigger (a delay, half the page scrolled, the second page, or
@@ -51,12 +65,19 @@ import { popupPageOf } from './popup-page.ts';
 // the buyer (../storefront/popup-stats.ts): shown, then used or closed, whichever comes first. A popup
 // that leaves for another panel or page is neither. A picture-only popup (PR 3.7) is one designed
 // picture, centred on a phone too: the whole picture is its link, and the terms stay real text under it.
+// A sign-up form (guest sign-up PR 1.3, ./sign-up-popup.tsx) is for guests only, from its page of the
+// visit on; the visit is kept for it until then. A share of the browsers never sees it, to compare
+// with (./comparison-group.ts): for those everything is remembered and counted as if it had been shown
+// and closed, so both groups rest alike. "Used" is only a log-in that came of it. A code step that a
+// reload interrupted opens again (./sign-up-marker.ts), once more or less for the same showing.
 
 const VISIT_FLAG = 'mp-popup-visit';
 const PAGE_COUNT = 'mp-popup-pages';
 const SEARCH_ENGINE = /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex)\./iu;
 /** A sheet dragged down by this many pixels closes. */
 const DRAG_CLOSE_PX = 80;
+
+const isSignUp = (view: RankedPopup): view is PopupSignUp => 'signUp' in view;
 
 const local = (): MemoryStore | null => {
   try {
@@ -94,15 +115,27 @@ function cameFromSearch(): boolean {
 }
 
 export function PromoPopup({ consentPending }: { readonly consentPending: boolean }) {
+  const t = useTranslations('popup.sign-up');
   const pathname = usePathname();
-  const { layers, cart, cartReady } = useStore();
-  const [view, setView] = useState<PopupView | null>(null);
+  const { layers, cart, cartReady, customer, sessionReady } = useStore();
+  const [ranked, setRanked] = useState<readonly RankedPopup[] | null>(null);
+  const [view, setView] = useState<RankedPopup | null>(null);
   const [rules, setRules] = useState({ restDays: DEFAULT_REST_DAYS, holdWithCart: false });
   const [open, setOpen] = useState(false);
   const [pages, setPages] = useState(1);
   // Whether this showing was already counted as used or closed.
   const answered = useRef(false);
+  // One popup per page: what was shown here is not followed by the next in rank.
+  const shownHere = useRef(false);
+  // The sign-up form: its comparison group, what of it was counted, and whether a reload brought it back.
+  const arm = useRef<Arm | null>(null);
+  const counted = useRef(new Set<SignUpCount>());
+  const [resumed, setResumed] = useState(false);
+  const [known, setKnown] = useState(false);
+  const [welcomed, setWelcomed] = useState(false);
 
+  // Who is here: null while the session is still being read.
+  const guest = sessionReady ? customer === null : null;
   const modal = view?.format === 'modal';
   // Two questions, answered per layer in open-layers.ts: must a closed popup wait, and must an open
   // one leave. The cookie bar only holds back.
@@ -113,9 +146,18 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const taken = closesPopup({ ...layers, dialog: layers.dialog && !(open && modal) });
 
   // Each page of the visit: count it, forget the last popup and ask for this page's.
+  const lastPath = useRef<string | null>(null);
   useEffect(() => {
+    // Another page of the visit, not a reload: a form left behind there does not come back.
+    if (lastPath.current !== null && lastPath.current !== pathname) {
+      if (readSignUpMarker()?.way === 'code') clearSignUpMarker();
+    }
+    lastPath.current = pathname;
+    shownHere.current = false;
     setOpen(false);
+    setWelcomed(false);
     setView(null);
+    setRanked(null);
     setPages(countPage());
     pruneMemory(local(), Date.now());
     // Inside a frame the page is a preview in the admin panel: no live popup, so none is counted.
@@ -131,8 +173,12 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
         if (!response.ok) return;
         const body = (await response.json()) as Partial<PopupAnswer>;
         const restDays = body.globalRestDays ?? DEFAULT_REST_DAYS;
+        const popups = body.popups ?? [];
+        for (const popup of popups) {
+          if (isSignUp(popup)) renewMemory(local(), popup.id, Date.now());
+        }
         setRules({ restDays, holdWithCart: body.holdWithCart === true });
-        setView(firstAllowed(body.popups ?? [], local(), Date.now(), restDays));
+        setRanked(popups);
       } catch {
         // A promotion never breaks a page: no answer, no popup.
       }
@@ -140,40 +186,119 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     return () => controller.abort();
   }, [pathname]);
 
+  /** Counts a step of the sign-up form once for its showing. */
+  const count = useCallback((popup: PopupSignUp, step: SignUpCount) => {
+    if (counted.current.has(step)) return;
+    counted.current.add(step);
+    reportSignUpStep(popup, arm.current, step);
+  }, []);
+
+  // Which of the ranked popups this browser may see, once it is known who is here.
+  useEffect(() => {
+    if (ranked === null || shownHere.current) return;
+    const marker = readSignUpMarker();
+    if (marker?.way === 'code') {
+      if (guest === null && ranked.some(isSignUp)) return;
+      const again = ranked.find(
+        (popup) => popup.id === marker.id && popup.versionNo === marker.versionNo,
+      );
+      if (guest && again !== undefined && isSignUp(again) && readPendingCode() !== null) {
+        arm.current = marker.arm;
+        counted.current = new Set<SignUpCount>(['reached', 'shown', 'code-requested']);
+        setKnown(beenHere());
+        setResumed(true);
+        setView(again);
+        return;
+      }
+      clearSignUpMarker();
+    }
+    const next = firstAllowed<RankedPopup>(ranked, local(), Date.now(), rules.restDays, {
+      guest,
+      pages,
+    });
+    setResumed(false);
+    setView(next);
+    if (next === null || !isSignUp(next)) return;
+    // Somebody who logged in here before is no fair part of the comparison, and is not counted.
+    const before = beenHere();
+    const group = before ? null : joinGroup(next.holdoutPercent);
+    setKnown(before);
+    arm.current = group?.arm ?? null;
+    counted.current = new Set();
+    if (group?.isNew) count(next, 'reached');
+  }, [ranked, guest, pages, rules.restDays, count]);
+
+  // Went on from the form with a password or a provider, and is logged in now: it did its work.
+  const loggedIn = guest === false;
+  useEffect(() => {
+    if (!loggedIn) return;
+    const marker = readSignUpMarker();
+    if (marker?.way === 'away') {
+      recordClicked(local(), marker.id, Date.now());
+      reportPopupEvent(marker, 'used');
+    }
+    clearSignUpMarker();
+  }, [loggedIn]);
+
+  /** Whether the visit and this browser's memory still leave room for `popup`. */
+  const roomFor = useCallback(
+    (popup: RankedPopup) => {
+      const now = Date.now();
+      return (
+        session()?.getItem(VISIT_FLAG) !== '1' &&
+        !resting(local(), now, rules.restDays) &&
+        mayShow(readMemory(local(), popup.id, now), popup, now)
+      );
+    },
+    [rules.restDays],
+  );
+
   const show = useCallback(() => {
     if (view === null) return;
-    const now = Date.now();
-    if (session()?.getItem(VISIT_FLAG) === '1') return;
-    if (
-      resting(local(), now, rules.restDays) ||
-      !mayShow(readMemory(local(), view.id, now), view, now)
-    )
+    if (resumed) {
+      // The same showing goes on: nothing is remembered or counted again.
+      answered.current = false;
+      shownHere.current = true;
+      setOpen(true);
       return;
+    }
+    if (!roomFor(view)) return;
+    const now = Date.now();
     try {
       session()?.setItem(VISIT_FLAG, '1');
     } catch {
       // Without session storage the visit cap cannot be kept; one popup per page still holds.
     }
     recordShown(local(), view.id, now);
+    shownHere.current = true;
+    if (isSignUp(view)) {
+      count(view, 'shown');
+      if (arm.current === 'B') {
+        // Not shown, and as if closed at once: this browser then rests as one that saw it.
+        recordClosed(local(), view.id, now);
+        recordRest(local(), now);
+        count(view, 'closed');
+        setView(null);
+        return;
+      }
+    }
     answered.current = false;
     reportPopupEvent(view, 'shown');
     setOpen(true);
-  }, [view, rules.restDays]);
+  }, [view, resumed, roomFor, count]);
 
   // The trigger of the popup, armed only while nothing else has the buyer's attention.
   useEffect(() => {
-    if (view === null || open || held) return;
-    if (session()?.getItem(VISIT_FLAG) === '1') return;
-    const now = Date.now();
-    if (
-      resting(local(), now, rules.restDays) ||
-      !mayShow(readMemory(local(), view.id, now), view, now)
-    )
-      return;
+    if (view === null || open || held || shownHere.current) return;
+    if (resumed) {
+      const timer = window.setTimeout(show, 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (!roomFor(view)) return;
     const phone = window.matchMedia(under('tablet')).matches;
     // A visitor from a search engine on a phone never gets a popup on the first page.
     if (phone && pages === 1 && cameFromSearch()) return;
-    if (view.trigger === 'delay') {
+    if (view.trigger === 'delay' || view.trigger === 'page-number') {
       const timer = window.setTimeout(show, view.delaySeconds * 1000);
       return () => window.clearTimeout(timer);
     }
@@ -197,14 +322,14 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     };
     document.addEventListener('mouseout', onLeave);
     return () => document.removeEventListener('mouseout', onLeave);
-  }, [view, open, held, pages, show, rules.restDays]);
+  }, [view, open, held, pages, show, resumed, roomFor]);
 
   // Another panel opening takes the buyer's attention: the popup leaves without counting as a close.
   useEffect(() => {
     if (open && taken) setOpen(false);
   }, [open, taken]);
 
-  const answer = useCallback((popup: PopupView, type: 'used' | 'closed') => {
+  const answer = useCallback((popup: RankedPopup, type: 'used' | 'closed') => {
     if (answered.current) return;
     answered.current = true;
     reportPopupEvent(popup, type);
@@ -217,11 +342,79 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       recordClosed(local(), view.id, now);
       recordRest(local(), now);
       answer(view, 'closed');
+      if (isSignUp(view)) {
+        count(view, 'closed');
+        clearSignUpMarker();
+      }
     }
     setOpen(false);
-  }, [view, answer]);
+  }, [view, answer, count]);
 
-  if (view === null || !open) return null;
+  // The window is gone and somebody is logged in: the page's own title is where they are now. The
+  // page can take the keyboard only once it is no longer behind a dialog.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!welcomed) {
+      placed.current = false;
+      return;
+    }
+    if (placed.current || layers.dialog) return;
+    placed.current = true;
+    const title =
+      document.querySelector<HTMLElement>('#main h1') ??
+      document.querySelector<HTMLElement>('#main');
+    if (title === null) return;
+    if (!title.hasAttribute('tabindex')) title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }, [welcomed, layers.dialog]);
+  // Always there with a sign-up form around, so that what is put in it later is read out.
+  const said = ranked?.some(isSignUp) ? (
+    <p className="sr-only" role="status">
+      {welcomed ? t('logged-in') : null}
+    </p>
+  ) : null;
+
+  if (view === null || !open) return said;
+
+  if (isSignUp(view)) {
+    const onProgress = (done: CodeProgress) => {
+      if (done === 'requested') {
+        count(view, 'code-requested');
+        // An answer that came after the popup was closed is not taken up again.
+        if (!answered.current) keepSignUpMarker(view, arm.current, 'code');
+      } else {
+        count(view, done === 'confirmed' ? 'code-confirmed' : 'account-created');
+        clearSignUpMarker();
+      }
+    };
+    return (
+      <>
+        {said}
+        <SignUpPopup
+          view={view}
+          known={known}
+          resumed={resumed}
+          onProgress={onProgress}
+          onClose={close}
+          onSignedIn={() => {
+            recordClicked(local(), view.id, Date.now());
+            answer(view, 'used');
+            clearSignUpMarker();
+            setOpen(false);
+            setWelcomed(true);
+          }}
+          onAway={(to) => {
+            // Not counted as a close; it rests all the same, should they come back a guest.
+            const now = Date.now();
+            recordClosed(local(), view.id, now);
+            recordRest(local(), now);
+            keepSignUpMarker(view, arm.current, 'away');
+            if (to === 'dialog') setOpen(false);
+          }}
+        />
+      </>
+    );
+  }
 
   const used = () => {
     recordClicked(local(), view.id, Date.now());

@@ -12,6 +12,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
+import { forgetBeenHere, rememberBeenHere } from '../account/been-here.ts';
 import * as api from '../account/customer-api.ts';
 import type { LoginReason } from '../account/login-reason.ts';
 import { clearPendingCode, readPendingCode } from '../account/pending-code.ts';
@@ -659,6 +660,7 @@ export function StoreProvider({
     clearPendingCode();
     const read = await readCustomer();
     if (!read) return 'failed';
+    rememberBeenHere();
     setAccountCart(false);
     customerRef.current = read;
     setCustomer(read);
@@ -710,8 +712,9 @@ export function StoreProvider({
     // An invitation kept for this browser's sign-up must not carry over to the next person who
     // signs in on it (a shared computer).
     clearInvite();
-    // Nor the address a sign-in code was asked for.
+    // Nor the address a sign-in code was asked for, nor that somebody logged in here.
     clearPendingCode();
+    forgetBeenHere();
     // Nor a discount code: it may be the account's own. (A session that ran out at Pay keeps it.)
     setDiscount(null);
     setCustomer(null);

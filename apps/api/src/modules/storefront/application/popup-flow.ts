@@ -72,9 +72,9 @@ export type PopupFailure =
   /** Approve of a draft whose page scope is not live in this Market, or whose area it does not have. */
   | { readonly code: 'storefront.popup-target-invalid'; readonly fields: Problems }
   /**
-   * Approve or resume of a version with a layout the buyer site does not have yet (the sign-up form,
-   * until guest sign-up PR 1.3), aimed at a page kind it does not show yet, or at an area saved before areas were named by code (popup upgrade Y5): it would be live and not seen
-   * there (partly or at all). One field per refused part.
+   * Approve or resume of a version with a layout the buyer site does not have yet, aimed at a page
+   * kind it does not show yet, or at an area saved before areas were named by code (popup upgrade
+   * Y5): it would be live and not seen there (partly or at all). One field per refused part.
    */
   | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
 

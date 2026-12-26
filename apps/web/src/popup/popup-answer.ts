@@ -4,13 +4,19 @@ import { DEFAULT_REST_DAYS } from './popup-memory.ts';
 import type { WordOffer } from './popup-offer-words.ts';
 import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
 
-// The popups the API answers (`GET storefront/popup`: up to three, best first), checked field by
+// The popups the API answers (`GET storefront/popup`: a few, best first), checked field by
 // field like the slides: the body is untrusted and a popup that fails any check is dropped whole
 // (never shown in part); the others of the answer stay.
 // Texts are plain (no markup, no URL); the button path is a site path from the API's allow-list,
 // checked again here; the picture is only ever our own media origin.
 
-export const POPUP_TRIGGERS = ['delay', 'scroll', 'second-page', 'exit-intent'] as const;
+export const POPUP_TRIGGERS = [
+  'delay',
+  'scroll',
+  'second-page',
+  'exit-intent',
+  'page-number',
+] as const;
 export type PopupTriggerName = (typeof POPUP_TRIGGERS)[number];
 
 interface PopupBase {
@@ -71,20 +77,25 @@ export type PopupView = PopupCard | PopupPoster;
 
 /**
  * The site's own form that makes an account, with the admin's words over it (guest sign-up PR 1.1).
- * Only the admin's preview draws one so far: the read for buyers ({@link popupsOf}) drops it until
- * the form works (PR 1.3).
  */
 export interface PopupSignUp extends PopupBase {
   readonly format: 'modal';
   readonly signUp: true;
+  readonly design?: never;
   readonly headline: string;
-  readonly body?: string;
+  readonly body?: string | undefined;
   readonly benefits: readonly string[];
+  /** The page of the visit it waits for: it opens there or on a later page. */
+  readonly pageNumber: number;
+  /** The percent of guests that do not see it, to compare with (./comparison-group.ts). */
+  readonly holdoutPercent: number;
 }
+
+export type RankedPopup = PopupView | PopupSignUp;
 
 /** What the browser gets for a page: the ranked popups and the Market's two rules for all of them. */
 export interface PopupAnswer {
-  readonly popups: readonly PopupView[];
+  readonly popups: readonly RankedPopup[];
   /** Days without any popup after the buyer closes one; 0: only each popup's own rest. */
   readonly globalRestDays: number;
   /** Popups wait while the cart has items. */
@@ -102,7 +113,7 @@ export const NO_POPUPS: PopupAnswer = {
 const MAX_BENEFITS = 3;
 
 /** Popups in one answer at most (the API's own limit, kept in step on purpose). */
-export const MAX_POPUPS = 3;
+export const MAX_POPUPS = 4;
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 /** The first path segments a button may open (the API's own allow-list, kept in step on purpose). */
@@ -186,14 +197,13 @@ const POPUP_IMAGE_SIZES = `${under('tablet')} 100vw, 480px`;
 const DESIGN_SIZES = POPUP_IMAGE_SIZES;
 
 /**
- * The ranked popups of an answer body, each checked on its own: `popups` (best first, at most
- * three), or the single `popup` of an API that predates the list.
+ * The ranked popups of an answer body, each checked on its own: `popups` (best first), or the single `popup` of an API that predates the list.
  */
 export function popupsOf(
   body: unknown,
   mediaOrigin: string | null,
   wordOffer: WordOffer = AS_WRITTEN,
-): PopupView[] {
+): RankedPopup[] {
   if (!isObject(body)) return [];
   const list = Array.isArray(body.popups)
     ? body.popups.filter(isKnownKind).slice(0, MAX_POPUPS)
@@ -201,7 +211,7 @@ export function popupsOf(
       ? []
       : [body.popup];
   const seen = new Set<string>();
-  const views: PopupView[] = [];
+  const views: RankedPopup[] = [];
   for (const raw of list) {
     const view = popupOf(raw, mediaOrigin, wordOffer);
     if (view === null || seen.has(view.id)) continue;
@@ -226,12 +236,14 @@ export function popupAnswerOf(
   };
 }
 
+const LAYOUTS: ReadonlySet<unknown> = new Set(['card', 'picture', 'sign-up']);
+
 /**
  * Whether this site can show an entry of that layout to a buyer. One it cannot (from a newer API) is
  * dropped before the limit is counted, so it never takes the place of another popup.
  */
 const isKnownKind = (raw: unknown): boolean =>
-  !isObject(raw) || raw.layout === undefined || raw.layout === 'card' || raw.layout === 'picture';
+  !isObject(raw) || raw.layout === undefined || LAYOUTS.has(raw.layout);
 
 /** What every layout has, checked; null when a part of it fails. */
 function sharedOf(raw: Record<string, unknown>, wordOffer: WordOffer): PopupBase | null {
@@ -280,31 +292,32 @@ export function popupOf(
   raw: unknown,
   mediaOrigin: string | null,
   wordOffer: WordOffer = AS_WRITTEN,
-): PopupView | null {
+): RankedPopup | null {
   const shared = isObject(raw) ? sharedOf(raw, wordOffer) : null;
   if (!isObject(raw) || shared === null) return null;
   // An API that predates the picture-only popup names no layout.
   if (raw.layout === 'picture') return posterOf(raw, shared, mediaOrigin);
+  if (raw.layout === 'sign-up') return signUpOf(raw, shared);
   if (!isKnownKind(raw)) return null;
   return cardOf(raw, shared, mediaOrigin);
 }
 
-/** The popup of the admin's preview: as {@link popupOf}, and a sign-up form too. */
-export function previewedPopupOf(
-  raw: unknown,
-  mediaOrigin: string | null,
-  wordOffer: WordOffer = AS_WRITTEN,
-): PopupView | PopupSignUp | null {
-  if (!isObject(raw) || raw.layout !== 'sign-up') return popupOf(raw, mediaOrigin, wordOffer);
-  const shared = sharedOf(raw, wordOffer);
+const inRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+
+function signUpOf(raw: Record<string, unknown>, shared: PopupBase): PopupSignUp | null {
   const headline = plainText(raw.headline, translated(60));
   const body = optionalText(raw.body, translated(160));
-  if (shared === null || shared.format !== 'modal' || shared.offerText !== undefined) return null;
+  if (shared.format !== 'modal' || shared.offerText !== undefined) return null;
   if (headline === undefined || body === null || !isObject(raw.signUp)) return null;
   const { benefits: lines } = raw.signUp;
   if (!Array.isArray(lines) || lines.length > MAX_BENEFITS) return null;
   const benefits = lines.map((line) => plainText(line, translated(60)));
   if (!benefits.every((line) => line !== undefined)) return null;
+  // The admin's preview opens at once and names neither.
+  const { pageNumber, holdoutPercent } = raw.signUp;
+  const waits = shared.trigger === 'page-number';
+  if (waits && (!inRange(pageNumber, 2, 10) || !inRange(holdoutPercent, 0, 50))) return null;
   return {
     ...shared,
     format: 'modal',
@@ -312,6 +325,8 @@ export function previewedPopupOf(
     headline,
     ...(body === undefined ? {} : { body }),
     benefits,
+    pageNumber: waits ? (pageNumber as number) : 1,
+    holdoutPercent: waits ? (holdoutPercent as number) : 0,
   };
 }
 

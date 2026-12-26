@@ -16382,6 +16382,15 @@ button.login {
 .pu-sign .pu-scroll {
   padding-block-end: 20px;
 }
+/* Only what the phone's keyboard leaves free (./use-visible-room.ts measures it). */
+.pu-scrim.pu-form {
+  padding-block: calc(16px + var(--pu-over, 0px)) calc(16px + var(--pu-under, 0px));
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .pu-scrim.pu-form {
+    padding-block: var(--pu-over, 0px) var(--pu-under, 0px);
+  }
+}
 /* The room beside the close button, which stays in sight over what scrolls under it. */
 .pu-sign .pu-text h2 {
   padding-inline-end: 28px;
@@ -16429,9 +16438,14 @@ button.login {
 .pu-ways .lnk {
   min-height: 44px;
 }
+.pu-ways .ac-live,
+.pu-spam {
+  flex: 1 1 100%;
+  margin: 0;
+}
 @media (max-width: 699.98px) and (orientation: portrait) {
   .pu-dialog.pu-sign {
-    max-height: 90dvh;
+    max-height: calc(0.9 * var(--pu-visible, 100dvh));
   }
   .pu-sign .pu-scroll {
     padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px));

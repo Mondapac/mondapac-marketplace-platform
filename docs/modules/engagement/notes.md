@@ -362,11 +362,11 @@ later opt-out as an aggregate.
   `closed`, `code-requested`, `code-confirmed`, `account-created`). It always answers 204 with `no-store`, counted or
   not. An unknown field or value is a 400. No session or cookie is read.
 - A step counts only for the version of a **sign-up form** that is live now in this Market
-  (`StorefrontFacade.livePopup`, field `signUpForm`). No sign-up form can be live before PR 1.3, so nothing counts until then.
+  (`StorefrontFacade.livePopup`, field `signUpForm`).
 - `Sec-GPC: 1` counts nothing, here in the API too, whatever the site does.
 - The numbers are what browsers say, so anyone can add to them; edge bot control is the defence
   (FE-20261129-edge-waf-bot-control). They pay nobody and decide nothing. The accounts themselves are counted from
   identity (`docs/modules/reporting/notes.md`, "Guest sign-ups").
-- For PR 1.3: during the test, group B gets no popup and records `shown` and `closed` virtually, at the moments group A
-  would. The relay must let `engagement/sign-up-steps` through with no cookie, keep `Sec-GPC`, and send nothing itself
-  when the browser asks not to be tracked. The group is a random `A` or `B` in localStorage, at most 90 days, never an id.
+- The site (PR 1.3): group B gets no popup and records `shown` and `closed` virtually, at the moments group A
+  would. `/api/popup/sign-up-step` passes a step on with no cookie, and answers itself with `Sec-GPC`; the page then
+  sends nothing either. The group is a random `A` or `B` in localStorage, at most 90 days, never an id.
