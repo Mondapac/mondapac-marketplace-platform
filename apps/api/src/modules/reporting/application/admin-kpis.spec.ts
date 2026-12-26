@@ -37,6 +37,8 @@ import { ViewMarketplaceOperationsKpis } from './use-cases/view-marketplace-oper
 import { ViewMarketplaceActiveSellers } from './use-cases/view-marketplace-active-sellers.use-case';
 import { ViewMarketplaceOnTimeRate } from './use-cases/view-marketplace-on-time-rate.use-case';
 import { ViewMarketplacePaidOrders } from './use-cases/view-marketplace-paid-orders.use-case';
+import { ViewMarketplaceSellerOrders } from './use-cases/view-marketplace-seller-orders.use-case';
+import { ViewMarketplaceSellerSales } from './use-cases/view-marketplace-seller-sales.use-case';
 import { ViewMarketplaceTopCategory } from './use-cases/view-marketplace-top-category.use-case';
 import { ViewMarketplaceTopCategories } from './use-cases/view-marketplace-top-categories.use-case';
 import { ViewMarketplaceTopSellers } from './use-cases/view-marketplace-top-sellers.use-case';
@@ -99,6 +101,14 @@ class FakeReader implements AdminKpiReader {
   sellersWithOrders(): Promise<number> {
     this.sellerCountCalls += 1;
     return Promise.resolve(this.sellerCount);
+  }
+
+  salesBySeller(): Promise<SellerTotals[]> {
+    return Promise.resolve(this.sellers);
+  }
+  everPaid = false;
+  hasPaidOrder(): Promise<boolean> {
+    return Promise.resolve(this.everPaid);
   }
   readonly categoryCalls: { currency: string; range: DayRange; limit: number }[] = [];
 
@@ -522,6 +532,121 @@ describe.each(TEST_MARKETS)('the admin KPIs in market %s', (code) => {
     expect(operations.ok).toBe(true);
   });
 });
+
+describe.each(TEST_MARKETS)(
+  'the sales of every seller, for the seller map, in market %s',
+  (code) => {
+    const market = testMarketContext(code, PLATFORM_TENANT_ID);
+    const zone = new RegistryMarketZone(markets);
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: id(0xa1),
+        sessionId: id(0x10a1),
+        sellerId: null,
+      }),
+    );
+    const seller = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: id(0xb1),
+        sessionId: id(0x10b1),
+        sellerId: id(0x5e11),
+      }),
+    );
+    let reader: FakeReader;
+    let deps: AdminKpiDependencies;
+
+    beforeEach(() => {
+      reader = new FakeReader();
+      deps = {
+        unitOfWork: {
+          run: (_market: unknown, work: () => Promise<unknown>) => work(),
+        } as unknown as AdminKpiDependencies['unitOfWork'],
+        reader,
+        zone,
+        clock: new FixedClock(NOW),
+      };
+    });
+
+    const total = (n: number, ordersPaid: number, goodsAmount: bigint): SellerTotals => ({
+      sellerId: id(n),
+      ordersPaid,
+      goodsAmount,
+      ordersShipped: 0,
+      ordersShippedOnTime: 0,
+      refundGoodsAmount: 0n,
+    });
+    const holding = (key: string) =>
+      createUseCaseGate(markets, {
+        check: (_context, declaration) =>
+          Promise.resolve(
+            JSON.stringify(declaration.rule).includes(key)
+              ? { allowed: true as const }
+              : { allowed: false as const, denial: { code: 'access.denied' as const } },
+          ),
+      });
+
+    it('answers the paid orders by seller without money, leaving out who sold nothing', async () => {
+      // A row with goods but no order: an order of an earlier day whose goods moved.
+      reader.sellers = [total(1, 3, 9_900n), total(2, 0, 0n)];
+      const out = await new ViewMarketplaceSellerOrders(gate, deps).execute(admin, {
+        period: '30d',
+      });
+      if (!out.ok) throw new Error('expected an answer');
+      expect(out.value.highlight).toEqual({
+        ordersPaid: new Map([[id(1), 3]]),
+        marketHasSold: true,
+      });
+    });
+
+    it('says whether the Market has ever sold when the period has no order', async () => {
+      const read = () =>
+        new ViewMarketplaceSellerOrders(gate, deps).execute(admin, { period: '7d' });
+      expect(await read()).toMatchObject({ value: { highlight: { marketHasSold: false } } });
+      reader.everPaid = true;
+      expect(await read()).toMatchObject({ value: { highlight: { marketHasSold: true } } });
+    });
+
+    it("answers each seller's goods in the Market's currency", async () => {
+      reader.sellers = [total(1, 3, 9_900n), total(2, 0, 100n)];
+      const out = await new ViewMarketplaceSellerSales(gate, deps).execute(admin, {
+        period: '30d',
+      });
+      if (!out.ok) throw new Error('expected an answer');
+      expect(out.value.currency).toBe(code === 'AU' ? 'AUD' : 'JPY');
+      expect(out.value.highlight).toEqual(
+        new Map([
+          [id(1), { goodsAmount: 9_900n, sold: true }],
+          [id(2), { goodsAmount: 100n, sold: false }],
+        ]),
+      );
+    });
+
+    it('checks the key of each read itself, and refuses a seller session', async () => {
+      const ask = async (key: string, context = admin) => ({
+        orders: (
+          await new ViewMarketplaceSellerOrders(holding(key), deps).execute(context, {
+            period: '7d',
+          })
+        ).ok,
+        sales: (
+          await new ViewMarketplaceSellerSales(holding(key), deps).execute(context, {
+            period: '7d',
+          })
+        ).ok,
+      });
+      expect(await ask('ordering.order.view')).toEqual({ orders: true, sales: false });
+      expect(await ask('commission-payouts.settlement.view')).toEqual({
+        orders: false,
+        sales: true,
+      });
+      expect(await ask('', seller)).toEqual({ orders: false, sales: false });
+    });
+  },
+);
 
 describe.each(TEST_MARKETS)('the top sellers read in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);

@@ -1,0 +1,554 @@
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import {
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import {
+  TEST_MARKET_CONFIG_DIRS,
+  TEST_MARKET_IDS,
+  TEST_MARKET_MAP_DIRS,
+  TEST_SERVICE_AREA_CONFIG_DIRS,
+} from '../../../../test/support/test-config';
+import type { PermissionKey } from '../../../platform/authz';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketMapFiles } from '../../../platform/market-config/market-map-files';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { loadServiceAreas } from '../../../platform/market-config/service-area-config';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
+import { resolvePeriodRequest } from '../../reporting/domain/period';
+import type { MapStanding, SellerMapSeller } from '../../sellers';
+import { MarketSellerMapSource } from '../infrastructure/market-seller-map-source';
+import { sellerMapPostcodeBody, sellerMapTotalsBody } from '../presentation/seller-map.dto';
+import type { SellerMapDependencies } from './seller-map-flow';
+import { OpenMapPostcode } from './use-cases/open-seller-map-postcode.use-case';
+import { ViewSellerMapTotals } from './use-cases/view-seller-map-totals.use-case';
+
+// The two use cases behind the seller map (seller map PR 2, ADR-0074) on the real configuration, map
+// files and service areas of both Market fixtures. Australia's council boundaries are not in yet
+// (after 4 January 2027), so its answers prove the page without councils; ZZ has two.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const files = new MarketMapFiles(TEST_MARKET_MAP_DIRS);
+const areas = new FixedServiceAreaReader(
+  loadServiceAreas(TEST_SERVICE_AREA_CONFIG_DIRS, TEST_MARKET_IDS),
+);
+const SELLERS = 'sellers.seller.view' as PermissionKey;
+const ACCESS = 'identity.seller-access.view' as PermissionKey;
+const ORDERS = 'ordering.order.view' as PermissionKey;
+const MONEY = 'commission-payouts.settlement.view' as PermissionKey;
+const DETAILS = 'sellers.business-details.view' as PermissionKey;
+const PAGE = [SELLERS, ACCESS] as const;
+const ALL = [...PAGE, ORDERS, MONEY, DETAILS] as const;
+const SINCE = Temporal.Instant.from('2026-12-01T00:00:00Z');
+const CURRENCIES: Record<string, string> = { AU: 'AUD', ZZ: 'JPY' };
+const COUNTRY = { region: null, area: null };
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+
+interface Place {
+  /** Two postcodes of one service area, one of the region outside every area, one of another region. */
+  readonly inArea: readonly [string, string];
+  readonly outside: string;
+  readonly otherRegion: string;
+  /** In the area by its number, without a shape. */
+  readonly poBox: string | null;
+  readonly region: string;
+  readonly area: string;
+}
+const PLACES: Record<string, Place> = {
+  AU: {
+    inArea: ['4113', '4000'],
+    outside: '4217',
+    otherRegion: '2000',
+    poBox: '4001',
+    region: 'QLD',
+    area: 'greater-brisbane',
+  },
+  ZZ: {
+    inArea: ['1000001', '1000002'],
+    outside: '3000001',
+    otherRegion: '5000001',
+    poBox: null,
+    region: 'ZA',
+    area: 'zz-central',
+  },
+};
+
+describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const place = PLACES[code]!;
+  const admin = testCallContext(
+    market,
+    testAuthenticatedActor(market, {
+      population: 'admin',
+      accountId: id(0xa1),
+      sessionId: id(0xa2),
+      sellerId: null,
+    }),
+  );
+  let sellers: SellerMapSeller[];
+  let orders: Map<string, number>;
+  let sales: Map<string, { goodsAmount: bigint; sold: boolean }>;
+  let marketHasSold: boolean;
+  let asked: string[];
+  let broken: Set<string>;
+  let hang: boolean;
+
+  beforeEach(() => {
+    sellers = [];
+    orders = new Map();
+    sales = new Map();
+    marketHasSold = true;
+    asked = [];
+    broken = new Set();
+    hang = false;
+  });
+
+  /** `count` sellers of one postcode, each with one order of `amount` when it is above zero. */
+  function add(
+    postcode: string | null,
+    count: number,
+    amount = 0n,
+    standing: MapStanding = 'approved',
+  ) {
+    for (let n = 0; n < count; n += 1) {
+      const sellerId = id<'Seller'>(0x1000 + sellers.length);
+      sellers.push({ sellerId, standing, since: SINCE, postcode, inActivity: true });
+      if (amount > 0n) {
+        orders.set(sellerId, 1);
+        sales.set(sellerId, { goodsAmount: amount, sold: true });
+      }
+    }
+  }
+
+  function setUp(keys: readonly PermissionKey[], source?: SellerMapDependencies['source']) {
+    const gate = createUseCaseGate(markets, {
+      check: (_context, { rule }) =>
+        Promise.resolve(
+          rule.kind === 'permissions' && rule.allOf.every((key) => keys.includes(key))
+            ? { allowed: true }
+            : { allowed: false, denial: { code: 'access.denied' } },
+        ),
+    });
+    const currency = CURRENCIES[code]!;
+    const range = resolvePeriodRequest('30d', '2026-12-20' as never);
+    if (!range.ok) throw new Error('bad period');
+    const frame = { generatedAt: SINCE, currency, period: range.value } as never as object;
+    const part = <T>(name: string, highlight: T) => {
+      asked.push(name);
+      if (hang) return new Promise(() => {});
+      return broken.has(name)
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve(ok({ ...frame, highlight }));
+    };
+    const areaNames = [{ code: place.area, name: 'The area' }];
+    const deps = {
+      viewer: {
+        describe: () =>
+          Promise.resolve(
+            ok({
+              population: 'admin',
+              sellerId: null,
+              sellerAccessState: null,
+              permissionKeys: keys,
+            }),
+          ),
+      },
+      source: source ?? new MarketSellerMapSource(markets, files, areas),
+      sellers: {
+        sellerMapSellers: () => {
+          asked.push('sellers');
+          return Promise.resolve(
+            broken.has('sellers')
+              ? err({ code: 'sellers.unavailable' })
+              : ok({ sellers, areas: areaNames }),
+          );
+        },
+        openSellerMapPostcode: (_context: CallContext, input: { postcode: string }) => {
+          asked.push('names');
+          if (broken.has('names')) return Promise.resolve(err({ code: 'sellers.unavailable' }));
+          const here = sellers.filter(({ postcode }) => postcode === input.postcode);
+          const rows = here.map((one) => ({
+            ...one,
+            storeName: `Shop ${one.sellerId.slice(-2)}`,
+            mainActivityId: null,
+          }));
+          return Promise.resolve(ok({ sellers: here, rows, areas: areaNames }));
+        },
+      },
+      reporting: {
+        resolvePeriod: () => ok(range.value),
+        marketplaceSellerOrders: () => part('orders', { ordersPaid: orders, marketHasSold }),
+        marketplaceSellerSales: () => part('sales', sales),
+      },
+      timeoutMs: 40,
+    } as unknown as SellerMapDependencies;
+    return { totals: new ViewSellerMapTotals(gate, deps), open: new OpenMapPostcode(gate, deps) };
+  }
+
+  const view = async (keys: readonly PermissionKey[], scope: object = COUNTRY) => {
+    const out = await setUp(keys).totals.execute(admin, {
+      period: '30d',
+      scope: { ...COUNTRY, ...scope },
+      activityId: null,
+    });
+    if (!out.ok) throw new Error(out.error.code);
+    return sellerMapTotalsBody(out.value);
+  };
+  const open = async (keys: readonly PermissionKey[], postcode = place.inArea[0]) => {
+    const out = await setUp(keys).open.execute(admin, {
+      period: '30d',
+      postcode,
+      activityId: null,
+      page: 1,
+    });
+    if (!out.ok) throw new Error(out.error.code);
+    return sellerMapPostcodeBody(out.value);
+  };
+  const minor = (body: { gmvWithTax: { amountMinor: string } | null } | null) =>
+    body?.gmvWithTax?.amountMinor ?? null;
+  const row = (body: Awaited<ReturnType<typeof view>>, name: string | null) =>
+    body.rows.find((one) => one.code === name)!;
+
+  it('counts the country by region, with the names of the Market', async () => {
+    add(place.inArea[0], 2, 1_000n);
+    add(place.outside, 1);
+    add(place.otherRegion, 1, 500n, 'suspended');
+    add(place.inArea[1], 1, 0n, 'waiting');
+    add(null, 1);
+    const body = await view(ALL);
+    expect(body.scope).toEqual({
+      level: 'country',
+      region: null,
+      area: null,
+      name: code === 'AU' ? 'Australia' : 'Zedland',
+    });
+    expect(body.selling).toBe('known');
+    expect(body.rowKind).toBe('region');
+    expect(body.rows).toHaveLength(code === 'AU' ? 8 : 2);
+    expect(body.total.counts).toEqual({
+      approved: 4,
+      selling: 2,
+      notSelling: 2,
+      waiting: 1,
+      suspended: 1,
+      orders: 2,
+      sellingRateBp: null,
+    });
+    expect(row(body, place.region)).toMatchObject({
+      kind: 'region',
+      name: code === 'AU' ? 'Queensland' : 'Zed Alpha',
+      counts: { approved: 3, selling: 2, waiting: 1, suspended: 0 },
+    });
+    expect(body.notOnMap.counts).toMatchObject({ approved: 1, waiting: 0 });
+    // The suspended seller's sales are in the money, not among the selling ones.
+    expect(minor(body.total.money)).toBe('2500');
+    expect(body.withoutCircle).toBe(1);
+  });
+
+  it('shows the areas of a region, those outside every area, and the remainder', async () => {
+    add(place.inArea[0], 2);
+    add(place.outside, 3);
+    const body = await view(ALL, { region: place.region });
+    expect(body.rowKind).toBe('area');
+    expect(row(body, place.area)).toMatchObject({ name: 'The area', counts: { approved: 2 } });
+    expect(body.rows.at(-1)).toMatchObject({
+      kind: 'outside',
+      code: null,
+      counts: { approved: 3 },
+    });
+    // Only the circles outside every area; those inside are the area's.
+    expect(body.postcodes!.map(({ postcode }) => postcode)).toEqual([place.outside]);
+  });
+
+  it('answers an area without councils while none is known, and by council where they are', async () => {
+    add(place.inArea[0], 2, 700n);
+    add(place.inArea[1], 3);
+    if (place.poBox !== null) add(place.poBox, 1, 300n);
+    const body = await view(ALL, { region: place.region, area: place.area });
+    expect(body.scope).toMatchObject({ level: 'area', name: 'The area' });
+    expect(body.postcodes!.map((one) => [one.postcode, one.counts.approved])).toEqual(
+      [...place.inArea].sort().map((postcode) => [postcode, postcode === place.inArea[0] ? 2 : 3]),
+    );
+    if (code === 'AU') {
+      // Councils unknown: no label, no rows, and the totals and circles are complete without them.
+      expect(body.settings.councilLabel).toBeNull();
+      expect(body.rowKind).toBeNull();
+      expect(body.rows).toEqual([]);
+      expect(body.total.counts.approved).toBe(6);
+      expect(body.notOnMap.counts.approved).toBe(1);
+      expect(body.withoutCircle).toBe(1);
+      expect(minor(body.total.money)).toBe('1700');
+    } else {
+      expect(body.settings.councilLabel).toBe('District');
+      expect(body.rowKind).toBe('council');
+      expect(row(body, 'z-1')).toMatchObject({ name: 'West Zed', counts: { approved: 2 } });
+      expect(row(body, 'z-2')).toMatchObject({ name: 'East Zed', counts: { approved: 3 } });
+    }
+    expect(body.postcodesWithSeller).toBe(2);
+  });
+
+  describe('what each key adds', () => {
+    beforeEach(() => {
+      add(place.inArea[0], 6, 1_000n);
+      add(place.outside, 2, 77_777n);
+    });
+
+    it('answers a viewer of the page alone the counts, and reads no order and no sale', async () => {
+      const body = await view(PAGE, { region: place.region });
+      expect(body.selling).toBe('hidden');
+      expect(body.money).toBeNull();
+      expect(body.postcodes).toBeNull();
+      expect(body.otherAreas).toBeNull();
+      expect(body.total).toEqual({
+        counts: {
+          approved: 8,
+          selling: null,
+          notSelling: null,
+          waiting: 0,
+          suspended: 0,
+          orders: null,
+          sellingRateBp: null,
+        },
+        money: null,
+      });
+      expect(body.rows.every((one) => one.money === null)).toBe(true);
+      expect(asked).toEqual(['sellers']);
+      expect(JSON.stringify(body)).not.toContain(place.inArea[0]);
+      expect(JSON.stringify(body)).not.toContain('77777');
+    });
+
+    it('without the orders key: no selling, not selling, orders or rate', async () => {
+      const body = await view([...PAGE, MONEY, DETAILS], { region: place.region });
+      expect(body.selling).toBe('hidden');
+      expect(body.total.counts).toMatchObject({ approved: 8, selling: null, orders: null });
+      expect(minor(body.total.money)).toBe('161554');
+      expect(asked).not.toContain('orders');
+    });
+
+    it('without the money key: no money anywhere', async () => {
+      const body = await view([...PAGE, ORDERS, DETAILS], { region: place.region });
+      expect(body.money).toBeNull();
+      expect(body.otherAreas).toBeNull();
+      expect(JSON.stringify(body)).not.toContain('gmvWithTax');
+      expect(asked).not.toContain('sales');
+    });
+
+    it('without business details: no postcode, and no money of a group under five', async () => {
+      const body = await view([...PAGE, ORDERS, MONEY], { region: place.region });
+      expect(body.postcodes).toBeNull();
+      // Two shops outside every area: their sum could be told by subtraction, so both are merged.
+      expect(row(body, place.area).money).toEqual({ status: 'merged', gmvWithTax: null });
+      expect(body.rows.at(-1)!.money).toEqual({ status: 'merged', gmvWithTax: null });
+      expect(body.otherAreas).toMatchObject({ amountMinor: '161554' });
+      const text = JSON.stringify(body);
+      expect(text).not.toContain('155554');
+      expect(text).not.toContain('"6000"');
+      expect(text).not.toContain(place.outside);
+      // Opening the merged area says no more than its row did.
+      const area = await view([...PAGE, ORDERS, MONEY], { region: place.region, area: place.area });
+      expect(area.total.money).toEqual({ status: 'withheld', gmvWithTax: null });
+    });
+
+    it.each([
+      ['sellers.seller.view', SELLERS],
+      ['identity.seller-access.view', ACCESS],
+    ])('refuses the page without %s and reads nothing', async (_name, missing) => {
+      const keys = ALL.filter((key) => key !== missing);
+      const { totals, open: openOne } = setUp(keys);
+      const denied = { ok: false, error: { code: 'access.denied' } };
+      await expect(
+        totals.execute(admin, { period: '30d', scope: COUNTRY, activityId: null }),
+      ).resolves.toEqual(denied);
+      await expect(
+        openOne.execute(admin, {
+          period: '30d',
+          postcode: place.inArea[0],
+          activityId: null,
+          page: 1,
+        }),
+      ).resolves.toEqual(denied);
+      expect(asked).toEqual([]);
+    });
+
+    it('refuses a postcode without business details, unread and unaudited', async () => {
+      const { open: openOne } = setUp([...PAGE, ORDERS, MONEY]);
+      await expect(
+        openOne.execute(admin, {
+          period: '30d',
+          postcode: place.inArea[0],
+          activityId: null,
+          page: 1,
+        }),
+      ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
+      expect(asked).toEqual([]);
+    });
+  });
+
+  // An acting-as session cannot be minted here; `isPlatformAdminActor`'s own spec covers it.
+  it.each(['seller', 'customer'] as const)(
+    'refuses a session of %s on both reads, and reads nothing',
+    async (who) => {
+      const context = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: who,
+          accountId: id(0xb1),
+          sessionId: id(0xb2),
+          sellerId: who === 'seller' ? id(0xb3) : null,
+        }),
+      );
+      const { totals, open: openOne } = setUp(ALL);
+      const denied = { ok: false, error: { code: 'access.denied' } };
+      await expect(
+        totals.execute(context, { period: '30d', scope: COUNTRY, activityId: null }),
+      ).resolves.toEqual(denied);
+      await expect(
+        openOne.execute(context, {
+          period: '30d',
+          postcode: place.inArea[0],
+          activityId: null,
+          page: 1,
+        }),
+      ).resolves.toEqual(denied);
+      expect(asked).toEqual([]);
+    },
+  );
+
+  if (code === 'AU') {
+    it('talks of no "Other areas" where an area has no councils to list', async () => {
+      add(place.inArea[0], 8, 100n);
+      add(place.poBox, 1, 900n);
+      const body = await view([...PAGE, ORDERS, MONEY], { region: 'QLD', area: place.area });
+      expect(body).toMatchObject({ rowKind: null, rows: [], otherAreas: null });
+      expect(minor(body.total.money)).toBe('1700');
+      expect(body.notOnMap.money).toEqual({ status: 'withheld', gmvWithTax: null });
+    });
+  }
+
+  it('never follows the activity filter with the money', async () => {
+    add(place.inArea[0], 5, 1_000n);
+    sellers = sellers.map((one, n) => ({ ...one, inActivity: n === 0 }));
+    const body = await view(ALL);
+    expect(body.total.counts).toMatchObject({ approved: 1, selling: 1 });
+    expect(minor(body.total.money)).toBe('5000');
+  });
+
+  it('keeps the sales of a seller that is gone from the map in the remainder', async () => {
+    add(place.inArea[0], 1, 1_000n);
+    sales.set(id(0xdead), { goodsAmount: 250n, sold: true });
+    const body = await view(ALL);
+    expect(minor(body.total.money)).toBe('1250');
+    expect(minor(body.notOnMap.money)).toBe('250');
+    expect(body.notOnMap.counts.approved).toBe(0);
+  });
+
+  it('calls nobody "not selling" before the first order of the Market', async () => {
+    add(place.inArea[0], 3);
+    marketHasSold = false;
+    const body = await view(ALL);
+    expect(body.selling).toBe('before-first-order');
+    expect(body.total.counts).toMatchObject({ approved: 3, selling: null, notSelling: null });
+    expect((await open(ALL)).sellers.map(({ status }) => status)).toEqual(
+      Array.from({ length: 3 }, () => 'approved'),
+    );
+  });
+
+  it('keeps the counts when the orders or the sales fail or take too long', async () => {
+    add(place.inArea[0], 3, 100n);
+    broken = new Set(['orders']);
+    const noOrders = await view(ALL);
+    expect(noOrders).toMatchObject({ selling: 'error', money: { status: 'ok' } });
+    expect(noOrders.total.counts).toMatchObject({ approved: 3, selling: null });
+    broken = new Set(['sales']);
+    const noSales = await view(ALL);
+    expect(noSales).toMatchObject({
+      selling: 'known',
+      money: { status: 'error', currency: null },
+      total: { money: null, counts: { selling: 3 } },
+    });
+    broken = new Set();
+    hang = true;
+    expect(await view(ALL)).toMatchObject({ selling: 'error', money: { status: 'error' } });
+  });
+
+  it('is unavailable without the sellers: a map of nobody would be a lie', async () => {
+    broken = new Set(['sellers', 'names']);
+    await expect(view(ALL)).rejects.toThrow('access.unavailable');
+    await expect(open(ALL)).rejects.toThrow('access.unavailable');
+  });
+
+  it('refuses a scope the Market does not have, before any read', async () => {
+    const { totals } = setUp(ALL);
+    const ask = (scope: { region: string | null; area: string | null }) =>
+      totals.execute(admin, { period: '30d', scope, activityId: null });
+    const refused = (path: string) => ({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path, code: 'unknown' }] },
+    });
+    await expect(ask({ region: 'XX', area: null })).resolves.toEqual(refused('region'));
+    await expect(ask({ region: place.region, area: 'atlantis' })).resolves.toEqual(refused('area'));
+    await expect(ask({ region: null, area: place.area })).resolves.toEqual(refused('area'));
+    expect(asked).toEqual([]);
+  });
+
+  it('says a Market has no map, before any read', async () => {
+    const { totals } = setUp(ALL, { of: () => Promise.resolve(null) });
+    await expect(
+      totals.execute(admin, { period: '30d', scope: COUNTRY, activityId: null }),
+    ).resolves.toEqual({ ok: false, error: { code: 'seller-map.not-available' } });
+    expect(asked).toEqual([]);
+  });
+
+  describe('an opened postcode', () => {
+    it('names its sellers with their orders and its place', async () => {
+      add(place.inArea[0], 1, 1_234n);
+      add(place.inArea[0], 1);
+      const body = await open(ALL);
+      expect(body).toMatchObject({
+        postcode: place.inArea[0],
+        hasShape: true,
+        region: { code: place.region },
+        area: { code: place.area, name: 'The area' },
+        council: code === 'AU' ? null : { code: 'z-1', name: 'West Zed' },
+        selling: 'known',
+        sellerCount: 2,
+        page: 1,
+        pageSize: 50,
+      });
+      expect(minor(body.total.money)).toBe('1234');
+      expect(body.sellers).toEqual([
+        expect.objectContaining({ storeName: 'Shop 00', status: 'selling', orders: 1 }),
+        expect.objectContaining({ storeName: 'Shop 01', status: 'not-selling', orders: 0 }),
+      ]);
+      // The names are read last, so that the audit row belongs to an answer that goes out.
+      expect(asked.at(-1)).toBe('names');
+    });
+
+    it('leaves out orders and money without their keys', async () => {
+      add(place.inArea[0], 1, 1_234n);
+      const body = await open([...PAGE, DETAILS]);
+      expect(body).toMatchObject({ selling: 'hidden', money: null, total: { money: null } });
+      expect(body.sellers).toEqual([expect.objectContaining({ status: 'approved', orders: null })]);
+      expect(asked).toEqual(['names']);
+      expect(JSON.stringify(body)).not.toContain('1234"');
+    });
+
+    it('opens a postcode without a shape', async () => {
+      const postcode = place.poBox ?? 'ZZ19AA';
+      add(postcode, 1);
+      expect(await open(ALL, postcode)).toMatchObject({
+        hasShape: false,
+        centre: null,
+        council: null,
+        sellerCount: 1,
+      });
+    });
+  });
+});

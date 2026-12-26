@@ -12,6 +12,7 @@ import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { ConfigCertificationMailPolicy } from '../../infrastructure/config-certification-mail-policy';
@@ -65,6 +66,7 @@ describe.each(['AU', 'ZZ'] as const)('expiry mail, Market %s', (code) => {
       },
       expiries,
       contacts: { emailOf: () => Promise.resolve(email) },
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message: MailMessage) => {
           sent.push(message);

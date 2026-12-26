@@ -42,6 +42,11 @@ const fillSlots = (part: MailPart, text: string, values: Readonly<Record<string,
       : slot,
   );
 
+/** An optional text without the value it is about; a value that was forgotten in any other stays visible. */
+const isLeftOut = (part: TextPart, values: Readonly<Record<string, string>>): boolean =>
+  part.optional === true &&
+  (part.slots?.required ?? []).some((name) => !Object.hasOwn(values, name) || values[name] === '');
+
 /** Whether an edited or translated text has only slots its part may use, and each one it must have. */
 export function keepsSlots({ slots }: MailPhrase, text: string): boolean {
   const used = [...text.matchAll(SLOT)].map(([, name]) => name!);
@@ -158,7 +163,7 @@ function asSentence(text: string): string {
 /** The hidden preview line: the first sentence of the first paragraph, without its greeting. */
 function previewOf(lead: Filled | undefined, heading: string): string {
   if (lead === undefined) return heading;
-  const first = lead.text.split(/(?<=[.!?؟।])\s+(?!\p{Ll})|(?<=[。！？])/u)[0]!;
+  const first = lead.text.split(/(?<=[.!?؟।])\s+(?=[\p{Lu}\p{Lo}"'(«“])|(?<=[。！？])/u)[0]!;
   const greeting = 'greeting' in lead.part && lead.part.greeting === true;
   return capitalised(greeting ? first.replace(/^[^:：]{1,24}[:：]\s*/u, '') : first);
 }
@@ -175,7 +180,14 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
       const { text } = entry;
       switch (entry.part.type) {
         case 'paragraph':
-          pushParagraph(blocks, text, entry.part.gap);
+          // A value may have line breaks (a reason somebody typed): each line is a paragraph, never read.
+          text
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line !== '')
+            .forEach((line, at) => {
+              pushParagraph(blocks, line, at === 0 ? entry.part.gap : undefined);
+            });
           break;
         case 'info':
         case 'security':
@@ -251,7 +263,7 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
 
 /**
  * Composes a mail. `values` fills the slots of the texts and of the value parts; an optional part
- * whose slot has no value is left out. `translated` is used only when it has every part and phrase. A
+ * without its value is left out. `translated` is used only when it has every part and phrase. A
  * mail with phrases gives `values` as a function: it gets their texts, by id, in the mail's language.
  */
 export function composeMail(
@@ -274,6 +286,7 @@ export function composeMail(
   const entries = texts.parts.flatMap((part): Filled[] => {
     const text = fillSlots(part, wordOf(part), values);
     if (!isValuePart(part)) {
+      if (isLeftOut(part, values)) return [];
       return [{ part, text, ...(part.rows === undefined ? {} : { rows: valueOf(part.rows) }) }];
     }
     if (part.optional === true && (!Object.hasOwn(values, part.value) || values[part.value] === ''))

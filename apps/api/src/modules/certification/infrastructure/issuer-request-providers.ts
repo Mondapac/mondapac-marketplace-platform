@@ -8,6 +8,7 @@ import { APP_CONFIG } from '../../../platform/config/config.module';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MAIL_TRANSPORT, type MailTransport } from '../../../platform/mail/mail-transport';
+import { MAIL_TEXTS, type MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { IssuerRequestDependencies } from '../application/issuer-requests/issuer-request.shared';
@@ -163,6 +164,7 @@ export const issuerRequestProviders: readonly Provider[] = [
       ISSUER_REQUEST_REPOSITORY,
       SELLER_OWNER_CONTACT,
       MAIL_TRANSPORT,
+      MAIL_TEXTS,
       CERTIFICATION_MAIL_POLICY,
       REVIEW_POLICY_PROVIDER,
     ],
@@ -171,6 +173,7 @@ export const issuerRequestProviders: readonly Provider[] = [
       requests: IssuerRequestRepository,
       contacts: SellerOwnerContact,
       transport: MailTransport,
+      mailTexts: MailTextsReader,
       mailPolicy: CertificationMailPolicy,
       policies: ReviewPolicyProvider,
     ): IssuerRequestMailDependencies => ({
@@ -178,6 +181,7 @@ export const issuerRequestProviders: readonly Provider[] = [
       requests,
       contacts,
       transport,
+      mailTexts,
       mailPolicy,
       policies,
     }),

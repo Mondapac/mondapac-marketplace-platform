@@ -96,4 +96,8 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
       ? null
       : { ...settings, testAccountIds: settings.testAccountIds ?? [] };
   }
+
+  isMailTextEditingOn(market: MarketContext): boolean {
+    return this.markets.get(market.marketId).notifications?.mailTexts?.editing ?? false;
+  }
 }

@@ -16,6 +16,7 @@ export type TemplateId =
   | 'marketing-footer'
   | 'offer-queue-backlog-alert'
   | 'seo-indexing-changed'
+  | 'mail-text-changed'
   | 'campaign-push-sample';
 
 /**
@@ -32,6 +33,7 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'marketing-footer': 'marketing',
   'offer-queue-backlog-alert': 'account',
   'seo-indexing-changed': 'account',
+  'mail-text-changed': 'security',
   'campaign-push-sample': 'account',
 };
 
@@ -172,6 +174,29 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         '',
         'You get this email because you can change the search engine settings in this Market.',
         'If you did not expect this change, check it with your team now.',
+        '',
+      ),
+    },
+  },
+  // Email texts plan PR 1.1: view-only in the panel, so that nobody can disarm it.
+  'mail-text-changed': {
+    en: {
+      subject: 'The text of an email changed ({marketId})',
+      body: lines(
+        'The text of an email changed',
+        '',
+        '{summary}',
+        '',
+        'Email: {emails}',
+        'Changed by: {changedBy}',
+        'When: {at}',
+        'Market: {marketId}',
+        '',
+        'In the admin panel, the history of the email shows the words before and after.',
+        '',
+        'If nobody in your team meant this change, put the email back on its default text now, and check who can publish email texts. If it was made with your account and not by you, change your password and sign out your other devices at once.',
+        '',
+        'You get this email because you can publish email texts in this Market.',
         '',
       ),
     },

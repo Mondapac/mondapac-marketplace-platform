@@ -742,6 +742,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "identity.mail-text-alert", "rule": "system" },
   { "name": "identity.membership-of", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.notify-access-reviewers", "rule": "system" },
   { "name": "identity.offer-review-alert-recipients", "rule": "system" },
@@ -1158,6 +1159,7 @@
   { "name": "notifications.send-cart-reminders", "rule": "system" },
   { "name": "notifications.send-first-product-live-mail", "rule": "system" },
   { "name": "notifications.send-item-unavailable-refund-mail", "rule": "system" },
+  { "name": "notifications.send-mail-text-notice", "rule": "system" },
   { "name": "notifications.send-no-product-reminders", "rule": "system" },
   { "name": "notifications.send-order-accepted-mail", "rule": "system" },
   { "name": "notifications.send-order-confirmation-mail", "rule": "system" },

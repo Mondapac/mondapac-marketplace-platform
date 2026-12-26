@@ -122,10 +122,15 @@ No new permission key. The server leaves out what the session may not see; hidin
      works this out from the levels above, whatever the client says it opened.
    - When five cannot be reached, or the opened group itself has fewer than five, the answer has no money for the
      rows or for the group: withheld and said so, never shown as zero.
+   - Clarified in PR 2: a group in which **no seller, whatever its standing, sold anything** is not a small group for a viewer who also holds
+     `ordering.order.view`. Its zero is shown and it merges nothing, because that viewer already reads "0 selling"
+     beside it. Otherwise seven empty states would swallow the only one with sellers. Without that key it counts as
+     small, so that a zero does not tell who sells. Below a withheld or merged group it is withheld like the rest.
    - No filter but the period applies to money: not business activity, not status.
    - Left over, and accepted: two periods that differ by a day, or two readings of a period that still runs, can be
      subtracted, and the same key already shows the
-     five best sellers' money in Analytics. The rule keeps the map itself from giving one seller's sales; it does not
+     five best sellers' money in Analytics. The same holds for one period read before and after a postcode moves to
+     another service area. The rule keeps the map itself from giving one seller's sales; it does not
      promise more.
    - PR 2 has a test for each of these cases.
 2. **A postcode never enters a URL**, and neither does search text: they travel in the body of a POST. Answers are

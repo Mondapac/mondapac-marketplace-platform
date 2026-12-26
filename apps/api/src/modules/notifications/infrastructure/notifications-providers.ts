@@ -7,6 +7,7 @@ import type { FactoryProvider } from '@nestjs/common';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   NOTIFICATIONS_POLICY,
@@ -29,6 +30,10 @@ import {
   AUTOMATIC_MAIL_REPOSITORY,
   type AutomaticMailRepository,
 } from '../application/ports/automatic-mail.repository';
+import {
+  MAIL_TEXT_ADMIN_REPOSITORY,
+  type MailTextAdminRepository,
+} from '../application/ports/mail-text-admin.repository';
 import {
   MARKETING_MAIL_SLOT_REPOSITORY,
   type MarketingMailSlotRepository,
@@ -78,8 +83,11 @@ import {
   type MailTextRepository,
 } from '../application/ports/mail-text.repository';
 import { PrismaMailTextRepository } from './prisma-mail-text.repository';
+import { MAIL_TEST_LIMIT, type MailTestLimit } from '../application/ports/mail-test-limit';
+import { SubjectMailTestLimit } from './subject-mail-test-limit';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
+import { PrismaMailTextAdminRepository } from './prisma-mail-text-admin.repository';
 import { PrismaAutomaticMailRepository } from './prisma-automatic-mail.repository';
 import { PrismaCartReminderRepository } from './prisma-cart-reminder.repository';
 import { PrismaInAppNoticeRepository } from './prisma-in-app-notice.repository';
@@ -131,6 +139,17 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AutomaticMailRepository =>
       new PrismaAutomaticMailRepository(prisma),
+  },
+  {
+    provide: MAIL_TEXT_ADMIN_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MailTextAdminRepository =>
+      new PrismaMailTextAdminRepository(prisma),
+  },
+  {
+    provide: MAIL_TEST_LIMIT,
+    inject: [SubjectRateLimits],
+    useFactory: (counters: SubjectRateLimits): MailTestLimit => new SubjectMailTestLimit(counters),
   },
   {
     provide: POINTS_CHANGE_NOTICE_REPOSITORY,
