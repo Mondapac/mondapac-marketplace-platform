@@ -623,12 +623,15 @@ export async function exportSellers(
     const wanted = listed.value;
     const work = async () => {
       const found = await filesOf(deps, context, withinLimit(wanted, limit) ?? wanted);
-      if (found.length !== wanted.length) return err({ code: 'file.not-found' as const });
-      await recordRead?.(found.length);
-      return ok(found);
+      const all = found.length === wanted.length;
+      // "Not among them" says something about the seller too: the refusal is recorded with 0 names,
+      // so it leaves the unit as a value and the record is kept.
+      await recordRead?.(all ? found.length : 0);
+      return ok(all ? found : null);
     };
     const read = await inUnit(deps, context, work, recordRead !== null);
     if (!read.ok) return read;
+    if (read.value === null) return err({ code: 'file.not-found' });
     const files = read.value;
     chunks = async function* () {
       for (let start = 0; start < files.length; start += EXPORT_CHUNK) {

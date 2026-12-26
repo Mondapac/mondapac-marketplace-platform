@@ -78,7 +78,7 @@ function serve({
     const bad = (failure: Failure) => Promise.resolve({ ok: false, failure } as never);
     if (path === LIST) return good(PAGE);
     if (path === MAP_LIST) {
-      return 'code' in map ? bad(map as Failure) : good({ ...PAGE, selling: null, ...map });
+      return 'code' in map ? bad(map) : good({ ...PAGE, selling: null, ...map });
     }
     if (path.endsWith('/filters') && options !== null) return good(options);
     if (path.startsWith('lists/')) return good({ items: [], canShare: false });
@@ -177,6 +177,40 @@ describe('the seller map filters of the Sellers list', () => {
     fireEvent.change(values[1]!, { target: { value: '7d' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(last().body['map']).toEqual({ status: 'selling', period: '7d' }));
+  });
+
+  it('takes a period alone as who sold in it', async () => {
+    mount();
+    await openPanel();
+    fireEvent.change(field(), { target: { value: 'period' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Value' }), { target: { value: '7d' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(last().body['map']).toEqual({ status: 'selling', period: '7d' }));
+  });
+
+  it('keeps the filters it has no row for when others are applied', async () => {
+    serve({ options: null });
+    mount({ mapStatus: 'selling', region: 'QLD', period: '7d' });
+    await openPanel();
+    fireEvent.change(field(), { target: { value: 'areaCode' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Value' }), {
+      target: { value: 'gold-coast' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(last().body).toMatchObject({ areaCode: 'gold-coast' }));
+    expect(last().body['map']).toEqual({ status: 'selling', region: 'QLD', period: '7d' });
+  });
+
+  it('shows no older rows for a postcode the Market cannot have, and cannot save one', async () => {
+    serve({ map: { status: 400, code: 'validation.failed' } });
+    mount();
+    await openPanel();
+    fireEvent.change(field(), { target: { value: 'postcode' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Value' }), { target: { value: '41' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText(/This search can't be run/)).toBeTruthy();
+    expect(screen.queryByText('Store 1')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Save filter/ })).toBeNull();
   });
 
   it('keeps the range of a link, and drops the days beside a status without orders', () => {

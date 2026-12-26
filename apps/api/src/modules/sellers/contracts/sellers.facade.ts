@@ -2,11 +2,11 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
-import type { MapSellerListInput } from '../application/use-cases/map-seller-list.use-case';
 import type {
+  MapSellerListInput,
   SellerSuperListFailure,
   SellerSuperListPage,
-} from '../application/seller-super-list-flow';
+} from '../application/use-cases/map-seller-list.use-case';
 import type { ExportFile } from '../../../platform/list-export';
 import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
 import type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';

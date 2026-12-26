@@ -24,6 +24,8 @@ import {
   type SellerSuperListPage,
 } from '../seller-super-list-flow';
 
+export type { SellerSuperListFailure, SellerSuperListPage };
+
 export interface MapSellerListInput {
   /** The sellers the map's filters left, worked out by the caller. */
   readonly sellerIds: readonly Id<'Seller'>[];

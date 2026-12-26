@@ -109,6 +109,10 @@ describe('the sellers saved-filter lists', () => {
       ['all', { areaCode: 'greater-brisbane' }, 'name', 'desc'],
       ['all', { activityId: 'none' }, 'queue', 'desc'],
       ['incomplete', { activityId: '01990000-0000-7000-8000-000000000a01' }, 'queue', 'desc'],
+      ['all', { mapStatus: 'any' }, undefined, undefined],
+      ['all', { mapStatus: 'selling', region: 'QLD', period: '7d' }, 'name', 'asc'],
+      ['all', { mapStatus: 'not-selling', period: '2026-12-01..2026-12-24' }, undefined, undefined],
+      ['all', { areaCode: 'akl-1', selection: 'not-on-map' }, undefined, undefined],
       ['changes-needed', undefined, 'queue', 'desc'],
       ['changes-needed', { areaCode: 'greater-brisbane' }, 'name', 'asc'],
       ['not-approved', undefined, undefined, undefined],
@@ -140,6 +144,15 @@ describe('the sellers saved-filter lists', () => {
     it.each([
       [{ v: 1, view: 'rejected' }, 'payload.view', 'value'],
       [{ v: 1, view: 'all', sort: 'submitted' }, 'payload.sort', 'value'],
+      [{ v: 1, view: 'all', filters: { postcode: '4113' } }, 'payload.filters.postcode', 'unknown'],
+      [{ v: 1, view: 'all', filters: { mapStatus: '4113' } }, 'payload.filters.mapStatus', 'value'],
+      [{ v: 1, view: 'all', filters: { region: '4113' } }, 'payload.filters.region', 'format'],
+      [{ v: 1, view: 'all', filters: { period: '4113' } }, 'payload.filters.period', 'format'],
+      [
+        { v: 1, view: 'incomplete', filters: { mapStatus: 'approved' } },
+        'payload.filters.mapStatus',
+        'outside-view',
+      ],
       [{ v: 1, view: 'all', q: 'falafel' }, 'payload.q', 'unknown'],
       [{ v: 1, view: 'all', filters: { search: 'x' } }, 'payload.filters.search', 'unknown'],
       [

@@ -28,11 +28,11 @@ export {
   type SellerMapSeller,
   type SellerMapSellersAnswer,
 } from '../domain/seller-map';
-export type { MapSellerListInput } from '../application/use-cases/map-seller-list.use-case';
 export type {
+  MapSellerListInput,
   SellerSuperListFailure,
   SellerSuperListPage,
-} from '../application/seller-super-list-flow';
+} from '../application/use-cases/map-seller-list.use-case';
 export type { AdminSellerName, ApprovedSellerZone, SellerSummary } from '../domain/seller-summary';
 export {
   SELLERS_BUSINESS_MATCH_FACADE,

@@ -199,8 +199,8 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
       ok: false,
       error: { code: 'file.not-found' },
     });
-    // The list showed one name; the refused file none.
-    expect(t.opened()).toEqual([record(1)]);
+    // The list showed one name; the refused file none, and that it was asked is recorded.
+    expect(t.opened()).toEqual([record(1), record(0)]);
   });
 
   it('writes one audit row per answer by postcode, with the names of that answer', async () => {

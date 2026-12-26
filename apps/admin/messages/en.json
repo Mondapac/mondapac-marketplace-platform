@@ -1867,7 +1867,7 @@
           "approved": "Approved",
           "selling": "Selling",
           "not-selling": "Approved, not selling",
-          "waiting": "Waiting for review",
+          "waiting": "Waiting for approval",
           "suspended": "Suspended"
         },
         "map-status-period": "{status} ({period})",
@@ -1882,7 +1882,7 @@
           "outside-areas": "Outside every service area",
           "not-on-map": "Postcode not on the map"
         },
-        "map-help": "With a filter by map status, region, postcode or place on the map, only sellers on the seller map are listed: approved, waiting for review or suspended."
+        "map-help": "With a filter by map status, region, postcode or place on the map, only sellers on the seller map are listed: approved, waiting for approval or suspended. A selling period goes with Selling or Approved, not selling."
       },
       "sort": {
         "by": "Sort by",

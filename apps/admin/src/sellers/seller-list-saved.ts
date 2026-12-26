@@ -23,14 +23,17 @@ export const LIST_KEY = 'admin.sellers.list';
 export interface SavedPayload {
   readonly v: 1;
   readonly view: Tab;
-  readonly filters?: Omit<Filters, 'postcode'>;
+  readonly filters?: Omit<Filters, 'postcode' | 'outsideArea'> & {
+    readonly outsideArea?: true;
+  };
   readonly sort?: Sort;
   readonly direction?: Direction;
 }
 
 /** The filters a saved filter keeps: everything but a postcode, which is never written down. */
 function savedFiltersOf(query: Query): Omit<Filters, 'postcode'> {
-  const { postcode: _postcode, ...kept } = filtersFor(query.view, query.filters);
+  const kept = { ...filtersFor(query.view, query.filters) };
+  delete kept.postcode;
   return kept;
 }
 
@@ -45,7 +48,12 @@ export function somethingToSave(query: Query): boolean {
 }
 
 export function payloadOf(query: Query): SavedPayload {
-  const filters = savedFiltersOf(query);
+  const { outsideArea, ...words } = savedFiltersOf(query);
+  // The API keeps this one as a flag, not as a word.
+  const filters = {
+    ...words,
+    ...(outsideArea === undefined ? {} : { outsideArea: true as const }),
+  };
   return {
     v: 1,
     view: query.view,
@@ -63,7 +71,7 @@ export function queryOf(payload: SavedPayload): Query {
   const strings = stringsOf(payload.filters);
   const filters: Filters = filtersFor(view, {
     ...(strings['kind'] === undefined ? {} : { kind: strings['kind'] }),
-    ...(strings['outsideArea'] === 'true' ? { outsideArea: 'true' } : {}),
+    ...(payload.filters?.outsideArea === true ? { outsideArea: 'true' } : {}),
     ...Object.fromEntries(
       MAP_FIELDS.flatMap((field) => {
         const value = strings[field];

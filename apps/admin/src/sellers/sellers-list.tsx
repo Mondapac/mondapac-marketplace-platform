@@ -61,7 +61,6 @@ import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './seller-list-s
 import { SellersBulk } from './sellers-bulk.tsx';
 import { HealthCell, StatusCell } from './sellers-cells.tsx';
 import {
-  ANY_MAP_STATUS,
   DEFAULT_MAP_PERIOD,
   MAP_LIST_PATH,
   asksWhoSells,
@@ -406,7 +405,8 @@ export function SellersList({
     (item) => stateKnown || !isStateTab(item.payload.view),
   );
   // "Save filter" is offered on a built-in view that shows something a saved filter can keep.
-  const canSave = saved !== null && savedId === null && filtered;
+  const canSave =
+    saved !== null && savedId === null && chips.some((chip) => chip.key !== 'postcode');
 
   const healthDown = answer?.healthUnavailable === true;
   const optionalColumn = (id: OptionalColumn): SuperColumn<SellerSuperRow> => {
@@ -572,8 +572,8 @@ export function SellersList({
   const firstLoadError =
     answer === null &&
     (failure === 'unavailable' || failure === 'refused' || failure === 'map-denied');
-  // A search that names too many sellers shows none: the rows kept belong to another search.
-  const shown = failure === 'too-broad' || failure === 'map-denied' ? [] : (answer?.items ?? []);
+  // A refused query shows no rows: the ones kept belong to another search or filter.
+  const shown = failure !== null && failure !== 'unavailable' ? [] : (answer?.items ?? []);
   const wholePageTicked =
     shown.length > 0 &&
     !selection.allMatching &&

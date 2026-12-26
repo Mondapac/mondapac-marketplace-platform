@@ -9,6 +9,7 @@ import {
   type ListFilterField,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { longDay } from '../dashboard/kpi-format.ts';
 import { KPI_PERIODS } from '../dashboard/kpi-types.ts';
 import {
@@ -37,8 +38,15 @@ import {
 } from './seller-list-query.ts';
 import { KINDS, isStateTab, type Tab } from './types.ts';
 
-/** The map filters of the applied values; the default period is left out, like any default. */
-function mapValues(values: Readonly<Record<string, string>>): Filters {
+/**
+ * The map filters of the applied values; the default period is left out, like any default. A period
+ * alone asks who sold in it.
+ */
+function mapValues(applied: Readonly<Record<string, string>>): Filters {
+  const values =
+    applied['period'] !== undefined && applied['mapStatus'] === undefined
+      ? { ...applied, mapStatus: 'selling' }
+      : applied;
   return Object.fromEntries(
     MAP_FIELDS.flatMap((field) => {
       const value = values[field]?.trim() ?? '';
@@ -207,6 +215,12 @@ export function SellersFilterPanel({
         ]
       : []),
   ];
+  // A filter whose field was not offered when the panel opened (its options were not read, or the
+  // admin may not use it) has no row here, so applying the others must not drop it.
+  const [offered] = useState(() => new Set(fields.map((field) => field.id)));
+  const hidden = Object.fromEntries(
+    Object.entries(current).filter(([field]) => !offered.has(field)),
+  ) as Filters;
   const panel = (
     <ListFilterPanel
       fields={fields}
@@ -232,6 +246,7 @@ export function SellersFilterPanel({
       onApply={(values) =>
         onApply(
           filtersFor(view, {
+            ...hidden,
             ...(values['kind'] === undefined || values['kind'] === ''
               ? {}
               : { kind: values['kind'] }),

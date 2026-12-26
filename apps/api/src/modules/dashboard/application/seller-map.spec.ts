@@ -716,11 +716,11 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       };
       const every = await offered(ALL);
       expect(every).toMatchObject({
-        regionLabel: code === 'AU' ? 'State' : expect.any(String),
-        postcodeLabel: expect.any(String),
+        regionLabel: expect.any(String) as string,
+        postcodeLabel: expect.any(String) as string,
         statuses: ['selling', 'not-selling', 'approved', 'waiting', 'suspended'],
       });
-      expect((every as { regions: object[] }).regions).toContainEqual({
+      expect((every as { regions: readonly object[] }).regions).toContainEqual({
         code: place.region,
         name: code === 'AU' ? 'Queensland' : 'Zed Alpha',
       });

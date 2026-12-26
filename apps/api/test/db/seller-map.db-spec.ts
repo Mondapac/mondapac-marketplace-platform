@@ -337,6 +337,25 @@ describe.each(TEST_MARKETS)('the seller map in market %s (database)', (code) => 
     expect(rows.get(mine)).toMatchObject({ status: 'approved' });
     expect(JSON.stringify(answer.value.page.items)).not.toContain(`"${alone}"`);
 
+    // With an activity, main or extra, the list still opens as many as the map says.
+    const meat: string = newId<'BusinessActivity'>();
+    const extra = await seller('approved');
+    await revision(extra, 'onboarding', 'approved', here);
+    await activity(mine, meat, true);
+    await activity(extra, meat, false);
+    const everywhere = { region: null, area: null };
+    const totals = await app
+      .get(ViewSellerMapTotals, { strict: false })
+      .execute(admin, { period: '30d', scope: everywhere, activityId: meat });
+    if (!totals.ok) throw new Error(totals.error.code);
+    expect(totals.value.total.counts.approved).toBe(2);
+    const approved = await list.execute(admin, {
+      ...input,
+      filter: { ...input.filter, status: 'approved', postcode: null },
+      list: { activityId: meat },
+    });
+    expect(approved).toMatchObject({ ok: true, value: { page: { total: 2 } } });
+
     const file = await app
       .get(ExportMapSellers, { strict: false })
       .execute(admin, { ...input, list: { format: 'csv', ids: mine } });

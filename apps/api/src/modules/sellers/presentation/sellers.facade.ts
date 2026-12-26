@@ -47,11 +47,9 @@ import type {
   MapSellerExport,
   MapSellerList,
   MapSellerListInput,
-} from '../application/use-cases/map-seller-list.use-case';
-import type {
   SellerSuperListFailure,
   SellerSuperListPage,
-} from '../application/seller-super-list-flow';
+} from '../application/use-cases/map-seller-list.use-case';
 import type { ExportFile } from '../../../platform/list-export';
 import type { SellerMapSellers } from '../application/use-cases/seller-map-sellers.use-case';
 import type { AdminSellerNames } from '../application/use-cases/admin-seller-names.use-case';

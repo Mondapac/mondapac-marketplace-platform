@@ -12,6 +12,7 @@ import {
 import { SELLER_ACTIVITY_AREA_IDS, SELLER_ACTIVITY_VIEWS } from '../../domain/seller-activity';
 import { ACTIVITY_REQUEST_VIEWS } from '../../domain/seller-activity-change-request';
 import { SELLER_HEALTH_METRICS } from '../../domain/seller-health';
+import { MAP_STATUSES } from '../../domain/seller-map';
 import {
   AREA_CODE,
   isStateTab,
@@ -57,7 +58,7 @@ const HEALTH_QUEUE: ListDefinition = {
 
 /**
  * The rules of the Sellers list route that tie a filter or an order to a tab: `kind` belongs to
- * Awaiting review, `outsideArea` to Incomplete, `areaCode` to the tabs read from the seller files,
+ * Awaiting review, `outsideArea` to Incomplete, the filters of the seller map to All, `areaCode` to the tabs read from the seller files,
  * and a state tab is listed by `identity` newest first only (sort `queue`, direction `desc`).
  */
 function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
@@ -76,6 +77,11 @@ function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
   if (filters['activityId'] !== undefined && isStateTab(tab)) {
     problems.push({ path: 'payload.filters.activityId', code: 'outside-view' });
   }
+  for (const key of ['mapStatus', 'region', 'selection', 'period']) {
+    if (filters[key] !== undefined && tab !== 'all') {
+      problems.push({ path: `payload.filters.${key}`, code: 'outside-view' });
+    }
+  }
   if (isStateTab(tab)) {
     if (payload.sort !== undefined && payload.sort !== 'queue') {
       problems.push({ path: 'payload.sort', code: 'outside-view' });
@@ -89,6 +95,10 @@ function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
 
 /** An activity of the Sellers list filter: its id, or `none` for sellers with no activity. */
 const ACTIVITY_FILTER = /^(?:none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/** The days Selling looks at: a preset, or a range `2026-12-01..2026-12-24`. */
+const MAP_PERIOD = /^(?:today|7d|30d|month|\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2})$/;
+const MAP_REGION = /^[A-Z0-9]{1,3}$/;
 
 const SELLER_LIST: ListDefinition = {
   listKey: 'admin.sellers.list',
@@ -104,6 +114,11 @@ const SELLER_LIST: ListDefinition = {
       ['outsideArea', { kind: 'flag' }],
       ['areaCode', { kind: 'text', pattern: AREA_CODE }],
       ['activityId', { kind: 'text', pattern: ACTIVITY_FILTER }],
+      // The filters of the seller map (ADR-0074). Never its postcode: a document is not audited.
+      ['mapStatus', { kind: 'word', values: ['any', ...MAP_STATUSES] }],
+      ['region', { kind: 'text', pattern: MAP_REGION }],
+      ['selection', { kind: 'word', values: ['outside-areas', 'not-on-map'] }],
+      ['period', { kind: 'text', pattern: MAP_PERIOD }],
     ],
     sorts: ['queue', 'name'],
     check: sellerListProblems,

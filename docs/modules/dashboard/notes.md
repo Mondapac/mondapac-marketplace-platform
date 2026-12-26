@@ -976,6 +976,10 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **Panel.** On the tab All sellers. A filter by map status, region, postcode or place lists only sellers on the map. A saved
   filter keeps all but the postcode. Links: `/sellers?map=selling&region=&area=&place=&period=&activity=`, `map=any` for every
   status (`mapFiltersFromAddress`); a postcode goes through `keepPostcode` (this tab's storage, taken once, one minute).
+- **Accepted (security review):** a service area that holds a single postcode names the sellers of that postcode without the
+  key of a postcode. The Sellers list shows each seller's area anyway.
+- **For the map page (PR 5):** "Not on the map" links the figure `withoutCircle`, not the remainder `notOnMap`. Before it calls
+  `keepPostcode`, a postcode that no list took must also be cleared when another panel page opens and at sign-out.
 - **Not here:** a filter by council, until its file is in (`FE-20261225-seller-map-council-boundaries`).
 
 ## The missing Needs action rows (dashboard added cards, PR 1, 2026-12-25)
