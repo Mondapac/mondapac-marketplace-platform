@@ -175,7 +175,14 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
       const { text } = entry;
       switch (entry.part.type) {
         case 'paragraph':
-          pushParagraph(blocks, text, entry.part.gap);
+          // A value may have line breaks (a reason somebody typed): each line is a paragraph, never read.
+          text
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line !== '')
+            .forEach((line, at) => {
+              pushParagraph(blocks, line, at === 0 ? entry.part.gap : undefined);
+            });
           break;
         case 'info':
         case 'security':

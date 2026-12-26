@@ -171,7 +171,7 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     const values = this.valuesOf(market, locale, mail);
     for (const part of mailTextsOf(id, stateId)?.parts ?? []) {
       const needed = isValuePart(part) ? [part.value] : (part.slots?.required ?? []);
-      const without = needed.filter((slot) => !Object.hasOwn(values, slot));
+      const without = needed.filter((slot) => !Object.hasOwn(values, slot) || !values[slot]);
       if (without.length > 0 && part.optional !== true) {
         throw new Error(`mail placeholder {${without.join('}, {')}} has no value`);
       }

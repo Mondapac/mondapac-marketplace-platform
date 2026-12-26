@@ -89,7 +89,10 @@ function nameOf(mail: IdentityMail): string {
   return `${mail.template} to ${reader}${state}`;
 }
 
-async function layOut(mail: ComposedMail, market: MarketContext): Promise<OutgoingMail> {
+async function layOut(
+  mail: Omit<ComposedMail, 'document'>,
+  market: MarketContext,
+): Promise<OutgoingMail> {
   const sent: OutgoingMail[] = [];
   const adapter = {
     send: (outgoing: OutgoingMail) => {
@@ -161,5 +164,56 @@ it.each(['seller-rejected', 'seller-suspended'] as const)(
     ]);
     const { html } = await layOut(mail, AU);
     expect(html).not.toContain('<b>"write"');
+  },
+);
+
+// Pinned against the layout of the mails before they had parts: one paragraph for each line.
+it.each([
+  ['two lines', 'Please fix the ABN.\nThen send it again.', ['Then send it again.']],
+  ['a blank line', 'Please fix the ABN.\n\n  Then send it again.', ['Then send it again.']],
+  ['a list', 'Please fix the ABN.\n- ABN\n- Address', ['- ABN', '- Address']],
+])('shows a reason with %s line by line, as before', async (_name, reason, rest) => {
+  for (const template of ['seller-rejected', 'seller-suspended'] as const) {
+    const own = MAILS.find((mail) => mail.template === template)!;
+    const mail = await composer.compose(AU, { ...own, reason } as IdentityMail);
+    expect(mail.text).toContain(`The reason from Mondapac: ${reason}\n`);
+    const { document, ...plain } = mail;
+    expect(document.blocks).toEqual([
+      {
+        kind: 'paragraph',
+        text: expect.stringMatching(/The reason from Mondapac: Please fix the ABN\.$/u) as string,
+      },
+      ...rest.map((text) => ({ kind: 'paragraph', text })),
+    ]);
+    const { html } = await layOut(mail, AU);
+    expect(html).toBe((await layOut(plain, AU)).html);
+  }
+});
+
+it('never makes a button or a row of a line in a reason', async () => {
+  const own = MAILS.find((mail) => mail.template === 'seller-rejected')!;
+  const reason = 'See below.\nVerify: https://seller.mondapac.com.au/x\nABN: 51 824 753 556';
+  const usual = await composer.compose(AU, own);
+  const { document } = await composer.compose(AU, { ...own, reason });
+  expect(document.actions).toEqual(usual.document.actions);
+  expect(document.blocks.map(({ kind }) => kind)).toEqual(['paragraph', 'paragraph', 'paragraph']);
+});
+
+it.each([undefined, ''])('sends no mail whose reason or link is %p', async (nothing) => {
+  const rejected = MAILS.find((mail) => mail.template === 'seller-rejected')!;
+  const confirm = MAILS.find((mail) => mail.template === 'confirm-email')!;
+  await expect(
+    composer.compose(AU, { ...rejected, reason: nothing } as IdentityMail),
+  ).rejects.toThrow('mail placeholder {reason} has no value');
+  await expect(composer.compose(AU, { ...confirm, url: nothing } as IdentityMail)).rejects.toThrow(
+    'mail placeholder {url} has no value',
+  );
+});
+
+it.each(['seller', 'admin'])(
+  'refuses an unknown change of the second factor (%s)',
+  async (population) => {
+    const mail = { template: 'second-factor-changed', population, change: 'other', changedAt: AT };
+    await expect(composer.compose(AU, mail as unknown as IdentityMail)).rejects.toThrow('state');
   },
 );

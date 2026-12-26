@@ -31,8 +31,8 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 | `lock`     | Why nobody may edit it: `data` (labels of values), `safety`, `shared`, `condition` (a promise or limit); `null` = editable                                         |
 | `slots`    | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used                                 |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
-| `optional` | Left out when its value is empty (tracking number); a text: when a slot it must hold is (store credit lock)                                                         |
-| `key`      | The whole translation key of a sentence that several mails share (`identity.mail.common.*`); its English is the same in each, else the manifest build fails         |
+| `optional` | Left out when its value is empty (tracking number); a text: when a slot it must hold is (store credit lock)                                                        |
+| `key`      | The whole translation key of a sentence that several mails share (`identity.mail.common.*`); its English is the same in each, else the manifest build fails        |
 | `apart`    | A code under a sentence with its own colon: a paragraph of its own                                                                                                 |
 | `keep`     | May be reworded but not left out, because a locked part speaks of it                                                                                               |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
@@ -120,7 +120,8 @@ open. One each in seven texts, always the part `help`:
 - A Market with another default language sends them in that language, as before: its `identity` catalogue needs a key for every
   part, with the state in it (`identity.mail.welcome.seller.approval.help`), and the API does not start without one.
 - The layout no longer reads a reason. One with words such as "requested on" or "if this was not you" turned the paragraph into
-  small print or a warning; now it is always plain. The plain text is the same.
+  small print or a warning, and a line such as "Verify: https://…" became a button; now it is always plain, one paragraph for
+  each line. The plain text is the same.
 
 ## Translations
 
@@ -179,8 +180,12 @@ open. One each in seven texts, always the part `help`:
 - **2.2 and 2.4.** `body-carry-over.ts` and `generate-manifest.mjs` know no states: a customer mail with states needs both. A seller
   mail with states (`sellers.application-receipt`) needs `texts` in its states and its id in `MailWithPartsId`.
 - **1.1.** The open sentences of the seller mails tell people to sign in, reset a password or contact support: the content rules
-  must refuse a web address, an email address, a phone number and a request for a code or password in them.
-- **1.6.** Ten seller and agent mails have no editable part: show them, and say why. Name the state of `welcome.seller`.
+  must refuse a web address, an email address, a phone number and a request for a code or password in them. Refuse as well:
+  a request for payment or bank details, words that imitate a locked label ("The reason from Mondapac", which stands beside
+  the open sentence of `seller-suspended`), words that contradict a locked sentence ("you can sell now" in `welcome.seller`,
+  `approval`), and a text without real words (".").
+- **1.6.** Ten seller and agent mails have no editable part: show them, and say why. Name the state of `welcome.seller`. Show an open
+  sentence inside its whole paragraph, so that a contradiction with the locked words beside it is seen.
 - **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
   `version` too, so accept a version greater than the last one, not the next one.
 - **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
