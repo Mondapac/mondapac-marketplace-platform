@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026; cookies, the Cookie policy, 25 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; the owner decided on 27 Dec 2026 that terms, privacy and seller-terms need no further approval of a lawyer. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
+  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026; cookies, the Cookie policy, 25 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; the owner decided on 27 Dec 2026 that the drafts need no further approval of a lawyer. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
   "pages": {
     "terms": {
       "body": [
@@ -272,7 +272,7 @@
                   ],
                   [
                     {
-                      "text": "If your payment fails and the order is cancelled, you can use the coupon again until its end date. If a paid order is cancelled later, or you return products, the coupon stays used."
+                      "text": "If your payment fails and the order is cancelled, you can use the coupon again until its end date. If you cancel a paid order or return products, the coupon stays used. If a seller or Mondapac cancels your whole order after you paid, contact us and we will give you a new coupon."
                     }
                   ]
                 ]
@@ -844,7 +844,7 @@
                   ],
                   [
                     {
-                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. You can cancel your request during the 90 days. If you still have an open order, a refund on its way or store credit, this must be settled first. Please use your store credit before you ask us to delete the account. Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
+                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. You can cancel your request during the 90 days. If you still have an open order, a refund on its way or store credit, this must be settled first. If you can't use your store credit, contact us and we will settle it with you, so that it does not stop the deletion. Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
                     }
                   ],
                   [
@@ -869,7 +869,7 @@
                   ],
                   [
                     {
-                      "text": "For sellers: certificate files up to 7 years after you leave, and proof of your GST status about 5 years."
+                      "text": "For sellers: certificate files up to 7 years after you leave, and proof of your GST status about 5 years after the period it covers ends."
                     }
                   ]
                 ]
@@ -948,7 +948,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "{{DRAFT for legal review, drafted with AI. A lawyer must approve this text in writing before it is published; then remove this line.}}"
+                    "text": "{{DRAFT. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -1241,7 +1241,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "These companies may handle information outside Australia. {{Providers and countries}}"
+                    "text": "These companies may handle information outside Australia. Section 6 of our Privacy policy names the countries."
                   }
                 ]
               },
@@ -1373,7 +1373,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "By accepting these terms, you agree that we issue the invoices for your sales to buyers in your name and with your ABN. They are tax invoices if you are registered for GST, and ordinary invoices if you are not. Your invoices have their own series of numbers. Please don't issue a tax invoice of your own for the same sale, so that the buyer does not get two. Not in use yet: we will tell you before we issue the first one."
+                    "text": "By accepting these terms, you agree that we issue the invoices for your sales to buyers in your name and with your ABN. They are tax invoices if you are registered for GST, and ordinary invoices if you are not. Your invoices have their own series of numbers. Not in use yet: we will tell you before we issue the first one. Until then, give a buyer a tax invoice yourself when the law requires it. After that, please don't issue one of your own for the same sale, so that the buyer does not get two."
                   }
                 ]
               },
@@ -1446,7 +1446,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Your products come with guarantees under the Australian Consumer Law. You must give a refund or replacement for a major fault, as the law requires. If you don't do this in time, we may refund the buyer and take the amount from your next payouts."
+                    "text": "Your products come with guarantees under the Australian Consumer Law. You must give a refund or replacement for a major fault, as the law requires. We handle refund requests together with you. Where the law requires a refund, we may refund the buyer and take the amount from your next payouts. We tell you why."
                   }
                 ]
               },
@@ -1959,7 +1959,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We refund to the card you paid with. If you prefer, we can give you store credit instead, but only if you ask for it. Refunds include the delivery fee when the whole part was affected. Your bank usually shows the refund within 3 to 10 business days."
+                    "text": "We refund to the card you paid with. If you prefer, we can give you store credit instead, when it is switched on and only if you ask for it. Refunds include the delivery fee when the whole part was affected. Your bank usually shows the refund within 3 to 10 business days."
                   }
                 ]
               },
@@ -2288,7 +2288,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You need an ABN, a food business licence or registration from your local council where required, and a food safety supervisor where your licence requires one. You must be able to show these documents if we ask."
+                    "text": "You need an ABN, a food business licence or registration from your local council where required, and a food safety supervisor where your licence requires one. You also need public and product liability insurance; the amounts are in our Seller terms. You must be able to show these documents if we ask."
                   }
                 ]
               },

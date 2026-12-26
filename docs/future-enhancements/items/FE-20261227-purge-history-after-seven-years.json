@@ -2,7 +2,7 @@
   "id": "FE-20261227-purge-history-after-seven-years",
   "area": "users",
   "title": "Delete old marketing, points and invite history after 7 years",
-  "desc": "The AU Privacy draft (section 8) says that the record of marketing choices and the history of points and invites are kept up to 7 years, and certificate files of a seller up to 7 years after the seller leaves. No job deletes them yet (marketing_consent_changes, points rows, promotions referrals, certificate files). FE-20261225-points-closed-accounts-retention is the points part.",
+  "desc": "The AU Privacy draft (section 8) says that the record of marketing choices and the history of points and invites are kept up to 7 years, and certificate files of a seller up to 7 years after the seller leaves. No job deletes them yet (marketing_consent_changes, points rows, promotions referrals, certificate files). FE-20261225-points-closed-accounts-retention is the points part. Before points go on: the free note of an over-limit points correction stays in system_requests after an account is erased (Hassan).",
   "src": "Owner decision of 27 Dec 2026: the team fills the gaps of the legal drafts",
   "date": "2026-12-27",
   "trig": "Before the oldest of these rows is 7 years old",

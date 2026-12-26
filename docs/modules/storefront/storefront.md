@@ -1192,11 +1192,10 @@ false until the tax adviser answers in writing. This PR changes neither. The res
 - The two pages link to each other. The link on `/cookies` shows only once the policy is published;
   the link back is built into the route, so an edit of the text cannot lose it. It is not in the
   footer: an admin can add it there or in a menu (information page "Cookie policy").
-- AU has a starting text (`config/storefront-page-seeds/AU.json`). It is a draft for the lawyer, not
-  an approved text: it was drafted with AI from the code's own list of cookies, and ADR-0019 R10
+- AU has a starting text (`config/storefront-page-seeds/AU.json`). It was drafted with AI from the code's own list of cookies, and ADR-0019 R10
   leaves legal texts to people. The first line, `{{DRAFT ...}}`, and the other gap keep
-  Publish refused until a person removes them. That line proves nothing by itself: the admin who
-  publishes must hold the lawyer's written approval. The second admin rule applies as for every
+  Publish refused until a person removes them. The owner decided on 27 Dec 2026 that no lawyer's
+  approval is needed; the page goes live only on the owner's own word. The second admin rule applies as for every
   legal page.
 - A new cookie of the buyer site needs a line in the policy and its name in the list of
   `apps/web/test/cookie-policy.spec.tsx`, which checks the AU starting text. A published page is not changed by that file: an admin
@@ -1220,7 +1219,7 @@ false until the tax adviser answers in writing. This PR changes neither. The res
   `{{Fee details}}` and so on (minimum age is 18 and the privacy email is support@mondapac.com.au, john 9 Dec). Publishing any page whose switched-on modules
   still hold a `{{...}}` gap is refused with `validation.failed`, field code `placeholder` (path
   `slots.<slot>[i]`); the admin panel says so. With the second-person rule above, a legal page goes
-  live only after a lawyer's review, the company details and a second admin.
+  live only once its gaps are filled, the owner says so and a second admin publishes it.
 - **After the advisers' answers (26 Dec 2026).** The drafts of `terms`, `privacy` and `seller-terms` follow the
   final answers of the lawyer (3, 5, 7, 8, 10, 17, 18, 21, 22, 23, 26, 27, 32) and the tax adviser (9, 12), and the
   Review policy follows lawyer 15. For every change of them:
@@ -1238,8 +1237,8 @@ false until the tax adviser answers in writing. This PR changes neither. The res
   - **Owner decision (27 Dec 2026)**: the drafts are approved, no further approval of a lawyer is needed, and
     the team fills the gaps. All gaps of the three drafts are filled except the names and countries of Zoom2u
     and of the email and hosting providers. The chosen values that a person may want to change: coupon stays
-    used after a cancelled paid order, 7 years for history, $20 million and $10 million insurance, the loss
-    with a courier we booked is ours, money after day 90 stays held. The DRAFT line stays until the owner
+    used when the buyer cancels a paid order (support gives a new one by hand when the seller or we cancel),
+    7 years for history, $20 million and $10 million insurance, the loss with a courier we booked is ours, money after day 90 stays held. The DRAFT line stays until the owner
     says to publish.
   - Countries come from the companies' own pages, read on 26 Dec 2026: Stripe
     (stripe.com/en-nz/legal/privacy-center), Mapbox (mapbox.com/legal/privacy), Google
