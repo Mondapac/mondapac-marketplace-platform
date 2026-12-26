@@ -2208,7 +2208,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.point_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.accounts': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['active_at', 'available', 'closed_at', 'ends_at', 'last_seq', 'pending'],
+      columnUpdate: [
+        'active_at',
+        'available',
+        'closed_at',
+        'ended_at',
+        'ended_points',
+        'ends_at',
+        'last_seq',
+        'pending',
+      ],
     },
     'loyalty.order_points': {
       table: ['INSERT', 'SELECT'],

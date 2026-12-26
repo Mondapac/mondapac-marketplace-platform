@@ -16,7 +16,8 @@ import {
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
-import type { ProgramSettings } from './ports/loyalty-policy';
+import { announcedEnd, lifeOf } from './points-life-now';
+import { isOpen } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 
@@ -24,10 +25,6 @@ import { reasonOf } from './run-tally';
 // writes down what was promised; `make-reward.ts` makes the reward right after, as the system.
 
 const logger = new Logger('LoyaltyRedeem');
-
-/** Both switches of the Market's config, as for giving points (R12). */
-export const isOpen = (settings: ProgramSettings | null): settings is ProgramSettings =>
-  settings !== null && settings.enabled && settings.taxConfirmed;
 
 /**
  * Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. One
@@ -169,6 +166,8 @@ export async function viewMyPoints(
       const taken = await deps.redemptions.takenSince(market, accountId, since);
       const { on } = await deps.redemptions.switchState(market);
       const available = account?.available ?? 0n;
+      const life = await lifeOf(deps, market);
+      const endsAt = life && account && announcedEnd(account, life, now);
       const standingOf = (reward: Reward): RewardStanding => {
         if (!on || !offered.has(reward.id)) return 'NOT_AVAILABLE';
         const limit = limitReached(reward, taken, now, settings.timeZone);
@@ -185,11 +184,7 @@ export async function viewMyPoints(
           .sort((a, b) => a.points - b.points)
           .map((reward) => ({ reward, standing: standingOf(reward) })),
         expiryMonths: version?.expiryMonths ?? null,
-        // Nothing ends while the rewards are stopped.
-        endsOn:
-          on && account !== null && account.endsAt !== null && available > 0n
-            ? lastDayOf(account.endsAt, settings.timeZone)
-            : null,
+        endsOn: endsAt && lastDayOf(endsAt, settings.timeZone),
         activities: await myActivities(deps, market, accountId, terms, now, {
           timeZone: settings.timeZone,
           hasOrdered,

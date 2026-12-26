@@ -46,6 +46,7 @@ export class InMemoryPoints implements PointsRepository {
         closedAt: null,
         activeAt: create.at,
         endsAt: null,
+        ended: null,
       });
     }
     return Promise.resolve(this.accounts.get(accountId) ?? null);

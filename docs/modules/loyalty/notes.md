@@ -361,18 +361,24 @@ row, and the account goes on.
   paid while the program is off and one refunded later; and points an admin gives by hand. Points taken by
   hand, a redemption and points that come back from one do not. Without a value the account counts from
   `created_at`.
-- **`loyalty.end-unused-points`** (every hour) writes `accounts.ends_at` when 30 days are left, and ends the
-  points when it has come. An end is never written nearer than 30 days, however late it is found, and one
-  that is written never comes nearer. So there is always time for both reminders.
+- **`loyalty.end-unused-points`** (every hour) writes `accounts.ends_at` when 30 days are left, and takes the
+  points 48 hours after it: an order of the last day may be paid, or its event handled, only later. Buyers
+  are told the day itself. An order event that is later still restores nothing; an admin corrects it.
+  An end is never written nearer than 30 days, however late it is found, and one that is written never
+  comes nearer. So there is always time for both reminders.
+- **A refund after the end** takes its share back and undoes as much of the end (an EXPIRY above zero), or the
+  same points would go twice. `accounts.ended_points` holds what can still be undone, of points given up to
+  `ended_at`. When some points were used and some ended, the ended ones count first, for the buyer.
+- **Points that come back** from a reward that could not be made take the end off: 30 days start again.
 - **Points on their way** stop it: they are of a purchase that is not over.
 - **A published change of `expiry_months`** counts from the day it starts. A shorter life ends nothing before.
 - **Nothing ends while a buyer could not use the points:** the program is off, the tax answer is missing, an
-  admin stopped the rewards, `loyalty.lossNoticeOn` is off, or no version is in force. The job then takes
-  every written end off, and later the 30 days start again.
+  admin stopped the rewards, `loyalty.lossNoticeOn` is off, or no version with a reward that is
+  on is in force. The job then takes every written end off, and later the 30 days start again.
+- **An order from the platform's own shop** counts as a purchase like any other.
 - **The reminders** are sent by notifications, about 30 and 7 days before
   ([points-end-reminders.md](../notifications/points-end-reminders.md)). They ask `LOYALTY_ENDING_FACADE`.
-  The points end also when a mail never left: there is no address, or the provider refused it for weeks. A
-  failed run of the reminders is a failed job.
+  The points end also when a mail never left (FE-20261226-points-end-without-reminder).
 - `GET loyalty/mine` has `endsOn`, the last day, and Your rewards shows it in place of how long points stay.
 - For PR 6.9: "points that end within 30 days" are the accounts with `ends_at`.
 
@@ -384,11 +390,12 @@ a late order event writes nothing. A redemption that is HELD ends without its re
 
 ## Deploy
 
-PR 6.7: migration `loyalty_points_end`, then API and worker together, then the site. `down.sql` refuses while
+PR 6.7: migration `loyalty_points_end`, then API and worker together, then the site. Keep the program off until
+every node runs it: an older one does not remember a purchase. `down.sql` refuses while
 buyers have points. Do not roll the code back past PR 6.7 while the program is on: older code does not
 remember a purchase, so points could end too early later. Turn the program off first, and before it is on
-again run `UPDATE loyalty.accounts SET active_at = now(), ends_at = NULL WHERE closed_at IS NULL` as the
-migration role.
+again set `active_at = now(), ends_at = NULL` on every open row of `loyalty.accounts` as the migration role, some
+5,000 accounts per transaction, by `account_id`: one update of all holds their locks too long.
 
 PR 6.6: migration `loyalty_corrections`, then API and worker together, then the admin panel. `down.sql` refuses
 once a correction exists, and otherwise forgets the level of the warning; from then on never roll the code back past PR 6.6: older code does not blank the notes

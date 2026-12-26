@@ -279,6 +279,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       closedAt: null,
       activeAt: before,
       endsAt: days(10),
+      ended: null,
     });
     arrange();
     await earn(order(part(goods)));

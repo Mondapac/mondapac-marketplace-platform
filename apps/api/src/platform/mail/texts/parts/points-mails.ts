@@ -145,7 +145,7 @@ export const MAIL_PARTS = {
         id: 'keep-them',
         type: 'paragraph',
         name: 'How to keep them',
-        text: 'You keep them if you place an order by then. You can also use them for a reward.',
+        text: 'You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.',
         lock: 'condition',
       },
       {

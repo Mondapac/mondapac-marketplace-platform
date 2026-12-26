@@ -38,7 +38,7 @@ import type { MembersDependencies, MembersFailure } from './members-dependencies
 import type { MemberName } from './ports/member-peers';
 import type { MemberEntry, MemberPoints } from './ports/member-points.reader';
 import { invalid, proofOf, spendProof } from './program-flow';
-import { isOpen } from './redeem-flow';
+import { isOpen } from './ports/loyalty-policy';
 
 // The members of the points program for admins (marketing PR 6.6): the super list with its export, one
 // member with the ledger, and what the customers module asks. A name is read from identity for the rows

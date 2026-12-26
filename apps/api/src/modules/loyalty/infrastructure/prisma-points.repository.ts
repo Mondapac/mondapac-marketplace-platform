@@ -28,6 +28,7 @@ const accountOf = (row: Prisma.LoyaltyAccountGetPayload<object>): PointsAccount 
   closedAt: instantOrNull(row.closedAt),
   activeAt: toInstant(row.activeAt ?? row.createdAt),
   endsAt: instantOrNull(row.endsAt),
+  ended: row.endedAt && { points: row.endedPoints, at: toInstant(row.endedAt) },
 });
 
 const partOf = (row: Prisma.LoyaltyOrderPointsGetPayload<object>): OrderPoints => ({
@@ -202,6 +203,8 @@ export class PrismaPointsRepository implements PointsRepository {
         closedAt: dateOrNull(account.closedAt),
         activeAt: toDate(account.activeAt),
         endsAt: dateOrNull(account.endsAt),
+        endedPoints: account.ended?.points ?? 0n,
+        endedAt: dateOrNull(account.ended?.at ?? null),
       },
     });
   }

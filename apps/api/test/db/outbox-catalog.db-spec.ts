@@ -631,7 +631,7 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
   // Marketing PR 6.7: the accounts whose points end soon.
   'loyalty.accounts_ending_idx':
-    'CREATE INDEX accounts_ending_idx ON loyalty.accounts USING btree (market_id, account_id) WHERE (ends_at IS NOT NULL)',
+    'CREATE INDEX accounts_ending_idx ON loyalty.accounts USING btree (market_id, account_id) WHERE ((ends_at IS NOT NULL) AND (closed_at IS NULL))',
   // Marketing PR 6.5: an activity gives its points once for what it was for.
   'loyalty.activity_awards_live_key':
     "CREATE UNIQUE INDEX activity_awards_live_key ON loyalty.activity_awards USING btree (market_id, account_id, kind, subject) WHERE (state <> 'ENDED'::text)",

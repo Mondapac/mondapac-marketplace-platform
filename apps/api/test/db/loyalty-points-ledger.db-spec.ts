@@ -12,7 +12,7 @@ import {
 } from '../../src/modules/loyalty/application/points-ledger';
 import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cases/forget-points-buyer.use-case';
 import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
-import type { PartFacts } from '../../src/modules/loyalty/domain/ledger';
+import { endPoints, type PartFacts } from '../../src/modules/loyalty/domain/ledger';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
@@ -254,6 +254,28 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       placedAt: T0,
     });
     expect(await found(T0)).toEqual([]);
+  });
+
+  it('undoes the end of points whose order is refunded later', async () => {
+    const accountId = next<'Account'>();
+    const given = gift({ accountId, ...one() });
+    const { sellerOrderId } = given.parts[0]!;
+    await giveForOrder(deps, market, given);
+    await settlePart(deps, market, sellerOrderId, facts({ final: true }));
+    const repository = new PrismaPointsRepository(db.service, ids);
+    await db.unitOfWork.run(market, async () => {
+      const ended = endPoints((await repository.lockAccount(market, accountId, null))!, T0);
+      await repository.saveMovement(market, ended.account, ended.entries, T0);
+      return ok(undefined);
+    });
+    expect(await account(accountId)).toMatchObject({ available: '0' });
+    await settlePart(deps, market, sellerOrderId, facts({ refundedGoods: 8000n, final: true }));
+    expect(await account(accountId)).toMatchObject({ available: '0' });
+    expect((await entries(accountId)).slice(-3).map(({ kind, delta }) => [kind, delta])).toEqual([
+      ['EXPIRY', '0/-160'],
+      ['REVERSAL', '0/-160'],
+      ['EXPIRY', '0/160'],
+    ]);
   });
 
   it('keeps two orders of one buyer apart when they come at once', async () => {

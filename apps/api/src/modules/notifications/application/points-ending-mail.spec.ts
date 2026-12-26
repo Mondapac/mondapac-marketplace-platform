@@ -29,7 +29,7 @@ describe('the reminder that points end', () => {
         '',
         'You have 1,240 Mondapoint points. They end at the end of 12 March 2027. Points end after 12 months without an order.',
         '',
-        'You keep them if you place an order by then. You can also use them for a reward.',
+        'You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.',
         '',
         'See your points (you will be asked to sign in):',
         URL,

@@ -14,6 +14,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { PointsAccount } from '../domain/ledger';
 import { lastDayOf } from '../domain/points-life';
+import type { Reward } from '../domain/rewards';
 import { ConfigLoyaltyPolicy } from '../infrastructure/config-loyalty-policy';
 import { END_POINTS_PAGE, type EndPointsDependencies } from './end-points-flow';
 import { InMemoryPoints } from './testing/in-memory-points';
@@ -48,13 +49,21 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
   let settings: { enabled?: boolean; taxConfirmed?: boolean; lossNoticeOn?: boolean };
   let deps: EndPointsDependencies;
 
-  const publish = (expiryMonths: number, effectiveFrom = clock.now()) =>
+  const reward: Reward = {
+    id: buyer(98) as string as Reward['id'],
+    on: true,
+    points: 600,
+    perMonth: null,
+    perYear: null,
+    benefit: { kind: 'STORE_CREDIT', amountMinor: 500n },
+  };
+  const publish = (expiryMonths: number, effectiveFrom = clock.now(), rewards = [reward]) =>
     programs.versions.push({
       version: programs.versions.length + 1,
       currency,
       effectiveFrom,
       rows: [],
-      rewards: [],
+      rewards,
       expiryMonths,
       activities: null,
       worse: false,
@@ -71,6 +80,7 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
       closedAt: null,
       activeAt: T0,
       endsAt: null,
+      ended: null,
       ...over,
     });
   const run = async () => {
@@ -133,8 +143,11 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
     await run();
     expect(of(ALICE).available).toBe(500n);
     noon(last.add({ days: 1 }).toString());
-    // Over, but not taken yet: nobody is reminded of it.
+    // Over, but not taken yet, for an order of the last day that comes late: nobody is reminded of it.
     expect(await soon()).toMatchObject({ value: { buyers: [] } });
+    expect(await run()).toMatchObject({ done: 0 });
+    expect(of(ALICE).available).toBe(500n);
+    noon(last.add({ days: 3 }).toString());
     expect(await run()).toMatchObject({ done: 1 });
     expect(of(ALICE)).toMatchObject({ available: 0n, endsAt: null, closedAt: null });
     expect(points.entries).toEqual([
@@ -161,6 +174,7 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
     ['the program is off', () => (settings = { ...settings, enabled: false })],
     ['the tax answer is missing', () => (settings = { ...settings, taxConfirmed: false })],
     ['buyers are not told of a loss', () => (settings = { ...settings, lossNoticeOn: false })],
+    ['no reward is on', () => publish(12, clock.now(), [{ ...reward, on: false }])],
     ['an admin stopped the rewards', () => redemptions.switches.push({ version: 1, on: false })],
   ])('ends nothing while %s, and gives 30 new days afterwards', async (_name, stop) => {
     noon(last.subtract({ days: 10 }).toString());
@@ -173,6 +187,7 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
     expect(of(ALICE)).toMatchObject({ available: 500n, endsAt: null });
     settings = kept;
     redemptions.switches.push({ version: 2, on: true });
+    publish(12);
     await run();
     expect(lastDayOf(of(ALICE).endsAt!, timeZone)).toBe(last.add({ days: 35 }).toString());
   });

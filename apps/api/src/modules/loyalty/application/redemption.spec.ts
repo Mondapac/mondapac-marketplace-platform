@@ -119,6 +119,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       closedAt: null,
       activeAt: T0,
       endsAt: null,
+      ended: null,
     });
 
   beforeEach(() => {
@@ -309,8 +310,17 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       expect(await seen()).toBeNull();
       const { timezone } = markets.get(market.marketId);
       const endsAt = Temporal.PlainDate.from('2027-03-13').toZonedDateTime(timezone).toInstant();
-      points.accounts.set(BUYER, { ...points.accounts.get(BUYER)!, endsAt });
+      points.accounts.set(BUYER, {
+        ...points.accounts.get(BUYER)!,
+        activeAt: T0.subtract({ hours: 24 * 400 }),
+        endsAt,
+      });
       expect(await seen()).toBe('2027-03-12');
+      // Points that come back from a reward that failed get their 30 days again.
+      refusal = { retry: false, code: 'wallet.cap-exceeded' };
+      expect(await make(await held())).toBe('returned');
+      expect(points.accounts.get(BUYER)).toMatchObject({ available: 1000n, endsAt: null });
+      points.accounts.set(BUYER, { ...points.accounts.get(BUYER)!, endsAt });
       redemptions.switches.push({ version: 1, on: false });
       expect(await seen()).toBeNull();
     });

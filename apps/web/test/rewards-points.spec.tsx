@@ -253,13 +253,16 @@ describe('the points on the Rewards page', () => {
   });
 
   it('says the last day of points that end soon, instead of how long points stay', async () => {
-    answers[POINTS] = mine({ endsOn: '2027-03-12' });
+    answers[POINTS] = mine({ endsOn: '2027-03-12', rewards: [] });
     await draw();
     const points = within(await section());
     expect(
-      points.getByText('Your points end on March 12, 2027. To keep them, place an order by then.'),
+      points.getByText(
+        'Your points end on March 12, 2027. To keep them, place and pay for an order by then.',
+      ),
     ).toBeTruthy();
     expect(points.queryByText(/^Your points stay/u)).toBeNull();
+    expect(points.queryByText(/Your points are safe/u)).toBeNull();
   });
 
   describe('with more ways to earn', () => {

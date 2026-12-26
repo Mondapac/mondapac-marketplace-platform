@@ -196,7 +196,7 @@ export function Points({
       </div>
       <h3>{t('use-title')}</h3>
       {rewards.length === 0 ? (
-        <p className="rw-note">{t('nothing')}</p>
+        <p className="rw-note">{t(endsOn === null ? 'nothing' : 'nothing-now')}</p>
       ) : (
         <ul className="pt-list">
           {rewards.map((reward) => (

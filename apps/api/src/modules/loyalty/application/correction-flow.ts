@@ -25,7 +25,7 @@ import { adminOf } from './caller';
 import type { MembersDependencies, MembersFailure } from './members-dependencies';
 import type { ProgramSettings } from './ports/loyalty-policy';
 import { invalid, proofOf, spendProof } from './program-flow';
-import { isOpen } from './redeem-flow';
+import { isOpen } from './ports/loyalty-policy';
 
 // Points an admin gives a buyer or takes by hand (marketing plan section 10; PR 6.6). Every change is
 // a row of the ledger with a reason, spends a fresh two-step code, and is refused for the admin's own

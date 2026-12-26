@@ -1,5 +1,5 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { EndingPoints, EndingPointsPage } from '../contracts/loyalty-ending.facade';
 import { endPoints, type PointsAccount } from '../domain/ledger';
@@ -9,7 +9,7 @@ import type { ProgramPolicy } from './ports/loyalty-policy';
 import type { PointsRepository } from './ports/points.repository';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
-import { isOpen } from './redeem-flow';
+import { announcedEnd, lifeOf, sameEnd } from './points-life-now';
 
 // The end of points that nobody used (marketing plan section 10; PR 6.7). An end is written on the
 // account some 30 days ahead, which is what the reminders and the buyer's page read, and the points end
@@ -29,27 +29,11 @@ export interface EndPointsDependencies {
 export const END_POINTS_PAGE = 200;
 export const MAX_ENDING_PAGE = 500;
 
-/** How long points last now; null: nothing ends. Inside a unit. */
-async function lifeOf(
-  { policy, programs, redemptions, clock }: EndPointsDependencies,
-  market: MarketContext,
-): Promise<PointsLife | null> {
-  const settings = policy.program(market);
-  if (!isOpen(settings) || !settings.lossNoticeOn) return null;
-  if (!(await redemptions.switchState(market)).on) return null;
-  const now = clock.now();
-  const version = await programs.inForce(market, now);
-  if (version === null) return null;
-  const next = await programs.scheduled(market, now);
-  return {
-    timeZone: settings.timeZone,
-    months: version.expiryMonths,
-    next: next && { months: next.expiryMonths, from: next.effectiveFrom },
-  };
-}
-
-const sameEnd = (a: PointsAccount['endsAt'], b: PointsAccount['endsAt']) =>
-  a === null || b === null ? a === b : a.equals(b);
+/**
+ * Points are taken this long after their last day, which stays the day buyers are told: an order placed
+ * on it may be paid, or its event handled, only later.
+ */
+export const TAKEN_AFTER = { hours: 48 };
 
 /** The accounts of a page that need a change, and where the next page starts; null: this was the last. */
 export function readEndsToWrite(
@@ -87,14 +71,15 @@ export function readEndsToWrite(
 function needsChange(
   account: PointsAccount,
   life: PointsLife | null,
-  now: ReturnType<Clock['now']>,
+  now: Temporal.Instant,
 ): boolean {
   const end = life && plannedEnd(account, life, now);
-  return !sameEnd(end, account.endsAt) || isOver(end, now);
+  return !sameEnd(end, account.endsAt) || isDue(end, now);
 }
 
-const isOver = (end: PointsAccount['endsAt'], now: ReturnType<Clock['now']>): boolean =>
-  end !== null && end.epochMilliseconds <= now.epochMilliseconds;
+/** Whether the points are to be taken now. */
+const isDue = (end: PointsAccount['endsAt'], now: Temporal.Instant): boolean =>
+  end !== null && Temporal.Instant.compare(end.add(TAKEN_AFTER), now) <= 0;
 
 /** Writes the end of one account's points, or ends them. Everything is read again under its lock. */
 export async function writeEnd(
@@ -109,8 +94,8 @@ export async function writeEnd(
     const life = await lifeOf(deps, market);
     if (!needsChange(account, life, now)) return ok(undefined);
     const end = life && plannedEnd(account, life, now);
-    const { account: after, entries } = isOver(end, now)
-      ? endPoints(account)
+    const { account: after, entries } = isDue(end, now)
+      ? endPoints(account, now)
       : { account: { ...account, endsAt: end }, entries: [] };
     await deps.points.saveMovement(market, after, entries, now);
     return ok(undefined);
@@ -120,13 +105,11 @@ export async function writeEnd(
 function endingOf(
   account: PointsAccount,
   life: PointsLife,
-  now: ReturnType<Clock['now']>,
+  now: Temporal.Instant,
 ): EndingPoints | null {
-  const { accountId, available, endsAt } = account;
-  // An end that no longer holds is not announced: the job takes it off or moves it.
-  if (endsAt === null || isOver(endsAt, now) || !sameEnd(plannedEnd(account, life, now), endsAt)) {
-    return null;
-  }
+  const endsAt = announcedEnd(account, life, now);
+  if (endsAt === null) return null;
+  const { accountId, available } = account;
   return { accountId, points: available, endsAt, months: endOf(account.activeAt, life).months };
 }
 

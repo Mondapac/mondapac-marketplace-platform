@@ -28,6 +28,7 @@ const account = (over: Partial<PointsAccount> = {}): PointsAccount => ({
   closedAt: null,
   activeAt: BOUGHT,
   endsAt: null,
+  ended: null,
   ...over,
 });
 /** The start of 16 March 2028 in Sydney, which is on summer time. */
@@ -107,12 +108,14 @@ describe('a purchase', () => {
 
 describe('the end itself', () => {
   it('takes the usable points in one entry, and the account goes on', () => {
-    const { account: after, entries } = endPoints(account({ endsAt: END }));
-    expect(after).toEqual(account({ available: 0n, lastSeq: 5n }));
+    const { account: after, entries } = endPoints(account({ endsAt: END }), END);
+    expect(after).toEqual(
+      account({ available: 0n, lastSeq: 5n, ended: { points: 100n, at: END } }),
+    );
     expect(entries).toEqual([
       expect.objectContaining({ kind: 'EXPIRY', availableDelta: -100n, sourceStep: 5n }),
     ]);
-    expect(endPoints(after).entries).toEqual([]);
-    expect(endPoints(account({ available: -3n })).entries).toEqual([]);
+    expect(endPoints(after, END).entries).toEqual([]);
+    expect(endPoints(account({ available: -3n }), END).entries).toEqual([]);
   });
 });
