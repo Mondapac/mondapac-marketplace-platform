@@ -301,7 +301,7 @@ describe('GST card', () => {
     const late = answer({ deadline: '2026-01-08T03:00:00Z' });
     for (const over of [{ buying: open }, { buying: off }, { buying: open, answer: late }]) {
       mount(view(over));
-      expect(screen.getByText(/^Buyers can still buy from this seller\./)).toBeTruthy();
+      expect(screen.getByText(/^This difference does not stop buyers\./)).toBeTruthy();
       cleanup();
     }
     mount(view({ buying: open }));
@@ -311,7 +311,7 @@ describe('GST card', () => {
     const settled = answer({ state: 'settled', settledBy: 'register', deadline: null });
     for (const over of [{ buying: null }, { buying: open, answer: settled }]) {
       mount(view(over));
-      expect(screen.queryByText(/can still buy/)).toBeNull();
+      expect(screen.queryByText(/does not stop buyers/)).toBeNull();
       cleanup();
     }
   });
@@ -319,7 +319,7 @@ describe('GST card', () => {
   it('gives a closed seller no date: no time is left', () => {
     mount(view({ buying: { enforced: true, reason: 'not-settled' } }));
     expect(screen.getByText("Fix the seller's answer or confirm it with evidence.")).toBeTruthy();
-    expect(screen.queryByText(/by 8 Jan 2027|can still buy/)).toBeNull();
+    expect(screen.queryByText(/by 8 Jan 2027|does not stop buyers/)).toBeNull();
   });
 
   it('asks the register once and reads the page again', async () => {

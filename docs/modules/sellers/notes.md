@@ -538,7 +538,8 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   (`not-registered`).
 - **What only warns** (decision 3.8, the lawyer's answer of 26 Dec 2026). A settled answer that a later check contradicts
   never closes a seller, also after its deadline. `GET sellers/own-buying-status` answers `warning` with `settleBy` and
-  `overdue`, whether or not the switch is on, and Home shows it; the admin's GST card says that buyers can still buy. An answer
+  `overdue`, whether or not the switch is on, and Home shows it; the admin's GST card says that the difference does not stop buyers. While the switch is
+  off, a never-settled answer that differs is warned about too; a closed seller sees the reason of the closing instead. An answer
   that was never settled stays `not-settled`, also when the register differs. The CHECK of `buying_gate_states` still
   allows the old reason `difference-overdue`; nothing writes it, and a row that has it reads as closed, so the next sweep opens it.
 - **Two answers.** `sellingEligibility` gives `eligible` (may sell now) and `approved` (the answer without the GST
@@ -565,5 +566,6 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   where a business number is optional. FE-20261226-buying-gate-quick-reopen: a seller settled between two sweeps can stay out
   of the lists until the six-hourly rebuild. A closed shop also holds referral rewards for an admin's review
   (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
-- **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels. A local Market copy
+- **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
+  every node and both panels run decision 3.8. **The words of the warning need john's approval before the release**, because no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.

@@ -218,6 +218,7 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
 
     it('closes nobody while the switch is off, but still warns about a difference', async () => {
       gate.on = false;
+      gate.topicFails = true;
       expect(await own(approve())).toEqual(ok(OPEN));
       const difference = { since: NOW, deadline: NOW };
       const facts = { registered: false, standing: { settled: null, difference } };

@@ -35,12 +35,14 @@ describe('the notice of a store closed for buying (tax section PR 0.6)', () => {
     show({ ...warning, overdue: false });
     expect(screen.getByRole('status').textContent).toMatch(/^Settle your GST status by 9 Jan 2027/);
     expect(screen.getByRole('status').textContent).toMatch(/Buyers can still buy/);
-    expect(screen.getByRole('status').textContent).toContain(copy.todo.send);
+    expect(screen.getByRole('status').textContent).toContain(copy.todo.warning);
     expect(screen.getByRole('status').textContent).not.toContain(copy.still);
     cleanup();
     show({ ...warning, overdue: true }, 'Pacific/Pago_Pago', '');
-    expect(screen.getByRole('status').textContent).toMatch(/^Your GST status is still not settled/);
-    expect(screen.getByRole('status').textContent).toMatch(/due by 8 Jan 2027.*can still buy/);
+    expect(screen.getByRole('status').textContent).toMatch(
+      /^Your GST status was due by 8 Jan 2027/,
+    );
+    expect(screen.getByRole('status').textContent).toMatch(/still shows.*can still buy/);
     expect(screen.queryByRole('link')).toBeNull();
   });
 

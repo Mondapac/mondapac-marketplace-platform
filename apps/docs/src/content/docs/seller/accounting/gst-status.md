@@ -26,7 +26,9 @@ When you apply, you tell us whether you are registered for GST. The tax on your 
 
 We can compare your settled GST status with the business register again. If the register then shows a different status, you get a **warning**. Buyers can still buy from your store, also after the date in the warning has passed. Settle it all the same: the GST on your orders follows the status you gave us, so a wrong status means wrong GST.
 
-This warning is on, also while the rule that closes a store is off.
+If you are no longer registered for GST, email us that too. We then record it. While the rule that closes a store is on, buying closes for now when we do.
+
+The warning itself does not depend on that rule. While the rule is off, you can also get it when your status was never confirmed.
 
 ## What stops, and what goes on
 
@@ -54,14 +56,14 @@ If you are not sure whether you must be registered, ask your accountant. Mondapa
 | "We don't have your GST status yet." | Your application had no answer | Email us your status with a document |
 | "Your GST status is not confirmed yet." | Nobody has confirmed your answer yet | Email us a document that shows it |
 | "Settle your GST status by" and a date | The register shows a different status now. Buyers can still buy | Email us a document before that date. The date does not move |
-| "Your GST status is still not settled" | The date has passed, and the register still shows a different status. Buyers can still buy | Email us a document now |
-| "Buyers can't buy from stores without GST registration yet." | You are not registered for GST, and we are not ready for that yet | Nothing now. Email us only if you are registered now |
+| "Your GST status was due by" and a date | The date has passed, and the register still shows a different status. Buyers can still buy | Email us a document now |
+| "Buyers can't buy from stores without GST registration yet." | You are not registered for GST, and we are not ready for that yet | Email us if you are registered now |
 
 ## Example
 
 Omar told us that he is registered for GST. On 25 December the business register shows "not registered". His **Dashboard** says "Settle your GST status by 8 Jan 2027, 1:00 pm AEST". Buyers can still buy from him.
 
-He emails the letter from the tax office on 3 January. We confirm his answer the next day, and the notice disappears. Without the letter, the warning would have stayed and become stronger on 8 January. Buyers could have bought from him all the time.
+He emails the letter from the tax office on 3 January. We confirm his answer the next day, and the notice disappears. Without the letter, the warning would have stayed, and after 8 January it would say that the date has passed. Buyers could have bought from him all the time.
 
 ## If something goes wrong
 

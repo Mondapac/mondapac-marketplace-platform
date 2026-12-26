@@ -4107,7 +4107,7 @@
       "buying": {
         "closed": "Buyers can't buy from this seller",
         "meanwhile": "The seller stays approved: it can prepare products, send its orders and get paid. Buyers are not told why.",
-        "open": "Buyers can still buy from this seller. The seller sees a warning on its Dashboard.",
+        "open": "This difference does not stop buyers. The seller sees a warning on its Dashboard.",
         "off": "The rule that closes a store for buying is off in this market. If it were on, buyers couldn't buy from this seller.",
         "reason": {
           "no-answer": "There is no GST answer yet.",
@@ -26793,7 +26793,7 @@
     },
     "days": {
       "label": "Time to settle a GST difference",
-      "help": "How long a seller gets when the business register shows a different GST status. Buyers can still buy after that. A date already given does not move.",
+      "help": "How long a seller gets when the business register shows a different GST status. Passing the date does not stop buyers. A date already given does not move.",
       "value": "{count, plural, =0 {No extra time} one {# day} other {# days}}",
       "change": "Change",
       "change-label": "Change the time to settle a GST difference"

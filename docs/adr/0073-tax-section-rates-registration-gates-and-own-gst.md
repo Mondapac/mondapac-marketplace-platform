@@ -120,10 +120,12 @@ closes a seller (decisions 3.1 and 3.6). Reviewed by Hassan, Mohammad and Reza.
 7. The seller sees why and what to do; a buyer never learns the reason.
 8. **A difference warns and closes nobody.** Once an answer was settled, a later check that differs never stops
    buying, before or after its deadline. The seller sees a warning in its panel until a match or an admin's
-   confirmation settles it, and the text gets stronger after the deadline; the admin's page says that buyers can
-   still buy. The warning does not wait for the switch of point 4, because it closes nothing. The lawyer was
-   not asked about a seller whose answer was **never** settled: that seller stays closed under point 1, also
-   when the register differs, because a difference must not open a shop that "not checked" keeps closed. The
+   confirmation settles it, and the text changes after the deadline; the admin's page says that the
+   difference does not stop buyers. The warning does not wait for the switch of point 4, because it closes
+   nothing; while the switch is off, a seller whose answer was never settled gets it too. A seller that
+   point 1 closes sees that reason and what to send instead of the warning. The lawyer was not asked about a
+   seller whose answer was **never** settled: that seller stays closed under point 1, also when the
+   register differs, because a difference must not open a shop that "not checked" keeps closed. The
    hold of an approval (point 3), payouts and the admins' tasks do not change.
 
 ### 4. A gate per adviser topic
@@ -299,6 +301,8 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 
 ### Costs
 - `tax` now has tables, history and files, and asks another module on every checkout.
+- Orders can follow a wrong GST status without a time limit: after the deadline only the warning, the admin's page and
+  the count of differences are left (decision 3.8).
 - A shop can be approved and closed for buying at the same time; both panels must say so.
 - GST on the commission cannot be taken later for orders placed before it was on. If Mondapac registers
   before launch, 3.3 to 3.5 come before launch.

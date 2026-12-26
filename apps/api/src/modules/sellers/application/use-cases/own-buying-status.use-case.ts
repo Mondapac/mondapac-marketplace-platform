@@ -33,6 +33,8 @@ export type OwnBuyingStatusFailure =
 
 const OPEN: OwnBuyingStatusView = { state: 'open', reason: null, settleBy: null, overdue: false };
 
+const NOT_ASKED = { isOpen: () => Promise.resolve(false) };
+
 /**
  * `sellers.own-buying-status` (ADR-0073 decision 3.7; tax section PR 0.6): why buyers cannot buy from
  * the acting seller now, for the notice in its panel. Rule `own-resources`, approved sellers only; the
@@ -67,7 +69,9 @@ export class OwnBuyingStatus extends UseCase<
     if (owner === null) return err({ code: 'access.denied' });
     try {
       const enforced = this.deps.buyingGatePolicy.enforced(context.market);
-      const gate = await readBuyingGate(this.deps, context, [owner.sellerId]);
+      // The adviser's topic only closes, so a warning never depends on reading it.
+      const deps = enforced ? this.deps : { ...this.deps, unregisteredTopic: NOT_ASKED };
+      const gate = await readBuyingGate(deps, context, [owner.sellerId]);
       const { reason, difference } = gate.get(owner.sellerId)!;
       if (enforced && reason !== null) {
         return ok({ state: 'closed', reason, settleBy: null, overdue: false });

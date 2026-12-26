@@ -5,8 +5,8 @@ import type { BuyingNoticeView } from './types.ts';
 
 /**
  * Why buyers cannot buy from the store, or that the business register contradicts its GST status,
- * which stops nothing (ADR-0073 decisions 3.7 and 3.8), and what settles it. An admin records the evidence, so the way out is an email with a document. Buyers
- * are never told the reason.
+ * which stops nothing (ADR-0073 decisions 3.7 and 3.8), and what settles it. An admin records the
+ * evidence, so the way out is an email with a document. Buyers are never told the reason.
  */
 export function BuyingNoticeBanner({
   notice,
@@ -24,7 +24,11 @@ export function BuyingNoticeBanner({
   const date =
     notice.state === 'warning' ? formatInstant(notice.settleBy, locale, zone ?? undefined) : '';
   const todo =
-    notice.state === 'closed' && notice.reason === 'not-registered' ? 'registered' : 'send';
+    notice.state === 'warning'
+      ? 'warning'
+      : notice.reason === 'not-registered'
+        ? 'registered'
+        : 'send';
   const title =
     notice.state === 'closed'
       ? t('closed.title')
@@ -35,7 +39,7 @@ export function BuyingNoticeBanner({
         <p className="m-0">
           {notice.state === 'closed'
             ? t(`closed.${notice.reason}`)
-            : t(notice.overdue ? 'warning.body-late' : 'warning.body', { date })}
+            : t(notice.overdue ? 'warning.body-late' : 'warning.body')}
         </p>
         <p className="m-0">{t(`todo.${todo}`)}</p>
         {notice.state === 'closed' ? <p className="m-0">{t('still')}</p> : null}

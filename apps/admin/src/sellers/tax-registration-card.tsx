@@ -255,7 +255,7 @@ function Difference({
   return (
     <Banner tone="attention" title={t('differs.title')}>
       <p className="m-0">{body()}</p>
-      {buying === null || closed ? null : <p className="m-0">{t('buying.open')}</p>}
+      {buying === null || closed ? null : <p className="mt-2 mb-0">{t('buying.open')}</p>}
       {onConfirm === undefined ? null : (
         <div className="mt-3">
           <Button variant="secondary" onClick={onConfirm}>
