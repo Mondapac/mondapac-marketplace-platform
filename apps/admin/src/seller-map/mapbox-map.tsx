@@ -55,7 +55,7 @@ export function MapboxMap({
   const canvas = useRef<HTMLDivElement>(null);
   const map = useRef<GlMap | null>(null);
   const latest = useRef({ view, onFail });
-  // With the paint, not after it: a map that starts in between would keep the view of before.
+  // Before the browser goes on: the library may arrive right after a new view, and starts with this one.
   useLayoutEffect(() => {
     latest.current = { view, onFail };
   });

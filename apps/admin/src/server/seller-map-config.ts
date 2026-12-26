@@ -18,7 +18,7 @@ export interface SellerMapConfig {
 
 export const DEFAULT_LIGHT_STYLE = 'mapbox://styles/mapbox/light-v11';
 export const DEFAULT_DARK_STYLE = 'mapbox://styles/mapbox/dark-v11';
-const PUBLIC_TOKEN = /^pk\.[A-Za-z0-9._-]{20,400}$/u;
+export const PUBLIC_TOKEN = /^pk\.[A-Za-z0-9._-]{20,400}$/u;
 const STYLE = /^mapbox:\/\/styles\/[a-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}$/u;
 
 /**
