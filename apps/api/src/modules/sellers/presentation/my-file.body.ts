@@ -98,6 +98,10 @@ function optionalVersion(
   return value as number;
 }
 
+/** The other fields of a body; a `__proto__` key stays an entry of its own, to be refused as unknown. */
+const withoutVersion = (body: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(body).filter(([field]) => field !== EXPECTED_VERSION));
+
 const withVersion = (expectedVersion: number | undefined) =>
   expectedVersion === undefined ? {} : { expectedVersion };
 
@@ -216,7 +220,7 @@ export function parseSlugSaveBody(
   body: unknown,
 ): { readonly slug: string; readonly expectedVersion?: number } | readonly FieldProblem[] {
   if (!isRecord(body)) return [{ path: '', code: 'type' }];
-  const { [EXPECTED_VERSION]: _version, ...rest } = body;
+  const rest = withoutVersion(body);
   const problems: FieldProblem[] = [];
   const expectedVersion = optionalVersion(body, problems);
   const slug = parseSlugBody(rest);
@@ -232,7 +236,7 @@ export function parseActivitiesBody(
   body: unknown,
 ): { readonly body: unknown; readonly expectedVersion?: number } | readonly FieldProblem[] {
   if (!isRecord(body)) return { body };
-  const { [EXPECTED_VERSION]: _version, ...rest } = body;
+  const rest = withoutVersion(body);
   const problems: FieldProblem[] = [];
   const expectedVersion = optionalVersion(body, problems);
   return problems.length > 0 ? problems : { body: rest, ...withVersion(expectedVersion) };

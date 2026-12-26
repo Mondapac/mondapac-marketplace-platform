@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -164,7 +164,6 @@ describe('Your business', () => {
       refused(422, 'validation.failed', { fields: [{ path: 'effectiveFrom', code: 'future' }] }),
     );
     call.mockResolvedValueOnce(saved(7));
-    call.mockResolvedValueOnce(saved(8, { registerResult: 'matched' }));
     show(full);
     typed(DATE, '2099-07-01');
     typed('Phone', '0411 111 111');
@@ -177,11 +176,7 @@ describe('Your business', () => {
     typed(DATE, '2025-07-01');
     press();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
-    expect(sent().map(([path]) => path)).toEqual([
-      'sellers/my-file/tax-registration',
-      // The register compares against the file as it is now.
-      'sellers/my-file/identifier',
-    ]);
+    expect(sent().map(([path]) => path)).toEqual(['sellers/my-file/tax-registration']);
   });
 
   it('stays to say that the register does not know the number, and goes on at the next press', async () => {
@@ -299,6 +294,7 @@ describe('AddressForm', () => {
     expect(screen.queryByLabelText('Store time')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     const picker = screen.getByLabelText<HTMLSelectElement>('Store time');
+    expect(document.activeElement).toBe(picker);
     expect([...picker.options].map((option) => option.textContent)).toEqual([
       'Sydney',
       'Broken Hill',
@@ -321,6 +317,11 @@ describe('AddressForm', () => {
     press();
     expect(await screen.findByText("We're not in your area yet.")).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
+    // The answer is about the saved address: it goes while another one is typed.
+    typed('State or territory', 'QLD');
+    expect(screen.queryByText("We're not in your area yet.")).toBeNull();
+    typed('State or territory', 'NSW');
+    expect(screen.getByText("We're not in your area yet.")).toBeTruthy();
     press();
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup/review'));
     expect(call).toHaveBeenCalledTimes(1);
@@ -356,7 +357,7 @@ describe('SetupHub states', () => {
     expect(screen.getByRole('link', { name: 'Add a certificate' }).getAttribute('href')).toBe(
       '/settings/certificates',
     );
-    expect(screen.getByText(/aren't needed to submit your application/)).toBeTruthy();
+    expect(screen.getByText(/aren't needed to send your application/)).toBeTruthy();
     cleanup();
     render(wrap(<SetupHub file={emptyFile} csrfToken="t" />));
     expect(screen.queryByRole('link', { name: 'Add a certificate' })).toBeNull();
@@ -374,7 +375,7 @@ describe('SetupHub states', () => {
 
   it('shows the ready badge and banner when every step is saved', () => {
     render(wrap(<SetupHub file={allSaved} csrfToken="t" />));
-    expect(screen.getByText('Ready to submit')).toBeTruthy();
+    expect(screen.getByText('Ready to send')).toBeTruthy();
     expect(screen.getByText('Your details are ready')).toBeTruthy();
     expect(screen.queryByText('Waiting')).toBeNull();
   });
@@ -400,6 +401,11 @@ describe('SetupHub states', () => {
     render(wrap(<SetupHub file={{ ...allSaved, registerResult: 'not-matched' }} csrfToken="t" />));
     expect(screen.getByText('Needs attention')).toBeTruthy();
     expect(screen.getByText(/did not match the official register/)).toBeTruthy();
+    // Nothing can be sent yet, so the page does not say that it is ready.
+    expect(screen.getByText('Details needed')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Continue/ }).getAttribute('href')).toBe(
+      '/account-setup/business-details',
+    );
   });
 });
 

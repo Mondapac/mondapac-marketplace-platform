@@ -3,7 +3,8 @@ import { formatDate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { StepHeader } from './step-header.tsx';
-import { stepHref, type DetailStepKey } from './steps.ts';
+import { ButtonLink } from './button-link.tsx';
+import { previousHref, stepHref, type DetailStepKey } from './steps.ts';
 import { placeOfZone } from './store-time.ts';
 import { SubmitForm } from './submit-form.tsx';
 import type { FormDescriptors, MissingPart, MyFile, SubmitDocuments } from './types.ts';
@@ -257,6 +258,13 @@ export function ReviewSubmit({
             </p>
           </div>
         )}
+        {isSubmittable(file) ? (
+          <div>
+            <ButtonLink href={previousHref('review')} variant="secondary">
+              {t('sellers.action.back')}
+            </ButtonLink>
+          </div>
+        ) : null}
       </div>
     </>
   );

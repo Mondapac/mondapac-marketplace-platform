@@ -167,6 +167,74 @@ describe('Your store: one button', () => {
     await waitFor(() => expect(problems()).toHaveLength(2));
   });
 
+  it('gives the focus to the message of a stopped save, not to an empty field beside it', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
+    render(form({ initialActivities: { main: null, extras: [] } }));
+    type(NAME, 'Noor Grocers');
+    press();
+    const message = await screen.findByText(/changed somewhere else/);
+    await waitFor(() => expect(document.activeElement?.contains(message)).toBe(true));
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+  });
+
+  describe('when the answer to a save is lost', () => {
+    const LOST = { ok: false, failure: { status: 0, code: 'network' } } as const;
+    const fileNow = (more: Partial<MyFile>) =>
+      ({ ok: true, status: 200, body: { ...file, ...more } }) as never;
+    const loseFirst = async () => {
+      call.mockResolvedValueOnce(LOST);
+      render(form());
+      type(NAME, 'Noor Grocers');
+      press();
+      await screen.findByText(/Something went wrong|couldn.t|Try again/i);
+      call.mockClear();
+    };
+
+    it('takes the version of its own save and goes on', async () => {
+      await loseFirst();
+      apiSaves(5);
+      call.mockResolvedValueOnce(
+        fileNow({ version: 5, general: { ...file.general, storeName: 'Noor Grocers' } }),
+      );
+      press();
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup/address'));
+      expect(call.mock.calls[0]!.slice(0, 2)).toEqual(['GET', 'sellers/my-file']);
+      expect(sent()[1]).toEqual([
+        'PUT sellers/my-file/general',
+        { ...file.general, storeName: 'Noor Grocers', expectedVersion: 5 },
+      ]);
+    });
+
+    it.each([
+      ['another change was made', { version: 5 }],
+      ['nothing was saved', { version: 4 }],
+    ])('keeps the version of the page when %s', async (_why, more) => {
+      await loseFirst();
+      apiSaves(4);
+      call.mockResolvedValueOnce(fileNow(more));
+      press();
+      await waitFor(() => expect(sent().length).toBeGreaterThan(1));
+      expect(sent()[1]![1]).toMatchObject({ expectedVersion: 4 });
+    });
+  });
+
+  it('asks before a link leaves typed values behind, and not once they are saved', async () => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.open = false;
+    };
+    const back = () => screen.getByRole('link', { name: 'Back' });
+    render(form({ file: complete }));
+    fireEvent.click(back());
+    expect(screen.queryByText('Leave without saving?')).toBeNull();
+    type(NAME, 'Another Name');
+    fireEvent.click(back());
+    expect(await screen.findByText('Leave without saving?')).toBeTruthy();
+    expect(screen.getByText(/unsaved change.*Your store/)).toBeTruthy();
+  });
+
   it('stops at a file that changed elsewhere, says so and keeps what was typed', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
     render(form());
@@ -349,7 +417,7 @@ describe('Your store: what it sells', () => {
         initialActivities: { main: null, extras: [] },
       }),
     );
-    expect(screen.getByText(/you need one to submit your application/)).toBeTruthy();
+    expect(screen.getByText(/you need one to send your application/)).toBeTruthy();
     press();
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup/address'));
     expect(call).not.toHaveBeenCalled();

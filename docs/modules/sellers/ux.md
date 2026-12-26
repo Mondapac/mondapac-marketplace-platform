@@ -273,14 +273,16 @@ and S6. Where the rows above differ, this wins.
 - **Two answers keep the page** because the seller has to read them: the business number did not match the
   register, and the address is outside the areas we take. The next press goes on; Check and send stays blocked.
 - **A page that is out of date.** Another tab or an admin changed the file: nothing is saved, the page says so and
-  keeps what was typed.
+  keeps what was typed. The message takes the focus; empty fields are not marked beside it.
+- **Leaving** with something typed and not saved asks "Leave without saving?" first, also for Back.
 - **Coming back.** The home page of a seller who is not approved, and `/account-setup/continue`, open the first
-  unfinished step; a file with nothing left to do opens the account page. The account page has "Continue: step 2 of 4".
+  unfinished step, or Check and send once every detail is there; a number the register does not know opens step 1. A
+  seller who waits, or was refused, gets the account page. The account page has "Continue: step 2 of 4".
   Step 2 opens step 1 while there is no phone, because the API keeps the store name with the phone.
 - **Old addresses** `business-number`, `business-activity` and `web-address` lead to the step that has the field now.
 - **Claim words.** While a store name with one of the Market's claim words is typed, a line under it says that it needs
   our approval. It never blocks the save. The suggested store address leaves the word out; an address with one is
-  refused with the word named.
+  refused with the word named. A short suggestion is no error until the save.
 - **Focus** moves to the title of a step that opens without a page load, and to the title after the "getting your
   account ready" page, only when the focus was on that page or nowhere.
 - **Phone.** The fixed part of the store address has a line of its own, so the address has the full width.

@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { DRAFT_PARTS, type DraftPart } from './seller-file';
+import { DRAFT_PARTS, type DraftPart } from './draft-parts';
 import { NO_STEP_COMPLETED, SETUP_STEPS, STEP_OF_PART, stampCompletedSteps } from './setup-steps';
 
 const T1 = Temporal.Instant.from('2026-12-26T00:00:00Z');

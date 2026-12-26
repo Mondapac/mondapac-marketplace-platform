@@ -1,5 +1,5 @@
 import type { Temporal } from '@mondapac/shared-kernel';
-import type { DraftPart } from './seller-file';
+import type { DraftPart } from './draft-parts';
 
 /**
  * The steps of the seller's setup that hold draft parts (sign-up 1.5): the panel's first three.

@@ -36,6 +36,13 @@ function blankAddress(
 const needsReading = (answer: AddressSaved | null): boolean =>
   answer !== null && (answer.outsideServiceArea || answer.timezone === null);
 
+/** Whether the file has the address as typed; an empty field is one the file leaves out. */
+function sameAddress(typed: AddressValues, kept: Readonly<Record<string, string>> | null): boolean {
+  return [...new Set([...Object.keys(typed), ...Object.keys(kept ?? {})])].every(
+    (key) => (typed[key] ?? '').trim() === (kept?.[key] ?? ''),
+  );
+}
+
 /** Step 3: where the store works from, which sets its area and its time. */
 export function AddressForm({
   file,
@@ -73,14 +80,19 @@ export function AddressForm({
   );
   const current = JSON.stringify([address, differs ? registered : null, zone]);
   const [savedAs, setSavedAs] = useState(current);
-  const { pending, problem, save, clear, goOn, focusKeys } = useStepSave({
+  const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'address',
     version: file.version,
     csrfToken,
     inputs: isInput,
+    unsaved: current === savedAs ? 0 : 1,
   });
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
+  // The list takes the place of the button that opened it, so it takes its focus too.
+  useEffect(() => {
+    if (choosingZone) formRef.current?.querySelector<HTMLElement>('[name="timezone"]')?.focus();
+  }, [choosingZone]);
 
   const region = regionField === null ? null : (address[regionField] ?? '');
   const regionZones = region === null ? [] : (descriptors.timezones[region] ?? []);
@@ -176,6 +188,9 @@ export function AddressForm({
             setChoosingZone(false);
             setSavedAs(JSON.stringify([address, differs ? registered : null, null]));
           },
+          holds: (kept) =>
+            sameAddress(address, kept.address) &&
+            sameAddress(differs ? registered : {}, kept.registeredAddress),
         },
       ],
       {},
@@ -188,6 +203,7 @@ export function AddressForm({
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {guard.banner}
       {guard.dialog}
+      {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card title={t('sellers.address.title')}>
         {renderFields(address, setAddress, 'address')}
@@ -223,20 +239,24 @@ export function AddressForm({
       </Card>
       <CheckboxRow
         label={t('sellers.address.different')}
+        touch
         checked={differs}
-        onChange={(event) => setDiffers(event.target.checked)}
+        onChange={(event) => {
+          setDiffers(event.target.checked);
+          clear(...fields.map((field) => `registeredAddress.${field.key}`));
+        }}
       />
       {differs ? (
         <Card title={t('sellers.address.registered-title')}>
           {renderFields(registered, setRegistered, 'registeredAddress')}
         </Card>
       ) : null}
-      {result?.outside ? (
+      {result?.outside && current === savedAs ? (
         <Banner tone="attention" title={t('sellers.address.outside-title')}>
           {t('sellers.address.outside-body')}
         </Banner>
       ) : null}
-      {unresolved ? (
+      {unresolved && current === savedAs ? (
         <Banner tone="attention" title={t('sellers.address.unresolved-title')}>
           {t('sellers.address.unresolved-body')}
         </Banner>

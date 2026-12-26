@@ -1,4 +1,4 @@
--- Reverts 20261225187300_sellers_setup_step_times. The recorded times are lost and cannot be worked
+-- Reverts 20261225187100_sellers_setup_step_times. The recorded times are lost and cannot be worked
 -- out again; nothing else reads them.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';

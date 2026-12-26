@@ -1,4 +1,4 @@
-import type { MissingPart, MyFile } from './types.ts';
+import type { MissingPart, MyFile, RegisterResult } from './types.ts';
 
 // The four setup steps in order (sign-up 1.5) and the routes of IA section 5.
 
@@ -54,21 +54,32 @@ export function leftIn(key: SetupStepKey, missing: readonly MissingPart[]): numb
   return missing.filter((part) => STEP_OF_PART[part] === key).length;
 }
 
-/** The first step that is not finished; the last one once every detail is saved. */
-export function currentStep(missing: readonly MissingPart[]): SetupStepKey {
-  return SETUP_STEPS.find((step) => leftIn(step.key, missing) > 0)?.key ?? 'review';
+/**
+ * The first step that is not finished; the last one once every detail is saved, or the first when
+ * the register does not know the business number: nothing can be sent before that is put right.
+ */
+export function currentStep(
+  missing: readonly MissingPart[],
+  registerResult: RegisterResult | null = null,
+): SetupStepKey {
+  const unfinished = SETUP_STEPS.find((step) => leftIn(step.key, missing) > 0);
+  return unfinished?.key ?? (registerResult === 'not-matched' ? 'business' : 'review');
 }
 
 /**
  * Where a seller who comes back lands: the first unfinished step while the application is being
  * filled in. In every other state the account page, which says what happened or what is waited for.
  */
-export function landingHref(file: Pick<MyFile, 'status' | 'missing'>): string {
+export function landingHref(
+  file: Pick<MyFile, 'status' | 'missing'> & Partial<Pick<MyFile, 'registerResult'>>,
+): string {
   if (file.status === 'details-incomplete') {
     return file.missing.length === 0 ? SETUP_ROOT : stepHref(currentStep(file.missing));
   }
   if (file.status === 'outside-service-area' && file.missing.length > 0) {
     return stepHref(currentStep(file.missing));
   }
-  return file.status === 'ready-to-submit' ? REVIEW_HREF : SETUP_ROOT;
+  return file.status === 'ready-to-submit'
+    ? stepHref(currentStep(file.missing, file.registerResult))
+    : SETUP_ROOT;
 }

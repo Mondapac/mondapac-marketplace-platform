@@ -363,13 +363,16 @@ answer leaves the module; what was opened is never returned, logged or audited.
 - **The version of the page.** `PUT my-file/general`, `/address`, `/slug`, `/identifier` and `/activities` take an optional
   `expectedVersion`; another version answers 409 `conflict.stale` and writes nothing. For the number it is checked
   before the register is asked. Without the field nothing is checked, so the data loaders and older pages keep working.
-  A step sends its parts one after the other, each over the version the one before answered.
+  A step sends its parts one after the other, each over the version the one before answered. After an answer that was
+  lost on the way the panel reads the file first: one version on with what it sent is its own save.
 - **Limit:** only the first choice of activities raises the version, so a later change of them in two tabs is not noticed
   (FE entry `FE-20261225-signup-activity-change-version`).
 - **The store name** is saved with the whole general group, which needs a phone. A step that saves the group sends the
   other step's values back as the page read them; the version makes that safe.
 - **Step times:** `step_*_completed_at` on `seller_files`, for the report of PR 4.2: when a save first completed the step.
-  Never moved or cleared. NULL for a step finished before this release; do not count those as "not finished".
+  Never moved or cleared. For 4.2: count only files with `created_at` after the release was on every API node (older
+  ones have NULL, or the time of a later refill), do not assume the order of the steps, and mind the purge of
+  never-approved files (data design 10.1), which removes the sellers the report is about.
 - **`claimWords`** in the form descriptors is a hint for the page. The slug save and the reviewer's flag decide.
 - **Deploy:** the migration, API and worker, then the seller panel: an older API refuses `expectedVersion` as an unknown
   field. Rolling the panel back is safe.

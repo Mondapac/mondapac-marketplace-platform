@@ -55,11 +55,16 @@ export function StoreForm({
     file.missing.includes('activity') ? null : initialActivities,
   );
 
-  const { pending, problem, save, clear, goOn, focusKeys } = useStepSave({
+  const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'store',
     version: file.version,
     csrfToken,
     inputs: isInput,
+    unsaved: [
+      name !== savedName,
+      !follows && slug !== (savedSlug ?? ''),
+      activities.main !== null && !same(activities, savedActivities ?? initialActivities),
+    ].filter(Boolean).length,
   });
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
@@ -104,6 +109,7 @@ export function StoreForm({
           // The whole group is replaced: the details of the step before go back as they are.
           body: { ...file.general, storeName: name },
           onSaved: () => setSavedName(name),
+          holds: ({ general }) => general.storeName === name.trim(),
         },
         {
           path: 'sellers/my-file/slug',
@@ -113,6 +119,7 @@ export function StoreForm({
             setSavedSlug(slug);
             setFollows(false);
           },
+          holds: (kept) => kept.slug === slug,
         },
         {
           path: 'sellers/my-file/activities',
@@ -122,11 +129,13 @@ export function StoreForm({
             extraActivityIds: activities.extras.filter((id) => id !== activities.main),
           },
           onSaved: () => setSavedActivities(activities),
+          // Only the first choice raises the version, and it is what the file then no longer misses.
+          holds: ({ missing }) => !missing.includes('activity'),
         },
       ],
       {
         ...(name.trim() === '' ? { storeName: 'sellers.validation.required' } : {}),
-        ...(slug === '' ? { slug: 'sellers.validation.required' } : {}),
+        ...(slug === '' ? { slug: 'sellers.slug.required' } : {}),
         // With nothing to choose from the seller goes on with the other steps; this one stays open.
         ...(activities.main === null && hasChoices
           ? { mainActivityId: 'sellers.activity.main.required' }
@@ -150,7 +159,8 @@ export function StoreForm({
   const slugError =
     inSlug !== undefined
       ? t('sellers.slug.claim-word', { word: inSlug })
-      : slug !== '' && !slugFormatOk(slug)
+      : // A suggestion that is still too short is no mistake of the seller.
+        slug !== '' && !follows && !slugFormatOk(slug)
         ? t('sellers.error.slug.format', limits)
         : failure === undefined
           ? undefined
@@ -181,6 +191,7 @@ export function StoreForm({
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {guard.banner}
       {guard.dialog}
+      {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card>
         <TextField

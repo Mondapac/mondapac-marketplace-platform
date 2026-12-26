@@ -31,6 +31,9 @@ describe('the setup steps', () => {
     expect(currentStep(['timezone', 'activity'])).toBe('store');
     expect(currentStep(['timezone'])).toBe('address');
     expect(currentStep([])).toBe('review');
+    // A number the register does not know holds the application back.
+    expect(currentStep([], 'not-matched')).toBe('business');
+    expect(currentStep(['slug'], 'not-matched')).toBe('store');
   });
 
   it('a seller who comes back lands where they stopped, or on the account page', () => {
@@ -39,7 +42,16 @@ describe('the setup steps', () => {
     );
     expect(landingHref(file('outside-service-area', ['slug']))).toBe('/account-setup/store');
     expect(landingHref(file('ready-to-submit'))).toBe('/account-setup/review');
-    for (const status of ['awaiting-review', 'not-approved', 'suspended'] as const) {
+    expect(landingHref({ ...file('ready-to-submit'), registerResult: 'not-matched' })).toBe(
+      '/account-setup/business-details',
+    );
+    for (const status of [
+      'awaiting-review',
+      'not-approved',
+      'suspended',
+      'approved',
+      'file-check-needed',
+    ] as const) {
       expect(landingHref(file(status))).toBe(SETUP_ROOT);
     }
     // What happened is said on the account page first.

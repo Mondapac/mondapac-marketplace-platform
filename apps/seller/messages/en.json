@@ -1015,18 +1015,18 @@
       "about": {
         "business": "We use these details to check your business.",
         "store": "Customers see your store name and its address on our site.",
-        "address": "This sets your area and your local time. Customers do not see your full address here.",
+        "address": "This sets your area and your local time. Customers don't see your full address on your store page.",
         "review": "Check your details, then send them to us. We email you when we have an answer."
       }
     },
     "account": {
       "title": "Your seller account",
-      "intro": "Finish these steps, then submit your details for review.",
+      "intro": "Finish these steps, then send us your details.",
       "step-done": "Done",
       "step-todo": "To do",
       "step-needs": "Needs attention",
       "open": "Open",
-      "outside-area": "We're not in your area yet. We've saved your details. You can submit once we open there.",
+      "outside-area": "We're not in your area yet. We've saved your details. You can send your application once we open there.",
       "submit-later": "This opens when the other steps are done.",
       "status-waiting": "Waiting",
       "account-created": "Account created",
@@ -1036,7 +1036,7 @@
       "detail-not-in-area": "Not in your area yet",
       "badge": {
         "details-incomplete": "Details needed",
-        "ready": "Ready to submit",
+        "ready": "Ready to send",
         "outside-area": "Not in your area yet",
         "awaiting-review": "Awaiting review",
         "changes-needed": "Changes needed",
@@ -1046,31 +1046,31 @@
       "banner": {
         "details-incomplete": {
           "title": "Finish your details",
-          "body": "Complete the steps below, then submit them for review."
+          "body": "Complete the steps below, then send them to us."
         },
         "ready": {
           "title": "Your details are ready",
-          "body": "Submit them for review when you're ready."
+          "body": "Send them for review when you're ready."
         },
         "outside-area": {
           "title": "We're not in your area yet",
-          "body": "Your details are saved. You can submit once we open there."
+          "body": "Your details are saved. You can send your application once we open there."
         },
         "awaiting-review": {
           "title": "We're reviewing your application",
-          "body": "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your submission."
+          "body": "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your application."
         },
         "changes-needed": {
           "title": "Your application needs changes",
-          "body": "Update your details and submit again."
+          "body": "Update your details and send them again."
         },
         "apply-again": {
           "title": "Your application was not approved",
-          "body": "Update your details and submit again."
+          "body": "Update your details and send them again."
         },
         "not-approved": {
           "title": "Your application was not approved",
-          "body": "You've used all your new applications, so you can't submit again. Contact us if you have questions."
+          "body": "You've used all your new applications, so you can't send another. Contact us if you have questions."
         }
       },
       "rejection": {
@@ -1078,12 +1078,12 @@
         "note": "Only the account owner can see this."
       },
       "steps": "Steps",
-      "submitted-on": "Submitted on {dateTime}",
-      "withdrawn": "Your submission was withdrawn on {date} because Mondapac edited your details. Submit again when you're ready.",
-      "withdrawn-self": "You withdrew your submission on {date}. Submit again when you're ready.",
-      "submit-done": "Submitted",
-      "review-link": "Review and submit",
-      "withdrawn-refused": "Your submission was withdrawn on {date}. Contact us if you have questions.",
+      "submitted-on": "Sent on {dateTime}",
+      "withdrawn": "Your application was withdrawn on {date} because Mondapac edited your details. Send it again when you're ready.",
+      "withdrawn-self": "You withdrew your application on {date}. Send it again when you're ready.",
+      "submit-done": "Sent",
+      "review-link": "Check and send",
+      "withdrawn-refused": "Your application was withdrawn on {date}. Contact us if you have questions.",
       "continue": "Continue: step {current} of {total}",
       "detail-number": "Your business number did not match the official register"
     },
@@ -1122,7 +1122,7 @@
         "limit-reached": "You can choose up to {max}.",
         "none": "None"
       },
-      "none-available": "No business activities are available yet, and you need one to submit your application. You can fill in the other steps. Contact us if this doesn't change.",
+      "none-available": "No business activities are available yet, and you need one to send your application. You can fill in the other steps. Contact us if this doesn't change.",
       "load-error": "We couldn't load the list of activities. Try again in a moment."
     },
     "business": {
@@ -1171,7 +1171,7 @@
         "zone": "Store time"
       },
       "outside-title": "We're not in your area yet.",
-      "outside-body": "We've saved your details. You can submit once we open there.",
+      "outside-body": "We've saved your details. You can send your application once we open there.",
       "unresolved-title": "We couldn't work out your time zone from this address.",
       "unresolved-body": "Check the address, or contact us.",
       "change-zone": "Change"
@@ -1188,7 +1188,7 @@
         "checking": "Checking with the official register…",
         "matched": "Matched with the official register",
         "not-matched": "We couldn't match this number with the official register. Check it and try again, or contact us.",
-        "unavailable": "We couldn't check this right now. You can still submit, and a reviewer will check it.",
+        "unavailable": "We couldn't check this right now. You can still send your application, and a reviewer will check it.",
         "not-matched-next": "You can go on with the other steps, but you can't send your application until this is fixed."
       }
     },
@@ -1196,10 +1196,11 @@
       "label": "Your store address",
       "help": "Lowercase letters, numbers and hyphens. {min} to {max} characters.",
       "help-later": "You can only change this later by asking Mondapac.",
+      "required": "Enter a store address.",
       "suggested": "Suggested from your store name. You can change it.",
       "status": {
         "checking": "Checking…",
-        "available": "Available now. It's held for you when you submit.",
+        "available": "Available now. It's held for you when you send your application.",
         "throttled": "Too many checks. Wait a moment.",
         "failed": "We couldn't check this address. Try saving it, and we'll check again."
       },
@@ -1250,13 +1251,13 @@
         "not-selectable": "Choose a time zone from the list."
       },
       "address": {
-        "outside-service-area": "We're not in your area yet. We've saved your details. You can submit once we open there."
+        "outside-service-area": "We're not in your area yet. We've saved your details. You can send your application once we open there."
       },
       "limit": {
         "daily": "You've reached today's limit for this. Try again later."
       },
       "unavailable": "We couldn't save this right now. Try again in a moment.",
-      "slug-lost": "That web address was taken before you submitted. Choose another.",
+      "slug-lost": "That web address was taken before you sent your application. Choose another.",
       "seller-access": {
         "reapply-limit": "You've reached the limit for new applications. Contact us if you have questions."
       },
@@ -1289,18 +1290,18 @@
       "contact-subject": "My seller account isn't ready yet"
     },
     "withdraw": {
-      "open": "Withdraw submission",
-      "title": "Withdraw your submission?",
+      "open": "Withdraw application",
+      "title": "Withdraw your application?",
       "body": "It leaves Mondapac's review queue. Your details stay saved.",
-      "action": "Withdraw submission",
-      "keep": "Keep submission",
-      "done": "Your submission was withdrawn."
+      "action": "Withdraw application",
+      "keep": "Keep application",
+      "done": "Your application was withdrawn."
     },
     "submit": {
       "back": "Back to your seller account",
       "action": {
-        "submit": "Submit for review",
-        "again": "Submit again"
+        "submit": "Send for review",
+        "again": "Send again"
       },
       "help": {
         "blocked": "Finish {count, plural, one {# item} other {# items}} first."
@@ -1311,7 +1312,7 @@
         "blocked": "Blocked",
         "not-entered": "Not entered"
       },
-      "blocked-area": "We're not in your area yet. We've saved your details. You can submit once we open there.",
+      "blocked-area": "We're not in your area yet. We've saved your details. You can send your application once we open there.",
       "label": {
         "zone": "Store time",
         "activity": "What you mainly sell",
@@ -1327,23 +1328,23 @@
         "no": "Not registered"
       },
       "agree": {
-        "title": "Before you submit",
+        "title": "Before you send",
         "terms": "I agree to the Seller terms",
         "read": "Read the Seller terms",
         "terms-title": "Seller terms",
         "version": "Version {version}, published {date}",
         "close": "Close",
-        "all": "Tick all three boxes to submit.",
-        "missing": "You haven't ticked every box. Tick all three to submit.",
+        "all": "Tick all three boxes to send your application.",
+        "missing": "You haven't ticked every box. Tick all three to send your application.",
         "outdated": "We updated the terms while this page was open. Read them again, then tick the boxes.",
-        "unavailable": "You can't submit right now because the Seller terms aren't available. Your details are saved. Try again later."
+        "unavailable": "You can't send your application right now because the Seller terms aren't available. Your details are saved. Try again later."
       },
       "zone": "{place} time"
     },
     "edit-warning": {
-      "banner": "Your application is waiting for review. If you change anything, your submission is withdrawn and you'll need to submit again.",
-      "title": "Save and withdraw your submission?",
-      "body": "Your details will be saved and your submission withdrawn. Submit again when you're ready.",
+      "banner": "Your application is waiting for review. If you change anything, it is withdrawn and you'll need to send it again.",
+      "title": "Save and withdraw your application?",
+      "body": "Your details will be saved and your application withdrawn. Send it again when you're ready.",
       "action": "Save and withdraw",
       "keep": "Keep editing"
     }
@@ -8295,7 +8296,7 @@
       "body": "Your role doesn't include certificates. Ask your shop owner."
     },
     "setup": {
-      "line": "Certificates aren't needed to submit your application. You can add one now or later."
+      "line": "Certificates aren't needed to send your application. You can add one now or later."
     },
     "upload": {
       "title": "Certificate file",

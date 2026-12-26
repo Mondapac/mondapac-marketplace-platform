@@ -154,14 +154,15 @@ export function SetupHub({
   // under the rules of its day, and nothing is asked of the seller.
   const waiting = file.status === 'awaiting-review';
   const missing = waiting ? [] : file.missing;
-  const allDone = missing.length === 0;
+  // A number the register does not know holds the application back like a missing detail.
+  const allDone = missing.length === 0 && (waiting || file.registerResult !== 'not-matched');
   const derived: HubState = outside ? 'outside-area' : allDone ? 'ready' : 'details-incomplete';
   const state = hubStateOf(file, derived);
   const canSubmit =
     state === 'ready' ||
     ((state === 'changes-needed' || state === 'apply-again') && allDone && !outside);
   // The one thing to do next: the first unfinished step, or sending once every detail is there.
-  const current = currentStep(missing);
+  const current = currentStep(missing, waiting ? null : file.registerResult);
   const goOn = !waiting && state !== 'not-approved' && (canSubmit || !allDone);
   const progress = { current: stepNumber(current), total: SETUP_STEPS.length };
   const when = (iso: string, style: 'date' | 'dateTime') =>

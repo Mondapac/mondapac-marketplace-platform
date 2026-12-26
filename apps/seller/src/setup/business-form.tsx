@@ -38,6 +38,8 @@ const INPUTS = [
 const isInput = (path: string) => INPUTS.includes(path);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const digitsOf = (value: string) => value.replace(/\D/g, '');
+
 /**
  * Step 1: the business number, the GST question, the business name and the phone. The number is
  * sent last, because any other save after it makes the register's answer out of date. The register's
@@ -75,11 +77,16 @@ export function BusinessForm({
   });
   const [savedValues, setSavedValues] = useState(values);
 
-  const { pending, problem, save, clear, goOn, focusKeys } = useStepSave({
+  const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'business',
     version: file.version,
     csrfToken,
     inputs: isInput,
+    unsaved: [
+      !same(tax, savedTax),
+      !same(values, savedValues),
+      identifier !== savedIdentifier,
+    ].filter(Boolean).length,
   });
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
@@ -118,6 +125,10 @@ export function BusinessForm({
               tax.answer === 'yes' && tax.effectiveFrom !== '' ? tax.effectiveFrom : null,
           },
           onSaved: () => setSavedTax(tax),
+          holds: ({ taxRegistration: kept }) =>
+            kept != null &&
+            kept.registered === (tax.answer === 'yes') &&
+            (kept.effectiveFrom ?? '') === (tax.answer === 'yes' ? tax.effectiveFrom : ''),
         },
         {
           path: 'sellers/my-file/general',
@@ -126,11 +137,16 @@ export function BusinessForm({
           // The whole group is replaced: the store name of the next step goes back as it is.
           body: { ...values, storeName: file.general.storeName },
           onSaved: () => setSavedValues(values),
+          holds: ({ general }) =>
+            (general.businessName ?? '') === values.businessName.trim() &&
+            (general.contactEmail ?? '') === values.contactEmail.trim() &&
+            digitsOf(general.phone ?? '') === digitsOf(values.phone),
         },
         {
           path: 'sellers/my-file/identifier',
-          when: (somethingSaved) =>
-            identifier !== savedIdentifier || (somethingSaved && identifier.trim() !== ''),
+          // A save that leaves the number alone asks the register nothing (ADR-0071 decision 3.5).
+          when: () => identifier !== savedIdentifier,
+          holds: (kept) => (kept.identifier?.value ?? '') === identifier.replace(/[\s-]/g, ''),
           body: { identifier: identifier.trim() === '' ? null : identifier },
           onSaved: (body: IdentifierSaved) => {
             setSavedIdentifier(identifier);
@@ -170,6 +186,7 @@ export function BusinessForm({
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {guard.banner}
       {guard.dialog}
+      {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card>
         <TextField

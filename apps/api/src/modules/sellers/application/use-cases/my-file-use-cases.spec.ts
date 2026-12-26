@@ -1429,7 +1429,7 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
       const t = setUp();
       const { context } = seller(t, code);
       const descriptors = await t.descriptors.execute(context, {});
-      const words = markets.get(market(code).marketId).sellers!.reservedWords!.claimWords;
+      const words = markets.get(market(code).marketId).sellers!.reservedWords.claimWords;
       expect(words.length).toBeGreaterThan(0);
       expect(descriptors.ok && descriptors.value.claimWords).toEqual(words);
     });

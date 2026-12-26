@@ -6,7 +6,7 @@ import { tokensOf } from '../store-profile/claim-terms.ts';
 // an address with one is refused.
 
 /** From this length on a word also counts inside a longer one ("HalalMart"), as in the review. */
-const INSIDE_FROM = 5;
+export const INSIDE_FROM = 5;
 
 /** The claim words in a store name, as the Market writes them. */
 export function claimWordsIn(name: string, words: readonly string[]): readonly string[] {

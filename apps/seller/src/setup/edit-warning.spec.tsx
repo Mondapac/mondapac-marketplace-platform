@@ -77,18 +77,18 @@ afterEach(cleanup);
 describe('editing while the submission waits (D3)', () => {
   it('warns on the page and goes on from an unchanged page without asking or saving', async () => {
     business(file);
-    expect(screen.getByText(/If you change anything, your submission is withdrawn/)).toBeTruthy();
+    expect(screen.getByText(/If you change anything, it is withdrawn/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(call).not.toHaveBeenCalled();
-    expect(screen.queryByText('Save and withdraw your submission?')).toBeNull();
+    expect(screen.queryByText('Save and withdraw your application?')).toBeNull();
   });
 
   it('asks before saving a change, and keeps editing without sending', async () => {
     business(file);
     fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: '0411 111 111' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(await screen.findByText('Save and withdraw your submission?')).toBeTruthy();
+    expect(await screen.findByText('Save and withdraw your application?')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(call).not.toHaveBeenCalled();
@@ -101,8 +101,8 @@ describe('editing while the submission waits (D3)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Save and withdraw' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
-    // The details, and the number for a register answer about the file as it is now.
-    expect(call).toHaveBeenCalledTimes(2);
+    // The number did not change, so the register is not asked again.
+    expect(call.mock.calls.map(([, path]) => path)).toEqual(['sellers/my-file/general']);
   });
 
   it('shows no warning and no dialog when nothing waits', async () => {
@@ -117,7 +117,7 @@ describe('editing while the submission waits (D3)', () => {
     business(file);
     fireEvent.change(screen.getByLabelText(/ABN/), { target: { value: '12 345 678 901' } });
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    expect(await screen.findByText('Save and withdraw your submission?')).toBeTruthy();
+    expect(await screen.findByText('Save and withdraw your application?')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
   });
 
@@ -141,7 +141,7 @@ describe('editing while the submission waits (D3)', () => {
     render(store('a1'));
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText('Save and withdraw your submission?')).toBeNull();
+    expect(screen.queryByText('Save and withdraw your application?')).toBeNull();
     call.mockClear();
     fireEvent.change(screen.getByLabelText('Your store address'), {
       target: { value: 'noor-grocers-2' },
@@ -181,7 +181,7 @@ describe('editing while the submission waits (D3)', () => {
     expect(call).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/Street address/), { target: { value: '2 King St' } });
     fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
-    expect(await screen.findByText('Save and withdraw your submission?')).toBeTruthy();
+    expect(await screen.findByText('Save and withdraw your application?')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
   });
 
@@ -193,6 +193,6 @@ describe('editing while the submission waits (D3)', () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
-    expect(call).toHaveBeenCalledTimes(2);
+    expect(call).toHaveBeenCalledTimes(1);
   });
 });

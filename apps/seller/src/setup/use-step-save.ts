@@ -1,11 +1,15 @@
 'use client';
 
+import { useUnsavedChangesGuard } from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
+import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
-import { problemOf, type SaveProblem } from './errors.ts';
+import { problemOf, SUMMARY, type SaveProblem } from './errors.ts';
 import { expectNextHeading } from './heading-focus.tsx';
 import { nextHref, type DetailStepKey } from './steps.ts';
+import type { MyFile } from './types.ts';
 
 /** One save of a step: the API keeps the parts of the application apart, the seller sees one button. */
 export interface StepPart {
@@ -14,8 +18,13 @@ export interface StepPart {
   /** Called with the answer as soon as this part is saved, so that another try does not send it again. */
   readonly onSaved: (body: never) => void;
   /** Whether to send it, asked when its turn comes; left out: yes. */
-  readonly when?: (somethingSaved: boolean) => boolean;
+  readonly when?: () => boolean;
+  /** Whether the file has what this part sent: asked when the answer to it was lost on the way. */
+  readonly holds: (file: MyFile) => boolean;
 }
+
+/** No answer, or a relay that gave up: the API may have saved it all the same. */
+const LOST = new Set([0, 502, 504]);
 
 /**
  * The save of a setup step. Its parts are sent one after the other, each over the version the one
@@ -28,6 +37,7 @@ export function useStepSave({
   version,
   csrfToken,
   inputs,
+  unsaved,
 }: {
   readonly step: DetailStepKey;
   /** The version of the file the page shows. */
@@ -35,7 +45,10 @@ export function useStepSave({
   readonly csrfToken: string;
   /** Whether the step has an input for a path of the API; a problem elsewhere is said in words. */
   readonly inputs: (path: string) => boolean;
+  /** How many parts of the step hold something that is not saved: leaving the page then asks first. */
+  readonly unsaved: number;
 }) {
+  const t = useTranslations();
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
@@ -43,7 +56,33 @@ export function useStepSave({
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
   const busy = useRef(false);
   const current = useRef(version);
+  const lost = useRef<StepPart | null>(null);
   const callGuarded = useGuardedCall();
+  const { dialog: leaveDialog } = useUnsavedChangesGuard(
+    unsaved > 0,
+    {
+      title: t('settings.leave.title'),
+      message: (info) => t('settings.leave.message', { count: info.count, page: info.page }),
+      stay: t('settings.leave.stay'),
+      leave: t('settings.leave.leave'),
+    },
+    { count: unsaved, page: t(`sellers.steps.${step}`) },
+  );
+
+  /**
+   * After a save whose answer was lost: if the file is one version on and has what was sent, that
+   * version is this page's own. Anything else stays as it was, and the API says that it is stale.
+   */
+  async function catchUp() {
+    const part = lost.current;
+    if (part === null) return;
+    const file = await callApi<MyFile>('GET', 'sellers/my-file');
+    if (!file.ok) return;
+    lost.current = null;
+    if (file.body.version === current.current + 1 && part.holds(file.body)) {
+      current.current = file.body.version;
+    }
+  }
 
   /**
    * Sends the parts and answers whether the step is saved whole. `blank` are the inputs the step
@@ -58,12 +97,13 @@ export function useStepSave({
     setPending(true);
     setProblem(null);
     setEdited(new Set());
-    const fields: Record<string, string> = { ...blank };
+    let fields: Record<string, string> = { ...blank };
     let form: SaveProblem['form'] = null;
     let somethingSaved = false;
     let stopped = false;
+    await catchUp();
     for (const part of parts) {
-      if (part.when !== undefined && !part.when(somethingSaved)) continue;
+      if (part.when !== undefined && !part.when()) continue;
       const result = await callGuarded<{ readonly version?: number }>(
         'PUT',
         part.path,
@@ -84,10 +124,13 @@ export function useStepSave({
         window.location.assign('/session-ended');
         return false;
       }
+      if (LOST.has(result.failure.status)) lost.current = part;
       const found = problemOf(result.failure);
       Object.assign(fields, found.fields);
       form ??= found.form;
       if (Object.keys(found.fields).length === 0) {
+        // Its message is the one to read: an empty field beside it would take the focus from it.
+        fields = {};
         stopped = true;
         break;
       }
@@ -117,18 +160,13 @@ export function useStepSave({
     }
   };
 
-  const shown = useMemo<SaveProblem | null>(
-    () =>
-      problem === null
-        ? null
-        : {
-            form: problem.form,
-            fields: Object.fromEntries(
-              Object.entries(problem.fields).filter(([path]) => !edited.has(path)),
-            ),
-          },
-    [problem, edited],
-  );
+  const shown = useMemo<SaveProblem | null>(() => {
+    if (problem === null) return null;
+    const left = Object.entries(problem.fields).filter(([path]) => !edited.has(path));
+    // "Check the details below" has nothing to point at once every one of them changed.
+    const pointless = left.length === 0 && problem.form?.key === SUMMARY;
+    return { form: pointless ? null : problem.form, fields: Object.fromEntries(left) };
+  }, [problem, edited]);
 
   // What the focus hook watches, which an edit never changes: the invalid fields, or the form-level message when none is.
   const focusKeys = useMemo<Record<string, string>>(
@@ -139,5 +177,5 @@ export function useStepSave({
     [problem],
   );
 
-  return { pending, problem: shown, save, clear, goOn, focusKeys };
+  return { pending, problem: shown, save, clear, goOn, focusKeys, leaveDialog };
 }

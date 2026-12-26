@@ -34,6 +34,7 @@ import type { NormalisedIdentifier } from '../../src/modules/sellers/domain/busi
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
 import { PrismaShopSlugRepository } from '../../src/modules/sellers/infrastructure/prisma-shop-slug.repository';
 import { reservedWordsOf } from '../../src/modules/sellers/domain/reserved-words';
+import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
 import { parseShopSlug } from '../../src/modules/sellers/domain/shop-slug';
 import { PrismaRateCounterRepository } from '../../src/modules/sellers/infrastructure/prisma-rate-counter.repository';
 import {
@@ -1456,6 +1457,36 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       expect(await save('admin')).toEqual({ ok: false, error: { code: 'slug.reserved' } });
       expect(await save('a--b')).toEqual({ ok: false, error: { code: 'slug.format' } });
       expect(await row(sellerId)).toMatchObject({ draft_slug: `noor-${suffix}`, version: 3 });
+    });
+
+    it('keeps the time of each setup step in a column of its own (sign-up 1.5)', async () => {
+      const { sellerId } = await draftSeller();
+      const market = marketOf(code);
+      const files = new PrismaSellerFileRepository(app.get(PrismaService));
+      const slug = parseShopSlug(`times-${randomUUID().slice(0, 8)}`, NO_WORDS);
+      if (!slug.ok) throw new Error('the test slug is well formed');
+      const at = (hour: string) => Temporal.Instant.from(`2026-12-26T${hour}:00:00Z`);
+      const setupStepTimes = { business: at('01'), store: at('02'), address: at('03') };
+
+      const read = await app
+        .get<UnitOfWork>(UNIT_OF_WORK)
+        .run<SellerFile | null, never>(market, async () => {
+          const file = await files.findById(market, sellerId);
+          const timed = SellerFile.restore({ ...file!.state, setupStepTimes });
+          timed.saveSlug(slug.value, clock.now(), {
+            identifierRequired: false,
+            identifierScheme: 'abn',
+          });
+          expect(await files.saveDraft(market, timed)).toBe(true);
+          return ok(await files.findById(market, sellerId));
+        });
+
+      expect(await row(sellerId)).toMatchObject({
+        step_business_completed_at: new Date('2026-12-26T01:00:00Z'),
+        step_store_completed_at: new Date('2026-12-26T02:00:00Z'),
+        step_address_completed_at: new Date('2026-12-26T03:00:00Z'),
+      });
+      expect(read.ok && read.value?.state.setupStepTimes).toEqual(setupStepTimes);
     });
 
     it('saves nothing when another unit bumped the version after the file was loaded (deterministic stale)', async () => {

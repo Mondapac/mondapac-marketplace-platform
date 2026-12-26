@@ -7,6 +7,9 @@ export interface SaveProblem {
   readonly fields: Readonly<Record<string, string>>;
 }
 
+/** The form-level message that points at the fields. */
+export const SUMMARY = 'sellers.validation.summary';
+
 const FIELD_CODES = new Set([
   'required',
   'characters',
@@ -30,14 +33,20 @@ export function problemOf(failure: ApiFailure): SaveProblem {
   if (failure.code === 'validation.failed') {
     const fields: Record<string, string> = {};
     for (const problem of failure.details?.fields ?? []) {
+      // An API of the release before this panel does not know the field: nothing the seller typed.
+      if (problem.path === 'expectedVersion') continue;
       if (problem.path in fields) continue;
       fields[problem.path] = FIELD_CODES.has(problem.code)
         ? `sellers.validation.${problem.code}`
         : 'sellers.validation.invalid';
     }
+    const ours = failure.details?.fields?.some(({ path }) => path === 'expectedVersion') ?? false;
+    if (ours && Object.keys(fields).length === 0) {
+      return { form: { key: 'identity.error.unknown' }, fields };
+    }
     // A summary banner too: a problem on a path no input owns (the address as a whole) must
     // never leave the seller with no message at all.
-    return { form: { key: 'sellers.validation.summary' }, fields };
+    return { form: { key: SUMMARY }, fields };
   }
   if (failure.code === 'timezone.not-selectable') {
     return { form: null, fields: { timezone: 'sellers.error.timezone.not-selectable' } };
