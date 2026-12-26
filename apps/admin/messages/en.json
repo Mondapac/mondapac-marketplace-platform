@@ -29458,7 +29458,12 @@
         "move-down": "Move {name} down"
       },
       "summary-sort": "Sorted by {field}",
-      "summary-sort-order": "Sorted by {field}, {order}"
+      "summary-sort-order": "Sorted by {field}, {order}",
+      "summary-left-out": "{summary}. Not saved: {what}.",
+      "left-out": {
+        "search": "the search text",
+        "seller": "the seller"
+      }
     },
     "export": {
       "menu": "Export",
