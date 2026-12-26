@@ -53,7 +53,7 @@ Sometimes we cannot name a day. Then the page shows none, and we email you when 
 
 ### Get ready while you wait
 
-**Your seller account** lists what you can already do. Customers cannot see your store while you wait. Products need our review after that.
+**Your seller account** lists what you can already do. Customers cannot see your store while you wait. After we approve your store, each product still needs our review before customers can see it.
 
 - <i class="i-shield-check"></i> **Turn on two-step sign-in.** You need it later to connect your bank account. See [Your profile, security and sessions](/seller/settings/profile-and-security/).
 

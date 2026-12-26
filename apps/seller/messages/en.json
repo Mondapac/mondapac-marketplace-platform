@@ -1558,7 +1558,7 @@
         "change": "To correct something, open what you sent. If you change a detail, your application is withdrawn and you send it again. We ask you first.",
         "see": "See what you sent",
         "subject": "My seller application",
-        "about": "To correct something, select Change. Your application is then withdrawn and you send it again. We ask you first."
+        "about": "To correct something, select Change beside it. If you save a change, your application is withdrawn and you send it again. We ask you first."
       },
       "not-checked": "Not checked"
     }
