@@ -5,25 +5,13 @@ import Link from 'next/link';
 import { askedOf, fixHref, isAskedPart } from './asked-changes.ts';
 import { useAskedLabel } from './asked-list.tsx';
 import { StepHeader } from './step-header.tsx';
+import { StepBar, StepBody } from './step-layout.tsx';
+import { isSubmittable } from './step-states.ts';
 import { ButtonLink } from './button-link.tsx';
 import { previousHref, SETUP_ROOT, stepHref, type DetailStepKey } from './steps.ts';
 import { placeOfZone } from './store-time.ts';
 import { SubmitForm } from './submit-form.tsx';
 import type { FormDescriptors, MissingPart, MyFile, SubmitDocuments } from './types.ts';
-
-const SUBMITTABLE: ReadonlySet<string> = new Set([
-  'details-incomplete',
-  'outside-service-area',
-  'ready-to-submit',
-  'changes-needed',
-]);
-
-/**
- * Whether the file can be sent in its state; a status this panel does not know cannot. A rejected
- * seller can while it may apply again, whichever status it reads.
- */
-export const isSubmittable = (file: MyFile): boolean =>
-  SUBMITTABLE.has(file.status) || (file.status === 'not-approved' && file.mayApplyAgain === true);
 
 export interface ReviewActivities {
   readonly main: string | null;
@@ -39,7 +27,7 @@ interface Row {
   readonly blocked: boolean;
 }
 
-/** Step 4: every saved value with an Edit link, what is missing or blocked, and the one submit action. */
+/** Step 4: every saved value with a Change link, what is missing or blocked, and beside them the one send action. */
 export function ReviewSubmit({
   file,
   descriptors,
@@ -201,97 +189,106 @@ export function ReviewSubmit({
   const labelOf = useAskedLabel(descriptors.identifier.labelKey);
   const unchanged = asked.filter(({ changed }) => changed === false);
   const again = file.status === 'changes-needed' || file.mayApplyAgain === true;
+  const sendable = isSubmittable(file);
+  const groups = (['business', 'store', 'address'] as const).map((step) => ({
+    step,
+    rows: rows.filter((row) => row.step === step),
+  }));
+  const top = (
+    <>
+      {waiting ? <Banner tone="attention">{t('sellers.submit.locked')}</Banner> : null}
+      {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}
+      {unchanged.length > 0 && sendable ? (
+        <Banner tone="attention" title={t('sellers.asked.unchanged.title')}>
+          <ul className="list-disc ps-5">
+            {unchanged.map(({ part }) => (
+              <li key={part}>
+                {isAskedPart(part) ? (
+                  <Link href={fixHref(part)} className="underline underline-offset-2">
+                    {labelOf(part)}
+                  </Link>
+                ) : (
+                  labelOf(part)
+                )}
+              </li>
+            ))}
+          </ul>
+          <p>{t('sellers.asked.unchanged.body')}</p>
+        </Banner>
+      ) : null}
+    </>
+  );
+  const send = !sendable ? undefined : first === undefined ? (
+    <SubmitForm
+      csrfToken={csrfToken}
+      documents={documents}
+      again={again}
+      timeZone={file.timezone?.operatingTimezone ?? 'UTC'}
+    />
+  ) : (
+    <Card title={t('sellers.submit.agree.title')}>
+      <Button disabled block>
+        {t(again ? 'sellers.submit.action.again' : 'sellers.submit.action.submit')}
+      </Button>
+      <p className="text-sm">
+        <Link
+          href={stepHref(first.step)}
+          className="inline-flex min-h-6 items-center text-link hover:underline"
+        >
+          {t('sellers.submit.help.blocked', { count: problems.length })}
+        </Link>
+      </p>
+    </Card>
+  );
   return (
     <>
       <StepHeader step="review" sent={waiting} />
-      <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
-        {waiting ? <Banner tone="attention">{t('sellers.submit.locked')}</Banner> : null}
-        {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}
-        {unchanged.length > 0 && isSubmittable(file) ? (
-          <Banner tone="attention" title={t('sellers.asked.unchanged.title')}>
-            <ul className="list-disc ps-5">
-              {unchanged.map(({ part }) => (
-                <li key={part}>
-                  {isAskedPart(part) ? (
-                    <Link href={fixHref(part)} className="underline underline-offset-2">
-                      {labelOf(part)}
+      <StepBody top={top} aside={send}>
+        {groups.map((group) => (
+          <Card key={group.step} title={t(`sellers.steps.${group.step}`)}>
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
+              {group.rows.map((row) => (
+                <div key={row.key} className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <dt className="text-sm text-fg-muted">{row.label}</dt>
+                    <dd className="break-words text-fg">
+                      {row.value !== null && row.value !== '' ? (
+                        <bdi>{row.value}</bdi>
+                      ) : (
+                        <span className="text-fg-muted">{t('sellers.submit.row.not-entered')}</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {row.blocked ? (
+                      <Badge tone="attention">{t('sellers.submit.row.blocked')}</Badge>
+                    ) : row.missing ? (
+                      <Badge tone="attention">{t('sellers.submit.row.missing')}</Badge>
+                    ) : null}
+                    <Link
+                      href={stepHref(row.step)}
+                      className="inline-flex min-h-(--mp-size-control-sm) items-center text-sm font-medium text-link hover:underline"
+                    >
+                      {t('sellers.submit.row.edit')}
+                      <span className="sr-only"> {row.label}</span>
                     </Link>
-                  ) : (
-                    labelOf(part)
-                  )}
-                </li>
+                  </div>
+                </div>
               ))}
-            </ul>
-            <p>{t('sellers.asked.unchanged.body')}</p>
-          </Banner>
-        ) : null}
-        <Card title={t('sellers.submit.details')}>
-          <dl className="flex flex-col divide-y divide-line">
-            {rows.map((row) => (
-              <div
-                key={row.key}
-                className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <dt className="text-sm text-fg-muted">{row.label}</dt>
-                  <dd className="break-words text-fg">
-                    {row.value !== null && row.value !== '' ? (
-                      <bdi>{row.value}</bdi>
-                    ) : (
-                      <span className="text-fg-muted">{t('sellers.submit.row.not-entered')}</span>
-                    )}
-                  </dd>
-                </div>
-                <div className="flex items-center gap-3">
-                  {row.blocked ? (
-                    <Badge tone="attention">{t('sellers.submit.row.blocked')}</Badge>
-                  ) : row.missing ? (
-                    <Badge tone="attention">{t('sellers.submit.row.missing')}</Badge>
-                  ) : null}
-                  <Link
-                    href={stepHref(row.step)}
-                    className="inline-flex min-h-(--mp-size-control-sm) items-center text-sm font-medium text-link hover:underline"
-                  >
-                    {t('sellers.submit.row.edit')}
-                    <span className="sr-only"> {row.label}</span>
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </dl>
-        </Card>
-        {!isSubmittable(file) ? null : first === undefined ? (
-          <SubmitForm
-            csrfToken={csrfToken}
-            documents={documents}
-            again={again}
-            timeZone={file.timezone?.operatingTimezone ?? 'UTC'}
-          />
-        ) : (
-          <div className="flex flex-col gap-2">
-            <div>
-              <Button disabled>
-                {t(again ? 'sellers.submit.action.again' : 'sellers.submit.action.submit')}
-              </Button>
-            </div>
-            <p className="text-sm text-fg-muted">
-              <Link href={stepHref(first.step)} className="text-link hover:underline">
-                {t('sellers.submit.help.blocked', { count: problems.length })}
-              </Link>
-            </p>
-          </div>
-        )}
-        {isSubmittable(file) ? (
-          <div>
-            <ButtonLink
-              href={asked.length > 0 ? SETUP_ROOT : previousHref('review')}
-              variant="secondary"
-            >
-              {t('sellers.action.back')}
-            </ButtonLink>
-          </div>
-        ) : null}
-      </div>
+            </dl>
+          </Card>
+        ))}
+      </StepBody>
+      <StepBar>
+        <div className="me-auto">
+          <ButtonLink
+            href={sendable && asked.length === 0 ? previousHref('review') : SETUP_ROOT}
+            variant="secondary"
+          >
+            {t('sellers.action.back')}
+          </ButtonLink>
+        </div>
+      </StepBar>
     </>
   );
 }

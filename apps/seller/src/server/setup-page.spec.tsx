@@ -37,6 +37,11 @@ vi.mock('next-intl/server', () => ({
 vi.mock('./seller-shell.tsx', () => ({
   SellerShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
+vi.mock('./setup-frame.tsx', () => ({
+  SetupFrame: ({ steps, children }: { steps?: { current: string }; children: ReactNode }) => (
+    <main data-steps={steps?.current ?? 'none'}>{children}</main>
+  ),
+}));
 // An async server component inside the page: the test renderer draws only what is resolved, so the
 // page shows its client part here and the component itself is called in a test of its own.
 vi.mock('./preparing-page.tsx', async (original) => ({
@@ -170,6 +175,39 @@ describe('What you sell', () => {
   });
 });
 
+describe('the steps beside a page', () => {
+  const steps = async (page: Promise<ReactNode>) => {
+    show(await page);
+    return screen.getByRole('main').dataset['steps'];
+  };
+
+  it('are there while the application is filled in and sent, not once it waits', async () => {
+    const open = file('+61730000000');
+    answers({ 'sellers/my-file': open });
+    expect(await steps(SetupStepPage({ step: 'address', children: () => null }))).toBe('address');
+    cleanup();
+    const review = {
+      'sellers/my-file/form-descriptors': {
+        kind: 'ok',
+        body: { identifier: { labelKey: 'x' }, address: { fields: [] } },
+      },
+      'sellers/my-file/activities': { kind: 'ok', body: { requested: null } },
+    };
+    const body = { ...open.body, address: null, registeredAddress: null, timezone: null };
+    answers({ ...review, 'sellers/my-file': { kind: 'ok', body: { ...body, identifier: null } } });
+    expect(await steps(ReviewPage())).toBe('review');
+    cleanup();
+    answers({
+      ...review,
+      'sellers/my-file': {
+        kind: 'ok',
+        body: { ...body, identifier: null, status: 'awaiting-review' },
+      },
+    });
+    expect(await steps(ReviewPage())).toBe('none');
+  });
+});
+
 describe('where a step opens', () => {
   it('sends the store step back to step 1 while there is no phone', async () => {
     answers({ 'sellers/my-file': file(null) });
@@ -258,13 +296,13 @@ describe('the reason of a rejection', () => {
 });
 
 describe('PreparingPage', () => {
-  it('keeps the panel around the wait, with the support address for a slow one', async () => {
+  it('has the page of the steps around the wait, with no way to a page that waits too, and the support address for a slow one', async () => {
     const { PreparingPage } = await vi.importActual<typeof PreparingModule>('./preparing-page.tsx');
 
     const page = await PreparingPage({ session: { csrfToken: 'csrf' } as SellerSession });
 
     expect(page).toMatchObject({
-      props: { activeId: 's_setup', children: { props: { supportEmail: 'support@example.com' } } },
+      props: { back: false, children: { props: { supportEmail: 'support@example.com' } } },
     });
     show(page);
     expect(screen.getByRole('main').textContent).toContain(PREPARING);

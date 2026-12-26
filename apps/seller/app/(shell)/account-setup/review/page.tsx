@@ -1,17 +1,14 @@
 import { LoadError } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { PreparingPage } from '../../../../src/server/preparing-page.tsx';
-import { SellerShell } from '../../../../src/server/seller-shell.tsx';
+import { SetupFrame } from '../../../../src/server/setup-frame.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { loadSetupPage } from '../../../../src/server/setup-page.ts';
 import { loadSubmitDocuments } from '../../../../src/server/submit-documents.ts';
 import { activityName } from '../../../../src/setup/activity-name.ts';
 import type { ActivityChoices, MyActivities } from '../../../../src/setup/types.ts';
-import {
-  isSubmittable,
-  ReviewSubmit,
-  type ReviewActivities,
-} from '../../../../src/setup/review-submit.tsx';
+import { ReviewSubmit, type ReviewActivities } from '../../../../src/setup/review-submit.tsx';
+import { isSubmittable } from '../../../../src/setup/step-states.ts';
 
 // Personal data: never prerendered or cached.
 export const dynamic = 'force-dynamic';
@@ -49,9 +46,14 @@ export default async function ReviewPage() {
       extras: asked === null ? [] : asked.extraActivityIds.map(nameOf),
     };
   }
-  const documents = isSubmittable(page.file) ? await loadSubmitDocuments() : null;
+  const sendable = isSubmittable(page.file);
+  const documents = sendable ? await loadSubmitDocuments() : null;
   return (
-    <SellerShell session={page.session} activeId="s_setup" title={t('nav.setup')}>
+    // With nothing to send there are no steps to go through, only what was sent to read.
+    <SetupFrame
+      session={page.session}
+      steps={sendable ? { file: page.file, current: 'review' } : undefined}
+    >
       <ReviewSubmit
         file={page.file}
         descriptors={page.descriptors}
@@ -59,6 +61,6 @@ export default async function ReviewPage() {
         activities={activities}
         documents={documents}
       />
-    </SellerShell>
+    </SetupFrame>
   );
 }

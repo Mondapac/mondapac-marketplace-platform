@@ -220,7 +220,8 @@ never touches another Market. View-only roles see the row locked with the reason
    "Save and continue", a secondary "Back to checklist", and a status text (Saved, Unsaved changes).
    Form column at most `size/form-max`. *Proposal (finding 7e, awaiting owner approval; the text above stays
    until then):* rename the secondary "Back to checklist" to "Back to your seller account", the label of the
-   back link at the top of the page.
+   back link at the top of the page. **Changed for the four setup steps (2026-12-26): they have a full page of
+   their own, without the panel's menu and without `size/form-max`; see 3.1b "The page of a step".**
 3. **Validation, loading, errors** follow ID-UX 3.0 rules 3 and 4: error summary (Critical `InfoBanner`)
    takes focus; field errors are icon plus text under the field (a field shows its error or its status line, never both); the primary button shows
    `State=Loading` at the same width; lists load as 8 skeleton rows; no page spinner.
@@ -271,6 +272,20 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
 | 3 Where you work | `/account-setup/address` | Pickup address, registered address if different, the store time with "Change" where the region has more than one zone |
 | 4 Check and send | `/account-setup/review` | Every value with "Change", the three boxes, one button |
 
+- **The page of a step (full page, 2026-12-26).** Steps 1 to 4 use the whole window: their own top bar ("Set up your
+  store", "Back to your seller account", Help, account menu), no panel menu, no maximum form width.
+  | Width | List of steps | Fields and cards | Second column (help, store preview, send card) |
+  |---|---|---|---|
+  | below 760 px | "Step 2 of 4", "All steps" (to the account page) and four bars | one column; the buttons share the bar at the bottom | below the form; step 1's help folds under "What you need for this step" |
+  | 760 to 1199 px | a row under the top bar | related fields side by side | below the form |
+  | 1200 to 1999 px | a column at the start, with "Each step is saved when you select Save and continue" | the same | beside the form, 320 px, 360 px from 1700 px |
+  | from 2000 px | the same | the cards stand two by two as well | 420 px |
+  Each step in the list has a word for its state (Done, In progress, "2 fields left", Needs attention, "Opens when the
+  other steps are done"), never only a colour, and is a link once it can be opened; the leave question still asks. The
+  widths of the address fields come from the role of the field, never from the Market. The review shows three groups
+  (business, store, address); its send card stays in view beside them. While we read an application, S6 has no list of
+  steps and no send card. S1 keeps the panel's menu and has two columns from 1200 px: the steps, and what to do next.
+  "Getting your account ready" uses the page of a step without the list.
 - **Who told you about us? (PR 4.3)** A card of its own at the end of step 1, only while the Market lets shops invite
   shops: an optional invite code, filled in from the invite link. A whole code shows the inviting shop, what the seller
   gets and the goal, before the save adds it. Added, it cannot be changed, and the card shows the terms without a field.
@@ -291,7 +306,8 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
   refused with the word named. A short suggestion is no error until the save.
 - **Focus** moves to the title of a step that opens without a page load, and to the title after the "getting your
   account ready" page, only when the focus was on that page or nowhere.
-- **Phone.** The fixed part of the store address has a line of its own, so the address has the full width.
+- **Store address.** Where its field is narrow (a phone, or half a card), the fixed part has a line of its own, so the
+  address has the full width. Beside the form, "How customers see it" shows the name and address while they are typed.
 - **Address search (PR 1.6).** Step 3 starts with "Search for your address". Suggestions come from three characters on;
   a picked one fills street, suburb, region and postcode, and a line says the address in words. There is no map. The
   fields of an empty address wait behind "Enter the address myself"; they open by that button, a pick or a save. They

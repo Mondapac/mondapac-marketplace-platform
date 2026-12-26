@@ -12,7 +12,9 @@ import { AskedField, useFocusAsked } from './asked-field.tsx';
 import { ProblemBanner } from './problem-banner.tsx';
 import { SLUG_MAX, SLUG_MIN, slugFormatOk, suggestSlug } from './slug.ts';
 import { StepActions } from './step-actions.tsx';
+import { Pair, STEP_FORM, StepBody } from './step-layout.tsx';
 import { SETUP_ROOT } from './steps.ts';
+import { StorePreview } from './store-preview.tsx';
 import type { ActivityChoices, MyFile } from './types.ts';
 import { useSlugCheck } from './use-slug-check.ts';
 import { useStepSave } from './use-step-save.ts';
@@ -199,70 +201,82 @@ export function StoreForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
-      {guard.banner}
+    <form ref={formRef} onSubmit={submit} noValidate className={STEP_FORM}>
       {guard.dialog}
       {leaveDialog}
-      {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
-      <Card>
-        <AskedField part="store-name" asked={asked}>
-          <TextField
-            name="storeName"
-            label={t('sellers.business.label.store-name')}
-            help={t('sellers.business.help.store-name')}
-            error={nameError === undefined ? undefined : t(nameError)}
-            status={nameStatus}
-            value={name}
-            onChange={(event) => changeName(event.target.value)}
-            onBlur={(event) => {
-              if (follows && !toSubmit(event)) now(slug);
-            }}
-            maxLength={100}
-            autoComplete="off"
+      <StepBody
+        top={
+          <>
+            {guard.banner}
+            {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
+          </>
+        }
+        aside={
+          <StorePreview
+            address={`${storefrontAddress ?? ''}${slug === '' ? '…' : slug}`}
+            name={name}
           />
-        </AskedField>
-        <AskedField part="slug" asked={asked}>
-          <TextField
-            name="slug"
-            label={t('sellers.slug.label')}
-            {...(storefrontAddress === null
-              ? {}
-              : { prefix: storefrontAddress, stackedPrefix: true })}
-            help={`${t('sellers.slug.help', limits)} ${t('sellers.slug.help-later')}`}
-            // The line keeps its place while it is empty (two rows on a phone, where the longest text
-            // wraps): a status that appeared on blur moved the button away under a real click.
-            status={
-              slugError === undefined ? (
-                <div className="min-h-10 sm:min-h-5">{slugStatus}</div>
-              ) : undefined
-            }
-            error={slugError}
-            value={slug}
-            onChange={(event) => changeSlug(event.target.value.toLowerCase())}
-            onBlur={(event) => {
-              if (!toSubmit(event)) now(slug);
-            }}
-            maxLength={SLUG_MAX}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            dir="ltr"
-          />
-        </AskedField>
-      </Card>
-      <Card>
-        <AskedField part="activity" asked={asked}>
-          <ActivityFields
-            choices={choices}
-            chosen={activities}
-            onChange={(next) => {
-              setActivities(next);
-              clear('mainActivityId', 'extraActivityIds');
-            }}
-            problems={problem?.fields ?? {}}
-          />
-        </AskedField>
-      </Card>
+        }
+      >
+        <Card title={t('sellers.store.cards.name')}>
+          <Pair>
+            <AskedField part="store-name" asked={asked}>
+              <TextField
+                name="storeName"
+                label={t('sellers.business.label.store-name')}
+                help={t('sellers.business.help.store-name')}
+                error={nameError === undefined ? undefined : t(nameError)}
+                status={nameStatus}
+                value={name}
+                onChange={(event) => changeName(event.target.value)}
+                onBlur={(event) => {
+                  if (follows && !toSubmit(event)) now(slug);
+                }}
+                maxLength={100}
+                autoComplete="off"
+              />
+            </AskedField>
+            <AskedField part="slug" asked={asked}>
+              <TextField
+                name="slug"
+                label={t('sellers.slug.label')}
+                {...(storefrontAddress === null
+                  ? {}
+                  : { prefix: storefrontAddress, stackedPrefix: true })}
+                help={`${t('sellers.slug.help', limits)} ${t('sellers.slug.help-later')}`}
+                // The line keeps its place while it is empty, so that the card below stays where it is.
+                status={
+                  slugError === undefined ? <div className="min-h-5">{slugStatus}</div> : undefined
+                }
+                error={slugError}
+                value={slug}
+                onChange={(event) => changeSlug(event.target.value.toLowerCase())}
+                onBlur={(event) => {
+                  if (!toSubmit(event)) now(slug);
+                }}
+                maxLength={SLUG_MAX}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                dir="ltr"
+              />
+            </AskedField>
+          </Pair>
+        </Card>
+        <Card title={t('sellers.store.cards.sells')}>
+          <AskedField part="activity" asked={asked}>
+            <ActivityFields
+              choices={choices}
+              chosen={activities}
+              onChange={(next) => {
+                setActivities(next);
+                clear('mainActivityId', 'extraActivityIds');
+              }}
+              problems={problem?.fields ?? {}}
+            />
+          </AskedField>
+        </Card>
+      </StepBody>
       <StepActions step="store" pending={pending} fixing={fixing} />
     </form>
   );

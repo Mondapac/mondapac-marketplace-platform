@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -541,5 +541,19 @@ describe('Your store: what it sells', () => {
     expect(screen.getByText('No other activities to choose from.')).toBeTruthy();
     expect(screen.queryByText('No activity matches that search.')).toBeNull();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('Your store: how customers see it', () => {
+  it('shows the name and the address while they are typed', () => {
+    render(form({ storefrontAddress: 'shop.example/store/' }));
+    const preview = within(
+      screen.getByRole('heading', { name: 'How customers see it' }).closest('section')!,
+    );
+    expect(preview.getByText('Your store name')).toBeTruthy();
+    expect(preview.getByText('shop.example/store/…')).toBeTruthy();
+    type(NAME, 'Noor Grocers');
+    expect(preview.getByText('Noor Grocers')).toBeTruthy();
+    expect(preview.getByText('shop.example/store/noor-grocers')).toBeTruthy();
   });
 });
