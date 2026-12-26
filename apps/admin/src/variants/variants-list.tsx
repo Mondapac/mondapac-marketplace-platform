@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, toast, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -16,7 +16,6 @@ import {
   API_VARIANTS,
   ISSUES,
   gtinText,
-  localesOf,
   nameOf,
   type IssueCounts,
   type VariantRow,
@@ -78,6 +77,7 @@ export function VariantsList({
   /** For saving, renaming, moving and deleting saved filters. */
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('variants.list');
   const [types, setTypes] = useState<readonly VariantTypeSummary[]>([]);
   const rowActions = useVariantRowActions();
@@ -89,16 +89,15 @@ export function VariantsList({
     })();
   }, []);
 
-  const locale = localesOf(types)[0] ?? 'en';
   const fields: readonly PagedFilterField[] = useMemo(
     () => [
       {
         id: 'typeCode',
         label: t('filter.name.typeCode'),
-        options: types.map((type) => ({ value: type.code, label: nameOf(type, locale) })),
+        options: types.map((type) => ({ value: type.code, label: nameOf(type, pageLocale) })),
       },
     ],
-    [t, types, locale],
+    [t, types, pageLocale],
   );
 
   const columnDefs = useCallback(
@@ -115,10 +114,10 @@ export function VariantsList({
                   className="font-medium text-link underline wrap-anywhere"
                   href={`/catalog/products/${encodeURIComponent(row.productId)}`}
                 >
-                  {row.productName ?? row.productCode}
+                  <bdi>{row.productName ?? row.productCode}</bdi>
                 </a>
                 <span className="block text-fg-muted wrap-anywhere">
-                  {row.label ?? t('no-label')}
+                  <bdi>{row.label ?? t('no-label')}</bdi>
                 </span>
                 {row.status === 'paused' ? <Badge tone="neutral">{t('paused')}</Badge> : null}
               </>
@@ -128,7 +127,11 @@ export function VariantsList({
           return {
             id,
             header,
-            cell: (row) => <span className="font-mono">{row.variantCode}</span>,
+            cell: (row) => (
+              <span className="font-mono">
+                <bdi>{row.variantCode}</bdi>
+              </span>
+            ),
           };
         case 'gtin':
           return {

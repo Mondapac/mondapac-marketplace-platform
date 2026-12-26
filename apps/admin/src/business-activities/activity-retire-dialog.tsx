@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Dialog, Select, TextAreaField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { activityProblemOf } from './activity-errors.ts';
@@ -14,6 +14,7 @@ import {
   type ImpactBody,
 } from './types.ts';
 import { useActivityCall } from './use-activity-call.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 export type RetireAction = 'activate' | 'deactivate' | 'delete';
 export type RetireRow = ActivityRow & Partial<ActivityListExtras>;
@@ -60,6 +61,7 @@ export function ActivityRetireDialog({
    */
   readonly onChanged: (count: number, partial: boolean) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('business-activities.retire');
   const tr = useTranslations();
   const call = useActivityCall(csrfToken);
@@ -90,11 +92,10 @@ export function ActivityRetireDialog({
           setOptions([]);
           return;
         }
-        const locale = answer.body.locales?.default ?? 'en';
         setOptions(
           answer.body.items.map((item) => ({
             value: item.id,
-            label: item.names[locale] ?? item.code,
+            label: localizedEntry(item.names, pageLocale)?.text ?? item.code,
           })),
         );
       },
@@ -201,7 +202,9 @@ export function ActivityRetireDialog({
             <p>{t('partial', { count: refused.length })}</p>
             <ul className="mt-1 list-disc ps-5">
               {refused.map((item) => (
-                <li key={item.name}>{`${item.name}: ${tr(item.key)}`}</li>
+                <li key={item.name}>
+                  <bdi>{item.name}</bdi>: {tr(item.key)}
+                </li>
               ))}
             </ul>
           </Banner>
@@ -213,7 +216,7 @@ export function ActivityRetireDialog({
               <ul className="list-disc ps-5">
                 {eligible.map((row) => (
                   <li key={row.id} className="wrap-anywhere">
-                    {nameOf(row)}
+                    <bdi>{nameOf(row)}</bdi>
                   </li>
                 ))}
               </ul>

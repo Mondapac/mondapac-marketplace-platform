@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Button, InspectorPanel, TextAreaField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { When } from '../shared/when.tsx';
 import type { BrandFormState } from './brand-form.ts';
@@ -14,6 +14,7 @@ import {
   type TextStatus,
 } from './brand-texts.ts';
 import { SUMMARY_MAX } from './types.ts';
+import { partsText } from '../shared/intl.ts';
 
 /**
  * The short description in one language, in a panel beside the languages table (full screen on a
@@ -64,6 +65,7 @@ export function BrandTextEditor({
   readonly onNextMissing: () => void;
   readonly onDiscard: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('brands.page.translations');
   const tf = useTranslations('brands.form');
   const tb = useTranslations('settings.bar');
@@ -84,7 +86,7 @@ export function BrandTextEditor({
 
   return (
     <InspectorPanel
-      title={row.englishName === null ? language : `${language} · ${row.name}`}
+      title={row.englishName === null ? language : partsText([language, row.name], pageLocale)}
       subtitle={t('editor')}
       recordKey={row.code}
       closeLabel={t('close')}

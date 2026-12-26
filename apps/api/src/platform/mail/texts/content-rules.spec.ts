@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { checkEditedText, defaultEdit, mailTextWarnings } from './edited-text';
 import {
+  mailDefinition,
   MAILS_WITH_PARTS,
   mailTextsOf,
   stateIdsOf,
@@ -7,6 +10,7 @@ import {
   type TypedMailId,
 } from './mail-registry';
 
+const SHIPPED_MARKETS = resolve(__dirname, '../../../../../../config/markets');
 const SHIPPED = 'notifications.order-shipped';
 const PICKUP = 'notifications.order-ready-pickup';
 const MARKETING = 'notifications.cart-reminder-first';
@@ -28,6 +32,11 @@ describe('what an edited mail text may say', () => {
   it.each(MAILS_WITH_PARTS)('never faults the default of %s', (mail) => {
     for (const state of stateIdsOf(mail)) {
       const checked = checkEditedText(mail, state, defaultEdit(mailTextsOf(mail, state)!));
+      // A view-only mail takes no edit at all, not even one that says what the default says.
+      if (mailDefinition(mail).access === 'view-only') {
+        expect(checked).toMatchObject({ fits: false, problems: [{ code: 'mail.view-only' }] });
+        continue;
+      }
       expect(checked.fits).toBe(true);
       expect(mailTextWarnings(mail, state, checked)).toEqual([]);
     }
@@ -237,4 +246,15 @@ describe('what an edited mail text may say', () => {
       { code: 'content.promotional', part: 'opening' },
     ]);
   });
+});
+
+// These rules do not refuse "Pay the review fee", nor words that imitate "The reason from Mondapac", in an open
+// sentence of a seller's account mail. No Market publishes edited texts before they do:
+// FE-20261226-account-mail-content-rules (Hassan, PR 2510). Take this test out together with that work.
+const marketFiles = readdirSync(SHIPPED_MARKETS).filter((file) => file.endsWith('.json'));
+it.each(marketFiles)('keeps publishing edited texts off in %s', (file) => {
+  const config = JSON.parse(readFileSync(join(SHIPPED_MARKETS, file), 'utf8')) as {
+    notifications?: { mailTexts?: { editing?: boolean } };
+  };
+  expect(config.notifications?.mailTexts?.editing ?? false).toBe(false);
 });

@@ -67,9 +67,9 @@ const id = <T extends string>(n: number): Id<T> => {
 const SHIPPED = 'notifications.order-shipped';
 const CART = 'notifications.cart-reminder-first';
 const ADMIN_EMAIL = 'admin.private@staff.example';
-const untyped = (Object.keys(MAILS) as RegisteredMailId[]).find(
-  (mail) => !(MAILS_WITH_PARTS as readonly string[]).includes(mail),
-)!;
+/** A mail without typed parts, made up in this file's own registry: one day every real mail has parts. */
+const untyped = 'notifications.made-up' as RegisteredMailId;
+Object.assign(MAILS, { [untyped]: { ...MAILS[SHIPPED], states: undefined, texts: null } });
 /** Every mail that is composed from its parts, in each of its states. */
 const typed = MAILS_WITH_PARTS.flatMap((mail) =>
   stateIdsOf(mail).map((state) => ({ mail, state, texts: mailTextsOf(mail, state)! })),
@@ -332,6 +332,20 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
         const view = await shown({ mailId: mail, stateId: state });
         expect([mail, `${view.subject} ${view.text}`.match(/\{\w+\}/u)]).toEqual([mail, null]);
       }
+    });
+
+    it('shows a view-only email, and says that no other words can come in force', async () => {
+      const mailId = 'notifications.mail-text-changed';
+      expect(await shown({ mailId, source: 'default' })).toMatchObject({
+        from: 'default',
+        problems: [],
+      });
+      const added = [{ id: 'added-1', after: 'not-expected', text: 'All is well.' }];
+      const text = { texts: {}, removed: [], added };
+      expect(await shown({ mailId, source: 'written', text })).toMatchObject({
+        from: 'written',
+        problems: [{ code: 'mail.view-only' }],
+      });
     });
 
     it('refuses what it does not know', async () => {

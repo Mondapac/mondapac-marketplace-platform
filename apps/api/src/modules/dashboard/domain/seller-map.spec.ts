@@ -12,6 +12,7 @@ import {
   NOT_ON_MAP,
   NOWHERE,
   OUTSIDE,
+  rowKindOf,
   type MapScope,
   type PlacedSeller,
 } from './seller-map-places';
@@ -447,7 +448,13 @@ describe('the small-group rule of money (ADR-0074 decision 7.1)', () => {
       const visit = (scope: MapScope) => {
         const answer = moneyOfScope(money, scope, places.levels, GROUPS_ONLY);
         const own = countSelling(money, scope, places);
-        if (answer.total.status === 'shown' && !own.quiet) {
+        if (rowKindOf(scope, places.levels) === null) {
+          // No rows to add up: what is not shown is withheld, never in "Other areas".
+          expect(answer.otherAreas).toBeNull();
+          if (answer.total.status !== 'shown') {
+            expect([...answer.groups.values()].every((f) => f.status === 'withheld')).toBe(true);
+          }
+        } else if (answer.total.status === 'shown' && !own.quiet) {
           expect(own.selling).toBeGreaterThanOrEqual(5);
           // What the shown rows leave of the total is exactly "Other areas", itself five or more.
           const rows = [...answer.groups.values()].reduce((sum, f) => sum + amountOf(f), 0n);

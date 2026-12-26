@@ -1,10 +1,11 @@
 'use client';
 
 import { Badge, Banner, Button, Dialog, TextField, type BadgeTone } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel, partsText } from '../shared/intl.ts';
 import {
   TRANSLATION_LANGUAGES_PATH,
   TRANSLATIONS_HREF,
@@ -162,6 +163,7 @@ export function OwnTextTranslationsLine({
   readonly unsavedNote: string | null;
   readonly csrfToken: string;
 }) {
+  const locale = useLocale();
   // messages: by caller
   const t = useTranslations(texts.messages);
   const { load, reload } = useOwnTextTranslations(texts, canTranslate);
@@ -177,14 +179,15 @@ export function OwnTextTranslationsLine({
   else if (load.languages.every((each) => each.rows.length === 0)) {
     summary = emptyNote;
   } else {
-    summary = load.languages
-      .map((each) =>
+    summary = partsText(
+      load.languages.map((each) =>
         t('language-state', {
-          language: each.language.englishName,
+          language: languageLabel(each.language, locale),
           status: t(`status.${languageStatus(each.rows)}`),
         }),
-      )
-      .join(' · ');
+      ),
+      locale,
+    );
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -240,6 +243,7 @@ export function OwnTextTranslationsDialog({
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }) {
+  const locale = useLocale();
   // messages: by caller
   const t = useTranslations(own.messages);
   const te = useTranslations('translations.error');
@@ -344,7 +348,7 @@ export function OwnTextTranslationsDialog({
                     return (
                       <TextField
                         key={id}
-                        label={each.language.englishName}
+                        label={languageLabel(each.language, locale)}
                         status={
                           <span className="flex items-center gap-2">
                             <Badge tone={TONE[saved.status]}>{t(`status.${saved.status}`)}</Badge>

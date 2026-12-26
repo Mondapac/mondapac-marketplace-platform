@@ -1,11 +1,12 @@
 'use client';
 
 import { Badge, Banner, Icon, Select, SwitchRow, TextField, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { callApi } from '../../api/client.ts';
+import { listText } from '../../shared/intl.ts';
 import { SlideEditorHeader } from './slide-editor-header.tsx';
 import { positionMessageKey, usePositionLabel } from './slide-labels.tsx';
 import {
@@ -68,6 +69,7 @@ export function SlidePlacementEditor({
   /** The IANA zone of the Market, which the date fields are read in. */
   readonly zone: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.slides.placement');
   const router = useRouter();
   const positionLabel = usePositionLabel();
@@ -335,7 +337,7 @@ export function SlidePlacementEditor({
           {fullKeys.length === 0 ? null : (
             <Banner tone="attention">
               {t(fullKeys.length === 1 ? 'full-alert' : 'full-alert-many', {
-                positions: fullKeys.map(positionLabel).join(', '),
+                positions: listText(fullKeys.map(positionLabel), locale),
               })}
             </Banner>
           )}

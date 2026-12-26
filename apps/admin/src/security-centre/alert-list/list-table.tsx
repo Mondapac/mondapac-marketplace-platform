@@ -67,7 +67,7 @@ export function AlertTable({
             className="font-medium text-link underline"
             href={`/security/alerts/${encodeURIComponent(row.id)}`}
           >
-            {row.title}
+            <bdi>{row.title}</bdi>
           </a>
           <div className="font-mono text-xs text-fg-muted">{row.rule}</div>
         </>

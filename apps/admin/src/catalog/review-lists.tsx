@@ -87,7 +87,7 @@ export function RevisionsList({
             cell: (row) => (
               <div className="min-w-0">
                 <div className="font-medium wrap-anywhere text-fg">
-                  {row.product.name ?? row.product.productCode ?? t('unnamed-product')}
+                  <bdi>{row.product.name ?? row.product.productCode ?? t('unnamed-product')}</bdi>
                 </div>
                 <div className="text-sm text-fg-muted">
                   {t('revision-no', { number: row.revisionNo })}
@@ -112,7 +112,9 @@ export function RevisionsList({
             id,
             header,
             cell: (row) => (
-              <span className="wrap-anywhere">{row.storeName ?? t('filter.seller-unnamed')}</span>
+              <span className="wrap-anywhere">
+                <bdi>{row.storeName ?? t('filter.seller-unnamed')}</bdi>
+              </span>
             ),
           };
         case 'reasons':
@@ -295,8 +297,12 @@ export function OffersList({
             primary: true,
             cell: (row) => (
               <div className="min-w-0">
-                <div className="font-medium wrap-anywhere text-fg">{nameOf(row)}</div>
-                <div className="text-sm text-fg-muted">{row.sellerSku}</div>
+                <div className="font-medium wrap-anywhere text-fg">
+                  <bdi>{nameOf(row)}</bdi>
+                </div>
+                <div className="text-sm text-fg-muted">
+                  <bdi>{row.sellerSku}</bdi>
+                </div>
               </div>
             ),
           };

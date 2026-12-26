@@ -17,7 +17,12 @@ import {
   defaultFingerprint,
   type EditedMailText,
 } from '../../../platform/mail/texts/edited-text';
-import { MAILS, TYPED_MAILS, type TypedMailId } from '../../../platform/mail/texts/mail-registry';
+import {
+  MAILS,
+  TRANSLATED_MAILS,
+  TYPED_MAILS,
+  type TypedMailId,
+} from '../../../platform/mail/texts/mail-registry';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { LISTS_AUDIT_LIST_KEYS } from '../../lists/domain/audit';
@@ -213,10 +218,11 @@ describe.each(['AU', 'ZZ'] as const)('the list of the emails in market %s', (cod
     expect(await file({})).toHaveProperty('rows');
   });
 
+  // Mails to sellers and admins share the words too, but are sent in English only.
   it('counts a translation that several emails share for each of them', async () => {
     outdated = new Map([['identity.mail.common.ignore', ['fa']]]);
     const shown = await ids({ translation: 'out-of-date' });
-    const sharing = Object.entries(TYPED_MAILS)
+    const sharing = Object.entries(TRANSLATED_MAILS)
       .filter(([, { parts }]) =>
         parts.some((part) => 'key' in part && part.key === 'identity.mail.common.ignore'),
       )

@@ -3,6 +3,7 @@
 import { Badge } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { dateFormat, listText } from '../../shared/intl.ts';
 import { inSlotNow, type ShowcaseRecurrence } from './showcase-recurrence.ts';
 
 const minutesOf = (time: string): number =>
@@ -11,7 +12,7 @@ const minutesOf = (time: string): number =>
 /** A wall-clock `HH:MM` in the same hour style as the window's dates (the panel's locale). */
 function clockOf(time: string, locale: string): string {
   const minutes = minutesOf(time);
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'UTC',
@@ -41,7 +42,10 @@ export function RecurrenceSummary({
     return () => clearInterval(timer);
   }, []);
   if (recurrence === null) return null;
-  const days = recurrence.days.map((day) => t(`weekdays-short.${day}`)).join(', ');
+  const days = listText(
+    recurrence.days.map((day) => t(`weekdays-short.${day}`)),
+    locale,
+  );
   const preset = t(`presets.${recurrence.preset}`);
   const from = clockOf(recurrence.from, locale);
   const to = clockOf(recurrence.to === '24:00' ? '00:00' : recurrence.to, locale);

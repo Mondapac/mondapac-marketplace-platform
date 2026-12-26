@@ -28,6 +28,11 @@ export {
   type SellerMapSeller,
   type SellerMapSellersAnswer,
 } from '../domain/seller-map';
+export type {
+  MapSellerListInput,
+  SellerSuperListFailure,
+  SellerSuperListPage,
+} from '../application/use-cases/map-seller-list.use-case';
 export type { AdminSellerName, ApprovedSellerZone, SellerSummary } from '../domain/seller-summary';
 export {
   SELLERS_BUSINESS_MATCH_FACADE,
@@ -46,6 +51,7 @@ export {
   SELLERS_BUSINESS_ACTIVITY_MANAGE,
   SELLERS_BUSINESS_ACTIVITY_VIEW,
   SELLERS_BUSINESS_DETAILS_VIEW,
+  SELLERS_SAVED_FILTER_SHARE,
   SELLERS_BUSINESS_IDENTITY_EDIT,
   SELLERS_PERMISSIONS,
   SELLERS_SELLER_FILE_REVIEW,

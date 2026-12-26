@@ -1,7 +1,7 @@
 import { reverseRefundTax } from './reverse-flow';
 
 // The tax a refund reverses, from frozen values only: the same answer for both Market fixtures,
-// since nothing here reads a rate, a strategy or the clock.
+// since nothing here reads a rate or the clock.
 
 describe('reverseRefundTax', () => {
   it('answers the unit shares of each line and the cumulative share of each charge', () => {

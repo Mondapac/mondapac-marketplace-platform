@@ -12,7 +12,7 @@ import {
   TextAreaField,
   TextField,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   bodyOf,
@@ -21,7 +21,6 @@ import {
   fieldsOf,
   formOf,
   hasErrors,
-  languageName,
   rowKey,
   suggestSlug,
   type FieldErrors,
@@ -41,6 +40,8 @@ import {
 } from './types.ts';
 import { useTagCall } from './use-tag-call.ts';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
+import { languageName, listText } from '../shared/intl.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 /** Where focus goes after the next render: a synonym row, or a language's Add synonym button. */
 type FocusTarget =
@@ -72,6 +73,7 @@ export function TagFormDialog({
   /** The tag changed meanwhile: the dialog is closed and the list read again. */
   readonly onStale: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('tags.form');
   const tr = useTranslations();
   const removal = useConfirmRemove();
@@ -109,10 +111,14 @@ export function TagFormDialog({
   const have = new Set(form.languages.map((row) => row.locale));
   const addable: readonly SearchSelectOption[] = locales.supported
     .filter((locale) => !have.has(locale))
-    .map((locale) => ({ value: locale, label: languageName(locale), description: locale }));
+    .map((locale) => ({
+      value: locale,
+      label: languageName(locale, pageLocale),
+      description: locale,
+    }));
   const named = form.languages
     .filter((row) => row.name.trim() !== '')
-    .map((row) => languageName(row.locale));
+    .map((row) => languageName(row.locale, pageLocale));
 
   const update = (locale: string, change: (row: LanguageRow) => LanguageRow) =>
     setForm((current) => ({
@@ -187,7 +193,7 @@ export function TagFormDialog({
   const problem = call.problem;
   const formId = 'tag-form';
   const title = editing
-    ? t('edit-title', { name: topic.names[locales.default] ?? topic.slug })
+    ? t('edit-title', { name: localizedEntry(topic.names, pageLocale)?.text ?? topic.slug })
     : t('new-title');
 
   return (
@@ -222,7 +228,7 @@ export function TagFormDialog({
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 text-sm font-medium text-fg">{t('names')}</legend>
           <p className="text-sm text-fg-muted">
-            {t('names-help', { language: languageName(locales.default) })}
+            {t('names-help', { language: languageName(locales.default, pageLocale) })}
           </p>
           {form.languages.map((row, index) => (
             <div key={row.locale} className="flex items-end gap-2">
@@ -231,8 +237,8 @@ export function TagFormDialog({
                   name={`name-${row.locale}`}
                   label={
                     index === 0
-                      ? t('name-default', { language: languageName(row.locale) })
-                      : languageName(row.locale)
+                      ? t('name-default', { language: languageName(row.locale, pageLocale) })
+                      : languageName(row.locale, pageLocale)
                   }
                   value={row.name}
                   maxLength={TERM_MAX}
@@ -248,10 +254,12 @@ export function TagFormDialog({
               {index === 0 ? null : (
                 <Button
                   variant="secondary"
-                  aria-label={t('remove-language', { language: languageName(row.locale) })}
+                  aria-label={t('remove-language', {
+                    language: languageName(row.locale, pageLocale),
+                  })}
                   onClick={() =>
                     removal.ask({
-                      what: { name: languageName(row.locale) },
+                      what: { name: languageName(row.locale, pageLocale) },
                       effect: 'save',
                       onConfirm: () =>
                         setForm((current) => ({
@@ -270,7 +278,7 @@ export function TagFormDialog({
           ))}
           {named.length > 1 ? (
             <p className="text-sm text-fg-muted">
-              {t('named-in', { languages: named.join(', ') })}
+              {t('named-in', { languages: listText(named, pageLocale) })}
             </p>
           ) : null}
           {addable.length === 0 ? null : (
@@ -313,7 +321,7 @@ export function TagFormDialog({
           <legend className="mb-1 text-sm font-medium text-fg">{t('synonyms')}</legend>
           <p className="text-sm text-fg-muted">{t('synonyms-help')}</p>
           {form.languages.map((language) => {
-            const lang = languageName(language.locale);
+            const lang = languageName(language.locale, pageLocale);
             const full = language.synonyms.length >= maxSynonyms;
             const listError = errors.synonymLists?.[language.locale];
             return (
@@ -402,7 +410,7 @@ export function TagFormDialog({
           name="intro"
           label={t('intro')}
           optionalLabel={t('optional')}
-          help={t('intro-help', { language: languageName(locales.default) })}
+          help={t('intro-help', { language: languageName(locales.default, pageLocale) })}
           rows={4}
           value={form.intro}
           maxLength={INTRO_MAX}

@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Button, CARD_TABLE, Icon, LoadError, SearchField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { When } from '../shared/when.tsx';
 import { textField } from './brand-form.ts';
@@ -16,6 +16,7 @@ import {
 } from './brand-texts.ts';
 import { BrandTextEditor } from './brand-text-editor.tsx';
 import type { BrandText } from './types.ts';
+import { partsText } from '../shared/intl.ts';
 
 type Filter = 'missing' | 'needs-update';
 
@@ -70,6 +71,7 @@ export function BrandTranslationsTab({
   readonly saveLabel: string;
   readonly onDiscard: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('brands.page.translations');
   const tr = useTranslations();
   const [search, setSearch] = useState('');
@@ -124,7 +126,7 @@ export function BrandTranslationsTab({
             {row.name === '' ? t('source-text') : row.name}
           </span>
           {notes.length === 0 ? null : (
-            <span className="block text-sm text-fg-muted">{notes.join(' · ')}</span>
+            <span className="block text-sm text-fg-muted">{partsText(notes, pageLocale)}</span>
           )}
         </th>
         <td className={`${CARD_TABLE.cell} max-lg:col-span-full max-lg:row-start-2`}>

@@ -558,13 +558,10 @@ describe('the status rules', () => {
       ...base,
       variants: [...base.variants, { variantId: V(9), state: 'proposed' }],
     };
-    expect(publishedVariants(view).map((variant) => variant.label)).toEqual([
-      'White · 1 kg',
-      'White · 5 kg',
-      'Brown · 1 kg',
-      'Brown · 5 kg',
-    ]);
-    expect(publishedVariants(view)[0]?.group).toBe('White');
+    expect(
+      publishedVariants(view, 'en', (n) => `Variant ${n}`).map((variant) => variant.label),
+    ).toEqual(['White · 1 kg', 'White · 5 kg', 'Brown · 1 kg', 'Brown · 5 kg']);
+    expect(publishedVariants(view, 'en', (n) => `Variant ${n}`)[0]?.group).toBe('White');
   });
 });
 

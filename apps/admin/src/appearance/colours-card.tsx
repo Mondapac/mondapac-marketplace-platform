@@ -121,7 +121,9 @@ export function ColoursCard({
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <Swatches colors={row.colors} />
-                  <span className="font-medium text-fg">{row.name}</span>
+                  <span className="font-medium text-fg">
+                    <bdi>{row.name}</bdi>
+                  </span>
                   <Badge tone={row.builtIn ? 'neutral' : row.archived ? 'attention' : 'info'}>
                     {row.builtIn ? t('built-in') : row.archived ? t('archived') : t('custom')}
                   </Badge>

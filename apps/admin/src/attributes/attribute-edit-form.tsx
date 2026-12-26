@@ -13,7 +13,7 @@ import {
   TextField,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
@@ -48,6 +48,7 @@ import {
 } from './types.ts';
 import { useAttributeCall } from './use-attribute-call.ts';
 import { ReviewNoteField, trimmedNote, useSentForReview } from '../shared/review-note.tsx';
+import { listText } from '../shared/intl.ts';
 
 /**
  * Edit an attribute (attributes A2): every save is a new revision. The texts are edited one
@@ -73,6 +74,7 @@ export function AttributeEditForm({
   /** Field refusals to show on opening (a claim word found on publish). */
   readonly initialErrors?: FieldErrors;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.editor');
   const tr = useTranslations();
   const removal = useConfirmRemove();
@@ -100,7 +102,7 @@ export function AttributeEditForm({
   const reviewed = detail.review?.reviewed === true;
   const published = detail.status !== 'draft';
   const choice = CHOICE_TYPES.has(dataType);
-  const nameOf = (tag: string) => languageName(tag, locales.supported);
+  const nameOf = (tag: string) => languageName(tag, locales.supported, pageLocale);
   const defaultLanguage = nameOf(locales.default);
   const language = nameOf(locale);
   const missing = missingLocales(form, dataType, locales.supported);
@@ -299,7 +301,7 @@ export function AttributeEditForm({
             <span data-form-problem tabIndex={-1}>
               {t(`error.${problem.key}`)}
               {errorLocales.length > 0
-                ? ` ${t('check-languages', { languages: errorLocales.map(nameOf).join(', ') })}`
+                ? ` ${t('check-languages', { languages: listText(errorLocales.map(nameOf), pageLocale) })}`
                 : ''}
             </span>
             {problem.reload ? (
@@ -313,7 +315,7 @@ export function AttributeEditForm({
       {hasErrors && problem === null ? (
         <Banner tone="critical">
           {errorLocales.length > 0
-            ? t('check-languages', { languages: errorLocales.map(nameOf).join(', ') })
+            ? t('check-languages', { languages: listText(errorLocales.map(nameOf), pageLocale) })
             : t('fix-fields')}
         </Banner>
       ) : null}
@@ -540,7 +542,6 @@ export function AttributeEditForm({
           <MeasureSettings
             form={form}
             units={detail.units}
-            defaultLocale={locales.default}
             savedUnits={published ? (detail.bounds.measure?.units ?? []) : []}
             locked={published}
             errors={errors}

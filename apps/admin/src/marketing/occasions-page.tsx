@@ -204,7 +204,9 @@ export function OccasionsPage({
                     return (
                       <tr key={one.key} className={CARD_TABLE.row}>
                         <th scope="row" className={`${CARD_TABLE.cell} text-start font-semibold`}>
-                          <span className="wrap-anywhere">{one.name}</span>
+                          <span className="wrap-anywhere">
+                            <bdi>{one.name}</bdi>
+                          </span>
                           <span className="block font-normal wrap-anywhere text-fg-muted">
                             {one.when}
                           </span>

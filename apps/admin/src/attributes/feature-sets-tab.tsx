@@ -10,7 +10,7 @@ import {
   TextField,
   toast,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { AddFeatureSetDialog } from './add-feature-set-dialog.tsx';
@@ -40,6 +40,7 @@ export function FeatureSetsTab({
   readonly canEdit: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.feature-sets');
   const tl = useTranslations('load');
   const [load, setLoad] = useState<Load<FeatureSetList>>({ state: 'loading' });
@@ -70,9 +71,7 @@ export function FeatureSetsTab({
     if (row !== undefined) window.location.replace(featureSetPath(row.code));
   }, [legacyId, load]);
 
-  const locale = load.state === 'ready' ? load.value.locales.default : '';
-  const nameOf = (row: FeatureSetList['items'][number]) =>
-    textIn(row.names, locale, locale, row.code);
+  const nameOf = (row: FeatureSetList['items'][number]) => textIn(row.names, pageLocale, row.code);
   const needle = search.trim().toLowerCase();
   const rows =
     load.state === 'ready'
@@ -163,7 +162,9 @@ export function FeatureSetsTab({
               <li key={row.id}>
                 <a href={featureSetPath(row.code)} className={ROW}>
                   <span className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="font-semibold wrap-anywhere text-fg">{row.name}</span>
+                    <span className="font-semibold wrap-anywhere text-fg">
+                      <bdi>{row.name}</bdi>
+                    </span>
                     {row.status !== 'active' ? (
                       <Badge tone="neutral">{t(`status.${row.status}`)}</Badge>
                     ) : null}
@@ -172,7 +173,11 @@ export function FeatureSetsTab({
                     {t('products', { count: row.productCount })}
                   </span>
                   <span className="col-span-2 text-sm wrap-anywhere text-fg-muted">
-                    {row.name === row.code ? null : `${row.code} · `}
+                    {row.name === row.code ? null : (
+                      <>
+                        <bdi>{row.code}</bdi> ·{' '}
+                      </>
+                    )}
                     {t('counts', { groups: row.groupCount, attributes: row.attributeCount })}
                   </span>
                 </a>

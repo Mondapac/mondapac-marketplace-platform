@@ -235,9 +235,11 @@ export async function previewMailText(
         }
       : null;
   const message = messageFor(deps, context, mail, composed, chosen, frame);
-  // A mail that nobody edits has no words to check.
+  // The default of a view-only mail has nothing to check; any other words for it are refused, and say so.
   const checked =
-    mail.mail.access === 'view-only' ? null : checkEditedText(mailId, stateId, words.edit);
+    mail.mail.access === 'view-only' && words.from === 'default'
+      ? null
+      : checkEditedText(mailId, stateId, words.edit);
   return ok({
     from: words.from,
     languages,

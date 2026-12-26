@@ -307,6 +307,14 @@
       "severity": "s2"
     },
     {
+      "action": "tax.rate-version.cancel",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.rate-version.schedule",
+      "severity": "s2"
+    },
+    {
       "action": "tax.strategy.activate",
       "severity": "s2"
     },

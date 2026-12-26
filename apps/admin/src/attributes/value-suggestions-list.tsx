@@ -1,8 +1,8 @@
 'use client';
 
 import { Banner, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useMemo, useState } from 'react';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import { useDateFilter } from '../shared/paged-list/use-date-filter.ts';
 import type { ListPagingMode, PagedAnswer, PagedListConfig } from '../shared/paged-list/types.ts';
@@ -35,6 +35,7 @@ export function ValueSuggestionsList({
   readonly zone: string;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.suggestions');
   const tl = useTranslations('attributes.suggestions.list');
   const [open, setOpen] = useState<{ item: ValueSuggestionRow; decision: ValueDecision } | null>(
@@ -54,9 +55,6 @@ export function ValueSuggestionsList({
   });
   const fields = useMemo(() => [created.field], [created.field]);
   const defaultLocale = context?.locales.default ?? 'en';
-  // The columns read the language from a ref, so the list is not read again when it arrives.
-  const localeRef = useRef('en');
-  localeRef.current = defaultLocale;
 
   const rowActions = useCallback(
     (row: ValueSuggestionRow): readonly MenuItem[] =>
@@ -79,7 +77,9 @@ export function ValueSuggestionsList({
             header,
             primary: true,
             cell: (row) => (
-              <span className="font-semibold wrap-anywhere text-fg">“{row.label}”</span>
+              <span className="font-semibold wrap-anywhere text-fg">
+                “<bdi>{row.label}</bdi>”
+              </span>
             ),
           };
         case 'attribute':
@@ -91,12 +91,7 @@ export function ValueSuggestionsList({
                 className="text-link underline"
                 href={`/catalog/attributes/${encodeURIComponent(row.attribute.id)}`}
               >
-                {textIn(
-                  row.attribute.names,
-                  localeRef.current,
-                  localeRef.current,
-                  row.attribute.code,
-                )}
+                <bdi>{textIn(row.attribute.names, pageLocale, row.attribute.code)}</bdi>
               </a>
             ),
           };
@@ -112,7 +107,7 @@ export function ValueSuggestionsList({
                   className="font-mono text-link underline"
                   href={`/catalog/products/${encodeURIComponent(row.productId)}`}
                 >
-                  {row.productCode}
+                  <bdi>{row.productCode}</bdi>
                 </a>
               ),
           };

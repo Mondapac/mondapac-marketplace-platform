@@ -220,6 +220,13 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         case 'detail':
           blocks.push({ kind: 'detail', text });
           break;
+        case 'row': {
+          // Its first colon, of any script, ends the label.
+          const [label, words] = text.split(/[:：]\s*(.*)/su);
+          if (label === undefined || !words) blocks.push({ kind: 'paragraph', text });
+          else pushFact(blocks, label.trim(), words);
+          break;
+        }
         case 'small-print':
           smallPrint.push(text);
           break;

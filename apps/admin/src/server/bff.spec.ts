@@ -536,29 +536,45 @@ describe('signed client address (ADR-0037)', () => {
 });
 
 describe('relay of the Sellers super list (list 15)', () => {
-  it.each(['sellers/admin/sellers/list', 'sellers/admin/sellers/export'])(
-    'relays %s as a same-origin POST with its body, and nothing else',
-    async (path) => {
-      const fetchImpl = upstreamOk();
-      const body = JSON.stringify({ view: 'awaiting-review', q: 'al', page: 2, pageSize: 50 });
-      const relayed = await relay(config, post(path, sameOrigin, body), path.split('/'), fetchImpl);
-      expect(relayed.status).toBe(200);
-      expect(fetchImpl.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
-      expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({ method: 'POST' });
+  it.each([
+    'sellers/admin/sellers/list',
+    'sellers/admin/sellers/export',
+    'dashboard/admin/seller-map/sellers/list',
+    'dashboard/admin/seller-map/sellers/export',
+    'dashboard/admin/seller-map/totals',
+    'dashboard/admin/seller-map/postcode',
+    'dashboard/admin/seller-map/coverage',
+    'dashboard/admin/seller-map/postcodes/list',
+    'dashboard/admin/seller-map/postcodes/export',
+  ])('relays %s as a same-origin POST with its body, and nothing else', async (path) => {
+    const fetchImpl = upstreamOk();
+    const body = JSON.stringify({ view: 'awaiting-review', q: 'al', page: 2, pageSize: 50 });
+    const relayed = await relay(config, post(path, sameOrigin, body), path.split('/'), fetchImpl);
+    expect(relayed.status).toBe(200);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({ method: 'POST' });
 
-      const refused = upstreamOk();
-      const get = new Request(`http://admin.localhost:3002/api/${path}?view=all`, {
-        method: 'GET',
-        headers: sameOrigin,
-      });
-      expect((await relay(config, get, path.split('/'), refused)).status).toBe(404);
-      const crossSite = post(path, { ...sameOrigin, 'sec-fetch-site': 'cross-site' });
-      expect((await relay(config, crossSite, path.split('/'), refused)).status).toBe(403);
-      const near = `${path}/x`;
-      expect((await relay(config, post(near), near.split('/'), refused)).status).toBe(404);
-      expect(refused).not.toHaveBeenCalled();
-    },
-  );
+    const refused = upstreamOk();
+    const get = new Request(`http://admin.localhost:3002/api/${path}?view=all`, {
+      method: 'GET',
+      headers: sameOrigin,
+    });
+    expect((await relay(config, get, path.split('/'), refused)).status).toBe(404);
+    const crossSite = post(path, { ...sameOrigin, 'sec-fetch-site': 'cross-site' });
+    expect((await relay(config, crossSite, path.split('/'), refused)).status).toBe(403);
+    const near = `${path}/x`;
+    expect((await relay(config, post(near), near.split('/'), refused)).status).toBe(404);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('relays the filters of the seller map as a GET only', async () => {
+    const path = 'dashboard/admin/seller-map/filters';
+    const read = new Request(`http://admin.localhost:3002/api/${path}`, { headers: sameOrigin });
+    const fetchImpl = upstreamOk();
+    expect((await relay(config, read, path.split('/'), fetchImpl)).status).toBe(200);
+    expect((await relay(config, post(path), path.split('/'), fetchImpl)).status).toBe(404);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
 
   it('carries an export of 200 ticked ids under the body cap', async () => {
     const fetchImpl = upstreamOk();

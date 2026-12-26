@@ -1,14 +1,14 @@
 'use client';
 
 import { Button, Select, SwitchRow, TextAreaField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
+import { languageLabel, languageName, partsText } from '../../shared/intl.ts';
 import { useLanguageRead } from '../sliders/slide-picture.tsx';
 import { CountedHelp, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
 import { artField, isDecorative, newArtRow, type ArtRow } from './popup-form.ts';
 import { PictureSlot, usePictures, type PopupPictureTools } from './popup-picture.tsx';
-import { languageName } from './popup-preview-window.tsx';
 import { DESCRIPTION_MAX, MAX_ART_LANGUAGES, SIGN_UP_LOOKS } from './popup-types.ts';
 
 /** What a designer is told before the picture is made, one line each. */
@@ -29,6 +29,7 @@ export function PopupArtFields({
   tools,
 }: PopupSectionProps & { readonly disabled: boolean; readonly tools: PopupPictureTools }) {
   const t = useTranslations('content.popups.editor');
+  const locale = useLocale();
   const { slot, status } = usePictures(tools, disabled);
   const removal = useConfirmRemove();
   const { look, art } = form;
@@ -52,8 +53,9 @@ export function PopupArtFields({
     const description = artField(language, 'description');
     const before = baseline.art.find((each) => each.language === language);
     const decorative = isDecorative(look, row);
-    const name = language === '' ? undefined : languageName(language);
-    const named = (text: string) => (name === undefined ? text : `${text}, ${name}`);
+    const name = language === '' ? undefined : languageName(language, locale);
+    const named = (text: string) =>
+      name === undefined ? text : partsText([text, name], locale, ', ');
     return (
       <>
         <PictureSlot
@@ -174,7 +176,7 @@ export function PopupArtFields({
                 className="m-0 flex min-w-0 flex-col gap-4 border-0 border-t border-solid border-line p-0 pt-3 outline-none"
               >
                 <legend className="float-start mb-1 p-0 text-sm font-semibold text-fg">
-                  {languageName(row.language)}
+                  {languageName(row.language, locale)}
                 </legend>
                 {fieldsOf(row)}
                 <div>
@@ -185,7 +187,9 @@ export function PopupArtFields({
                     onClick={() =>
                       removal.ask({
                         what: {
-                          name: t('art-of-language', { language: languageName(row.language) }),
+                          name: t('art-of-language', {
+                            language: languageName(row.language, locale),
+                          }),
                         },
                         effect: 'publish',
                         onConfirm: () => {
@@ -197,7 +201,7 @@ export function PopupArtFields({
                       })
                     }
                   >
-                    {t('art-language-remove', { language: languageName(row.language) })}
+                    {t('art-language-remove', { language: languageName(row.language, locale) })}
                   </Button>
                 </div>
               </fieldset>
@@ -237,6 +241,7 @@ function AddLanguage({
   readonly onAdd: (language: string) => void;
 }) {
   const t = useTranslations('content.popups.editor');
+  const locale = useLocale();
   const { languages: known, failed } = useLanguageRead();
   const [picked, setPicked] = useState('');
   const free = (known ?? []).filter(({ code }) => !taken.includes(code));
@@ -252,7 +257,10 @@ function AddLanguage({
           label={t('art-language')}
           value={next}
           disabled={disabled}
-          options={free.map(({ code, englishName }) => ({ value: code, label: englishName }))}
+          options={free.map((language) => ({
+            value: language.code,
+            label: languageLabel(language, locale),
+          }))}
           onChange={(event) => setPicked(event.target.value)}
         />
       </div>

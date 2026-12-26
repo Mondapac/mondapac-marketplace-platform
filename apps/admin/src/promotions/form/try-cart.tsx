@@ -1,6 +1,7 @@
 'use client';
 
 import { Banner, Button, Card, DataList, Select, SwitchRow, TextField } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
@@ -221,7 +222,7 @@ export function TryCart({
   const cart = result?.for === key ? result.cart : null;
   const shownProblem = problem?.for === key ? problem.kind : null;
   const money = (value: string) => formatMinor(value, currency, locale);
-  const minus = (value: string) => (value === '0' ? money('0') : `−${money(value)}`);
+  const minus = (value: string) => (value === '0' ? money('0') : ltr(`−${money(value)}`, locale));
   const draftId = cart?.draft?.promotionId;
   const applied = cart?.applied ?? [];
   const sum = (

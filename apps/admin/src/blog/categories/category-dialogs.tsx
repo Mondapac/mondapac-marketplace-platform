@@ -1,8 +1,9 @@
 'use client';
 
 import { Banner, Button, ConfirmAction, Dialog, RadioGroup, Select } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { listText, partsText } from '../../shared/intl.ts';
 import { hasChildren, levelOf, type BlogCategory } from './category-model.ts';
 
 const TOP = 'top';
@@ -100,6 +101,7 @@ export function MergeDialog({
   readonly onMerge: (targetId: string) => void;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('blog.categories');
   const [target, setTarget] = useState('');
   const subs = levelOf(categories, category.id);
@@ -119,7 +121,7 @@ export function MergeDialog({
         label:
           parent === undefined || parent === null
             ? nameOf(each)
-            : `${nameOf(parent)} › ${nameOf(each)}`,
+            : partsText([nameOf(parent), nameOf(each)], locale, ' › '),
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label));
@@ -154,7 +156,10 @@ export function MergeDialog({
           <Banner tone="attention">
             {t('merge.subcategories', {
               n: subs.length,
-              names: subs.map((sub) => nameOf(sub)).join(', '),
+              names: listText(
+                subs.map((sub) => nameOf(sub)),
+                locale,
+              ),
             })}
           </Banner>
         ) : null}
@@ -191,6 +196,7 @@ export function ArchiveDialog({
   readonly onArchive: () => void;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('blog.categories');
   const subs = levelOf(categories, category.id);
   return (
@@ -205,7 +211,10 @@ export function ArchiveDialog({
             <Banner tone="attention">
               {t('archive.subcategories', {
                 n: subs.length,
-                names: subs.map((sub) => nameOf(sub)).join(', '),
+                names: listText(
+                  subs.map((sub) => nameOf(sub)),
+                  locale,
+                ),
               })}
             </Banner>
           ) : null}

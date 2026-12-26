@@ -1,9 +1,10 @@
 'use client';
 
 import { ActionMenu, Banner, Button, Dialog } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { partsText } from '../../shared/intl.ts';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import { convertModule } from './convert-shelf.ts';
@@ -124,6 +125,7 @@ export function PageContent({
   readonly zone: string;
 }) {
   const t = useTranslations('content.pages.editor');
+  const locale = useLocale();
   const names = useTranslations('content.pages.editor.module');
   const slotNames = useTranslations('content.pages.editor.slot');
   const router = useRouter();
@@ -399,7 +401,10 @@ export function PageContent({
     const section = at === null || at === undefined ? undefined : layout?.[at.slot]?.[at.section];
     const label = slotLabelOf(edit.slot);
     if (at === null || at === undefined || section === undefined) return label;
-    return `${label} · ${section.title ?? t('layout.section-n', { number: at.section + 1 })}`;
+    return partsText(
+      [label, section.title ?? t('layout.section-n', { number: at.section + 1 })],
+      locale,
+    );
   }
 
   // What Add module offers. The library's modules need its read key. The old product shelf is no
@@ -525,14 +530,14 @@ export function PageContent({
         />
         {dialogOpen ? null : problemBanner}
         <BlockedWordsWarning
-          places={page.blockedFields.map(
-            (field) => `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`,
+          places={page.blockedFields.map((field) =>
+            partsText([moduleName(field.module), slotLabelOf(field.slot), field.path], locale),
           )}
         />
         <PriceWarning
           fields={page.priceFields}
           placeOf={(field) =>
-            `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`
+            partsText([moduleName(field.module), slotLabelOf(field.slot), field.path], locale)
           }
         />
         <p role="status" className="sr-only" aria-live="polite">

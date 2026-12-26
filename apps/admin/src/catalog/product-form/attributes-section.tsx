@@ -1,7 +1,8 @@
 'use client';
 
+import { isolate } from '@mondapac/ui/format';
 import { Card, SearchSelect, Select, TextField, type SearchSelectLabels } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { BrandField } from './brand-field.tsx';
 import {
   attributeProblem,
@@ -53,6 +54,7 @@ export function AttributesSection({
   /** List values offered for stored texts (core group phase 3): a hint while one is chosen. */
   readonly matched?: readonly ListValueSuggestion[];
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm');
   if (fields.length === 0) {
     return categoryChosen ? null : (
@@ -63,7 +65,7 @@ export function AttributesSection({
   }
 
   function text(field: FormField) {
-    const label = pickLabel(field.names, defaultLocale, field.code);
+    const label = pickLabel(field.names, pageLocale, field.code);
     const current = inputs[field.code];
     const value =
       typeof current === 'string'
@@ -79,7 +81,7 @@ export function AttributesSection({
       <TextField
         key={field.code}
         name={`attribute.${field.code}`}
-        label={label}
+        label={isolate(label, pageLocale)}
         type={INPUT_TYPE[field.dataType] ?? 'text'}
         {...(field.required ? {} : { optionalLabel: t('optional') })}
         value={value}
@@ -113,7 +115,7 @@ export function AttributesSection({
       <BrandField
         key={field.code}
         name={`attribute.${field.code}`}
-        label={pickLabel(field.names, defaultLocale, field.code)}
+        label={pickLabel(field.names, pageLocale, field.code)}
         value={value}
         {...(field.required ? {} : { optionalLabel: t('optional') })}
         {...(field.bounds.maxLength === undefined ? {} : { maxLength: field.bounds.maxLength })}
@@ -130,11 +132,11 @@ export function AttributesSection({
   }
 
   function one(field: FormField) {
-    const label = pickLabel(field.names, defaultLocale, field.code);
+    const label = pickLabel(field.names, pageLocale, field.code);
     const current = inputs[field.code];
     const options = field.options.map((option) => ({
       value: option.code,
-      label: pickLabel(option.labels, defaultLocale, option.code),
+      label: pickLabel(option.labels, pageLocale, option.code),
     }));
     switch (field.dataType) {
       case 'boolean':
@@ -142,7 +144,7 @@ export function AttributesSection({
           <Select
             key={field.code}
             name={`attribute.${field.code}`}
-            label={label}
+            label={isolate(label, pageLocale)}
             placeholder={t('attribute.unset')}
             options={[
               { value: 'yes', label: t('attribute.yes') },
@@ -163,7 +165,7 @@ export function AttributesSection({
           <SearchSelect
             key={field.code}
             name={`attribute.${field.code}`}
-            label={label}
+            label={isolate(label, pageLocale)}
             placeholder={t('attribute.unset')}
             clearLabel={t('attribute.unset')}
             options={options}
@@ -197,7 +199,7 @@ export function AttributesSection({
             key={field.code}
             multiple
             name={`attribute.${field.code}`}
-            label={label}
+            label={isolate(label, pageLocale)}
             placeholder={t('attribute.unset')}
             options={options}
             value={options.filter((option) => chosen.includes(option.value))}

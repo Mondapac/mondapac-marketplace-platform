@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor, type AccessDenied } from '../../../platform/authz';
+import { CATALOG_PRODUCT_VIEW, type CatalogSellerOffersFacade } from '../../catalog';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../commission-payouts';
 import { SELLER_ACCESS_VIEW } from '../../identity';
 import { ORDERING_ORDER_VIEW } from '../../ordering';
@@ -30,11 +31,20 @@ export const SELLER_MAP_TIMEOUT_MS = 3_000;
 export interface SellerMapDependencies {
   readonly viewer: ViewerPermissions;
   readonly source: SellerMapSource;
-  readonly sellers: Pick<SellersFacade, 'sellerMapSellers' | 'openSellerMapPostcode'>;
+  readonly sellers: Pick<
+    SellersFacade,
+    | 'sellerMapSellers'
+    | 'openSellerMapPostcode'
+    | 'mapSellerList'
+    | 'mapSellerExport'
+    | 'storeBreaksOf'
+  >;
+  readonly catalog: Pick<CatalogSellerOffersFacade, 'activeOfferCounts'>;
   readonly reporting: Pick<
     ReportingKpiFacade,
     'resolvePeriod' | 'marketplaceSellerOrders' | 'marketplaceSellerSales'
   >;
+  readonly clock: Pick<Clock, 'now'>;
   readonly timeoutMs: number;
 }
 
@@ -54,6 +64,8 @@ export interface MapViewer {
   readonly money: boolean;
   /** Anything of one postcode: names, circles, its money. */
   readonly postcodes: boolean;
+  /** What a seller has on sale: "No product on sale" (`catalog` asks the key again). */
+  readonly products: boolean;
 }
 
 export interface MapRequest {
@@ -81,6 +93,7 @@ export async function openMap(
       orders: keys.has(ORDERING_ORDER_VIEW.key),
       money: keys.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key),
       postcodes: keys.has(SELLERS_BUSINESS_DETAILS_VIEW.key),
+      products: keys.has(CATALOG_PRODUCT_VIEW.key),
     },
     map,
     period: resolved.value,
@@ -89,6 +102,19 @@ export async function openMap(
 
 /** A part that needs a key of its own: null without the key, `error` when its read failed. */
 export type MapPart<T> = KpiSection<T> | null;
+
+/** The paid orders of each seller in the period; null without their key. */
+export async function readOrders(
+  deps: SellerMapDependencies,
+  context: CallContext,
+  viewer: MapViewer,
+  period: PeriodRequest,
+): Promise<MapPart<SellerOrdersAnswer>> {
+  if (!viewer.orders) return null;
+  return section('seller-map-orders', deps.timeoutMs, () =>
+    deps.reporting.marketplaceSellerOrders(context, { period }),
+  );
+}
 
 /** Each part under its own key, side by side; the owner checks the key again. */
 export async function readSales(
@@ -99,11 +125,7 @@ export async function readSales(
 ): Promise<{ orders: MapPart<SellerOrdersAnswer>; sales: MapPart<SellerSalesAnswer> }> {
   const { reporting, timeoutMs } = deps;
   const [orders, sales] = await Promise.all([
-    viewer.orders
-      ? section('seller-map-orders', timeoutMs, () =>
-          reporting.marketplaceSellerOrders(context, { period }),
-        )
-      : null,
+    readOrders(deps, context, viewer, period),
     viewer.money
       ? section('seller-map-sales', timeoutMs, () =>
           reporting.marketplaceSellerSales(context, { period }),

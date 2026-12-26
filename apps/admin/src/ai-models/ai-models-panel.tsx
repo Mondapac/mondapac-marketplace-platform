@@ -13,12 +13,13 @@ import {
   Tabs,
   toast,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { gatewayProblemOf } from '../ai-gateway/errors.ts';
 import { find, historyOf, type GatewaySetting } from '../ai-gateway/types.ts';
+import { listText } from '../shared/intl.ts';
 import { SettingHistoryCards } from '../shared/setting-history-cards.tsx';
 import { REVIEW_NOTE_MAX, isNoteFailure, useSentForReview } from '../shared/review-note.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -125,6 +126,7 @@ export function AiModelsPanel({
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations('ai-models');
   const removal = useConfirmRemove();
   const guarded = useGuardedCall();
@@ -314,7 +316,7 @@ export function AiModelsPanel({
       ? t('history.default')
       : value === 'none'
         ? t('none')
-        : value.split(',').join(', ');
+        : listText(value.split(','), locale);
 
   // The preview's estimate (G5e): for each task type whose first model changes, the last 30 days'
   // tokens priced on the old and the new first model. Saver models and the threshold are not in it.

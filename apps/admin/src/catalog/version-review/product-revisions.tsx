@@ -14,6 +14,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../../api/client.ts';
 import { revisionHref } from '../review-queue-params.ts';
+import { listText } from '../../shared/intl.ts';
 
 /** Who sent or decided a revision (GET catalog/admin/products/:id/revision-history). */
 export interface RevisionActor {
@@ -164,11 +165,11 @@ export function ProductRevisions({
     if (entry.no === 1 || entry.reasons.includes('never-published')) {
       return changed.length === 0
         ? t('summary.created')
-        : t('summary.created-with', { fields: changed.map(fieldLabel).join(', ') });
+        : t('summary.created-with', { fields: listText(changed.map(fieldLabel), locale) });
     }
     return changed.length === 0
       ? t('summary.details')
-      : t('summary.changed', { fields: changed.map(fieldLabel).join(', ') });
+      : t('summary.changed', { fields: listText(changed.map(fieldLabel), locale) });
   };
 
   // "Published by Sara K. · 18 Dec 2026, 10:45 am", "Published automatically · …", "Replaced by a

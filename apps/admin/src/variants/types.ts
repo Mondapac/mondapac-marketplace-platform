@@ -1,3 +1,7 @@
+import { listText } from '../shared/intl.ts';
+import { localizedEntry } from '../shared/localized.ts';
+import { isolate, phrase } from '@mondapac/ui/format';
+
 // The admin Catalogue > Variants page (variants V6): the API's shapes and the page's constants.
 
 export const VIEW_PERMISSION = 'catalog.variant.view';
@@ -104,7 +108,7 @@ export function localesOf(types: readonly VariantTypeSummary[]): readonly string
 
 /** A type's name in this locale, else the first name it has, else its code. */
 export function nameOf(type: { readonly names: Localized; readonly code: string }, locale: string) {
-  return type.names[locale] ?? Object.values(type.names)[0] ?? type.code;
+  return localizedEntry(type.names, locale)?.text ?? type.code;
 }
 
 /** "9 300633 01234 5" from 14 digits with a leading 0 dropped (GTIN-13 shown as printed). */
@@ -161,6 +165,17 @@ export interface RequestDecided {
   };
 }
 
-/** `Size: L, Colour: Red` */
-export const describeOptions = (options: readonly RequestOption[]): string =>
-  options.map((option) => `${option.attributeName}: ${option.optionLabel}`).join(', ');
+/** `Size: L, Colour: Red`; each pair, and the list, in the order of the page's language. */
+export const describeOptions = (options: readonly RequestOption[], pageLocale: string): string =>
+  phrase(
+    listText(
+      options.map((option) =>
+        phrase(
+          `${isolate(option.attributeName, pageLocale)}: ${isolate(option.optionLabel, pageLocale)}`,
+          pageLocale,
+        ),
+      ),
+      pageLocale,
+    ),
+    pageLocale,
+  );

@@ -2,8 +2,9 @@ import type { ApiFailure } from '../../api/client.ts';
 import { indexOf, nameIn } from '../tree-model.ts';
 import type { CategoryRow } from '../types.ts';
 import type { ShelfText } from './types.ts';
+import { partsText } from '../../shared/intl.ts';
 
-/** The path of a category in the default language: "Pantry › Rice". Empty for an unknown id. */
+/** The path of a category for a reader of `locale`: "Pantry › Rice". Empty for an unknown id. */
 export function pathText(
   rows: readonly CategoryRow[],
   id: string,
@@ -18,7 +19,7 @@ export function pathText(
     names.unshift(nameIn(current.names, locale) ?? current.slug);
     current = current.parentId === null ? undefined : byId.get(current.parentId);
   }
-  return names.join(separator);
+  return partsText(names, locale, separator);
 }
 
 /** The platform categories a shelf may be merged into: the live ones, with their path. */
@@ -47,13 +48,9 @@ export function suggestSlug(texts: readonly ShelfText[]): string {
 
 export const SLUG_SHAPE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** The shelf or proposal name to show for a heading, in the default language first. */
+/** The shelf or proposal name to show for a heading, for a reader of `locale`. */
 export function headline(texts: readonly ShelfText[], locale: string): string {
-  return (
-    texts.find((text) => text.locale === locale)?.name ??
-    [...texts].sort((a, b) => (a.locale < b.locale ? -1 : 1))[0]?.name ??
-    ''
-  );
+  return nameIn(texts, locale) ?? '';
 }
 
 export interface ProposalProblem {

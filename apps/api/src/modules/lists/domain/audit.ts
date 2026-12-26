@@ -80,6 +80,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'seller.promotions.promotions',
   'admin.marketing.campaigns',
   'admin.marketing.seller-referrals',
+  'admin.dashboard.seller-map-postcodes',
   'admin.notifications.mail-texts',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];

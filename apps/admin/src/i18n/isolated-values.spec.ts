@@ -43,15 +43,34 @@ describe('a text value inside a sentence of the admin panel', () => {
     expect(say('en-AU', '{from} → {to}', { from: '1', to: '2' })).toBe('1 → 2');
   });
 
+  it('is one island in the direction of the page when it is values and signs alone', () => {
+    const range = '\u2067\u206831 دسامبر\u2069 – \u20682 ژانویه\u2069\u2069';
+    expect(say('fa', '{from} – {to}', { from: '31 دسامبر', to: '2 ژانویه' })).toBe(range);
+    expect(say('fa', '{name}', { name: 'Ali 2' })).toBe('\u2068Ali 2\u2069');
+    expect(say('en-AU', '{from} – {to}', { from: '31 Dec', to: '2 Jan' })).toBe('31 Dec – 2 Jan');
+  });
+
   it('still chooses the words of a select, and counts', () => {
     expect(say('fa', '{state, select, open {باز} other {بسته}}', { state: 'open' })).toBe('باز');
     expect(say('fa', '{n, plural, other {# کالا}}', { n: 1200 })).toBe('1,200 کالا');
+  });
+
+  it('counts a number that came as text', () => {
+    expect(say('fa', '{days, plural, other {# روز}}', { days: '30' })).toBe('30 روز');
+    expect(say('fa', '{days, number} روز', { days: '30' })).toBe('30 روز');
   });
 
   it('keeps a sign with the number it stands before', () => {
     expect(say('fa', '+{count} مورد دیگر', { count: 3 })).toBe('\u2066+3\u2069 مورد دیگر');
     expect(say('fa', '+{n, number} مورد', { n: 1200 })).toBe('\u2066+1,200\u2069 مورد');
     expect(say('en-AU', '+{count} more', { count: 3 })).toBe('+3 more');
+  });
+
+  it('keeps a sign with the number it stands after', () => {
+    expect(say('fa', '{where}: {age}+', { where: 'QLD', age: 18 })).toBe(
+      '\u2067\u2068QLD\u2069: \u206618+\u2069\u2069',
+    );
+    expect(say('en-AU', '{where}: {age}+', { where: 'QLD', age: 18 })).toBe('QLD: 18+');
   });
 
   it('is what the panel is built with', () => {

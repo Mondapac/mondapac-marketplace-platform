@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Dialog, LoadError, Select, SkeletonRows, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import {
@@ -22,6 +22,8 @@ import {
   type ImpactAnswer,
   type ImpactCount,
 } from './types.ts';
+import { listText } from '../shared/intl.ts';
+import { isolate, ltr } from '@mondapac/ui/format';
 
 /**
  * The note an action that waits for another admin's approval asks for, where the Market reviews
@@ -141,33 +143,33 @@ function ImpactList({ answer }: { readonly answer: ImpactAnswer }) {
       className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm"
     >
       <dt className="text-fg-muted">{t('impact.published')}</dt>
-      <dd className="text-end tabular-nums">
+      <dd className="text-end rtl:text-start tabular-nums">
         <CountText value={impact.publishedProducts} />
       </dd>
       <dt className="text-fg-muted">{t('impact.drafts')}</dt>
-      <dd className="text-end tabular-nums">
+      <dd className="text-end rtl:text-start tabular-nums">
         <CountText value={impact.drafts} />
       </dd>
       <dt className="text-fg-muted">{t('impact.feature-sets')}</dt>
-      <dd className="text-end tabular-nums">{impact.featureSetCount}</dd>
+      <dd className="text-end rtl:text-start tabular-nums">{impact.featureSetCount}</dd>
       <dt className="text-fg-muted">{t('impact.categories')}</dt>
-      <dd className="text-end tabular-nums">
+      <dd className="text-end rtl:text-start tabular-nums">
         <CountText value={impact.categories} />
       </dd>
       <dt className="text-fg-muted">{t('impact.filters')}</dt>
-      <dd className="text-end tabular-nums">
+      <dd className="text-end rtl:text-start tabular-nums">
         <CountText value={impact.filters} />
       </dd>
       {attribute.isVariantOption ? (
         <>
           <dt className="text-fg-muted">{t('impact.variants')}</dt>
-          <dd className="text-end tabular-nums">
+          <dd className="text-end rtl:text-start tabular-nums">
             <CountText value={impact.liveVariantProducts} />
           </dd>
         </>
       ) : null}
       <dt className="text-fg-muted">{t('impact.material')}</dt>
-      <dd className="text-end">{attribute.material ? t('yes') : t('no')}</dd>
+      <dd className="text-end rtl:text-start">{attribute.material ? t('yes') : t('no')}</dd>
     </dl>
   );
 }
@@ -215,21 +217,20 @@ export function MergeValuesDialog({
   readonly onDone: () => void;
   readonly onReload: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.restructure');
   const te = useTranslations('attributes.editor');
   const call = useAttributeCall(csrfToken);
   const { load, retry } = useImpact(detail.id);
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
-  const name = textIn(detail.names, detail.locales.default, detail.locales.default, detail.code);
+  const name = textIn(detail.names, pageLocale, detail.code);
   const usable = detail.options.filter(
     (option) => option.active && (option.mergedInto ?? null) === null,
   );
   const label = (code: string) => {
     const option = detail.options.find((candidate) => candidate.code === code);
-    return option === undefined
-      ? code
-      : textIn(option.labels, detail.locales.default, detail.locales.default, code);
+    return option === undefined ? code : textIn(option.labels, pageLocale, code);
   };
   const choices = usable.map((option) => ({ value: option.code, label: label(option.code) }));
   const ready = load.state === 'ready' && source !== '' && target !== '' && source !== target;
@@ -326,11 +327,12 @@ export function ConvertTypeDialog({
   readonly onDone: () => void;
   readonly onReload: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.restructure');
   const te = useTranslations('attributes.editor');
   const call = useAttributeCall(csrfToken);
   const { load, retry } = useImpact(detail.id);
-  const name = textIn(detail.names, detail.locales.default, detail.locales.default, detail.code);
+  const name = textIn(detail.names, pageLocale, detail.code);
   const to = CONVERSIONS[detail.dataType];
   const typed = useTypedCode(detail.code);
 
@@ -422,11 +424,12 @@ export function ArchiveDialog({
   readonly onReload: () => void;
   readonly onOpenWaiting?: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.restructure');
   const te = useTranslations('attributes.editor');
   const call = useAttributeCall(csrfToken);
   const { load, retry } = useImpact(detail.id);
-  const name = textIn(detail.names, detail.locales.default, detail.locales.default, detail.code);
+  const name = textIn(detail.names, pageLocale, detail.code);
   const material = detail.material;
   const typed = useTypedCode(detail.code);
 
@@ -511,7 +514,10 @@ export function ArchiveDialog({
               {answer.impact.featureSets.length > 0 ? (
                 <p className="text-sm text-fg-muted">
                   {t('feature-sets-list', {
-                    codes: answer.impact.featureSets.map((set) => set.code).join(', '),
+                    codes: listText(
+                      answer.impact.featureSets.map((set) => set.code),
+                      pageLocale,
+                    ),
                   })}
                 </p>
               ) : null}
@@ -551,6 +557,7 @@ export function MergeAttributesDialog({
   readonly onDone: () => void;
   readonly onReload: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.restructure');
   const te = useTranslations('attributes.editor');
   const tl = useTranslations('load');
@@ -564,7 +571,7 @@ export function MergeAttributesDialog({
   const targetTicket = useRef(0);
   const [target, setTarget] = useState<TargetLoad>({ state: 'idle' });
   const [mapping, setMapping] = useState<Readonly<Record<string, string>>>({});
-  const name = textIn(detail.names, detail.locales.default, detail.locales.default, detail.code);
+  const name = textIn(detail.names, pageLocale, detail.code);
   const choice = detail.dataType === 'select' || detail.dataType === 'multi-select';
 
   const fetchCandidates = useCallback(async () => {
@@ -624,12 +631,7 @@ export function MergeAttributesDialog({
           .filter((option) => option.active && (option.mergedInto ?? null) === null)
           .map((option) => ({
             value: option.code,
-            label: textIn(
-              option.labels,
-              target.detail.locales.default,
-              target.detail.locales.default,
-              option.code,
-            ),
+            label: textIn(option.labels, pageLocale, option.code),
           }))
       : [];
   const mapped = !choice || detail.options.every((option) => mapping[option.code] !== undefined);
@@ -716,7 +718,7 @@ export function MergeAttributesDialog({
             onChange={(event) => void choose(event.target.value)}
             options={candidates.items.map((item) => ({
               value: item.id,
-              label: `${textIn(item.names, detail.locales.default, detail.locales.default, item.code)} (${item.code})`,
+              label: `${isolate(textIn(item.names, pageLocale, item.code), pageLocale)} (${ltr(item.code, pageLocale)})`,
             }))}
           />
         ) : null}
@@ -735,12 +737,7 @@ export function MergeAttributesDialog({
           <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">{t('merge-attributes-map')}</legend>
             {detail.options.map((option) => {
-              const value = textIn(
-                option.labels,
-                detail.locales.default,
-                detail.locales.default,
-                option.code,
-              );
+              const value = textIn(option.labels, pageLocale, option.code);
               return (
                 <Select
                   key={option.code}

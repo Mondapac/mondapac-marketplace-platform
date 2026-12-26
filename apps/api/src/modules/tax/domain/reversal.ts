@@ -1,5 +1,5 @@
 // The tax a refund reverses (tax design 4.8, ADR-0007 decision 11), worked out from the values
-// frozen on the order only: never from a current price, rate or strategy. Pure; no clock, no read.
+// frozen on the order only: never from a current price or rate. Pure; no clock, no read.
 
 /**
  * A line's frozen tax split into one share per unit: equal shares, and the remainder one minor

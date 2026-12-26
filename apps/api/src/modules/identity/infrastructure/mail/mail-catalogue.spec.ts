@@ -11,8 +11,12 @@ import {
   loadLocaleCatalogues,
 } from '../../../../platform/i18n/locale-catalogues';
 import { checkEditedText } from '../../../../platform/mail/texts/edited-text';
-import type { MailPart } from '../../../../platform/mail/texts/mail-parts';
-import { TYPED_MAILS } from '../../../../platform/mail/texts/mail-registry';
+import {
+  MAILS_WITH_PARTS,
+  mailTextsOf,
+  stateIdsOf,
+  type MailWithPartsId,
+} from '../../../../platform/mail/texts/mail-registry';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { IdentityMail } from '../../application/ports/identity-mails';
@@ -382,6 +386,9 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       MailPartSlotsError,
     ],
     ['part has a slot too many', 'email-changed.customer.sessions', '{url}', MailPartSlotsError],
+    ['state lacks a part', 'welcome.seller.no-approval.help', undefined, MissingMailCatalogueError],
+    ['reason is lost', 'seller-rejected.seller.reason', '理由。', MailPartSlotsError],
+    ['reason is in another part', 'seller-rejected.seller.help', '{reason}', MailPartSlotsError],
   ])('refuses at construction a language whose %s', (_what, key, text, error) => {
     const bad = withJapanese(`identity.mail.${key}`, text);
     const make = () => new CatalogueMailComposer(markets, bad, NO_EDITED_MAIL_TEXTS);
@@ -389,18 +396,12 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(make).toThrow(key);
   });
 
-  it('says a shared text in the same words in the mails with parts and in the others', () => {
+  it('says a shared text in the same words in every mail and in the catalogue', () => {
     const english = catalogues.messages('identity', 'en')!;
-    const shared = Object.values(TYPED_MAILS)
-      .flatMap((mail): readonly MailPart[] => mail.parts)
-      .filter(({ key }) => key !== undefined && english[key] !== undefined);
-    expect(new Set(shared.map(({ key }) => key))).toEqual(
-      new Set([
-        'identity.mail.common.ignore',
-        'identity.mail.common.not-you',
-        'identity.mail.common.footer',
-      ]),
-    );
+    const shared = MAILS_WITH_PARTS.flatMap((id) =>
+      stateIdsOf(id).flatMap((state) => mailTextsOf(id, state)!.parts),
+    ).filter(({ key }) => key !== undefined && english[key] !== undefined);
+    expect(new Set(shared.map(({ key }) => key))).toEqual(new Set(Object.keys(english)));
     for (const { key, text } of shared) expect([key, text]).toEqual([key, english[key!]]);
   });
 
@@ -412,45 +413,85 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     await expect(composer.compose(au, code as IdentityMail)).rejects.toThrow('has no value');
   });
 
-  it('puts the words an admin has in force in a customer mail, and asks for them in no other', async () => {
+  describe('with words an admin put in force', () => {
     const au = testMarketContext('AU', 'default');
-    const id = 'identity.mail.existing-account.customer';
-    const checked = checkEditedText(id, null, {
-      texts: { help: 'The sign-in page helps you to get back in.' },
-      removed: [],
-      added: [],
-    });
-    if (!checked.fits) throw new Error(JSON.stringify(checked.problems));
-    const inForce = jest.fn(() =>
-      Promise.resolve({ of: (mail: string) => (mail === id ? checked.texts : null) }),
-    );
+    const editedText = (id: MailWithPartsId, state: string | null, help: string) => {
+      const checked = checkEditedText(id, state, { texts: { help }, removed: [], added: [] });
+      if (!checked.fits) throw new Error(JSON.stringify(checked.problems));
+      return checked.texts;
+    };
+    const inForce = jest.fn();
     const edited = new CatalogueMailComposer(markets, catalogues, { inForce });
-    const notice = (population: 'customer' | 'seller') =>
-      edited.compose(au, {
-        template: 'existing-account',
-        population,
-        url: 'https://x.test/sign-in',
-      });
+    beforeEach(() => inForce.mockReset());
 
-    const seller = await notice('seller');
-    expect(inForce).not.toHaveBeenCalled();
-    expect(seller.document).toBeUndefined();
-    // Nor does a mail of a customer that has no word to edit: a code never waits for the store.
-    await edited.compose(au, {
-      template: 'sign-in-code',
-      population: 'customer',
-      code: '482913',
-      lifetimeMinutes: 10,
-      requestedAt: Temporal.Instant.from('2026-10-14T01:02:03Z'),
-    });
-    expect(inForce).not.toHaveBeenCalled();
-    const customer = await notice('customer');
-    expect(inForce).toHaveBeenCalledWith(au);
-    expect(customer.text).toContain(
-      'nothing was changed. The sign-in page helps you to get back in.',
+    it.each(['customer', 'seller'] as const)(
+      'writes them in the mail of a %s',
+      async (population) => {
+        const id = `identity.mail.existing-account.${population}` as const;
+        const texts = editedText(id, null, 'The sign-in page helps you to get back in.');
+        inForce.mockResolvedValue({ of: (mail: string) => (mail === id ? texts : null) });
+        const mail = await edited.compose(au, {
+          template: 'existing-account',
+          population,
+          url: 'https://x.test/sign-in',
+        });
+        expect(inForce).toHaveBeenCalledWith(au);
+        expect(mail.text).toContain(
+          'nothing was changed. The sign-in page helps you to get back in.',
+        );
+        expect(mail.document.blocks).toHaveLength(1);
+        expect(mail).toMatchObject({ mail: id, family: 'account' });
+      },
     );
-    expect(customer.document?.blocks).toHaveLength(1);
-    expect(customer).toMatchObject({ mail: id, family: 'account' });
+
+    it('writes them only in the state they are for', async () => {
+      const id = 'identity.mail.welcome.seller';
+      const texts = editedText(id, 'approval', 'Tell us about your shop.');
+      inForce.mockResolvedValue({
+        of: (mail: string, state: string | null) =>
+          mail === id && state === 'approval' ? texts : null,
+      });
+      const welcome = (approvalRequired: boolean) =>
+        edited.compose(au, {
+          template: 'welcome',
+          population: 'seller',
+          url: 'https://x.test/sign-in',
+          approvalRequired,
+        });
+      expect((await welcome(true)).text).toContain(
+        'account is open. Tell us about your shop. We start our review after you submit it.',
+      );
+      expect((await welcome(false)).text).toBe(
+        (
+          await composer.compose(au, {
+            template: 'welcome',
+            population: 'seller',
+            url: 'https://x.test/sign-in',
+            approvalRequired: false,
+          })
+        ).text,
+      );
+    });
+
+    it('asks for none in a mail without a word to edit, nor in a security mail of an admin', async () => {
+      const changedAt = Temporal.Instant.from('2026-10-14T01:02:03Z');
+      const link = { url: 'https://x.test/#t', lifetimeMinutes: 60 };
+      const code = { code: '482913', lifetimeMinutes: 10, requestedAt: changedAt };
+      const mails: readonly IdentityMail[] = [
+        { template: 'sign-in-code', population: 'customer', ...code },
+        { template: 'seller-sign-up-code', population: 'seller', ...code },
+        { template: 'reset-password', population: 'seller', ...link },
+        { template: 'invitation', population: 'agent', ...link },
+        { template: 'reset-password', population: 'admin', ...link },
+        { template: 'password-changed', population: 'admin', changedAt },
+        { template: 'other-sessions-signed-out', population: 'admin', changedAt },
+        { template: 'enrol-second-factor', population: 'admin', ...link },
+        { template: 'invitation', population: 'admin', ...link },
+        { template: 'second-factor-changed', population: 'admin', change: 'reset', changedAt },
+      ];
+      for (const mail of mails) await edited.compose(au, mail);
+      expect(inForce).not.toHaveBeenCalled();
+    });
   });
 
   it('formats a lifetime as hours when whole, else minutes', () => {

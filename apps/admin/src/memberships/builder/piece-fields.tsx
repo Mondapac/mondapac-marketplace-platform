@@ -1,7 +1,8 @@
 'use client';
 
 import { CheckboxRow, SearchSelect, Select, SwitchRow, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { listText } from '../../shared/intl.ts';
 import { textOf, type Issues, type PieceForm } from './draft-form.ts';
 import type { Piece, PieceField, RefLists } from './types.ts';
 import type { PieceText } from './use-piece-text.ts';
@@ -35,6 +36,7 @@ export function PieceFields({
   readonly path: string;
   readonly onChange: (fields: PieceForm['fields']) => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('memberships.builder');
   const set = (name: string, value: unknown) => onChange({ ...form.fields, [name]: value });
 
@@ -118,7 +120,7 @@ export function PieceFields({
           return (
             <Fixed
               label={field.label}
-              value={chosen.join(', ') || t('none')}
+              value={listText(chosen, locale) || t('none')}
               note={t('refs-unavailable')}
               error={error}
             />

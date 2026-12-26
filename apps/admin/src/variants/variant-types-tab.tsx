@@ -14,7 +14,7 @@ import {
   FormSkeleton,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { callApi, type ApiFailure } from '../api/client.ts';
@@ -32,6 +32,12 @@ import {
   type VariantTypeDetail,
   type VariantTypeSummary,
 } from './types.ts';
+import { partsText } from '../shared/intl.ts';
+import { localizedEntry } from '../shared/localized.ts';
+
+/** The option's name in the page's language, else English, else what it has. */
+const optionName = (option: VariantTypeDetail['optionList'][number], pageLocale: string): string =>
+  localizedEntry(option.labels, pageLocale)?.text ?? option.code;
 
 type Load<T> =
   | { readonly state: 'loading' }
@@ -60,6 +66,7 @@ export function VariantTypesTab({
   readonly canOpenAttributes: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('variants.types');
   const tl = useTranslations('load');
   const [load, setLoad] = useState<Load<readonly VariantTypeSummary[]>>({ state: 'loading' });
@@ -84,7 +91,6 @@ export function VariantTypesTab({
 
   const types = load.state === 'ready' ? load.value : [];
   const locales = localesOf(types);
-  const locale = locales[0] ?? 'en';
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
@@ -128,7 +134,7 @@ export function VariantTypesTab({
                   >
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="font-semibold wrap-anywhere text-fg">
-                        {nameOf(type, locale)}
+                        <bdi>{nameOf(type, pageLocale)}</bdi>
                       </span>
                       {type.status === 'draft' ? (
                         <Badge tone="neutral">{t('status.draft')}</Badge>
@@ -149,14 +155,15 @@ export function VariantTypesTab({
                     >
                       {gaps.length === 0
                         ? t('languages.all')
-                        : gaps
-                            .map((gap) =>
+                        : partsText(
+                            gaps.map((gap) =>
                               t('languages.missing', {
-                                language: languageName(gap.locale, locales),
+                                language: languageName(gap.locale, locales, pageLocale),
                                 count: gap.optionsMissing + (gap.nameMissing ? 1 : 0),
                               }),
-                            )
-                            .join(' · ')}
+                            ),
+                            pageLocale,
+                          )}
                     </span>
                   </button>
                 </li>
@@ -228,6 +235,7 @@ function VariantTypePanel({
   readonly csrfToken: string;
   readonly onSaved: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('variants.types');
   const tl = useTranslations('load');
   const root = useTranslations();
@@ -277,7 +285,7 @@ function VariantTypePanel({
       stay: root('settings.leave.stay'),
       leave: root('settings.leave.leave'),
     },
-    { count, page: ready === null ? '' : nameOf(ready, ready.languages[0]?.locale ?? 'en') },
+    { count, page: ready === null ? '' : nameOf(ready, pageLocale) },
   );
 
   /** A 401 answer: leave for the session-ended page without the leave prompt. */
@@ -310,7 +318,6 @@ function VariantTypePanel({
   if (load.state !== 'ready') return null;
   const detail = load.value;
   const locales = detail.languages.map((language) => language.locale);
-  const locale = locales[0] ?? 'en';
   const disabled = !canEdit || saving;
 
   function failureOf(failure: ApiFailure): string {
@@ -392,9 +399,13 @@ function VariantTypePanel({
         }}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold wrap-anywhere">{nameOf(detail, locale)}</h2>
+          <h2 className="text-xl font-semibold wrap-anywhere">
+            <bdi>{nameOf(detail, pageLocale)}</bdi>
+          </h2>
           <Badge tone="info">{t('badge')}</Badge>
-          <span className="font-mono text-sm text-fg-muted">{detail.code}</span>
+          <span className="font-mono text-sm text-fg-muted">
+            <bdi>{detail.code}</bdi>
+          </span>
           {canOpenAttributes ? (
             <a
               className="ms-auto text-sm font-medium text-link underline"
@@ -436,7 +447,7 @@ function VariantTypePanel({
           <TextField
             key={help}
             name={`seller-help-${help}`}
-            label={t('help.label', { language: languageName(help, locales) })}
+            label={t('help.label', { language: languageName(help, locales, pageLocale) })}
             help={t('help.help')}
             value={draft.sellerHelp[help] ?? ''}
             disabled={disabled}
@@ -464,13 +475,15 @@ function VariantTypePanel({
                 <li key={option.code} className="flex flex-col gap-2 px-3 py-2">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="font-medium text-fg">
-                      {option.labels[locale] ?? option.code}
+                      <bdi>{optionName(option, pageLocale)}</bdi>
                     </span>
                     {locales.slice(1).map((other) => (
                       <span key={other} dir="auto" className="text-sm text-fg-muted">
                         {option.labels[other] ?? (
                           <span className="text-attention-fg">
-                            {t('options.missing', { language: languageName(other, locales) })}
+                            {t('options.missing', {
+                              language: languageName(other, locales, pageLocale),
+                            })}
                           </span>
                         )}
                       </span>
@@ -489,7 +502,7 @@ function VariantTypePanel({
                       />
                       <TextField
                         name={`swatch-${option.code}`}
-                        label={t('swatch.label', { option: option.labels[locale] ?? option.code })}
+                        label={t('swatch.label', { option: optionName(option, pageLocale) })}
                         value={colour}
                         placeholder={t('swatch.placeholder')}
                         disabled={disabled}

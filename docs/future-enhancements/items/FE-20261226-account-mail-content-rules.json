@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-account-mail-content-rules",
+  "area": "content",
+  "title": "Refuse asking a seller for money, or repeating a locked line, in the open sentences of the account emails",
+  "desc": "The content rules refuse links, addresses and bank details, but not a request to pay a fee, words that imitate the locked line 'The reason from Mondapac', words that contradict a locked sentence ('You can sell now' before the approval), or a text without a real word ('.'). Extend the rules for these emails, or lock the sentences.",
+  "src": "Security review of email texts PR 2.1 (PR 2510)",
+  "date": "2026-12-26",
+  "trig": "Before notifications.mailTexts.editing is switched on in any Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -1,11 +1,14 @@
 import { err, ok, type CallContext, type Result } from '@mondapac/shared-kernel';
 import type { MailTransport } from '../../../platform/mail/mail-transport';
-import { parseSupportMessage, supportMessageMail } from '../domain/support-message';
+import type { MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
+import { parseSupportMessage } from '../domain/support-message';
+import { supportMessageMail } from './admin-mails';
 import type { NotificationsDependencies } from './notifications-dependencies';
 
-/** The contact form's use case needs the mail transport besides the shared ports. */
+/** The contact form's use case needs the mail transport and the edited texts besides the shared ports. */
 export interface SupportMessageDependencies extends NotificationsDependencies {
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
 }
 
 export type SupportMessageFailure =
@@ -42,14 +45,10 @@ export async function sendSupportMessage(
     { readOnly: true },
   );
   if (!to.ok || to.value === null) return err({ code: 'notifications.support-unavailable' });
-  const mail = supportMessageMail(parsed.value);
   await deps.transport.send({
-    mail: 'notifications.support-message',
+    ...supportMessageMail(parsed.value, await deps.mailTexts.inForce(context.market)),
     to: to.value,
     from: deps.policy.mailSender(context.market),
-    subject: mail.subject,
-    text: mail.text,
-    family: 'account',
     marketId: context.market.marketId,
   });
   return ok({ sent: true });

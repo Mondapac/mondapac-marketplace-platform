@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, CheckboxRow, Dialog, Select, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
+import { languageLabel } from '../shared/intl.ts';
 import {
   AI_DRAFT_PARTS_PATH,
   AI_DRAFT_SAMPLE_PATH,
@@ -53,6 +54,7 @@ export function ApproveDraftsDialog({
   /** Texts were approved, perhaps not all of them: the list is out of date. `close` when all went well. */
   readonly onApproved: (close: boolean) => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('translations.bulk');
   const kinds = useTranslations('translations.list.filter.kind');
   const errors = useTranslations('translations.error');
@@ -161,7 +163,7 @@ export function ApproveDraftsDialog({
   return (
     <Dialog
       open
-      title={t('title', { language: language.englishName })}
+      title={t('title', { language: languageLabel(language, locale) })}
       onClose={pending ? () => undefined : onClose}
       initialFocus={cancel}
       actions={

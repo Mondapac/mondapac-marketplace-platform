@@ -255,5 +255,3 @@ export function fieldsOf(fields: readonly TagField[], form: TagFormState): Field
     ...rest,
   };
 }
-
-export { languageName } from '../business-activities/activity-form.ts';

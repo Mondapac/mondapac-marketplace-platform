@@ -168,13 +168,15 @@ export function PagesList({
               return (
                 <span className="flex min-w-0 flex-col">
                   {ref === null ? (
-                    <span className="font-semibold wrap-anywhere">{row.title}</span>
+                    <span className="font-semibold wrap-anywhere">
+                      <bdi>{row.title}</bdi>
+                    </span>
                   ) : (
                     <a
                       href={pagePath(ref)}
                       className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                     >
-                      {row.title}
+                      <bdi>{row.title}</bdi>
                     </a>
                   )}
                   {row.kind === 'system' ? (
@@ -202,7 +204,11 @@ export function PagesList({
           return {
             id,
             header,
-            cell: (row) => <code className="text-xs break-all">{row.path}</code>,
+            cell: (row) => (
+              <code className="text-xs break-all">
+                <bdi>{row.path}</bdi>
+              </code>
+            ),
           };
         case 'template':
           return { id, header, cell: (row) => templateLabel(row.templateKey) };

@@ -34,6 +34,9 @@ const EVERY: MailTexts = {
     part('code', 'code', 'Your code', { value: 'code' }),
     part('safety', 'security', 'Never share it.', { gap: 'space' }),
     part('when', 'detail', 'Asked for on Monday.'),
+    part('step', 'row', 'Bank account: Connect it: today'),
+    part('step-two', 'row', '住所：確認', { gap: 'line' }),
+    part('step-three', 'row', 'No label', { gap: 'line' }),
     part('button', 'button', 'View it', { value: 'url' }),
     part('button-note', 'button-note', 'you will be asked to sign in'),
     part('ignore', 'small-print', 'Ignore this if it was not you.'),
@@ -88,6 +91,10 @@ describe('a mail made of typed parts', () => {
         '',
         'Asked for on Monday.',
         '',
+        'Bank account: Connect it: today',
+        '住所：確認',
+        'No label',
+        '',
         'View it (you will be asked to sign in):',
         'https://s.test/1',
         '',
@@ -135,6 +142,14 @@ describe('a mail made of typed parts', () => {
         { kind: 'code', code: '482913' },
         { kind: 'notice', tone: 'security', text: 'Never share it.' },
         { kind: 'detail', text: 'Asked for on Monday.' },
+        {
+          kind: 'facts',
+          rows: [
+            { label: 'Bank account', value: 'Connect it: today' },
+            { label: '住所', value: '確認' },
+          ],
+        },
+        { kind: 'paragraph', text: 'No label' },
       ],
       actions: [
         { label: 'View it', url: 'https://s.test/1', note: 'You will be asked to sign in.' },
@@ -149,7 +164,9 @@ describe('a mail made of typed parts', () => {
     const own = Object.fromEntries(
       EVERY.parts.map((entry) => [
         partKey(ID, entry),
-        entry.type === 'subject' ? 'دربارهٔ {reference}' : `متن ${entry.id}`,
+        entry.type === 'subject'
+          ? 'دربارهٔ {reference}'
+          : `متن ${entry.id}${entry.text.includes(':') || entry.text.includes('：') ? ': واژه' : ''}`,
       ]),
     );
     const translated = composeMail(ID, EVERY, VALUES, followingTexts(ID, EVERY, own));

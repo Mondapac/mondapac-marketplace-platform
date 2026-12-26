@@ -1,8 +1,9 @@
 'use client';
 
 import { CheckboxRow, SettingInput, SettingRow, SettingsSection } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { listText } from '../shared/intl.ts';
 import { AlertsForm } from './alerts-form.tsx';
 import {
   ADMIN_ALERTS_CODES,
@@ -31,12 +32,18 @@ export function AdminAlertsPanel({
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations(P);
   const router = useRouter();
   const shown = (code: string, value: string): string => {
     if (code !== URGENT_CODE) return value;
     const kinds = kindsOf(value);
-    return kinds.length === 0 ? t('none') : kinds.map((kind) => t(`kind.${kind}`)).join(', ');
+    return kinds.length === 0
+      ? t('none')
+      : listText(
+          kinds.map((kind) => t(`kind.${kind}`)),
+          locale,
+        );
   };
   return (
     <AlertsForm

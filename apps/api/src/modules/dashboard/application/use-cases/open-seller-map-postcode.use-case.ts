@@ -21,6 +21,7 @@ import {
   type SellerMapFailure,
   type SellingState,
 } from '../seller-map-flow';
+import { readReasons, type NotSellingWhy } from '../seller-map-reasons';
 import {
   nameLookup,
   paidOrdersOf,
@@ -31,8 +32,8 @@ import {
 
 export interface OpenMapPostcodeInput {
   readonly period: PeriodRequest;
-  /** Capital letters and digits, no space. */
-  readonly postcode: string;
+  /** Capital letters and digits, no space; or the seller whose postcode is opened. */
+  readonly at: { readonly postcode: string } | { readonly sellerId: string };
   readonly activityId: string | null;
   /** From 1. */
   readonly page: number;
@@ -47,6 +48,8 @@ export interface MapSellerRow {
   readonly mainActivityId: string | null;
   /** Paid orders in the period; null when they are not known (`selling` says why). */
   readonly orders: number | null;
+  /** Of a seller that is not selling; null for the others and when it could not be read. */
+  readonly why: NotSellingWhy | null;
 }
 
 export interface MapGroupName {
@@ -71,6 +74,8 @@ export interface OpenedMapPostcode {
   readonly sellers: readonly MapSellerRow[];
   readonly page: number;
   readonly pageSize: number;
+  /** False: the reasons of the not selling sellers of this page could not be read. */
+  readonly reasonsRead: boolean;
   /** How many sellers all pages have. */
   readonly sellerCount: number;
 }
@@ -101,11 +106,26 @@ export class OpenMapPostcode extends UseCase<
 
   protected async handle(
     context: CallContext,
-    { period: request, postcode, activityId, page }: OpenMapPostcodeInput,
+    { period: request, at, activityId, page }: OpenMapPostcodeInput,
   ): Promise<Result<OpenedMapPostcode, SellerMapFailure>> {
     const opened = await openMap(this.deps, context, request);
     if (!opened.ok) return opened;
     const { viewer, map, period } = opened.value;
+    let postcode: string;
+    if ('postcode' in at) postcode = at.postcode;
+    else {
+      const all = await this.deps.sellers.sellerMapSellers(context, { activityId: null });
+      if (!all.ok) return err(sellersRefusal(all.error));
+      const seller = all.value.sellers.find(({ sellerId }) => sellerId === at.sellerId);
+      // One answer for no postcode, a seller the map does not hold and one that does not exist.
+      if (seller === undefined || seller.postcode === null) {
+        return err({
+          code: 'validation.failed',
+          fields: [{ path: 'sellerId', code: 'not-on-map' }],
+        });
+      }
+      postcode = seller.postcode;
+    }
     // The sales first: names are read, and audited, only for an answer that then goes out.
     const parts = await readSales(this.deps, context, viewer, request);
     const read = await this.deps.sellers.openSellerMapPostcode(context, {
@@ -125,6 +145,10 @@ export class OpenMapPostcode extends UseCase<
       return code === null ? null : { code, name: names(kind, code) };
     };
     const { sales } = parts;
+    const statusOf = (row: (typeof read.value.rows)[number]): MapStatus =>
+      mapStatusOf(row.standing, paidOrdersOf(orders, row.sellerId));
+    const notSelling = read.value.rows.filter((row) => statusOf(row) === 'not-selling');
+    const reasons = await readReasons(this.deps, context, viewer, notSelling);
     return ok({
       postcode,
       period,
@@ -154,17 +178,16 @@ export class OpenMapPostcode extends UseCase<
               }
             : null,
       },
-      sellers: read.value.rows.map((row) => {
-        const paid = paidOrdersOf(orders, row.sellerId);
-        return {
-          sellerId: row.sellerId,
-          storeName: row.storeName,
-          status: mapStatusOf(row.standing, paid),
-          since: row.since,
-          mainActivityId: row.mainActivityId,
-          orders: paid,
-        };
-      }),
+      sellers: read.value.rows.map((row) => ({
+        sellerId: row.sellerId,
+        storeName: row.storeName,
+        status: statusOf(row),
+        since: row.since,
+        mainActivityId: row.mainActivityId,
+        orders: paidOrdersOf(orders, row.sellerId),
+        why: reasons.status === 'ok' ? (reasons.value.why.get(row.sellerId) ?? null) : null,
+      })),
+      reasonsRead: reasons.status === 'ok',
       page,
       pageSize: SELLER_MAP_PAGE_SIZE,
       sellerCount: read.value.sellers.filter(({ inActivity }) => inActivity).length,

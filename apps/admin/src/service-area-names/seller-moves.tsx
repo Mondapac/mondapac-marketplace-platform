@@ -64,8 +64,8 @@ export function SellerMovesList({
             </span>
             <ul className="m-0 list-disc ps-5" aria-label={t('unplaced-label')}>
               {sellers.unplaced.map((seller) => (
-                <li key={seller.sellerId} dir="auto">
-                  {store(seller.storeName)}
+                <li key={seller.sellerId}>
+                  <bdi>{store(seller.storeName)}</bdi>
                 </li>
               ))}
             </ul>

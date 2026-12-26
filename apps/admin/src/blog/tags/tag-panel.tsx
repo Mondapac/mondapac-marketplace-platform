@@ -16,6 +16,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../../api/client.ts';
 import { FormSaveBar } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { languageName } from '../../shared/intl.ts';
 import {
   API_TAGS,
   TAG_DESCRIPTION_MAX,
@@ -26,7 +27,6 @@ import {
   errorKey,
   formOf,
   formProblem,
-  languageName,
   localeState,
   sameForm,
   slugFrom,
@@ -242,7 +242,7 @@ export function TagPanel({
   const title = create ? t('panel.new-title') : mainName.trim() || (tag?.name ?? '');
   const languageLabel = (code: string): string => {
     const state = localeState(form, code);
-    const name = languageName(code);
+    const name = languageName(code, uiLocale);
     const base = code === locales.default ? t('panel.language-default', { code: name }) : name;
     return t(`panel.language-${state}`, { language: base });
   };

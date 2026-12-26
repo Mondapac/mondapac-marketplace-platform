@@ -252,6 +252,7 @@ describe('admin nav: daily work only', () => {
       'analytics-orders',
       'analytics-delivery-costs',
       'analytics-sellers',
+      'analytics-seller-map',
       'analytics-catalogue',
       'analytics-customers',
       'analytics-marketing',

@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, CheckboxRow, Dialog, LoadError, SearchField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { FormSaveBar } from '../shared/form-save-bar.tsx';
@@ -24,6 +24,7 @@ import {
 import { CategoryProblemBanner } from './category-problem.tsx';
 import { useCategoryCall } from './use-category-call.ts';
 import { API_CATEGORIES, type AllergenPresetBody, type DetailBody } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 type Load = 'loading' | 'ready' | 'failed';
 
@@ -150,7 +151,9 @@ export function CategoryAllergenPresetSection({
     const chips = chipsOf(list, groups);
     return (
       <div key={row} className="flex flex-col gap-2">
-        <h4 className="m-0 text-sm font-semibold">{rowName}</h4>
+        <h4 className="m-0 text-sm font-semibold">
+          <bdi>{rowName}</bdi>
+        </h4>
         <ul aria-label={rowName} className="m-0 flex list-none flex-wrap items-center gap-2 p-0">
           {chips.length === 0 ? <li className="text-sm text-fg-muted">{t('row-empty')}</li> : null}
           {chips.map((chip) => (
@@ -327,6 +330,7 @@ function AllergenPicker({
   readonly onClose: () => void;
   readonly onDone: (codes: readonly string[]) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.allergen-preset');
   const rowName = t(row === 'contains' ? 'row-contains' : 'row-may-contain');
   const [query, setQuery] = useState('');
@@ -350,7 +354,10 @@ function AllergenPicker({
   const weaker = row === 'may-contain' ? moves.filter((move) => move.from === 'contains') : [];
   const stronger = row === 'contains' ? moves.filter((move) => move.from === 'may-contain') : [];
   const list = (items: readonly { readonly code: string }[]) =>
-    items.map((item) => wordsOf(item.code)).join(', ');
+    listText(
+      items.map((item) => wordsOf(item.code)),
+      pageLocale,
+    );
   return (
     <Dialog
       open

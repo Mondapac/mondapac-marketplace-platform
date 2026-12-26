@@ -102,7 +102,7 @@ export function ShowcaseBulkDialog({
             <ul className="list-disc ps-5 text-sm">
               {showcases.slice(0, 10).map((showcase) => (
                 <li key={showcase.id} className="break-words">
-                  {showcase.internalName}
+                  <bdi>{showcase.internalName}</bdi>
                 </li>
               ))}
             </ul>

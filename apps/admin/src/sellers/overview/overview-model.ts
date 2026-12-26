@@ -1,4 +1,5 @@
 import type { HealthBand, SellerHealthRead } from '../health-types.ts';
+import { dateFormat, numberFormat } from '../../shared/intl.ts';
 
 /** Scores from here up are Healthy; from `AT_RISK_FROM` up are At risk (domain/seller-health.ts). */
 export const HEALTHY_FROM = 67;
@@ -82,18 +83,18 @@ export function trendPoints(
   };
 }
 
-/** `MON` and `THU` as "Mon, Thu"; unknown codes are dropped. */
-export function weekdaysOf(codes: readonly string[]): string[] {
-  const names: Record<string, string> = {
-    MON: 'Mon',
-    TUE: 'Tue',
-    WED: 'Wed',
-    THU: 'Thu',
-    FRI: 'Fri',
-    SAT: 'Sat',
-    SUN: 'Sun',
-  };
-  return codes.flatMap((code) => (names[code] === undefined ? [] : [names[code]]));
+const DAY_CODES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+/** A Monday: the seven dates from it give a language its names of the weekdays. */
+const MONDAY = Date.UTC(2024, 0, 1);
+const DAY_MS = 86_400_000;
+
+/** `MON` and `THU` as "Mon", "Thu" in the page's language; unknown codes are dropped. */
+export function weekdaysOf(codes: readonly string[], locale: string): string[] {
+  const names = dateFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  return codes.flatMap((code) => {
+    const day = DAY_CODES.indexOf(code);
+    return day === -1 ? [] : [names.format(MONDAY + day * DAY_MS)];
+  });
 }
 
 /** Two letters for the avatar: the first letters of the first two words of the store name. */
@@ -107,6 +108,6 @@ export function initialsOf(name: string): string {
 }
 
 /** Basis points as a percentage without needless zeros: 800 is "8%", 1250 is "12.5%". */
-export function percentOfBps(bps: number): string {
-  return `${Number((bps / 100).toFixed(2))}%`;
+export function percentOfBps(bps: number, locale: string): string {
+  return numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
 }

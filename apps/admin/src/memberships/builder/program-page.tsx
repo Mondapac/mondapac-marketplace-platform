@@ -13,8 +13,9 @@ import {
   Tabs,
   tabIdOf,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { partsText } from '../../shared/intl.ts';
 import { NewPlanDialog } from './create-dialogs.tsx';
 import { isSold } from './draft-form.ts';
 import { PlanBadges } from './plan-parts.tsx';
@@ -64,6 +65,7 @@ export function ProgramPage({
   readonly csrfToken: string;
   readonly initialTab: string | null;
 }) {
+  const locale = useLocale();
   const t = useTranslations('memberships.builder');
   const text = usePieceText(library, refs);
   const [program, setProgram] = useState(initial);
@@ -96,7 +98,7 @@ export function ProgramPage({
       ),
       ...kinds,
     ];
-    return ways.length === 0 ? t('ways.none') : ways.join('; ');
+    return ways.length === 0 ? t('ways.none') : partsText(ways, locale, '; ');
   }
 
   const sales = plans.flatMap((plan) =>
@@ -127,7 +129,7 @@ export function ProgramPage({
   );
   const link = (plan: BuilderPlan) => (
     <a className="font-medium text-link underline" href={planHref(program.id, plan.id)}>
-      {plan.name}
+      <bdi>{plan.name}</bdi>
     </a>
   );
 

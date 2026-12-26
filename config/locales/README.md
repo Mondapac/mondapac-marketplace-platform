@@ -16,15 +16,15 @@ Which locale is used is the caller's decision. For mail it is the Market's `defa
 key it needs. Dates and numbers in a mail are formatted with the region tag built from that
 language and the Market's code (`en` + `AU` -> `en-AU`, `marketIntlLocale`).
 
-- `en/identity.json`: the mails of identity slice 3 (`ux.md` 5, E1 and E12).
+- `en/identity.json`: the lines that several mails of identity share (`ux.md` 5).
   `identity.mail.common.footer` is marked (L) in `ux.md`: legal wording is pending and this text
-  is a placeholder. The mails to customers are not in the English file: their words are the parts in
-  `apps/api/src/platform/mail/texts/parts/account-mails.ts` (docs/modules/notifications/mail-texts.md).
+  is a placeholder. The mails themselves are not in the English file: their words are the parts in
+  `parts/account-mails.ts` (customers) and `english-parts/account-mails.ts` (sellers, admins, agents) of
+  `apps/api/src/platform/mail/texts/` (docs/modules/notifications/mail-texts.md).
   A catalogue of another language holds a text for each of those parts too.
 - `en/assistant.json`: the buyer assistant's quick prompts (`assistant.quick-prompt.1` to `.6`,
   at most 80 characters each), the buttons under the widget's welcome text. Draft copy for Reza.
-- The reviewer notice (`ux.md` E3, identity design 8.7) uses `identity.mail.reviewer-notice.admin.*`
-  and `identity.mail.common.account-line.admin`: fixed text with no seller data. The English wording
+- The reviewer notice (`ux.md` E3, identity design 8.7) has fixed text with no seller data. The English wording
   is a draft for Reza and Jafar.
 
 The synthetic test Market ZZ uses `ja`, in `test/fixtures/locales/` (not reviewed copy; a real

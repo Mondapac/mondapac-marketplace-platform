@@ -1,5 +1,6 @@
 import { indexOf, nameOf } from './tree-model.ts';
 import type { CategoryRow, MoveJob, MoveProgressBody } from './types.ts';
+import { partsText } from '../shared/intl.ts';
 
 // The pure part of "Move products…" (categories C5b): the targets (levels 3 and 4, hidden allowed)
 // and how the progress read is understood. The API checks every rule again.
@@ -47,7 +48,7 @@ export function pathLabel(rows: readonly CategoryRow[], id: string, locale: stri
     names.unshift(nameOf(cursor, locale));
     cursor = cursor.parentId === null ? undefined : byId.get(cursor.parentId);
   }
-  return names.join(' › ');
+  return partsText(names, locale, ' › ');
 }
 
 /** Reads that find no job of ours in the newest list before the progress is called unreadable. */

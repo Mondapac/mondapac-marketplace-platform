@@ -108,8 +108,8 @@ describe('SettingsHub', () => {
     ).toBeTruthy();
     expect(
       screen.getByRole('link', {
-        name: 'Tax',
-        description: 'How the tax of an order line is worked out',
+        name: 'Tax rates',
+        description: 'The tax rates in force, and the ones that start later',
       }),
     ).toBeTruthy();
   });

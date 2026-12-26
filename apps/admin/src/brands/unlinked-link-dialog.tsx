@@ -118,7 +118,7 @@ export function UnlinkedLinkDialog({
                 {problem.others.map((other) => (
                   <li key={other.id} className="break-words">
                     <a className="text-link underline" href={brandPath(other.id)}>
-                      {other.name}
+                      <bdi>{other.name}</bdi>
                     </a>
                   </li>
                 ))}

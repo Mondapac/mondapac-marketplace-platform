@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { REQUESTED_PATH_HEADER } from '@mondapac/panel-server/return-to';
 import { previewFrameSource, securityHeaders } from './src/server/security-headers.ts';
+import { reachesMapbox } from './src/server/seller-map-config.ts';
 
 // Runs before every page (Next 16 "proxy"): sets the nonce and the security headers. Access
 // control is not decided here; the relay and the page do that (ADR-0034 decision 6).
@@ -18,6 +19,8 @@ export function proxy(request: NextRequest) {
     process.env.NODE_ENV !== 'production',
     // The page editor's Preview frames the buyer site on the Content pages only.
     previewFrameSource(request.nextUrl.pathname, process.env['PANEL_STOREFRONT_ORIGIN']),
+    // The policy is the document's: every link to and from the map loads a new one.
+    reachesMapbox(request.nextUrl.pathname, process.env),
   );
   const forwarded = new Headers(request.headers);
   forwarded.set('x-nonce', nonce);

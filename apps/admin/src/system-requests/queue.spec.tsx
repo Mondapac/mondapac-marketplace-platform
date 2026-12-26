@@ -154,7 +154,7 @@ describe('QueueList', () => {
     const line = link.closest('tr') as HTMLElement;
     // The status cell clears the 44 px menu button, and the note spans the card, never clamped.
     expect(within(line).getByText('Open').closest('td')?.className).toContain('max-lg:pe-14');
-    const note = within(line).getByText('x'.repeat(200));
+    const note = within(line).getByText('x'.repeat(200)).closest('span') as HTMLElement;
     expect(note.className).toContain('max-lg:col-span-2');
     expect(note.className).not.toContain('line-clamp');
     expect(link.closest('th')?.className).toContain('max-lg:contents');

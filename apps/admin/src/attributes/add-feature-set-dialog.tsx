@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Dialog, RadioGroup, SearchSelect, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
@@ -24,6 +24,7 @@ import {
   type FeatureSetDetail,
   type MarketLocales,
 } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 /** A set the new one can start from. */
 export interface FeatureSetSource {
@@ -71,6 +72,7 @@ export function AddFeatureSetDialog({
   readonly onClose: () => void;
   readonly onCreated: (code: string) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.feature-sets.add');
   const te = useTranslations('attributes.editor');
   const [name, setName] = useState('');
@@ -114,7 +116,8 @@ export function AddFeatureSetDialog({
     };
   }, [sourceId, attempt]);
 
-  const copied = load.state === 'ready' ? newSetGroups(load.detail, locale, t('core-name')) : null;
+  const copied =
+    load.state === 'ready' ? newSetGroups(load.detail, locale, t('core-name'), pageLocale) : null;
   const message = (path: string) => {
     const reason = errors[path];
     if (reason === undefined) return undefined;
@@ -144,7 +147,8 @@ export function AddFeatureSetDialog({
     setErrors(found);
     setNoteError(noteMissing ? 'required' : null);
     if (Object.keys(found).length > 0) return;
-    const content = start === 'copy' ? copied : newSetGroups(null, locale, t('core-name'));
+    const content =
+      start === 'copy' ? copied : newSetGroups(null, locale, t('core-name'), pageLocale);
     if (content === null) return;
     busy.current = true;
     setPending(true);
@@ -219,7 +223,7 @@ export function AddFeatureSetDialog({
         {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
         <TextField
           name="name"
-          label={t('name', { language: languageName(locale, locales.supported) })}
+          label={t('name', { language: languageName(locale, locales.supported, pageLocale) })}
           value={name}
           maxLength={NAME_MAX}
           lang={locale}
@@ -278,7 +282,7 @@ export function AddFeatureSetDialog({
               ) : null}
               {copied !== null && copied.leftOut.length > 0 ? (
                 <Banner tone="attention">
-                  {t('left-out', { attributes: copied.leftOut.join(', ') })}
+                  {t('left-out', { attributes: listText(copied.leftOut, pageLocale) })}
                 </Banner>
               ) : null}
             </div>

@@ -1,12 +1,13 @@
 'use client';
 
 import { Banner, Button, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { TagFormDialog } from './tag-form-dialog.tsx';
 import { TagsList, type TagDialog } from './tags-list.tsx';
 import { SYNONYMS_MAX, type Locales } from './types.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 /**
  * The product tags of the Market (catalog topics: Ramadan, BBQ, ...) as a super list. A holder of
@@ -29,6 +30,7 @@ export function TagsView({
   /** The IANA zone of the table's times and of the Created presets. */
   readonly zone: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('tags');
   const [locales, setLocales] = useState<Locales | null>(null);
   const [maxSynonyms, setMaxSynonyms] = useState(SYNONYMS_MAX);
@@ -80,7 +82,7 @@ export function TagsView({
                 setNotice(null);
                 toast.success(
                   t(dialog.topic === undefined ? 'done.created' : 'done.saved', {
-                    name: topic.names[locales.default] ?? topic.slug,
+                    name: localizedEntry(topic.names, pageLocale)?.text ?? topic.slug,
                   }),
                 );
                 reload();

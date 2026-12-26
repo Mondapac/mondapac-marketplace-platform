@@ -73,7 +73,9 @@ export function VariantDetails({
             className="flex flex-col gap-3 rounded-md border border-line p-3"
             data-testid={`variant-details-${row.key}`}
           >
-            <legend className="px-1 text-sm font-medium">{titleOf(row)}</legend>
+            <legend className="px-1 text-sm font-medium">
+              <bdi>{titleOf(row)}</bdi>
+            </legend>
             {row.variantId !== null && notices.includes(row.variantId) ? (
               <Banner tone="info">
                 {t('catalog.productForm.grid.notice.duplicate', { count: 1 })}

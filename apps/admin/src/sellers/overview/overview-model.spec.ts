@@ -77,14 +77,15 @@ describe('trendPoints', () => {
 
 describe('small formatters', () => {
   it('names payout days and drops unknown codes', () => {
-    expect(weekdaysOf(['MON', 'THU', 'XXX'])).toEqual(['Mon', 'Thu']);
+    expect(weekdaysOf(['MON', 'THU', 'XXX'], 'en-AU')).toEqual(['Mon', 'Thu']);
+    expect(weekdaysOf(['MON', 'SUN'], 'fa')).toEqual(['دوشنبه', 'یکشنبه']);
   });
   it('makes avatar initials from two words', () => {
     expect(initialsOf('Cedar Lane Halal Meats')).toBe('CL');
     expect(initialsOf('  ')).toBe('?');
   });
   it('shows a rate without needless zeros', () => {
-    expect(percentOfBps(800)).toBe('8%');
-    expect(percentOfBps(1250)).toBe('12.5%');
+    expect(percentOfBps(800, 'en-AU')).toBe('8%');
+    expect(percentOfBps(1250, 'en-AU')).toBe('12.5%');
   });
 });

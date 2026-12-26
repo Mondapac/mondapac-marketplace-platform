@@ -18,7 +18,7 @@ import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from './support/test-config';
 
-// The money of one order line from the Market file to the commission, with no tax strategy active:
+// The money of one order line from the Market file to the commission, under the built-in rates:
 // the rate `tax` answers (checkout freezes it on the line) is the rate the ledger takes out of the
 // commission base, and a refund gives both back to the cent. A GST-free line taxed at the default rate would pay GST it does not owe, and
 // a commission that is too low; so would the goods of a seller who is not registered (ADR-0073
@@ -68,7 +68,7 @@ const CASES = [
   },
 ] as const;
 
-describe('the tax and the commission of a line under the built-in strategy', () => {
+describe('the tax and the commission of a line under the built-in rates', () => {
   it.each(CASES)('$code $category, registered: $registered', async (example) => {
     const { code, category, registered, amount, tax, commission } = example;
     const sellerId = id<'Seller'>(0x51);
@@ -82,7 +82,7 @@ describe('the tax and the commission of a line under the built-in strategy', () 
       createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
       {
         unitOfWork: new FakeUnitOfWork(),
-        strategies: { findActive: () => Promise.resolve(null) },
+        versions: { inForceAt: () => Promise.resolve(null) },
         policy: new ConfigTaxPolicy(markets),
         registrations: { at: () => Promise.resolve(new Map([[sellerId, registration]])) },
         clock: new FixedClock(Temporal.Instant.from('2026-12-25T10:00:00Z')),

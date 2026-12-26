@@ -17,7 +17,7 @@ import {
   type DataListRow,
   type SearchSelectOption,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import {
@@ -55,6 +55,8 @@ import {
   type AttributeWrite,
   type DetailTab,
 } from './types.ts';
+import { listText } from '../shared/intl.ts';
+import { isolate } from '@mondapac/ui/format';
 
 type Load =
   | { readonly state: 'loading' }
@@ -435,14 +437,15 @@ function Header({
   readonly onClose: () => void;
   readonly actions: ReactNode;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes');
-  const name = textIn(detail.names, detail.locales.default, detail.locales.default, detail.code);
+  const name = textIn(detail.names, pageLocale, detail.code);
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 tabIndex={-1} className="text-lg font-semibold wrap-anywhere text-fg">
-            {name}
+            <bdi>{name}</bdi>
           </h2>
           <Badge
             tone={
@@ -459,7 +462,7 @@ function Header({
           {detail.isVariantOption ? <Badge tone="info">{t('badge.variant')}</Badge> : null}
         </div>
         <p className="text-sm wrap-anywhere text-fg-muted">
-          {detail.code} · {t(`type.${detail.dataType}`)}
+          <bdi>{detail.code}</bdi> · {t(`type.${detail.dataType}`)}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -495,11 +498,14 @@ function StatusDialog({
   /** The text must change first (a claim word): open the editor on the refused fields. */
   readonly onEdit: (fields: FieldErrors) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.detail');
   const te = useTranslations('attributes.editor');
   const call = useAttributeCall(csrfToken);
-  const name = textIn(detail.names, detail.locales.default, detail.locales.default, detail.code);
-  const missing = detail.missingLocales.map((tag) => languageName(tag, detail.locales.supported));
+  const name = textIn(detail.names, pageLocale, detail.code);
+  const missing = detail.missingLocales.map((tag) =>
+    languageName(tag, detail.locales.supported, pageLocale),
+  );
   // A discard waits for another admin's approval where the Market reviews area catalogue.
   const approval = kind === 'discard' && detail.review?.reviewed === true;
   const [note, setNote] = useState('');
@@ -566,7 +572,7 @@ function StatusDialog({
         {approval ? <ApprovalNotice /> : null}
         {kind === 'publish' && missing.length > 0 ? (
           <p className="text-sm text-fg-muted">
-            {t('publish-missing', { languages: missing.join(', ') })}
+            {t('publish-missing', { languages: listText(missing, pageLocale) })}
           </p>
         ) : null}
         {approval ? (
@@ -586,27 +592,23 @@ function StatusDialog({
   );
 }
 
-/** A unit's label in the Market's main language, else its code. */
-function unitLabel(detail: AttributeDetail, code: string): string {
-  return textIn(
-    detail.units.find((unit) => unit.code === code)?.labels,
-    detail.locales.default,
-    detail.locales.default,
-    code,
-  );
+/** A unit's label for the reader of the page, else its code. */
+function unitLabel(detail: AttributeDetail, code: string, pageLocale: string): string {
+  return textIn(detail.units.find((unit) => unit.code === code)?.labels, pageLocale, code);
 }
 
 /** The base unit after a measure's lowest or highest value (they are stored in base units). */
-function baseSuffix(detail: AttributeDetail): string {
+function baseSuffix(detail: AttributeDetail, pageLocale: string): string {
   const measure = detail.bounds.measure;
   const base = measure === undefined ? undefined : BASE_UNIT[measure.dimension];
-  return base === undefined ? '' : ` ${unitLabel(detail, base)}`;
+  return base === undefined ? '' : ` ${unitLabel(detail, base, pageLocale)}`;
 }
 
 /** The unit settings of a measure attribute (attributes A3), as rows of the Details tab. */
 function measureRows(
   detail: AttributeDetail,
   t: ReturnType<typeof useTranslations>,
+  pageLocale: string,
 ): DataListRow[] {
   const measure = detail.bounds.measure;
   if (measure === undefined) return [];
@@ -617,9 +619,15 @@ function measureRows(
     },
     {
       label: t('field.measure-units'),
-      value: measure.units.map((code) => unitLabel(detail, code)).join(', '),
+      value: listText(
+        measure.units.map((code) => unitLabel(detail, code, pageLocale)),
+        pageLocale,
+      ),
     },
-    { label: t('field.measure-default-unit'), value: unitLabel(detail, measure.defaultUnit) },
+    {
+      label: t('field.measure-default-unit'),
+      value: unitLabel(detail, measure.defaultUnit, pageLocale),
+    },
     { label: t('field.measure-decimals'), value: String(measure.decimals) },
   ];
 }
@@ -643,10 +651,11 @@ export function RelaxDialog({
   readonly onReload: () => void;
   readonly onOpenWaiting?: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.detail');
   const te = useTranslations('attributes.editor');
   const call = useAttributeCall(csrfToken);
-  const name = textIn(detail.names, detail.locales.default, detail.locales.default, detail.code);
+  const name = textIn(detail.names, pageLocale, detail.code);
 
   async function send() {
     const answer = await call.run(
@@ -689,18 +698,19 @@ export function RelaxDialog({
 }
 
 function DetailsTab({ detail }: { readonly detail: AttributeDetail }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes');
   const selectLabels = useSelectLabels();
   const { locales } = detail;
   const [locale, setLocale] = useState(locales.default);
   const options: readonly SearchSelectOption[] = locales.supported.map((tag) => ({
     value: tag,
-    label: languageName(tag, locales.supported),
+    label: languageName(tag, locales.supported, pageLocale),
     description: tag,
   }));
   const picked = options.find((option) => option.value === locale) ?? null;
   const name = detail.names[locale];
-  const language = languageName(locale, locales.supported);
+  const language = languageName(locale, locales.supported, pageLocale);
   const yesNo = (value: boolean) => (value ? t('yes') : t('no'));
   const rows: DataListRow[] = [
     { label: t('field.code'), value: detail.code },
@@ -713,11 +723,21 @@ function DetailsTab({ detail }: { readonly detail: AttributeDetail }) {
       : [{ label: t('field.max-length'), value: String(detail.bounds.maxLength) }]),
     ...(detail.bounds.min === undefined
       ? []
-      : [{ label: t('field.min'), value: `${detail.bounds.min}${baseSuffix(detail)}` }]),
+      : [
+          {
+            label: t('field.min'),
+            value: isolate(`${detail.bounds.min}${baseSuffix(detail, pageLocale)}`, pageLocale),
+          },
+        ]),
     ...(detail.bounds.max === undefined
       ? []
-      : [{ label: t('field.max'), value: `${detail.bounds.max}${baseSuffix(detail)}` }]),
-    ...measureRows(detail, t),
+      : [
+          {
+            label: t('field.max'),
+            value: isolate(`${detail.bounds.max}${baseSuffix(detail, pageLocale)}`, pageLocale),
+          },
+        ]),
+    ...measureRows(detail, t, pageLocale),
     { label: t('field.show-on-product-page'), value: yesNo(detail.display.showOnProductPage) },
     { label: t('field.searchable'), value: yesNo(detail.display.searchable) },
     { label: t('field.can-be-filter'), value: yesNo(detail.display.canBeFilter) },
@@ -727,7 +747,11 @@ function DetailsTab({ detail }: { readonly detail: AttributeDetail }) {
       : [
           {
             label: t('field.internal-note'),
-            value: <span className="wrap-anywhere">{detail.display.internalNote}</span>,
+            value: (
+              <span className="wrap-anywhere">
+                <bdi>{detail.display.internalNote}</bdi>
+              </span>
+            ),
           },
         ]),
     { label: t('field.status'), value: t(`status.${detail.status}`) },
@@ -780,9 +804,12 @@ function DetailsTab({ detail }: { readonly detail: AttributeDetail }) {
         {detail.missingLocales.length > 0 ? (
           <p className="text-sm text-fg-muted">
             {t('detail.missing-anywhere', {
-              languages: detail.missingLocales
-                .map((tag) => languageName(tag, locales.supported))
-                .join(', '),
+              languages: listText(
+                detail.missingLocales.map((tag) =>
+                  languageName(tag, locales.supported, pageLocale),
+                ),
+                pageLocale,
+              ),
             })}
           </p>
         ) : null}
@@ -798,6 +825,7 @@ function DetailsTab({ detail }: { readonly detail: AttributeDetail }) {
 }
 
 function ValuesTab({ detail }: { readonly detail: AttributeDetail }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes');
   const selectLabels = useSelectLabels();
   const { locales } = detail;
@@ -808,7 +836,7 @@ function ValuesTab({ detail }: { readonly detail: AttributeDetail }) {
   if (detail.options.length === 0) {
     return <EmptyState size="compact" icon="sliders" title={t('values.empty')} />;
   }
-  const nameOf = (locale: string) => languageName(locale, locales.supported);
+  const nameOf = (locale: string) => languageName(locale, locales.supported, pageLocale);
   const others: readonly SearchSelectOption[] = locales.supported
     .filter((locale) => locale !== locales.default)
     .map((locale) => ({ value: locale, label: nameOf(locale) }));
@@ -843,11 +871,17 @@ function ValuesTab({ detail }: { readonly detail: AttributeDetail }) {
             >
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium wrap-anywhere text-fg">
-                  {label ?? <span className="text-fg-muted">{t('values.no-label')}</span>}
+                  {label === undefined ? (
+                    <span className="text-fg-muted">{t('values.no-label')}</span>
+                  ) : (
+                    <bdi>{label}</bdi>
+                  )}
                 </span>
                 {second === '' ? null : (
                   <span className="text-sm">
-                    <span className="text-fg-muted">{nameOf(second)}: </span>
+                    <span className="text-fg-muted">
+                      <bdi>{nameOf(second)}</bdi>:{' '}
+                    </span>
                     {other === undefined ? (
                       <Badge tone="attention">{t('values.missing')}</Badge>
                     ) : (

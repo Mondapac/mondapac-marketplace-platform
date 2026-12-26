@@ -2,6 +2,12 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
+import type {
+  MapSellerListInput,
+  SellerSuperListFailure,
+  SellerSuperListPage,
+} from '../application/use-cases/map-seller-list.use-case';
+import type { ExportFile } from '../../../platform/list-export';
 import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
 import type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';
 import type {
@@ -200,6 +206,24 @@ export interface SellersFacade {
   ): Promise<
     Result<OpenedSellerMapPostcode, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
+
+  /**
+   * One page of the admin Sellers list (its tab `all`), limited to `sellerIds`: the sellers the
+   * filters of the seller map left, which `dashboard` works out (ADR-0074; seller map PR 4). `list` is
+   * the body of `sellers/admin/sellers/list` as sent, checked here. Needs `sellers.seller.view` and
+   * `identity.seller-access.view`; with a `postcode` also `sellers.business-details.view`, and one
+   * audit row is then written in the unit that reads the names, before any is answered.
+   */
+  mapSellerList(
+    context: CallContext,
+    query: MapSellerListInput,
+  ): Promise<Result<SellerSuperListPage, AccessDenied | SellerSuperListFailure>>;
+
+  /** As {@link mapSellerList}, for the file of `sellers/admin/sellers/export`. */
+  mapSellerExport(
+    context: CallContext,
+    query: MapSellerListInput,
+  ): Promise<Result<ExportFile, AccessDenied | SellerSuperListFailure>>;
 
   /**
    * The sellers whose approved public store name contains `term` (2 to 80 characters after

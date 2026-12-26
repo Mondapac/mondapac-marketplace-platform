@@ -215,7 +215,7 @@ export function PhotoStep({
                 key={entry.name}
                 className="min-w-0 break-all rounded-md border border-line bg-muted px-2 py-1"
               >
-                {entry.name}
+                <bdi>{entry.name}</bdi>
               </li>
             ))}
           </ul>
@@ -346,7 +346,9 @@ export function PhotoStep({
                 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm"
               >
                 <Icon name="file" className="size-4 shrink-0 self-center text-fg-muted" />
-                <span className="min-w-0 break-all font-medium text-fg">{problem.name}</span>
+                <span className="min-w-0 break-all font-medium text-fg">
+                  <bdi>{problem.name}</bdi>
+                </span>
                 <span className="min-w-0 text-fg-secondary sm:ms-auto">
                   {t(`problems.${problem.outcome}`)}
                 </span>

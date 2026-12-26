@@ -84,6 +84,19 @@ export function groupOf(place: PostcodePlace, kind: MapRowKind | null): string {
 
 export const groupKey = (code: string): string => `in:${code}`;
 
+/**
+ * The sellers a list keeps that no code names: `outside-areas` have a circle outside every service
+ * area, `not-on-map` have none (no postcode, or one without a shape): the notice under the map.
+ */
+export const MAP_SELECTIONS = ['outside-areas', 'not-on-map'] as const;
+export type MapSelection = (typeof MAP_SELECTIONS)[number];
+
+/** Whether a place is kept: the same answers as the totals count (`countScope`). */
+export function isSelected(place: PostcodePlace, selection: MapSelection | null): boolean {
+  if (selection === null) return true;
+  return selection === 'not-on-map' ? !place.hasShape : place.hasShape && place.area === null;
+}
+
 export function isInScope(place: PostcodePlace, { region, area }: MapScope): boolean {
   return (region === null || place.region === region) && (area === null || place.area === area);
 }

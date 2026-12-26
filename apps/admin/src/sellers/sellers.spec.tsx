@@ -994,6 +994,18 @@ describe('Sellers list: columns and saved filters', () => {
       direction: 'asc',
       filters: query.filters,
     });
+    // The API keeps the outside-area filter as a flag.
+    const outside = {
+      ...DEFAULT_QUERY,
+      view: 'incomplete' as const,
+      filters: { outsideArea: 'true' },
+    };
+    expect(payloadOf(outside)).toEqual({
+      v: 1,
+      view: 'incomplete',
+      filters: { outsideArea: true },
+    });
+    expect(queryOf(payloadOf(outside)).filters).toEqual(outside.filters);
     expect(
       queryOf({ v: 1, view: 'approved', filters: { kind: 'onboarding' }, sort: 'name' }),
     ).toMatchObject({ view: 'approved', filters: {}, sort: 'name' });

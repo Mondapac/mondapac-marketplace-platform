@@ -1,7 +1,51 @@
 # tax: notes
 
-What the code does and what later slices rely on. The design is `docs/design/domain/tax.md`; admin
-strategies are ADR-0039, amended by ADR-0073.
+What the code does and what later slices rely on. The design is `docs/design/domain/tax.md`; rates
+an admin sets are ADR-0039, amended by ADR-0073.
+
+## Rate versions and the Tax rates page (tax section PR 0.3, ADR-0073 decision 1, 25 Dec 2026)
+
+- A strategy of ADR-0039 is now a **version**: a rate for every tax category of the Market, for a
+  delivery Mondapac books, for goods in no category and for Mondapac's commission. No code reads the
+  commission's rate before PR 3.4. It has a start in the Market's zone (00:00 of a day, or "as soon as
+  I schedule it" for a correction).
+- States: a draft is edited or discarded; `schedule` and `cancel` (until one minute before the start:
+  a decision commits a few seconds after its check, and no order may name a cancelled version) ask for a
+  reason and a two-step code. The code is bound to `<version id>:<its number>`, so it works for that
+  version as it was shown, once. From scheduling on nothing changes a row: a trigger, not only the code,
+  refuses it, and the app role cannot truncate the table. "In force" and "ended" are worked out from the
+  starts at the clock of the call; no job switches a rate.
+- Before the first version starts, the built-in rates count. A category added to the Market file later
+  takes its built-in rate until a version names it (`rates-in-force.ts`). **One exception**: under the
+  strategy taken over by the migration it takes that strategy's own rate for a category it does not name
+  (`unnamed_category_rate_bps`), because that is what the strategy charges today. So a full
+  version must have started, not only be scheduled, before a tax category is added to the Market file.
+- Every write of a Market first takes its row in `tax.rate_locks`. Scheduling also sends the id of the
+  version it follows, as the admin saw it (`followsId`): when another version came in between, the answer
+  is `conflict.stale`, since "what changes" was no longer true.
+- "Try an amount" uses the code of an order (`line-tax.ts`), reads nothing of a seller and stores nothing.
+  Its commission is held to the ledger's by `test/contracts/tax-try-commission.contract.spec.ts`.
+- Audit: `tax.rate-version.{create,update,discard,schedule,cancel}` hold every rate before and after and
+  who did it. The name of a version and the text of a reason are never in an audit row, a log or an event
+  (they are typed by a person); the row says that a reason was given, the page shows it. The categories' rates are a list in the order
+  of their codes: the version named by the row holds the codes.
+- `kind`, `config` and `active` stay for nodes of the release before
+  (FE-20261225-tax-rates-drop-old-columns). `tax_strategy_id` on an order names a version; the page of an
+  order calls it "Tax rate version".
+- Page: Settings > Tax rates, `/settings/tax/rates`. `/settings/tax` leads there until PR 1.1 builds Tax
+  settings on it.
+
+**Release (ADR-0073, release order 2):**
+
+1. Write down the strategy in force (Settings > Tax) and its rates.
+2. Migrate (it stops when the strategy in force holds a damaged rate). After any failure nothing changed: read
+   the log of PostgreSQL ("current transaction is aborted" says nothing by itself), repair the rate if that was
+   the cause, run `prisma migrate resolve --rolled-back 20261225187000_tax_rate_versions`, deploy again. Then
+   the API, the worker and the admin panel together. From the migration until every node is new, nobody
+   creates, edits, activates or deletes a strategy.
+3. Compare "In force" on Tax rates with step 1. The strategy taken over says "Date not recorded".
+4. Only then schedule the first version. After it starts nobody goes back to the release before, and
+   `down.sql` refuses to run. Going back before that deletes the drafts and the scheduled versions.
 
 ## The tax follows the seller's registration (tax section PR 0.4, ADR-0073 decision 2, 25 Dec 2026)
 
@@ -48,12 +92,8 @@ strategies are ADR-0039, amended by ADR-0073.
   code refuses the old file and old code the new one.
 - Placed orders keep the rate frozen on them. Their `tax_strategy_id` is null for the built-in
   strategy of both times: read the line's frozen rate, never the strategy, to tell them apart.
-- `builtInCategoryRatesBps` of `GET /tax/admin/strategies` is new; the panel shows one rate for an
-  older API that does not send it.
 - Still estimated at the default or provisional rate, never charged: an admin's promotion test cart
-  and the sample of a seller's own discount, which does follow the seller's registration (FE-20261225-promotion-previews-category-rate). A stored
-  by-category strategy that leaves a category out taxes it at its own default
-  (FE-20261225-tax-strategy-names-every-category).
+  and the sample of a seller's own discount, which does follow the seller's registration (FE-20261225-promotion-previews-category-rate).
 - The AU rates are not tax advice: they wait for the tax adviser's written answer.
 
 ## A seller's registration can be recorded and corrected by an admin (tax section PR 0.5, 25 Dec 2026)

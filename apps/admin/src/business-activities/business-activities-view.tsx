@@ -2,13 +2,14 @@
 
 import { Banner, Button, LinkButton, toast } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ActivityRetireDialog } from './activity-retire-dialog.tsx';
 import { ActivitiesList, type ActivityDialog } from './activities-list.tsx';
 import { REQUESTS_PATH } from './requests/types.ts';
 import { NEW_ACTIVITY_PATH, type Locales } from './types.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 /**
  * The business activities of the Market (Grocery, Butcher, ...) as a super list. A holder of
@@ -39,6 +40,7 @@ export function BusinessActivitiesView({
    */
   readonly openRequests?: number | 'unknown' | null;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('business-activities');
   const router = useRouter();
   const [locales, setLocales] = useState<Locales | null>(null);
@@ -48,7 +50,6 @@ export function BusinessActivitiesView({
 
   const close = () => setDialog(null);
   const reload = () => setRefresh((value) => value + 1);
-  const defaultLocale = locales?.default ?? 'en';
 
   return (
     <div className="flex flex-col gap-4">
@@ -60,7 +61,6 @@ export function BusinessActivitiesView({
         marketId={marketId}
         zone={zone}
         csrfToken={csrfToken}
-        locale={defaultLocale}
         onOpen={setDialog}
         onLocales={setLocales}
         refreshKey={refresh}
@@ -84,7 +84,7 @@ export function BusinessActivitiesView({
               <ActivityRetireDialog
                 action={dialog.action}
                 rows={dialog.rows}
-                nameOf={(row) => row.names[defaultLocale] ?? row.code}
+                nameOf={(row) => localizedEntry(row.names, pageLocale)?.text ?? row.code}
                 csrfToken={csrfToken}
                 onClose={close}
                 onChanged={(changed, partial) => {

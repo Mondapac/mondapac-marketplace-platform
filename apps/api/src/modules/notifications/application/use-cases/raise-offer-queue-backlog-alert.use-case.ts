@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { CatalogWorkQueueFacade } from '../../../catalog';
 import type { IdentityFacade } from '../../../identity';
@@ -13,7 +14,7 @@ import {
   type OfferQueueBacklogLimits,
   type OfferQueueBacklogReason,
 } from '../../domain/offer-queue-backlog';
-import { offerQueueBacklogMail } from '../../domain/offer-queue-backlog-mail';
+import { offerQueueBacklogMail } from '../admin-mails';
 import { fanOut } from '../mail-fan-out';
 import type { InAppNoticeRepository } from '../ports/in-app-notice.repository';
 import type { NotificationsPolicy } from '../ports/notifications-policy';
@@ -31,6 +32,7 @@ export interface OfferQueueBacklogDependencies {
   /** The recipients of the backlog mail (slice 8b): identity's reviewer rule over the approve key. */
   readonly identity: Pick<IdentityFacade, 'offerReviewAlertRecipients'>;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
 }
 
 /** One send may take this long; then it counts as failed and the next one starts. */
@@ -222,14 +224,10 @@ export class RaiseOfferQueueBacklogAlert extends UseCase<
     let composed: ReturnType<typeof offerQueueBacklogMail>;
     let from: ReturnType<NotificationsPolicy['mailSender']>;
     try {
-      composed = offerQueueBacklogMail({
-        reason,
-        limits,
-        count,
-        hours,
-        marketId: market.marketId,
-        locale: deps.policy.defaultLocale(market),
-      });
+      composed = offerQueueBacklogMail(
+        { reason, limits, count, hours, marketId: market.marketId },
+        await deps.mailTexts.inForce(market),
+      );
       from = deps.policy.mailSender(market);
     } catch {
       // Market configuration that cannot be read: no mail, never a thrown job (Hassan L1).
@@ -239,12 +237,9 @@ export class RaiseOfferQueueBacklogAlert extends UseCase<
     const counts = await fanOut(
       deps.transport,
       recipients.map((to) => ({
-        mail: 'notifications.offer-queue-backlog-alert',
+        ...composed,
         to,
         from,
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       })),
       { sendTimeoutMs: BACKLOG_MAIL_SEND_TIMEOUT_MS, budgetMs: BACKLOG_MAIL_BUDGET_MS },

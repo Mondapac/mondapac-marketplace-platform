@@ -112,7 +112,7 @@ async function act(name: string, item: string) {
 const calls = (method: string, prefix: string) =>
   call.mock.calls.filter(([m, path]) => m === method && path.startsWith(prefix));
 const languageOf = (locale: string) =>
-  new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
+  new Intl.DisplayNames(['en-AU'], { type: 'language' }).of(locale) ?? locale;
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -1,8 +1,9 @@
 'use client';
 
 import { Badge, SettingsSection, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { FleetCode, FleetRow } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 const P = 'fleets';
 
@@ -22,11 +23,14 @@ function FleetItem({
   readonly onText: (value: string) => void;
   readonly onLeave: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations();
   return (
     <li className="flex flex-col gap-3 border-b border-line-row px-5 py-4 last:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-medium">{row.displayName}</h3>
+        <h3 className="text-base font-medium">
+          <bdi>{row.displayName}</bdi>
+        </h3>
         <Badge tone={row.enabled ? 'success' : 'neutral'}>
           {t(`${P}.fleet.${row.enabled ? 'on' : 'off'}`)}
         </Badge>
@@ -34,7 +38,10 @@ function FleetItem({
       <p className="text-sm text-fg-muted">
         {row.enabled && row.methods.length > 0
           ? t(`${P}.fleet.methods`, {
-              methods: row.methods.map((method) => t(`${P}.method.${method}`)).join(', '),
+              methods: listText(
+                row.methods.map((method) => t(`${P}.method.${method}`)),
+                pageLocale,
+              ),
             })
           : t(`${P}.fleet.no-methods`)}
       </p>

@@ -374,9 +374,14 @@ export function PageVersions({
                       <tr key={`${version.id}-${index}`} className="border-t border-line align-top">
                         <td className="px-3 py-2 whitespace-nowrap">
                           {t('version', { n: version.versionNo })}
-                          {version.name === undefined || version.name === null
-                            ? ''
-                            : ` · ${version.name}`}
+                          {version.name === undefined || version.name === null ? (
+                            ''
+                          ) : (
+                            <>
+                              {' '}
+                              · <bdi>{version.name}</bdi>
+                            </>
+                          )}
                         </td>
                         <td className="px-3 py-2">
                           {wording.line(entry)}

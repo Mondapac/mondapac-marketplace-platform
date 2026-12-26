@@ -103,7 +103,9 @@ export function AfterPublicationList({
             id,
             header,
             cell: (row) => (
-              <span className="wrap-anywhere">{row.storeName ?? t('seller-unnamed')}</span>
+              <span className="wrap-anywhere">
+                <bdi>{row.storeName ?? t('seller-unnamed')}</bdi>
+              </span>
             ),
           };
         case 'reasons':

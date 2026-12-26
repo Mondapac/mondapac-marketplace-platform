@@ -1,11 +1,12 @@
 'use client';
 
 import { Button, Dialog, FileButton, IconChoiceGrid, Select, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import type { ImageCrop } from '../../categories/image-prepare.ts';
 import { callApi } from '../../api/client.ts';
+import { languageLabel } from '../../shared/intl.ts';
 import { TRANSLATION_LANGUAGES_PATH, type TranslationLanguage } from '../../translations/types.ts';
 import { PICTURE_TYPES, uploadLibraryPicture, uploadPopupPicture } from '../library-picture.ts';
 import { CropDialog } from './crop-dialog.tsx';
@@ -377,13 +378,14 @@ function LanguagePictures({
     change: (now: readonly LanguagePicture[]) => readonly LanguagePicture[],
   ) => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.sliders');
   const upload = useUpload(tools);
   const { languages: known } = useLanguageRead();
   const removal = useConfirmRemove();
   const [picked, setPicked] = useState('');
   const nameOf = (code: string) =>
-    known?.find((language) => language.code === code)?.englishName ?? code;
+    languageLabel(known?.find((language) => language.code === code) ?? { code }, locale);
   const free = (known ?? []).filter(
     ({ code }) => !languages.some((entry) => entry.language === code),
   );
@@ -454,7 +456,10 @@ function LanguagePictures({
               label={t('picture.language')}
               value={next}
               disabled={disabled}
-              options={free.map(({ code, englishName }) => ({ value: code, label: englishName }))}
+              options={free.map((each) => ({
+                value: each.code,
+                label: languageLabel(each, locale),
+              }))}
               onChange={(event) => setPicked(event.target.value)}
             />
           </div>

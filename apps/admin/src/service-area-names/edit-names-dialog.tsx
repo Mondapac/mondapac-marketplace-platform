@@ -1,11 +1,12 @@
 'use client';
 
 import { Banner, Button, Select, SettingsDrawer, TextField, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useDrawerLabels } from '../settings/drawer-labels.ts';
-import { areaProblemOf, languageLabel } from './errors.ts';
+import { languageName } from '../shared/intl.ts';
+import { areaProblemOf } from './errors.ts';
 import {
   AREA_NAME_MAX,
   AREA_NAMES_PATH,
@@ -31,6 +32,7 @@ export function EditNamesDialog({
   /** The API refused the save: the panel reads the list again. */
   readonly onRefused: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('serviceAreas.dialog');
   const errors = useTranslations('serviceAreas.error');
   const { defaultLanguage, languages } = config;
@@ -140,8 +142,8 @@ export function EditNamesDialog({
           value: tag,
           label:
             tag === defaultLanguage
-              ? t('language-required', { name: languageLabel(tag) })
-              : languageLabel(tag),
+              ? t('language-required', { name: languageName(tag, locale) })
+              : languageName(tag, locale),
         }))}
       />
       <TextField

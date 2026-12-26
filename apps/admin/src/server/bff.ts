@@ -18,6 +18,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/requests',
     // The work queue's counts, read by the Inbox menu badges (BUG-022).
     'dashboard/admin/work-queue',
+    // The seller map filters the Sellers list may offer this admin (dashboard, seller map PR 4).
+    'dashboard/admin/seller-map/filters',
     'system-requests/admin/requests-count',
     'system-requests/admin/review-policy',
     // Whether a new certificate type needs a second admin (certification; key
@@ -172,8 +174,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/page-layouts',
     // The Market's wallet switch, and the admin credit requests (query: `status`, `cursor`, `limit`).
     'wallet/admin/settings',
-    // The Market's tax strategies and the active one (tax), read again after a change.
-    'tax/admin/strategies',
+    // The Market's tax rates and their versions (tax), read again after a change.
+    'tax/admin/rate-versions',
     // The caps on seller refunds (ordering): the Market default, and one seller's (query: `sellerId`).
     'ordering/admin/refund-limits',
     // Seller membership plans (memberships, M1): the plans with what they give and the open
@@ -867,6 +869,19 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // list's selector). The API checks the closed body; up to 200 ids fit the 16 KB cap.
     'sellers/admin/sellers/list',
     'sellers/admin/sellers/export',
+    // The same list and file by the filters of the seller map (dashboard, ADR-0074): the body also
+    // holds `map`, whose postcode is never in a URL.
+    'dashboard/admin/seller-map/sellers/list',
+    'dashboard/admin/seller-map/sellers/export',
+    // The figures of one level of the seller map, and the sellers of one postcode, which is never in
+    // a URL (dashboard, ADR-0074).
+    'dashboard/admin/seller-map/totals',
+    'dashboard/admin/seller-map/postcode',
+    // How far the postcodes of a service area are from a seller, and the list of them with its file:
+    // a search and the ticked postcodes are in the body.
+    'dashboard/admin/seller-map/coverage',
+    'dashboard/admin/seller-map/postcodes/list',
+    'dashboard/admin/seller-map/postcodes/export',
     // The names of one service area, set or restored (sellers, ADR-0041).
     'sellers/admin/service-areas/names',
     // A new service area (step-up), and the Add/Edit area form's Check, which writes nothing
@@ -912,9 +927,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/courier-invoices/file-columns',
     // A fleet's invoice, added with its file and mapping (shipping): the same larger body.
     'shipping/admin/courier-invoices',
-    // A new tax strategy, and the choice of the active one (tax; protected key).
-    'tax/admin/strategies',
-    'tax/admin/strategies/active',
+    // A draft of the tax rates and what is done with one (tax; protected key), and "Try an amount".
+    'tax/admin/rate-versions',
+    'tax/admin/rate-versions/try',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',
@@ -1365,6 +1380,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A storefront slide's approval side and its other changes (storefront): send the draft for
     // approval, approve it, pause, resume, archive, and copy an earlier version into the draft.
     'storefront/admin/slides/:id/submit',
+    // Discard a draft of the tax rates, or schedule or cancel a version (tax): the last two ask for
+    // a two-step code of that version.
+    'tax/admin/rate-versions/:id/discard',
+    'tax/admin/rate-versions/:id/schedule',
+    'tax/admin/rate-versions/:id/cancel',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
@@ -1534,8 +1554,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'shipping/admin/sellers/:id/delivery-methods',
     // One seller's own cap on its refunds (ordering), set from the seller review page.
     'ordering/admin/refund-limits/sellers/:id',
-    // A tax strategy edited by its id (tax).
-    'tax/admin/strategies/:id',
+    // A draft of the tax rates, changed by its id (tax).
+    'tax/admin/rate-versions/:id',
     // A fleet-selection model edited by its id (shipping).
     'shipping/admin/fleet-selection/models/:id',
     // The seller's own commission rate (commission-payouts), set from the seller review page.
@@ -1610,8 +1630,6 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'identity/admin/roles/:id',
     // Remove a blog post's schedule; the version stays approved (blog).
     'blog/admin/posts/:id/schedule',
-    // A tax strategy that is not active (tax).
-    'tax/admin/strategies/:id',
     'commission-payouts/admin/sellers/:id/commission-rate',
     // Back to the Market's payout terms; the version and reason code are in the query.
     'commission-payouts/admin/sellers/:id/payout-terms',

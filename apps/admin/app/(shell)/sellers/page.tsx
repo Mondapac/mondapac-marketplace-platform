@@ -11,6 +11,7 @@ import { SellersQueuesMenu } from '../../../src/sellers/sellers-queues-menu.tsx'
 import { SellersList } from '../../../src/sellers/sellers-list.tsx';
 import { ORPHANED_VIEW_PERMISSION } from '../../../src/sellers/orphaned-types.ts';
 import { SELLER_VIEW_PERMISSION } from '../../../src/sellers/health-types.ts';
+import { mapFiltersFromAddress } from '../../../src/sellers/seller-map-filters.ts';
 import { LIST_PERMISSION } from '../../../src/sellers/types.ts';
 
 /** An activity id or `none`, as the Sellers list filter takes it. */
@@ -27,16 +28,21 @@ export async function generateMetadata() {
 export default async function SellersPage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{
-    readonly tab?: string | readonly string[];
-    readonly activity?: string | readonly string[];
-  }>;
+  readonly searchParams: Promise<Readonly<Record<string, string | readonly string[] | undefined>>>;
 }) {
-  const { tab, activity } = await searchParams;
+  const params = await searchParams;
+  const { tab, activity } = params;
   // The Business activities list links here with the activity's id (or `none`).
   const activityId =
     typeof activity === 'string' && ACTIVITY_PARAM.test(activity) ? activity : undefined;
   const requests = tab === REQUESTS_TAB;
+  // The seller map links here with its own filters.
+  const filters = requests
+    ? {}
+    : {
+        ...mapFiltersFromAddress(params),
+        ...(activityId === undefined ? {} : { activityId }),
+      };
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
@@ -74,9 +80,10 @@ export default async function SellersPage({
       />
       {allowed ? (
         <SellersList
-          key={requests ? 'requests' : `all-${activityId ?? ''}`}
+          key={requests ? 'requests' : `all-${JSON.stringify(filters)}`}
           initialTab={requests ? REQUESTS_TAB : 'all'}
-          {...(activityId === undefined ? {} : { initialActivityId: activityId })}
+          {...(Object.keys(filters).length === 0 ? {} : { initialFilters: filters })}
+          canUseMap={gate.session.permissionKeys.includes(ORPHANED_VIEW_PERMISSION)}
           csrfToken={gate.session.csrfToken}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           paging={paging}

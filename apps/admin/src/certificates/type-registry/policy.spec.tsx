@@ -112,7 +112,7 @@ afterEach(() => {
 describe('claim policy page', () => {
   it('shows the published rows by name, the default basis and the history', () => {
     view();
-    expect(screen.getByText('Meat', { selector: 'span.font-medium' })).toBeTruthy();
+    expect(screen.getByText('Meat', { selector: 'span.font-medium > bdi' })).toBeTruthy();
     expect(screen.getByText(/Default basis/)).toBeTruthy();
     expect(screen.getByText('first rules')).toBeTruthy();
     expect(screen.getByText('Revision 2', { selector: 'span.font-medium' })).toBeTruthy();

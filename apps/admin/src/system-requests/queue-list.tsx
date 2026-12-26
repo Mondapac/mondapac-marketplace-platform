@@ -34,7 +34,7 @@ import { callApi } from '../api/client.ts';
 import { useSalesExport } from '../sales/sales-export.tsx';
 import { SalesSavedViews } from '../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../sales/sales-saved.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { dateFormat, numberFormat, partsText } from '../shared/intl.ts';
 import { DecisionDialog, type Decide } from './decision-dialogs.tsx';
 import type { Refusal } from './errors.ts';
 import { QueueBulk } from './queue-bulk.tsx';
@@ -318,9 +318,7 @@ export function QueueList({
     const date = new Date(`${value}T12:00:00Z`);
     return Number.isNaN(date.getTime())
       ? value
-      : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-          date,
-        );
+      : dateFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
   };
   const chips: { readonly id: string; readonly label: string; readonly remove: () => void }[] = [
     ...(['area', 'risk', 'status'] as const).flatMap((field: ListFilter) =>
@@ -377,19 +375,23 @@ export function QueueList({
   const filterTotal = filterCount(query.filters);
   // "Save filter" is offered on a built-in view that shows something a saved filter can keep.
   const canSave = saved !== null && savedId === null && filtered;
-  const summary = [
-    t(`view.${query.view}`),
-    ...chips.filter((chip) => chip.id !== 'subject').map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== defaultDirection(query.sort)
-      ? [
-          ts('saved.summary-sort', {
-            field: `${t(`sort.field.${query.sort}`)}, ${t(
-              `sort.${query.sort}.${query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
-            )}`,
-          }),
-        ]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips.filter((chip) => chip.id !== 'subject').map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== defaultDirection(query.sort)
+        ? [
+            ts('saved.summary-sort-order', {
+              field: t(`sort.field.${query.sort}`),
+              order: t(
+                `sort.${query.sort}.${query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
+              ),
+            }),
+          ]
+        : []),
+    ],
+    locale,
+  );
 
   // Export: the ticked rows, or with none ticked (or "Select all matching") every row the view,
   // search and filters match, in the list's order, with the columns shown.
@@ -508,7 +510,7 @@ export function QueueList({
         items={[
           ...VIEWS.map((view) => ({
             id: view,
-            label: `${t(`view.${view}`)}${tabCounts === null ? '' : ` (${countText(tabCounts[view], number)})`}`,
+            label: `${t(`view.${view}`)}${tabCounts === null ? '' : ` (${countText(tabCounts[view], number, locale)})`}`,
             ...(view === 'overdue' ? { tone: 'critical' as const } : {}),
           })),
           ...(saved?.items ?? []).map((item) => ({ id: item.id, label: item.name })),
@@ -692,7 +694,7 @@ export function QueueList({
             range={t('range', {
               from: number(start + 1),
               to: number(start + rows.length),
-              total: countText(total, number),
+              total: countText(total, number, locale),
             })}
             labels={{
               rowsPerPage: t('paging.rows-per-page'),

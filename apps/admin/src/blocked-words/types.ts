@@ -2,6 +2,9 @@
 // words build phase 3). The routes are the API's `settings` module: the list of one language, its
 // counts and export, the categories, and the writes (each asks a fresh two-step code).
 
+import { localizedEntry } from '@mondapac/ui/format';
+import { platformLanguage } from '@mondapac/ui/languages';
+
 export const BLOCKED_WORDS_PATH = 'settings/admin/content/blocked-words';
 export const BLOCKED_WORDS_CATEGORIES_PATH = `${BLOCKED_WORDS_PATH}/categories`;
 export const BLOCKED_WORDS_HREF = '/settings/blocked-words';
@@ -91,16 +94,8 @@ export interface TestAnswer {
 
 /** A category's name in the panel's language, else English, else any name it has. */
 export function categoryLabel(category: BlockedWordCategory, locale: string): string {
-  return (
-    category.names[locale] ??
-    category.names['en'] ??
-    Object.values(category.names)[0] ??
-    category.code ??
-    ''
-  );
+  return localizedEntry(category.names, locale)?.text ?? category.code ?? '';
 }
-
-const RTL = new Set(['ar', 'fa', 'he', 'ur', 'ps', 'sd', 'ku', 'dv', 'yi']);
 
 /** A language by its code: the English name (when the API gave one) and its own name. */
 export function languageOf(code: string, englishName?: string): BlockedWordLanguage {
@@ -117,7 +112,7 @@ export function languageOf(code: string, englishName?: string): BlockedWordLangu
     code,
     englishName: english ?? code,
     nativeName: native,
-    direction: RTL.has(code) ? 'rtl' : 'ltr',
+    direction: platformLanguage(code)?.direction ?? 'ltr',
   };
 }
 

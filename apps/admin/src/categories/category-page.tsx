@@ -20,7 +20,7 @@ import {
   type MenuItem,
 } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ChangesListContext } from '../shared/revision-history/changes-list.tsx';
@@ -46,7 +46,7 @@ import { CategoryRevisions } from './category-revisions.tsx';
 import { formOf, sameForm, type EditForm } from './edit-model.ts';
 import { MoveProductsDialog } from './move-products-dialog.tsx';
 import { RestructureDialog } from './restructure-dialog.tsx';
-import { directionOf, indexOf } from './tree-model.ts';
+import { indexOf, nameOf } from './tree-model.ts';
 import {
   API_CATEGORIES,
   CATEGORIES_PATH,
@@ -59,6 +59,7 @@ import {
   type WriteWrap,
 } from './types.ts';
 import { useCategoryCall } from './use-category-call.ts';
+import { listText, partsText } from '../shared/intl.ts';
 
 type Load = 'loading' | 'ready' | 'failed' | 'missing';
 type Open = 'add-child' | 'hide' | 'slug' | MoreKind | null;
@@ -105,6 +106,7 @@ export function CategoryPage({
   /** The storefront's address, for View on site; null where it is not configured. */
   readonly storefrontOrigin?: string | null;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories');
   const tp = useTranslations('categories.page');
   const tl = useTranslations('load');
@@ -191,8 +193,7 @@ export function CategoryPage({
   }
 
   const { category } = body;
-  const titleLocale = body.requiredLocales[0] ?? '';
-  const title = category.names.find((entry) => entry.locale === titleLocale)?.name ?? category.slug;
+  const title = nameOf(category, pageLocale);
   const rows = tree?.categories ?? [];
   const { children, byId } = indexOf(rows);
   const kids = children.get(category.id) ?? [];
@@ -204,17 +205,12 @@ export function CategoryPage({
     }
   };
   walk(category.id);
-  const nameOfId = (categoryId: string): string | undefined => {
+  const nameById = (categoryId: string): string | undefined => {
     const found = byId.get(categoryId);
-    return found === undefined
-      ? undefined
-      : (found.names.find((entry) => entry.locale === titleLocale)?.name ?? found.slug);
+    return found === undefined ? undefined : nameOf(found, pageLocale);
   };
   const parent = category.parentId === null ? undefined : byId.get(category.parentId);
-  const parentName =
-    parent === undefined
-      ? ''
-      : (parent.names.find((entry) => entry.locale === titleLocale)?.name ?? parent.slug);
+  const parentName = parent === undefined ? '' : nameOf(parent, pageLocale);
 
   // A move that would lose the typed text asks first; what it ends in reads the data again.
   // The typed text stays only after the header toggle (Hide); a menu action asked first.
@@ -362,7 +358,7 @@ export function CategoryPage({
         {/* Back to the tree with this category picked: its branch opens and its row is in view. */}
         <BackLink href={`${CATEGORIES_PATH}?c=${category.id}`} label={t('back')} />
         <PageHeader
-          title={<span dir={directionOf(titleLocale)}>{title}</span>}
+          title={<bdi>{title}</bdi>}
           badges={
             <Badge tone={STATUS_TONE[category.status]}>{t(`status.${category.status}`)}</Badge>
           }
@@ -371,7 +367,11 @@ export function CategoryPage({
         />
         {body.path.length > 1 ? (
           <p className="m-0 text-sm text-fg-muted">
-            {body.path.map((entry) => entry.name ?? entry.slug).join(' › ')}
+            {partsText(
+              body.path.map((entry) => entry.name ?? entry.slug),
+              pageLocale,
+              ' › ',
+            )}
           </p>
         ) : null}
       </div>
@@ -381,8 +381,7 @@ export function CategoryPage({
           {category.mergedIntoId === null || target === undefined
             ? tp('merged')
             : tp('merged-into', {
-                name:
-                  target.names.find((entry) => entry.locale === titleLocale)?.name ?? target.slug,
+                name: nameOf(target, pageLocale),
               })}
           {category.mergedIntoId === null ? null : (
             <>
@@ -408,7 +407,7 @@ export function CategoryPage({
       ) : null}
       {needsName && !hiddenParent ? (
         <Banner tone="attention">
-          {tp('names-missing', { locales: body.missingLocales.join(', ') })}
+          {tp('names-missing', { locales: listText(body.missingLocales, pageLocale) })}
         </Banner>
       ) : null}
       <CategoryProblemBanner problem={show.problem} />
@@ -460,7 +459,7 @@ export function CategoryPage({
             csrfToken={csrfToken}
             direct
             onDirty={setLinksDirty}
-            categoryName={nameOfId}
+            categoryName={nameById}
           />
         ) : null}
         {tab === 'product-rules' ? (
@@ -475,7 +474,7 @@ export function CategoryPage({
                 void fetchDetail(true);
                 void fetchTree();
               }}
-              categoryName={nameOfId}
+              categoryName={nameById}
             />
             <CategoryAgeRulesSection category={category} canEdit={canEdit} csrfToken={csrfToken} />
             <CategoryAllergenPresetSection
@@ -483,7 +482,7 @@ export function CategoryPage({
               canEdit={canEdit}
               csrfToken={csrfToken}
               onDirty={setRulesDirty}
-              categoryName={nameOfId}
+              categoryName={nameById}
             />
           </div>
         ) : null}
@@ -579,7 +578,7 @@ export function CategoryPage({
           categoryId={category.id}
           name={title}
           rows={rows}
-          locale={tree.defaultLocale}
+          locale={pageLocale}
           csrfToken={csrfToken}
           onClose={(started) =>
             started ? afterWrite(t('toolbar.note-move-products')) : setOpen(null)
@@ -593,7 +592,7 @@ export function CategoryPage({
           body={body}
           name={title}
           rows={rows}
-          locale={tree.defaultLocale}
+          locale={pageLocale}
           maxDepth={tree.maxDepth}
           canManageTax={canManageTax}
           csrfToken={csrfToken}

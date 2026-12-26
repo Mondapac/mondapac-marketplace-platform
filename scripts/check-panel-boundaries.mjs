@@ -41,7 +41,8 @@ const SERVER_ONLY_KERNEL_NAMES = new Set([
   'authenticatedActor',
   'createCallContext',
 ]);
-const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'coverage']);
+// `vendor`: public/vendor, the copy of Mapbox's own worker that server.mjs makes (not in git).
+const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'coverage', 'vendor']);
 const NEXT_APPS = new Set(['apps/seller', 'apps/admin', 'apps/agent', 'apps/web']);
 /** A component name: PascalCase with a lower-case letter, so not a SCREAMING_CASE constant. */
 const COMPONENT_NAME = /^[A-Z](?=[A-Za-z0-9]*[a-z])[A-Za-z0-9]*$/;

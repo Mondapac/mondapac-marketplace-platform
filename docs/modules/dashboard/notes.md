@@ -956,6 +956,94 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **Partial failure.** Orders or sales that fail or take over 3 s become `error`, and the counts stand. Without `sellers`: 503.
 - **Speed.** 5,000 sellers with seven revisions each and a year of sales: about 0.2 s a level. No new index.
 
+## Seller map: filters of the Sellers list (seller map PR 4, 2026-12-26)
+
+"Open these 8 in Sellers" opens exactly 8, because the list takes its sellers from the same places
+(`seller-map-places.ts`) and the same status rule (`mapStatusOf`) as the totals.
+
+- **HTTP.** `POST dashboard/admin/seller-map/sellers/list` and `.../sellers/export`: the body of the Sellers list (view
+  `all`) and a closed `map` `{status, reason, region, selection, postcode, period, from, to}`. `areaCode` is then the area of the
+  seller's postcode, as on the map. `GET dashboard/admin/seller-map/filters` names the filters the viewer may use.
+- **They are here** because Selling needs `reporting`. This module works out the ids; `sellers` reads, sorts, searches and
+  pages within them (`mapSellerList`, `mapSellerExport`).
+- **`status`**: `approved` holds the selling and the not selling ones; an empty `map` is every seller on the map.
+  **`selection`**: `outside-areas` is the row `outside`, `not-on-map` the figure `withoutCircle`.
+- **Keys.** Those of the page. `selling` and `not-selling` also `ordering.order.view`, a postcode also
+  `sellers.business-details.view`: without it the whole request is 403, never a wider list. Orders that cannot be read are a 503.
+- **Before the first order** nobody is listed as selling or not selling, and the answer says `before-first-order`.
+- **A postcode** is in the body only. Each list answer and each file writes `sellers.seller-map.postcode-opened` with the
+  number of sellers in it; no row, file or log line holds it.
+- **Panel.** On the tab All sellers. A filter by map status, region, postcode or place lists only sellers on the map. A saved
+  filter keeps all but the postcode. Links: `/sellers?map=selling&region=&area=&place=&period=&activity=`, `map=any` for every
+  status (`mapFiltersFromAddress`); a postcode goes through `keepPostcode` (this tab's storage, taken once, one minute).
+- **Accepted (security review):** a service area that holds a single postcode names the sellers of that postcode without the
+  key of a postcode. The Sellers list shows each seller's area anyway.
+- **For the map page (PR 5):** "Not on the map" links the figure `withoutCircle`, not the remainder `notOnMap`. Before it calls
+  `keepPostcode`, a postcode that no list took must also be cleared when another panel page opens and at sign-out.
+- **Not here:** a filter by council, until its file is in (`FE-20261225-seller-map-council-boundaries`).
+
+## Seller map: the page and the Activity view (seller map PR 5, 2026-12-26)
+
+`apps/admin/src/seller-map/`, page `/analytics/seller-map`, both keys together (`sellers.seller.view`,
+`identity.seller-access.view`). The token, the security policy and the release checks: `seller-map-mapbox.md`.
+
+- **The level** changes only by a circle, a table row, the breadcrumb or the search. Each is a history entry, so Back goes up.
+  Zoom and drag only join or split circles; the zoom stops at suburb size. Without a level in the address the page opens at the
+  only region or area with sellers, else at the country (`level=country` says the country was chosen).
+- **The address** holds level, period and activity. An opened postcode has a history entry with a random
+  name that only this load of the page knows, never the postcode.
+- **One view for all**: the plain map, Mapbox and the circles share one Web Mercator view (`geo.ts`). Circles are buttons over
+  the picture; Mapbox is a still picture that follows (`interactive: false`). It fails or takes over 15 s: the plain map and a notice.
+- **The page scrolls over the map**: one finger is the page's and two move the map; the wheel zooms only with Ctrl or Cmd held,
+  or once the map has the focus.
+- **The Mapbox token** leaves the server only when `mapboxEnabled` of `GET dashboard/admin/seller-map/filters` is true, read by the
+  page on the server within 2 s. Off or not readable: the plain map.
+- **While a new period or activity loads** the old figures are dimmed, and their links still open what they counted.
+- **Why N are not selling** (`whyNotSelling` of the totals): the first that holds of no product on sale, paused by the store, approved under 14
+  days ago, on sale without an order. `noProduct` and `noOrder` need `catalog.product.view` too, checked by
+  `catalog`, null without it. A failed read is `status: error`, never zero. `reason` in the filter of the Sellers list
+  (`why=` in the link, only with `not-selling`) opens exactly those sellers.
+- **The postcode request** takes `postcode` or `sellerId`, so that a store is found by its name without its postcode reaching the
+  browser first. A store without a postcode on the map: 400 `not-on-map`.
+- **A service area without councils** shows its ten postcodes with the most sellers in the table's place, with the key of
+  postcodes only. The council table takes over once the file is in.
+- **Selling unknown** (no order yet, orders failed, no key): cards, legend and tables say Approved and Waiting, never Not selling.
+- **A kept postcode** is dropped when any page but the Sellers list opens (sign-in pages too), when such a page
+  comes back from the browser's memory, and at sign-out. After a minute no list takes it.
+
+## Seller map: Sales, Coverage and Worth a look (seller map PR 6, 2026-12-26)
+
+Same page, `?view=sales` or `?view=coverage`. No migration, no new permission key. A view whose keys are missing is not offered,
+and the API refuses it.
+
+| View or line                          | Keys on top of the two of the page                                          |
+| ------------------------------------- | --------------------------------------------------------------------------- |
+| Sales                                 | `commission-payouts.settlement.view`; by postcode also business details     |
+| Coverage, and its line in Worth a look | `sellers.business-details.view` and `catalog.product.view`                 |
+| The line of quiet sellers             | `ordering.order.view`; naming a postcode also business details              |
+| The list of postcodes ("Show all")    | business details; distance needs the product key, sales the money key       |
+
+- **Sales** is the GMV of the sellers of a place, not of its buyers, under the small-group rule of the totals. An amount that is
+  merged or withheld is dotted and says so, never zero. It never follows the business activity: the page asks without it and
+  the select is off, its choice kept for the other views. Inside an area the postcodes are painted (`areaPostcodes` of the
+  totals: hatched when nothing was sold), above it the circles are. Four steps of a round width (`salesStep`: 1, 2 or 5 and zeros).
+- **Coverage** (`POST dashboard/admin/seller-map/coverage`, body `region`, `area`, `activityId`) is for one service area, as of now, so
+  the period switch is off and says why. Counted are approved sellers with an active product; a seller outside the area
+  counts too. The distance is a straight line between the middles of two postcodes, one decimal, in the Market's unit
+  (`coverage` of its map settings). Null: no such seller anywhere, which counts as `far`. Circles are drawn while at most 12
+  postcodes have a seller, else only the dots.
+- **The list of postcodes** (`/analytics/seller-map/postcodes`, `POST .../postcodes/list` and `.../postcodes/export`) is a super list
+  asked by POST (`postBody` of the kit's `PagedListConfig`): neither the search nor a ticked postcode is in a URL, and the search is in no
+  saved filter (`search.saved: false`). A view, filter or sort by a figure the admin may not see is refused, since the order would
+  tell it. The file holds postcode, council and distance only: no sales and no store name. A list sorted by sales is written in
+  postcode order, so the file does not tell the ranking; one of the view "With sales" does tell which postcodes sold (accepted by
+  the security review). It has no audit row: it names no seller and no amount.
+- **Worth a look** (`worth.ts`) is worked out in the panel from what the API already answered, by fixed rules, never by a model:
+  the place with the most approved sellers without an order (three at least, not for a single day), the postcodes with nobody within the far
+  distance, and the sellers who wait for approval. At most these three; no line, no card.
+- **The council** column and filter of the tables come with the council file (`FE-20261225-seller-map-council-boundaries`).
+- **Not checked yet:** the Coverage colours over the real street map; the owner's word on them is needed before the merge.
+
 ## The missing Needs action rows (dashboard added cards, PR 1, 2026-12-25)
 
 Eight queues that waited on an admin and were not in the work queue (owner's word: the dashboard

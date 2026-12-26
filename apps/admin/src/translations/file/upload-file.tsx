@@ -25,6 +25,7 @@ import {
   type Tile,
 } from '../../catalog/import/import-parts.tsx';
 import { readAsBase64 } from '../../categories/import/import-model.ts';
+import { languageLabel } from '../../shared/intl.ts';
 import { TRANSLATIONS_HREF, type TranslationLanguage } from '../types.ts';
 import {
   FILE_IMPORT_PATH,
@@ -165,7 +166,7 @@ export function UploadTranslatorFile({
         <div ref={problemBox} tabIndex={-1} className="outline-none!">
           <Banner tone="critical">
             {t(`problem.${problem.key}`, {
-              language: language.englishName,
+              language: languageLabel(language, locale),
               columns: problem.columns ?? '',
               row: problem.row ?? 0,
               size: MAX_FILE_BYTES / (1024 * 1024),
@@ -188,7 +189,7 @@ export function UploadTranslatorFile({
 
       {report === null ? (
         <ImportSection
-          title={t('choose.title', { language: language.englishName })}
+          title={t('choose.title', { language: languageLabel(language, locale) })}
           sub={t('choose.sub')}
         >
           <RadioGroup
@@ -283,7 +284,7 @@ export function UploadTranslatorFile({
           />
           <Dialog
             open={confirming}
-            title={t('confirm.title', { count: saved, language: language.englishName })}
+            title={t('confirm.title', { count: saved, language: languageLabel(language, locale) })}
             onClose={() => (busy === null ? setConfirming(false) : undefined)}
             actions={
               <>
@@ -310,7 +311,7 @@ export function UploadTranslatorFile({
                   ? t('confirm.draft')
                   : language.state === 'published'
                     ? t('confirm.published')
-                    : t('confirm.unpublished', { language: language.englishName })}
+                    : t('confirm.unpublished', { language: languageLabel(language, locale) })}
             </p>
             {report.replaced === 0 ? null : (
               <p className="mt-2">{t('replaces', { count: report.replaced })}</p>

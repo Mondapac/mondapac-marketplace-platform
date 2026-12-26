@@ -8,6 +8,7 @@ import { callApi } from '../api/client.ts';
 import { OpenName, Waiting } from '../offer-review/lists.tsx';
 import { orderHref } from '../orders/order-href.ts';
 import { shortInstantInZone } from '../shared/format.ts';
+import { listText } from '../shared/intl.ts';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import type {
   ListPagingMode,
@@ -185,7 +186,10 @@ export function ReferralsList({
                       found:
                         row.lastCheck.findings.length === 0
                           ? 'none'
-                          : row.lastCheck.findings.map((one) => t(`finding.${one}`)).join(', '),
+                          : listText(
+                              row.lastCheck.findings.map((one) => t(`finding.${one}`)),
+                              locale,
+                            ),
                     })
                   : null;
               return lines.length === 0 ? (

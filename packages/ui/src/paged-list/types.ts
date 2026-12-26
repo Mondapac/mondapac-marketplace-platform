@@ -121,6 +121,12 @@ export interface PagedListConfig<Row> {
   /** The export route and the file name stem; absent when the list has no export yet. */
   readonly exportEndpoint?: string;
   readonly exportName?: string;
+  /**
+   * The list and its export are asked by POST, the query in the body beside these fields: for a list
+   * whose search or ids may never sit in a URL. `ids` and `columns` are then arrays and the page
+   * numbers are numbers. Needs `csrfToken`.
+   */
+  readonly postBody?: Readonly<Record<string, unknown>>;
   /** The export route takes `sort` and `direction` and writes the file in the list's order. */
   readonly exportKeepsSort?: boolean;
   /**
@@ -154,6 +160,8 @@ export interface PagedListConfig<Row> {
      * `search.invalid` instead of asking the route.
      */
     readonly accepts?: (text: string) => boolean;
+    /** False: the text is never part of a saved filter. */
+    readonly saved?: boolean;
   };
   readonly sorts: readonly PagedSort[];
   readonly defaultSort: string;

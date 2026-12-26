@@ -31,7 +31,6 @@ import {
   fieldsOf,
   formOf,
   hasErrors,
-  languageName,
   suggestCode,
   type ActivityFormState,
   type FieldErrors,
@@ -56,6 +55,8 @@ import {
   type ReachBody,
 } from './types.ts';
 import { useActivityCall } from './use-activity-call.ts';
+import { languageName, numberFormat } from '../shared/intl.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 type Load =
   | { readonly state: 'loading' }
@@ -123,6 +124,7 @@ export function ActivityPage({
   readonly canSeeSellers: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('business-activities.page');
   const tf = useTranslations('business-activities.form');
   const tr = useTranslations();
@@ -236,7 +238,7 @@ export function ActivityPage({
       ? t('title-loading')
       : ready.activity === null
         ? t('new-title')
-        : (ready.activity.names[ready.locales.default] ?? ready.activity.code);
+        : (localizedEntry(ready.activity.names, pageLocale)?.text ?? ready.activity.code);
   const leaveGuard = useEditorLeaveGuard(dirty && canEdit, title);
 
   if (load.state === 'loading' || form === null || ready === null || saved === null) {
@@ -306,7 +308,11 @@ export function ActivityPage({
   const have = new Set(form.names.map((row) => row.locale));
   const addable: readonly SearchSelectOption[] = locales.supported
     .filter((locale) => !have.has(locale))
-    .map((locale) => ({ value: locale, label: languageName(locale), description: locale }));
+    .map((locale) => ({
+      value: locale,
+      label: languageName(locale, pageLocale),
+      description: locale,
+    }));
 
   async function save() {
     if (form === null) return;
@@ -322,7 +328,9 @@ export function ActivityPage({
       }
       toast.success(
         tr('business-activities.done.created', {
-          name: answer.body.activity.names[locales.default] ?? answer.body.activity.code,
+          name:
+            localizedEntry(answer.body.activity.names, pageLocale)?.text ??
+            answer.body.activity.code,
         }),
       );
       router.replace(activityPath(answer.body.activity.id));
@@ -347,7 +355,9 @@ export function ActivityPage({
     if (turningOff) setRetire('deactivate');
     else
       toast.success(
-        tr('business-activities.done.saved', { name: next.names[locales.default] ?? next.code }),
+        tr('business-activities.done.saved', {
+          name: localizedEntry(next.names, pageLocale)?.text ?? next.code,
+        }),
       );
   }
 
@@ -447,8 +457,8 @@ export function ActivityPage({
                       name={`name-${row.locale}`}
                       label={
                         index === 0
-                          ? tf('name-default', { language: languageName(row.locale) })
-                          : languageName(row.locale)
+                          ? tf('name-default', { language: languageName(row.locale, pageLocale) })
+                          : languageName(row.locale, pageLocale)
                       }
                       value={row.name}
                       maxLength={NAME_MAX}
@@ -461,10 +471,12 @@ export function ActivityPage({
                   {index === 0 || readOnly ? null : (
                     <Button
                       variant="secondary"
-                      aria-label={tf('remove-language', { language: languageName(row.locale) })}
+                      aria-label={tf('remove-language', {
+                        language: languageName(row.locale, pageLocale),
+                      })}
                       onClick={() =>
                         removal.ask({
-                          what: { name: languageName(row.locale) },
+                          what: { name: languageName(row.locale, pageLocale) },
                           effect: 'save',
                           onConfirm: () =>
                             setForm((current) =>
@@ -659,7 +671,7 @@ export function ActivityPage({
               productCount: impact?.productCount ?? null,
             },
           ]}
-          nameOf={(row) => row.names[locales.default] ?? row.code}
+          nameOf={(row) => localizedEntry(row.names, pageLocale)?.text ?? row.code}
           csrfToken={csrfToken}
           onClose={() => {
             setRetire(null);
@@ -686,7 +698,7 @@ export function ActivityPage({
 function ReachCard({ reach }: { readonly reach: Reach }) {
   const t = useTranslations('business-activities.page.reach');
   const locale = useLocale();
-  const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const number = useMemo(() => numberFormat(locale, {}), [locale]);
   return (
     <Card title={t('title')}>
       {reach.state === 'loading' ? (
@@ -708,7 +720,7 @@ function ReachCard({ reach }: { readonly reach: Reach }) {
           ).map(([key, value]) => (
             <div key={key} className="contents">
               <dt className="text-fg-muted">{t(key)}</dt>
-              <dd className="m-0 text-end font-medium text-fg tabular-nums">
+              <dd className="m-0 text-end rtl:text-start font-medium text-fg tabular-nums">
                 {number.format(value)}
               </dd>
             </div>
@@ -787,7 +799,7 @@ function SellersCard({
                   className="min-w-0 truncate text-link underline"
                   href={`/sellers/${encodeURIComponent(seller.sellerId)}`}
                 >
-                  {seller.storeName ?? t('unnamed')}
+                  <bdi>{seller.storeName ?? t('unnamed')}</bdi>
                 </a>
                 <Badge tone="neutral">
                   {seller.mainActivityId === activityId ? t('main') : t('extra')}
@@ -834,11 +846,15 @@ function SellerPreview({
         <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
           {shown.map(({ department, children }) => (
             <li key={department.id}>
-              <span className="font-medium text-fg">{department.name}</span>
+              <span className="font-medium text-fg">
+                <bdi>{department.name}</bdi>
+              </span>
               {children.length === 0 ? null : (
                 <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 ps-4 text-sm text-fg">
                   {children.map((child) => (
-                    <li key={child.id}>{child.name}</li>
+                    <li key={child.id}>
+                      <bdi>{child.name}</bdi>
+                    </li>
                   ))}
                 </ul>
               )}

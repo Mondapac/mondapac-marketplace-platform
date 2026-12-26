@@ -1,28 +1,26 @@
 import { fill, isTranslated, renderTemplate, templateFor } from './message-templates';
-import { sellerNewOrderMail } from './order-mail';
 
 describe('message templates', () => {
   it('picks the exact locale, then its language, then English', () => {
-    expect(templateFor('seller-new-order', 'en-AU')).toBe(templateFor('seller-new-order', 'en'));
-    // A Market locale with no text of its own (ZZ is ja-JP) falls back to English.
-    expect(templateFor('seller-new-order', 'ja-JP')).toBe(templateFor('seller-new-order', 'en'));
-    expect(templateFor('seller-new-order', '')).toBe(templateFor('seller-new-order', 'en'));
-    expect(templateFor('seller-new-order', 'constructor')).toBe(
-      templateFor('seller-new-order', 'en'),
+    expect(templateFor('campaign-push-sample', 'en-AU')).toBe(
+      templateFor('campaign-push-sample', 'en'),
     );
-    expect(templateFor('seller-new-order', '__proto__')).toBe(
-      templateFor('seller-new-order', 'en'),
+    // A Market locale with no text of its own (ZZ is ja-JP) falls back to English.
+    expect(templateFor('campaign-push-sample', 'ja-JP')).toBe(
+      templateFor('campaign-push-sample', 'en'),
+    );
+    expect(templateFor('campaign-push-sample', '')).toBe(templateFor('campaign-push-sample', 'en'));
+    expect(templateFor('campaign-push-sample', 'constructor')).toBe(
+      templateFor('campaign-push-sample', 'en'),
+    );
+    expect(templateFor('campaign-push-sample', '__proto__')).toBe(
+      templateFor('campaign-push-sample', 'en'),
     );
   });
 
   it('fills a slot once: a value that holds a slot is not expanded again', () => {
     expect(fill('Hello {a} {b}', { a: '{b}', b: 'x' })).toBe('Hello {b} x');
     expect(fill('Hello {missing}', {})).toBe('Hello {missing}');
-  });
-
-  it('leaves no unfilled slot', () => {
-    const mail = sellerNewOrderMail({ reference: 's1', lines: [] });
-    expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\{\w+\}/);
   });
 });
 
@@ -67,15 +65,19 @@ describe('translated texts (language module phase 9)', () => {
   });
 
   it('uses a body only with its subject, on one line', () => {
-    const body = { 'notifications.seller-new-order.body': '{reference} {items}' };
-    const order = { reference: 'r', items: 'i' };
-    expect(renderTemplate('seller-new-order', 'en', order, body)).toEqual(
-      renderTemplate('seller-new-order', 'en', order),
+    const body = {
+      'notifications.campaign-push-sample.body': '{language} {title} {body} {pageUrl}',
+    };
+    const sample = { language: 'l', title: 't', body: 'b', pageUrl: 'p' };
+    expect(renderTemplate('campaign-push-sample', 'en', sample, body)).toEqual(
+      renderTemplate('campaign-push-sample', 'en', sample),
     );
-    const subject = { 'notifications.seller-new-order.subject': 'A\r\nBcc: x@evil.example' };
-    expect(renderTemplate('seller-new-order', 'en', order, { ...body, ...subject })).toMatchObject({
+    const subject = { 'notifications.campaign-push-sample.subject': 'A\r\nBcc: x@evil.example' };
+    expect(
+      renderTemplate('campaign-push-sample', 'en', sample, { ...body, ...subject }),
+    ).toMatchObject({
       subject: 'A Bcc: x@evil.example',
-      text: 'r i',
+      text: 'l t b p',
     });
   });
 });

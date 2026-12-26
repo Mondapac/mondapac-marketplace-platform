@@ -1,11 +1,14 @@
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from '@nestjs/swagger';
 import { MAP_STATUSES } from '../../sellers';
+import type { MapFilterOptions } from '../application/use-cases/view-map-filters.use-case';
 import type { OpenedMapPostcode } from '../application/use-cases/open-seller-map-postcode.use-case';
 import type {
   MapFigures,
   SellerMapTotals,
 } from '../application/use-cases/view-seller-map-totals.use-case';
 import type { MoneyFigure } from '../domain/seller-map-money';
+import { MAP_SELECTIONS } from '../domain/seller-map-places';
+import { NOT_SELLING_REASONS } from '../domain/seller-map-reasons';
 import type { SellerCounts } from '../domain/seller-map-totals';
 import { KpiPeriodBody } from './dashboard.dto';
 import { money, MoneyBody } from './kpi-values.dto';
@@ -45,9 +48,119 @@ export class SellerMapTotalsRequest extends SellerMapRequest {
 }
 
 export class SellerMapPostcodeRequest extends SellerMapRequest {
-  @ApiProperty({ example: '4113' }) postcode!: string;
+  @ApiPropertyOptional({ example: '4113', description: 'This or `sellerId`, never both.' })
+  postcode?: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'The postcode of this seller. `not-on-map` when it has none on the map.',
+  })
+  sellerId?: string;
   @ApiPropertyOptional({ minimum: 1, maximum: 1000, description: '1 when absent.' }) page?: number;
 }
+
+export class MapSellersFilterBody {
+  @ApiPropertyOptional({
+    enum: MAP_STATUSES,
+    description:
+      'Absent: every seller on the map. `approved` holds the selling and the not selling ones. ' +
+      '`selling` and `not-selling` need `ordering.order.view`.',
+  })
+  status?: string;
+  @ApiPropertyOptional({
+    enum: NOT_SELLING_REASONS,
+    description:
+      'Only with the status `not-selling`: one row of `whyNotSelling`. `no-product` and `no-order` ' +
+      'also need `catalog.product.view`.',
+  })
+  reason?: string;
+  @ApiPropertyOptional({ example: 'QLD', description: 'The region of the seller\u2019s postcode.' })
+  region?: string;
+  @ApiPropertyOptional({
+    enum: MAP_SELECTIONS,
+    description:
+      '`outside-areas`: a circle outside every service area; `not-on-map`: no postcode, or one ' +
+      'without a shape (the figure `withoutCircle` of the totals).',
+  })
+  selection?: string;
+  @ApiPropertyOptional({
+    example: '4113',
+    description: 'Needs `sellers.business-details.view` and writes one audit row per answer.',
+  })
+  postcode?: string;
+  @ApiPropertyOptional({
+    enum: ['today', '7d', '30d', 'month', 'custom'],
+    description: 'The days Selling and Not selling look at; `30d` when absent.',
+  })
+  period?: string;
+  @ApiPropertyOptional({ example: '2026-12-01' }) from?: string;
+  @ApiPropertyOptional({ example: '2026-12-24' }) to?: string;
+}
+
+/** The body of `sellers/admin/sellers/list` (or `/export`) for the view `all`, with `map` beside it. */
+export class MapSellersRequest {
+  @ApiProperty({ type: MapSellersFilterBody }) map!: MapSellersFilterBody;
+  @ApiPropertyOptional({
+    example: 'greater-brisbane',
+    description:
+      'The service area of the seller\u2019s postcode. Every other field is the list\u2019s own.',
+  })
+  areaCode?: string;
+}
+
+export class SellerMapCoverageBody {
+  @ApiProperty({ enum: ['km', 'mi'] }) unit!: string;
+  @ApiProperty() near!: number;
+  @ApiProperty() far!: number;
+}
+
+export class SellerMapFilterRegionBody {
+  @ApiProperty({ example: 'QLD' }) code!: string;
+  @ApiProperty({ example: 'Queensland' }) name!: string;
+}
+
+export class SellerMapFiltersBody {
+  @ApiProperty({ type: String, nullable: true, example: 'State' }) regionLabel!: string | null;
+  @ApiProperty({ type: [SellerMapFilterRegionBody] }) regions!: SellerMapFilterRegionBody[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Postcode',
+    description: 'Null without `sellers.business-details.view`: no filter by postcode.',
+  })
+  postcodeLabel!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null as `postcodeLabel`, and while the councils are not known.',
+  })
+  councilLabel!: string | null;
+  @ApiProperty({ type: SellerMapCoverageBody }) coverage!: SellerMapCoverageBody;
+  @ApiProperty({
+    enum: MAP_STATUSES,
+    isArray: true,
+    description: 'The statuses the viewer may ask.',
+  })
+  statuses!: string[];
+  @ApiProperty({
+    enum: NOT_SELLING_REASONS,
+    isArray: true,
+    description: 'The reasons for not selling the viewer may ask.',
+  })
+  reasons!: string[];
+  @ApiProperty({ description: 'False: the panel draws the plain map, and sends no Mapbox token.' })
+  mapboxEnabled!: boolean;
+}
+
+export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFiltersBody => ({
+  regionLabel: options.regionLabel,
+  regions: options.regions.map(({ code, name }) => ({ code, name })),
+  postcodeLabel: options.postcodeLabel,
+  councilLabel: options.councilLabel,
+  coverage: { ...options.coverage },
+  statuses: [...options.statuses],
+  reasons: [...options.reasons],
+  mapboxEnabled: options.mapboxEnabled,
+});
 
 export class SellerMapCountsBody {
   @ApiProperty() approved!: number;
@@ -70,7 +183,8 @@ export class SellerMapMoneyBody {
   @ApiProperty({
     enum: ['shown', 'merged', 'withheld'],
     description:
-      '`merged`: in the sum `otherAreas`; `withheld`: too few selling sellers. Neither is zero.',
+      '`merged`: in the sum `otherAreas`; `withheld`: too few selling sellers, also for `notOnMap` ' +
+      'of an area without councils. Neither is zero.',
   })
   status!: string;
   @ApiProperty({ type: MoneyBody, nullable: true, description: 'Only when `shown`.' })
@@ -89,7 +203,7 @@ export class SellerMapFiguresBody {
   money!: SellerMapMoneyBody | null;
 }
 
-const CENTRE: ApiPropertyOptions = {
+export const CENTRE: ApiPropertyOptions = {
   type: [Number],
   nullable: true,
   description: '[longitude, latitude] of the place, never of a shop.',
@@ -103,15 +217,16 @@ export class SellerMapRowBody extends SellerMapFiguresBody {
   @ApiProperty(CENTRE) centre!: readonly [number, number] | null;
 }
 
+export const COUNCIL_NAME: ApiPropertyOptions = {
+  type: String,
+  nullable: true,
+  description: 'The name of its council; null while the Market\u2019s councils are not known.',
+};
+
 export class SellerMapPostcodeRowBody extends SellerMapFiguresBody {
   @ApiProperty() postcode!: string;
+  @ApiProperty(COUNCIL_NAME) council!: string | null;
   @ApiProperty(CENTRE) centre!: readonly [number, number] | null;
-}
-
-export class SellerMapCoverageBody {
-  @ApiProperty({ enum: ['km', 'mi'] }) unit!: string;
-  @ApiProperty() near!: number;
-  @ApiProperty() far!: number;
 }
 
 export class SellerMapSettingsBody {
@@ -130,6 +245,12 @@ export class SellerMapScopeBody {
   @ApiProperty({ type: String, nullable: true }) region!: string | null;
   @ApiProperty({ type: String, nullable: true }) area!: string | null;
   @ApiProperty() name!: string;
+  @ApiProperty({
+    type: [Number],
+    nullable: true,
+    description: '[west, south, east, north] around the points of its postcodes: the first view.',
+  })
+  box!: readonly [number, number, number, number] | null;
 }
 
 export class SellerMapMoneyStateBody {
@@ -150,6 +271,33 @@ const MONEY_STATE = {
   nullable: true,
   description: 'Null without `commission-payouts.settlement.view`.',
 } as const;
+
+export class SellerMapReasonsBody {
+  @ApiProperty({
+    enum: ['ok', 'error'],
+    description:
+      '`error`: the products or the store breaks could not be read. No reason is guessed.',
+  })
+  status!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'No product on sale. Null without `catalog.product.view`, or on `error`.',
+  })
+  noProduct!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'On sale and without an order in the period. Null as `noProduct`.',
+  })
+  noOrder!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Paused or closed for days, now.' })
+  paused!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Approved under 14 days ago.' })
+  recent!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'The reason cannot be said.' })
+  unknown!: number | null;
+}
 
 export class SellerMapTotalsBody {
   @ApiProperty({ type: SellerMapSettingsBody }) settings!: SellerMapSettingsBody;
@@ -196,6 +344,22 @@ export class SellerMapTotalsBody {
       'Null without `sellers.business-details.view`.',
   })
   postcodes!: SellerMapPostcodeRowBody[] | null;
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description:
+      'Every postcode with a shape of the service area, with or without a seller. Null above an area ' +
+      'and without `sellers.business-details.view`.',
+  })
+  areaPostcodes!: string[] | null;
+  @ApiProperty({
+    type: SellerMapReasonsBody,
+    nullable: true,
+    description:
+      'Why the `notSelling` of `total` are not selling, each seller once: no product, then paused, ' +
+      'then recent, then no order. Null unless `selling` is `known`.',
+  })
+  whyNotSelling!: SellerMapReasonsBody | null;
 }
 
 export class SellerMapPlaceBody {
@@ -214,6 +378,20 @@ export class SellerMapSellerBody {
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) mainActivityId!: string | null;
   @ApiProperty({ type: Number, nullable: true, description: 'Paid orders in the period.' })
   orders!: number | null;
+  @ApiProperty({
+    enum: NOT_SELLING_REASONS,
+    nullable: true,
+    description: 'Why a `not-selling` seller is not selling; null for others or when not known.',
+  })
+  reason!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'With `paused`: when the break ends.' })
+  pausedUntil!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The zone of the store, for the date.',
+  })
+  pausedZone!: string | null;
 }
 
 export class SellerMapPostcodeBody {
@@ -230,6 +408,8 @@ export class SellerMapPostcodeBody {
   @ApiProperty({ type: [SellerMapSellerBody] }) sellers!: SellerMapSellerBody[];
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
+  @ApiProperty({ description: 'False: the reasons of this page could not be read.' })
+  reasonsRead!: boolean;
   @ApiProperty({ description: 'Of all pages.' }) sellerCount!: number;
 }
 
@@ -260,6 +440,19 @@ const periodBody = ({ id, current, previous }: SellerMapTotals['period']): KpiPe
   previous: { from: previous.from, to: previous.to },
 });
 
+function reasonsBody(part: SellerMapTotals['whyNotSelling']): SellerMapReasonsBody | null {
+  if (part === null) return null;
+  if (part.status === 'ok') return { status: 'ok', ...part.value };
+  return {
+    status: 'error',
+    noProduct: null,
+    noOrder: null,
+    paused: null,
+    recent: null,
+    unknown: null,
+  };
+}
+
 export function sellerMapTotalsBody(totals: SellerMapTotals): SellerMapTotalsBody {
   const { settings, scope } = totals;
   const currency = currencyOf(totals.money);
@@ -273,7 +466,7 @@ export function sellerMapTotalsBody(totals: SellerMapTotals): SellerMapTotalsBod
       mapboxEnabled: settings.mapboxEnabled,
     },
     period: periodBody(totals.period),
-    scope: { level: totals.level, ...scope, name: totals.scopeName },
+    scope: { level: totals.level, ...scope, name: totals.scopeName, box: totals.box },
     selling: totals.selling,
     money: moneyStateBody(totals.money),
     total: figuresBody(totals.total, currency),
@@ -292,11 +485,14 @@ export function sellerMapTotalsBody(totals: SellerMapTotals): SellerMapTotalsBod
     postcodesWithSeller: totals.postcodesWithSeller,
     postcodesInScope: totals.postcodesInScope,
     postcodes:
-      totals.postcodes?.map(({ postcode, centre, ...figures }) => ({
+      totals.postcodes?.map(({ postcode, council, centre, ...figures }) => ({
         postcode,
+        council,
         centre,
         ...figuresBody(figures, currency),
       })) ?? null,
+    areaPostcodes: totals.areaPostcodes === null ? null : [...totals.areaPostcodes],
+    whyNotSelling: reasonsBody(totals.whyNotSelling),
   };
 }
 
@@ -312,7 +508,14 @@ export function sellerMapPostcodeBody(opened: OpenedMapPostcode): SellerMapPostc
     selling: opened.selling,
     money: moneyStateBody(opened.money),
     total: figuresBody(opened.total, currencyOf(opened.money)),
-    sellers: opened.sellers.map((seller) => ({ ...seller, since: seller.since.toString() })),
+    sellers: opened.sellers.map(({ why, since, ...seller }) => ({
+      ...seller,
+      since: since.toString(),
+      reason: why?.reason ?? null,
+      pausedUntil: why?.pausedUntil?.toString() ?? null,
+      pausedZone: why?.pausedZone ?? null,
+    })),
+    reasonsRead: opened.reasonsRead,
     page: opened.page,
     pageSize: opened.pageSize,
     sellerCount: opened.sellerCount,

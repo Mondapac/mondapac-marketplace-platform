@@ -23,7 +23,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { dateFormat, numberFormat, partsText } from '../shared/intl.ts';
 import { SalesSavedViews } from '../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../sales/sales-saved.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
@@ -65,7 +65,7 @@ const dayOf = (day: string, locale: string): string => {
   const date = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(date.getTime())
     ? '-'
-    : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+    : dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
 };
 
 const known = (metric: string): (typeof HEALTH_METRICS)[number] | null =>
@@ -335,10 +335,12 @@ export function HealthQueue({
             href={`/sellers/${encodeURIComponent(row.sellerId)}`}
             className="font-medium text-link wrap-anywhere underline focus-visible:outline-2 focus-visible:outline-focus"
           >
-            {row.storeName ?? unnamed}
+            <bdi>{row.storeName ?? unnamed}</bdi>
           </a>
           {row.slug === null ? null : (
-            <span className="text-fg-muted wrap-anywhere">{row.slug}</span>
+            <span className="text-fg-muted wrap-anywhere">
+              <bdi>{row.slug}</bdi>
+            </span>
           )}
         </div>
       ),
@@ -421,13 +423,16 @@ export function HealthQueue({
   );
 
   // What a saved filter holds, in words (the save dialog shows it). The search is not saved.
-  const summary = [
-    query.view === 'all' ? t('view.all') : t(`metric.${query.view}`),
-    ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== defaultDirection(query.sort)
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      query.view === 'all' ? t('view.all') : t(`metric.${query.view}`),
+      ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== defaultDirection(query.sort)
+        ? [ts('saved.summary-sort-order', { field: sortField, order: sortOrder })]
+        : []),
+    ],
+    locale,
+  );
 
   const table = (
     <div className="flex flex-col gap-4">

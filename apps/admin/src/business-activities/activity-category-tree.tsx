@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { departmentsOf, isInherited, toggleBranch } from './activity-tree.ts';
 import type { ActivityBranch } from './types.ts';
+import { numberFormat } from '../shared/intl.ts';
 
 /**
  * The categories an activity reaches, as a tree of checkboxes (several choices from one list):
@@ -28,7 +29,7 @@ export function ActivityCategoryTree({
 }) {
   const t = useTranslations('business-activities.page.tree');
   const locale = useLocale();
-  const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const number = useMemo(() => numberFormat(locale, {}), [locale]);
   const [search, setSearch] = useState('');
   const ticked = useMemo(() => new Set(links), [links]);
   // A department with some of its categories ticked starts open.

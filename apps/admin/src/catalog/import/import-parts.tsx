@@ -90,7 +90,9 @@ export function FileRow({
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-line p-3">
       <Icon name="clipboard" className="size-5 shrink-0 text-fg-muted" />
       <div className="flex min-w-0 flex-1 basis-48 flex-col">
-        <span className="break-words text-sm font-semibold text-fg">{name}</span>
+        <span className="break-words text-sm font-semibold text-fg">
+          <bdi>{name}</bdi>
+        </span>
         <span className="text-xs text-fg-muted">{meta}</span>
       </div>
       {action}
@@ -233,7 +235,7 @@ export function ErrorTable({
                   className={`${CARD_TABLE.labelled} min-w-0 break-all text-fg-secondary lg:min-w-56`}
                   data-label={t('errors.value')}
                 >
-                  {line.value === '' ? t('errors.empty') : line.value}
+                  {line.value === '' ? t('errors.empty') : <bdi>{line.value}</bdi>}
                 </td>
                 <td
                   className={`${CARD_TABLE.labelled} text-critical-fg`}
@@ -296,7 +298,7 @@ export function FailureTable({ lines }: { readonly lines: readonly ImportFailure
                   className={`${CARD_TABLE.labelled} min-w-0 break-words text-fg lg:min-w-48`}
                   data-label={t('failures.title')}
                 >
-                  {line.title}
+                  <bdi>{line.title}</bdi>
                 </td>
                 <td
                   className={`${CARD_TABLE.labelled} text-fg-secondary`}
@@ -357,13 +359,13 @@ export function PreviewTable({
                 <td
                   className={`${CARD_TABLE.cell} min-w-0 break-words font-semibold text-fg lg:min-w-48`}
                 >
-                  {row.title}
+                  <bdi>{row.title}</bdi>
                 </td>
                 <td
                   className={`${CARD_TABLE.labelled} break-words text-fg`}
                   data-label={t('column.category')}
                 >
-                  {row.category}
+                  <bdi>{row.category}</bdi>
                 </td>
                 <td
                   className={`${CARD_TABLE.labelled} break-words text-fg`}
@@ -375,7 +377,7 @@ export function PreviewTable({
                   className={`${CARD_TABLE.labelled} break-words text-fg`}
                   data-label={t('column.brand')}
                 >
-                  {row.brand === '' ? t('preview.no-brand') : row.brand}
+                  {row.brand === '' ? t('preview.no-brand') : <bdi>{row.brand}</bdi>}
                 </td>
               </tr>
             ))}

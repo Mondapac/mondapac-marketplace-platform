@@ -18,7 +18,8 @@ vi.mock('../step-up/step-up.tsx', async () => {
 });
 
 import { callApi } from '../api/client.ts';
-import { areaProblemOf, languageLabel, switchProblemOf } from './errors.ts';
+import { languageName } from '../shared/intl.ts';
+import { areaProblemOf, switchProblemOf } from './errors.ts';
 import { ServiceAreaNamesPanel } from './service-area-names-panel.tsx';
 import {
   entryLabel,
@@ -576,7 +577,7 @@ describe('helpers', () => {
   });
 
   it('words a language in English, and falls back to the tag', () => {
-    expect(languageLabel('fa')).toBe('Persian');
-    expect(languageLabel('???')).toBe('???');
+    expect(languageName('fa', 'en-AU')).toBe('Persian');
+    expect(languageName('???', 'en-AU')).toBe('???');
   });
 });

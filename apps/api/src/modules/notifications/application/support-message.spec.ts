@@ -1,12 +1,18 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import { editedMail } from '../../../../test/support/edited-mail-texts';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { parseSupportMessage, supportMessageMail } from '../domain/support-message';
+import { parseSupportMessage } from '../domain/support-message';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import type { SupportMessageDependencies } from './support-message-flow';
 import type { SupportContactRecord } from './ports/support-contact.repository';
@@ -84,21 +90,6 @@ describe('parseSupportMessage', () => {
   });
 });
 
-describe('supportMessageMail', () => {
-  it('names the topic and order in the subject and lists the fields as Label: value lines', () => {
-    const parsed = parseSupportMessage(VALID);
-    if (!parsed.ok) throw new Error('bad sample');
-    const mail = supportMessageMail(parsed.value);
-    expect(mail.subject).toBe('Contact form: Order problem, order MP-10482');
-    expect(mail.text).toContain('Email: sara@example.com');
-    expect(mail.text).toContain('Order number: MP-10482');
-    expect(mail.text).toContain('One jar arrived broken.\nPhoto to follow.');
-    const none = supportMessageMail({ ...parsed.value, orderReference: null, topic: 'other' });
-    expect(none.subject).toBe('Contact form: Something else');
-    expect(none.text).toContain('Order number: Not given');
-  });
-});
-
 describe.each([['AU'], ['ZZ']] as const)('send support message in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -108,12 +99,17 @@ describe.each([['AU'], ['ZZ']] as const)('send support message in market %s', (c
   let sent: MailMessage[];
   let latest: SupportContactRecord | null;
   let failWith: MailSendError | null;
+  let edited: EditedMailTexts;
   const deps = (): SupportMessageDependencies =>
     ({
       unitOfWork: new FakeUnitOfWork(),
       contacts: { latest: () => Promise.resolve(latest), append: () => Promise.resolve(true) },
       policy,
       clock: new FixedClock(Temporal.Instant.from('2026-12-08T05:00:00Z')),
+      mailTexts: {
+        inForce: (asked: MarketContext) =>
+          Promise.resolve(asked.marketId === code ? edited : NO_EDITED_TEXTS),
+      },
       transport: {
         send: (mail: MailMessage) => {
           if (failWith !== null) return Promise.reject(failWith);
@@ -128,6 +124,7 @@ describe.each([['AU'], ['ZZ']] as const)('send support message in market %s', (c
     sent = [];
     latest = null;
     failWith = null;
+    edited = NO_EDITED_TEXTS;
   });
 
   it('mails the message to the address an admin set, as an account mail of this Market', async () => {
@@ -141,6 +138,14 @@ describe.each([['AU'], ['ZZ']] as const)('send support message in market %s', (c
       subject: 'Contact form: Order problem, order MP-10482',
       from: policy.mailSender(market),
     });
+  });
+
+  it('sends the words an admin put in force', async () => {
+    latest = { email: 'team@example.com', version: 2 } as unknown as SupportContactRecord;
+    edited = editedMail('notifications.support-message', { heading: 'A shopper wrote to us' });
+    await send(VALID);
+    expect(sent[0]!.document!.heading).toBe('A shopper wrote to us');
+    expect(sent[0]!.text).toContain('One jar arrived broken.');
   });
 
   it('uses the Market default when no admin set one, and refuses when there is none', async () => {
