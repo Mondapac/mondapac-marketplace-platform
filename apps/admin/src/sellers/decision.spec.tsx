@@ -117,7 +117,7 @@ describe('DecisionPanel', () => {
   it('turns Approve off while the GST answer differs, and names who can settle it', () => {
     mount({}, { ...register(), taxHold: true });
     expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText(/A Platform Administrator has to confirm/)).toBeTruthy();
+    expect(screen.getByText(/have a Platform Administrator confirm/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Open GST' })).toBeNull();
     cleanup();
     mount({ canSettleTax: true }, { ...register(), taxHold: true });
@@ -126,9 +126,158 @@ describe('DecisionPanel', () => {
 
   it('turns every button off while a decision is in flight', () => {
     mount({ decisionInProgress: true });
-    for (const name of ['Approve', 'Reject', 'Record check']) {
+    for (const name of ['Approve', 'Ask for changes', 'Reject', 'Record check']) {
       expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
     }
+  });
+
+  describe('Ask for changes', () => {
+    const open = () => fireEvent.click(screen.getByRole('button', { name: 'Ask for changes' }));
+    const tick = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }));
+    const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send to seller' }));
+    const choose = (part: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(`Reason for ${part}`), { target: { value } });
+    const write = (part: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(new RegExp(`^Note about ${part}`)), {
+        target: { value },
+      });
+
+    it('sends the ticked parts with their reasons and notes for the revision shown', async () => {
+      post.mockResolvedValue({ ok: true, status: 200, body: { status: 'changes-requested' } });
+      mount();
+      open();
+      // Ticked in another order than the form's.
+      tick('Operating address');
+      choose('Operating address', 'incomplete');
+      write('Operating address', '  The street number is missing. ');
+      tick('Store name');
+      choose('Store name', 'unclear');
+      tick('Phone');
+      tick('Phone');
+      send();
+      await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+      expect(post.mock.calls).toEqual([
+        [
+          'POST',
+          `sellers/admin/${SELLER}/review/request-changes`,
+          {
+            revisionId: REVISION,
+            changes: [
+              { part: 'store-name', reason: 'unclear' },
+              {
+                part: 'address',
+                reason: 'incomplete',
+                note: 'The street number is missing.',
+              },
+            ],
+          },
+          'csrf',
+        ],
+      ]);
+      await expectToast('Changes requested. The seller gets an email.');
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
+    });
+
+    it('stays usable while the register or the GST answer holds the approval', () => {
+      mount({}, { ...register({ blocksApproval: true }), taxHold: true });
+      expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
+      expect(screen.getByRole('button', { name: 'Ask for changes' }).hasAttribute('disabled')).toBe(
+        false,
+      );
+    });
+
+    it('offers no reason for the business number but the one that names no other holder', async () => {
+      post.mockResolvedValue({ ok: true, status: 200, body: {} });
+      mount();
+      open();
+      expect(
+        screen.getByText(/never say that another seller has the business number/),
+      ).toBeTruthy();
+      tick('Business number');
+      expect(screen.queryByLabelText('Reason for Business number')).toBeNull();
+      expect(screen.getByText(/We couldn't confirm that this number belongs/)).toBeTruthy();
+      send();
+      await waitFor(() => expect(post).toHaveBeenCalled());
+      expect(post.mock.calls[0]![2]).toEqual({
+        revisionId: REVISION,
+        changes: [{ part: 'identifier', reason: 'not-confirmed' }],
+      });
+    });
+
+    it('says what is missing, moves the focus there and sends nothing', () => {
+      mount();
+      open();
+      send();
+      expect(screen.getByRole('alert').textContent).toBe('Tick at least one thing to change.');
+      expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Store name' }));
+      tick('Store name');
+      expect(screen.queryByRole('alert')).toBeNull();
+      // A part is judged when Send is pressed, not while it is being filled in.
+      expect(screen.queryByText('Choose a reason.')).toBeNull();
+      send();
+      expect(screen.getByText('Choose a reason.')).toBeTruthy();
+      choose('Store name', 'other');
+      expect(screen.queryByText(/^Write a note/)).toBeNull();
+      send();
+      expect(screen.getByText(/^Write a note/)).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByLabelText(/^Note about Store name/));
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('keeps the focus where the reviewer is while the other parts are still incomplete', () => {
+      mount();
+      open();
+      tick('Store name');
+      tick('Phone');
+      send();
+      const phone = screen.getByLabelText('Reason for Phone');
+      phone.focus();
+      choose('Phone', 'incorrect');
+      expect(document.activeElement).toBe(phone);
+      expect(screen.getAllByText('Choose a reason.')).toHaveLength(1);
+    });
+
+    it('marks the note the API refused, until it is changed, and keeps what was typed', async () => {
+      post.mockResolvedValue({
+        ok: false,
+        failure: {
+          status: 400,
+          code: 'validation.failed',
+          details: { fields: [{ path: 'changes.1.note', code: 'characters' }] },
+        },
+      });
+      mount();
+      open();
+      tick('Store name');
+      choose('Store name', 'unclear');
+      tick('Phone');
+      choose('Phone', 'incorrect');
+      write('Phone', 'bad text');
+      send();
+      expect(await screen.findByText('Use plain text of up to 500 characters.')).toBeTruthy();
+      const note = screen.getByLabelText<HTMLTextAreaElement>(/^Note about Phone/);
+      expect(note.value).toBe('bad text');
+      // The focus moves in an effect after the message is drawn.
+      await waitFor(() => expect(document.activeElement).toBe(note));
+      write('Phone', 'good text');
+      expect(screen.queryByText('Use plain text of up to 500 characters.')).toBeNull();
+    });
+
+    it('offers to read the application again when it changed meanwhile', async () => {
+      post.mockResolvedValue({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
+      mount();
+      open();
+      tick('Phone');
+      choose('Phone', 'incorrect');
+      send();
+      // Beside the buttons, once: the form is long.
+      const problem = await screen.findByText(/This application changed after this page/);
+      expect(problem.closest('form')).toBe(
+        screen.getByRole('button', { name: 'Send to seller' }).closest('form'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Read the application again' }));
+      expect(router.refresh).toHaveBeenCalled();
+    });
   });
 
   it('rejects only with a reason, trimmed, and sends it with the revision', async () => {
@@ -394,6 +543,11 @@ describe('decisionProblemOf', () => {
       key: 'sellers.decision.error.tax-differs',
       reload: true,
       reasonInvalid: false,
+      notesInvalid: [],
+    });
+    expect(decisionProblemOf({ status: 409, code: 'conflict.stale' })).toMatchObject({
+      key: 'sellers.decision.error.stale',
+      reload: true,
     });
     expect(decisionProblemOf({ status: 409, code: 'review.activity-required' })).toMatchObject({
       key: 'sellers.decision.error.activity-required',

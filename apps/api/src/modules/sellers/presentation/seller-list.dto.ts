@@ -185,6 +185,11 @@ export class SellerListRowView {
   })
   reviewDueAt!: string | null;
 
+  @ApiProperty({
+    description: 'Whether that day is over in the zone of the seller, on the server clock.',
+  })
+  answerLate!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   serviceAreaCode!: string | null;
 
