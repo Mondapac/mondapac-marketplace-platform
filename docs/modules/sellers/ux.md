@@ -303,6 +303,11 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
   the region has one time, Store time says that it follows the address. Details still missing get a card of their own
   below the list. A part with another value than the one we
   were sent says "Changed" and its link "Edit"; that never says the new value is right.
+- **While we read it (PR 3.2).** S1 shows the answer day first. Then "Get ready while you wait": two-step sign-in, first
+  products, opening hours, logo and text; one main button, on the first step not done; a step that is closed is left
+  out, and one whose read failed says so. Then "What you sent us": store name, business name and business number, how a
+  change withdraws the application, "See what you sent" (S6, read only until a field is opened), "Withdraw application"
+  and "Contact us". The list of steps is not shown: it has nothing to do. The menu holds only pages that open.
 - **Send again.** "Check and send again" opens Check and send; its button is "Send again". Parts that did not change are
   named there, each with a link to its field, and never block: the seller may be right. With everything changed the card title is "What we asked you
   to change". Nobody asks about the parts that were fine, and they stay as sent.

@@ -378,7 +378,23 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
-  API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).
+  API answers, else they go to the setup. The waiting page and the menu lead there (PR 3.2, below).
+
+## The waiting page (seller sign-up PR 3.2, 2026-12-26)
+
+Panel only: no API change, no migration.
+
+- **Page.** `/account-setup` while the status is `awaiting-review`: the answer day, "Get ready while you wait" and "What you
+  sent us" take the place of the steps. Every other status keeps the steps. Rules in `ux.md` 3.1b.
+- **What is open.** The panel has no switch of its own (`apps/seller/src/server/prepare-store.ts`). It reads the hours, the store
+  profile and the product options, and leaves out what the API refuses. So with
+  `SELLER_DRAFTING_BEFORE_APPROVAL` off, as in every deployed environment today, only two-step sign-in shows.
+- **Menu and search.** A pending seller's menu shows Seller account, Products, Opening hours and Store profile, each
+  only while open, also after a withdrawal or a request for changes. The answer of the store profile stands for the
+  products too. These are two short reads on each page of a pending seller, none for any other seller. A read that
+  fails or takes over 1.5 s hides its item; the waiting page then says that it could not check.
+- **When PR 0.6b lifts the switch:** remove the two "Off by default" notes in `apps/docs` (`seller/get-started/submit.md`,
+  `setup-steps.md`).
 
 ## Asking a seller for changes (ADR-0071 decision 1; seller sign-up PR 2.3, 2026-12-25)
 

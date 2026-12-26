@@ -10,6 +10,8 @@ import { DISCOUNTS_HREF, DISCOUNTS_MANAGE } from './discounts/types.ts';
 import { PAYOUT_ACCOUNT_PATH, PAYOUT_VIEW_PERMISSION } from './payout/types.ts';
 import { REFER_SELLER_HREF, SELLER_REFERRAL_PERMISSION } from './referrals/types.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
+import { STORE_HOURS_HREF, STORE_HOURS_VIEW_PERMISSION } from './store-hours/types.ts';
+import { STORE_PROFILE_VIEW_PERMISSION } from './store-profile/types.ts';
 import { SELLER_QUEUES } from './work-queue/queues.ts';
 import { visibleNavItems, type NavConfig, type NavItem } from '@mondapac/ui';
 
@@ -200,7 +202,7 @@ export const sellerNav: NavConfig = {
       placement: 'footer',
       anyOf: settingsViewKeys,
     },
-    // The only item before approval (sellerNavItems).
+    // Before approval only (sellerNavItems).
     { id: 's_setup', icon: 'briefcase', labelKey: 'nav.setup', href: '/account-setup' },
   ],
 };
@@ -209,19 +211,72 @@ const SETUP_ID = 's_setup';
 
 /** Importing needs both keys (catalog design 14c); the menu config only holds one, so the filter checks both. */
 const IMPORT_ID = 's_import';
-const IMPORT_KEYS = ['catalog.own-import.run', 'catalog.own-product.edit'] as const;
+const PRODUCT_EDIT_PERMISSION = 'catalog.own-product.edit';
+const IMPORT_KEYS = ['catalog.own-import.run', PRODUCT_EDIT_PERMISSION] as const;
+
+/** What a waiting seller may prepare now (ADR-0071 decision 2), as the API answers it. */
+export interface OpenBeforeApproval {
+  readonly products: boolean;
+  readonly storeHours: boolean;
+  readonly storeProfile: boolean;
+}
+
+export const NOTHING_OPEN: OpenBeforeApproval = {
+  products: false,
+  storeHours: false,
+  storeProfile: false,
+};
+
+/** The items of `/settings` pages that open before approval, when there is no Settings item yet. */
+export const PREPARE_ITEM_IDS: Readonly<Record<string, string>> = {
+  'store-hours': 's_prepare_hours',
+  'store-profile': 's_prepare_profile',
+};
+
+const PRODUCTS_ID = 's_products';
+const prepareItems: readonly (NavItem & { readonly part: keyof OpenBeforeApproval })[] = [
+  {
+    id: 's_prepare_hours',
+    part: 'storeHours',
+    icon: 'clock',
+    labelKey: 'settings.hub.link.store-hours',
+    href: STORE_HOURS_HREF,
+    anyOf: [STORE_HOURS_VIEW_PERMISSION],
+  },
+  {
+    id: 's_prepare_profile',
+    part: 'storeProfile',
+    icon: 'store',
+    labelKey: 'settings.hub.link.store-profile',
+    href: '/settings/store-profile',
+    anyOf: [STORE_PROFILE_VIEW_PERMISSION],
+  },
+];
 
 /**
- * The items the shell shows. Every page but the setup pages sends a seller who is not approved
- * yet to `/account-setup`, so before approval the setup item is the only one (a link that can
- * only bounce back is not shown); after approval it is the one item hidden.
+ * The items the shell shows. After approval every item but the setup one. Before it only what opens
+ * (a link that can only bounce back is not shown): the setup, and for a waiting seller the pages the
+ * API lets it prepare.
  */
 export function sellerNavItems(
   accessState: 'pending' | 'approved' | 'rejected',
   permissionKeys: readonly string[],
+  open: OpenBeforeApproval = NOTHING_OPEN,
 ): readonly NavItem[] {
   const held = new Set(permissionKeys);
-  return visibleNavItems(sellerNav, held)
-    .filter((item) => (accessState === 'approved' ? item.id !== SETUP_ID : item.id === SETUP_ID))
+  const visible = visibleNavItems(sellerNav, held);
+  if (accessState !== 'approved') {
+    const setup = visible.filter((item) => item.id === SETUP_ID);
+    if (accessState === 'rejected') return setup;
+    // The Products page opens before approval only to a member who may edit products.
+    const products = open.products && held.has(PRODUCT_EDIT_PERMISSION);
+    return [
+      ...setup,
+      ...visible.filter((item) => products && item.id === PRODUCTS_ID),
+      ...visibleNavItems({ items: prepareItems.filter(({ part }) => open[part]) }, held),
+    ];
+  }
+  return visible
+    .filter((item) => item.id !== SETUP_ID)
     .filter((item) => item.id !== IMPORT_ID || IMPORT_KEYS.every((key) => held.has(key)));
 }

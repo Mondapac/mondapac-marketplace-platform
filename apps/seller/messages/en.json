@@ -1152,7 +1152,7 @@
         },
         "awaiting-review": {
           "title": "We're reviewing your application",
-          "body": "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your application."
+          "body": "We'll email you when there's a decision. Until then you can't sell."
         },
         "changes-needed": {
           "title": "Your application needs changes",
@@ -1177,7 +1177,6 @@
       "answer-late": "This is taking longer than we said. We're sorry.",
       "withdrawn": "Your application was withdrawn on {date} because Mondapac edited your details. Send it again when you're ready.",
       "withdrawn-self": "You withdrew your application on {date}. Send it again when you're ready.",
-      "submit-done": "Sent",
       "review-link": "Check and send",
       "withdrawn-refused": "Your application was withdrawn on {date}. Contact us if you have questions.",
       "continue": "Continue: step {current} of {total}",
@@ -1515,6 +1514,48 @@
       "unchanged": {
         "title": "You haven't changed everything we asked about",
         "body": "Send again only if these details are right as they are."
+      }
+    },
+    "waiting": {
+      "prepare": {
+        "title": "Get ready while you wait",
+        "body": "Customers can't see any of this until we approve your store."
+      },
+      "unknown": "We could not check this just now.",
+      "two-step": {
+        "title": "Turn on two-step sign-in",
+        "todo": "It protects your store. You need it later to connect your bank account.",
+        "done": "It is on."
+      },
+      "products": {
+        "title": "Prepare your first products",
+        "todo": "You can prepare up to {max}. You send them for review after we approve your store.",
+        "done": "{count} of {max} prepared. You can send them for review after we approve your store."
+      },
+      "hours": {
+        "title": "Set your opening hours",
+        "todo": "They show when you take orders. Until you set them, your store follows our usual hours.",
+        "done": "Your hours are saved."
+      },
+      "profile": {
+        "title": "Add your logo and a short text",
+        "todo": "Customers see them on your store page.",
+        "no-logo": "Your text is saved. Add your logo.",
+        "no-about": "Your logo is saved. Add a short text about your store.",
+        "done": "Your logo and text are saved."
+      },
+      "action": {
+        "turn-on": "Turn on",
+        "add-product": "Add product",
+        "open-products": "Open products",
+        "set-hours": "Set hours",
+        "open-profile": "Open store profile"
+      },
+      "sent": {
+        "title": "What you sent us",
+        "change": "To correct something, open what you sent. If you change a detail, your application is withdrawn and you send it again. We ask you first.",
+        "see": "See what you sent",
+        "subject": "My seller application"
       }
     }
   },
