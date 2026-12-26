@@ -4,8 +4,10 @@
 -- saved. The order follows the domain list; sellers-health-store.db-spec.ts holds the two together.
 --
 -- The new list holds every old value, so no stored row can fail; it is added NOT VALID and then
--- validated (data design 9.3). No column, index or grant changes. The missed snapshots are not made
--- up: the next nightly run, or "Refresh now", measures the store again.
+-- validated (data design 9.3). No column, index or grant changes. The next nightly run, or
+-- "Refresh now", saves the score again, but it recounts three days only: the counters of a day are
+-- saved in the same unit as the score, so a store that failed for longer misses those days until
+-- they leave the window. No deployed environment holds such rows; one that did would need a recount.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

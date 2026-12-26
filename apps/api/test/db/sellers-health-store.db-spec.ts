@@ -4,6 +4,7 @@ import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
 import {
+  SELLER_HEALTH_FORMULA_VERSION,
   SELLER_HEALTH_METRICS,
   computeSellerHealth,
 } from '../../src/modules/sellers/domain/seller-health';
@@ -428,7 +429,7 @@ describe.each(TEST_MARKETS)('the seller health store in market %s', (code) => {
       score: 50,
       lowestMetric: metric,
       metrics: [{ metric, kind: 'scored' as const, band: 'at-risk' as const, score: 50 }],
-      formulaVersion: 'v2',
+      formulaVersion: SELLER_HEALTH_FORMULA_VERSION,
     };
     const inputs = {
       orders: 12,
