@@ -281,6 +281,7 @@ export const LAW_RULE_CODES = [
   'tax-year',
   'tax-status-evidence',
   'seller-applications',
+  'area-waiting-list',
   'email-mark',
   'sign-in-records',
   'unverified-accounts',

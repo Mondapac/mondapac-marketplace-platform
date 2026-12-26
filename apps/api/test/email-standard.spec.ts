@@ -22,6 +22,8 @@ import {
   activityRequestMail,
   aiAccessEnabledMail,
   applicationReceiptMail,
+  areaOpenMail,
+  areaWaitingConfirmMail,
   changesRequestedMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
@@ -515,6 +517,25 @@ function sellerNoticeSamples(): Sample[] {
       'sellers.changes-requested',
       changesRequestedMail(
         { signInPage: 'https://seller.au.mondapac.test/sign-in' },
+        NO_EDITED_TEXTS,
+      ),
+    ),
+    account(
+      'sellers-area-waiting-confirm',
+      'sellers.area-waiting-confirm',
+      areaWaitingConfirmMail(
+        {
+          postcode: '4119',
+          link: 'https://www.mondapac.com.au/sell/waiting-list#w1.TOKEN',
+        },
+        NO_EDITED_TEXTS,
+      ),
+    ),
+    account(
+      'sellers-area-open',
+      'sellers.area-open',
+      areaOpenMail(
+        { postcode: '4119', signUpPage: 'https://www.mondapac.com.au/sell' },
         NO_EDITED_TEXTS,
       ),
     ),

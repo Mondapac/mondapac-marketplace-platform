@@ -830,6 +830,9 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         'bulk.admin',
         'reviewer-notice.seller',
         'reviewer-notice.market',
+        'waiting.origin',
+        'waiting.address',
+        'waiting.market',
       ];
       try {
         for (const kind of kinds) expect((await reserve(kind)).rows[0]!.count).toBe(1);

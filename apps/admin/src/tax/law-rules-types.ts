@@ -18,6 +18,7 @@ export const LAW_RULE_HOLD_ACTION = 'settings.law-rule.hold';
 export type RetentionRuleCode =
   | 'tax-status-evidence'
   | 'seller-applications'
+  | 'area-waiting-list'
   | 'email-mark'
   | 'sign-in-records'
   | 'unverified-accounts'

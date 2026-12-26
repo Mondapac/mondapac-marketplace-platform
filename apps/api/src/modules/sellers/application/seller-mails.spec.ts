@@ -70,6 +70,8 @@ it('locks decisions, promises, what happens to an application and what AI is giv
       'other-activities',
       'reason',
     ],
+    'sellers.area-waiting-confirm': ['request', 'promise', 'not-confirmed', 'leave', 'footer'],
+    'sellers.area-open': ['open', 'one-email', 'footer'],
     'sellers.ai-access-enabled': ['decision', 'check-text', 'data-used', 'optional'],
   });
 });

@@ -26,6 +26,8 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
               unfinishedMonths: applications.unfinishedMonths,
               rejectedMonths: applications.rejectedMonths,
             },
+      // What the text on the sell page and the Privacy text were written for (Hassan 6).
+      'area-waiting-list': { months: 12 },
       'email-mark': { days: identity.erasedEmailMarkDays },
       'sign-in-records': { days: identity.signInRecordRetentionDays },
       'unverified-accounts': { days: identity.unverifiedAccountRetentionDays },

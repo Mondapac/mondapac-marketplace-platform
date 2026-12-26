@@ -6349,7 +6349,7 @@
     "after": {
       "decision": "enumOf(single-admin)",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"
     }
@@ -6367,7 +6367,7 @@
       "decision": "enumOf(single-admin)",
       "noticeHours": "integer",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports)",
       "startsAt": "instant",
       "startsNow": "boolean",
       "stepUpSessionId": "id",
@@ -6388,7 +6388,7 @@
       "effectiveAt": "instant",
       "held": "boolean",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"
     }

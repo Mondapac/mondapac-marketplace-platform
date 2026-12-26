@@ -511,6 +511,10 @@
     "minimumOrderMax": 100000,
     "taxEvidenceRetentionDays": 1827,
     "applicationRetention": { "unfinishedMonths": 6, "rejectedMonths": 12, "purge": false },
+    "areaWaitingList": {
+      "listPage": "https://storefront.au.mondapac.test/sell/waiting-list",
+      "signUpPage": "https://storefront.au.mondapac.test/sell"
+    },
     "taxRegistrationGate": { "enforced": false },
     "storeHours": {
       "periodsPerDayMax": 4,

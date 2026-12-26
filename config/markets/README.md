@@ -186,6 +186,10 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that. **It is
   `false` in every Market.** What must be true first: docs/modules/sellers/notes.md, "The purge of abandoned
   applications".
+- `areaWaitingList` (optional; seller sign-up journey PR 1.4): the storefront pages the mails of the sellers' waiting
+  list open, `listPage` (`/sell/waiting-list`) and `signUpPage` (`/sell`), whole URLs of the Market's storefront
+  origin. Left out, the Market has no waiting list and its routes answer 503. How long an address is kept is the
+  law rule `area-waiting-list` (ADR-0076), 12 months to start with.
 - `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
   closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
   docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".

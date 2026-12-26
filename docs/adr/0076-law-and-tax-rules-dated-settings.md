@@ -58,7 +58,7 @@ in Market configuration).
 4. The answer is for now. A reader of past periods adds a moment to the question when it is built.
 
 ### 5. Retention periods (added with the retention rules, 2026-12-26)
-1. How long records are kept is a rule each: `tax-status-evidence`, `seller-applications`, `email-mark`, `sign-in-records`,
+1. How long records are kept is a rule each: `tax-status-evidence`, `seller-applications`, `area-waiting-list`, `email-mark`, `sign-in-records`,
    `unverified-accounts`, `behaviour`, `diet-reports`. The clean-ups ask through a port in `platform/`, because `identity`
    imports no module, and again before every batch.
 2. A **legal hold** on one of them stops its clean-up and leaves the rule alone. Only the statement, file or account

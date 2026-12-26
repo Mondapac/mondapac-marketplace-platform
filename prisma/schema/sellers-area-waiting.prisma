@@ -1,0 +1,29 @@
+/// People who asked to be told when Mondapac takes sellers at their postcode (seller sign-up journey
+/// PR 1.4; data design 3.16). Not an account and not a seller. A row lives 48 hours until its address is
+/// confirmed; a confirmed one goes with its one mail, when the person leaves the list, or after the law
+/// rule `area-waiting-list`. The address is sealed with the row's own key, destroyed with the row. The
+/// CHECKs, the partial unique index and the grants are hand-written in the migration.
+model SellersAreaWaitingEntry {
+  id              String    @id @db.Uuid
+  marketId        String    @map("market_id") @db.VarChar(8)
+  tenantId        String    @map("tenant_id")
+  /// Sealed by the platform subject-key service; the subject is this row's id.
+  emailCiphertext String    @map("email_ciphertext")
+  /// HMAC-SHA-256 of the Market and the normalised address, to find an address's older place. Unique
+  /// among the confirmed rows of a Market (partial index): one place, one mail.
+  emailIndex      Bytes     @map("email_index")
+  /// As the Market writes it. No area code: areas are drawn and redrawn after the person asked.
+  postcode        String
+  /// The version of the text the person agreed to.
+  consentVersion  String    @map("consent_version")
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(6)
+  confirmedAt     DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  /// Tries to send the one mail, and when the next one may start.
+  mailAttempts    Int       @map("mail_attempts") @db.SmallInt
+  nextMailAt      DateTime? @map("next_mail_at") @db.Timestamptz(6)
+
+  /// The hourly purge: unconfirmed rows by their age, confirmed ones by the law rule.
+  @@index([marketId, createdAt])
+  @@map("area_waiting_entries")
+  @@schema("sellers")
+}

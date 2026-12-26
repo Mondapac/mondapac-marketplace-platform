@@ -209,6 +209,17 @@ export const SellerFilePurged = defineEvent({
 });
 
 /**
+ * Somebody asked to be told when Mondapac takes sellers at their postcode (seller sign-up journey PR
+ * 1.4). The id of the entry only, never the address or the postcode. Its own handler mails the address
+ * to confirm it.
+ */
+export const AreaWaitingRequested = defineEvent({
+  type: 'sellers.area-waiting-requested.v1',
+  aggregateType: 'area-waiting-entry',
+  payload: { entryId: eventField.id() },
+});
+
+/**
  * Every event sellers publishes, declared with `defineEvent` and registered with the event
  * catalogue by `SellersModule`. Each new type changes the catalogue snapshot
  * (`apps/api/test/contracts/event-catalogue.snapshot.json`).
@@ -229,4 +240,5 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   HandledAllergensChangedEvent,
   SellerBuyingGateChanged,
   SellerFilePurged,
+  AreaWaitingRequested,
 ];

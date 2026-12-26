@@ -14,6 +14,8 @@ export interface RetentionValues {
     readonly unfinishedMonths: number;
     readonly rejectedMonths: number;
   };
+  /** An address on the waiting list of areas without sellers, from the day it was confirmed. */
+  readonly 'area-waiting-list': { readonly months: number };
   /** The one-way mark of a deleted customer's address, from the deletion. */
   readonly 'email-mark': { readonly days: number };
   readonly 'sign-in-records': { readonly days: number };

@@ -591,6 +591,7 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | `sellers.ai-switch-changed.v1` | seller-admin-settings | `sellerId`, `enabled` | `sellers`' mail handler (10) |
 | `sellers.tax-registration-recorded.v1` | seller-tax-profile | `sellerId` only; `tax` reads `taxProfileOf` (Hassan L1) | Later `tax` |
 | (none for "approval required") | — | — | Not a `sellers` event: the change publishes the platform event `platform.market-setting.changed.v1` (Market, code, version; no actor, no value; ADR-0026 decision 3). `identity` consumes it for the senior-admin mail (14.1) |
+| `sellers.area-waiting-requested.v1` | area-waiting-entry | `entryId` | `sellers`' own mail that confirms the address (sign-up PR 1.4; `docs/modules/sellers/notes.md`) |
 | `sellers.seller-file-purged.v1` | seller-file | `sellerId` | 8.4 |
 
 ### 7.5 Events consumed (`presentation/subscribers/`, system actor, `runOnce`)

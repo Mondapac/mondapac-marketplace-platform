@@ -113,6 +113,12 @@ const page: LawRules = {
       ...{ lastId: null, hold: free },
     },
     {
+      rule: 'area-waiting-list',
+      fields: [{ name: 'months', min: 1, max: 36 }],
+      inForce: { ...starting, values: { months: 12 } },
+      ...{ lastId: null, hold: free },
+    },
+    {
       rule: 'email-mark',
       fields: [{ name: 'days', min: 62, max: 1830 }],
       inForce: { ...starting, values: { days: 730 } },

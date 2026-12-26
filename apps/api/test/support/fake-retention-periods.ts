@@ -9,6 +9,7 @@ import type {
 export const TEST_RETENTION: RetentionValues = {
   'tax-status-evidence': { retentionDays: 1827 },
   'seller-applications': { unfinishedMonths: 6, rejectedMonths: 12 },
+  'area-waiting-list': { months: 12 },
   'email-mark': { days: 730 },
   'sign-in-records': { days: 90 },
   'unverified-accounts': { days: 7 },

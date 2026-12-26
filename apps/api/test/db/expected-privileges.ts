@@ -617,6 +617,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['finished_at', 'status'],
     },
+    // Seller sign-up journey PR 1.4: who asked, for which postcode and under which text never changes.
+    'sellers.area_waiting_entries': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['confirmed_at', 'mail_attempts', 'next_mail_at'],
+    },
     'sellers.rate_counters': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     // docs/design/data/sellers.md section 8 (slice 4a): the latest register result per file and
     // value is written and rewritten; DELETE arrives with the purge of slice 18.

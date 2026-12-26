@@ -17886,7 +17886,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} other {a law or tax rule}}. Check that it is right",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -27003,6 +27003,14 @@
         "effect-shorter": "Once the clean-up is switched on, files older than this are deleted for good. This cannot be undone.",
         "too-early": "Keeping applications for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
+      "area-waiting-list": {
+        "name": "How long the seller waiting list is kept",
+        "records": "Addresses on the seller waiting list",
+        "about": "Addresses of people who asked for an email when Mondapac opens to sellers in their area, counted from the day they confirmed. An address goes sooner when its area opens or the person leaves the list.",
+        "effect": "A longer time keeps addresses that are not deleted yet.",
+        "effect-shorter": "From the start, addresses older than this are deleted for good, and those people are not told when their area opens. This cannot be undone.",
+        "too-early": "Keeping addresses for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
       "email-mark": {
         "name": "How long the email mark of a deleted account is kept",
         "records": "Email marks of deleted accounts",
@@ -27074,6 +27082,11 @@
         "name": "Rejected applications",
         "label": "Keep rejected applications for (months)",
         "help": "Counted from the last work on the application."
+      },
+      "months": {
+        "name": "Keep for",
+        "label": "Keep for (months)",
+        "help": "Whole months."
       },
       "days": {
         "name": "Keep for",
@@ -27252,6 +27265,7 @@
         "delivery-off": "Buyers in this area can no longer get delivery. Orders already placed are not changed."
       },
       "counts": "This area has {postcodes, plural, one {# postcode} other {# postcodes}} and {sellers, plural, one {# seller} other {# sellers}}.",
+      "waiting": "{count, plural, one {# person on the waiting list gets} other {# people on the waiting list get}} one email that this area is open, starting within about 10 minutes. Then we delete their addresses. While seller sign-up is closed for the whole Market, the emails wait.",
       "code-asked": "You will be asked for your authenticator code.",
       "cancel": "Cancel",
       "saving": "Saving…",
@@ -27445,6 +27459,13 @@
       "open": "{amount}, change the free delivery amount of {name}",
       "inactive": "Buyers do not get free delivery now. The amounts apply when it starts.",
       "unavailable": "Free delivery amounts can't be loaded right now. Reload the page to try again."
+    },
+    "waiting": {
+      "in-area": "{count} waiting",
+      "outside-title": "Waiting outside every area",
+      "outside": "{count, plural, one {# person waits} other {# people wait}} for Mondapac in postcodes that no area has. They get one email when an area with their postcode opens to sellers.",
+      "postcode": "{postcode} ({count})",
+      "postcodes": "Most asked for: {list}"
     }
   },
   "languages": {

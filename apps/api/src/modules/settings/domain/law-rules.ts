@@ -12,6 +12,7 @@ export interface RetentionRuleValues {
     readonly unfinishedMonths: number;
     readonly rejectedMonths: number;
   };
+  readonly 'area-waiting-list': { readonly months: number };
   readonly 'email-mark': { readonly days: number };
   readonly 'sign-in-records': { readonly days: number };
   readonly 'unverified-accounts': { readonly days: number };
@@ -108,6 +109,10 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     ],
     ...RETENTION_NOTICE,
   },
+  'area-waiting-list': {
+    fields: [{ name: 'months', min: 1, max: 36 }],
+    ...RETENTION_NOTICE,
+  },
   'email-mark': {
     // It ends at the start of a month, so a shorter one would keep nothing.
     fields: [{ name: 'days', min: 62, max: 1830 }],
@@ -140,6 +145,7 @@ export const LAW_RULE_NAMES = [
   'tax-year',
   'tax-status-evidence',
   'seller-applications',
+  'area-waiting-list',
   'email-mark',
   'sign-in-records',
   'unverified-accounts',
@@ -150,6 +156,7 @@ export const LAW_RULE_NAMES = [
 export const RETENTION_RULE_NAMES = [
   'tax-status-evidence',
   'seller-applications',
+  'area-waiting-list',
   'email-mark',
   'sign-in-records',
   'unverified-accounts',

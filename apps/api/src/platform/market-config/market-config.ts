@@ -937,7 +937,8 @@ function linkPagesOf(targets: object | undefined): string[] {
  */
 /**
  * `mailLayout.linkOrigins` holds the origin of every page the Market's mails link to (the
- * identity link pages and the notifications pages), so no real mail loses its button.
+ * identity link pages, the notifications pages and the sellers' waiting list), so no real mail loses its
+ * button.
  */
 function checkMailLinkOrigins(
   market: {
@@ -946,6 +947,8 @@ function checkMailLinkOrigins(
       readonly links: { readonly targets: Partial<Record<Population, object>> };
     };
     readonly notifications?: Readonly<Record<string, unknown>> | undefined;
+    readonly sellers?:
+      { readonly areaWaitingList?: Readonly<Record<string, string>> | undefined } | undefined;
     readonly marketing?:
       { readonly campaignEmails?: { readonly linkOrigin: string } | undefined } | undefined;
   },
@@ -971,6 +974,7 @@ function checkMailLinkOrigins(
           : [value],
       )
       .filter((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value)),
+    ...Object.values(market.sellers?.areaWaitingList ?? {}),
     ...(market.marketing?.campaignEmails === undefined
       ? []
       : [market.marketing.campaignEmails.linkOrigin]),
@@ -1458,6 +1462,12 @@ const sellersSchema = z
         purge: z.boolean(),
       })
       .optional(),
+    /**
+     * The pages the mails of the waiting list open (seller sign-up journey PR 1.4), on the storefront:
+     * `listPage` confirms an address or takes it off the list (`<page>#<token>`), `signUpPage` is where
+     * a seller signs up. Left out: the Market has no waiting list.
+     */
+    areaWaitingList: z.strictObject({ listPage: pageUrl, signUpPage: pageUrl }).optional(),
     /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.

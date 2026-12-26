@@ -25,6 +25,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
 | **How long applications of sellers are kept** | How many months we keep the file of a seller who was never approved: one number for unfinished applications, one for rejected ones | Not yet. This clean-up is switched off, so nothing is deleted |
+| **How long the seller waiting list is kept** | How many months we keep the email address of a person who asked to hear when their area opens to sellers, counted from the day they confirmed it. It goes sooner when the area opens or the person leaves | Yes, once seller sign-up is open |
 | **How long the email mark of a deleted account is kept** | How many days we remember, in a form nobody can read back, that an address had an account. It stops a second welcome reward | Yes, for accounts deleted from the start of the rule on |
 | **How long sign-in records are kept** | How many days we keep when and from where an account signed in | Yes |
 | **How long accounts without a verified email are kept** | How many days an account waits for its email to be verified | Yes. After that the account is deleted |

@@ -22,6 +22,23 @@ import {
   SELLERS_WORK_QUEUE_COUNT_READER,
   type SellersWorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
+import {
+  AREA_WAITING_POLICY,
+  AREA_WAITING_SECRETS,
+  AREA_WAITING_STORE,
+  type AreaWaitingPolicy,
+  type AreaWaitingSecrets,
+  type AreaWaitingStore,
+} from '../application/ports/area-waiting';
+import {
+  HmacAreaWaitingSecrets,
+  PlatformAreaWaitingPolicy,
+  PrismaAreaWaitingStore,
+} from './area-waiting-adapters';
+import {
+  SELLER_SIGN_UP_SWITCH,
+  type SellerSignUpSwitch,
+} from '../../../platform/market-config/seller-sign-up-switch';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -536,13 +553,42 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: Symbol('sellers:retention-counters'),
-    inject: [MarketRegistry, UNIT_OF_WORK, TAX_EVIDENCE_REPOSITORY, RetentionCounters],
+    inject: [
+      MarketRegistry,
+      UNIT_OF_WORK,
+      TAX_EVIDENCE_REPOSITORY,
+      AREA_WAITING_STORE,
+      RetentionCounters,
+    ],
     useFactory: (
       markets: MarketRegistry,
       unitOfWork: UnitOfWork,
       evidence: TaxEvidenceRepository,
+      waiting: AreaWaitingStore,
       counters: RetentionCounters,
-    ): true => registerSellerRetentionCounters({ markets, unitOfWork, evidence, counters }),
+    ): true =>
+      registerSellerRetentionCounters({ markets, unitOfWork, evidence, waiting, counters }),
+  },
+  // Seller sign-up journey PR 1.4: the waiting list of areas that take no sellers yet.
+  {
+    provide: AREA_WAITING_STORE,
+    inject: [PrismaService, SUBJECT_KEY_SERVICE],
+    useFactory: (prisma: PrismaService, keys: SubjectKeyService): AreaWaitingStore =>
+      new PrismaAreaWaitingStore(prisma, keys),
+  },
+  {
+    provide: AREA_WAITING_SECRETS,
+    inject: [SELLERS_SECRET],
+    useFactory: (secret: Uint8Array): AreaWaitingSecrets => new HmacAreaWaitingSecrets(secret),
+  },
+  {
+    provide: AREA_WAITING_POLICY,
+    inject: [MarketRegistry, RETENTION_PERIODS, SELLER_SIGN_UP_SWITCH],
+    useFactory: (
+      markets: MarketRegistry,
+      periods: RetentionPeriods,
+      signUp: SellerSignUpSwitch,
+    ): AreaWaitingPolicy => new PlatformAreaWaitingPolicy(markets, periods, signUp),
   },
   {
     provide: TAX_REASON_CIPHER,

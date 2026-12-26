@@ -20,6 +20,7 @@ import {
   AREAS_PATH,
   type AreaSwitched,
   type AreaSwitches,
+  type WaitingOutside,
   type AreaSwitchName,
   type AreaSwitchRow,
   editAreaHref,
@@ -280,6 +281,11 @@ export function ServiceAreaNamesPanel({
                         <td className="px-3 py-3 align-top tabular-nums max-sm:mt-2 max-sm:block max-sm:p-0 sm:text-end sm:rtl:text-start">
                           <span className="text-fg-muted sm:sr-only">{t('col.sellers')}: </span>
                           {sw === null ? '-' : sw.sellerCount}
+                          {(sw?.waitingCount ?? 0) > 0 ? (
+                            <div className="text-fg-muted">
+                              {t('waiting.in-area', { count: sw!.waitingCount! })}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="px-3 py-3 align-top max-sm:mt-3 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:p-0">
                           <span className="text-fg-muted sm:hidden">{t('col.sign-up')}</span>
@@ -343,6 +349,9 @@ export function ServiceAreaNamesPanel({
               </table>
             </div>
           )}
+          {switches === null || (switches.waitingOutside?.count ?? 0) === 0 ? null : (
+            <WaitingOutsideAreas waiting={switches.waitingOutside!} />
+          )}
         </div>
       </SettingsSection>
       {editingArea === null ? null : (
@@ -385,5 +394,19 @@ export function ServiceAreaNamesPanel({
         />
       ) : null}
     </SettingsPage>
+  );
+}
+
+/** People on the seller waiting list in postcodes that no area has: numbers, never who. */
+function WaitingOutsideAreas({ waiting }: { readonly waiting: WaitingOutside }) {
+  const t = useTranslations('serviceAreas.waiting');
+  const locale = useLocale();
+  const shown = waiting.postcodes.map(({ postcode, count }) => t('postcode', { postcode, count }));
+  return (
+    <section className="text-sm">
+      <h3 className="font-medium text-fg">{t('outside-title')}</h3>
+      <p className="text-fg-muted">{t('outside', { count: waiting.count })}</p>
+      <p className="text-fg-muted">{t('postcodes', { list: partsText(shown, locale, ', ') })}</p>
+    </section>
   );
 }
