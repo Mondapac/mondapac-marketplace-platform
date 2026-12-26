@@ -110,7 +110,7 @@ jobs:
         run: docker compose config --quiet
 
       # Typecheck, lint, architecture boundaries and the up -> down -> up migration check. The
-      # tests run in parallel jobs below: api-tests (the API's unit tests, three parts),
+      # tests run in parallel jobs below: api-tests (the API's unit tests, five parts),
       # package-tests (every other workspace package) and db-tests (three parts). Together they
       # are `pnpm verify`, the command developers run locally. One job running all of it took
       # 20-30 minutes (owner decisions 2026-10-29 and 2026-11-06: split the tests).
@@ -361,10 +361,14 @@ jobs:
         run: pnpm exec prettier --check .
 
   # The API's unit and e2e tests (`pnpm test:api`, the API part of `pnpm test`), split by spec
-  # file into three parts that run in parallel (Jest --shard). Every spec file runs in exactly one
+  # file into five parts that run in parallel (Jest --shard). Every spec file runs in exactly one
   # part. Same service, roles and environment as the verify job, where these tests ran before.
+  # Five, not three (2026-12-26): of three parts the slowest took up to 27 of its 30 minutes, and a
+  # slow runner reached the limit with no failing test. Jest splits by file count, not by time, so
+  # of four parts one would still hold about 20 minutes. To change the number, change `shard`, the
+  # job and step names and the `--shard` total together, or files are left out.
   api-tests:
-    name: API tests (region ${{ matrix.region.name }}, Node ${{ matrix.node.label }}, part ${{ matrix.shard }}/3)
+    name: API tests (region ${{ matrix.region.name }}, Node ${{ matrix.node.label }}, part ${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -376,7 +380,7 @@ jobs:
           - name: au
             hosted_markets: AU
         node: ${{ fromJSON(github.event_name == 'pull_request' && '[{"label":".nvmrc","version-file":".nvmrc"}]' || '[{"label":"minimum","version":"24.20.0"},{"label":".nvmrc","version-file":".nvmrc"}]') }}
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
 
     services:
       # Same service as the verify job.
@@ -434,8 +438,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: API tests (part ${{ matrix.shard }} of 3)
-        run: pnpm db:generate && pnpm test:api --shard=${{ matrix.shard }}/3
+      - name: API tests (part ${{ matrix.shard }} of 5)
+        run: pnpm db:generate && pnpm test:api --shard=${{ matrix.shard }}/5
         env:
           MIGRATION_DATABASE_URL: postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac
 
