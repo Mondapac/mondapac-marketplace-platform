@@ -18,6 +18,7 @@ export function DiscountStatus({
   readonly enabled: boolean;
   readonly waitingFor: DiscountsWait | null;
 }) {
+  // messages: by caller
   const t = useTranslations(messages);
   const state =
     waitingFor === null ? (enabled ? 'on' : 'off') : enabled ? 'waiting-on' : 'waiting-off';
