@@ -6,6 +6,8 @@ import type {
   AdminProductRow,
   AdminProductSort,
   AdminProductStatus,
+  AdminProductTax,
+  AdminProductTaxFilter,
   AdminProductsFilter,
   AdminProductsPageResult,
   AdminProductsReader,
@@ -13,8 +15,11 @@ import type {
   SortDirection,
 } from '../application/ports/admin-products.reader';
 import { productWithWarnedPhoto } from './photo-attention.where';
+import { readTaxDefaultsFrom, type TaxDefaultsRead } from './tax-defaults.read';
+import type { CatalogMarketPolicy } from '../application/ports/catalog-market-policy';
 import { categorySubtreeIds } from '../domain/category-admin-tree';
 import type { ProductScope, ProductStatus } from '../domain/product';
+import { countingAcceptance, productTaxCheck, type AcceptedTaxPair } from '../domain/product-tax';
 import type { TopicStatus } from '../domain/topic';
 
 const toInstant = (date: Date): Temporal.Instant =>
@@ -42,12 +47,62 @@ const viaShownRevision = (
 /** The most category ids one subtree filter names: a whole Market tree is far below it. */
 const SUBTREE_MAX = 10_000;
 
+/** One of the branches, or no product at all without any: Prisma leaves an empty `OR` out. */
+const anyOf = (
+  branches: readonly Prisma.CatalogProductWhereInput[],
+): Prisma.CatalogProductWhereInput =>
+  branches.length === 0 ? { id: { in: [] } } : { OR: [...branches] };
+
+/**
+ * The published products whose tax category is another one than their main category gives now
+ * (ADR-0073 decision 8), without a stored flag: the values in force are resolved in memory, and
+ * each becomes one branch over the categories that give it. An acceptance counts only for the
+ * exact pair, so every tax category the Market offers is asked with the value of the branch.
+ */
+function taxWhere(
+  market: MarketContext,
+  tax: AdminProductTaxFilter,
+  { categoriesByDefault }: TaxDefaultsRead,
+  offered: readonly string[],
+): Prisma.CatalogProductWhereInput {
+  const { marketId } = market;
+  return {
+    status: 'published',
+    ...anyOf(
+      [...categoriesByDefault].map(([categoryTaxCode, categoryIds]) => {
+        const accepted = anyOf(
+          offered
+            .filter((taxCategoryCode) => taxCategoryCode !== categoryTaxCode)
+            .map((taxCategoryCode) => ({
+              publishedRevision: { is: { taxCategoryCode } },
+              taxAcceptances: {
+                some: { marketId, endedAt: null, taxCategoryCode, categoryTaxCode },
+              },
+            })),
+        );
+        return {
+          publishedRevision: {
+            is: {
+              taxCategoryCode: { not: categoryTaxCode },
+              categories: {
+                some: { marketId, isPrimary: true, categoryId: { in: [...categoryIds] } },
+              },
+            },
+          },
+          AND: [tax === 'accepted' ? accepted : { NOT: accepted }],
+        };
+      }),
+    ),
+  };
+}
+
 function whereOf(
   market: MarketContext,
   filter: AdminProductsFilter,
   categoryIds: readonly string[] | null,
+  tax: Prisma.CatalogProductWhereInput | null,
 ): Prisma.CatalogProductWhereInput {
-  const and: Prisma.CatalogProductWhereInput[] = [];
+  const and: Prisma.CatalogProductWhereInput[] = tax === null ? [] : [tax];
   if (categoryIds !== null) {
     and.push(viaShownRevision({ categories: { some: { categoryId: { in: [...categoryIds] } } } }));
   } else if (filter.categoryId !== null) {
@@ -85,6 +140,16 @@ function whereOf(
   };
 }
 
+const taxOf = (
+  taxCategoryCode: string,
+  categoryTaxCode: string | null,
+  accepted: AcceptedTaxPair | null,
+): AdminProductTax => ({
+  taxCategoryCode,
+  categoryTaxCode,
+  check: productTaxCheck(taxCategoryCode, categoryTaxCode, accepted),
+});
+
 interface Picked {
   readonly id: string;
   readonly shownRevisionId: string | null;
@@ -97,7 +162,24 @@ interface Picked {
  * that order is made in memory over the matching products (at most {@link NAME_SORT_LIMIT}).
  */
 export class PrismaAdminProductsReader implements AdminProductsReader {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly policy: Pick<CatalogMarketPolicy, 'taxCategoryCodes'>,
+  ) {}
+
+  #taxDefaults(market: MarketContext): Promise<TaxDefaultsRead> {
+    return readTaxDefaultsFrom(this.prisma, market, this.policy.taxCategoryCodes(market));
+  }
+
+  /** The tax condition of a filter, resolved in the caller's unit; null without one. */
+  async #tax(
+    market: MarketContext,
+    filter: AdminProductsFilter,
+  ): Promise<Prisma.CatalogProductWhereInput | null> {
+    if (filter.tax === null) return null;
+    const defaults = await this.#taxDefaults(market);
+    return taxWhere(market, filter.tax, defaults, this.policy.taxCategoryCodes(market));
+  }
 
   /**
    * The category ids a subtree filter names (the category, everything under it and what was merged
@@ -117,7 +199,12 @@ export class PrismaAdminProductsReader implements AdminProductsReader {
     market: MarketContext,
     filter: AdminProductsFilter,
   ): Promise<Prisma.CatalogProductWhereInput> {
-    return whereOf(market, filter, await this.#subtree(market, filter));
+    return whereOf(
+      market,
+      filter,
+      await this.#subtree(market, filter),
+      await this.#tax(market, filter),
+    );
   }
 
   async counts(
@@ -126,12 +213,15 @@ export class PrismaAdminProductsReader implements AdminProductsReader {
   ): Promise<readonly number[]> {
     const tx = this.prisma.tx(market);
     const counts: number[] = [];
-    // The tabs share one selector: the subtree is read once per category asked.
+    // The tabs share one selector: the subtree and the tax rules are read once per value asked.
+    const taxes = new Map<string, Prisma.CatalogProductWhereInput | null>();
     const subtrees = new Map<string, Promise<string[] | null>>();
     for (const filter of filters) {
       const key = `${filter.categoryId ?? ''}/${filter.includeSubcategories}`;
       if (!subtrees.has(key)) subtrees.set(key, this.#subtree(market, filter));
-      const where = whereOf(market, filter, await subtrees.get(key)!);
+      const taxKey = filter.tax ?? '';
+      if (!taxes.has(taxKey)) taxes.set(taxKey, await this.#tax(market, filter));
+      const where = whereOf(market, filter, await subtrees.get(key)!, taxes.get(taxKey)!);
       counts.push(await tx.catalogProduct.count({ where }));
     }
     return counts;
@@ -311,7 +401,15 @@ export class PrismaAdminProductsReader implements AdminProductsReader {
     const tx = this.prisma.tx(market);
     const products = await tx.catalogProduct.findMany({
       where: { marketId: market.marketId, id: { in: picked.map((row) => row.id) } },
+      include: {
+        taxAcceptances: {
+          where: { endedAt: null },
+          select: { taxCategoryCode: true, categoryTaxCode: true },
+        },
+      },
     });
+    const taxDefaults = await this.#taxDefaults(market);
+    const offered = this.policy.taxCategoryCodes(market);
     const byId = new Map(products.map((row) => [row.id, row]));
     const revisionIds = picked.flatMap((row) =>
       row.shownRevisionId === null ? [] : [row.shownRevisionId],
@@ -323,6 +421,7 @@ export class PrismaAdminProductsReader implements AdminProductsReader {
             where: { marketId: market.marketId, id: { in: revisionIds } },
             select: {
               id: true,
+              taxCategoryCode: true,
               texts: { where: { locale }, select: { name: true } },
               categories: { orderBy: { position: 'asc' }, take: 1, select: { categoryId: true } },
               topics: {
@@ -402,6 +501,15 @@ export class PrismaAdminProductsReader implements AdminProductsReader {
             ? 'paused'
             : row.status) as AdminProductStatus,
           offerCount: offersOf.get(row.id) ?? 0,
+          // The shown revision of a published product is its published one.
+          tax:
+            row.status !== 'published' || revision === undefined
+              ? null
+              : taxOf(
+                  revision.taxCategoryCode,
+                  categoryId === null ? null : taxDefaults.defaultOf(categoryId),
+                  countingAcceptance(row.taxAcceptances[0] ?? null, offered),
+                ),
           updatedAt: toInstant(row.lastChangedAt),
           createdAt: toInstant(row.createdAt),
         },

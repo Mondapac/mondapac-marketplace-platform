@@ -45,6 +45,52 @@ export function taxReasonOf(raw: unknown): TaxReason {
 export const taxDiffers = (taxCategoryCode: string, categoryDefault: string | null): boolean =>
   categoryDefault !== null && categoryDefault !== taxCategoryCode;
 
+/** The two tax categories an admin accepted as different (tax section PR 1.5). */
+export interface AcceptedTaxPair {
+  readonly taxCategoryCode: string;
+  readonly categoryTaxCode: string;
+}
+
+/**
+ * Whether an accepted difference still covers a product: exactly the pair that was judged. Another
+ * tax category of the product, or another value of its category, is a new difference.
+ */
+export const taxAccepted = (
+  accepted: AcceptedTaxPair | null,
+  taxCategoryCode: string,
+  categoryDefault: string | null,
+): boolean =>
+  accepted !== null &&
+  accepted.taxCategoryCode === taxCategoryCode &&
+  accepted.categoryTaxCode === categoryDefault;
+
+/**
+ * The acceptance that counts now: none for a tax category the Market no longer offers, which only a
+ * correction of the product solves.
+ */
+export const countingAcceptance = <T extends AcceptedTaxPair>(
+  accepted: T | null,
+  offered: readonly string[],
+): T | null => (accepted !== null && offered.includes(accepted.taxCategoryCode) ? accepted : null);
+
+/** A published product against its category; `not-set`: the category gives no value. */
+export const PRODUCT_TAX_CHECKS = ['same', 'differs', 'accepted', 'not-set'] as const;
+export type ProductTaxCheck = (typeof PRODUCT_TAX_CHECKS)[number];
+
+export function productTaxCheck(
+  taxCategoryCode: string,
+  categoryDefault: string | null,
+  accepted: AcceptedTaxPair | null,
+): ProductTaxCheck {
+  if (categoryDefault === null) return 'not-set';
+  if (!taxDiffers(taxCategoryCode, categoryDefault)) return 'same';
+  return taxAccepted(accepted, taxCategoryCode, categoryDefault) ? 'accepted' : 'differs';
+}
+
+/** Where a difference was accepted: with the approval of a version, or in the Products list. */
+export const TAX_ACCEPTANCE_SOURCES = ['review', 'list'] as const;
+export type TaxAcceptanceSource = (typeof TAX_ACCEPTANCE_SOURCES)[number];
+
 /** The parts of the published revision that decided its tax category. */
 interface TaxBasis {
   readonly taxCategoryCode: string;
@@ -75,3 +121,28 @@ export function revisionTaxReason(input: {
     published.categoryIds[0] === content.categoryIds[0];
   return unchanged ? parsed : { ok: false, code: 'required' };
 }
+
+/**
+ * Whether the reviewer of a version need not judge its difference again: an admin accepted exactly
+ * this pair, and the version keeps the tax category, the main category and the name that are
+ * published. A renamed product may be another thing, so its difference is judged again.
+ */
+export const acceptanceStands = (input: {
+  readonly content: TaxBasis;
+  readonly published: {
+    readonly taxCategoryCode: string;
+    readonly categoryId: string | null;
+  } | null;
+  readonly accepted: AcceptedTaxPair | null;
+  readonly categoryDefault: string | null;
+  readonly nameChanged: boolean;
+}): boolean => {
+  const { content, published, accepted, categoryDefault } = input;
+  return (
+    !input.nameChanged &&
+    published !== null &&
+    published.taxCategoryCode === content.taxCategoryCode &&
+    published.categoryId === (content.categoryIds[0] ?? null) &&
+    taxAccepted(accepted, content.taxCategoryCode, categoryDefault)
+  );
+};

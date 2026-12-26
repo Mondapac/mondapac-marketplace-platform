@@ -83,6 +83,7 @@ const SELECTOR_KEYS = new Set([
   'brandTextKey',
   'includeSubcategories',
   'photo',
+  'tax',
 ]);
 
 const STATUS_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -254,6 +255,22 @@ export class AdminProductsExport extends UseCase<
   }
 }
 
+/** What the check says, with the tax category code the main category gives. */
+function taxCheckCell(tax: AdminProductRow['tax']): string {
+  switch (tax?.check) {
+    case undefined:
+      return '';
+    case 'same':
+      return 'Same as category';
+    case 'not-set':
+      return 'No category value to compare';
+    case 'differs':
+      return `Differs from category (${tax.categoryTaxCode})`;
+    case 'accepted':
+      return `Accepted difference (category: ${tax.categoryTaxCode})`;
+  }
+}
+
 function cellOf(
   column: ExportColumn,
   row: AdminProductRow,
@@ -275,6 +292,10 @@ function cellOf(
     case 'tags':
       // The names in the Market default language, in the order entered; a spreadsheet cell.
       return row.topics.map((topic) => topic.name ?? topic.slug).join('; ');
+    case 'tax':
+      return row.tax?.taxCategoryCode ?? '';
+    case 'tax-check':
+      return taxCheckCell(row.tax);
     case 'seller':
       return row.ownerSellerId === null ? 'Platform' : (names.get(row.ownerSellerId) ?? '');
   }

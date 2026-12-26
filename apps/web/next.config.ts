@@ -16,6 +16,9 @@ const config: NextConfig = {
   // The API makes every photo size, so the built-in image optimizer (/_next/image) is off; the
   // proxy also answers 404 for that path. Product image studio, phase 0.
   images: { unoptimized: true },
+  // Two root layouts (the shop and checkout), so an unknown address has its own 404 document:
+  // app/global-not-found.tsx.
+  experimental: { globalNotFound: true },
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,
   headers() {

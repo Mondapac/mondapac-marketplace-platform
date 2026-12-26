@@ -63,7 +63,7 @@ vi.mock('../src/reviews/reviews-source.ts', () => ({
 }));
 
 const { resolveProduct } = await import('../src/storefront/product-route.ts');
-const page = await import('../app/p/[id]/page.tsx');
+const page = await import('../app/(shop)/p/[id]/page.tsx');
 
 const outcome = async (promise: Promise<unknown>): Promise<string> => {
   try {

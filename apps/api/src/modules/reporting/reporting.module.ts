@@ -30,10 +30,26 @@ import {
   GUEST_SIGN_UP_STORE,
   type GuestSignUpStore,
 } from './application/ports/guest-sign-up-store';
+import {
+  SELLER_SIGN_UP_SOURCES,
+  type SellerSignUpSources,
+} from './application/ports/seller-sign-up-sources';
+import {
+  SELLER_SIGN_UP_STORE,
+  type SellerSignUpStore,
+} from './application/ports/seller-sign-up-store';
+import { SyncSellerSignUps } from './application/use-cases/sync-seller-sign-ups.use-case';
+import { ViewMarketplaceSellerSignUps } from './application/use-cases/view-marketplace-seller-sign-ups.use-case';
+import { FacadeSellerSignUpSources } from './infrastructure/facade-seller-sign-up-sources';
+import { syncSellerSignUpsJob } from './presentation/jobs/sync-seller-sign-ups.job';
 import { RollUpGuestSignUps } from './application/use-cases/roll-up-guest-sign-ups.use-case';
 import { FacadeGuestSignUpSources } from './infrastructure/facade-guest-sign-up-sources';
 import { rollUpGuestSignUpsJob } from './presentation/jobs/roll-up-guest-sign-ups.job';
-import { IdentityModule } from '../identity';
+import {
+  IDENTITY_SELLER_SIGN_UP_JOURNEYS,
+  IdentityModule,
+  type SellerSignUpJourneysFacade,
+} from '../identity';
 import {
   IDENTITY_SIGN_UP_SOURCES,
   type SignUpSourcesFacade,
@@ -170,7 +186,13 @@ import { ViewDeliveryReport } from './application/use-cases/view-delivery-report
 import { ViewMarketplaceDeliveryCosts } from './application/use-cases/view-marketplace-delivery-costs.use-case';
 import { FacadeDeliveryReportLabels } from './infrastructure/facade-delivery-report-labels';
 import { DeliveryReportController } from './presentation/delivery-report.controller';
-import { SELLERS_FACADE, SellersModule, type SellersFacade } from '../sellers';
+import {
+  SELLER_SETUP_PROGRESS,
+  SELLERS_FACADE,
+  SellersModule,
+  type SellersFacade,
+  type SellerSetupProgressReader,
+} from '../sellers';
 import { LedgerRecorder } from './application/ledger-recorder';
 import type {
   LedgerBackfillDependencies,
@@ -933,6 +955,38 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ) => new RollUpGuestSignUps(gate, { unitOfWork, store, sources, clock }),
     },
+    // Seller sign-up 4.2: the hourly sync of the seller sign-ups and the funnel's read.
+    {
+      provide: SELLER_SIGN_UP_SOURCES,
+      inject: [IDENTITY_SELLER_SIGN_UP_JOURNEYS, SELLER_SETUP_PROGRESS, CATALOG_FACADE],
+      useFactory: (
+        identity: SellerSignUpJourneysFacade,
+        sellers: SellerSetupProgressReader,
+        catalog: CatalogFacade,
+      ): SellerSignUpSources => new FacadeSellerSignUpSources(identity, sellers, catalog),
+    },
+    {
+      provide: SyncSellerSignUps,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLER_SIGN_UP_STORE, SELLER_SIGN_UP_SOURCES, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        store: SellerSignUpStore,
+        sources: SellerSignUpSources,
+        clock: Clock,
+      ) => new SyncSellerSignUps(gate, { unitOfWork, store, sources, clock }),
+    },
+    {
+      provide: ViewMarketplaceSellerSignUps,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLER_SIGN_UP_STORE, MARKET_ZONE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: SellerSignUpStore,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewMarketplaceSellerSignUps(gate, { unitOfWork, reader, zone, clock }),
+    },
     // Zero-result searches (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: SEARCH_SOURCES,
@@ -1261,6 +1315,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceShopReferrals,
         ViewMarketplaceSellerOrders,
         ViewMarketplaceSellerSales,
+        ViewMarketplaceSellerSignUps,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -1297,6 +1352,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         shopReferrals: ViewMarketplaceShopReferrals,
         sellerOrders: ViewMarketplaceSellerOrders,
         sellerSales: ViewMarketplaceSellerSales,
+        sellerSignUps: ViewMarketplaceSellerSignUps,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -1327,6 +1383,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
             shopReferrals,
           },
           { orders: sellerOrders, sales: sellerSales },
+          sellerSignUps,
           { zone, clock },
         ),
     },
@@ -1401,6 +1458,9 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     ),
     registerJobsFrom('reporting', [RollUpGuestSignUps], (rollUp: RollUpGuestSignUps) => [
       rollUpGuestSignUpsJob(rollUp),
+    ]),
+    registerJobsFrom('reporting', [SyncSellerSignUps], (sync: SyncSellerSignUps) => [
+      syncSellerSignUpsJob(sync),
     ]),
   ],
   exports: [REPORTING_KPI_FACADE],

@@ -1,7 +1,8 @@
 // The storefront's Content-Security-Policy. The checkout takes card details in Stripe's fields
-// (PCI DSS 4.0 6.4.3: only scripts the page means to run), and a buyer reaches it from the cart
-// page, the cart drawer or the assistant without loading a new document, so the policy in force
-// on the checkout is the one of the first page loaded: every page gets it. Scripts run only from
+// (PCI DSS 4.0 6.4.3: only scripts the page means to run). It is a document of its own (two root
+// layouts, src/shell/site-document.tsx), so what a shop page loaded is never beside those fields,
+// and the policy in force there is the one of the checkout's own answer. Today every page gets the
+// same policy. Scripts run only from
 // this site with the request's nonce (Next.js puts it on its own scripts) or from Stripe; Stripe,
 // the Google Fonts stylesheet and its font files, and the product photo origin are the only
 // other origins. A new third-party script, frame or connection on any page needs its origin

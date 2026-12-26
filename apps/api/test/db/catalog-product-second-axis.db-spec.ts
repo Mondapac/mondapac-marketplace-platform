@@ -35,6 +35,7 @@ import { FakeClaimEvaluator, allowedDecision } from '../support/catalog-tag-fake
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
+import { MemoryTaxAcceptances } from '../support/product-tax-acceptances';
 import { emptyCategoryTree, fixedTaxRules } from '../support/category-tax';
 
 // Add a second axis (variants V9b) on PostgreSQL, for both Market fixtures: a Configurable product
@@ -255,6 +256,8 @@ describe.each(TEST_MARKETS)(
       approve = new ProductRevisionApprove(gate, {
         treeReader: emptyCategoryTree,
         taxRules: fixedTaxRules(),
+        taxAcceptances: new MemoryTaxAcceptances(),
+        ids: { next: <K extends string>() => uuid7() as Id<K> },
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,

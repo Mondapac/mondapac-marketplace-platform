@@ -14,7 +14,7 @@ import {
   StoreAnswerRefused,
 } from '../src/storefront/real-sellers.ts';
 import { loadStoreImage } from '../src/storefront/source.ts';
-import { GET } from '../app/s/[slug]/images/[imageId]/[size]/route.ts';
+import { GET } from '../app/(shop)/s/[slug]/images/[imageId]/[size]/route.ts';
 
 // The store's About text, logo and banner on the buyer site: the strict reading of the API's
 // answer, the picture read and its route, and the pages with and without them.

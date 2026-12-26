@@ -7919,6 +7919,27 @@
     }
   },
   {
+    "action": "catalog.product.tax-difference-accepted",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "acceptanceId": "id",
+      "reasonGiven": "boolean"
+    }
+  },
+  {
+    "action": "catalog.product.tax-difference-reopened",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "acceptanceId": "id"
+    },
+    "after": null
+  },
+  {
     "action": "catalog.platform-category.age-rule-changed",
     "targetType": "catalog.platform-category",
     "targetId": "id",

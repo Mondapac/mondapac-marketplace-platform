@@ -7,6 +7,7 @@ sources:
   - docs/adr/0034-*.md
   - apps/seller/package.json
   - apps/web/package.json
+  - apps/web/app/*/layout.tsx
 ---
 
 import Layers from '../../../../components/diagrams/Layers.astro';
@@ -119,6 +120,23 @@ What the app server does, and what it does not do:
     },
   ]}
 />
+
+## The buyer site is two documents
+
+The pages of the buyer site are in two folders, and each folder has its own root layout:
+
+| Folder                    | Pages                             |
+| ------------------------- | --------------------------------- |
+| `apps/web/app/(shop)`     | Every page of the shop, also Cart |
+| `apps/web/app/(checkout)` | Checkout and the pages after Pay  |
+
+Next.js loads a new page when the buyer goes from one folder to the other. So a script that a shop page loaded is never beside the card fields. The web addresses do not show the folder names.
+
+Three rules follow:
+
+- Never add `apps/web/app/layout.tsx`. It would join the two documents again.
+- What must survive the way to checkout is kept by the API or in the browser tab, not only in the memory of the page. `apps/web/src/shell/tab-state.ts` holds the notes of the tab.
+- Never add a `loading.tsx` in `apps/web/app/(checkout)`. It saves no time there, and React could draw the page twice.
 
 ## Hiding is not protecting
 

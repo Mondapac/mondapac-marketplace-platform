@@ -272,6 +272,7 @@
   { "name": "catalog.seed-cultures", "rule": "system" },
   { "name": "catalog.sell-unit-labels", "rule": "anonymous" },
   { "name": "catalog.seller-product-owners", "rule": "system" },
+  { "name": "catalog.sellers-first-on-sale", "rule": "system" },
   { "name": "catalog.sellers-with-products", "rule": "system" },
   { "name": "catalog.send-attribute-suggestion-notices", "rule": "system" },
   { "name": "catalog.send-brand-merge-notices", "rule": "system" },
@@ -797,6 +798,7 @@
   { "name": "identity.seed-roles", "rule": "system" },
   { "name": "identity.seller-access-of", "rule": "anonymous" },
   { "name": "identity.seller-access-of-system", "rule": "system" },
+  { "name": "identity.seller-sign-ups-started-since", "rule": "system" },
   { "name": "identity.send-credit-confirmation-mail", "rule": "system" },
   { "name": "identity.send-email-change-requested-mail", "rule": "system" },
   { "name": "identity.send-email-changed-mail", "rule": "system" },
@@ -1478,6 +1480,7 @@
   { "name": "reporting.snapshot-daily-searches", "rule": "system" },
   { "name": "reporting.sync-courier-invoices", "rule": "system" },
   { "name": "reporting.sync-discount-uses", "rule": "system" },
+  { "name": "reporting.sync-seller-sign-ups", "rule": "system" },
   {
     "name": "reporting.view-seller-net-earnings",
     "rule": "permissions",
@@ -1733,6 +1736,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "sellers.seller-setup-progress", "rule": "system" },
   { "name": "sellers.seller-summaries", "rule": "anonymous" },
   { "name": "sellers.seller-summaries-system", "rule": "system" },
   { "name": "sellers.seller-tax-registration", "rule": "anonymous" },

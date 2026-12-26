@@ -178,6 +178,11 @@ import {
   SELLER_SIGN_UP_REQUEST_REPOSITORY,
   type SellerSignUpRequestRepository,
 } from '../../src/modules/identity/application/ports/seller-sign-up-request.repository';
+import {
+  SELLER_SIGN_UP_JOURNEY_REPOSITORY,
+  type SellerSignUpJourneyRepository,
+} from '../../src/modules/identity/application/ports/seller-sign-up-journey.repository';
+import type { SellerSignUpProgress } from '../../src/modules/identity/contracts/seller-sign-up-journeys.facade';
 import type { SellerSignUpRequest } from '../../src/modules/identity/domain/seller-sign-up-request';
 import {
   SIGN_IN_CHALLENGE_REPOSITORY,
@@ -291,6 +296,8 @@ export class IdentityFakes {
     string,
     { request: SellerSignUpRequest; holder: string; codeHash: string | null }
   >();
+  /** How far seller sign-ups got (seller sign-up 4.2), by the id of their current request. */
+  readonly sellerSignUpJourneys = new Map<string, SellerSignUpProgress & { marketId: string }>();
   /** Credit confirmation codes by id (marketing 3.1e), and when an account's sign-in changed. */
   readonly creditCodes = new Map<
     string,
@@ -411,6 +418,7 @@ export class IdentityFakes {
     this.challenges.clear();
     this.emailCodes.clear();
     this.sellerSignUps.clear();
+    this.sellerSignUpJourneys.clear();
     this.creditCodes.clear();
     this.signInChanges.clear();
     this.invitations.clear();
@@ -2332,6 +2340,48 @@ export class IdentityFakes {
     return Promise.resolve(true);
   }
 
+  private changeJourney(
+    marketId: string,
+    requestId: string,
+    change: (journey: SellerSignUpProgress) => Partial<SellerSignUpProgress>,
+  ): Promise<void> {
+    const journey = this.sellerSignUpJourneys.get(requestId);
+    if (journey?.marketId === marketId) {
+      this.sellerSignUpJourneys.set(requestId, { ...journey, ...change(journey) });
+    }
+    return Promise.resolve();
+  }
+
+  readonly sellerSignUpJourneyRepository: SellerSignUpJourneyRepository = {
+    asked: ({ marketId }, { id, requestId, replaces, at }) => {
+      const open = replaces === null ? undefined : this.sellerSignUpJourneys.get(replaces);
+      if (open?.marketId === marketId && open.sellerId === null && !open.hadAccount) {
+        this.sellerSignUpJourneys.delete(replaces!);
+        this.sellerSignUpJourneys.set(requestId, open);
+      } else {
+        this.sellerSignUpJourneys.set(requestId, {
+          marketId,
+          signUpId: id,
+          startedAt: at,
+          emailProvenAt: null,
+          sellerId: null,
+          hadAccount: false,
+        });
+      }
+      return Promise.resolve();
+    },
+    emailProven: ({ marketId }, requestId, at) =>
+      this.changeJourney(marketId, requestId, ({ emailProvenAt }) => ({
+        emailProvenAt: emailProvenAt ?? at,
+      })),
+    accountMade: ({ marketId }, requestId, sellerId) =>
+      this.changeJourney(marketId, requestId, () => ({ sellerId })),
+    hadAccount: ({ marketId }, requestId) =>
+      this.changeJourney(marketId, requestId, () => ({ hadAccount: true })),
+    startedSince: () => Promise.reject(new Error('not faked')),
+    purgeStartedBefore: () => Promise.resolve(0),
+  };
+
   readonly sellerSignUpRepository: SellerSignUpRequestRepository = {
     findByEmail: (market, emailNormalized) =>
       Promise.resolve(
@@ -2855,6 +2905,8 @@ export class IdentityFakes {
       .useValue(this.emailSignInCodeRepository)
       .overrideProvider(SELLER_SIGN_UP_REQUEST_REPOSITORY)
       .useValue(this.sellerSignUpRepository)
+      .overrideProvider(SELLER_SIGN_UP_JOURNEY_REPOSITORY)
+      .useValue(this.sellerSignUpJourneyRepository)
       .overrideProvider(INVITATION_REPOSITORY)
       .useValue(this.invitationRepository)
       .overrideProvider(MAIL_TRANSPORT)

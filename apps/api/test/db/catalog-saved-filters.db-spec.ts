@@ -119,7 +119,7 @@ describe.each(TEST_MARKETS)('catalog saved filters in market %s (database)', (co
     remove = new SavedFilterDelete(gate, { ...base, audit });
     list = new SavedFiltersList(gate, {
       ...base,
-      adminProductsReader: new PrismaAdminProductsReader(db.service),
+      adminProductsReader: new PrismaAdminProductsReader(db.service, policy),
       policy,
     });
   });

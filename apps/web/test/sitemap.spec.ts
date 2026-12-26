@@ -68,7 +68,7 @@ vi.mock('next-intl/server', async () => {
 });
 
 const { default: robots } = await import('../app/robots.ts');
-const { GET: feedRoute } = await import('../app/blog/rss.xml/route.ts');
+const { GET: feedRoute } = await import('../app/(shop)/blog/rss.xml/route.ts');
 const { clearSitemapCache, CACHE_MS } = await import('../src/seo/sitemap.ts');
 const { GET: indexRoute } = await import('../app/sitemap.xml/route.ts');
 const { GET: childRoute } = await import('../app/sitemaps/[name]/route.ts');

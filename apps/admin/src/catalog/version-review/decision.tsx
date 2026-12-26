@@ -46,7 +46,7 @@ export function DecisionCard({
   readonly csrfToken: string;
   /** The photos of the version did not load: Approve waits, since a check is about them. */
   readonly photosMissing?: boolean;
-  /** The tax category is not the one the category gives: an approval needs the reviewer's reason. */
+  /** The tax category is not the one the category gives and that is not accepted: approving needs a reason. */
   readonly taxDiffers?: boolean;
   /** What the category gave on this page: the reason is about it. */
   readonly taxDefaultSeen?: string | null;

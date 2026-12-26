@@ -15,6 +15,7 @@ import { isCouponReference } from '../cart/discount-code.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { readKeptOrder } from '../shell/tab-state.ts';
 import { CheckoutProgress } from './progress.tsx';
 import { ltr } from '../i18n/bidi.ts';
 
@@ -42,11 +43,12 @@ function PageTitle({
 
 export function PaymentNotCompleted() {
   const t = useTranslations('checkout');
-  const { customer, live, refreshCart } = useStore();
+  const { customer, live, refreshCart, cartNotOrdered } = useStore();
   // Back from the bank check: the cart is the API's again (the order was not paid).
   useEffect(() => {
+    cartNotOrdered();
     if (live) void refreshCart();
-  }, [live, refreshCart]);
+  }, [live, refreshCart, cartNotOrdered]);
   return (
     <div className="cwrap">
       <CheckoutProgress current="pay" signedIn={customer !== null} />
@@ -78,6 +80,12 @@ export function PaymentNotCompleted() {
 export const OUTCOME_READ_DELAYS_MS: readonly number[] = [
   1000, 2000, 3000, 4000, 5000, 5000, 10_000, 10_000, 15_000,
 ];
+
+/** The longest the return page waits for the cart, whose lines it keeps with the order. */
+const CART_READ_WAIT_MS = 5000;
+
+/** The same for an order read by its id alone: the page has nothing to show before the first answer. */
+const KEPT_READ_DELAYS_MS: readonly number[] = [0, ...OUTCOME_READ_DELAYS_MS];
 
 /** What the confirmation page knows of the payment: `slow` once it stopped reading. */
 export type ConfirmationState = 'confirming' | 'slow' | 'confirmed' | 'not-paid';
@@ -181,9 +189,54 @@ export function useLateReferences(
 }
 
 export function Confirmation() {
-  const { placedOrder: order, customer } = useStore();
-  if (!order || !customer) return <NoOrder />;
+  const { placedOrder: order, customer, tabRead, sessionReady } = useStore();
+  // Read once: an order that was not paid is forgotten by the page that says so.
+  const [keptId, setKeptId] = useState<string | null>();
+  useEffect(() => {
+    if (tabRead) setKeptId(readKeptOrder()?.orderId ?? null);
+  }, [tabRead]);
+  if (!customer) return sessionReady ? <NoOrder /> : null;
+  // Back from the shop, or a reload: this document only knows the id of the order it placed.
+  if (!order) {
+    if (keptId === undefined) return null;
+    if (keptId === null) return <NoOrder />;
+    return <KeptConfirmation orderId={keptId} firstName={customer.firstName} />;
+  }
   return <PlacedConfirmation order={order} firstName={customer.firstName} email={customer.email} />;
+}
+
+/** The confirmation of an order this tab placed, read again by its id (nothing else is kept). */
+function KeptConfirmation({
+  orderId,
+  firstName,
+}: {
+  readonly orderId: string;
+  readonly firstName: string;
+}) {
+  const t = useTranslations('checkout');
+  // Nothing is said of the payment before the API answered once.
+  const [asked, setAsked] = useState(false);
+  const read = useCallback(async (id: string) => {
+    const answer = await readOrderOutcome(id);
+    setAsked(true);
+    return answer;
+  }, []);
+  const { state, checkAgain } = useConfirmationState(orderId, read, KEPT_READ_DELAYS_MS);
+  const late = useLateReferences(null, orderId, state);
+  if (state === 'not-paid') return <PaymentNotCompleted />;
+  if (!asked) return null;
+  const confirmed = state === 'confirmed';
+  return (
+    <OrderReturned
+      title={
+        confirmed ? t('thanks', { name: firstName }) : t('confirming-title', { name: firstName })
+      }
+      reference={late?.reference ?? null}
+      signedIn
+      state={confirmed ? 'confirmed' : 'confirming'}
+      {...(state === 'slow' ? { onCheckAgain: checkAgain } : {})}
+    />
+  );
 }
 
 function NoOrder() {
@@ -358,34 +411,84 @@ function PlacedConfirmation({
 /**
  * The return URL of a bank check done as a full-page redirect (`/checkout/success?order=<id>`):
  * the order is confirmed when Stripe's signed event arrives, so the page says the payment is being confirmed and points to the
- * orders. The id comes from the URL and is only shown as the reference; nothing is read with it.
+ * orders. The id comes from the URL; the server reads that order as the buyer's own, or not at all.
  */
-export function PaymentReturned({ reference }: { readonly reference: string | null }) {
+export function PaymentReturned({
+  reference,
+  orderId = null,
+}: {
+  readonly reference: string | null;
+  /** The order, while the API still waits for its payment event: its lines are still in the cart. */
+  readonly orderId?: string | null;
+}) {
   const t = useTranslations('checkout');
-  const locale = useLocale();
-  const { customer, clearCart } = useStore();
+  const { customer, cartOrdered, tabRead, cartReady } = useStore();
   // The API empties the cart once Stripe's signed event confirms the order, which can come after
   // this page: reading it now could show the paid items again, so this page only clears its own.
   useEffect(() => {
-    clearCart();
-  }, [clearCart]);
+    if (!tabRead) return;
+    if (cartReady) {
+      cartOrdered(orderId);
+      return;
+    }
+    // A cart that cannot be read is not waited for: the picks of the paid order go all the same.
+    const timer = setTimeout(() => cartOrdered(orderId), CART_READ_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [tabRead, cartReady, cartOrdered, orderId]);
+  return (
+    <OrderReturned
+      title={t('hosted-done-title')}
+      reference={reference}
+      signedIn={customer !== null}
+    />
+  );
+}
+
+/** What the page says of an order it knows only by its reference. */
+function OrderReturned({
+  title,
+  reference,
+  signedIn,
+  state = 'returned',
+  onCheckAgain,
+}: {
+  readonly title: string;
+  readonly reference: string | null;
+  readonly signedIn: boolean;
+  /** `returned`: straight from the bank's page, nothing was read yet. */
+  readonly state?: 'returned' | 'confirming' | 'confirmed';
+  /** The page stopped reading: the buyer can have it start again. */
+  readonly onCheckAgain?: () => void;
+}) {
+  const t = useTranslations('checkout');
+  const locale = useLocale();
   return (
     <div className="cwrap">
-      <CheckoutProgress current="done" signedIn={customer !== null} />
+      <CheckoutProgress current="done" signedIn={signedIn} />
       <div className="done">
-        <div className="okc">
+        <div className="okc" role="status">
           <span className="tk">
-            <Icon name="check" />
+            <Icon name={state === 'confirming' ? 'info' : 'check'} />
           </span>
-          <PageTitle>{t('hosted-done-title')}</PageTitle>
+          <PageTitle>{title}</PageTitle>
           <p>
-            {reference === null
-              ? t('hosted-done-body-plain')
-              : t('hosted-done-body', { reference: ltr(reference, locale) })}
+            {state === 'confirmed'
+              ? t('kept-confirmed', {
+                  has: reference === null ? 'no' : 'yes',
+                  reference: ltr(reference ?? '', locale),
+                })
+              : reference === null
+                ? t('hosted-done-body-plain')
+                : t('hosted-done-body', { reference: ltr(reference, locale) })}
           </p>
         </div>
         <div className="dact">
-          <Link className="btn" href="/account">
+          {onCheckAgain ? (
+            <button className="btn" type="button" onClick={onCheckAgain}>
+              {t('check-again')}
+            </button>
+          ) : null}
+          <Link className={onCheckAgain ? 'btn ghost' : 'btn'} href="/account">
             {t('view-orders')}
           </Link>
           <Link className="btn ghost" href="/">

@@ -30,6 +30,14 @@ export type Direction = 'asc' | 'desc';
 export const PAGE_SIZE = 25;
 export const SEARCH_MAX = 100;
 
+/** `not-set`: the category gives no tax category. */
+export type TaxCheck = 'same' | 'differs' | 'accepted' | 'not-set';
+export interface ProductTax {
+  readonly taxCategoryCode: string;
+  readonly categoryTaxCode: string | null;
+  readonly check: TaxCheck;
+}
+
 export interface ProductRow {
   readonly productId: string;
   readonly productCode: string;
@@ -43,6 +51,11 @@ export interface ProductRow {
   readonly typeCode: string;
   readonly status: Status;
   readonly offerCount: number;
+  /**
+   * The tax category of a published product against the one its category gives; null for another
+   * product, absent from an API that does not know it yet.
+   */
+  readonly tax?: ProductTax | null;
   /** The tags of the shown version, in order, named in the Market default language. */
   readonly topics?: readonly {
     readonly id: string;
@@ -97,6 +110,13 @@ export interface CategoryTree {
 export const PHOTO_FILTERS = ['needs-attention'] as const;
 export type PhotoFilter = (typeof PHOTO_FILTERS)[number];
 
+/**
+ * The tax condition (tax section PR 1.5): published products whose tax category is not the one
+ * their category gives, and the ones an admin accepted as different.
+ */
+export const TAX_FILTERS = ['differs', 'accepted'] as const;
+export type TaxFilter = (typeof TAX_FILTERS)[number];
+
 /** Products without a brand: none was typed, or the typed name is not linked to one. */
 export const BRAND_STATES = ['none', 'unlinked'] as const;
 export type BrandState = (typeof BRAND_STATES)[number];
@@ -107,6 +127,7 @@ export interface Filters {
   readonly scope?: Scope;
   readonly categoryId?: string;
   readonly photo?: PhotoFilter;
+  readonly tax?: TaxFilter;
   /** The one brand condition is one of these three (brands upgrade 4.1): a linked brand, */
   readonly brandId?: string;
   /** no brand at all or a typed name without one, */
@@ -119,6 +140,7 @@ export const FILTER_FIELDS = [
   'scope',
   'categoryId',
   'photo',
+  'tax',
   'brandId',
   'brandState',
   'brandTextKey',
@@ -148,6 +170,7 @@ export function filtersFromLink(
   const scope = pick('scope', SCOPES);
   const categoryId = one('categoryId');
   const photo = pick('photo', PHOTO_FILTERS);
+  const tax = pick('tax', TAX_FILTERS);
   const brandId = one('brandId');
   const brandTextKey = one('brandTextKey');
   const brandState = pick('brandState', BRAND_STATES);
@@ -156,6 +179,7 @@ export function filtersFromLink(
     ...(scope === undefined ? {} : { scope }),
     ...(categoryId !== undefined && UUID.test(categoryId) ? { categoryId } : {}),
     ...(photo === undefined ? {} : { photo }),
+    ...(tax === undefined ? {} : { tax }),
     // One brand condition at most: the API refuses two.
     ...(brandId !== undefined && UUID.test(brandId)
       ? { brandId }
@@ -224,6 +248,9 @@ export const PAUSE_PERMISSION = 'catalog.product.pause';
 export const DELETE_PERMISSION = 'catalog.product.delete';
 export const RETIRE_PERMISSION = 'catalog.platform-product.retire';
 
+/** Accepting that a product's tax differs from its category, as on the review page. */
+export const ACCEPT_TAX_PERMISSION = 'catalog.product.approve';
+
 /** The most products one request names by id; more is chosen with "Select all in this filter". */
 export const BULK_MAX_IDS = 200;
 
@@ -249,6 +276,8 @@ export const OPTIONAL_COLUMNS = [
   'seller',
   'created',
   'tags',
+  'tax',
+  'tax-check',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 

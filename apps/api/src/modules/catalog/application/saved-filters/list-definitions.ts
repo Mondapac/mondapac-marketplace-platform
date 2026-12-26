@@ -25,6 +25,8 @@ export const ADMIN_PRODUCT_COLUMNS: readonly string[] = [
   'seller',
   'created',
   'tags',
+  'tax',
+  'tax-check',
 ];
 
 /** The columns a seller can choose in the Products list, after the always-shown ones. */

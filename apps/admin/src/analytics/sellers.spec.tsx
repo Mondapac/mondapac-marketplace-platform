@@ -12,6 +12,7 @@ import {
   type KpiDelta,
   type KpiResult,
   type OperationsKpis,
+  type SellerSignUpsKpis,
 } from '../dashboard/kpi-types.ts';
 import type { SellerCounts } from '../dashboard/seller-states.tsx';
 import type { Widget } from '../dashboard/types.ts';
@@ -59,6 +60,32 @@ const money = {
   refundRateBp: 250,
   netSalesWithTax: aud('19669178'),
   averageOrderWithTax: aud('7640'),
+};
+const signUps: SellerSignUpsKpis = {
+  stages: [
+    {
+      stage: 'started',
+      count: 86,
+      ofStartedBp: 10000,
+      ofPreviousBp: null,
+      medianSeconds: null,
+    },
+    {
+      stage: 'emailProven',
+      count: 71,
+      ofStartedBp: 8256,
+      ofPreviousBp: 8256,
+      medianSeconds: 95,
+    },
+    { stage: 'business', count: 52, ofStartedBp: 6047, ofPreviousBp: 7324, medianSeconds: 9000 },
+    { stage: 'store', count: 44, ofStartedBp: 5116, ofPreviousBp: 8462, medianSeconds: 700 },
+    { stage: 'address', count: 41, ofStartedBp: 4767, ofPreviousBp: 9318, medianSeconds: 30 },
+    { stage: 'submitted', count: 33, ofStartedBp: 3837, ofPreviousBp: 8049, medianSeconds: 260000 },
+    { stage: 'approved', count: 20, ofStartedBp: 2326, ofPreviousBp: 6061, medianSeconds: 90000 },
+    { stage: 'firstProduct', count: 4, ofStartedBp: 465, ofPreviousBp: 2000, medianSeconds: null },
+    { stage: 'firstSale', count: 0, ofStartedBp: 0, ofPreviousBp: null, medianSeconds: null },
+  ],
+  startToSubmittedSeconds: 345600,
 };
 const kpis: AdminKpis = {
   generatedAt: '2026-11-23T03:00:00.000Z',
@@ -108,6 +135,7 @@ const kpis: AdminKpis = {
   },
   ordersByStatus: null,
   topCategories: null,
+  sellerSignUps: { status: 'ok', kpis: signUps },
 };
 const answer = (over: Partial<AdminKpis> = {}): KpiResult => ({
   kind: 'ok',
@@ -119,6 +147,7 @@ const answerFor = (keys: readonly string[]): KpiResult =>
     ...(keys.includes(MONEY) ? {} : { finance: null, topSellers: null }),
     ...(keys.includes(ORDERS) ? {} : { operations: null }),
     ...(keys.includes(SELLERS) ? {} : { health: null }),
+    ...(keys.includes(SELLERS) && keys.includes(ACCESS) ? {} : { sellerSignUps: null }),
   });
 const counts: SellerCounts = {
   counts: { awaitingReview: { onboarding: 7, identityChange: 2 }, incomplete: 20, all: 340 },
@@ -163,6 +192,7 @@ const card = (label: string) => {
 const region = (name: string) => screen.queryByRole('region', { name });
 const ALL = ['Sellers with orders', 'GMV per seller', 'Approved sellers', 'Sellers at risk'];
 const STATES = 'Sellers by access state';
+const SIGN_UPS = 'Seller sign-ups';
 
 /** What a session with only these keys sees: headline cards, then the wide ones. */
 const ONE_ROLE = [
@@ -175,12 +205,12 @@ const ONE_ROLE = [
     'sellers and access state',
     [SELLERS, ACCESS],
     ['Approved sellers', 'Sellers at risk'],
-    [STATES],
+    [SIGN_UPS, STATES],
   ],
 ] as const;
 
 describe('Analytics > Sellers', () => {
-  it('shows its six cards in order; a figure of now says so', () => {
+  it('shows its seven cards in order; a figure of now says so', () => {
     page(answer());
     expect(region('Analytics / Sellers')).not.toBeNull();
     expect(labels()).toEqual(ALL);
@@ -217,7 +247,7 @@ describe('Analytics > Sellers', () => {
     (_, keys, shown, regions) => {
       page(answerFor(keys), keys);
       expect(labels()).toEqual(shown);
-      for (const name of ['Top sellers', STATES]) {
+      for (const name of [SIGN_UPS, 'Top sellers', STATES]) {
         expect(region(name) !== null, name).toBe((regions as readonly string[]).includes(name));
       }
       expect(screen.queryByRole('alert')).toBeNull();
@@ -324,8 +354,76 @@ describe('Analytics > Sellers', () => {
   it('holds the place of every card while the read runs', () => {
     const never = new Promise<never>(() => undefined);
     page(never, EVERY, never);
-    for (const label of [...ALL, 'Top sellers', STATES]) {
+    for (const label of [...ALL, SIGN_UPS, 'Top sellers', STATES]) {
       expect(screen.getAllByText(label).length, label).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('the seller sign-ups', () => {
+  const rows = () =>
+    within(screen.getByRole('list', { name: 'Stages of a seller sign-up' }))
+      .getAllByRole('listitem')
+      .map((node) => node.textContent);
+  const withStages = (count: number, over: Partial<SellerSignUpsKpis> = {}) =>
+    answer({
+      sellerSignUps: {
+        status: 'ok',
+        kpis: {
+          stages: signUps.stages.map(({ stage }) => ({
+            stage,
+            count: stage === 'started' ? count : 0,
+            ofStartedBp: null,
+            ofPreviousBp: null,
+            medianSeconds: null,
+          })),
+          startToSubmittedSeconds: null,
+          ...over,
+        },
+      },
+    });
+
+  it('shows how many reached each stage, in order, with shares and times', () => {
+    page(answer());
+    expect(rows()).toEqual([
+      'Asked for a code86',
+      'Confirmed their email7182.6% of all · 82.6% of the stage before · median 2 minutes',
+      'Completed “Your business”5260.5% of all · 73.2% of the stage before · median 3 hours',
+      'Completed “Your store”4451.2% of all · 84.6% of the stage before · median 12 minutes',
+      'Completed the address4147.7% of all · 93.2% of the stage before · median under a minute',
+      'Sent for review3338.4% of all · 80.5% of the stage before · median 3 days',
+      'Approved2023.3% of all · 60.6% of the stage before · median 25 hours',
+      'Put a first product on sale44.7% of all · 20% of the stage before',
+      'Made a first sale00% of all',
+    ]);
+    expect(
+      screen.getByText('Median time from asking for a code to sending for review: 4 days.'),
+    ).toBeTruthy();
+  });
+
+  it('says why shares and times are missing with fewer than five', () => {
+    page(withStages(4));
+    expect(rows()[0]).toBe('Asked for a code4');
+    expect(
+      screen.getByText('Shares and times show when 5 or more sellers started in the period.'),
+    ).toBeTruthy();
+  });
+
+  it('says in words that nobody started', () => {
+    page(withStages(0));
+    expect(screen.getByText('No seller started a sign-up in this period')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Stages of a seller sign-up' })).toBeNull();
+  });
+
+  it('fails alone', () => {
+    page(answer({ sellerSignUps: { status: 'error' } }));
+    expect(within(region(SIGN_UPS)!).getByRole('alert')).toBeTruthy();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it.each([SELLERS, ACCESS])('is left out without the key %s', (missing) => {
+    const keys = EVERY.filter((key) => key !== missing);
+    page(answerFor(keys), keys);
+    expect(region(SIGN_UPS)).toBeNull();
   });
 });

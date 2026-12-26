@@ -209,9 +209,17 @@ class RevisionTaxDto {
   @ApiProperty({ nullable: true, type: String, description: "The seller's reason, or null." })
   sellerReason!: string | null;
   @ApiProperty({
-    description: 'The revision differs from what the category gives now: approving needs a reason.',
+    description:
+      'The revision differs from what the category gives now: approving needs a reason, unless ' +
+      'accepted.',
   })
   differs!: boolean;
+  @ApiProperty({
+    description:
+      'An admin accepted this difference before and the revision keeps the published tax category ' +
+      'and main category: approving needs no reason.',
+  })
+  accepted!: boolean;
 }
 
 class RevisionHistoryDto {

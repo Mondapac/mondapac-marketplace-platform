@@ -12,6 +12,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { dayInZone } from '../shared/format.ts';
+import { useTaxValueLabel } from '../shared/tax-category-options.ts';
 import { listText, numberFormat } from '../shared/intl.ts';
 import type { OptionalColumn, ProductRow, Status } from './products-types.ts';
 
@@ -53,6 +54,7 @@ export function ProductsTable({
 }) {
   const t = useTranslations('catalog.products');
   const locale = useLocale();
+  const taxLabel = useTaxValueLabel(t('tax-check.not-set'));
 
   const content = (column: OptionalColumn, row: ProductRow): ReactNode => {
     switch (column) {
@@ -94,6 +96,23 @@ export function ProductsTable({
                 <span className="sr-only">{t('tags.more-sr', { count: more })}</span>
               </>
             ) : null}
+          </span>
+        );
+      }
+      case 'tax':
+        return row.tax == null ? null : taxLabel(row.tax.taxCategoryCode);
+      case 'tax-check': {
+        const { tax } = row;
+        if (tax == null) return null;
+        if (tax.check === 'same' || tax.check === 'not-set') return t(`tax-check.${tax.check}`);
+        return (
+          <span className="flex flex-col items-start gap-1">
+            <Badge tone={tax.check === 'differs' ? 'attention' : 'neutral'}>
+              {t(`tax-check.${tax.check}`)}
+            </Badge>
+            <span className="text-xs text-fg-muted">
+              {t('tax-check.category', { tax: taxLabel(tax.categoryTaxCode) })}
+            </span>
           </span>
         );
       }

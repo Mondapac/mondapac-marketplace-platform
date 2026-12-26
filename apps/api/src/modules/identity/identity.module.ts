@@ -321,6 +321,12 @@ import { socialSignInProviders } from './infrastructure/social/social-sign-in-pr
 import { emailMarkProviders } from './infrastructure/email-marks/email-mark-providers';
 import { emailCodeProviders } from './infrastructure/email-code/email-code-providers';
 import { sellerSignUpProviders } from './infrastructure/seller-sign-up/seller-sign-up-providers';
+import { SELLER_SIGN_UP_JOURNEY_REPOSITORY } from './application/ports/seller-sign-up-journey.repository';
+import { SellerSignUpsStartedSince } from './application/use-cases/seller-sign-ups-started-since.use-case';
+import {
+  IDENTITY_SELLER_SIGN_UP_JOURNEYS,
+  type SellerSignUpJourneysFacade,
+} from './contracts/seller-sign-up-journeys.facade';
 import { SELLER_SIGN_UP_REQUEST_REPOSITORY } from './application/ports/seller-sign-up-request.repository';
 import { SELLER_SIGN_UP_SECRETS } from './application/ports/seller-sign-up-secrets';
 import { CompleteSellerSignUp } from './application/use-cases/complete-seller-sign-up.use-case';
@@ -487,6 +493,7 @@ const PORT = {
   emailSignInCodes: EMAIL_SIGN_IN_CODE_REPOSITORY,
   sellerSignUps: SELLER_SIGN_UP_REQUEST_REPOSITORY,
   sellerSignUpSecrets: SELLER_SIGN_UP_SECRETS,
+  sellerSignUpJourneys: SELLER_SIGN_UP_JOURNEY_REPOSITORY,
   emailMarks: EMAIL_MARKS,
   emailCodes: EMAIL_CODES,
   creditConfirmations: CREDIT_CONFIRMATION_REPOSITORY,
@@ -1118,6 +1125,7 @@ function useCaseProvider<D, U>(
       emailChanges: true,
       emailSignInCodes: true,
       sellerSignUps: true,
+      sellerSignUpJourneys: true,
       emailMarks: true,
       creditConfirmations: true,
       oneTapTokens: true,
@@ -1278,10 +1286,20 @@ function useCaseProvider<D, U>(
       clock: true,
       ids: true,
     }),
+    // Seller sign-up 4.2: what reporting's funnel reads.
+    useCaseProvider(SellerSignUpsStartedSince, { unitOfWork: true, sellerSignUpJourneys: true }),
+    {
+      provide: IDENTITY_SELLER_SIGN_UP_JOURNEYS,
+      inject: [SellerSignUpsStartedSince],
+      useFactory: (started: SellerSignUpsStartedSince): SellerSignUpJourneysFacade => ({
+        signUpsStartedSince: (context, request) => started.execute(context, request),
+      }),
+    },
     // Seller sign-up with an emailed code (ADR-0071 decision 6).
     useCaseProvider(RequestSellerSignUp, {
       unitOfWork: true,
       sellerSignUps: true,
+      sellerSignUpJourneys: true,
       sellerSignUpSecrets: true,
       signUpSwitch: true,
       throttles: true,
@@ -1301,6 +1319,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(ResendSellerSignUpCode, {
       unitOfWork: true,
       sellerSignUps: true,
+      sellerSignUpJourneys: true,
       sellerSignUpSecrets: true,
       signUpSwitch: true,
       throttles: true,
@@ -1313,6 +1332,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(VerifySellerSignUpCode, {
       unitOfWork: true,
       sellerSignUps: true,
+      sellerSignUpJourneys: true,
       sellerSignUpSecrets: true,
       throttles: true,
       keys: true,
@@ -1326,6 +1346,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(CompleteSellerSignUp, {
       unitOfWork: true,
       sellerSignUps: true,
+      sellerSignUpJourneys: true,
       sellerSignUpSecrets: true,
       signUpSwitch: true,
       accounts: true,
@@ -3143,6 +3164,7 @@ function useCaseProvider<D, U>(
     IDENTITY_AGENT_JOIN,
     IDENTITY_CUSTOMER_LANGUAGE_COUNT,
     IDENTITY_SIGN_UP_SOURCES,
+    IDENTITY_SELLER_SIGN_UP_JOURNEYS,
     AUTHENTICATOR,
     AUTHORISATION_CHECK,
     JOB_CALL_CONTEXTS,

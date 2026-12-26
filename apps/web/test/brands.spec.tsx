@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { BrandLogo, monogramOf } from '../src/brands/brand-pictures.tsx';
 import { BrandLoading, BrandPage } from '../src/brands/brand-page.tsx';
-import BrandNotFound from '../app/brands/[slug]/not-found.tsx';
+import BrandNotFound from '../app/(shop)/brands/[slug]/not-found.tsx';
 import { BrandsLoading, BrandsPage } from '../src/brands/brands-page.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { sampleBrandIndex, sampleBrandPage } from '../src/storefront/sample-brands.ts';

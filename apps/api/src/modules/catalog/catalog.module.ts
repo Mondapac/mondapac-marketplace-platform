@@ -303,6 +303,7 @@ import { ProductsForLinkingQuery } from './application/use-cases/products-for-li
 import { SELLER_PRODUCT_OWNERS_READER } from './application/ports/seller-product-owners.reader';
 import { SELLERS_WITH_PRODUCTS_READER } from './application/ports/sellers-with-products.reader';
 import { SellerProductOwnersQuery } from './application/use-cases/seller-product-owners.use-case';
+import { SellersFirstOnSaleQuery } from './application/use-cases/sellers-first-on-sale.use-case';
 import { SellersWithProductsQuery } from './application/use-cases/sellers-with-products.use-case';
 import {
   CATEGORY_TREE_READER,
@@ -817,6 +818,11 @@ import {
 } from './application/ports/category-tax-rule.store';
 import { PRODUCT_LINKS_STORE } from './application/ports/product-links.store';
 import { ProductLinksRead } from './application/use-cases/product-links-read.use-case';
+import { PRODUCT_TAX_ACCEPTANCE_STORE } from './application/ports/product-tax-acceptance.store';
+import { ProductTaxDifferenceAccept } from './application/use-cases/product-tax-difference-accept.use-case';
+import { ProductTaxDifferenceReopen } from './application/use-cases/product-tax-difference-reopen.use-case';
+import { ProductTaxReadiness } from './application/use-cases/product-tax-readiness.use-case';
+import { AdminProductTaxDifferenceController } from './presentation/product-tax-difference.controller';
 import { ProductLinksSet } from './application/use-cases/product-links-set.use-case';
 import { PickedProductsQuery } from './application/use-cases/picked-products.use-case';
 import { PickedProductsSystemQuery } from './application/use-cases/picked-products-system.use-case';
@@ -1174,6 +1180,7 @@ const PORT = {
   ageRules: CATEGORY_AGE_RULE_STORE,
   presets: CATEGORY_ALLERGEN_PRESET_STORE,
   taxRules: CATEGORY_TAX_RULE_STORE,
+  taxAcceptances: PRODUCT_TAX_ACCEPTANCE_STORE,
   taxProbe: CategoryTaxManageProbe,
   secondAdmin: TAX_SECOND_ADMIN,
   links: PRODUCT_LINKS_STORE,
@@ -1596,6 +1603,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     AdminCategoryTaxReadinessController,
     AdminCategoryTaxRuleController,
     AdminProductLinksController,
+    AdminProductTaxDifferenceController,
     FoodBarcodeController,
     AdminDescriptionWriterController,
     OwnBusinessActivitiesController,
@@ -1865,6 +1873,27 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       store: true,
       taxRules: true,
       policy: true,
+    }),
+    useCaseProvider(ProductTaxReadiness, {
+      unitOfWork: true,
+      adminProductsReader: true,
+      policy: true,
+    }),
+    useCaseProvider(ProductTaxDifferenceAccept, {
+      unitOfWork: true,
+      treeReader: true,
+      taxRules: true,
+      taxAcceptances: true,
+      policy: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(ProductTaxDifferenceReopen, {
+      unitOfWork: true,
+      taxAcceptances: true,
+      audit: true,
+      clock: true,
     }),
     useCaseProvider(CategoryTaxRuleHistory, { unitOfWork: true, taxRules: true, actors: true }),
     useCaseProvider(ProductLinksRead, {
@@ -4285,6 +4314,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       treeReader: true,
       taxRules: true,
+      taxAcceptances: true,
+      ids: true,
       outbox: true,
       clock: true,
       offerFinder: true,
@@ -4314,6 +4345,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       treeReader: true,
       taxRules: true,
+      taxAcceptances: true,
     }),
     useCaseProvider(OwnProductCreate, {
       unitOfWork: true,
@@ -4891,6 +4923,10 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       productOwnersReader: true,
     }),
+    useCaseProvider(SellersFirstOnSaleQuery, {
+      unitOfWork: true,
+      sellersWithProductsReader: true,
+    }),
     useCaseProvider(SellersWithProductsQuery, {
       unitOfWork: true,
       sellersWithProductsReader: true,
@@ -5023,6 +5059,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         PendingProductRevisionsQuery,
         SellerProductOwnersQuery,
         SellersWithProductsQuery,
+        SellersFirstOnSaleQuery,
         ProductsForLinkingQuery,
         ProductGroupsQuery,
         ProductGroupsSystemQuery,
@@ -5052,6 +5089,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         pendingProductRevisions: PendingProductRevisionsQuery,
         sellerProductOwners: SellerProductOwnersQuery,
         sellersWithProducts: SellersWithProductsQuery,
+        sellersFirstOnSale: SellersFirstOnSaleQuery,
         productsForLinking: ProductsForLinkingQuery,
         productGroups: ProductGroupsQuery,
         productGroupsSystem: ProductGroupsSystemQuery,
@@ -5081,6 +5119,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           pendingProductRevisions,
           sellerProductOwners,
           sellersWithProducts,
+          sellersFirstOnSale,
           productsForLinking,
           productGroups,
           productGroupsSystem,

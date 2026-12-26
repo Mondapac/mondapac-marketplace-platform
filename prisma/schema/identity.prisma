@@ -694,6 +694,33 @@ model IdentitySellerSignUpRequest {
   @@schema("identity")
 }
 
+/// How far a seller sign-up with an emailed code got, for reporting's funnel (seller sign-up 4.2): one
+/// row per sign-up, not per code. It holds no address, name or account: `requestId` is the current row
+/// of seller_sign_up_requests (no foreign key, that row lives about an hour). Reporting copies the
+/// rows hourly; identity's purge deletes them 35 days after they started. The CHECKs and the grants
+/// are hand-written in the migration.
+model IdentitySellerSignUpJourney {
+  /// UUIDv7.
+  id            String    @id @db.Uuid
+  marketId      String    @map("market_id") @db.VarChar(8)
+  tenantId      String    @map("tenant_id")
+  /// The request it goes on with: a new code moves it to the new request.
+  requestId     String    @map("request_id") @db.Uuid
+  /// The first code asked for.
+  startedAt     DateTime  @map("started_at") @db.Timestamptz(6)
+  /// The first right code.
+  emailProvenAt DateTime? @map("email_proven_at") @db.Timestamptz(6)
+  /// The seller it ended in; a plain id.
+  sellerId      String?   @map("seller_id") @db.Uuid
+  /// The address turned out to have an account: no sign-up, so it is never counted.
+  hadAccount    Boolean   @map("had_account")
+
+  @@unique([marketId, requestId])
+  @@index([marketId, startedAt, id])
+  @@map("seller_sign_up_journeys")
+  @@schema("identity")
+}
+
 /// A code that confirms a buyer's session before store credit is spent (marketing 3.1e): one per
 /// session, a new one replaces the older. It holds no address, lives minutes and goes with its
 /// session. The CHECKs and the grants are hand-written in the migration.

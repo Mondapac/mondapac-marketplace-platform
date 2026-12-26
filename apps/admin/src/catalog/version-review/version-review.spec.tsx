@@ -115,6 +115,18 @@ describe('VersionReview tax against the category', () => {
     });
   });
 
+  it('asks nothing for a difference that is already accepted', async () => {
+    mount({ tax: { ...tax, accepted: true } });
+    expect(screen.getByText('Accepted difference from the category')).toBeTruthy();
+    expect(screen.queryByText('Differs from the product category')).toBeNull();
+    expect(screen.queryByLabelText(REASON)).toBeNull();
+    tick();
+    ok();
+    fireEvent.click(approve());
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect(call.mock.calls[0]?.[2]).not.toHaveProperty('taxReason');
+  });
+
   it('names a tax category as the form does, whatever separates the words of its code', () => {
     mount({ tax: { ...tax, categoryDefault: 'gst_free' } });
     expect(fact("Category's value now")).toContain('GST-free');

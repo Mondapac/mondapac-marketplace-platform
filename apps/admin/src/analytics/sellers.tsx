@@ -5,6 +5,7 @@ import { Skeleton, Slot, useStalled, type CardProps } from '../dashboard/kpi-par
 import type { KpiMoney, KpiSectionName } from '../dashboard/kpi-types.ts';
 import { KPI_LAYOUT, TopSellers, financeOf, operationsOf } from '../dashboard/kpis.tsx';
 import { SellerStates, decidedSellers, type SellerCounts } from '../dashboard/seller-states.tsx';
+import { SellerSignUpsCard } from './seller-sign-ups.tsx';
 import type { Widget } from '../dashboard/types.ts';
 
 /** What the Sellers page reads of the KPI answer, and nothing else. */
@@ -13,6 +14,7 @@ export const SELLERS_SECTIONS = [
   'finance',
   'top-sellers',
   'sellers-at-risk',
+  'seller-sign-ups',
 ] as const satisfies readonly KpiSectionName[];
 
 /** The counts of the sellers list; null without the keys of the sellers and of their access state. */
@@ -208,6 +210,11 @@ export function SellersCards({
       <GmvPerSellerCard {...cards} />
       <ApprovedSellersCard sellers={sellers} />
       {canOpenSellers ? <SellersAtRiskCard source={cards.source} /> : null}
+      {cards.allowed.sellerSignUps ? (
+        <GridItem span={12}>
+          <SellerSignUpsCard {...cards} />
+        </GridItem>
+      ) : null}
       {cards.allowed.money ? <TopSellers {...cards} canOpenSellers={canOpenSellers} /> : null}
       {sellers === null ? null : (
         <GridItem span={12}>

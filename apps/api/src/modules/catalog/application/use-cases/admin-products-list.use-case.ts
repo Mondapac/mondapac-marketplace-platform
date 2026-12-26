@@ -9,10 +9,13 @@ import {
   ADMIN_PRODUCT_BRAND_STATES,
   ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_SORTS,
+  ADMIN_PRODUCT_TAX_FILTERS,
   type AdminProductBrandState,
   type AdminProductPhotoFilter,
   type AdminProductSort,
   type AdminProductStatus,
+  type AdminProductTax,
+  type AdminProductTaxFilter,
   type AdminProductsFilter,
   type AdminProductsReader,
   type SortDirection,
@@ -39,7 +42,12 @@ import {
   CATALOG_PRODUCT_PAUSE,
 } from '../../contracts/permissions';
 
-export { ADMIN_PRODUCT_BRAND_STATES, ADMIN_PRODUCT_PHOTO_FILTERS, ADMIN_PRODUCT_SORTS };
+export {
+  ADMIN_PRODUCT_BRAND_STATES,
+  ADMIN_PRODUCT_PHOTO_FILTERS,
+  ADMIN_PRODUCT_SORTS,
+  ADMIN_PRODUCT_TAX_FILTERS,
+};
 
 /** The tabs of the list: what each shows, by product status (catalog design 9.2). */
 export const ADMIN_PRODUCT_VIEWS = ['active', 'all', 'inactive'] as const;
@@ -97,6 +105,11 @@ export interface AdminProductsListInput {
   readonly brandTextKey?: unknown;
   /** `needs-attention`: published products whose shop photos carry a quality warning (photo studio 3d). */
   readonly photo?: unknown;
+  /**
+   * `differs`: published products (paused too) whose tax category is not the one their main
+   * category gives, and no admin accepted that; `accepted`: the ones an admin accepted.
+   */
+  readonly tax?: unknown;
   /** Product ids, comma separated: only these products (at most 100). */
   readonly ids?: unknown;
   readonly sort?: unknown;
@@ -129,6 +142,8 @@ export interface AdminProductListItem {
   readonly typeCode: string;
   readonly status: AdminProductStatus;
   readonly offerCount: number;
+  /** The product's tax category against its main category's; null when it is not published. */
+  readonly tax: AdminProductTax | null;
   readonly updatedAt: string;
   readonly createdAt: string;
   /**
@@ -219,6 +234,7 @@ const KEYS = new Set<string>([
   'brandState',
   'brandTextKey',
   'photo',
+  'tax',
   'ids',
   'sort',
   'direction',
@@ -243,6 +259,7 @@ export interface ProductSelector {
   readonly brandState: AdminProductBrandState | null;
   readonly brandTextKey: string | null;
   readonly photo: AdminProductPhotoFilter | null;
+  readonly tax: AdminProductTaxFilter | null;
 }
 
 interface Parsed extends ProductSelector {
@@ -286,7 +303,7 @@ function idOf<K extends string>(
 /**
  * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`,
  * `includeSubcategories` (`true` or `false`, only with `categoryId`), `typeCode`, `sellerId`,
- * `brandId`, `brandState`, `brandTextKey` and `photo`, each checked as the list checks it. A product
+ * `brandId`, `brandState`, `brandTextKey`, `photo` and `tax`, each checked as the list checks it. A product
  * has one brand condition: `brandId` goes with neither of the other two, and `brandTextKey` (the
  * products of one unlinked name) not with `brandState` `none`; those are `conflict`. Keys of the record that are not selector
  * keys are ignored here (the caller owns them).
@@ -343,6 +360,8 @@ export function parseSelector(
   }
   const photo = oneOf(at('photo'), record['photo'], ADMIN_PRODUCT_PHOTO_FILTERS, null);
   if (!photo.ok) return photo;
+  const tax = oneOf(at('tax'), record['tax'], ADMIN_PRODUCT_TAX_FILTERS, null);
+  if (!tax.ok) return tax;
   let text: string | null = null;
   if (!absent(record['q'])) {
     const q = record['q'];
@@ -372,6 +391,7 @@ export function parseSelector(
     brandState: brandState.value,
     brandTextKey,
     photo: photo.value,
+    tax: tax.value,
   });
 }
 
@@ -394,6 +414,7 @@ export function filterOfSelector(
     brandState: selector.brandState,
     brandTextKey: selector.brandTextKey,
     photo: selector.photo,
+    tax: selector.tax,
     text: selector.text,
     locale,
   };
@@ -429,7 +450,7 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
  * published and not paused, `inactive` is unpublished, withdrawn and paused, `all` every status
  * but draft and discarded); free text matches the name in the Market's default locale or the product code;
  * filters narrow by scope, status, category, product type, owner seller, brand (or the lack of one)
- * and photo warnings; `ids`
+ * photo warnings and the tax difference from the category (ADR-0073 decision 8); `ids`
  * reads the products a panel already holds the ids of (their name, code and photo); paged by `page` and
  * `pageSize`. The answer carries the three tab counts for the same search and filters. Rule: the
  * key `catalog.product.view` and the admin population; the Market comes from the context, so
@@ -540,6 +561,7 @@ export class AdminProductsList extends UseCase<
       typeCode: row.typeCode,
       status: row.status,
       offerCount: row.offerCount,
+      tax: row.tax,
       updatedAt: row.updatedAt.toString(),
       createdAt: row.createdAt.toString(),
       actions: rowActions(row, ADMIN_PRODUCT_ACTION_RULES, granted),

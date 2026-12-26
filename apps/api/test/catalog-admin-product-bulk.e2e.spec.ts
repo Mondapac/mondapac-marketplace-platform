@@ -85,6 +85,7 @@ describe('admin product bulk action and export over HTTP (integration)', () => {
   let app: NestExpressApplication;
   let clock: FixedClock;
   let rowRequests: string[][];
+  let rowTax: AdminProductRow['tax'];
   const http = () => request(app.getHttpServer());
   const marketOf = (code: string): MarketContext => testMarketContext(code, PLATFORM_TENANT_ID);
 
@@ -104,6 +105,7 @@ describe('admin product bulk action and export over HTTP (integration)', () => {
     typeCode: 'simple',
     status: 'published',
     offerCount: 6,
+    tax: null,
     updatedAt: START,
     createdAt: START,
   });
@@ -137,7 +139,7 @@ describe('admin product bulk action and export over HTTP (integration)', () => {
               ]),
             rowsByIds: (_m: MarketContext, ids: readonly string[]) => {
               rowRequests.push([...ids]);
-              return Promise.resolve([rowOf(code, name)]);
+              return Promise.resolve([{ ...rowOf(code, name), tax: rowTax }]);
             },
           })
           .overrideProvider(SELLER_NAMES_READER)
@@ -243,6 +245,7 @@ describe('admin product bulk action and export over HTTP (integration)', () => {
     fakes.reset();
     clock = new FixedClock(START);
     rowRequests = [];
+    rowTax = null;
   });
   afterEach(async () => {
     await app.close();
@@ -392,6 +395,28 @@ describe('admin product bulk action and export over HTTP (integration)', () => {
       expect(raw.worksheets[0]!.getCell('A2').formula).toBeUndefined();
     });
 
+    it('writes the tax category and what the check against the category says', async () => {
+      await boot(code);
+      await seeded(code);
+      const session = sessionOf(code, VIEWER, 1);
+      const pair = { taxCategoryCode: 'zero', categoryTaxCode: 'standard' };
+      for (const [tax, cells] of [
+        [{ ...pair, check: 'differs' }, 'zero,Differs from category (standard)'],
+        [{ ...pair, check: 'accepted' }, 'zero,Accepted difference (category: standard)'],
+        [{ ...pair, categoryTaxCode: 'zero', check: 'same' }, 'zero,Same as category'],
+        [{ ...pair, categoryTaxCode: null, check: 'not-set' }, 'zero,No category value to compare'],
+        [null, ','],
+      ] as const) {
+        rowTax = tax;
+        const query = `?columns=tax,tax-check&ids=${PRODUCT}`;
+        const response = await exportOf(code, query, session).buffer(true);
+        expect(response.status).toBe(200);
+        const [head, line] = response.text.split('\r\n');
+        expect(head).toMatch(/,Tax category,Tax check$/);
+        expect(line!.endsWith(`,${cells}`)).toBe(true);
+      }
+    });
+
     it('keeps the 10,000 row cap for XLSX', async () => {
       await boot(code);
       await seeded(code);
@@ -439,6 +464,9 @@ describe('admin product bulk action and export over HTTP (integration)', () => {
         ['?brandId=', 'brandId'],
         ['?brandId=nope', 'brandId'],
         ['?price=1', 'price'],
+        // Dropped, it would export every product of the tab.
+        ['?tax=same', 'tax'],
+        ['?tax=', 'tax'],
       ] as const) {
         const response = await exportOf(code, query, session);
         expect(response.status).toBe(400);

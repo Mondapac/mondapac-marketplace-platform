@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PRODUCT_SCOPES } from '../domain/product';
+import { PRODUCT_TAX_CHECKS } from '../domain/product-tax';
 import { LISTED_STATUSES } from '../application/use-cases/admin-products-list.use-case';
 
 // The answer of the admin product list (catalog design 8.2, 9.2 `admin-products.list`). Ids, codes
@@ -16,6 +17,17 @@ export class AdminProductTopicBody {
     description: 'The name in the Market default locale; null without one.',
   })
   name!: string | null;
+}
+
+export class AdminProductTaxDto {
+  @ApiProperty() taxCategoryCode!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'What the main category gives now; null: the seller must choose.',
+  })
+  categoryTaxCode!: string | null;
+  @ApiProperty({ enum: PRODUCT_TAX_CHECKS }) check!: string;
 }
 
 export class AdminProductRowDto {
@@ -79,6 +91,13 @@ export class AdminProductRowDto {
 
   @ApiProperty({ description: 'Offers of the product that are not deleted, of every seller.' })
   offerCount!: number;
+
+  @ApiProperty({
+    type: AdminProductTaxDto,
+    nullable: true,
+    description: 'The tax category against the main category’s; null when it is not published.',
+  })
+  tax!: AdminProductTaxDto | null;
 
   @ApiProperty({ format: 'date-time', description: 'The last change of the product root.' })
   updatedAt!: string;

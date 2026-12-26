@@ -63,7 +63,7 @@ export interface TaxSettings {
 export type Counted = { readonly open: number; readonly total: number } | null | 'no-access';
 
 export interface ReadinessCheck {
-  readonly id: 'categories' | 'sellers';
+  readonly id: 'categories' | 'products' | 'sellers';
   readonly path: string;
   readonly href: string;
   readonly permission: string;
@@ -85,6 +85,16 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
     href: '/catalog/categories',
     permission: 'catalog.category-tree.view',
     countOf: (body) => counted(numberIn(body, 'withoutRule'), numberIn(body, 'categories')),
+  },
+  {
+    id: 'products',
+    path: 'catalog/admin/product-tax-differences/readiness',
+    href: '/catalog/products?tax=differs',
+    permission: 'catalog.product.view',
+    countOf: (body) => {
+      const open = numberIn(body, 'productsToCheck');
+      return counted(open, open);
+    },
   },
   {
     id: 'sellers',

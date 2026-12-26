@@ -13,12 +13,14 @@ import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
 import type { OneTapTokenRepository } from '../ports/one-tap-token.repository';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
+import type { SellerSignUpJourneyRepository } from '../ports/seller-sign-up-journey.repository';
 import type { SellerSignUpRequestRepository } from '../ports/seller-sign-up-request.repository';
 import type { SessionRepository } from '../ports/session.repository';
 import type { SignInChallengeRepository } from '../ports/sign-in-challenge.repository';
 import type { SignUpSourceRepository } from '../ports/sign-up-source.repository';
 import type { SignInRecordRepository } from '../ports/sign-in-record.repository';
 import type { ThrottleRepository } from '../ports/throttle.repository';
+import { SELLER_SIGN_UP_KEPT_DAYS } from '../../contracts/seller-sign-up-journeys.facade';
 import { signUpDayOf } from '../sign-up/sign-up-source-days';
 
 /** A session row leaves 30 days after its absolute expiry (data design 3.4; M6, H8). */
@@ -53,6 +55,8 @@ export interface PurgeExpiredOutput {
   readonly creditCodes?: number;
   /** Guest sign-up 1.2: source rows past their 34 days, rolled up or not. */
   readonly signUpSources?: number;
+  /** Seller sign-up 4.2: seller sign-ups started more than 35 days ago. */
+  readonly sellerSignUpJourneys?: number;
   /** Guest sign-up phase 4: used One Tap nonces and confirm tickets past their time. */
   readonly oneTapTokens?: number;
 }
@@ -84,6 +88,8 @@ export interface PurgeExpiredDependencies {
   readonly creditConfirmations?: CreditConfirmationRepository;
   /** Guest sign-up 1.2: where accounts were created (absent in tests that predate it). */
   readonly signUpSources?: SignUpSourceRepository;
+  /** Seller sign-up 4.2: how far seller sign-ups got (absent in tests that predate it). */
+  readonly sellerSignUpJourneys?: SellerSignUpJourneyRepository;
   /** Guest sign-up phase 4: the One Tap nonces and tickets (absent in tests that predate them). */
   readonly oneTapTokens?: OneTapTokenRepository;
 }
@@ -105,6 +111,7 @@ const logger = new Logger('PurgeExpired');
  *   ruling 4; a kind without a configured lifetime is left alone);
  * - where accounts were created, 34 days after their UTC day, also when the daily roll-up never
  *   counted them (guest sign-up PR 1.2);
+ * - how far seller sign-ups got, 35 days after they started (seller sign-up 4.2);
  * - used One Tap nonces and confirm tickets past their time (guest sign-up phase 4).
  *
  * Each statement runs in its own short unit. Rule `system`: run by the hourly job only.
@@ -141,6 +148,19 @@ export class PurgeExpired extends UseCase<
         ? null
         : await unitOfWork.run(market, async () =>
             ok(await signUpSources.purgeUntil(market, lastPurgedSignUpDay(signUpDayOf(now)))),
+          );
+
+    const journeys = this.deps.sellerSignUpJourneys;
+    const purgedJourneys =
+      journeys === undefined
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(
+              await journeys.purgeStartedBefore(
+                market,
+                now.subtract({ hours: SELLER_SIGN_UP_KEPT_DAYS * 24 }),
+              ),
+            ),
           );
 
     if (purgedSources?.ok && purgedSources.value > 0) {
@@ -282,6 +302,9 @@ export class PurgeExpired extends UseCase<
       ...(purgedSignUps === null
         ? {}
         : { sellerSignUps: purgedSignUps.ok ? purgedSignUps.value : 0 }),
+      ...(purgedJourneys === null
+        ? {}
+        : { sellerSignUpJourneys: purgedJourneys.ok ? purgedJourneys.value : 0 }),
       ...(purgedCodes === null ? {} : { emailCodes: purgedCodes.ok ? purgedCodes.value : 0 }),
       ...(purgedPending === null
         ? {}

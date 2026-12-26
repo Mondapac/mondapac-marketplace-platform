@@ -173,6 +173,11 @@ import {
 import { PrismaOfferReviewChecklistStore } from './prisma-offer-review-checklist.store';
 import { PrismaOfferRepository } from './prisma-offer.repository';
 import { PrismaOwnCatalogReader } from './prisma-own-catalog.reader';
+import { PrismaProductTaxAcceptanceStore } from './prisma-product-tax-acceptance.store';
+import {
+  PRODUCT_TAX_ACCEPTANCE_STORE,
+  type ProductTaxAcceptanceStore,
+} from '../application/ports/product-tax-acceptance.store';
 import { PrismaAdminProductsReader } from './prisma-admin-products.reader';
 import { PrismaAdminVariantsReader } from './prisma-admin-variants.reader';
 import { PrismaCustomVariantLabelsReader } from './prisma-custom-variant-labels.reader';
@@ -1078,6 +1083,12 @@ export const catalogProviders: readonly Provider[] = [
       new PrismaCategoryTaxRuleStore(prisma),
   },
   {
+    provide: PRODUCT_TAX_ACCEPTANCE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ProductTaxAcceptanceStore =>
+      new PrismaProductTaxAcceptanceStore(prisma),
+  },
+  {
     provide: CATEGORY_AGE_RULE_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryAgeRuleStore =>
@@ -1259,9 +1270,9 @@ export const catalogProviders: readonly Provider[] = [
   },
   {
     provide: ADMIN_PRODUCTS_READER,
-    inject: [PrismaService],
-    useFactory: (prisma: PrismaService): AdminProductsReader =>
-      new PrismaAdminProductsReader(prisma),
+    inject: [PrismaService, CATALOG_MARKET_POLICY],
+    useFactory: (prisma: PrismaService, policy: CatalogMarketPolicy): AdminProductsReader =>
+      new PrismaAdminProductsReader(prisma, policy),
   },
   {
     provide: ADMIN_VARIANTS_READER,

@@ -92,8 +92,8 @@ vi.mock('../src/storefront/listing-source.ts', async (importOriginal) => ({
 
 const { cutDescription, pageTitle, plainText } = await import('../src/seo/defaults.ts');
 const { pageMetadata } = await import('../src/seo/metadata.ts');
-const layout = await import('../app/layout.tsx');
-const accountLayout = await import('../app/account/layout.tsx');
+const layout = await import('../app/(shop)/layout.tsx');
+const accountLayout = await import('../app/(shop)/account/layout.tsx');
 
 type Query = Record<string, string>;
 interface PageModule {
@@ -118,14 +118,14 @@ interface Row {
 const ROWS: readonly Row[] = [
   {
     url: '/',
-    load: () => page(() => import('../app/(home)/page.tsx')),
+    load: () => page(() => import('../app/(shop)/(home)/page.tsx')),
     title: 'Mondapac',
     canonical: '/',
     noindex: false,
   },
   {
     url: '/c/meat',
-    load: () => page(() => import('../app/c/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/c/[slug]/page.tsx')),
     params: { slug: 'meat' },
     title: 'Meat | Mondapac',
     canonical: '/c/meat',
@@ -133,7 +133,7 @@ const ROWS: readonly Row[] = [
   },
   {
     url: '/c/lamb',
-    load: () => page(() => import('../app/c/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/c/[slug]/page.tsx')),
     params: { slug: 'lamb' },
     title: 'Lamb | Mondapac',
     canonical: '/c/lamb',
@@ -142,7 +142,7 @@ const ROWS: readonly Row[] = [
   {
     // A later page is a view of the first: canonical to the base and out of the index (C6).
     url: '/c/meat?page=2',
-    load: () => page(() => import('../app/c/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/c/[slug]/page.tsx')),
     params: { slug: 'meat' },
     title: 'Meat | Mondapac',
     canonical: '/c/meat',
@@ -150,7 +150,7 @@ const ROWS: readonly Row[] = [
   },
   {
     url: '/c/meat?special=1',
-    load: () => page(() => import('../app/c/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/c/[slug]/page.tsx')),
     params: { slug: 'meat' },
     title: 'Meat | Mondapac',
     canonical: '/c/meat',
@@ -158,7 +158,7 @@ const ROWS: readonly Row[] = [
   },
   {
     url: '/c/meat?sort=price-asc',
-    load: () => page(() => import('../app/c/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/c/[slug]/page.tsx')),
     params: { slug: 'meat' },
     title: 'Meat | Mondapac',
     canonical: '/c/meat',
@@ -167,7 +167,7 @@ const ROWS: readonly Row[] = [
   {
     // A category with no products.
     url: '/c/meals',
-    load: () => page(() => import('../app/c/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/c/[slug]/page.tsx')),
     params: { slug: 'meals' },
     title: 'Ready meals | Mondapac',
     canonical: '/c/meals',
@@ -175,7 +175,7 @@ const ROWS: readonly Row[] = [
   },
   {
     url: '/p/lamb-shoulder',
-    load: () => page(() => import('../app/p/[id]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/p/[id]/page.tsx')),
     params: { id: 'lamb-shoulder' },
     title: 'Halal lamb shoulder, 1 kg | Mondapac',
     canonical: '/p/lamb-shoulder',
@@ -184,7 +184,7 @@ const ROWS: readonly Row[] = [
   },
   {
     url: '/s/kedron',
-    load: () => page(() => import('../app/s/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/s/[slug]/page.tsx')),
     params: { slug: 'kedron' },
     title: 'Kedron Halal Butchers | Mondapac',
     canonical: '/s/kedron',
@@ -193,7 +193,7 @@ const ROWS: readonly Row[] = [
   {
     // A seller with no listed products.
     url: '/s/logan-road',
-    load: () => page(() => import('../app/s/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/s/[slug]/page.tsx')),
     params: { slug: 'logan-road' },
     title: 'Logan Road Meats | Mondapac',
     canonical: '/s/logan-road',
@@ -201,56 +201,56 @@ const ROWS: readonly Row[] = [
   },
   {
     url: '/sellers',
-    load: () => page(() => import('../app/sellers/page.tsx')),
+    load: () => page(() => import('../app/(shop)/sellers/page.tsx')),
     title: 'Sellers | Mondapac',
     canonical: '/sellers',
     noindex: false,
   },
   {
     url: '/search?q=x',
-    load: () => page(() => import('../app/search/page.tsx')),
+    load: () => page(() => import('../app/(shop)/search/page.tsx')),
     title: 'Search | Mondapac',
     canonical: '/search',
     noindex: true,
   },
   {
     url: '/search?q=lamb&sort=name',
-    load: () => page(() => import('../app/search/page.tsx')),
+    load: () => page(() => import('../app/(shop)/search/page.tsx')),
     title: 'Results for “lamb” | Mondapac',
     canonical: '/search?q=lamb',
     noindex: true,
   },
   {
     url: '/cart',
-    load: () => page(() => import('../app/cart/page.tsx')),
+    load: () => page(() => import('../app/(shop)/cart/page.tsx')),
     title: 'Cart | Mondapac',
     canonical: '/cart',
     noindex: true,
   },
   {
     url: '/account',
-    load: () => page(() => import('../app/account/(member)/(pages)/page.tsx')),
+    load: () => page(() => import('../app/(shop)/account/(member)/(pages)/page.tsx')),
     title: 'My account | Mondapac',
     canonical: '/account',
     noindex: true,
   },
   {
     url: '/account/orders',
-    load: () => page(() => import('../app/account/(member)/(pages)/orders/page.tsx')),
+    load: () => page(() => import('../app/(shop)/account/(member)/(pages)/orders/page.tsx')),
     title: 'My orders | Mondapac',
     canonical: '/account/orders',
     noindex: true,
   },
   {
     url: '/brands',
-    load: () => page(() => import('../app/brands/page.tsx')),
+    load: () => page(() => import('../app/(shop)/brands/page.tsx')),
     title: 'Brands | Mondapac',
     canonical: '/brands',
     noindex: false,
   },
   {
     url: '/brands/saffron-co',
-    load: () => page(() => import('../app/brands/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/brands/[slug]/page.tsx')),
     params: { slug: 'saffron-co' },
     title: 'Saffron & Co | Mondapac',
     canonical: '/brands/saffron-co',
@@ -259,7 +259,7 @@ const ROWS: readonly Row[] = [
   {
     // The full list and its pages are copies of the brand page: canonical to it, out of the index.
     url: '/brands/saffron-co?all=1&page=2',
-    load: () => page(() => import('../app/brands/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/brands/[slug]/page.tsx')),
     params: { slug: 'saffron-co' },
     title: 'Saffron & Co | Mondapac',
     canonical: '/brands/saffron-co',
@@ -268,7 +268,7 @@ const ROWS: readonly Row[] = [
   {
     // A brand with no live product is left out of the index.
     url: '/brands/zahra-kitchen',
-    load: () => page(() => import('../app/brands/[slug]/page.tsx')),
+    load: () => page(() => import('../app/(shop)/brands/[slug]/page.tsx')),
     params: { slug: 'zahra-kitchen' },
     title: 'Zahra Kitchen | Mondapac',
     canonical: '/brands/zahra-kitchen',
@@ -276,7 +276,7 @@ const ROWS: readonly Row[] = [
   },
   {
     url: '/offers',
-    load: () => page(() => import('../app/offers/page.tsx')),
+    load: () => page(() => import('../app/(shop)/offers/page.tsx')),
     title: 'Offers | Mondapac',
     canonical: '/offers',
     noindex: true,

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
@@ -9,11 +9,13 @@ import { CATALOG_PRODUCT_APPROVE } from '../../contracts/permissions';
 import { taxDiffers, taxReasonOf } from '../../domain/product-tax';
 import { brandValueOf } from '../../domain/brand';
 import { revisionTextsOf } from '../../domain/revision-texts';
+import { editorAccountOf } from '../categories/category-editor';
 import { readTaxDefaults } from '../categories/category-tax-rules';
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
 import type { BrandAssigner } from '../ports/brand-assigner';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { ProductRepository } from '../ports/product.repository';
+import type { ProductTaxAcceptanceStore } from '../ports/product-tax-acceptance.store';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
 import type { CategoryTaxRuleStore } from '../ports/category-tax-rule.store';
@@ -40,6 +42,7 @@ import {
   type ProductReviewRefusal,
   type ReviewValidationFailure,
 } from '../revisions/pending-revision-review';
+import { differenceAccepted } from '../revisions/accepted-tax';
 import { REVIEW_CHECK_CODES } from '../revisions/review-checks';
 import { refusalOf, type RefusedField } from '../working-copy/save-draft.service';
 
@@ -99,6 +102,9 @@ export interface ProductRevisionApproveDependencies {
   /** With `policy`: the tax category the main category gives now (tax section PR 1.4). */
   readonly treeReader: CategoryTreeReader;
   readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
+  /** An approval with a reason accepts the difference (tax section PR 1.5). */
+  readonly taxAcceptances: Pick<ProductTaxAcceptanceStore, 'facts' | 'accept'>;
+  readonly ids: IdGenerator;
 }
 
 /**
@@ -110,7 +116,9 @@ export interface ProductRevisionApproveDependencies {
  * server derives for the revision is ticked (`review.checks-missing`, with the codes); the owner
  * may still sell (`seller.not-eligible`); every text of the revision passes the claim-text control
  * again, since the vocabulary can have grown since the submit; a tax category other than the main
- * category's needs the reviewer's reason (`review.tax-reason-required`; ADR-0073 decision 8). In one unit the product is read
+ * category's needs the reviewer's reason (`review.tax-reason-required`; ADR-0073 decision 8), and with it is
+ * accepted for exactly that pair (tax section PR 1.5). A difference an admin accepted before is not
+ * asked about again while the version keeps the published tax category and main category. In one unit the product is read
  * again at the same version, the aggregate moves the published pointer (the previous revision is
  * superseded, variants are announced, M-1), the decision row and the events are stored together.
  * Images of the revision are visible through the published revision from then on.
@@ -161,10 +169,8 @@ export class ProductRevisionApprove extends UseCase<
     context: CallContext,
     input: ProductRevisionApproveInput,
   ): Promise<Result<Record<string, never>, ProductRevisionApproveFailure>> {
-    const { actor, market } = context;
-    if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
-      return err({ code: 'access.denied' });
-    }
+    const { market } = context;
+    if (editorAccountOf(context) === null) return err({ code: 'access.denied' });
     const parsed = parseProductDecision(input, ['checksConfirmed', 'taxReason', 'taxDefaultSeen']);
     if (!parsed.ok) return parsed;
     const { productId, revisionId, version, raw } = parsed.value;
@@ -359,15 +365,24 @@ export class ProductRevisionApprove extends UseCase<
           return err({ code: 'conflict.stale' } as const);
         }
         // The rule as it is in this unit: a product that differs from its category is published
-        // only with the reviewer's reason, so a bulk approval, which gives none, leaves it out.
+        // only with the reviewer's reason, so a bulk approval, which gives none, leaves it out;
+        // unless an admin accepted this very difference and the version does not touch it.
         const taxDefaultOf = await readTaxDefaults(deps, market);
         if (taxDefaultOf === null) return err({ code: 'access.unavailable' } as const);
         const categoryDefault = taxDefaultOf(revision.content.categoryIds[0] ?? '');
         const differs = taxDiffers(revision.content.taxCategoryCode, categoryDefault);
+        const [taxFacts] = differs ? await deps.taxAcceptances.facts(market, [productId]) : [];
         if (differs && tax.reason === null) {
-          return err({ code: 'review.tax-reason-required' } as const);
+          const stands = differenceAccepted(
+            deps.policy,
+            market,
+            revision,
+            taxFacts,
+            categoryDefault,
+          );
+          if (!stands) return err({ code: 'review.tax-reason-required' } as const);
         }
-        if (differs && tax.defaultSeen !== categoryDefault) {
+        if (differs && tax.reason !== null && tax.defaultSeen !== categoryDefault) {
           return err({ code: 'conflict.stale' } as const);
         }
         const offer = await deps.offerFinder.findOwnOnProduct(
@@ -431,6 +446,25 @@ export class ProductRevisionApprove extends UseCase<
           productVersion: version,
           decidedAt: now,
         });
+        if (differs && categoryDefault !== null && tax.reason !== null) {
+          await deps.taxAcceptances.accept(
+            market,
+            [
+              {
+                id: deps.ids.next<'ProductTaxAcceptance'>(),
+                productId,
+                revisionId,
+                taxCategoryCode: revision.content.taxCategoryCode,
+                categoryTaxCode: categoryDefault,
+                reason: tax.reason,
+                source: 'review',
+                replaces: taxFacts?.accepted?.id ?? null,
+              },
+            ],
+            actor.accountId,
+            now,
+          );
+        }
         await deps.outbox.append(context, product.pendingEvents);
         if (offer !== null && offer.hasChanges) {
           await deps.offers.save(market, offer, { kind: 'admin', accountId: actor.accountId });
@@ -442,8 +476,13 @@ export class ProductRevisionApprove extends UseCase<
       return written as Result<Record<string, never>, ProductRevisionApproveFailure>;
     } catch (error) {
       if (error instanceof StaleAggregateError) {
-        // A tag write on the Offer won the race: ask again. The product moved: the page is stale.
-        return error.aggregateType === 'offer' ? RETRY : err({ code: 'conflict.stale' });
+        // A tag write on the Offer won the race: ask again. Another admin decided on the tax
+        // difference: the reviewer decides again. The product moved: the page is stale.
+        if (error.aggregateType === 'offer') return RETRY;
+        return err({
+          code:
+            error.aggregateType === 'product-tax-acceptance' ? 'conflict.retry' : 'conflict.stale',
+        });
       }
       throw error;
     }

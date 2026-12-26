@@ -72,6 +72,7 @@ const proposal = (patch: Partial<TaxProposal> = {}): TaxProposal => ({
 });
 const READY: Readiness = {
   categories: { open: 12, total: 86 },
+  products: { open: 0, total: 0 },
   sellers: { open: 0, total: 38 },
 };
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
@@ -144,12 +145,27 @@ describe('the readiness list', () => {
     expect(within(screen.getByTestId('tax-check-sellers')).getByText('Done')).toBeTruthy();
   });
 
+  it('counts the products to check, with a link to the list that shows them', async () => {
+    mount(settingsOf(), { ...READY, products: { open: 9, total: 9 } });
+    const row = within(screen.getByTestId('tax-check-products'));
+    expect(row.getByText('9 products to check.')).toBeTruthy();
+    expect(row.getByRole('link', { name: 'Open products' }).getAttribute('href')).toBe(
+      '/catalog/products?tax=differs',
+    );
+    cleanup();
+    call.mockResolvedValue(ok({ productsToCheck: 1 }));
+    mount(settingsOf(), { ...READY, products: null });
+    press('Try again: Products whose tax differs from their category');
+    expect(await screen.findByText('1 product to check.')).toBeTruthy();
+    expect(call).toHaveBeenCalledWith('GET', 'catalog/admin/product-tax-differences/readiness');
+  });
+
   it('never shows a count it does not know as done, and reads it again', async () => {
     call.mockResolvedValue(ok({ approved: 3, differs: 1, notChecked: 1 }));
-    mount(settingsOf(), { categories: 'no-access', sellers: null });
+    mount(settingsOf(), { categories: 'no-access', products: 'no-access', sellers: null });
     expect(screen.queryByText('Done')).toBeNull();
     expect(screen.getByText(/this page cannot say that tax is ready/)).toBeTruthy();
-    expect(screen.getByText(/Your role cannot see this count/)).toBeTruthy();
+    expect(screen.getAllByText(/Your role cannot see this count/)).toHaveLength(2);
     press('Try again: Sellers without a checked GST status');
     expect(await screen.findByText('2 of 3 approved sellers.')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/tax/readiness');
@@ -157,9 +173,10 @@ describe('the readiness list', () => {
   });
 
   it('treats an answer without the numbers as unknown, and says more checks will come', () => {
-    expect(READINESS_CHECKS.map(({ countOf }) => countOf({}))).toEqual([null, null]);
+    expect(READINESS_CHECKS.map(({ countOf }) => countOf({}))).toEqual([null, null, null]);
     const done: Readiness = {
       categories: { open: 0, total: 86 },
+      products: { open: 0, total: 0 },
       sellers: { open: 0, total: 38 },
     };
     expect(readinessOf(done)).toEqual({ open: 0, unknown: false });

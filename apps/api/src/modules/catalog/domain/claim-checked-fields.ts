@@ -453,6 +453,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   TaxRuleValue: { noCustomerText: 'a choice and a tax category code of the Market' },
   CategoryTaxRule: { noCustomerText: 'a category id, a choice, a code and a version' },
   EffectiveTaxRule: { noCustomerText: 'a tax category code and a category id' },
+  AcceptedTaxPair: { noCustomerText: 'two tax category codes of the Market' },
   TaxRuleRefusal: {
     noCustomerText: 'a refusal code and the path and code of each refused field',
   },

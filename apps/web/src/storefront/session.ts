@@ -18,6 +18,7 @@ import { RELAY_TIMEOUT_MS, sessionCookieNames, upstreamCookie } from './session-
 export type SessionReadPath =
   | 'cart'
   | 'identity/customer/session'
+  | 'customers/me/addresses'
   | 'orders?limit=100'
   | `search/stores/directory/me?${string}`
   | 'orders/counts'

@@ -46,8 +46,8 @@ vi.mock('../src/storefront/info-page-source.ts', async (original) => ({
   loadInfoPage: (key: string) => read(key),
 }));
 
-const { default: CookiePolicyPage } = await import('../app/cookie-policy/page.tsx');
-const { default: CookiesPage } = await import('../app/cookies/page.tsx');
+const { default: CookiePolicyPage } = await import('../app/(shop)/cookie-policy/page.tsx');
+const { default: CookiesPage } = await import('../app/(shop)/cookies/page.tsx');
 
 const PUBLISHED: InfoRead = {
   kind: 'page',

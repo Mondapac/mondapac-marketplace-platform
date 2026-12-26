@@ -37,6 +37,9 @@ import type { CheckClaimText } from '../claim-text/check-claim-text.service';
 import type { ReviewDecision } from '../ports/product-revision.repository';
 import { ProductRevisionApprove } from './product-revision-approve.use-case';
 import { ProductRevisionRequestChanges } from './product-revision-request-changes.use-case';
+import type { SensitiveReason } from '../../domain/product-revision-policy';
+import type { ProductTaxFacts } from '../ports/product-tax-acceptance.store';
+import { MemoryTaxAcceptances } from '../../../../../test/support/product-tax-acceptances';
 import { emptyCategoryTree, fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // `product-revision.approve` and `.request-changes` in memory (catalog design 4.2 rows 3 and 5,
@@ -197,6 +200,8 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       unavailable?: boolean;
       /** The tax rule of the revision's main category (null: the seller must choose). */
       tax?: Readonly<Record<string, string | null>>;
+      /** What is published now, and the difference accepted for it. */
+      taxFacts?: Omit<ProductTaxFacts, 'productId'>;
       /** The product row moved between the guard read and the write unit's lock. */
       lockFails?: boolean;
     } = {},
@@ -287,9 +292,14 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       [],
     );
     evaluator.unavailable = options.unavailable ?? false;
+    const taxAcceptances = new MemoryTaxAcceptances(
+      options.taxFacts === undefined ? [] : [{ productId, ...options.taxFacts }],
+    );
     const approve = new ProductRevisionApprove(gate, {
       treeReader: options.tax === undefined ? emptyCategoryTree : categoryTree,
       taxRules: fixedTaxRules(options.tax),
+      taxAcceptances,
+      ids: new SequenceIdGenerator(clock),
       unitOfWork,
       products,
       revisions,
@@ -326,6 +336,7 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
     });
     return {
       approve,
+      taxAcceptances,
       requestChanges,
       saved,
       decisions,
@@ -530,6 +541,107 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
         expect(outcome).toEqual({ ok: true, value: {} });
         expect(r.decisions[0]).toMatchObject({ outcome: 'published', taxReason: reason });
         expect(JSON.stringify(r.events)).not.toContain(reason);
+      });
+      it('accepts the difference with the reason, for the two tax categories of the decision', async () => {
+        const { r } = await approveWith(other, { taxReason: reason, taxDefaultSeen: other });
+        expect(r.taxAcceptances.stored).toEqual([
+          expect.objectContaining({
+            productId,
+            revisionId,
+            taxCategoryCode: taxCode,
+            categoryTaxCode: other,
+            reason,
+            source: 'review',
+          }),
+        ]);
+        const refused = await approveWith(other);
+        expect(refused.r.taxAcceptances.stored).toEqual([]);
+        const same = await approveWith(taxCode, { taxReason: reason, taxDefaultSeen: taxCode });
+        expect(same.outcome.ok).toBe(true);
+        expect(same.r.taxAcceptances.stored).toEqual([]);
+      });
+      it('asks no second time for an accepted difference the version does not touch', async () => {
+        const accepted = {
+          id: ids.next<'ProductTaxAcceptance'>(),
+          taxCategoryCode: taxCode,
+          categoryTaxCode: other,
+        };
+        const published = {
+          revisionId: ids.next<'ProductRevision'>(),
+          taxCategoryCode: taxCode,
+          categoryId: mainCategory,
+        };
+        const run = async (
+          taxFacts: Omit<ProductTaxFacts, 'productId'>,
+          reasons: readonly SensitiveReason[] = [],
+        ) => {
+          const next = { ...revision(), sensitiveReasons: reasons };
+          const r = rig({ revision: next, tax: { [mainCategory]: other }, taxFacts });
+          return { r, outcome: await r.approve.execute(adminContext(), approveInput()) };
+        };
+        const { r, outcome } = await run({ published, accepted });
+        expect(outcome).toEqual({ ok: true, value: {} });
+        expect(r.decisions[0]).toMatchObject({ taxReason: null });
+        expect(r.taxAcceptances.stored).toEqual([]);
+
+        const required = { ok: false, error: { code: 'review.tax-reason-required' } };
+        // A renamed product may be another thing.
+        expect((await run({ published, accepted }, ['name'])).outcome).toEqual(required);
+        for (const taxFacts of [
+          { published, accepted: null },
+          { published, accepted: { ...accepted, categoryTaxCode: 'another' } },
+          { published: null, accepted },
+          { published: { ...published, taxCategoryCode: other }, accepted },
+          { published: { ...published, categoryId: ids.next<'Category'>() }, accepted },
+        ]) {
+          expect((await run(taxFacts)).outcome).toEqual(required);
+        }
+      });
+      it('asks again for an accepted tax category the Market no longer offers', async () => {
+        const delisted = revision();
+        const r = rig({
+          revision: { ...delisted, content: { ...delisted.content, taxCategoryCode: 'delisted' } },
+          tax: { [mainCategory]: other },
+          taxFacts: {
+            published: {
+              revisionId: ids.next<'ProductRevision'>(),
+              taxCategoryCode: 'delisted',
+              categoryId: mainCategory,
+            },
+            accepted: {
+              id: ids.next<'ProductTaxAcceptance'>(),
+              taxCategoryCode: 'delisted',
+              categoryTaxCode: other,
+            },
+          },
+        });
+        expect(await r.approve.execute(adminContext(), approveInput())).toEqual({
+          ok: false,
+          error: { code: 'review.tax-reason-required' },
+        });
+      });
+      it('never replaces a decision another admin made meanwhile, and refuses acting-as', async () => {
+        const input = { ...approveInput(), taxReason: reason, taxDefaultSeen: other };
+        const r = rig({ revision: revision(), tax: { [mainCategory]: other } });
+        let tries = 0;
+        r.taxAcceptances.accept = () => {
+          tries += 1;
+          return Promise.reject(new StaleAggregateError('product-tax-acceptance', productId));
+        };
+        expect(await r.approve.execute(adminContext(), input)).toEqual({
+          ok: false,
+          error: { code: 'conflict.retry' },
+        });
+        expect(tries).toBe(1);
+        const base = adminContext();
+        const actingAs = {
+          ...base,
+          actor: { ...base.actor, actingAs: { adminAccountId: ids.next<'Account'>() } } as never,
+        };
+        expect(await r.approve.execute(actingAs, input)).toEqual({
+          ok: false,
+          error: { code: 'access.denied' },
+        });
       });
       it('refuses a reason that is too short, too long or holds a hidden character', async () => {
         for (const taxReason of ['short', 'x'.repeat(501), `${reason}\u202e`, 7]) {

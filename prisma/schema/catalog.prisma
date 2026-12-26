@@ -136,6 +136,8 @@ model CatalogProduct {
   pickedLinks          CatalogProductLink[]              @relation("ProductLinkFrom")
   /// The products whose page picked this one.
   pickedBy             CatalogProductLink[]              @relation("ProductLinkTo")
+  /// The tax differences from its category an admin accepted (tax section PR 1.5).
+  taxAcceptances       CatalogProductTaxAcceptance[]
 
   /// The target of composite foreign keys (C3).
   @@unique([marketId, id])
@@ -792,6 +794,7 @@ model CatalogProductRevision {
   tagCopies              CatalogOfferTag[]
   reevaluationRequests   CatalogTagReevaluationRequest[]
   categoryMoveItems      CatalogCategoryProductMoveItem[]
+  taxAcceptances         CatalogProductTaxAcceptance[]
 
   @@unique([marketId, productId, revisionNo])
   @@unique([marketId, id])
@@ -3246,6 +3249,40 @@ model CatalogCategoryTaxDraft {
   @@id([marketId, id])
   @@index([marketId, createdAt])
   @@map("category_tax_drafts")
+  @@schema("catalog")
+}
+
+/// An admin accepted that a product carries another tax category than its catalogue category gives
+/// (ADR-0073 decision 8; tax section PR 1.5): the pair they judged, with the reason. It covers
+/// exactly this pair; the product shows as different again once either code is another one, and
+/// nothing is flagged on the product. One open row per product (partial unique index in the
+/// migration). A row is written once and ended once, never deleted: the open and the ended rows are
+/// the history. The CHECKs, the partial unique index and the grants are hand-written.
+model CatalogProductTaxAcceptance {
+  marketId        String                 @map("market_id") @db.VarChar(8)
+  id              String                 @db.Uuid
+  tenantId        String                 @map("tenant_id")
+  productId       String                 @map("product_id") @db.Uuid
+  /// The revision that carried the code when it was accepted.
+  revisionId      String                 @map("revision_id") @db.Uuid
+  /// The tax category of the product.
+  taxCategoryCode String                 @map("tax_category_code")
+  /// The tax category its main category gave.
+  categoryTaxCode String                 @map("category_tax_code")
+  reason          String
+  /// review (with the approval of a revision) | list (the Products list).
+  source          String
+  acceptedBy      String                 @map("accepted_by") @db.Uuid
+  acceptedAt      DateTime               @map("accepted_at") @db.Timestamptz(6)
+  /// Set together, once: replaced by a later acceptance, or reopened by an admin.
+  endedAt         DateTime?              @map("ended_at") @db.Timestamptz(6)
+  endedBy         String?                @map("ended_by") @db.Uuid
+  endKind         String?                @map("end_kind")
+  product         CatalogProduct         @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  revision        CatalogProductRevision @relation(fields: [marketId, productId, revisionId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@map("product_tax_acceptances")
   @@schema("catalog")
 }
 

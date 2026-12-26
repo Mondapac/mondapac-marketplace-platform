@@ -2,6 +2,7 @@ import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { SellersFirstOnSaleQuery } from '../../src/modules/catalog/application/use-cases/sellers-first-on-sale.use-case';
 import { SellersWithProductsQuery } from '../../src/modules/catalog/application/use-cases/sellers-with-products.use-case';
 import { Offer } from '../../src/modules/catalog/domain/offer';
 import { Product } from '../../src/modules/catalog/domain/product';
@@ -39,6 +40,7 @@ describe.each(TEST_MARKETS)('catalog sellers with products in market %s (databas
   let products: PrismaProductRepository;
   let offers: PrismaOfferRepository;
   let query: SellersWithProductsQuery;
+  let firstOnSale: SellersFirstOnSaleQuery;
   let owner: Client;
   const actor = { kind: 'seller' as const, accountId: uuid7() as Id<'Account'> };
 
@@ -48,13 +50,13 @@ describe.each(TEST_MARKETS)('catalog sellers with products in market %s (databas
     offers = new PrismaOfferRepository(db.service, ids);
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await owner.connect();
-    query = new SellersWithProductsQuery(
-      createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
-      {
-        unitOfWork: db.unitOfWork,
-        sellersWithProductsReader: new PrismaSellersWithProductsReader(db.service),
-      },
-    );
+    const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+    const deps = {
+      unitOfWork: db.unitOfWork,
+      sellersWithProductsReader: new PrismaSellersWithProductsReader(db.service),
+    };
+    query = new SellersWithProductsQuery(gate, deps);
+    firstOnSale = new SellersFirstOnSaleQuery(gate, deps);
   });
   afterAll(async () => {
     await owner.end();
@@ -141,6 +143,28 @@ describe.each(TEST_MARKETS)('catalog sellers with products in market %s (databas
       [market.marketId, offerId],
     );
     expect(await ask([discarded, deleted])).toEqual(ok(new Set()));
+  });
+
+  it('answers when a seller first had a product on sale, also one deleted since (4.2)', async () => {
+    const [two, draft] = [seller(), seller()];
+    const [later, first] = [await offer(two), await offer(two)];
+    await offer(draft);
+    const published = (id: string, at: string, gone: boolean) =>
+      owner.query(
+        `UPDATE catalog.offers SET first_published_at = $3
+           ${gone ? ", status = 'deleted', deleted_at = now()" : ''} WHERE market_id = $1 AND id = $2`,
+        [market.marketId, id, at],
+      );
+    await published(later, '2026-11-02T00:00:00Z', false);
+    await published(first, '2026-11-01T00:00:00Z', true);
+    const read = (sellerIds: readonly string[], target = market) =>
+      firstOnSale.execute(testCallContext(target, 'system'), { sellerIds });
+    expect(await read([two, draft, seller()])).toEqual(
+      ok(new Map([[two, Temporal.Instant.from('2026-11-01T00:00:00Z')]])),
+    );
+    expect(await read([two], other)).toEqual(ok(new Map()));
+    expect(await read([])).toEqual(ok(new Map()));
+    expect(await read(['nope'])).toMatchObject({ error: { code: 'validation.failed' } });
   });
 
   it('refuses a bad id, more than 200 ids and a human actor', async () => {

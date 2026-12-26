@@ -4,7 +4,9 @@ import {
 } from '../src/modules/catalog/application/ports/catalog-market-policy';
 import { CATEGORY_TAX_RULE_STORE } from '../src/modules/catalog/application/ports/category-tax-rule.store';
 import { CATEGORY_TREE_READER } from '../src/modules/catalog/application/ports/category-tree.reader';
+import { PRODUCT_TAX_ACCEPTANCE_STORE } from '../src/modules/catalog/application/ports/product-tax-acceptance.store';
 import { fixedTaxRules } from './support/category-tax';
+import { MemoryTaxAcceptances } from './support/product-tax-acceptances';
 import { OFFER_REVIEW_QUEUE_FACTS } from '../src/modules/catalog/application/ports/offer-review';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
@@ -173,6 +175,8 @@ describe('admin product revision review over HTTP (integration)', () => {
           .useValue({ nodes: () => Promise.resolve(taxNodes) })
           .overrideProvider(CATEGORY_TAX_RULE_STORE)
           .useValue(current(() => fixedTaxRules(taxRules)))
+          .overrideProvider(PRODUCT_TAX_ACCEPTANCE_STORE)
+          .useValue(new MemoryTaxAcceptances())
           .overrideProvider(UNIT_OF_WORK)
           .useValue(current(() => unitOfWork))
           .overrideProvider(OUTBOX_WRITER)
@@ -922,7 +926,13 @@ describe('admin product revision review over HTTP (integration)', () => {
       const defaultLocale = code === 'AU' ? 'en' : 'ja';
       expect(response.body).toEqual({
         productId: PRODUCT,
-        tax: { categoryDefault: null, atSubmit: null, sellerReason: null, differs: false },
+        tax: {
+          categoryDefault: null,
+          atSubmit: null,
+          sellerReason: null,
+          differs: false,
+          accepted: false,
+        },
         productCode: 'P00000101',
         typeCode: 'simple',
         status: 'unpublished',
