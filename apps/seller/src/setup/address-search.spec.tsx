@@ -254,11 +254,30 @@ describe('the address search of the setup', () => {
     show({ ...file, address: { ...KEPT, line1: '1 Queen Street' } });
     type('12 exam');
     save();
-    expect(await screen.findByText(/You didn't pick an address/)).toBeTruthy();
+    expect(await screen.findByText(/This search didn't fill in an address/)).toBeTruthy();
     expect(document.activeElement).toBe(box());
     expect(router.push).not.toHaveBeenCalled();
     save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
+  });
+
+  it('still holds it when only the unit was typed in', async () => {
+    show({ ...file, address: { ...KEPT, line1: '1 Queen Street' } });
+    type('12 exam');
+    typeIn(UNIT, 'Shop 3');
+    save();
+    expect(await screen.findByText(/This search didn't fill in an address/)).toBeTruthy();
+    expect(puts()).toEqual([]);
+  });
+
+  it('holds it when the picked address could not be filled in', async () => {
+    keep = () => new Response('{}', { status: 503 });
+    show({ ...file, address: { ...KEPT, line1: '1 Queen Street' } });
+    await pickFirst();
+    await screen.findByText(/couldn't fill in this address/);
+    save();
+    expect(await screen.findByText(/This search didn't fill in an address/)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('does not hold a save after the fields were typed in', async () => {

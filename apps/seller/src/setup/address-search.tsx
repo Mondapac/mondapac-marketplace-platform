@@ -37,7 +37,7 @@ export function AddressSearch({
   readonly held: number;
   /** A picked address is on its way: a save has to wait for it. */
   readonly onBusy: (busy: boolean) => void;
-  /** Whether the box holds a text that was typed and not picked. */
+  /** Whether the box holds a text that is not the address of the fields. */
   readonly onUnpicked: (unpicked: boolean) => void;
   /** Answers the unit that stays in the fields beside the picked address. */
   readonly onPicked: (found: FoundAddress | null) => string;
@@ -86,6 +86,7 @@ export function AddressSearch({
     setFound([]);
     setNote({ kind: 'not-picked' });
     box.current?.querySelector('input')?.focus();
+    answered.current = '';
   }, [held]);
 
   function search(typed: string) {
@@ -129,6 +130,7 @@ export function AddressSearch({
     void keepAddress(picked).then((kept) => {
       if (mine !== round.current) return;
       busy(false);
+      onUnpicked(kept === null);
       const unit = onPicked(kept);
       setNote(
         kept === null ? { kind: 'not-filled' } : { kind: 'filled', address: foundLine(kept), unit },

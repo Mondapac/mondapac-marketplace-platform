@@ -66,8 +66,10 @@ export function AddressFields({
   const [edits, setEdits] = useState(0);
   const change = (key: string, value: string) => {
     onChange({ ...values, [key]: value }, [key]);
+    // A unit says nothing about the street that was searched for.
+    if (key === unitKey(format)) return;
     finder?.onUnpicked(false);
-    if (key !== unitKey(format)) setEdits((before) => before + 1);
+    setEdits((before) => before + 1);
   };
 
   return (

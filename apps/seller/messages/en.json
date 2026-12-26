@@ -1275,7 +1275,7 @@
         "filling": "Filling in the address…",
         "filled": "Filled in: {address}. Check it, and add a unit or shop number if you have one.",
         "filled-unit": "Filled in: {address}. Check that \"{unit}\" is still right.",
-        "not-picked": "You didn't pick an address from this search, so we'll save the one below. Check it, or search again.",
+        "not-picked": "This search didn't fill in an address, so we'll save the one below. Check it, or search again.",
         "not-filled": "We couldn't fill in this address. Type it below.",
         "none": "No address found. Check the spelling, or enter it yourself.",
         "failed": "We can't search addresses right now. You can enter the address yourself.",
