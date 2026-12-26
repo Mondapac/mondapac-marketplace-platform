@@ -17,6 +17,10 @@ import { formatMinor } from '../money.ts';
 import type { OptionalColumn } from './credit-requests-columns.ts';
 import { STATUSES, type CreditListRow } from './credit-requests-list-types.ts';
 
+/** How a row names its customer: the name, else the email, else the short id. */
+export const customerLabel = (row: CreditListRow): string =>
+  row.customerName ?? row.customerEmail ?? shortId(row.customerAccountId);
+
 const STATUS_TONE: Readonly<Record<(typeof STATUSES)[number], BadgeTone>> = {
   granted: 'success',
   pending: 'attention',
@@ -37,6 +41,7 @@ export function CreditRequestsTable({
   columns,
   zone,
   accountId,
+  canOpenCustomers,
   selection,
   empty,
   skeletonRows,
@@ -47,6 +52,8 @@ export function CreditRequestsTable({
   readonly zone: string;
   /** The signed-in admin: their own requests read "You". */
   readonly accountId: string;
+  /** The customer's page is open to this admin: the name links to it. */
+  readonly canOpenCustomers: boolean;
   readonly selection: RowSelectionState;
   readonly empty?: ReactNode;
   readonly skeletonRows?: number;
@@ -56,15 +63,19 @@ export function CreditRequestsTable({
   const tl = useTranslations('wallet.list');
   const locale = useLocale();
   const none = tl('none');
-  const person = (id: string | null): ReactNode =>
-    id === null ? none : <span title={id}>{id === accountId ? tl('you') : shortId(id)}</span>;
+  const person = (id: string | null, name: string | null | undefined): ReactNode =>
+    id === null ? (
+      none
+    ) : (
+      <span title={id}>{id === accountId ? tl('you') : <bdi>{name ?? shortId(id)}</bdi>}</span>
+    );
 
   const optional = (column: OptionalColumn, row: CreditListRow): ReactNode => {
     switch (column) {
       case 'reason':
         return wordFor(t, 'credit.reason', row.reasonCode);
       case 'requested-by':
-        return person(row.requestedBy);
+        return person(row.requestedBy, row.requestedByName);
       case 'until':
         return (
           <TimeCell
@@ -78,7 +89,7 @@ export function CreditRequestsTable({
           ? none
           : wordFor(t, 'result.approval-reason', row.approvalReason);
       case 'decided-by':
-        return person(row.decidedBy);
+        return person(row.decidedBy, row.decidedByName);
       case 'decision-reason':
         return row.decisionReason === null
           ? none
@@ -115,13 +126,27 @@ export function CreditRequestsTable({
       header: tl('col.customer'),
       primary: true,
       cell: (row) => (
-        <a
-          className="font-semibold text-link underline lg:whitespace-nowrap"
-          href={`/wallet/credits?customer=${encodeURIComponent(row.customerAccountId)}`}
-          title={row.customerAccountId}
-        >
-          {shortId(row.customerAccountId)}
-        </a>
+        <span className="flex flex-col wrap-anywhere">
+          {canOpenCustomers ? (
+            <a
+              className="font-semibold text-link underline"
+              href={`/customers/${encodeURIComponent(row.customerAccountId)}`}
+              title={row.customerAccountId}
+            >
+              <bdi>{customerLabel(row)}</bdi>
+            </a>
+          ) : (
+            <span className="font-semibold" title={row.customerAccountId}>
+              <bdi>{customerLabel(row)}</bdi>
+            </span>
+          )}
+          {/* The email tells two customers of one name apart. */}
+          {(row.customerName ?? null) === null || (row.customerEmail ?? null) === null ? null : (
+            <span className="text-sm font-normal text-fg-muted">
+              <bdi>{row.customerEmail}</bdi>
+            </span>
+          )}
+        </span>
       ),
     },
     {
@@ -155,15 +180,11 @@ export function CreditRequestsTable({
       rowId={(row) => row.id}
       rowName={(row) =>
         tl('row-name', {
-          customer: shortId(row.customerAccountId),
+          customer: customerLabel(row),
           amount: formatMinor(row.amount, row.currency, locale),
         })
       }
       columns={defs}
-      rowLink={{
-        href: (row) => `/wallet/credits?customer=${encodeURIComponent(row.customerAccountId)}`,
-        primaryHasLink: true,
-      }}
       selection={{
         state: selection,
         labels: {
