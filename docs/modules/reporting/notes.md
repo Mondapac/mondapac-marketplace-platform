@@ -1467,7 +1467,7 @@ rollups, because a rollup has no time of day (`domain/today-so-far.ts`, `PrismaT
 ## Sellers' tax per sale and refund (tax section PR 2.1, 2026-12-26)
 
 `reporting.seller_tax_facts` (migration `reporting_seller_tax_facts`) has one row per paid seller order (its order
-confirmation) and one per succeeded refund (its credit note). It is the data of Analytics > Tax; nothing shows it
+confirmation) and one per succeeded refund of goods (its credit note). It is the data of Analytics > Tax; nothing shows it
 yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READER`.
 
 - **Everything is frozen.** The rate and tax are the line's, the status is the seller order's `seller_registered`
@@ -1481,7 +1481,8 @@ yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READ
 - **Unknown is never 0.** Status `unknown` is not "not registered"; its goods at 0 count as tax free. `tax_recorded` is
   false when a line has no saved tax: the reader counts those documents (`withoutTax`) and the page must say so. In
   a Market whose prices exclude tax, such a line's amount is short by the tax nobody saved.
-- **Delivery is Mondapac's**, never the seller's, so it is not in this table, and a refund of the delivery alone has no row.
+- **Delivery is Mondapac's**, never the seller's, so it is not in this table, and a refund of the delivery alone has no row:
+  the refunds counted here can be fewer than the credit notes.
   Never add a seller's tax and Mondapac's. **For PR 2.2:** Mondapac's delivery tax is on `reporting.seller_orders` and
   `reporting.refunds` with the Market's day, which is the right day for it. But `shipping_tax_amount` there is 0 also
   when ordering has no delivery tax (null, on orders placed before it was recorded): 2.2 must tell the two apart first.
@@ -1490,12 +1491,14 @@ yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READ
   Without an approved zone it is the Market's, also for good. So these days can differ from the sales report's, which are
   the Market's.
 - **A status that changed** in the period gives the seller two rows (`sellerTaxRows`, by seller and status).
-- Who bears a refund changes nothing here: every succeeded refund counts.
+- Who bears a refund changes nothing here: every succeeded refund of goods counts.
 
 **Writers.** The one `FactRecorder` writes the tax fact in the same serializable unit as the sale or refund, so the event
 worker, the nightly reconcile and the backfill all fill it. The two are written together or not at all: a fact refused
 for its tax alone (`reporting.fact-write-failed` names it) is missing from the sales figures too, and every write of a sale or
-refund needs `sellers` to answer. The other facts of the batch are still written. Recovery is that of any refused fact, above.
+refund needs `sellers` to answer. The reconcile and the backfill still write
+the other facts of the batch. An event is refused whole; the nightly reconcile then writes its good facts and logs the
+refused one. Recovery is that of any refused fact, above.
 
 **History.** Two more sales kinds of the backfill, `tax-sales` and `tax-refunds`, walk reporting's own paid seller
 orders and refunds by id, 100 a page, and record again those without a tax fact. An older fact gets the zone the seller
@@ -1505,6 +1508,6 @@ has on the day of the backfill, because no earlier one was kept.
 `tax-refunds`) have `finished_at` and `failed_facts` 0: a document refused in the first two is in no table the tax passes
 walk. That does not cover a later event reporting kept refusing, so an alarm on `reporting.fact-write-failed` stays needed. During a rollout an
 old worker can record a sale without its tax fact after the pass has walked it; the nightly reconcile (seven days)
-fills it. After the code was rolled back for longer than those seven days and deployed again, delete the Market's `tax-sales`
+fills it. After any rollback of the code, once the new code runs again and no old worker does, delete the Market's `tax-sales`
 and `tax-refunds` rows of `backfill_progress` as the migration role: the passes run again and fill only what is missing. Release
 order: migration, then API and worker.

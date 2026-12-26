@@ -1,4 +1,4 @@
--- Reverses 20261225187500_reporting_seller_tax_facts. Roll the code back first: every sales write
+-- Reverses 20261225187350_reporting_seller_tax_facts. Roll the code back first: every sales write
 -- names this table. The rows are derived data: the two backfill passes read them again from ordering
 -- once the migration is applied again (their progress rows are removed here). Only the zone a day was
 -- first counted in is lost: it is then the seller's zone at that time.

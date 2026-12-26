@@ -65,6 +65,6 @@ strategies are ADR-0039, amended by ADR-0073.
 
 ## The sellers' tax is recorded for the report (tax section PR 2.1, 26 Dec 2026)
 
-`reporting` keeps the frozen tax and the frozen registration of every paid seller order and succeeded refund, on the seller's
-own day. It asks `tax` for nothing. Rules and what PRs 2.2 and 2.3 need: docs/modules/reporting/notes.md, "Sellers' tax per
+`reporting` keeps the frozen tax and the frozen registration of every paid seller order and succeeded refund of goods, on the
+seller's own day. It asks `tax` for nothing. Rules and what PRs 2.2 and 2.3 need: docs/modules/reporting/notes.md, "Sellers' tax per
 sale and refund".
