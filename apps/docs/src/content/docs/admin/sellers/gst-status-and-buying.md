@@ -37,13 +37,13 @@ The tax on an order follows the GST status of its seller. When nobody has checke
 
 A status that was settled can differ from the register at a later check. This is only a warning: the difference **does not stop buyers**, also after the date on the page has passed. It works the same while the rule is off.
 
-- <i class="i-layout"></i> **You see** "The business register gives a different answer" in **GST**, with the date by which it should be settled. Select **Change status**, **Fix** or **Confirm with evidence**.
+- <i class="i-layout"></i> **You see** "The business register gives a different answer" in **GST**, with the date by which it should be settled. Select **Change status**, **Fix** or **Confirm with evidence**. If you record that the seller is not registered for GST, its store closes for buying while the rule is on.
 - <i class="i-users"></i> **The seller sees** a warning on its **Dashboard** until the status is settled.
 - <i class="i-clipboard"></i> **The number of days** is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
 
 Whether such a difference only warns or closes the store at the date is a rule of the market. In Australia it only warns.
 
-Two kinds of store stay closed while the rule is on, whatever the register shows: one whose status was never settled, and one that is not registered for GST. Its seller sees that reason instead of the warning. While the rule is off, such a seller gets the warning too.
+Two kinds of store stay closed while the rule is on, whatever the register shows: one whose status was never settled, and one that is not registered for GST. The sellers of these stores see that reason instead of the warning. While the rule is off, they get the warning too.
 
 ## What the rule stops
 

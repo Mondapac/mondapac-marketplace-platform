@@ -523,7 +523,7 @@
       "title": "Settle your GST status by {date}",
       "title-late": "Your GST status was due by {date}",
       "body": "The business register shows a different GST status from the one you gave us. Buyers can still buy from your store. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.",
-      "body-closes": "The business register shows a different GST status from the one you gave us. After this date, buyers can't buy from your store until it is settled.",
+      "body-closes": "The business register shows a different GST status from the one you gave us. After this date, buyers can't buy from your store until it is settled. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.",
       "body-late": "The business register still shows a different GST status from the one you gave us. Buyers can still buy from your store. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too."
     },
     "todo": {

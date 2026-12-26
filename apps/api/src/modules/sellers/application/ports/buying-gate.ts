@@ -23,6 +23,8 @@ export interface BuyingGatePolicy {
   /**
    * Whether a later difference with the register closes a settled seller once its deadline has passed
    * (ADR-0073 decision 3.8); false: it only warns. Asked outside any unit.
+   * Never throws: an adapter that cannot read its value answers the last good one or `false`, because a
+   * fault here would close every approved seller.
    */
   differenceCloses(context: CallContext): Promise<boolean>;
 }

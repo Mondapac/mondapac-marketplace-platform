@@ -545,7 +545,8 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **What a later difference does** (decision 3.8) is `sellers.taxRegistrationGate.difference` of the Market file: `warn` (AU, ZZ
   and when left out: the lawyer's answer of 26 Dec 2026) or `close` (`difference-overdue` once the stored deadline has
   passed, where the switch is on). It is read only through `BuyingGatePolicy.differenceCloses`, asynchronous and outside any
-  unit, so an admin setting can replace the adapter alone; the days are already the setting `tax-difference-days`. With `warn`,
+  unit, so an admin setting can replace the adapter alone (it answers its last good value or `warn` on a fault, never throws: a fault
+  must not close approved sellers); the days are already the setting `tax-difference-days`. With `warn`,
   `GET sellers/own-buying-status` answers `warning` with `settleBy` and `overdue`, whether or not the switch is on, and
   Home shows it. With `close` the same answer says `closes`, and both panels name the closing. While the switch is off, a never-settled
   answer that differs is warned about too; a closed seller sees the reason of the closing instead. An answer that was never

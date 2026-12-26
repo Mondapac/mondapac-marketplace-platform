@@ -395,7 +395,11 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       differenceCloses: false,
     });
     t.buyingGate.topicOpen = true;
-    expect((await t.read(answered.sellerId)).buying).toMatchObject({ reason: null });
+    t.buyingGate.closesForDifference = true;
+    expect((await t.read(answered.sellerId)).buying).toMatchObject({
+      reason: null,
+      differenceCloses: true,
+    });
     // An application is not open for buying at all, so the gate says nothing of it.
     const applicant = await t.seller(false);
     expect((await t.read(applicant.sellerId)).buying).toBeNull();

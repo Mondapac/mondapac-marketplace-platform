@@ -409,6 +409,10 @@ describe.each([
       const difference = { since: clock.now(), deadline: clock.now() };
       buyingGate.set(market(), seller, facts({ standing: { settled, difference } }));
       expect(await eligible(anonymous(), [seller])).toEqual([[seller, true]]);
+      // The Market's other rule, `close`, at the same deadline.
+      buyingGate.closesForDifference = true;
+      expect(await eligible(anonymous(), [seller])).toEqual([[seller, false]]);
+      buyingGate.closesForDifference = false;
       // A difference settles nothing: a seller nobody ever confirmed stays closed.
       buyingGate.set(market(), seller, facts({ standing: { settled: null, difference } }));
       expect(await eligible(anonymous(), [seller])).toEqual([[seller, false]]);

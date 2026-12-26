@@ -43,7 +43,7 @@ The warning itself does not depend on that rule. While the rule is off, you can 
 ## Settle your GST status
 
 1. Read the notice. It says what is missing.
-2. Find a document that shows your GST status, for example a page of the business register or a letter from the tax office.
+2. Find a document that shows your GST status, for example a page of the business register or a letter from the tax office. If the notice says that the register shows a different status, send another document, such as a letter from the tax office.
 3. Select **Email** with our address at the end of the notice, and attach the document. Write the name of your store.
 4. We check the document and record the answer. If you are registered for GST, the notice disappears, and buyers can buy again if buying was closed. Your products come back to the lists within a few minutes, sometimes within a few hours.
 
@@ -55,8 +55,8 @@ If you are not sure whether you must be registered, ask your accountant. Mondapa
 | --- | --- | --- |
 | "We don't have your GST status yet." | Your application had no answer | Email us your status with a document |
 | "Your GST status is not confirmed yet." | Nobody has confirmed your answer yet | Email us a document that shows it |
-| "Settle your GST status by" and a date | The register shows a different status now. Buyers can still buy | Email us a document before that date. The date does not move |
-| "Your GST status was due by" and a date | The date has passed, and the register still shows a different status. Buyers can still buy | Email us a document now |
+| "Settle your GST status by" and a date | The register shows a different status now. Buyers can still buy | Before that date, email us which status is right, with a document. The date does not move |
+| "Your GST status was due by" and a date | The date has passed, and the register still shows a different status. Buyers can still buy | Email us now which status is right, with a document |
 | "Buyers can't buy from stores without GST registration yet." | You are not registered for GST, and we are not ready for that yet | Email us if you are registered now |
 
 ## Example
