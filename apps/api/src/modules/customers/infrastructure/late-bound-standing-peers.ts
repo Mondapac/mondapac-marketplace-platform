@@ -2,14 +2,15 @@ import { err } from '@mondapac/shared-kernel';
 import type {
   CustomerClubPeer,
   CustomerCreditPeer,
+  CustomerPointsPeer,
   CustomerStandingPeers,
 } from '../application/ports/customer-standing-peers';
 
 const UNAVAILABLE = () => Promise.resolve(err({ code: 'customers.unavailable' }));
 
 /**
- * The club and the credit of the Customers list, refusing (fail closed) until
- * `CustomersSectionsModule` binds the real `memberships` and `wallet` facades at start.
+ * The club, the credit and the points of the Customers list, refusing (fail closed) until
+ * `CustomersSectionsModule` binds the real `memberships`, `wallet` and `loyalty` facades at start.
  */
 export class LateBoundStandingPeers implements CustomerStandingPeers {
   #bound: CustomerStandingPeers | null = null;
@@ -30,5 +31,12 @@ export class LateBoundStandingPeers implements CustomerStandingPeers {
       this.#bound === null ? UNAVAILABLE() : this.#bound.credit.adminCustomerCredits(...args),
     adminCustomersWithCredit: (...args) =>
       this.#bound === null ? UNAVAILABLE() : this.#bound.credit.adminCustomersWithCredit(...args),
+  };
+
+  readonly points: CustomerPointsPeer = {
+    adminCustomerPoints: (...args) =>
+      this.#bound === null ? UNAVAILABLE() : this.#bound.points.adminCustomerPoints(...args),
+    adminCustomersWithPoints: (...args) =>
+      this.#bound === null ? UNAVAILABLE() : this.#bound.points.adminCustomersWithPoints(...args),
   };
 }

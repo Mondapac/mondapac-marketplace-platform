@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-correction-buyer-notice",
+  "area": "users",
+  "title": "Tell the buyer about points corrected by hand",
+  "desc": "A correction shows on the buyer's points page as a line. A short mail or bell notice, in the buyer's language, is not built; the text needs the owner's OK.",
+  "src": "Marketing PR 6.6",
+  "date": "2026-12-26",
+  "trig": "First questions of buyers about changed points",
+  "prio": "پایین",
+  "status": "موکول"
+}

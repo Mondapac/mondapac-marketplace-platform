@@ -3017,6 +3017,30 @@ describe('loyalty.lossNoticeOn (marketing PR 6.2)', () => {
     expect(au!.notifications!.pointsPage).not.toBe(zz!.notifications!.pointsPage);
   });
 
+  it('ships the limits of points by hand, and refuses limits that contradict each other', () => {
+    const [au, zz] = [...loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).values()];
+    expect(au!.loyalty!.corrections).toEqual({
+      buyerMonthPoints: 2000,
+      staffMonthPoints: 20000,
+      maxPoints: 50000,
+    });
+    expect(zz!.loyalty!.corrections).not.toEqual(au!.loyalty!.corrections);
+    const notifications = { pointsPage: 'https://shop.example/account/rewards' };
+    const limits = { buyerMonthPoints: 10, staffMonthPoints: 20, maxPoints: 30 };
+    const withLimits = (over: object) =>
+      load({ loyalty: { ...LOYALTY, corrections: { ...limits, ...over } }, notifications });
+    expect(withLimits({}).loyalty!.corrections).toEqual(limits);
+    for (const wrong of [
+      { buyerMonthPoints: 21 },
+      { buyerMonthPoints: 0 },
+      { staffMonthPoints: 9 },
+      { maxPoints: 9 },
+      { other: 1 },
+    ]) {
+      expect(() => withLimits(wrong)).toThrow(InvalidMarketConfigError);
+    }
+  });
+
   it('needs the page', () => {
     const notifications = { pointsPage: 'https://shop.example/account/rewards' };
     expect(load({ loyalty: LOYALTY, notifications }).loyalty!.lossNoticeOn).toBe(true);

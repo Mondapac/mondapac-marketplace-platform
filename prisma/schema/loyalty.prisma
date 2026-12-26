@@ -67,21 +67,22 @@ model LoyaltyProgramName {
 /// A buyer's points. The row is the lock of every write on them. A closed account (the buyer was
 /// erased) never changes again.
 model LoyaltyAccount {
-  marketId    String                 @map("market_id") @db.VarChar(8)
-  tenantId    String                 @map("tenant_id")
-  accountId   String                 @map("account_id") @db.Uuid
+  marketId    String                   @map("market_id") @db.VarChar(8)
+  tenantId    String                   @map("tenant_id")
+  accountId   String                   @map("account_id") @db.Uuid
   /// Points of orders that can still be sent back; not usable.
   pending     BigInt
   /// Usable points; below zero only after a reversal of points that were used.
   available   BigInt
   /// The `seq` of the account's last entry; 0 without one.
-  lastSeq     BigInt                 @map("last_seq")
-  createdAt   DateTime               @map("created_at") @db.Timestamptz(6)
-  closedAt    DateTime?              @map("closed_at") @db.Timestamptz(6)
+  lastSeq     BigInt                   @map("last_seq")
+  createdAt   DateTime                 @map("created_at") @db.Timestamptz(6)
+  closedAt    DateTime?                @map("closed_at") @db.Timestamptz(6)
   entries     LoyaltyPointEntry[]
   orderPoints LoyaltyOrderPoints[]
   redemptions LoyaltyRedemption[]
   awards      LoyaltyActivityAward[]
+  corrections LoyaltyPointCorrection[]
 
   @@id([marketId, accountId])
   @@map("accounts")
@@ -149,45 +150,50 @@ model LoyaltyOrderPoints {
 /// The ledger: every change of a buyer's points, append-only.
 model LoyaltyPointEntry {
   /// UUIDv7.
-  id             String                @id @db.Uuid
-  marketId       String                @map("market_id") @db.VarChar(8)
-  tenantId       String                @map("tenant_id")
-  accountId      String                @map("account_id") @db.Uuid
+  id             String                  @id @db.Uuid
+  marketId       String                  @map("market_id") @db.VarChar(8)
+  tenantId       String                  @map("tenant_id")
+  accountId      String                  @map("account_id") @db.Uuid
   /// 1, 2, 3, … within the account.
   seq            BigInt
   /// PENDING | FINAL | REVERSAL | SPEND | EXPIRY | CORRECTION
   kind           String
-  pendingDelta   BigInt                @map("pending_delta")
-  availableDelta BigInt                @map("available_delta")
-  pendingAfter   BigInt                @map("pending_after")
-  availableAfter BigInt                @map("available_after")
-  /// SELLER_ORDER (the part of an order) | ACTIVITY (an award) | REDEMPTION (SPEND only) | ACCOUNT
-  /// (the account itself)
-  sourceKind     String                @map("source_kind")
-  sourceId       String                @map("source_id") @db.Uuid
+  pendingDelta   BigInt                  @map("pending_delta")
+  availableDelta BigInt                  @map("available_delta")
+  pendingAfter   BigInt                  @map("pending_after")
+  availableAfter BigInt                  @map("available_after")
+  /// SELLER_ORDER (the part of an order) | ACTIVITY (an award) | REDEMPTION (SPEND only) | CORRECTION
+  /// (CORRECTION only) | ACCOUNT (EXPIRY: the account itself)
+  sourceKind     String                  @map("source_kind")
+  sourceId       String                  @map("source_id") @db.Uuid
   /// Tells rows of one kind and source apart: for REVERSAL the total taken back after the row, for
   /// SPEND 0 (the points taken) or 1 (given back), for an ACCOUNT source the `seq`, else 0.
-  sourceStep     BigInt                @map("source_step")
+  sourceStep     BigInt                  @map("source_step")
   /// The six below are set for SELLER_ORDER only (CHECK); a plan is null when the buyer had none.
-  orderId        String?               @map("order_id") @db.Uuid
-  sellerOrderId  String?               @map("seller_order_id") @db.Uuid
-  programVersion Int?                  @map("program_version")
-  planId         String?               @map("plan_id") @db.Uuid
-  planKey        String?               @map("plan_key") @db.VarChar(64)
+  orderId        String?                 @map("order_id") @db.Uuid
+  sellerOrderId  String?                 @map("seller_order_id") @db.Uuid
+  programVersion Int?                    @map("program_version")
+  planId         String?                 @map("plan_id") @db.Uuid
+  planKey        String?                 @map("plan_key") @db.VarChar(64)
   rate           Int?
   /// Set for a REDEMPTION source only (CHECK): the same as `source_id`.
-  redemptionId   String?               @map("redemption_id") @db.Uuid
+  redemptionId   String?                 @map("redemption_id") @db.Uuid
   /// Set for an ACTIVITY source only (CHECK): the same as `source_id`.
-  awardId        String?               @map("award_id") @db.Uuid
-  recordedAt     DateTime              @map("recorded_at") @db.Timestamptz(6)
-  account        LoyaltyAccount        @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
-  orderPoints    LoyaltyOrderPoints?   @relation(fields: [marketId, sellerOrderId, accountId], references: [marketId, sellerOrderId, accountId], onDelete: Restrict, onUpdate: Restrict)
-  redemption     LoyaltyRedemption?    @relation(fields: [marketId, redemptionId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
-  award          LoyaltyActivityAward? @relation(fields: [marketId, awardId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  awardId        String?                 @map("award_id") @db.Uuid
+  /// Set for a CORRECTION source only (CHECK): the same as `source_id`.
+  correctionId   String?                 @map("correction_id") @db.Uuid
+  recordedAt     DateTime                @map("recorded_at") @db.Timestamptz(6)
+  account        LoyaltyAccount          @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  orderPoints    LoyaltyOrderPoints?     @relation(fields: [marketId, sellerOrderId, accountId], references: [marketId, sellerOrderId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  redemption     LoyaltyRedemption?      @relation(fields: [marketId, redemptionId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  award          LoyaltyActivityAward?   @relation(fields: [marketId, awardId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  correction     LoyaltyPointCorrection? @relation(fields: [marketId, correctionId, accountId], references: [marketId, id, accountId], onDelete: Restrict, onUpdate: Restrict)
 
   /// The same fact is never written twice.
   @@unique([marketId, sourceKind, sourceId, kind, sourceStep])
   @@unique([marketId, accountId, seq])
+  /// What moved in a month, for the report of what is owed.
+  @@index([marketId, recordedAt])
   @@map("point_entries")
   @@schema("loyalty")
 }
@@ -307,6 +313,76 @@ model LoyaltyRedemptionSwitch {
 
   @@id([marketId, version])
   @@map("redemption_switches")
+  @@schema("loyalty")
+}
+
+/// Points an admin gave a buyer or took from them by hand (marketing PR 6.6). A trigger checks at commit
+/// that the row says the same as its one entry. Only the note can change: erasure of the buyer empties it.
+model LoyaltyPointCorrection {
+  /// UUIDv7.
+  id              String              @db.Uuid
+  marketId        String              @map("market_id") @db.VarChar(8)
+  tenantId        String              @map("tenant_id")
+  accountId       String              @map("account_id") @db.Uuid
+  /// Below zero: taken.
+  points          Int
+  /// MISSING_POINTS | WRONG_POINTS | SERVICE_PROBLEM | MISUSE | OTHER
+  reason          String
+  /// For the admins; null when there is none, for one that a second admin approved (its request keeps
+  /// it) and after erasure.
+  note            String?             @db.VarChar(500)
+  /// The admin's request: sent again, it answers this row.
+  requestKey      String              @map("request_key") @db.Uuid
+  /// The Market's month it was made in, its first day: the limits count by it.
+  month           DateTime            @db.Date
+  /// The admin who made it; for one over a limit, the admin who approved it.
+  byAccountId     String              @map("by_account_id") @db.Uuid
+  /// The System request a second admin approved; null: within the limits.
+  systemRequestId String?             @map("system_request_id") @db.Uuid
+  createdAt       DateTime            @map("created_at") @db.Timestamptz(6)
+  account         LoyaltyAccount      @relation(fields: [marketId, accountId], references: [marketId, accountId], onDelete: Restrict, onUpdate: Restrict)
+  entries         LoyaltyPointEntry[]
+
+  @@id([marketId, id])
+  /// The target of the entries' foreign key: an entry of a correction belongs to its buyer.
+  @@unique([marketId, id, accountId])
+  @@unique([marketId, accountId, requestKey])
+  /// The limit of a buyer's month.
+  @@index([marketId, accountId, month])
+  @@map("point_corrections")
+  @@schema("loyalty")
+}
+
+/// How many points an admin gave or took by hand in one month, both counted up. The row is the lock of
+/// that admin's limit. A correction that a second admin approved is not in it.
+model LoyaltyCorrectionMonth {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  tenantId       String   @map("tenant_id")
+  adminAccountId String   @map("admin_account_id") @db.Uuid
+  /// The Market's month, its first day.
+  month          DateTime @db.Date
+  points         BigInt
+
+  @@id([marketId, adminAccountId, month])
+  @@map("correction_months")
+  @@schema("loyalty")
+}
+
+/// From what amount of money owed as points the admins are warned: the highest version is the level now.
+/// Never changed or deleted.
+model LoyaltyLiabilityAlert {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  tenantId       String   @map("tenant_id")
+  /// 1, 2, 3, … within the Market.
+  version        Int
+  currency       String   @db.VarChar(3)
+  /// Minor units; null: no warning.
+  levelMinor     BigInt?  @map("level_minor")
+  setAt          DateTime @map("set_at") @db.Timestamptz(6)
+  setByAccountId String   @map("set_by_account_id") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("liability_alerts")
   @@schema("loyalty")
 }
 

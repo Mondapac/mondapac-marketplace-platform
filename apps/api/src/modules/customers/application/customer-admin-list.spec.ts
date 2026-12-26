@@ -819,6 +819,8 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
       t.standing.plans.set(key('carim'), { programId: CLUB, planId: null, paused: true });
       t.standing.credits.set(key('bilal'), 1250n);
       t.standing.credits.set(key('carim'), 0n);
+      t.standing.held.set(key('bilal'), { available: 300n, pending: 40n });
+      t.standing.held.set(key('carim'), { available: -20n, pending: 0n });
       // Another Market's member with credit never shows here.
       const foreign = t.listReader.rowsOf.get(otherMarket.marketId)![0]!.accountId;
       t.standing.plans.set(`${otherMarket.marketId}:${foreign}`, {
@@ -827,6 +829,7 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
         paused: false,
       });
       t.standing.credits.set(`${otherMarket.marketId}:${foreign}`, 99n);
+      t.standing.held.set(`${otherMarket.marketId}:${foreign}`, { available: 9n, pending: 9n });
       return t;
     }
     const page = async (t: ReturnType<typeof seeded>, input: object = {}) => {
@@ -985,19 +988,102 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
       const file = await t.export.execute(t.as(person(both)), { columns: ['credit'] });
       if (!file.ok) throw new Error(file.error.code);
       t.standing.refuse.credit = 'access.denied';
-      await expect(textOf(file.value.chunks)).rejects.toThrow('read failed');
+      await expect(textOf(file.value.chunks)).rejects.toThrow('stopped answering');
+    });
+
+    describe('the points', () => {
+      const pointsOf = (view: Awaited<ReturnType<typeof page>>, name: string) =>
+        view.items.find((item) => item.email.startsWith(name))!.points;
+      const names = async (t: ReturnType<typeof seeded>, filters: object) =>
+        (await page(t, { filters })).items.map((item) => item.email.split('@')[0]);
+
+      it('names the usable and the waiting points of each row, below zero too', async () => {
+        const view = await page(standingSeeded());
+        expect(view.points).toEqual({ state: 'shown' });
+        expect(pointsOf(view, 'bilal')).toEqual({ available: '300', pending: '40' });
+        expect(pointsOf(view, 'carim')).toEqual({ available: '-20', pending: '0' });
+        expect(pointsOf(view, 'amina')).toEqual({ available: '0', pending: '0' });
+      });
+
+      it.each([
+        ['access.denied', 'hidden'],
+        ['loyalty.disabled', 'off'],
+        ['loyalty.unavailable', 'unavailable'],
+      ])('says why there are none after %s, never a zero', async (refusal, state) => {
+        const t = standingSeeded();
+        t.standing.refuse.points = refusal;
+        const view = await page(t);
+        expect(view.points).toEqual({ state });
+        expect(pointsOf(view, 'bilal')).toBeNull();
+        expect(view.credit.state).toBe('shown');
+      });
+
+      it('filters by them, also beside the credit', async () => {
+        const t = standingSeeded();
+        expect(await names(t, { points: true })).toEqual(['bilal']);
+        expect(await names(t, { points: false })).toEqual(['amina', '=cmd', 'carim']);
+        const amina = t.listReader.rowsOf.get(market.marketId)![0]!.accountId;
+        t.standing.credits.set(`${market.marketId}:${amina}`, 5n);
+        // Without credit and without points: both leave somebody out.
+        expect(await names(t, { credit: false, points: false })).toEqual(['=cmd', 'carim']);
+        expect(await names(t, { credit: true, points: true })).toEqual(['bilal']);
+      });
+
+      it('refuses the filter when it is off, not allowed or too broad', async () => {
+        const t = standingSeeded();
+        const error = async (points: unknown) => {
+          const result = await t.list.execute(t.as(person([VIEW])), {
+            page: 1,
+            filters: { points },
+          });
+          return result.ok ? 'ok' : result.error;
+        };
+        const problem = (code_: string) => ({
+          code: 'validation.failed',
+          fields: [{ path: 'filters.points', code: code_ }],
+        });
+        expect(await error('some')).toEqual(problem('value'));
+        t.standing.more = true;
+        expect(await error(true)).toEqual(problem('too-broad'));
+        t.standing.refuse.points = 'loyalty.disabled';
+        expect(await error(true)).toEqual(problem('off'));
+        t.standing.refuse.points = 'access.denied';
+        expect(await error(true)).toEqual({ code: 'access.denied' });
+      });
+
+      it('exports them when asked for, and refuses before the proof when it cannot', async () => {
+        const t = standingSeeded();
+        const input = { columns: ['points', 'points-waiting'] };
+        const file = await t.export.execute(t.as(person(both)), input);
+        if (!file.ok) throw new Error(file.error.code);
+        expect((await textOf(file.value.chunks)).split('\r\n').slice(0, 4)).toEqual([
+          '\uFEFFEmail,Points,Waiting points',
+          'amina@example.test,0,0',
+          'bilal@example.test,300,40',
+          'carim@example.test,-20,0',
+        ]);
+        expect(JSON.stringify(t.audits.at(-1))).toContain('"withPoints":true');
+        const spent = t.spent.length;
+        t.standing.refuse.points = 'access.denied';
+        expect(failure(await t.export.execute(t.as(person(both)), input))).toBe('access.denied');
+        t.standing.refuse.points = 'loyalty.disabled';
+        expect(failure(await t.export.execute(t.as(person(both)), input))).toBe(
+          'validation.failed',
+        );
+        expect(t.spent).toHaveLength(spent);
+      });
     });
 
     it('keeps both in a saved filter', async () => {
       const t = standingSeeded();
       const made = await t.filters.create.execute(t.as(person([VIEW])), {
         listKey: LIST,
-        name: 'Gold with credit',
+        name: 'Gold with credit and points',
         visibility: 'me',
-        payload: { v: 1, view: 'all', filters: { club: GOLD, credit: true } },
+        payload: { v: 1, view: 'all', filters: { club: GOLD, credit: true, points: true } },
       });
       expect(made.ok && made.value).toMatchObject({
-        payload: { filters: { club: GOLD, credit: true } },
+        payload: { filters: { club: GOLD, credit: true, points: true } },
       });
     });
   });

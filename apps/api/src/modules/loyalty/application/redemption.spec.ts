@@ -24,6 +24,7 @@ import { makeReward } from './make-reward';
 import { forgetBuyer, type ForgetBuyerDependencies } from './points-ledger';
 import type { MakeRewardDependencies, RedeemDependencies } from './redemption-dependencies';
 import { InMemoryActivities } from './testing/in-memory-activities';
+import { InMemoryCorrections } from './testing/in-memory-corrections';
 import { InMemoryPoints } from './testing/in-memory-points';
 import { InMemoryPrograms } from './testing/in-memory-programs';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
@@ -154,6 +155,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       programs,
       redemptions,
       activities: missions,
+      corrections: new InMemoryCorrections(),
       past: {
         hasOrdered: () => Promise.resolve(hasOrdered),
         hasReturned: () => Promise.resolve(hasReturned),

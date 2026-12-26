@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import type { CorrectionReason } from './corrections';
 
 // The audited actions of loyalty. Numbers, times and ids only: the name of the points is free text and
 // is kept in its own history (`loyalty.program_names`).
@@ -65,9 +66,64 @@ export const RedemptionSwitched = defineAuditAction({
   },
 });
 
+const REASON_CODES = [
+  'missing-points',
+  'wrong-points',
+  'service-problem',
+  'misuse',
+  'other',
+] as const satisfies readonly ReasonCode<CorrectionReason>[];
+type ReasonCode<T extends string> = T extends `${infer A}_${infer B}`
+  ? `${Lowercase<A>}-${Lowercase<B>}`
+  : Lowercase<T>;
+/** The reason as an audit field writes it. */
+export const reasonCode = (reason: CorrectionReason) =>
+  reason.toLowerCase().replace('_', '-') as (typeof REASON_CODES)[number];
+
+/**
+ * An admin gave a buyer points or took them by hand; the target is the buyer's points account. The
+ * note is free text and stays on the correction. `systemRequestId`: a second admin approved it.
+ */
+export const PointsCorrected = defineAuditAction({
+  action: 'loyalty.points.corrected',
+  targetType: 'loyalty.points-account',
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { available: auditField.integer() },
+  after: {
+    correctionId: auditField.id(),
+    points: auditField.integer(),
+    available: auditField.integer(),
+    reason: auditField.enumOf(REASON_CODES),
+    systemRequestId: auditField.optional(auditField.id()),
+  },
+});
+
+/** An admin set from what amount owed the admins are warned; null: never. */
+export const LiabilityAlertSet = defineAuditAction({
+  action: 'loyalty.liability-alert.set',
+  ...target,
+  before: { levelMinor: auditField.optional(auditField.integer()) },
+  after: { version: auditField.integer(), levelMinor: auditField.optional(auditField.integer()) },
+});
+
+/** An admin exported members; the count and how they were picked, never the filter. */
+export const PointsMembersExported = defineAuditAction({
+  action: 'loyalty.members.exported',
+  ...target,
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx'] as const),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['filter', 'rows'] as const),
+  },
+});
+
 export const LOYALTY_AUDIT_ACTIONS = [
   ProgramPublished,
   ProgramChangeCancelled,
   ProgramRenamed,
   RedemptionSwitched,
+  PointsCorrected,
+  LiabilityAlertSet,
+  PointsMembersExported,
 ] as const;

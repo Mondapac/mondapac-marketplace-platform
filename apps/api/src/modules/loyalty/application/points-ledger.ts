@@ -5,6 +5,7 @@ import type { GivenAt, OrderPoints } from '../domain/order-points';
 import { giveActivities, settleActivities, type ActivityOffer } from './activity-points';
 import type { LedgerDependencies, LoyaltyDependencies } from './loyalty-dependencies';
 import type { ActivityRepository } from './ports/activity.repository';
+import type { CorrectionsRepository } from './ports/corrections.repository';
 import type { NothingReason } from './ports/points.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
 
@@ -157,12 +158,13 @@ export function settlePart(
 export interface ForgetBuyerDependencies extends LoyaltyDependencies {
   readonly redemptions: Pick<RedemptionRepository, 'endHeld'>;
   readonly activities: Pick<ActivityRepository, 'endWaiting' | 'returnBudget'>;
+  readonly corrections: Pick<CorrectionsRepository, 'forgetNotes'>;
 }
 
 /**
  * The buyer was erased: what is left of the points ends and the account closes, also when there was
- * none, so that an order event that comes late writes nothing. A reward that is being made ends too. The
- * rows stay, with ids only.
+ * none, so that an order event that comes late writes nothing. A reward that is being made ends too, and
+ * the admins' notes on corrections go. The rows stay, with ids only.
  */
 export function forgetBuyer(
   deps: ForgetBuyerDependencies,
@@ -174,6 +176,7 @@ export function forgetBuyer(
     if (account === null) throw new Error('unreachable: the account was just made');
     if (account.closedAt !== null) return { closed: false };
     const { account: closed, entries } = closeAccount(account, now);
+    await deps.corrections.forgetNotes(market, accountId);
     await deps.points.endWaitingParts(market, accountId, now);
     const ended = await deps.activities.endWaiting(market, accountId, now);
     await deps.redemptions.endHeld(market, accountId, now);

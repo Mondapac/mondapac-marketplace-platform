@@ -2,13 +2,14 @@ import { HttpException, type Logger } from '@nestjs/common';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
+import type { MembersFailure } from '../application/use-cases/list-points-members.use-case';
 import type { RedeemFailure } from '../application/use-cases/redeem-points.use-case';
 import type { ProgramFailure } from '../application/use-cases/view-program.use-case';
 
 // The error format `{ statusCode, code, details? }` of the loyalty routes, their closed input and the
 // status of each refusal. A log line holds codes only, never the name of the points.
 
-type Failure = ProgramFailure | RedeemFailure;
+type Failure = ProgramFailure | RedeemFailure | MembersFailure;
 
 const STATUS: Readonly<
   Record<Exclude<Failure['code'], keyof typeof ACCESS_DENIED_STATUS>, number>
@@ -30,6 +31,11 @@ const STATUS: Readonly<
   'loyalty.not-enough-points': 409,
   'loyalty.too-many-redemptions': 429,
   'idempotency.key-reused': 409,
+  'loyalty.member-not-found': 404,
+  'loyalty.own-account': 409,
+  'loyalty.correction-waiting': 409,
+  'loyalty.correction-limit': 409,
+  'batch.too-large': 413,
 };
 
 const fail = (status: number, code: string, details?: object): HttpException =>
@@ -78,6 +84,11 @@ export function settle<T>(
   const status = { ...ACCESS_DENIED_STATUS, ...STATUS }[error.code];
   if ('fields' in error) throw fail(status, error.code, { fields: error.fields });
   if ('actionKey' in error) throw fail(status, error.code, { actionKey: error.actionKey });
+  if ('number' in error) throw fail(status, error.code, { number: error.number });
+  if ('max' in error) {
+    const { max, total } = error;
+    throw fail(status, error.code, { max, ...(total === undefined ? {} : { total }) });
+  }
   if ('limit' in error) throw fail(status, error.code, { limit: error.limit });
   throw fail(status, error.code);
 }

@@ -2,11 +2,15 @@ import type { FactoryProvider } from '@nestjs/common';
 import type { IdGenerator } from '@mondapac/shared-kernel';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { PROGRAM_POLICY } from '../application/ports/loyalty-policy';
 import { ACTIVITY_REPOSITORY } from '../application/ports/activity.repository';
 import { BUYER_PAST } from '../application/ports/buyer-past';
 import { BUYER_PLANS } from '../application/ports/buyer-plans';
+import { CORRECTIONS_REPOSITORY } from '../application/ports/corrections.repository';
+import { MEMBER_PEERS } from '../application/ports/member-peers';
+import { MEMBER_POINTS_READER } from '../application/ports/member-points.reader';
 import { POINTS_REPOSITORY, type PointsRepository } from '../application/ports/points.repository';
 import { PROGRAM_PEERS } from '../application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from '../application/ports/program.repository';
@@ -15,9 +19,12 @@ import { REWARD_MAKERS } from '../application/ports/reward-makers';
 import { ConfigLoyaltyPolicy } from './config-loyalty-policy';
 import { LateBoundBuyerPast } from './late-bound-buyer-past';
 import { LateBoundBuyerPlans } from './late-bound-buyer-plans';
+import { LateBoundMemberPeers } from './late-bound-member-peers';
 import { LateBoundProgramPeers } from './late-bound-program-peers';
 import { LateBoundRewardMakers } from './late-bound-reward-makers';
 import { PrismaActivityRepository } from './prisma-activity.repository';
+import { PrismaCorrectionsRepository } from './prisma-corrections.repository';
+import { PrismaMemberPointsReader } from './prisma-member-points.reader';
 import { PrismaPointsRepository } from './prisma-points.repository';
 import { PrismaProgramRepository } from './prisma-program.repository';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
@@ -50,6 +57,18 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService) => new PrismaActivityRepository(prisma),
   },
+  {
+    provide: CORRECTIONS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService) => new PrismaCorrectionsRepository(prisma),
+  },
+  {
+    provide: MEMBER_POINTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService) => new PrismaMemberPointsReader(prisma),
+  },
+  { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
+  { provide: MEMBER_PEERS, useFactory: () => new LateBoundMemberPeers() },
   { provide: BUYER_PAST, useFactory: () => new LateBoundBuyerPast() },
   { provide: REWARD_MAKERS, useFactory: () => new LateBoundRewardMakers() },
   { provide: BUYER_PLANS, useFactory: () => new LateBoundBuyerPlans() },

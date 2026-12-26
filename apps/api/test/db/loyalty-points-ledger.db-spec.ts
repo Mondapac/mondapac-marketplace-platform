@@ -14,6 +14,7 @@ import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cas
 import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
 import type { PartFacts } from '../../src/modules/loyalty/domain/ledger';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
+import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -146,7 +147,8 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     const activities = new PrismaActivityRepository(db.service);
     deps = { unitOfWork: db.unitOfWork, points, activities, ids, clock };
     const redemptions = new PrismaRedemptionRepository(db.service);
-    forget = new ForgetPointsBuyer(gate, { ...deps, redemptions });
+    const corrections = new PrismaCorrectionsRepository(db.service);
+    forget = new ForgetPointsBuyer(gate, { ...deps, redemptions, corrections });
     await publish(1, T0, rates(100));
   });
   afterAll(async () => {
@@ -581,6 +583,24 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
         Object.values(row),
       ];
     };
+    /** A correction by hand and its entry. */
+    const byHand = (accountId: string, over: Record<string, unknown> = {}) => {
+      const id = ids.next();
+      const values = [id, code, accountId, over.available_delta ?? 5, ids.next(), ids.next()];
+      const correction: readonly [string, unknown[]] = [
+        `INSERT INTO loyalty.point_corrections (id, market_id, tenant_id, account_id, points, reason,
+           request_key, month, by_account_id, created_at)
+         VALUES ($1, $2, 'default', $3, $4, 'OTHER', $5, '2027-03-01', $6, now())`,
+        values,
+      ];
+      const source = {
+        source_kind: 'CORRECTION',
+        source_id: id,
+        correction_id: id,
+        source_step: 0,
+      };
+      return [correction, insertEntry(accountId, { ...source, ...over })] as const;
+    };
     const setAccount = (accountId: string, set: string): readonly [string, unknown[]] => [
       `UPDATE loyalty.accounts SET ${set} WHERE market_id = $1 AND account_id = $2`,
       [code, accountId],
@@ -594,37 +614,38 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     it('a balance without its entry, or an entry without its balance', async () => {
       const { accountId } = order;
       expect(await together(setAccount(accountId, 'available = 5'))).toBe(CHECK);
-      expect(await together(insertEntry(accountId))).toBe(CHECK);
+      expect(await together(...byHand(accountId))).toBe(CHECK);
       expect(
         await together(
-          insertEntry(accountId, { available_after: 6 }),
+          ...byHand(accountId, { available_after: 6 }),
           setAccount(accountId, 'available = 6, last_seq = 2'),
         ),
       ).toBe(CHECK);
       expect(
         await together(
-          insertEntry(accountId, { seq: 3 }),
+          ...byHand(accountId, { seq: 3 }),
           setAccount(accountId, 'available = 5, last_seq = 3'),
         ),
       ).toBe(CHECK);
       expect(
-        await together(
-          insertEntry(accountId),
-          setAccount(accountId, 'available = 5, last_seq = 2'),
-        ),
+        await together(...byHand(accountId), setAccount(accountId, 'available = 5, last_seq = 2')),
       ).toBe('committed');
     });
 
     it('points below zero by anything but a reversal, and a kind that moves the wrong side', async () => {
       const { accountId } = order;
+      const taken = { kind: 'EXPIRY', available_delta: -5, available_after: 0 };
       const below = { available_delta: -5, available_after: -5 };
       for (const kind of ['SPEND', 'CORRECTION', 'EXPIRY', 'REVERSAL']) {
         expect(await together(insertEntry(accountId, { kind, ...below }))).toBe(CHECK);
       }
+      expect(await together(...byHand(accountId, below))).toBe(CHECK);
+      // The account itself is the source of an EXPIRY only.
+      expect(await together(insertEntry(accountId))).toBe(CHECK);
       expect(await together(insertEntry(accountId, { kind: 'EXPIRY' }))).toBe(CHECK);
       expect(await together(insertEntry(accountId, { kind: 'BONUS' }))).toBe(CHECK);
       expect(await together(insertEntry(accountId, { source_id: ids.next() }))).toBe(CHECK);
-      expect(await together(insertEntry(ids.next(), {}))).toBe(FOREIGN);
+      expect(await together(insertEntry(ids.next(), taken))).toBe(FOREIGN);
     });
 
     it('the same fact twice', async () => {
@@ -716,7 +737,7 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
     });
 
     it('a change or a removal of the ledger, by the application or by the owner of the tables', async () => {
-      const tables = ['program_versions', 'order_decisions', 'point_entries'];
+      const tables = ['program_versions', 'order_decisions', 'point_entries', 'point_corrections'];
       for (const table of tables) {
         await refused(`UPDATE loyalty.${table} SET tenant_id = 'x'`, [], DENIED);
       }

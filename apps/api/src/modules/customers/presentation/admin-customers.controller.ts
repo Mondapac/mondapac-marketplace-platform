@@ -96,14 +96,14 @@ export class AdminCustomersController {
       'the display name), `filters` (status, verified, joinedFrom, joinedTo, lastOrderFrom, ' +
       'lastOrderTo as YYYY-MM-DD in the admin’s own zone, else the Market’s, ordersMin, ordersMax, ' +
       'spentMin, spentMax in minor units, club: a club level’s id, credit: true or false for money ' +
-      'in the wallet), `sort` (joined, name, ' +
+      'in the wallet, points: true or false for usable points), `sort` (joined, name, ' +
       'email, last-order, orders, spent) and `direction`. With `page` (and `pageSize`, at most 100) ' +
       'the answer carries `paging.total` (the page-number mode of the List paging setting, at most ' +
       '10,000 rows deep); without it `cursor` and `limit` read the next page without a total. ' +
-      'Each row carries `clubs` (the club level per program) and `creditMinor` (the wallet balance); ' +
-      'null means it cannot be shown, never zero, and `club.state` (shown, hidden, none, ' +
-      'unavailable) and `credit.state` (shown, hidden, off, unavailable) say why. They need ' +
-      'memberships.member.view and wallet.credit.view; filtering by one without its key is 403 ' +
+      'Each row carries `clubs` (the club level per program), `creditMinor` (the wallet balance) ' +
+      'and `points` (available and pending); null means it cannot be shown, never zero, and `club.state` (shown, hidden, none, ' +
+      'unavailable), `credit.state` and `points.state` (shown, hidden, off, unavailable) say why. They need ' +
+      'memberships.member.view, wallet.credit.view and loyalty.member.view; filtering by one without its key is 403 ' +
       'access.denied, and one that matches more than 10,000 customers is validation.failed ' +
       '(too-broad). `counts` is the size of every tab. `orderNumber` (an order’s id, as the panels show it) ' +
       'narrows the list to the customer who placed it; it also needs ordering.order.view (403 ' +
@@ -147,7 +147,8 @@ export class AdminCustomersController {
     description:
       'Needs customers.customers.view. Body: `view`, `q`, `filters` as for the list. At most 10,000 ' +
       'ids; more is refused with the total (batch.too-large) and the admin narrows the filter. The ' +
-      'filters club and credit also need memberships.member.view and wallet.credit.view.',
+      'filters club, credit and points also need memberships.member.view, wallet.credit.view and ' +
+      'loyalty.member.view.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: Object })
@@ -181,7 +182,8 @@ export class AdminCustomersController {
       `for \`${CUSTOMERS_EXPORT_STEP_UP}\` (POST /identity/admin/step-up/verify, valid 5 minutes, spent ` +
       'by the export). Body: `format` (csv, the default, or xlsx), `columns` (an array of name, status, ' +
       'verified, joined, last-order, orders, spent, currency, refunds in the order shown; default all; ' +
-      'club (needs memberships.member.view) and credit (needs wallet.credit.view) only when asked; ' +
+      'club (needs memberships.member.view), credit (needs wallet.credit.view), points and ' +
+      'points-waiting (need loyalty.member.view) only when asked; ' +
       'email is always first) and the customers: `ids` (at most 1000) or `view`, `q`, `filters` as for ' +
       'the list, at most 10,000. The file streams as an attachment; the export is audited (format and ' +
       'count only).',

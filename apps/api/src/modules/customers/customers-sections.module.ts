@@ -13,6 +13,7 @@ import {
 } from '../engagement';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
 import { CUSTOMER_CONSENT_FACADE, LegalModule, type CustomerConsentFacade } from '../legal';
+import { LOYALTY_MEMBERS_FACADE, LoyaltyModule, type LoyaltyMembersFacade } from '../loyalty';
 import {
   CUSTOMER_REMINDERS_FACADE,
   NotificationsModule,
@@ -33,8 +34,8 @@ import { CustomersModule } from './customers.module';
 /**
  * Binds the customer page's sections (customers management phase 2b) to the modules that own
  * their data: identity, cart, notifications, engagement, legal, assistant and reviews (whose
- * events it also copies onto the author's timeline, as it does legal's consent events), and the club
- * and store credit columns of the Customers list to memberships and wallet. A module of its own
+ * events it also copies onto the author's timeline, as it does legal's consent events), and the club,
+ * store credit and points columns of the Customers list to memberships, wallet and loyalty. A module of its own
  * because several owners reach `ordering`, which imports `customers`: `CustomersModule` provides
  * the section use cases with peers that refuse (fail closed) until this module binds the real
  * facades at start. Registered beside the other customers binding modules in `modules/index.ts`;
@@ -52,6 +53,7 @@ import { CustomersModule } from './customers.module';
     ReviewsModule,
     MembershipsModule,
     WalletModule,
+    LoyaltyModule,
   ],
   providers: [
     // Phase 2b, part 3: reviews' events onto the author's timeline (the author through reviews).
@@ -80,6 +82,7 @@ export class CustomersSectionsModule implements OnModuleInit {
     @Inject(CUSTOMER_STANDING_PEERS) private readonly standing: LateBoundStandingPeers,
     @Inject(MEMBERSHIPS_FACADE) private readonly memberships: MembershipsFacade,
     @Inject(WALLET_FACADE) private readonly wallet: WalletFacade,
+    @Inject(LOYALTY_MEMBERS_FACADE) private readonly points: LoyaltyMembersFacade,
   ) {}
 
   onModuleInit(): void {
@@ -92,6 +95,6 @@ export class CustomersSectionsModule implements OnModuleInit {
       conversations: this.conversations,
       reviews: this.reviews,
     });
-    this.standing.bind({ club: this.memberships, credit: this.wallet });
+    this.standing.bind({ club: this.memberships, credit: this.wallet, points: this.points });
   }
 }
