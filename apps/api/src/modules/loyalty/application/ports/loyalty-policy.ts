@@ -31,6 +31,10 @@ export interface ProgramSettings extends LoyaltySettings {
   readonly corrections: CorrectionLimits | null;
 }
 
+/** Both switches of the Market's config, as for giving points (R12). */
+export const isOpen = (settings: ProgramSettings | null): settings is ProgramSettings =>
+  settings !== null && settings.enabled && settings.taxConfirmed;
+
 export interface ProgramPolicy {
   /** Null when the Market configures no points program. */
   program(market: MarketContext): ProgramSettings | null;

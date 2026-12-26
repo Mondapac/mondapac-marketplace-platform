@@ -20,6 +20,7 @@ import {
   orderShippedMail,
 } from '../src/modules/notifications/application/customer-order-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
+import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
 import type { NoticeChange, NoticeReward } from '../src/modules/loyalty';
 import {
   messageOf,
@@ -121,6 +122,17 @@ const ALL_CHANGES: readonly NoticeChange[] = [
   { kind: 'LIFE', before: 12, after: 9 },
   { kind: 'LIFE', before: 12, after: 1 },
 ];
+
+const pointsEnding = (months: number, translated: FollowedTexts | undefined) =>
+  pointsEndingMail({
+    ending: { points: 1240n, endsAt: Temporal.Instant.from('2027-03-12T13:00:00Z'), months },
+    pointsName: 'Mondapoint',
+    timeZone: 'Australia/Sydney',
+    pointsUrl: 'https://www.mondapac.com.au/account/rewards',
+    locale: 'en-AU',
+    translated,
+    edited: NO_EDITED_TEXTS,
+  });
 
 const pointsMail = (changes: readonly NoticeChange[], translated: FollowedTexts | undefined) =>
   pointsChangeMail({
@@ -238,6 +250,8 @@ function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMai
     'win-back': renderMail('notifications.win-back', { shopUrl }, translated, NO_EDITED_TEXTS),
     'points-change': pointsMail(ALL_CHANGES, translated),
     'points-change:one-row': pointsMail([RATE], translated),
+    'points-ending': pointsEnding(12, translated),
+    'points-ending:one-month': pointsEnding(1, translated),
   };
 }
 
