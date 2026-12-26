@@ -136,7 +136,7 @@ Three rules follow:
 
 - Never add `apps/web/app/layout.tsx`. It would join the two documents again.
 - What must survive the way to checkout is kept by the API or in the browser tab, not only in the memory of the page. `apps/web/src/shell/tab-state.ts` holds the notes of the tab.
-- Never add a `loading.tsx` in `apps/web/app/(checkout)`. The layout already waits for the same data, and React could draw the page twice.
+- Never add a `loading.tsx` in `apps/web/app/(checkout)`. It saves no time there, and React could draw the page twice.
 
 ## Hiding is not protecting
 

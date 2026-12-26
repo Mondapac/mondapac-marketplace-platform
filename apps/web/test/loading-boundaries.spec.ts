@@ -1,15 +1,12 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // SEO package 5 follow-up. A `loading.tsx` flushes the page shell with HTTP 200 before the page has
 // read anything, so a route that can answer 404 or a redirect must not sit under one; every other
 // route of the shop that reads data must have one, or its page stays blank until the read is done.
 // Checkout is a document of its own, in another route group, and has none (see its test below).
-const app = (path: string) =>
-  new URL(
-    `../app/${path.startsWith('checkout/') ? '(checkout)' : '(shop)'}/${path}`,
-    import.meta.url,
-  );
+const app = (path: string) => new URL(`../app/(shop)/${path}`, import.meta.url);
 
 describe('loading boundaries', () => {
   it.each([
@@ -59,20 +56,14 @@ describe('loading boundaries', () => {
     expect(existsSync(app('account/(member)/orders/[id]/page.tsx'))).toBe(true);
   });
 
-  // Every visit to checkout loads the document, and its layout already waits for what the page
-  // reads, so a boundary saves no time. It costs: the page is streamed in hidden, and the store's
-  // first update (the cart, the log-in) can come before React puts it in place. React then draws
-  // the page a second time, and for a moment the document holds two of it.
+  // A visit from the shop loads the document, and its layout already waits for what checkout reads,
+  // so a boundary saves no time. (`success` reads one order more, 3 seconds at most.) It costs: the
+  // page is streamed in hidden, and the store's first update (the cart, the log-in) can come before
+  // React puts it in place. React then draws the page a second time, and for a moment the document
+  // holds two of it.
   it('keeps checkout and the pages after Pay free of one', () => {
-    for (const path of [
-      'checkout/../loading.tsx',
-      'checkout/loading.tsx',
-      'checkout/confirmation/loading.tsx',
-      'checkout/not-completed/loading.tsx',
-      'checkout/success/loading.tsx',
-    ]) {
-      expect(existsSync(app(path)), path).toBe(false);
-    }
-    expect(existsSync(app('checkout/page.tsx'))).toBe(true);
+    const files = readdirSync(new URL('../app/(checkout)', import.meta.url), { recursive: true });
+    expect(files).toContain(join('checkout', 'page.tsx'));
+    expect(files.filter((file) => /(^|[\\/])loading\.[jt]sx?$/u.test(String(file)))).toEqual([]);
   });
 });
