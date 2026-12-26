@@ -2,6 +2,7 @@
 // page's query and the conversions between the query, the request body and a saved filter.
 
 import { MEMBER_VIEW_PERMISSION } from '../memberships/members/types.ts';
+import { POINTS_MEMBER_VIEW } from '../points-program/members/types.ts';
 import type { GroupRef } from './groups-types.ts';
 import { WALLET_VIEW } from './page-types.ts';
 
@@ -60,6 +61,8 @@ export interface Filters {
   readonly club?: string;
   /** Whether the customer has money in the wallet. */
   readonly credit?: 'yes' | 'no';
+  /** Whether the customer has points to use. */
+  readonly points?: 'yes' | 'no';
 }
 export const FILTER_KEYS = [
   'status',
@@ -76,6 +79,7 @@ export const FILTER_KEYS = [
   'follows',
   'club',
   'credit',
+  'points',
 ] as const satisfies readonly (keyof Filters)[];
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
@@ -139,7 +143,9 @@ export function apiFilters(f: Filters): Record<string, string | number | boolean
   if (f.group !== undefined) filters['group'] = f.group;
   if (f.follows !== undefined) filters['followsSellerId'] = f.follows;
   if (f.club !== undefined) filters['club'] = f.club;
-  if (f.credit !== undefined) filters['credit'] = f.credit === 'yes';
+  for (const key of ['credit', 'points'] as const) {
+    if (f[key] !== undefined) filters[key] = f[key] === 'yes';
+  }
   return filters;
 }
 
@@ -165,7 +171,9 @@ export function filtersOfApi(raw: Readonly<Record<string, unknown>> | undefined)
   if (typeof follows === 'string' && UUID.test(follows)) out['follows'] = follows.toLowerCase();
   const club = raw['club'];
   if (typeof club === 'string' && UUID.test(club)) out['club'] = club.toLowerCase();
-  if (typeof raw['credit'] === 'boolean') out['credit'] = raw['credit'] ? 'yes' : 'no';
+  for (const key of ['credit', 'points'] as const) {
+    if (typeof raw[key] === 'boolean') out[key] = raw[key] ? 'yes' : 'no';
+  }
   return out;
 }
 
@@ -206,6 +214,8 @@ export interface CustomerRow {
     | null;
   /** What the customer can spend from the wallet, in minor units of `credit.currency`; null when it can't be shown. */
   readonly creditMinor?: string | null;
+  /** The customer's points, as digits; null when they can't be shown. */
+  readonly points?: { readonly available: string; readonly pending: string } | null;
 }
 
 /** Whether the club levels can be shown, and the levels to filter by (absent from an older API). */
@@ -223,6 +233,10 @@ export interface CreditStanding {
   readonly currency: string | null;
 }
 
+export interface PointsStanding {
+  readonly state: 'shown' | 'hidden' | 'off' | 'unavailable';
+}
+
 export interface CustomersPage {
   readonly items: readonly CustomerRow[];
   readonly counts: Readonly<Record<View, number>>;
@@ -235,6 +249,7 @@ export interface CustomersPage {
   readonly nextCursor: string | null;
   readonly club?: ClubStanding;
   readonly credit?: CreditStanding;
+  readonly points?: PointsStanding;
 }
 
 /** The customer's name as a title: the display name, or the email when there is none. */
@@ -252,6 +267,7 @@ export const OPTIONAL_COLUMNS = [
   'groups',
   'club',
   'credit',
+  'points',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
@@ -268,9 +284,10 @@ export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
 const COLUMN_PERMISSION: Partial<Record<OptionalColumn, string>> = {
   club: MEMBER_VIEW_PERMISSION,
   credit: WALLET_VIEW,
+  points: POINTS_MEMBER_VIEW,
 };
 
-/** The columns this admin may choose. The points balance joins them with the points ledger. */
+/** The columns this admin may choose. */
 export const columnsFor = (
   columns: readonly OptionalColumn[],
   permissionKeys: readonly string[],

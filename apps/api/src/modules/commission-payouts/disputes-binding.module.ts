@@ -1,7 +1,15 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
-import { PAYMENTS_FACADE, PaymentsModule, type PaymentsFacade } from '../payments';
+import {
+  PAYMENTS_ACCOUNT_MATCH_FACADE,
+  PAYMENTS_FACADE,
+  PAYMENTS_TRANSFER_PERMIT_FACADE,
+  PaymentsModule,
+  type PaymentsAccountMatchFacade,
+  type PaymentsFacade,
+  type PaymentsTransferPermitFacade,
+} from '../payments';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { PAYMENTS_PAYOUTS } from './application/ports/payout-gateways';
 import { ApplyTransferChange } from './application/use-cases/apply-transfer-change.use-case';
@@ -55,12 +63,15 @@ export class CommissionPayoutsDisputesModule implements OnModuleInit {
     @Inject(ORDER_PAYMENT_LOOKUP) private readonly orders: LateBoundOrderPaymentLookup,
     @Inject(PAYMENTS_PAYOUTS) private readonly payouts: LateBoundPaymentsPayouts,
     @Inject(PAYMENTS_FACADE) private readonly payments: PaymentsFacade,
+    @Inject(PAYMENTS_TRANSFER_PERMIT_FACADE)
+    private readonly permits: PaymentsTransferPermitFacade,
+    @Inject(PAYMENTS_ACCOUNT_MATCH_FACADE) private readonly accounts: PaymentsAccountMatchFacade,
     @Inject(ORDERING_FACADE) private readonly ordering: OrderingFacade,
   ) {}
 
   onModuleInit(): void {
     this.source.bind(new PaymentsDisputeSource(this.payments));
     this.orders.bind(new OrderingOrderPaymentLookup(this.ordering));
-    this.payouts.bind(new PaymentsFacadePayouts(this.payments));
+    this.payouts.bind(new PaymentsFacadePayouts(this.payments, this.permits, this.accounts));
   }
 }

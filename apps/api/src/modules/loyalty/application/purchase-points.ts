@@ -63,13 +63,19 @@ export async function earnForOrder(
   orderId: Id<'Order'>,
 ): Promise<GiveOutcome> {
   const { market } = context;
-  const nothing = (reason: NothingReason) => decideNothing(deps, market, orderId, reason);
   const { enabled, taxConfirmed, timeZone } = deps.policy.settings(market);
-  if (!enabled) return nothing('PROGRAM_OFF');
-  if (!taxConfirmed) return nothing('TAX_NOT_CONFIRMED');
+  if (!enabled || !taxConfirmed) {
+    // Points a buyer already has are kept by this order too; before the first points nothing is asked.
+    const anyPoints = await readPoints(deps, market, (points) => points.holders(market, null, 1));
+    const bought = anyPoints.length === 0 ? null : await deps.peers.purchase(context, orderId);
+    const reason = enabled ? 'TAX_NOT_CONFIRMED' : 'PROGRAM_OFF';
+    return decideNothing(deps, market, orderId, reason, bought);
+  }
 
   const purchase = await deps.peers.purchase(context, orderId);
   const { accountId, currency, placedAt } = purchase;
+  const nothing = (reason: NothingReason) =>
+    decideNothing(deps, market, orderId, reason, { accountId, placedAt });
   const terms = await readPoints(deps, market, (points) => points.programAt(market, placedAt));
   if (terms === null) return nothing('NO_RATES');
   if (terms.currency !== currency) return nothing('CURRENCY_DIFFERS');
@@ -80,7 +86,8 @@ export async function earnForOrder(
   const goods = parts.reduce((sum, part) => sum + part.goods, 0n);
   const rate = rateFor(terms, goods, plan?.id ?? null);
   const points = pointsOfOrder(parts, rate, 10n ** BigInt(minorUnitExponent(currency)));
-  const earns = [...points.values()].some((given) => given > 0n);
+  // An order under one point brings nothing else either.
+  if (![...points.values()].some((given) => given > 0n)) return nothing('BELOW_ONE_POINT');
   return giveForOrder(deps, market, {
     orderId,
     accountId,
@@ -90,8 +97,7 @@ export async function earnForOrder(
     plan,
     rate,
     month: monthOf(placedAt, timeZone),
-    // An order under one point brings nothing else either.
-    activities: earns ? await activityOffer(deps, context, terms.activities, purchase) : null,
+    activities: await activityOffer(deps, context, terms.activities, purchase),
     parts: parts.map((part) => ({
       sellerId: part.sellerId,
       sellerOrderId: part.sellerOrderId,

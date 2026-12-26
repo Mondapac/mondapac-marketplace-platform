@@ -159,8 +159,11 @@ export class MemoryCursors implements PayoutCursorRepository {
 /** Spends any proof (the tests of the other rules do not care about the step-up). */
 export class AllowingStepUp implements StepUpProofConsumer {
   readonly spent: string[] = [];
-  consume(_context: CallContext, actionKey: string) {
+  /** What each spent proof was given for (`undefined`: the action as a whole). */
+  readonly subjects: (string | undefined)[] = [];
+  consume(_context: CallContext, actionKey: string, subject?: string) {
     this.spent.push(actionKey);
+    this.subjects.push(subject);
     const value: ConsumedStepUp = {
       sessionId: '01990000-0000-7000-8000-000000000061' as Id<'Session'>,
       verifiedAt: Temporal.Instant.fromEpochMilliseconds(0),

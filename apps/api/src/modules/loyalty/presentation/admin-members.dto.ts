@@ -158,7 +158,11 @@ class PointsMovedBody {
   @ApiProperty(POINTS) given!: string;
   @ApiProperty(POINTS) used!: string;
   @ApiProperty({ description: 'Taken back with refunds, as a string' }) takenBack!: string;
-  @ApiProperty({ description: 'Ended unused, as a string' }) ended!: string;
+  @ApiProperty({
+    description:
+      'Ended unused, as a string, less what refunds of such points undid: it may be below zero',
+  })
+  ended!: string;
   @ApiProperty(POINTS) correctedUp!: string;
   @ApiProperty(POINTS) correctedDown!: string;
 }

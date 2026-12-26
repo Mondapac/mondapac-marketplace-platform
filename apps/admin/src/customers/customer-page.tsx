@@ -26,8 +26,15 @@ import { CustomerCouponsCard } from '../coupons/customer-coupons-card.tsx';
 import { givesOf } from '../coupons/types.ts';
 import { PROMOTIONS_MANAGE, PROMOTIONS_VIEW } from '../promotions/types.ts';
 import { MEMBER_VIEW_PERMISSION } from '../memberships/members/types.ts';
+import {
+  POINTS_MEMBER_VIEW,
+  pointsMemberHref,
+  pointsMemberPath,
+  type PointsMember,
+  type PointsMemberView,
+} from '../points-program/members/types.ts';
 import { OrdersList } from '../orders/orders-list.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { digitsText, numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { RecentActivity } from './customer-activity.tsx';
 import { CustomerEditDialog } from './customer-edit.tsx';
@@ -94,23 +101,32 @@ function Tile({
   muted = false,
   note,
   wide = false,
+  href,
 }: {
   readonly label: string;
   readonly value: string;
   readonly muted?: boolean;
   readonly note?: string;
-  /** Spans two columns, so an odd last tile leaves no empty cell. */
-  readonly wide?: boolean;
+  /** Spans two columns (`row`: all of them), so an odd last tile leaves no empty cell. */
+  readonly wide?: boolean | 'row';
+  /** The page behind the figure. */
+  readonly href?: string;
 }) {
   return (
     <li
-      className={`flex min-w-0 flex-col gap-1 rounded-lg border border-line bg-surface p-4 ${wide ? 'col-span-2' : ''}`}
+      className={`flex min-w-0 flex-col gap-1 rounded-lg border border-line bg-surface p-4 ${wide === false ? '' : wide === 'row' ? 'col-span-2 lg:col-span-3' : 'col-span-2'}`}
     >
       <span className="text-sm font-medium text-fg-secondary">{label}</span>
       <span
         className={`text-xl font-semibold tabular-nums wrap-anywhere ${muted ? 'text-fg-muted' : 'text-fg'}`}
       >
-        {value}
+        {href === undefined ? (
+          value
+        ) : (
+          <a className="text-link hover:underline" href={href} aria-label={`${label}: ${value}`}>
+            {value}
+          </a>
+        )}
       </span>
       {note === undefined ? null : <span className="text-xs text-fg-muted">{note}</span>}
     </li>
@@ -158,6 +174,7 @@ export function CustomerPage({
   const [wallet, setWallet] = useState<
     { readonly available: string; readonly currency: string } | null | 'failed' | 'off'
   >(null);
+  const [points, setPoints] = useState<PointsMember | null | 'failed' | 'off'>(null);
   const [statusTarget, setStatusTarget] = useState<StatusTarget | null>(null);
   const [deleteSignal, setDeleteSignal] = useState(0);
   const [pendingDeletion, setPendingDeletion] = useState(false);
@@ -247,6 +264,20 @@ export function CustomerPage({
     // The key set is fixed for the page's life.
   }, [id]);
 
+  // The points (Overview tile), from the points program, under its own key.
+  useEffect(() => {
+    if (!keys.has(POINTS_MEMBER_VIEW)) return;
+    let live = true;
+    void callApi<PointsMemberView>('GET', pointsMemberPath(accountId)).then((result) => {
+      if (!live) return;
+      setPoints(!result.ok ? 'failed' : result.body.open ? result.body.member : 'off');
+    });
+    return () => {
+      live = false;
+    };
+    // The key set is fixed for the page's life.
+  }, [accountId]);
+
   // Orders and Money: the opening is audited once per visit, before their data is read. The API
   // accepts no other tab (Account & security reads its own audited sections).
   useEffect(() => {
@@ -327,6 +358,7 @@ export function CustomerPage({
       ? wallet
       : null;
   const walletTile = keys.has(WALLET_VIEW);
+  const pointsTile = keys.has(POINTS_MEMBER_VIEW);
 
   const canEdit = keys.has(CUSTOMER_EDIT);
   const pendingEmail = customer.pendingEmailChange ?? null;
@@ -525,6 +557,24 @@ export function CustomerPage({
                   muted={wallet === 'failed' || wallet === 'off'}
                 />
               ) : null}
+              {!pointsTile ? null : points === null || points === 'failed' || points === 'off' ? (
+                <Tile
+                  label={t('overview.points')}
+                  value={points === null ? '—' : t(`overview.points-${points}`)}
+                  muted={points !== null}
+                />
+              ) : (
+                <Tile
+                  label={t('overview.points')}
+                  value={digitsText(points.available, locale)}
+                  href={pointsMemberHref(accountId)}
+                  {...(points.pending === '0'
+                    ? {}
+                    : {
+                        note: tl('points-waiting', { points: digitsText(points.pending, locale) }),
+                      })}
+                />
+              )}
               <Tile
                 label={t('overview.last-order')}
                 value={
@@ -540,7 +590,7 @@ export function CustomerPage({
                         date: dayOf(customer.firstOrderAt, locale, zone),
                       }),
                     })}
-                wide={!walletTile}
+                wide={walletTile && pointsTile ? 'row' : !walletTile && !pointsTile}
               />
             </ul>
             {keys.has(MEMBER_VIEW_PERMISSION) ? (

@@ -14,6 +14,7 @@ import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
+import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { ListsModule } from '../lists';
 import {
@@ -41,6 +42,7 @@ import type { RedeemDependencies } from './application/redemption-dependencies';
 import { CancelProgramChange } from './application/use-cases/cancel-program-change.use-case';
 import type { ChangeNoticeDependencies } from './application/change-notice-flow';
 import { CheckChangePending } from './application/use-cases/check-change-pending.use-case';
+import { EndUnusedPoints } from './application/use-cases/end-unused-points.use-case';
 import { ListBuyersWithPoints } from './application/use-cases/list-buyers-with-points.use-case';
 import { ReadChangeNotice } from './application/use-cases/read-change-notice.use-case';
 import { ForgetPointsBuyer } from './application/use-cases/forget-points-buyer.use-case';
@@ -55,6 +57,7 @@ import { ViewMyPoints } from './application/use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from './application/use-cases/view-my-redemption.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
 import {
+  LOYALTY_ENDING_FACADE,
   LOYALTY_MEMBERS_FACADE,
   LOYALTY_NOTICE_FACADE,
   LOYALTY_PERMISSIONS,
@@ -67,8 +70,10 @@ import { LOYALTY_AUDIT_ACTIONS } from './domain/audit';
 import { LOYALTY_EVENTS } from './domain/events';
 import { loyaltyInfrastructure } from './infrastructure/loyalty-providers';
 import { loyaltyMembersProviders } from './infrastructure/loyalty-members-providers';
+import { pointsEndProviders } from './infrastructure/points-end-providers';
 import { AdminPointsMembersController } from './presentation/admin-members.controller';
 import { AdminProgramController } from './presentation/admin-program.controller';
+import { endUnusedPointsJob } from './presentation/jobs/end-unused-points.job';
 import { MyPointsController } from './presentation/my-points.controller';
 
 const PROGRAM_PORTS: readonly [keyof ProgramDependencies, InjectionToken][] = [
@@ -127,6 +132,10 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     registerStepUpActions('loyalty', LOYALTY_STEP_UP_ACTIONS),
     ...loyaltyInfrastructure,
     ...loyaltyMembersProviders,
+    ...pointsEndProviders,
+    registerJobsFrom('loyalty', [EndUnusedPoints], (end: EndUnusedPoints) => [
+      endUnusedPointsJob(end),
+    ]),
     ...[
       ViewProgram,
       ListProgramVersions,
@@ -226,6 +235,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     ACTIVITY_REPOSITORY,
     BUYER_PAST,
     BUYER_PLANS,
+    LOYALTY_ENDING_FACADE,
     LOYALTY_MEMBERS_FACADE,
     LOYALTY_NOTICE_FACADE,
     LOYALTY_PRIVACY_FACADE,

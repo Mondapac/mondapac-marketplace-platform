@@ -120,6 +120,8 @@ describe.each([['AU'], ['ZZ']] as const)('the seller Payouts list in market %s',
       createdAt: at,
       stateChangedAt: at,
       version: 1,
+      split: null,
+      aboveLimitReason: null,
       ...rest,
     };
     payouts.rows.set(`${m.marketId}:${payout.id}`, payout);

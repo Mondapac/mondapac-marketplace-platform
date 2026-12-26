@@ -41,7 +41,7 @@ import {
   IdentityModule,
 } from '../identity';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
-import { LOYALTY_NOTICE_FACADE, LoyaltyModule } from '../loyalty';
+import { LOYALTY_ENDING_FACADE, LOYALTY_NOTICE_FACADE, LoyaltyModule } from '../loyalty';
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_ACTOR_SOURCE, CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
@@ -110,6 +110,12 @@ import {
   type PointsChangeNoticeDependencies,
 } from './application/use-cases/send-points-change-notices.use-case';
 import { sendPointsChangeNoticesJob } from './presentation/jobs/send-points-change-notices.job';
+import { POINTS_END_REMINDER_REPOSITORY } from './application/ports/points-end-reminder.repository';
+import {
+  SendPointsEndReminders,
+  type PointsEndReminderDependencies,
+} from './application/use-cases/send-points-end-reminders.use-case';
+import { sendPointsEndRemindersJob } from './presentation/jobs/send-points-end-reminders.job';
 import { sendAutomaticMailsJob } from './presentation/jobs/send-automatic-mails.job';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
@@ -401,6 +407,31 @@ const pointsChangeProvider: FactoryProvider<SendPointsChangeNotices> = {
       Object.fromEntries(
         POINTS_CHANGE_PORTS.map(([name], index) => [name, values[index]]),
       ) as unknown as PointsChangeNoticeDependencies,
+    ),
+};
+
+const POINTS_END_PORTS: readonly [keyof PointsEndReminderDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['loyalty', LOYALTY_ENDING_FACADE],
+  ['reminders', POINTS_END_REMINDER_REPOSITORY],
+  ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
+  ['policy', NOTIFICATIONS_POLICY],
+  ['clock', CLOCK],
+];
+
+/** The reminders before unused points end (marketing PR 6.7). */
+const pointsEndProvider: FactoryProvider<SendPointsEndReminders> = {
+  provide: SendPointsEndReminders,
+  inject: [USE_CASE_GATE, ...POINTS_END_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendPointsEndReminders(
+      gate,
+      Object.fromEntries(
+        POINTS_END_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as PointsEndReminderDependencies,
     ),
 };
 
@@ -938,6 +969,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     cartReminderProvider,
     automaticMailProvider,
     pointsChangeProvider,
+    pointsEndProvider,
     automaticMailAdminProvider(ViewAutomaticMails),
     automaticMailAdminProvider(SwitchAutomaticMail),
     {
@@ -1142,6 +1174,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendAutomaticMails,
         SendNoProductReminders,
         SendPointsChangeNotices,
+        SendPointsEndReminders,
         FollowMailText,
       ],
       (
@@ -1156,6 +1189,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         automaticMails: SendAutomaticMails,
         noProduct: SendNoProductReminders,
         pointsChanges: SendPointsChangeNotices,
+        pointsEnd: SendPointsEndReminders,
         followTexts: FollowMailText,
       ) => [
         purgeExpiredNoticesJob(purge),
@@ -1169,6 +1203,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sendAutomaticMailsJob(automaticMails),
         sellerFirstDaysJob(noProduct),
         sendPointsChangeNoticesJob(pointsChanges),
+        sendPointsEndRemindersJob(pointsEnd),
         followMailTextsJob(followTexts),
       ],
     ),

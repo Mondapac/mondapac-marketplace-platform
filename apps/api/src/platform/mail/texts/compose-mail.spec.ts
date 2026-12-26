@@ -454,6 +454,7 @@ it.each([
   ],
   ['win-back', {}],
   ['points-change', { 'until-then': 'condition', 'button-note': 'shared' }],
+  ['points-ending', { opening: 'condition', 'keep-them': 'condition', 'button-note': 'shared' }],
 ])('locks the conditions, data and shared lines of %s', (id, locks) => {
   const { parts }: MailTexts = TYPED_MAILS[`notifications.${id}` as keyof typeof TYPED_MAILS];
   const locked = parts.filter(({ lock }) => lock !== null);

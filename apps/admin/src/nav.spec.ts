@@ -548,7 +548,7 @@ describe('admin nav: Marketing', () => {
         labelKey: 'nav.points-program',
         href: '/points-program',
         group: 'marketing',
-        anyOf: ['loyalty.program.view'],
+        anyOf: ['loyalty.program.view', 'loyalty.member.view'],
       },
       {
         id: 'campaigns',
@@ -582,8 +582,9 @@ describe('admin nav: Marketing', () => {
     ]);
   });
 
-  it('shows Points program for loyalty.program.view only', () => {
+  it('shows Points program for loyalty.program.view or loyalty.member.view', () => {
     expect(ids(['loyalty.program.view'])).toEqual(['home', 'points-program']);
+    expect(ids(['loyalty.member.view'])).toEqual(['home', 'points-program']);
   });
 
   it('shows Promotions and Coupons for promotions.promotion.view, and to nobody else', () => {
