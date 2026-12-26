@@ -12,6 +12,11 @@ const facts = (
   standing: BuyingGateFacts['standing'] = { settled, difference: null },
 ): BuyingGateFacts => ({ registered, standing });
 
+const rules = (unregisteredMaySell: boolean, differenceCloses = false) => ({
+  unregisteredMaySell,
+  differenceCloses,
+});
+
 describe('buyingClosedReason (ADR-0073 decision 3.1)', () => {
   it.each([
     ['a settled registered seller', facts(true), false, null],
@@ -33,15 +38,28 @@ describe('buyingClosedReason (ADR-0073 decision 3.1)', () => {
       'not-settled',
     ],
   ] as const)('%s', (_name, given, topicOpen, reason) => {
-    expect(buyingClosedReason(given, topicOpen)).toBe(reason);
+    expect(buyingClosedReason(given, NOW, rules(topicOpen))).toBe(reason);
   });
 
-  it('never closes a settled seller for a later difference, however old', () => {
+  it('never closes a settled seller for a later difference, however old, where it only warns', () => {
     const difference = differsUntil(NOW.subtract({ hours: 24 * 365 }));
-    expect(buyingClosedReason(facts(true, { settled, difference }), false)).toBeNull();
-    expect(buyingClosedReason(facts(false, { settled, difference }), true)).toBeNull();
+    expect(buyingClosedReason(facts(true, { settled, difference }), NOW, rules(false))).toBeNull();
+    expect(buyingClosedReason(facts(false, { settled, difference }), NOW, rules(true))).toBeNull();
     // Whether sellers without registration may sell is another question.
-    expect(buyingClosedReason(facts(false, { settled, difference }), false)).toBe('not-registered');
+    expect(buyingClosedReason(facts(false, { settled, difference }), NOW, rules(false))).toBe(
+      'not-registered',
+    );
+  });
+
+  it('closes at the stored deadline where the Market says so, not a millisecond before', () => {
+    const at = (deadline: Temporal.Instant) =>
+      buyingClosedReason(
+        facts(true, { settled, difference: differsUntil(deadline) }),
+        NOW,
+        rules(true, true),
+      );
+    expect(at(NOW.add({ milliseconds: 1 }))).toBeNull();
+    expect(at(NOW)).toBe('difference-overdue');
   });
 });
 

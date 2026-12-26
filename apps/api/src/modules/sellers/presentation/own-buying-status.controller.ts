@@ -36,7 +36,9 @@ export class OwnBuyingStatusBody {
     description: 'By when the difference with the register should be settled; set when `warning`.',
   })
   settleBy!: string | null;
-  @ApiProperty({ description: '`settleBy` has passed. Buyers can still buy.' }) overdue!: boolean;
+  @ApiProperty({ description: '`settleBy` has passed.' }) overdue!: boolean;
+  @ApiProperty({ description: 'Buying closes at `settleBy`; false: it is only a warning.' })
+  closes!: boolean;
 }
 
 /** The seller's own notice about its tax registration and buying (tax section PR 0.6). `no-store`. */

@@ -22,7 +22,12 @@ describe('the notice of a store closed for buying (tax section PR 0.6)', () => {
     expect(notice.textContent).toContain(copy.closed.title);
     expect(notice.textContent).toContain(copy.closed[reason]);
     expect(notice.textContent).toContain(
-      reason === 'not-registered' ? copy.todo.registered : copy.todo.send,
+      {
+        'not-registered': copy.todo.registered,
+        'difference-overdue': copy.todo.warning,
+        'no-answer': copy.todo.send,
+        'not-settled': copy.todo.send,
+      }[reason],
     );
     expect(notice.textContent).toContain(copy.still);
     expect(screen.getByRole('link').getAttribute('href')).toBe(
@@ -31,7 +36,7 @@ describe('the notice of a store closed for buying (tax section PR 0.6)', () => {
   });
 
   it('warns about a difference with its date on the seller`s own clock, and says that buyers can buy', () => {
-    const warning = { state: 'warning', settleBy: '2027-01-08T15:30:00Z' } as const;
+    const warning = { state: 'warning', settleBy: '2027-01-08T15:30:00Z', closes: false } as const;
     show({ ...warning, overdue: false });
     expect(screen.getByRole('status').textContent).toMatch(/^Settle your GST status by 9 Jan 2027/);
     expect(screen.getByRole('status').textContent).toMatch(/Buyers can still buy/);
@@ -44,6 +49,10 @@ describe('the notice of a store closed for buying (tax section PR 0.6)', () => {
     );
     expect(screen.getByRole('status').textContent).toMatch(/still shows.*can still buy/);
     expect(screen.queryByRole('link')).toBeNull();
+    cleanup();
+    show({ ...warning, overdue: false, closes: true });
+    expect(screen.getByRole('status').textContent).toContain(copy.warning['body-closes']);
+    expect(screen.getByRole('status').textContent).not.toMatch(/still buy/);
   });
 
   it('shows nothing for an open store or an answer it does not know', () => {

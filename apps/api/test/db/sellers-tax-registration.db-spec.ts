@@ -448,7 +448,7 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
 
   it('counts approved sellers by where the answer in force stands for their number', async () => {
     const readiness = (unregisteredMaySell = false) =>
-      inUnit(() => store.readiness(market, NOW, unregisteredMaySell));
+      inUnit(() => store.readiness(market, NOW, { unregisteredMaySell, differenceCloses: false }));
     const before = await readiness();
     // Not approved: never counted.
     await newSeller();
@@ -550,12 +550,6 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
     await expect(
       owner.query(`UPDATE ${table} SET closed_reason = 'bored' WHERE seller_id = $1`, [sellerId]),
     ).rejects.toMatchObject({ constraint: 'buying_gate_states_closed_reason_check' });
-    // A reason of before ADR-0073 decision 3.8 still reads as closed, so the sweep opens the seller.
-    await owner.query(
-      `UPDATE ${table} SET closed_reason = 'difference-overdue' WHERE seller_id = $1`,
-      [sellerId],
-    );
-    expect((await read()).get(sellerId)).toEqual({ reason: 'not-settled', version: 2 });
     await expect(
       sql.query(`DELETE FROM ${table} WHERE seller_id = $1`, [sellerId]),
     ).rejects.toMatchObject({ code: '42501' });

@@ -19,8 +19,10 @@ import {
   buyingClosedReason,
   type BuyingClosedReason,
   type BuyingGateFacts,
+  type BuyingGateRules,
 } from '../../domain/buying-gate';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
+import { buyingGateRulesOf } from '../buying-gate/read-buying-gate';
 import type { BuyingGatePolicy, UnregisteredSellersTopic } from '../ports/buying-gate';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
@@ -108,6 +110,8 @@ export interface TaxBuyingView {
   /** False: the Market does not enforce the gate, and `reason` is what would close the seller. */
   readonly enforced: boolean;
   readonly reason: BuyingClosedReason | null;
+  /** A difference closes this seller at its deadline; false: it only warns (decision 3.8). */
+  readonly differenceCloses: boolean;
 }
 
 export interface TaxRegistrationView {
@@ -204,7 +208,7 @@ export class TaxRegistrationRead extends UseCase<
     try {
       const gate = {
         enforced: this.deps.buyingGatePolicy.enforced(market),
-        unregisteredMaySell: await this.deps.unregisteredTopic.isOpen(context),
+        rules: await buyingGateRulesOf(this.deps, context),
       };
       const loaded = await this.deps.unitOfWork.run(
         market,
@@ -253,7 +257,7 @@ export class TaxRegistrationRead extends UseCase<
   private async load(
     context: CallContext,
     sellerId: Id<'Seller'>,
-    gate: { readonly enforced: boolean; readonly unregisteredMaySell: boolean },
+    gate: { readonly enforced: boolean; readonly rules: BuyingGateRules },
   ) {
     const { market } = context;
     const { taxRecords, taxEvidence, registerChecks, registerPolicy, clock } = this.deps;
@@ -331,7 +335,8 @@ export class TaxRegistrationRead extends UseCase<
           ? null
           : {
               enforced: gate.enforced,
-              reason: buyingClosedReason(facts, gate.unregisteredMaySell),
+              reason: buyingClosedReason(facts, now, gate.rules),
+              differenceCloses: gate.enforced && gate.rules.differenceCloses,
             },
       periods,
       lookup: registerPolicy.settingsOf(market).kind,

@@ -16,10 +16,15 @@ export interface BuyingGateReader {
   ): Promise<ReadonlyMap<Id<'Seller'>, BuyingGateFacts>>;
 }
 
-/** The Market's switch. */
+/** The Market's rules of the gate: the one place they are read, so a setting can replace a value. */
 export interface BuyingGatePolicy {
   /** Whether the gate closes anybody: true unless the Market's configuration says off. */
   enforced(market: MarketContext): boolean;
+  /**
+   * Whether a later difference with the register closes a settled seller once its deadline has passed
+   * (ADR-0073 decision 3.8); false: it only warns. Asked outside any unit.
+   */
+  differenceCloses(context: CallContext): Promise<boolean>;
 }
 
 /**

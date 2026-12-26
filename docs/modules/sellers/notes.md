@@ -542,12 +542,14 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **What closes a seller.** `domain/buying-gate.ts`: no period in force (`no-answer`), an answer that the register never
   matched and no admin confirmed (`not-settled`), or a settled "not registered" while the adviser's topic is closed
   (`not-registered`).
-- **What only warns** (decision 3.8, the lawyer's answer of 26 Dec 2026). A settled answer that a later check contradicts
-  never closes a seller, also after its deadline. `GET sellers/own-buying-status` answers `warning` with `settleBy` and
-  `overdue`, whether or not the switch is on, and Home shows it; the admin's GST card says that the difference does not stop buyers. While the switch is
-  off, a never-settled answer that differs is warned about too; a closed seller sees the reason of the closing instead. An answer
-  that was never settled stays `not-settled`, also when the register differs. The CHECK of `buying_gate_states` still
-  allows the old reason `difference-overdue`; nothing writes it, and a row that has it reads as closed, so the next sweep opens it.
+- **What a later difference does** (decision 3.8) is `sellers.taxRegistrationGate.difference` of the Market file: `warn` (AU, ZZ
+  and when left out: the lawyer's answer of 26 Dec 2026) or `close` (`difference-overdue` once the stored deadline has
+  passed, where the switch is on). It is read only through `BuyingGatePolicy.differenceCloses`, asynchronous and outside any
+  unit, so an admin setting can replace the adapter alone; the days are already the setting `tax-difference-days`. With `warn`,
+  `GET sellers/own-buying-status` answers `warning` with `settleBy` and `overdue`, whether or not the switch is on, and
+  Home shows it. With `close` the same answer says `closes`, and both panels name the closing. While the switch is off, a never-settled
+  answer that differs is warned about too; a closed seller sees the reason of the closing instead. An answer that was never
+  settled stays `not-settled`, also when the register differs.
 - **Two answers.** `sellingEligibility` gives `eligible` (may sell now) and `approved` (the answer without the GST
   conditions). Read `eligible`. Only payouts and catalog's product preparation read `approved`:
   `test/contracts/seller-approved-readers.contract.spec.ts` lists every caller. Approval is not touched: a seller

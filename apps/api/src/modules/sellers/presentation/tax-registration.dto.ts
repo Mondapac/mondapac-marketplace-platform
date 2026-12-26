@@ -85,6 +85,8 @@ export class TaxBuyingBody {
   enforced!: boolean;
   @ApiProperty({ enum: BUYING_CLOSED_REASONS, nullable: true, type: String })
   reason!: string | null;
+  @ApiProperty({ description: 'A difference closes the seller at its deadline.' })
+  differenceCloses!: boolean;
 }
 
 export class TaxRegistrationBody {

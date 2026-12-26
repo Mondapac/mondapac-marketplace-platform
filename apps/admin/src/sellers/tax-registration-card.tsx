@@ -225,8 +225,8 @@ function Buying({ buying }: { readonly buying: TaxBuying | null }) {
 }
 
 /**
- * The two answers differ and nobody has settled it: until when, and what settles it. A difference
- * alone never stops buyers (ADR-0073 decision 3.8).
+ * The two answers differ and nobody has settled it: until when, and what settles it. The
+ * Market says whether it closes the shop at that date or only warns (ADR-0073 decision 3.8).
  */
 function Difference({
   answer,
@@ -255,7 +255,11 @@ function Difference({
   return (
     <Banner tone="attention" title={t('differs.title')}>
       <p className="m-0">{body()}</p>
-      {buying === null || closed ? null : <p className="mt-2 mb-0">{t('buying.open')}</p>}
+      {buying === null || closed ? null : (
+        <p className="mt-2 mb-0">
+          {t(buying.differenceCloses === true ? 'buying.closes' : 'buying.open')}
+        </p>
+      )}
       {onConfirm === undefined ? null : (
         <div className="mt-3">
           <Button variant="secondary" onClick={onConfirm}>

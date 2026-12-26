@@ -13,25 +13,35 @@ export type OwnBuyingStatusView =
       readonly reason: null;
       readonly settleBy: null;
       readonly overdue: false;
+      readonly closes: false;
     }
-  /** Open, and the register contradicts its answer: a warning, also after `settleBy`. */
+  /** Open, and the register contradicts its answer. */
   | {
       readonly state: 'warning';
       readonly reason: null;
       readonly settleBy: Temporal.Instant;
       readonly overdue: boolean;
+      /** Buying closes at `settleBy`; false: the difference only warns, also after it. */
+      readonly closes: boolean;
     }
   | {
       readonly state: 'closed';
       readonly reason: BuyingClosedReason;
       readonly settleBy: null;
       readonly overdue: false;
+      readonly closes: false;
     };
 
 export type OwnBuyingStatusFailure =
   { readonly code: 'access.denied' } | { readonly code: 'sellers.unavailable' };
 
-const OPEN: OwnBuyingStatusView = { state: 'open', reason: null, settleBy: null, overdue: false };
+const OPEN: OwnBuyingStatusView = {
+  state: 'open',
+  reason: null,
+  settleBy: null,
+  overdue: false,
+  closes: false,
+};
 
 const NOT_ASKED = { isOpen: () => Promise.resolve(false) };
 
@@ -40,7 +50,7 @@ const NOT_ASKED = { isOpen: () => Promise.resolve(false) };
  * the acting seller now, for the notice in its panel. Rule `own-resources`, approved sellers only; the
  * seller is the actor's. Live, never the state of the last sweep. Never `closed` while the Market does
  * not enforce the gate, so nobody is told about a rule that is not in force. The warning about a
- * difference with the register closes nothing, so it does not wait for that switch (decision 3.8).
+ * difference with the register does not wait for that switch (decision 3.8).
  */
 export class OwnBuyingStatus extends UseCase<
   Record<string, never>,
@@ -72,11 +82,15 @@ export class OwnBuyingStatus extends UseCase<
       // The adviser's topic only closes, so a warning never depends on reading it.
       const deps = enforced ? this.deps : { ...this.deps, unregisteredTopic: NOT_ASKED };
       const gate = await readBuyingGate(deps, context, [owner.sellerId]);
-      const { reason, difference } = gate.get(owner.sellerId)!;
+      const { reason, difference, differenceCloses } = gate.get(owner.sellerId)!;
       if (enforced && reason !== null) {
-        return ok({ state: 'closed', reason, settleBy: null, overdue: false });
+        return ok({ state: 'closed', reason, settleBy: null, overdue: false, closes: false });
       }
-      return ok(difference === null ? OPEN : { state: 'warning', reason: null, ...difference });
+      return ok(
+        difference === null
+          ? OPEN
+          : { state: 'warning', reason: null, ...difference, closes: enforced && differenceCloses },
+      );
     } catch (error) {
       this.#logger.error({
         msg: 'sellers.own-buying-status.read-failed',

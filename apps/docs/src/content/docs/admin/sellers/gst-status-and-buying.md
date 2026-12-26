@@ -41,6 +41,8 @@ A status that was settled can differ from the register at a later check. This is
 - <i class="i-users"></i> **The seller sees** a warning on its **Dashboard** until the status is settled.
 - <i class="i-clipboard"></i> **The number of days** is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
 
+Whether such a difference only warns or closes the store at the date is a rule of the market. In Australia it only warns.
+
 Two kinds of store stay closed while the rule is on, whatever the register shows: one whose status was never settled, and one that is not registered for GST. Its seller sees that reason instead of the warning. While the rule is off, such a seller gets the warning too.
 
 ## What the rule stops

@@ -5,7 +5,7 @@ import type { BuyingNoticeView } from './types.ts';
 
 /**
  * Why buyers cannot buy from the store, or that the business register contradicts its GST status,
- * which stops nothing (ADR-0073 decisions 3.7 and 3.8), and what settles it. An admin records the
+ * which stops nothing or closes the store on a date (ADR-0073 decisions 3.7 and 3.8), and what settles it. An admin records the
  * evidence, so the way out is an email with a document. Buyers are never told the reason.
  */
 export function BuyingNoticeBanner({
@@ -28,7 +28,9 @@ export function BuyingNoticeBanner({
       ? 'warning'
       : notice.reason === 'not-registered'
         ? 'registered'
-        : 'send';
+        : notice.reason === 'difference-overdue'
+          ? 'warning'
+          : 'send';
   const title =
     notice.state === 'closed'
       ? t('closed.title')
@@ -39,7 +41,13 @@ export function BuyingNoticeBanner({
         <p className="m-0">
           {notice.state === 'closed'
             ? t(`closed.${notice.reason}`)
-            : t(notice.overdue ? 'warning.body-late' : 'warning.body')}
+            : t(
+                notice.closes
+                  ? 'warning.body-closes'
+                  : notice.overdue
+                    ? 'warning.body-late'
+                    : 'warning.body',
+              )}
         </p>
         <p className="m-0">{t(`todo.${todo}`)}</p>
         {notice.state === 'closed' ? <p className="m-0">{t('still')}</p> : null}

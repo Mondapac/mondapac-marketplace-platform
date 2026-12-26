@@ -4,14 +4,16 @@ import type { TaxRegistrationStanding } from './tax-registration-standing';
 // Whether an approved seller is closed for buying until its indirect-tax registration is settled
 // (ADR-0073 decision 3; tax section PR 0.6). Pure rules. Closed for buying is not closed for
 // business: the seller stays approved, prepares products and is paid for the orders it has.
-// A settled answer that the register contradicts later never closes a seller, however long it lasts:
-// it only warns (the lawyer's answer of 26 Dec 2026, decision 3.8).
+// What a later difference with the register does to a settled seller is a value of the Market: it warns
+// (the lawyer's answer of 26 Dec 2026, decision 3.8) or closes after its deadline.
 
 export const BUYING_CLOSED_REASONS = [
   /** No tax period is in force: nobody knows whether the seller is registered. */
   'no-answer',
   /** Neither the register nor an admin ever confirmed the answer for the number the seller has. */
   'not-settled',
+  /** Settled, a later check differs, its deadline has passed, and the Market closes for that. */
+  'difference-overdue',
   /** Not registered, while the tax adviser's answer about such sellers is not confirmed. */
   'not-registered',
 ] as const;
@@ -24,21 +26,32 @@ export interface BuyingGateFacts {
   readonly standing: Pick<TaxRegistrationStanding, 'settled' | 'difference'> | null;
 }
 
-/** Why the seller is closed for buying; null when it is open. */
+/** The answers the rules need from outside `sellers`' own rows. */
+export interface BuyingGateRules {
+  readonly unregisteredMaySell: boolean;
+  /** Whether an overdue difference closes a settled seller; false: it only warns. */
+  readonly differenceCloses: boolean;
+}
+
+/** Why the seller is closed for buying at `now`; null when it is open. */
 export function buyingClosedReason(
   facts: BuyingGateFacts | null,
-  unregisteredMaySell: boolean,
+  now: Temporal.Instant,
+  rules: BuyingGateRules,
 ): BuyingClosedReason | null {
   if (facts === null) return 'no-answer';
   const { registered, standing } = facts;
   if (standing === null || standing.settled === null) return 'not-settled';
-  return registered || unregisteredMaySell ? null : 'not-registered';
+  if (rules.differenceCloses && registerDifferenceOf(facts, now)?.overdue === true) {
+    return 'difference-overdue';
+  }
+  return registered || rules.unregisteredMaySell ? null : 'not-registered';
 }
 
-/** The register contradicts the seller's answer and nobody settled it. A warning, never a closing. */
+/** The register contradicts the seller's answer and nobody settled it. */
 export interface RegisterDifference {
   readonly settleBy: Temporal.Instant;
-  /** `settleBy` has passed: the warning gets stronger, and nothing else changes. */
+  /** `settleBy` has passed. */
   readonly overdue: boolean;
 }
 

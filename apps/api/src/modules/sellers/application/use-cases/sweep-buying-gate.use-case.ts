@@ -25,8 +25,8 @@ export interface SweptBuyingGate {
 }
 
 /**
- * `sellers.sweep-buying-gate` (ADR-0073 decision 3.6), system actor, one Market per run. The Market's
- * switch flips or the adviser's topic changes without any write on the seller, so this run compares
+ * `sellers.sweep-buying-gate` (ADR-0073 decision 3.6), system actor, one Market per run. A rule of the
+ * Market or the adviser's topic changes, or a deadline that closes passes, without any write on the seller, so this run compares
  * every approved seller with the state the last run saw and, when it closed or
  * opened, writes the state and `sellers.buying-gate-changed.v1` in one unit; `search` then syncs the
  * seller's Offers. Only lists wait for it: cart and checkout ask `sellingEligibility` live. Where the

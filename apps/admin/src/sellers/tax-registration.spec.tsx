@@ -307,6 +307,11 @@ describe('GST card', () => {
     mount(view({ buying: open }));
     expect(screen.getByText(/confirm it with evidence by 8 Jan 2027/)).toBeTruthy();
     cleanup();
+    // The Market's rule may close the shop at the date instead.
+    mount(view({ buying: { ...open, differenceCloses: true } }));
+    expect(screen.getByText("After that, buyers can't buy from this seller.")).toBeTruthy();
+    expect(screen.queryByText(/does not stop buyers/)).toBeNull();
+    cleanup();
     // An application is not open for buying, and a seller without a difference gets no warning.
     const settled = answer({ state: 'settled', settledBy: 'register', deadline: null });
     for (const over of [{ buying: null }, { buying: open, answer: settled }]) {

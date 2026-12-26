@@ -145,6 +145,7 @@ describe('why buyers cannot buy from my store, over HTTP (integration)', () => {
         reason: 'no-answer',
         settleBy: null,
         overdue: false,
+        closes: false,
       });
       expect(closed.headers['cache-control']).toBe('no-store');
 
@@ -157,6 +158,7 @@ describe('why buyers cannot buy from my store, over HTTP (integration)', () => {
         reason: null,
         settleBy: '2027-01-08T03:00:00Z',
         overdue: false,
+        closes: false,
       };
       expect(warned.body).toEqual(warning);
 
@@ -165,7 +167,13 @@ describe('why buyers cannot buy from my store, over HTTP (integration)', () => {
       expect((await get(headers).expect(200)).body).toEqual(warning);
       gate.facts.clear();
       const off = await get(headers).expect(200);
-      expect(off.body).toEqual({ state: 'open', reason: null, settleBy: null, overdue: false });
+      expect(off.body).toEqual({
+        state: 'open',
+        reason: null,
+        settleBy: null,
+        overdue: false,
+        closes: false,
+      });
     });
 
     it('refuses a request without a session', async () => {

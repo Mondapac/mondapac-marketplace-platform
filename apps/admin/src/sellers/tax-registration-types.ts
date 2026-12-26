@@ -78,13 +78,20 @@ export interface TaxChange {
   })[];
 }
 
-export const BUYING_REASONS = ['no-answer', 'not-settled', 'not-registered'] as const;
+export const BUYING_REASONS = [
+  'no-answer',
+  'not-settled',
+  'difference-overdue',
+  'not-registered',
+] as const;
 
 /** Whether the answer keeps buyers from buying (ADR-0073 decision 3). */
 export interface TaxBuying {
   /** False: the Market has the rule off, and `reason` is what would close the shop. */
   readonly enforced: boolean;
   readonly reason: (typeof BUYING_REASONS)[number] | null;
+  /** A difference closes the shop at its date; an older API leaves it out. */
+  readonly differenceCloses?: boolean;
 }
 
 export interface TaxRegistration {

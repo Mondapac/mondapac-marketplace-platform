@@ -5,9 +5,6 @@ import { BUYING_CLOSED_REASONS, type BuyingClosedReason } from '../domain/buying
 
 function reasonOf(value: string | null): BuyingClosedReason | null {
   if (value === null) return null;
-  // No longer a reason (ADR-0073 decision 3.8), but the table's CHECK allows it. Such a seller was
-  // closed and never told open again, so the next sweep must see a closed one.
-  if (value === 'difference-overdue') return 'not-settled';
   const reason = BUYING_CLOSED_REASONS.find((known) => known === value);
   if (reason === undefined) throw new Error('sellers buying gate: an invalid reason is stored');
   return reason;
