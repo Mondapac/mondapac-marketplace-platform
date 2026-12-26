@@ -94,14 +94,19 @@ export function classify(
   const reasons: SensitiveReason[] = [];
   // The first category decides the feature set and the tax category (ADR-0073 decision 8), so a
   // reorder that changes it is a category change too.
+  const mainChanged = published.categoryIds[0] !== candidate.categoryIds[0];
   if (
     policy.platformCategories &&
-    (published.categoryIds[0] !== candidate.categoryIds[0] ||
-      !sameSet(published.categoryIds, candidate.categoryIds))
+    (mainChanged || !sameSet(published.categoryIds, candidate.categoryIds))
   ) {
     reasons.push('platform-categories');
   }
-  if (policy.taxCategory && published.taxCategoryCode !== candidate.taxCategoryCode) {
+  // A Market that does not review categories still reviews the tax against a new main category.
+  if (
+    policy.taxCategory &&
+    (published.taxCategoryCode !== candidate.taxCategoryCode ||
+      (mainChanged && !policy.platformCategories))
+  ) {
     reasons.push('tax-category');
   }
   if (policy.name && !sameNames(published.names, candidate.names)) reasons.push('name');

@@ -1320,7 +1320,11 @@ describe.each(TEST_MARKETS)(
         });
         expect(await decisionRows(productId)).toEqual([]);
         expect(
-          await approve.execute(adminContext(), { ...input, taxReason: reviewerReason }),
+          await approve.execute(adminContext(), {
+            ...input,
+            taxReason: reviewerReason,
+            taxDefaultSeen: 't2',
+          }),
         ).toEqual({ ok: true, value: {} });
         expect(await stored(revisionId)).toMatchObject({ accepted: reviewerReason });
         const after = await readRevision.execute(adminContext(), { productId, revisionId });

@@ -75,6 +75,7 @@ describe.each([
   });
   it('does not count characters nobody sees to the shortest length', () => {
     expect(taxReasonFits('\u3164'.repeat(12))).toBe(false);
+    expect(taxReasonFits('\u3164 '.repeat(12))).toBe(false);
     expect(taxReasonFits(`short${'\u2800'.repeat(12)}`)).toBe(false);
     expect(taxReasonFits('می\u200cشود خورد')).toBe(true);
   });

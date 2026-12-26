@@ -1243,6 +1243,7 @@ describe('admin product revision review over HTTP (integration)', () => {
       const approved = await post(code, approvePath(), session, {
         ...body,
         taxReason: 'Checked with the label.',
+        taxDefaultSeen: taxRules[category],
       });
       expect(approved.status).toBe(200);
       expect(decisions).toEqual([

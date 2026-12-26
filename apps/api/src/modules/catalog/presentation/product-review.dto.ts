@@ -41,7 +41,7 @@ export class ProductRevisionApproveRequest {
     nullable: true,
     type: String,
     description:
-      '`tax.categoryDefault` of the read the reason is about. Another value now is 409 conflict.stale.',
+      '`tax.categoryDefault` of the read the reason is about, required with `taxReason`. Another value now is 409 conflict.stale.',
   })
   taxDefaultSeen?: string | null;
 }

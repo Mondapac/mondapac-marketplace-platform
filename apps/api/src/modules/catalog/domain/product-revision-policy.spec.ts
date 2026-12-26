@@ -90,6 +90,13 @@ describe('classify', () => {
     expect(classify(published, candidate, SYNTHETIC).reasons).toEqual(['image-added-or-replaced']);
   });
 
+  it('reviews the tax of a new main category where categories are not reviewed', () => {
+    const policy = { ...AU, platformCategories: false };
+    const moved = change({ categoryIds: ['c2', 'c1'] });
+    expect(classify(published, moved, policy).reasons).toEqual(['tax-category']);
+    expect(classify(published, moved, { ...policy, taxCategory: false }).sensitive).toBe(false);
+  });
+
   it('does not flag a removed image, a reordering of non-primary images or an added variant', () => {
     expect(classify(published, change({ imageIds: ['i1'] }), SYNTHETIC).sensitive).toBe(false);
     expect(classify(published, change({ variantIds: ['v1', 'v2', 'v3'] }), AU).sensitive).toBe(

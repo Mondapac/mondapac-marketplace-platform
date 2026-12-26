@@ -29,6 +29,7 @@ describe('taxReasonOf', () => {
   it('refuses a reason that only looks long: joiners, fillers and blanks do not count', () => {
     for (const blank of ['\u200c', '\u3164', '\u2800', '\ufe0f']) {
       expect(taxReasonOf(blank.repeat(12)).ok).toBe(false);
+      expect(taxReasonOf(`${blank} `.repeat(12)).ok).toBe(false);
       expect(taxReasonOf(`short${blank.repeat(12)}`).ok).toBe(false);
     }
   });

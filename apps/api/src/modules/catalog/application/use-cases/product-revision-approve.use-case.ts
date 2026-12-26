@@ -58,7 +58,7 @@ export interface ProductRevisionApproveInput {
   readonly taxReason?: string | null;
   /**
    * What the main category gave on the page the reviewer read (`tax.categoryDefault`): the reason
-   * is about that value, so another one now is `conflict.stale`.
+   * is about that value, so it comes with a reason, and another one now is `conflict.stale`.
    */
   readonly taxDefaultSeen?: string | null;
 }
@@ -196,6 +196,12 @@ export class ProductRevisionApprove extends UseCase<
       return err({
         code: 'validation.failed',
         fields: [{ path: 'taxDefaultSeen', code: 'type' }],
+      });
+    }
+    if (reason.reason !== null && taxDefaultSeen === undefined) {
+      return err({
+        code: 'validation.failed',
+        fields: [{ path: 'taxDefaultSeen', code: 'required' }],
       });
     }
     const { deps } = this;
@@ -361,7 +367,7 @@ export class ProductRevisionApprove extends UseCase<
         if (differs && tax.reason === null) {
           return err({ code: 'review.tax-reason-required' } as const);
         }
-        if (differs && tax.defaultSeen !== undefined && tax.defaultSeen !== categoryDefault) {
+        if (differs && tax.defaultSeen !== categoryDefault) {
           return err({ code: 'conflict.stale' } as const);
         }
         const offer = await deps.offerFinder.findOwnOnProduct(

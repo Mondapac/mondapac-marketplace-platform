@@ -22,7 +22,7 @@ export const taxReasonLength = (reason: string): number => [...tidyTaxReason(rea
 
 /** Whether a typed reason is long enough and not too long. */
 export function taxReasonFits(reason: string): boolean {
-  const seen = [...tidyTaxReason(reason).replace(BLANK, '')].length;
+  const seen = [...tidyTaxReason(tidyTaxReason(reason).replace(BLANK, ''))].length;
   return seen >= TAX_REASON_MIN && taxReasonLength(reason) <= TAX_REASON_MAX;
 }
 

@@ -35,7 +35,7 @@ export function taxReasonOf(raw: unknown): TaxReason {
   if (typeof raw !== 'string') return { ok: false, code: 'invalid' };
   const reason = raw.replace(/\s+/g, ' ').trim();
   if (reason === '') return { ok: true, reason: null };
-  const seen = [...reason.replace(BLANK, '')].length;
+  const seen = [...reason.replace(BLANK, '').replace(/\s+/g, ' ').trim()].length;
   return HIDDEN.test(reason) || seen < TAX_REASON_MIN || [...reason].length > TAX_REASON_MAX
     ? { ok: false, code: 'invalid' }
     : { ok: true, reason };

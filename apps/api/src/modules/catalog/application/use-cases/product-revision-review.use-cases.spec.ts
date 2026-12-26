@@ -523,7 +523,10 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
         }
       });
       it('is published with the reason on the decision only, never in an event', async () => {
-        const { outcome, r } = await approveWith(other, { taxReason: `  ${reason}\n` });
+        const { outcome, r } = await approveWith(other, {
+          taxReason: `  ${reason}\n`,
+          taxDefaultSeen: other,
+        });
         expect(outcome).toEqual({ ok: true, value: {} });
         expect(r.decisions[0]).toMatchObject({ outcome: 'published', taxReason: reason });
         expect(JSON.stringify(r.events)).not.toContain(reason);
@@ -549,6 +552,10 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
         }
         const same = await approveWith(other, { taxReason: reason, taxDefaultSeen: other });
         expect(same.outcome).toEqual({ ok: true, value: {} });
+        const unnamed = await approveWith(other, { taxReason: reason });
+        expect(unnamed.outcome).toMatchObject({
+          error: { fields: [{ path: 'taxDefaultSeen', code: 'required' }] },
+        });
         const wrong = await approveWith(other, { taxReason: reason, taxDefaultSeen: 7 });
         expect(wrong.outcome).toEqual({
           ok: false,
@@ -560,7 +567,10 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       });
       it('keeps no reason for a product that follows its category or whose category has no value', async () => {
         for (const rule of [taxCode, null]) {
-          const { outcome, r } = await approveWith(rule, { taxReason: reason });
+          const { outcome, r } = await approveWith(rule, {
+            taxReason: reason,
+            taxDefaultSeen: rule,
+          });
           expect(outcome).toEqual({ ok: true, value: {} });
           expect(r.decisions[0]).toMatchObject({ taxReason: null });
         }
