@@ -126,6 +126,15 @@ describe.each(TEST_MARKETS)('money to sellers in market %s', (code) => {
     expect(answer.nextRun).toEqual({ at: slot, day: today, shops: 3 });
   });
 
+  it('counts a slot just past the hour of the retries once, on both sides of the limit', async () => {
+    const at = (minutes: number): [Temporal.Instant, Temporal.Instant] => [
+      AHEAD_NOW.add({ minutes }),
+      evaluated,
+    ];
+    const { answer } = await view([at(62), at(65), at(66)]);
+    expect(answer.nextRun).toEqual({ at: at(62)[0], day: today, shops: 3 });
+  });
+
   it('has no next run while no slot is worked out', async () => {
     expect((await view([])).answer.nextRun).toBeNull();
   });
