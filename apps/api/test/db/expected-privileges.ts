@@ -102,6 +102,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // Guest sign-up phase 4 (Google One Tap): rows are added and deleted, never changed.
+    'identity.one_tap_tokens': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // ADR-0071 decision 6: as the sign-in codes, for a seller sign-up.
     'identity.seller_sign_up_requests': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],

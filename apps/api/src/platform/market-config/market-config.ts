@@ -732,10 +732,12 @@ const identitySchema = z
      * Social sign-in for customers: per provider, the redirect URI registered with the provider
      * (the callback route, `.../identity/customer/social/<provider>/callback`, as the browser
      * reaches it). Absent, or no client credentials on the server: the provider is off.
+     * `google.oneTap` switches Google's One Tap window on for guests (guest sign-up phase 4);
+     * missing means off.
      */
     socialSignIn: z
       .strictObject({
-        google: z.strictObject({ redirectUri: pageUrl }).optional(),
+        google: z.strictObject({ redirectUri: pageUrl, oneTap: z.boolean().optional() }).optional(),
         facebook: z.strictObject({ redirectUri: pageUrl }).optional(),
       })
       .optional(),

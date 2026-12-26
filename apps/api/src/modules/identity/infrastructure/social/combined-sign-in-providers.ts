@@ -2,6 +2,7 @@ import { err } from '@mondapac/shared-kernel';
 import type { MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   SIGN_IN_PROVIDERS,
+  type CredentialIdentity,
   type ProviderExchangeFailure,
   type ProviderIdentity,
   type SignInProviderFlow,
@@ -35,6 +36,21 @@ export class CombinedSignInProviders implements SignInProviders {
     const adapter = this.#of(market, provider);
     if (adapter === undefined) return Promise.resolve(err('provider.unavailable'));
     return adapter.exchange(market, provider, code, flow);
+  }
+
+  oneTapClientId(market: MarketContext, provider: SignInProviderName): string | null {
+    return this.#of(market, provider)?.oneTapClientId(market, provider) ?? null;
+  }
+
+  verifyCredential(
+    market: MarketContext,
+    provider: SignInProviderName,
+    credential: string,
+    nonce: string,
+  ): Promise<Result<CredentialIdentity, ProviderExchangeFailure>> {
+    const adapter = this.#of(market, provider);
+    if (adapter === undefined) return Promise.resolve(err('provider.unavailable'));
+    return adapter.verifyCredential(market, provider, credential, nonce);
   }
 
   #of(market: MarketContext, provider: SignInProviderName): SignInProviders | undefined {
