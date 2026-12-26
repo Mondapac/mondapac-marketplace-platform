@@ -265,7 +265,7 @@ describe('who gets the sign-up popup, and when', () => {
     await typeCode('123456');
     window.sessionStorage.removeItem('mp-popup-visit');
     window.localStorage.clear();
-    nav.pathname = '/offers';
+    nav.pathname = '/c/meat';
     result.rerender(page());
     await settle();
     expect(popup()).toBeNull();
@@ -285,7 +285,7 @@ describe('who gets the sign-up popup, and when', () => {
     expect(signedIn).toBe(false);
     expect(window.localStorage.getItem(BEEN_HERE_KEY)).toBeNull();
     expect(popup()).toBeNull();
-    nav.pathname = '/offers';
+    nav.pathname = '/c/meat';
     result.rerender(page());
     await settle();
     expect(popup()).toBeNull();
@@ -536,7 +536,7 @@ describe('signing up in it', () => {
   it('does not come back on another page of the visit', async () => {
     const result = await openPage(3);
     await typeEmail();
-    nav.pathname = '/offers';
+    nav.pathname = '/c/meat';
     result.rerender(page());
     await settle();
     expect(popup()).toBeNull();
@@ -551,7 +551,7 @@ describe('signing up in it', () => {
       });
     const result = await openPage(3);
     await typeEmail();
-    nav.pathname = '/offers';
+    nav.pathname = '/c/meat';
     result.rerender(page());
     await settle();
     answer(SENT);
