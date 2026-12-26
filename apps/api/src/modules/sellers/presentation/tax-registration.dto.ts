@@ -85,8 +85,8 @@ export class TaxBuyingBody {
   enforced!: boolean;
   @ApiProperty({ enum: BUYING_CLOSED_REASONS, nullable: true, type: String })
   reason!: string | null;
-  @ApiProperty({ ...INSTANT, nullable: true, description: 'When a difference closes the seller.' })
-  closesAt!: string | null;
+  @ApiProperty({ description: 'A difference closes the seller at its deadline.' })
+  differenceCloses!: boolean;
 }
 
 export class TaxRegistrationBody {
@@ -128,7 +128,7 @@ export function taxRegistrationBody(view: TaxRegistrationView): TaxRegistrationB
                 : { result: answer.lastCheck.result, at: answer.lastCheck.at.toString() },
             holdsApproval: answer.holdsApproval,
           },
-    buying: view.buying === null ? null : { ...view.buying, closesAt: text(view.buying.closesAt) },
+    buying: view.buying,
     periods: view.periods.map((period) => ({
       id: period.id,
       registered: period.registered,

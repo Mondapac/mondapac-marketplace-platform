@@ -1,4 +1,4 @@
-import { LoadError, NoAccess, SettingsTitle } from '@mondapac/ui';
+import { LoadError, NoAccess, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { AdminShell } from '../server/admin-shell.tsx';
@@ -69,14 +69,14 @@ export async function WalletPage({
   }
   return shell(
     <>
-      <div className="mb-2">
-        <SettingsTitle>{title}</SettingsTitle>
-      </div>
+      <PageHeader title={title} className="mb-4" />
       {allowed ? (
         <div className="flex flex-col gap-4">
-          <div className="flex max-w-(--mp-size-form-max) flex-col gap-1 text-fg-muted">
-            {stepUpNote ? <p className="text-sm">{t('step-up.wait-note')}</p> : null}
-          </div>
+          {stepUpNote ? (
+            <p className="max-w-(--mp-size-form-max) text-sm text-fg-muted">
+              {t('step-up.wait-note')}
+            </p>
+          ) : null}
           {body(gate.session, keys)}
         </div>
       ) : (

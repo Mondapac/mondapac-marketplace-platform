@@ -44,6 +44,9 @@ export interface WalletSettings {
 
 export interface CustomerWallet {
   readonly customerAccountId: string;
+  /** Only for an admin who may see customer accounts; else null. */
+  readonly customerName?: string | null;
+  readonly customerEmail?: string | null;
   readonly currency: string;
   readonly marketStatus: WalletState;
   readonly accountStatus: 'none' | 'active' | 'frozen' | 'closed';

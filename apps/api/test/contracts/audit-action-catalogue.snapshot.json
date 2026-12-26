@@ -6027,6 +6027,18 @@
     }
   },
   {
+    "action": "sellers.seller-file.purged",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "keptDays": "integer",
+      "lastWorkAt": "instant",
+      "reason": "enumOf(unfinished|rejected)"
+    }
+  },
+  {
     "action": "sellers.register.relookup-requested",
     "targetType": "sellers.seller",
     "targetId": "id",

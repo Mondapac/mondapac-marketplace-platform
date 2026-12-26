@@ -657,6 +657,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       reason: null,
       approvalReason: null,
       requestOrCustomerId: null,
+      customerIds: null,
       requestedBy: null,
       from: null,
       to: null,

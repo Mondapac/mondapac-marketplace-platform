@@ -372,7 +372,7 @@ describe.each(TEST_MARKETS)(
           'DELETE FROM sellers.seller_business_activity_changes WHERE seller_id = $1',
           [sellerId],
         ),
-      ).toBe('42501');
+      ).toBe('23001');
       expect(await sqlState(sql, 'TRUNCATE sellers.seller_business_activity_changes', [])).toBe(
         '42501',
       );

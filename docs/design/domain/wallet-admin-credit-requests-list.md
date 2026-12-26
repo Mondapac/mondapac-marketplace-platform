@@ -1,4 +1,4 @@
-# As built: the admin Credit requests list (list 24, 2026-11-16)
+# As built: the admin Credit requests list (list 24, 2026-11-16; Store credit page since 2026-12-26)
 
 The Market's admin credit issues and requests (customer wallet package 2a, maker-checker) as a
 super list (super list plan phase 4): views with counts, filters, sort, page numbers or
@@ -17,9 +17,16 @@ again. No bulk money action exists; the only bulk action is the export. Both rou
   and `nextCursor` (20 rows by default).
 - **Filters:** `status` (one status inside the view; a status the view does not show is refused
   as `outside-view`), `reason`,
-  `approvalReason`, `q` (a request id or a customer account id, exact), `requestedBy` (an admin
+  `approvalReason`, `q` (below), `requestedBy` (an admin
   account id, or `me`), `from`/`to` on the request time, `minAmount`/`maxAmount` (minor units, both
   ends included).
+- **Search (accounting PR 0.5, 26 Dec 2026):** `q` is a request id or a customer account id, exact, or 2 to 80
+  characters of a customer's name or a whole email address. Names live in `identity`, so the search asks its
+  facade for the matching accounts first, outside the database unit, and the list then filters on those ids.
+  Three answers of identity stay apart: not allowed (`names: 'hidden'`, a name finds nothing), not
+  reachable (`access.unavailable`, 503, never the whole list) and more matches than one search looks at
+  (`searchCapped: true`). The words are never stored, logged or put in the page's address, and the panel's
+  server refuses a `q` it cannot pass on instead of dropping it.
 - **Sort:** requested (default, newest first), amount, expires, decided; a request without an
   expiry (granted at once) or not decided yet sorts last either way; the request id breaks ties.
 - **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 1,000,000) or
@@ -29,6 +36,10 @@ again. No bulk money action exists; the only bulk action is the export. Both rou
   another admin asked for and that has not expired, when the caller holds `wallet.credit.approve`
   (asked once per page through `wallet.credit-approve-probe`). The maker never sees them on their
   own request.
+- **Names (accounting PR 0.5):** each row has `customerName`, `customerEmail`, `requestedByName` and
+  `decidedByName`, read from `identity` for the rows of the page only. The customer's two need
+  `identity.customer-account.view`; the page's `names` is `shown`, `hidden` or `unavailable`, and speaks of
+  customers only. Missing names never fail the list: the panel shows the short id.
 
 ## Export: `GET /wallet/admin/credit-requests/export`
 
@@ -39,6 +50,8 @@ again. No bulk money action exists; the only bulk action is the export. Both rou
 - `ids` (at most 200) writes those requests in the order given; an id that is not a request of the
   Market refuses the whole file as `wallet.credit-request-not-found`. Without `ids`, the list's
   selector and sort, at most 10,000 rows (`batch.too-large`, 413, with the total above that).
+- A search by name works as in the list, but a file is never less than it says: without the right to see names it
+  is `access.denied`, and with too many matches `validation.failed` (`q`, `too-broad`). The file holds ids, no names.
 - CSV: a text cell that starts with `= + - @` gets a leading quote; XLSX: every cell is a string.
   The admin's note is written only when the `note` column is asked for.
 

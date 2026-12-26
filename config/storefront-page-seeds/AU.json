@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026; cookies, the Cookie policy, 25 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
+  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026; cookies, the Cookie policy, 25 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; the owner decided on 27 Dec 2026 that the drafts need no further approval of a lawyer. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
   "pages": {
     "terms": {
       "body": [
@@ -12,7 +12,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "{{DRAFT for legal review. A lawyer must approve this text before it is published; then remove this line.}}"
+                    "text": "{{DRAFT. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -272,7 +272,7 @@
                   ],
                   [
                     {
-                      "text": "If your payment fails and the order is cancelled, you can use the coupon again until its end date. If you return products later, the coupon stays used. {{Whether a coupon comes back when a paid order is cancelled in full}}"
+                      "text": "If your payment fails and the order is cancelled, you can use the coupon again until its end date. If you cancel a paid order or return products, the coupon stays used. If a seller or Mondapac cancels your whole order after you paid, contact us and we will give you a new coupon."
                     }
                   ]
                 ]
@@ -434,7 +434,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "{{DRAFT for legal review. A lawyer must approve this text before it is published; then remove this line.}}"
+                    "text": "{{DRAFT. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -693,12 +693,27 @@
                   ],
                   [
                     {
-                      "text": "Meta (sign-in with Facebook, when it is switched on): the United States and other countries where Meta works. {{Meta's countries, to check before Facebook sign-in is switched on}}"
+                      "text": "Meta (sign-in with Facebook, when it is switched on): the United States and other countries where Meta works."
                     }
                   ],
                   [
                     {
-                      "text": "{{Courier partners, other browser notification services, and email, hosting and support providers, with their countries}}"
+                      "text": "Uber (courier, when it is switched on): the United States and India."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "DoorDash (courier, when it is switched on): the United States and other countries where DoorDash works."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Apple, Mozilla and Microsoft (browser notifications, if you turn them on): the United States and other countries where they work."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "{{Zoom2u (courier) and our email and hosting providers, with their countries}}"
                     }
                   ]
                 ]
@@ -787,7 +802,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Unless you turn personalisation off, our systems suggest products from what you and other shoppers viewed and bought. Suggestions don't change prices, what you can buy or how we treat you."
+                    "text": "Unless you turn personalisation off (without an account, only if you allow it), our systems suggest products from what you and other shoppers viewed and bought. Suggestions don't change prices, what you can buy or how we treat you."
                   }
                 ]
               },
@@ -824,12 +839,12 @@
                 "items": [
                   [
                     {
-                      "text": "Orders, sales and tax records: 7 years. {{From which date the 7 years count}}"
+                      "text": "Orders, sales and tax records: 7 years from the end of the financial year of the sale."
                     }
                   ],
                   [
                     {
-                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. You can cancel your request during the 90 days. If you still have an open order, a refund on its way or store credit, this must be settled first. {{What a buyer can do with store credit that is left}} Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
+                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. You can cancel your request during the 90 days. If you still have an open order, a refund on its way or store credit, this must be settled first. If you can't use your store credit, contact us and we will settle it with you, so that it does not stop the deletion. Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
                     }
                   ],
                   [
@@ -849,7 +864,12 @@
                   ],
                   [
                     {
-                      "text": "{{How long we keep the record of your marketing choices, referral history, points history, certificate files of a seller who left, and proof of a seller's GST status}}"
+                      "text": "The record of your marketing choices, and the history of points and of invites to friends: up to 7 years. After you delete your account, this history no longer shows your name or email."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "For sellers: certificate files up to 7 years after you leave, and proof of your GST status about 5 years after the period it covers ends."
                     }
                   ]
                 ]
@@ -928,7 +948,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "{{DRAFT for legal review, drafted with AI. A lawyer must approve this text in writing before it is published; then remove this line.}}"
+                    "text": "{{DRAFT. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -1221,7 +1241,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "These companies may handle information outside Australia. {{Providers and countries}}"
+                    "text": "These companies may handle information outside Australia. Section 6 of our Privacy policy names the countries."
                   }
                 ]
               },
@@ -1260,7 +1280,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "{{DRAFT for legal review. This is a standard form contract with small businesses, so unfair terms are not allowed. A lawyer must approve this text before it is published; then remove this line.}}"
+                    "text": "{{DRAFT. This is a standard form contract with small businesses, so unfair terms are not allowed. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -1306,7 +1326,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We charge a commission on each sale, shown in your panel before you accept these terms. GST applies to our commission. {{Fee details}}"
+                    "text": "We charge a commission on each sale, shown in your panel before you accept these terms. GST applies to our commission. Joining is free, and we pay the card fees of Stripe. Extra services and offers, such as a seller plan or store cashback, are your choice, and we show the price before you start one."
                   }
                 ]
               },
@@ -1327,7 +1347,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We can't pay you until your payout account with Stripe is ready. We hold your money for you and never keep it for ourselves. After 30 days without a payout account, new sales stop. After 60 days we contact you, and your payouts stay on hold while a person on our team reviews your case. After 90 days: {{Where the money goes after day 90}}. {{From which day we count the 30, 60 and 90 days}} The stop of sales after 30 days and the review after 60 days are not in use yet."
+                    "text": "We can't pay you until your payout account with Stripe is ready. We hold your money for you and never keep it for ourselves. After 30 days without a payout account, new sales stop. After 60 days we contact you, and your payouts stay on hold while a person on our team reviews your case. After 90 days we keep holding your money and pay it as soon as your payout account is ready. If the law says that unclaimed money must go to a public office, such as the Public Trustee of Queensland, we send it there and tell you how to claim it. We count the days from your first paid order. The stop of sales after 30 days and the review after 60 days are not in use yet."
                   }
                 ]
               },
@@ -1353,7 +1373,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "By accepting these terms, you agree that we issue the invoices for your sales to buyers in your name and with your ABN. They are tax invoices if you are registered for GST, and ordinary invoices if you are not. Your invoices have their own series of numbers. {{Whether you may also issue your own tax invoice for the same sale}} Not in use yet: we will tell you before we issue the first one."
+                    "text": "By accepting these terms, you agree that we issue the invoices for your sales to buyers in your name and with your ABN. They are tax invoices if you are registered for GST, and ordinary invoices if you are not. Your invoices have their own series of numbers. Not in use yet: we will tell you before we issue the first one. Until then, give a buyer a tax invoice yourself when the law requires it. After that, please don't issue one of your own for the same sale, so that the buyer does not get two."
                   }
                 ]
               },
@@ -1400,7 +1420,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You keep ownership of the photos, texts, logos and other content you add. By accepting these terms, you give us permission, free of charge, to use this content to run and promote Mondapac: to show, copy, edit and translate it, to use it in advertising on our site and elsewhere, and to put the Mondapac name or mark on it. You confirm that you have the right to give us this permission. {{What happens to this permission after you stop selling on Mondapac}}"
+                    "text": "You keep ownership of the photos, texts, logos and other content you add. By accepting these terms, you give us permission, free of charge, to use this content to run and promote Mondapac: to show, copy, edit and translate it, to use it in advertising on our site and elsewhere, and to put the Mondapac name or mark on it. You confirm that you have the right to give us this permission. If you stop selling on Mondapac, we don't use this content in new advertising. It can stay in past orders, in reviews and in material that is already out, and on the page of a product that other sellers sell too."
                   }
                 ]
               },
@@ -1426,7 +1446,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Your products come with guarantees under the Australian Consumer Law. You must give a refund or replacement for a major fault, as the law requires. {{Who pays the buyer when a seller does not refund}}"
+                    "text": "Your products come with guarantees under the Australian Consumer Law. You must give a refund or replacement for a major fault, as the law requires. We handle refund requests together with you. Where the law requires a refund, we may refund the buyer and take the amount from your next payouts. We tell you why."
                   }
                 ]
               },
@@ -1439,7 +1459,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Keep chilled and frozen food cold until it is handed over, and pack food so it arrives safe and clean. {{Who bears the loss when food spoils: the shares of the seller, the courier and Mondapac}}"
+                    "text": "Keep chilled and frozen food cold until it is handed over, and pack food so it arrives safe and clean. If food spoils or is damaged because of how you made, stored, packed or handed it over, or while you deliver it yourself, you bear the loss. If it happens with a courier we booked, and you packed the food well and handed it over on time, we refund the buyer and don't take the money from you."
                   }
                 ]
               },
@@ -1452,7 +1472,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You must hold public and product liability insurance. The least amount depends on the type of food you sell: {{Insurance amount for each food group}}."
+                    "text": "You must hold public and product liability insurance. The least amount for each claim depends on the type of food you sell: $20 million if you sell chilled, frozen, fresh or ready-to-eat food, and $10 million if you sell only packaged food that keeps at room temperature. We may ask you for proof."
                   }
                 ]
               },
@@ -1939,7 +1959,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We refund to the card you paid with. If you prefer, we can give you store credit instead, but only if you ask for it. Refunds include the delivery fee when the whole part was affected. Your bank usually shows the refund within 3 to 10 business days."
+                    "text": "We refund to the card you paid with. If you prefer, we can give you store credit instead, when it is switched on and only if you ask for it. Refunds include the delivery fee when the whole part was affected. Your bank usually shows the refund within 3 to 10 business days."
                   }
                 ]
               },
@@ -2268,7 +2288,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You need an ABN, a food business licence or registration from your local council where required, and a food safety supervisor where your licence requires one. You must be able to show these documents if we ask."
+                    "text": "You need an ABN, a food business licence or registration from your local council where required, and a food safety supervisor where your licence requires one. You also need public and product liability insurance; the amounts are in our Seller terms. You must be able to show these documents if we ask."
                   }
                 ]
               },

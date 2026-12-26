@@ -23,6 +23,9 @@ function where(market: MarketContext, filter: CreditListFilter) {
       OR: [{ id: filter.requestOrCustomerId }, { customerAccountId: filter.requestOrCustomerId }],
     });
   }
+  if (filter.customerIds !== null) {
+    and.push({ customerAccountId: { in: [...filter.customerIds] } });
+  }
   return {
     marketId: market.marketId,
     ...(filter.reason === null ? {} : { reasonCode: filter.reason }),

@@ -18,6 +18,8 @@ export {
   HandledAllergensChangedEvent,
   // Consumed by search: a seller closed for buying or opened again (tax section PR 0.6).
   SellerBuyingGateChanged,
+  // Consumed by catalog and pricing: the application was purged, its drafts and prices go too (0.6b).
+  SellerFilePurged,
 } from '../domain/events';
 export {
   MAP_STATUSES,
@@ -42,6 +44,7 @@ export {
   type BusinessMatchFailure,
   type SellersBusinessMatchFacade,
 } from './sellers-business-match.facade';
+export { SELLER_PURGE_MARK, type SellerPurgeMark } from './seller-purge-mark.contract';
 export { readAdminStoreNames } from './admin-store-names';
 export type {
   PublishedStore,

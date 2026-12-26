@@ -5,7 +5,7 @@ import type {
   SellerAcceptanceRepository,
 } from '../ports/seller-acceptance.repository';
 
-/** Test double of the acceptances: insert-only, one per (Market, seller, document, version). */
+/** Test double of the acceptances: never changed, one per (Market, seller, document, version). */
 export class InMemorySellerAcceptances implements SellerAcceptanceRepository {
   readonly rows: (SellerAcceptanceRecord & { readonly marketId: string })[] = [];
 
@@ -26,6 +26,12 @@ export class InMemorySellerAcceptances implements SellerAcceptanceRepository {
 
   findByIds(market: MarketContext, sellerId: Id<'Seller'>, ids: readonly Id<'SellerAcceptance'>[]) {
     return Promise.resolve(this.own(market, sellerId).filter((row) => ids.includes(row.id)));
+  }
+
+  deleteOf(market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {
+    const own = this.own(market, sellerId);
+    for (const row of own) this.rows.splice(this.rows.indexOf(row), 1);
+    return Promise.resolve(own.length);
   }
 
   private own(market: MarketContext, sellerId: Id<'Seller'>) {

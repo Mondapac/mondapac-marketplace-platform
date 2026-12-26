@@ -271,6 +271,7 @@ describe.each(TEST_MARKETS)('the reviewer notice in market %s (identity design 8
     });
     const contract = new SellerAccessContractImplementation({
       eraseSellerAccess: notUsed(),
+      sellerLastActivity: notUsed(),
       sellerAccessOf: new SellerAccessOf(gate, {
         unitOfWork,
         sellerAccess: fakes.sellerAccessRepository,

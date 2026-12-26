@@ -92,6 +92,7 @@ describe.each(TEST_MARKETS)('EraseSellerAccess in market %s (sellers R-9)', (cod
       decisions: fakes.decisionRepository,
     };
     return new SellerAccessContractImplementation({
+      sellerLastActivity: notUsed(),
       eraseSellerAccess: new EraseSellerAccess(gate, {
         ...reads,
         accounts: fakes.accountRepository,

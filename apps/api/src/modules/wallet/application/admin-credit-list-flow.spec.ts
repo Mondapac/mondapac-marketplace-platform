@@ -9,7 +9,10 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { ScriptedProbe } from '../../../../test/support/commission-payouts-list-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import { MemoryAdminCreditList } from '../../../../test/support/wallet-credit-list-fakes';
+import {
+  FakeCreditPeople,
+  MemoryAdminCreditList,
+} from '../../../../test/support/wallet-credit-list-fakes';
 import { ExceljsSheetWriter, type ExportFile } from '../../../platform/list-export';
 import {
   CREDIT_ROW_KEYS,
@@ -69,6 +72,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
 
   let rows: Map<string, AdminCreditRecord>;
   let reader: MemoryAdminCreditList;
+  let people: FakeCreditPeople;
   let approve: ScriptedProbe;
   let clock: FixedClock;
   let deps: AdminCreditListDependencies;
@@ -79,12 +83,14 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
     reader = new MemoryAdminCreditList((m) =>
       [...rows.entries()].filter(([k]) => k.startsWith(`${m.marketId}:`)).map(([, r]) => r),
     );
+    people = new FakeCreditPeople();
     approve = new ScriptedProbe(true);
     clock = new FixedClock(T0.add({ hours: 1 }));
     const [approveKey] = CREDIT_ROW_KEYS;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       list: reader,
+      people,
       probes: { [approveKey]: approve },
       sheetWriter: new ExceljsSheetWriter(),
       clock,
@@ -304,7 +310,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
           view: 'mine',
           reason: 'x',
           approvalReason: 'x',
-          q: 'not-an-id',
+          q: 'x',
           requestedBy: 'you',
           from: 'yesterday',
           minAmount: '-1',
@@ -321,7 +327,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
             { path: 'view', code: 'value' },
             { path: 'reason', code: 'value' },
             { path: 'approvalReason', code: 'value' },
-            { path: 'q', code: 'format' },
+            { path: 'q', code: 'length' },
             { path: 'requestedBy', code: 'format' },
             { path: 'from', code: 'format' },
             { path: 'minAmount', code: 'format' },
@@ -357,6 +363,76 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
         error: { fields: [{ path: 'page', code: 'too-deep' }] },
       });
       expect(reader.reads).toBe(0);
+    });
+
+    it('names the customer and the admins of each row, and says when it may not', async () => {
+      people.people.set(CUSTOMER, { displayName: 'Sara Karimi', email: 'sara@example.test' });
+      people.people.set(OTHER_CUSTOMER, { displayName: null, email: 'dan@example.test' });
+      people.staff.set(MAKER, 'Omid');
+      add({ minutes: 1 });
+      add({
+        minutes: 2,
+        customerAccountId: OTHER_CUSTOMER,
+        status: 'rejected',
+        decidedBy: CHECKER,
+        decidedAt: T0,
+      });
+      const shown = must(await list({ view: 'all' }));
+      expect(shown.names).toBe('shown');
+      expect(shown.entries).toMatchObject([
+        {
+          customerName: null,
+          customerEmail: 'dan@example.test',
+          requestedByName: 'Omid',
+          decidedByName: null,
+        },
+        { customerName: 'Sara Karimi', requestedByName: 'Omid', decidedByName: null },
+      ]);
+      for (const [answer, names] of [
+        ['denied', 'hidden'],
+        ['unavailable', 'unavailable'],
+      ] as const) {
+        people.customersAnswer = answer;
+        const page = must(await list({ view: 'all' }));
+        expect(page.names).toBe(names);
+        expect(page.entries).toHaveLength(2);
+        expect(page.entries[0]).toMatchObject({ customerName: null, customerEmail: null });
+      }
+    });
+
+    it('finds the requests of a customer by a part of the name, never more than was asked', async () => {
+      people.people.set(CUSTOMER, { displayName: 'Sara Karimi', email: 'sara@example.test' });
+      const a = add({ minutes: 1 });
+      add({ minutes: 2, customerAccountId: OTHER_CUSTOMER });
+      const found = must(await list({ q: ' karimi ' }));
+      expect(ids(found)).toEqual([a.id]);
+      // The total is counted under the name, not taken from the counts of the views.
+      expect(found).toMatchObject({ total: 1, counts: { pending: 2 }, searchCapped: false });
+      expect(people.searched).toEqual(['karimi']);
+      expect(must(await list({ q: 'nobody' }))).toMatchObject({ entries: [], total: 0 });
+      people.capped = true;
+      expect(must(await list({ q: 'karimi' })).searchCapped).toBe(true);
+      // An id is never looked up as a name.
+      expect(ids(must(await list({ q: a.id.toUpperCase() })))).toEqual([a.id]);
+      expect(people.searched).toHaveLength(3);
+      people.customersAnswer = 'denied';
+      expect(must(await list({ q: 'karimi' }))).toMatchObject({
+        entries: [],
+        total: 0,
+        names: 'hidden',
+      });
+      const reads = reader.reads;
+      people.customersAnswer = 'unavailable';
+      expect(await list({ q: 'karimi' })).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(await list({ q: 'a\nb' })).toMatchObject({
+        ok: false,
+        error: { fields: [{ path: 'q', code: 'format' }] },
+      });
+      expect(await list({ q: 'x'.repeat(81) })).toMatchObject({ ok: false });
+      expect(reader.reads).toBe(reads);
     });
 
     it('is for signed-in admins of the Market only, never in an acting-as session', async () => {
@@ -435,6 +511,33 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
         ok: false,
         error: { code: 'wallet.credit-request-not-found' },
       });
+    });
+
+    it('writes the requests of a searched name, or no file at all', async () => {
+      people.people.set(CUSTOMER, { displayName: 'Sara Karimi', email: 'sara@example.test' });
+      const a = add({ minutes: 1 });
+      add({ minutes: 2, customerAccountId: OTHER_CUSTOMER });
+      const lines = await linesOf(must(await exportOf({ q: 'sara' })));
+      expect(lines.slice(1).map((line) => line.split(',')[0])).toEqual([a.id]);
+      // The file holds ids, never the name or the address.
+      expect(lines.join()).not.toMatch(/sara/i);
+      const reads = reader.reads;
+      people.capped = true;
+      expect(await exportOf({ q: 'sara' })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'q', code: 'too-broad' }] },
+      });
+      people.customersAnswer = 'denied';
+      expect(await exportOf({ q: 'sara' })).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      people.customersAnswer = 'unavailable';
+      expect(await exportOf({ q: 'sara' })).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(reader.reads).toBe(reads);
     });
 
     it('refuses more than 10,000 rows, an unknown key, a bad column and a seller', async () => {

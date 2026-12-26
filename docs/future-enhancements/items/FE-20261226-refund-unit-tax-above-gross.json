@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-refund-unit-tax-above-gross",
+  "area": "orders",
+  "title": "Refund one unit of a very cheap line whose discount Mondapac paid",
+  "desc": "The tax of a line with a discount paid by Mondapac is on the price before that discount (ADR-0073, addendum of 2026-12-26). In Australia (10 %, discounts up to 80 % of a line), a part refund of a line at 4 cents a unit or less can hold a cent more tax than money, and the database refuses it; a refund of the whole line works. A Market with a higher cap or rate inside its prices reaches dearer goods. Spread the tax so that no part of a refund holds more tax than money, and check the cap against the rates when a Market starts.",
+  "src": "docs/modules/ordering/notes.md, The tax of a discounted line",
+  "date": "2026-12-26",
+  "trig": "Before gstRulingConfirmed or the topic platform-discounts is opened in a Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

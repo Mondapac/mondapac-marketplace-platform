@@ -874,6 +874,8 @@ model SellersAdminFlag {
   clearedByAccountId String?           @map("cleared_by_account_id") @db.Uuid
   sellerFile         SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
 
+  /// The purge of abandoned applications (seller sign-up PR 0.6b).
+  @@index([marketId, sellerId])
   @@map("admin_flags")
   @@schema("sellers")
 }
@@ -1326,5 +1328,24 @@ model SellerLimitLock {
   touchedAt DateTime @map("touched_at") @db.Timestamptz(6)
 
   @@map("limit_locks")
+  @@schema("sellers")
+}
+
+/// A seller whose abandoned or rejected application was purged (design 8.4; ADR-0071; seller sign-up
+/// PR 0.6b). Written in the unit that deletes the file and never deleted: no file can be made for this
+/// seller again. Ids and codes only, and no foreign key, because the file is gone. The CHECKs, the
+/// guard and the grants are hand-written in the migration.
+model SellersPurgedApplication {
+  sellerId       String    @id @map("seller_id") @db.Uuid
+  marketId       String    @map("market_id") @db.VarChar(8)
+  tenantId       String    @map("tenant_id")
+  /// unfinished | rejected (CHECK).
+  reason         String
+  purgedAt       DateTime  @map("purged_at") @db.Timestamptz(6)
+  /// When `identity` answered that the seller's access is erased; NULL until then.
+  accessErasedAt DateTime? @map("access_erased_at") @db.Timestamptz(6)
+
+  /// Partial (hand-written): (market_id, purged_at) WHERE access_erased_at IS NULL.
+  @@map("purged_applications")
   @@schema("sellers")
 }

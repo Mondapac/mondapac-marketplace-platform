@@ -31,10 +31,19 @@ The tax on an order follows the GST status of its seller. When nobody has checke
 | --- | --- |
 | "There is no GST answer yet." | Select **Record status**, with evidence from the seller |
 | "The GST answer was never matched with the register or confirmed with evidence." | **Check ABN now**, or **Confirm with evidence**. Only if the seller is registered for GST |
-| "The register gives a different answer, and the time to settle it has passed." | **Change status**, **Fix** or **Confirm with evidence**. Only if the seller is registered for GST |
 | "The seller is not registered for GST, and the tax adviser has not confirmed yet how such sellers may sell." | The adviser's answer, for all such sellers at once |
 
-A new difference does not close a store at once when its status was settled before. The page then says until when buyers can buy. The number of days is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
+## When the register shows something else later
+
+A status that was settled can differ from the register at a later check. This is only a warning: the difference **does not stop buyers**, also after the date on the page has passed. It works the same while the rule is off.
+
+- <i class="i-layout"></i> **You see** "The business register gives a different answer" in **GST**, with the date by which it should be settled. Select **Change status**, **Fix** or **Confirm with evidence**. If you record that the seller is not registered for GST, its store closes for buying while the rule is on.
+- <i class="i-users"></i> **The seller sees** a warning on its **Dashboard** until the status is settled.
+- <i class="i-clipboard"></i> **The number of days** is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
+
+Whether such a difference only warns or closes the store at the date is a rule of the market. In Australia it only warns. Australia has no register lookup yet, so no difference is found there for now.
+
+Two kinds of store stay closed while the rule is on, whatever the register shows: one whose status was never settled, and one that is not registered for GST. The sellers of these stores see that reason instead of the warning. While the rule is off, they get the warning too if the register differs.
 
 ## What the rule stops
 
@@ -47,7 +56,7 @@ Buyers never see the reason. The seller sees it on its **Dashboard**, with what 
 
 ## While the rule is off
 
-Nothing closes, and sellers see no notice. The page of a seller that would close says "The rule that closes a store for buying is off in this market" and what the rule would do. In **Tax settings**, the row **Sellers closed for buying** says how many stores would close. It is a number: open a seller to see its reason. It stays open, also when the number is 0, because real sales need the rule. A release turns the rule on; no button does.
+Nothing closes. Sellers see only the warning about a different answer in the register. The page of a seller that would close says "The rule that closes a store for buying is off in this market" and what the rule would do. In **Tax settings**, the row **Sellers closed for buying** says how many stores would close. It is a number: open a seller to see its reason. It stays open, also when the number is 0, because real sales need the rule. A release turns the rule on; no button does.
 
 ## Example
 

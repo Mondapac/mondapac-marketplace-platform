@@ -12,7 +12,7 @@ sources:
 
 If you set the same filter every day, save it once. It becomes a tab of the list, after the tabs that are always there.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Seller accounts**, **Disputes** and **Credit approvals**. The last one is the list of credit requests.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Seller accounts**, **Disputes** and **Store credit**. The last one is the list of credit requests.
 - <i class="i-users"></i> **Who can use it:** every admin who can see the list. Sharing a filter with everyone needs a permission of its own, see [Who can share](#who-can-share).
 
 ## Save a filter
