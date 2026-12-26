@@ -6,7 +6,7 @@ import {
   CODE_TYPES,
   normaliseCode,
   type PromotionRecord,
-  taxAllowsType,
+  taxAllowsPromotion,
 } from '../domain/promotion';
 import type { SavedCodeRecord } from '../domain/saved-code';
 import { checkoutCustomerOf } from './caller';
@@ -115,7 +115,7 @@ async function addCode(
       forThisCustomer: await isForAccount(deps, context, promotion, accountId),
       currency: settings.currency,
       testMode: false,
-      platformMoneyAllowed: taxAllowsType(settings.rules, promotion.type),
+      platformMoneyAllowed: taxAllowsPromotion(settings.rules, promotion),
       now,
       usage: usage.get(promotion.id),
       customerUses: customerUses.get(promotion.id) ?? 0,

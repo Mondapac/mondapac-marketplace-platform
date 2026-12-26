@@ -663,6 +663,26 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     expect(await refund(o, 0, '1')).toMatchObject({ error: { code: 'ordering.refund-exceeds' } });
   });
 
+  it('refunds goods of a few cents unit by unit, never more tax than money', async () => {
+    // 4 cents paid for three units with 4 cents of tax on the price before the discount.
+    const [o] = await paidParts([{ discounts: { line: 3296n, shipping: 0n }, tax: 4n }]);
+    for (let unitNo = 0; unitNo < 3; unitNo += 1) expect((await refund(o!, 1)).ok).toBe(true);
+    const { refunds } = await rowsOf(o!.sellerOrderId);
+    expect(refunds.map((r) => [r.gross_amount, r.tax_amount]).sort()).toEqual(
+      inclusive
+        ? [
+            ['1', '1'],
+            ['1', '1'],
+            ['2', '2'],
+          ]
+        : [
+            ['2', '1'],
+            ['3', '1'],
+            ['3', '2'],
+          ],
+    );
+  });
+
   it("lists a customer's refunds across their orders, newest first, and none of anyone else's", async () => {
     const mine = await paidOrder();
     const theirs = await paidOrder();

@@ -140,7 +140,7 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
 - **Published is not live** (`domain/evaluation/publish-conflicts.ts`). While a program is off, a
   version may hold a planned piece. A program goes on only when its live versions hold none, no offer
   (nothing sells one yet), a default plan, and nothing the platform pays for buyers while the
-  adviser topics `platform-discounts` and `gifts-and-credit` are not both open. While it is on, every publish meets the same rules. The records a
+  adviser topics `platform-discounts`, `platform-free-delivery` and `gifts-and-credit` are not all open. While it is on, every publish meets the same rules. The records a
   condition names (a customer group, an area) are not looked up: every such condition is still
   `planned`. The PR that makes one work must add the check.
 - **Members** keep the version they hold to the end of its period; the default plan and sellers always
@@ -356,7 +356,7 @@ On the buyer site (`apps/web/src/account/club`):
   the plan's). **Nothing reads it yet**, because `delivery.free` is still `planned`: the PR that makes it
   work reads this number first (FE-20261225-points-plan-free-deliveries); a test in `plan-months.spec.ts`
   fails as soon as the benefit becomes available, as a reminder.
-- **Tax.** Refused while the adviser topics `platform-discounts` and `gifts-and-credit` are not both open,
+- **Tax.** Refused while the adviser topics `platform-discounts`, `platform-free-delivery` and `gifts-and-credit` are not all open,
   after the look-up of the key.
 - **Erasure.** The account is checked before the write and again after it; the months of an
   account erased in between are removed. Not yet when the process ends between the write and that second

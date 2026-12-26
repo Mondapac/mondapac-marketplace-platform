@@ -3074,6 +3074,21 @@ const marketSchema = z
     }
   })
   .superRefine((market, context) => {
+    // A discount that the platform pays leaves the whole tax inside a smaller amount (ADR-0073): at the
+    // highest cap the buyer must still pay at least the tax, or checkout refuses the order.
+    if (market.tax === undefined || market.promotions === undefined) return;
+    if (!market.pricesIncludeTax) return;
+    const rate = Math.max(market.tax.defaultRateBps, ...Object.values(market.tax.categoryRatesBps));
+    const cap = market.promotions.lineDiscountCapBps;
+    if (rate * 10000 > (10000 - cap) * (10000 + rate)) {
+      context.addIssue({
+        code: 'custom',
+        message: `promotions.lineDiscountCapBps leaves less of a price than the tax inside it at ${rate} bps`,
+        path: ['promotions', 'lineDiscountCapBps'],
+      });
+    }
+  })
+  .superRefine((market, context) => {
     // Buyers are told about a loss by a mail that links to their points.
     if (market.loyalty?.lossNoticeOn === true && market.notifications?.pointsPage === undefined) {
       context.addIssue({

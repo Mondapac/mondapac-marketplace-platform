@@ -402,6 +402,25 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
     expect(carrier().status).toBe('ACTIVE');
   });
 
+  it('makes a free delivery only with the answer on it, and gives none made before', async () => {
+    const coupon = await made({ gift: DELIVERY });
+    deps = {
+      ...deps,
+      policy: {
+        settings: (target) => policy.settings(target),
+        openTopics: () => Promise.resolve(new Set(['platform-discounts', 'gifts-and-credit'])),
+      },
+    };
+    const redemptionId = id<'PointsRedemption'>(0x7ff);
+    expect(await make({ redemptionId, gift: DELIVERY })).toEqual(
+      refused('promotions.tax-ruling-pending'),
+    );
+    expect(await make({ redemptionId })).toMatchObject({ value: { outcome: 'made' } });
+    const answer = await priced(cart(coupon));
+    expect(answer.codeRefusal).not.toBeNull();
+    expect(summaryOf(answer)).toMatchObject({ shipping: [] });
+  });
+
   it('pays one delivery of the order, and is free again when the order is cancelled', async () => {
     const coupon = await made({ gift: DELIVERY });
     const [shown] = await mine();

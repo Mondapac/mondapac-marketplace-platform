@@ -9,6 +9,7 @@ export const ADVISER_TOPICS = [
   'commission',
   'delivery',
   'platform-discounts',
+  'platform-free-delivery',
   'gifts-and-credit',
   'costs',
   'accounting-method',
@@ -17,11 +18,11 @@ export type AdviserTopic = (typeof ADVISER_TOPICS)[number];
 
 /**
  * Topics that open something not settled yet: they stay closed, also when confirmed, until a change takes
- * them off this list. `platform-discounts`: it also opens free delivery that Mondapac pays, and how GST
- * counts on that is not answered (ADR-0073, addendum of 2026-12-26).
+ * them off this list. `platform-free-delivery`: how GST counts on a delivery that Mondapac pays is not
+ * answered, and checkout has no rule for it (ADR-0073, addendum of 2026-12-26, point 6).
  */
 export const TOPICS_ON_HOLD: ReadonlySet<AdviserTopic> = new Set<AdviserTopic>([
-  'platform-discounts',
+  'platform-free-delivery',
 ]);
 
 /** Whether a recorded answer on the topic opens it. */

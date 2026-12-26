@@ -102,7 +102,12 @@ export interface FieldIssue {
 }
 
 /** What the tax adviser answers about the money the platform gives. */
-export type PromotionTaxTopic = 'platform-discounts' | 'gifts-and-credit';
+export const PROMOTION_TAX_TOPICS = [
+  'platform-discounts',
+  'platform-free-delivery',
+  'gifts-and-credit',
+] as const;
+export type PromotionTaxTopic = (typeof PROMOTION_TAX_TOPICS)[number];
 
 /** The Market's numbers for the rules below (Market config `promotions`). */
 export interface PromotionRules {
@@ -112,7 +117,7 @@ export interface PromotionRules {
   readonly platformBudgetStepUpMinor: bigint;
   /**
    * What the tax adviser's answers have opened (ADR-0073 decision 4): the lock over platform money.
-   * Absent: nothing. Ask it with {@link taxAllows} or {@link taxAllowsType}, never on its own.
+   * Absent: nothing. Ask it with {@link taxAllows} or the two below it, never on its own.
    */
   readonly openTopics?: ReadonlySet<PromotionTaxTopic>;
   /** Market config `promotions.giftWithPurchase`: gifts may be made and given. Absent: they may not. */
@@ -143,6 +148,7 @@ export const taxAllows = (rules: TaxRules, ...topics: readonly PromotionTaxTopic
 
 /** Cashback and referral rewards are credit; a coupon or a gift is a discount and a gift at once. */
 const TOPICS_OF_TYPE: Partial<Record<PromotionType | CreditType, readonly PromotionTaxTopic[]>> = {
+  FREE_SHIPPING: ['platform-free-delivery'],
   CASHBACK: ['gifts-and-credit'],
   REFERRAL: ['gifts-and-credit'],
   BATCH_CODE: ['platform-discounts', 'gifts-and-credit'],
@@ -152,6 +158,14 @@ const TOPICS_OF_TYPE: Partial<Record<PromotionType | CreditType, readonly Promot
 /** Whether the platform may really pay for promotions of this type. */
 export const taxAllowsType = (rules: TaxRules, type: PromotionType | CreditType): boolean =>
   taxAllows(rules, ...(TOPICS_OF_TYPE[type] ?? ['platform-discounts']));
+
+/** The same for one promotion as it is given: a coupon for a free delivery needs that answer too. */
+export const taxAllowsPromotion = (
+  rules: TaxRules,
+  promotion: { readonly type: PromotionType | CreditType; readonly oneDelivery?: boolean },
+): boolean =>
+  taxAllowsType(rules, promotion.type) &&
+  (promotion.oneDelivery !== true || taxAllows(rules, 'platform-free-delivery'));
 
 /** Market limits of the refer-a-friend program (Market config `promotions.referral`). */
 export interface ReferralRules {

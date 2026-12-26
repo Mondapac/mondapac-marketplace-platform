@@ -245,7 +245,8 @@ For every hosted Market: a `tax` section exists; strategy code registered; at le
 | `adjustment-document` | AG-3 | The credit note stays without a number |
 | `commission` | AG-4 | No commission GST; no commission rewards |
 | `delivery` | AG-5 | The rule of 4.5, in test mode only |
-| `platform-discounts` | AG-7 | Discounts and free delivery that Mondapac pays are not applied at checkout; a promotion marked as test can only be previewed |
+| `platform-discounts` | AG-7 | Discounts and coupons that Mondapac pays are not applied at checkout; a promotion marked as test can only be previewed |
+| `platform-free-delivery` | AG-7 | The same for free delivery that Mondapac pays; on hold |
 | `gifts-and-credit` | AG-7 | Gifts, cashback, points and referral rewards stay off |
 | `costs` | (new) GST on courier invoices and card fees, lost disputes | Net revenue stays "before GST" |
 | `accounting-method` | AG-2, AG-10, AG-15 | No real payments |

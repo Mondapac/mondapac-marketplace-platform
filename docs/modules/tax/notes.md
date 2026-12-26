@@ -146,9 +146,11 @@ sale and refund".
   |---|---|
   | `sellers` (`UNREGISTERED_SELLERS_TOPIC`, bound late by `SellerTaxTopicsModule`) | `unregistered-sellers` |
   | `commission-payouts`, `marketing` (commission rewards) | `commission` |
-  | `promotions`: what Mondapac pays | `platform-discounts` |
+  | `promotions`: discounts that Mondapac pays | `platform-discounts` |
+  | `promotions`: free delivery that Mondapac pays (over an amount, or a promotion) | `platform-free-delivery` |
   | `promotions`: cashback, referral rewards; `loyalty` | `gifts-and-credit` |
-  | `promotions`: gifts with purchase, codes in a batch (points, apology and invite coupons too); `memberships` | both |
+  | `promotions`: gifts with purchase, codes in a batch (points, apology and invite coupons too) | `platform-discounts` and `gifts-and-credit` |
+  | `promotions`: a coupon for a free delivery (points); `memberships` | these two and `platform-free-delivery` |
 
 - **A fault is not a "no".** `tax.unavailable`: a request does as if the topic were closed, a job tries again and
   remembers nothing.
@@ -157,9 +159,8 @@ sale and refund".
   `test/tax-topic-readers.spec.ts` holds every former reader of the flag closed without its answer, in both Markets.
 - **On hold.** `TOPICS_ON_HOLD` (`domain/adviser-topic.ts`, and its copy in the admin panel's `answers-types.ts`): a topic that
   opens something not settled yet stays closed although its answer is confirmed, and the page says "On hold". Today
-  `platform-discounts`: the calculation follows the adviser's answer on discounts (below), but the topic also opens free
-  delivery that Mondapac pays, which the adviser did not answer. The PR that takes the topic off both lists makes sure of
-  that answer, or splits the topic; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
+  `platform-free-delivery`: the adviser did not answer how GST counts on a delivery that Mondapac pays, and checkout has no
+  rule for it. The PR that takes the topic off both lists makes sure of that answer and builds the rule; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
   recording it.
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
 - **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
