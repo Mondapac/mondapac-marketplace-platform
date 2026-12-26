@@ -4981,7 +4981,9 @@
       "cap": "optional(money)",
       "customerAccountId": "id",
       "endsAt": "optional(instant)",
+      "freeDelivery": "optional(boolean)",
       "maxUses": "integer",
+      "minSpend": "optional(money)",
       "promotionId": "id",
       "source": "enumOf(gift|apology|pack|points|invite)",
       "stepUpSessionId": "optional(id)",
@@ -5135,7 +5137,7 @@
     "action": "promotions.promotion.created",
     "targetType": "promotions.promotion",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": null,
     "after": {
       "budget": "optional(money)",

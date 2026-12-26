@@ -347,7 +347,12 @@ export async function editPromotion(
     if (caller.owner.kind === 'platform' && before.ownerSellerId !== null) {
       return err({ code: 'promotions.not-editable' });
     }
-    if (before.status === 'REJECTED' || before.type === 'REFERRAL') {
+    if (
+      before.status === 'REJECTED' ||
+      before.type === 'REFERRAL' ||
+      // Kept by the platform: an admin pauses it, and changes nothing of it.
+      before.systemPurpose != null
+    ) {
       return err({ code: 'promotions.not-editable' });
     }
     if (expected !== null && Temporal.Instant.compare(expected, before.updatedAt) !== 0) {
@@ -554,7 +559,8 @@ export async function setBudget(
     if (
       before.ownerSellerId !== null ||
       before.status === 'REJECTED' ||
-      before.type === 'REFERRAL'
+      before.type === 'REFERRAL' ||
+      before.systemPurpose != null
     ) {
       return err({ code: 'promotions.not-editable' });
     }

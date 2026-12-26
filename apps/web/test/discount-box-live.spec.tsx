@@ -353,6 +353,17 @@ describe("the buyer's coupons in the cart", () => {
     ];
   });
 
+  it('names a free delivery made from points as one', async () => {
+    // The cart has no delivery yet: that is chosen at checkout.
+    const reward = { kind: 'free-delivery', bps: null, amount: null };
+    coupons = [coupon(BIG, { reward, saving: null, reason: 'delivery-not-chosen' })];
+    renderCart();
+    await main().findByRole('heading', { name: 'Your coupons' });
+    const [row] = list().getAllByRole('listitem');
+    expect(row!.querySelector('b')!.textContent).toBe('Free delivery from one store');
+    expect(row!.textContent).toContain('Use it at checkout, on an order with a delivery fee.');
+  });
+
   it('lists what each saves in the order of the server, and why one cannot be used', async () => {
     renderCart();
     await main().findByRole('heading', { name: 'Your coupons' });

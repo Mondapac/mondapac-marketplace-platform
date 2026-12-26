@@ -43,7 +43,10 @@ const minorOrNull = (value: bigint | null): string | null =>
   value === null ? null : value.toString();
 
 export class RewardBody {
-  @ApiProperty({ enum: ['PERCENT', 'FIXED'] }) kind!: string;
+  @ApiProperty({
+    enum: ['PERCENT', 'FIXED'],
+  })
+  kind!: string;
   @ApiProperty({
     nullable: true,
     type: Number,

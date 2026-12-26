@@ -319,6 +319,14 @@ answer leaves the module; what was opened is never returned, logged or audited.
 - The data loaders answer the question before they submit (`answerTaxRegistration`); a seller of a data set can
   carry `taxRegisteredFrom` (`YYYY-MM-DD`), otherwise it is not registered.
 
+## Who is registered, for `tax` only (tax section PR 0.4, ADR-0073 decision 2.1, 2026-12-25)
+
+`taxRegistrationOf` (contract file `seller-tax-registration.contract.ts`, token
+`SELLER_TAX_REGISTRATION`) answers up to 100 sellers of the Market at an instant from
+`tax_registration_periods`: registered or not with the period's id, or no period (also for an unknown
+id or one of another Market). It is `anonymous`, because a guest's cart shows its included tax, and is
+not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` or a barrel.
+
 ## What the seller agrees to when sending the application (VER-11; seller sign-up PR 0.5b, 2026-12-25)
 
 - **Three ticks on the review step.** The Seller terms, the licence statement and "These details are true."
