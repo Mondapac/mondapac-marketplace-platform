@@ -321,16 +321,26 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     expect(res.body).toEqual({ statusCode: status, code: refusal });
   });
 
+  /** The names a row carries, each its own field. */
+  const PEOPLE = {
+    customerName: 'Sara Karimi',
+    customerEmail: 'sara@example.test',
+    requestedByName: 'Omid',
+    decidedByName: null,
+  };
+
   it('reads the request list and a customer summary without a proof', async () => {
     await boot();
     const session = sessionOf('admin');
     next = ok({
-      entries: [{ ...view, actions: ['open', 'approve', 'reject'] }],
+      entries: [{ ...view, ...PEOPLE, actions: ['open', 'approve', 'reject'] }],
       counts: { pending: 1, decided: 0, granted: 0, all: 1 },
       total: null,
       page: null,
       pageSize: 5,
       nextCursor: 'abc',
+      names: 'shown',
+      searchCapped: false,
     });
     const list = await send(
       'get',
@@ -357,6 +367,7 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
           decidedAt: null,
           decisionReason: null,
           journalId: null,
+          ...PEOPLE,
           actions: ['open', 'approve', 'reject'],
         },
       ],
@@ -365,9 +376,13 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       page: null,
       pageSize: 5,
       nextCursor: 'abc',
+      names: 'shown',
+      searchCapped: false,
     });
     next = ok({
       customerAccountId: CUSTOMER,
+      customerName: 'Sara Karimi',
+      customerEmail: null,
       currency,
       marketStatus: 'active',
       accountStatus: 'none',
@@ -383,6 +398,8 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     expect(summary.status).toBe(200);
     expect(summary.body).toEqual({
       customerAccountId: CUSTOMER,
+      customerName: 'Sara Karimi',
+      customerEmail: null,
       currency,
       marketStatus: 'active',
       accountStatus: 'none',

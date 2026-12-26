@@ -124,5 +124,3 @@ admin:/settings/support
 admin:/settings/tax
 admin:/settings/tax/rates
 admin:/settings/wallet
-admin:/wallet/credit-requests
-admin:/wallet/credits

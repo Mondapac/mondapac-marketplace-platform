@@ -10,7 +10,8 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
-import { CreditRequestsList } from './credit-requests-list.tsx';
+import { CreditRequestsList, type StoreCreditGates } from './credit-requests-list.tsx';
+import type { CreditAsk } from './give-credit-dialog.tsx';
 import { cleanColumns, exportColumns } from './list/credit-requests-columns.ts';
 import { exportParams } from './list/credit-requests-export.tsx';
 import {
@@ -20,8 +21,9 @@ import {
   type CreditListRow,
 } from './list/credit-requests-list-types.ts';
 import { creditSearchRoute, queryString } from './list/credit-requests-query.ts';
+import { queryOf } from './list/credit-requests-saved.ts';
 
-// The Credit requests super list (list 24): views with counts, the id-only search, filters, sort,
+// The Credit requests super list (list 24): views with counts, the search by customer or id, filters, sort,
 // columns, both List paging modes, selection and Export, the row Actions menu (Details, Approve,
 // Reject) and the two money dialogs.
 
@@ -100,7 +102,12 @@ const lastParams = () => {
 const posts = () => call.mock.calls.filter((entry) => entry[0] === 'POST');
 
 function mount(
-  options: { paging?: 'pages' | 'prev-next'; view?: 'pending' | 'decided' | 'all' } = {},
+  options: {
+    paging?: 'pages' | 'prev-next';
+    view?: 'pending' | 'decided' | 'all';
+    ask?: CreditAsk;
+    can?: Partial<StoreCreditGates>;
+  } = {},
 ) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -111,6 +118,8 @@ function mount(
         marketId="AU"
         zone={BRISBANE}
         initialView={options.view ?? 'pending'}
+        initialAsk={options.ask ?? null}
+        can={{ issue: true, customers: true, settings: true, ...options.can }}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -143,7 +152,7 @@ describe('Credit requests list: page numbers', () => {
     serve(() => pageOf([row()], { total: 143 }));
     mount();
     const link = await customerLink();
-    expect(link.getAttribute('href')).toBe(`/wallet/credits?customer=${customer(1)}`);
+    expect(link.getAttribute('href')).toBe(`/customers/${customer(1)}`);
     expect(lastParams()).toEqual({
       view: 'pending',
       sort: 'requested',
@@ -179,7 +188,7 @@ describe('Credit requests list: page numbers', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Details…', 'Approve…', 'Reject…']);
+    ).toEqual(['Details…', 'Approve…', 'Reject…', 'Give credit…']);
   });
 
   it('offers no Approve… on a row that does not name it, and shows an own request as You', async () => {
@@ -192,10 +201,10 @@ describe('Credit requests list: page numbers', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Details…']);
+    ).toEqual(['Details…', 'Give credit…']);
   });
 
-  it('sends an id as q (lower-case, control characters as spaces); text that is not an id asks nothing', async () => {
+  it('sends an id (lower-case, control characters as spaces) or a name as q; one letter asks nothing', async () => {
     serve(() => pageOf([row()]));
     mount();
     await customerLink();
@@ -205,11 +214,17 @@ describe('Credit requests list: page numbers', () => {
     await waitFor(() => expect(lastParams()['q']).toBe(ME));
     expect(screen.getByText(`Request or customer ID is ${ME}`)).toBeTruthy();
     const before = listUrls().length;
-    fireEvent.change(box, { target: { value: 'Ada Lovelace' } });
+    fireEvent.change(box, { target: { value: 'A' } });
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(await screen.findByText(/That is not an ID/)).toBeTruthy();
+    expect(await screen.findByText('Type at least 2 characters.')).toBeTruthy();
     expect(listUrls()).toHaveLength(before);
     expect(lastParams()['q']).toBe(ME);
+    fireEvent.change(box, { target: { value: ' Ada\tLovelace ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(lastParams()['q']).toBe('Ada Lovelace'));
+    expect(await screen.findByText('Customer matches Ada Lovelace')).toBeTruthy();
+    // A name is personal data: it stays out of the address of the page.
+    expect(window.location.search).toBe('');
   });
 
   it('filters from the panel and shows each filter as a removable chip', async () => {
@@ -426,10 +441,11 @@ describe('Credit requests list: queries and export', () => {
 
   it('routes the search box text, and keeps only known filters and columns', () => {
     expect(creditSearchRoute('  ')).toEqual({ kind: 'none' });
-    expect(creditSearchRoute('x')).toEqual({ kind: 'not-id' });
-    expect(creditSearchRoute('a@example.test')).toEqual({ kind: 'not-id' });
+    expect(creditSearchRoute(' x ')).toEqual({ kind: 'short' });
+    expect(creditSearchRoute('李雷')).toEqual({ kind: 'text', value: '李雷' });
+    expect(creditSearchRoute('a@example.test')).toEqual({ kind: 'text', value: 'a@example.test' });
     // A v4 UUID is not an id the API knows.
-    expect(creditSearchRoute('3f2c9a8e-1b4d-4c6e-9f00-112233445566')).toEqual({ kind: 'not-id' });
+    expect(creditSearchRoute('3f2c9a8e-1b4d-4c6e-9f00-112233445566').kind).toBe('text');
     expect(creditSearchRoute(ME.toUpperCase())).toEqual({ kind: 'id', value: ME });
     expect(creditSearchRoute(` ${ME}\t`)).toEqual({ kind: 'id', value: ME });
     expect(
@@ -570,13 +586,13 @@ describe('Credit requests list: Approve', () => {
     mount();
     await customerLink();
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Approve…' }));
-    return screen.findByRole('dialog', { name: 'Approve $900.00 for customer 0000C001?' });
+    return screen.findByRole('dialog', { name: `Approve $900.00 for customer ${customer(1)}?` });
   };
 
   it('names the amount and customer, starts on Cancel, and needs the exact id typed', async () => {
     const dialog = await openApprove();
     expect(dialog.textContent).toContain(
-      "$900.00 will be added to customer 0000C001's wallet now. You cannot undo this.",
+      `$900.00 will be added to the wallet of customer ${customer(1)} now. You cannot undo this.`,
     );
     expect(dialog.textContent).toContain(
       "Approving adds the credit to the customer's wallet. Next, you will be asked for your two-step code.",
@@ -712,7 +728,7 @@ describe('Credit requests list: Reject', () => {
     mount();
     await customerLink();
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Reject…' }));
-    return screen.findByRole('dialog', { name: 'Reject $900.00 for customer 0000C001?' });
+    return screen.findByRole('dialog', { name: `Reject $900.00 for customer ${customer(1)}?` });
   };
 
   it('needs a reason, sends it, says no credit was added and reads the list again', async () => {
@@ -754,7 +770,7 @@ describe('Credit requests list: Reject', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Reject…' }));
     const again = await screen.findByRole('dialog', {
-      name: 'Reject $900.00 for customer 0000C001?',
+      name: `Reject $900.00 for customer ${customer(1)}?`,
     });
     expect(within(again).getByLabelText<HTMLSelectElement>('Reason').value).toBe('');
   });
@@ -1028,5 +1044,165 @@ describe('Credit requests list: saved filters', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
     expect(dialog.textContent).toContain('Not saved: the search text.');
+  });
+});
+
+describe('Store credit: names, statuses of a view and Give credit', () => {
+  const ada = (over: Partial<CreditListRow> = {}) =>
+    row(1, {
+      customerName: 'Ada Lovelace',
+      customerEmail: 'ada@example.test',
+      requestedByName: 'Grace Hopper',
+      ...over,
+    });
+  const NAMED = 'request for customer Ada Lovelace, $900.00';
+  const wallet = {
+    customerAccountId: customer(1),
+    customerName: 'Ada Lovelace',
+    customerEmail: 'ada@example.test',
+    currency: 'AUD',
+    marketStatus: 'active',
+    accountStatus: 'active',
+    available: '0',
+    held: '0',
+    balanceCap: '50000',
+    roomUnderCap: '50000',
+    issueCap: '50000',
+    dailyCap: '200000',
+    usedToday: '0',
+  };
+  function serveAll(page: () => CreditListPage) {
+    serve(page);
+    const listed = call.getMockImplementation()!;
+    call.mockImplementation((method, path, body, token) =>
+      path.startsWith('wallet/admin/customers/') ? ok(wallet) : listed(method, path, body, token),
+    );
+  }
+
+  it('shows who the customer is and who asked, and names them in the money dialogs', async () => {
+    serve(() => pageOf([ada()], { names: 'shown' }));
+    mount();
+    const link = await screen.findByRole('link', { name: 'Ada Lovelace' });
+    expect(link.getAttribute('href')).toBe(`/customers/${customer(1)}`);
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText('ada@example.test')).toBeTruthy();
+    expect(table.getByText('Grace Hopper')).toBeTruthy();
+    fireEvent.click(within(await openMenu(NAMED)).getByRole('menuitem', { name: 'Approve…' }));
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Approve $900.00 for Ada Lovelace (ada@example.test)?',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('links no name without the customer list permission', async () => {
+    serve(() => pageOf([ada()]));
+    mount({ can: { customers: false } });
+    expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Ada Lovelace' })).toBeNull();
+  });
+
+  it.each([
+    [{ names: 'hidden' as const }, /You cannot see customer names/],
+    [{ names: 'shown' as const, searchCapped: true }, /Many customers match/],
+    [{ names: 'unavailable' as const }, /Customer names could not be loaded/],
+  ])('says what a search by name could not do: %o', async (over, text) => {
+    serve(() => pageOf([row()], over));
+    mount();
+    await customerLink();
+    const box = screen.getByRole('searchbox', { name: 'Search' });
+    fireEvent.change(box, { target: { value: 'Ada' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it("offers a view's own statuses, and drops one the next view does not hold", async () => {
+    serve(() => pageOf([row()]));
+    mount({ view: 'decided' });
+    await customerLink();
+    const values = async (label: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+      const panel = await screen.findByRole('dialog', { name: 'Filter' });
+      return { panel, options: within(panel).getByLabelText<HTMLSelectElement>(label).options };
+    };
+    const { panel } = await values('Field');
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'status' } });
+    const status = within(panel).getByLabelText<HTMLSelectElement>('Value');
+    expect([...status.options].map((option) => option.value).filter(Boolean)).toEqual([
+      'approved',
+      'rejected',
+      'expired',
+    ]);
+    fireEvent.change(status, { target: { value: 'rejected' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastParams()['status']).toBe('rejected'));
+    // All holds it too; Pending does not, and has only one status, so no Status field.
+    fireEvent.click(screen.getByRole('button', { name: 'All (35)' }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ view: 'all', status: 'rejected' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pending (3)' }));
+    await waitFor(() => expect(lastParams()['view']).toBe('pending'));
+    expect(lastParams()['status']).toBeUndefined();
+    const { options } = await values('Field');
+    expect([...options].map((option) => option.value)).not.toContain('status');
+  });
+
+  it('opens a saved filter without a status its view does not hold', () => {
+    expect(queryOf({ v: 1, view: 'pending', filters: { status: 'rejected' } }).filters).toEqual({});
+    expect(queryOf({ v: 1, view: 'decided', filters: { status: 'rejected' } }).filters).toEqual({
+      status: 'rejected',
+    });
+  });
+
+  it('gives credit from the button and from a row; without the permission a row shows the balance', async () => {
+    serveAll(() => pageOf([ada()]));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Give credit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Give credit' });
+    expect(within(dialog).getByRole('combobox', { name: 'Customer' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(await openMenu(NAMED)).getByRole('menuitem', { name: 'Give credit…' }));
+    expect(await screen.findByRole('dialog', { name: 'Give credit to Ada Lovelace' })).toBeTruthy();
+    cleanup();
+    mount({ can: { issue: false } });
+    await screen.findByRole('link', { name: 'Ada Lovelace' });
+    expect(screen.queryByRole('button', { name: 'Give credit' })).toBeNull();
+    const menu = await openMenu(NAMED);
+    expect(within(menu).queryByRole('menuitem', { name: 'Give credit…' })).toBeNull();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: "Customer's balance…" }));
+    expect(await screen.findByRole('dialog', { name: "Customer's balance" })).toBeTruthy();
+  });
+
+  it('closes a dialog a link opened: the address drops the customer, the focus goes to the button', async () => {
+    window.history.replaceState(null, '', `/store-credit?view=all&customer=${customer(1)}`);
+    serveAll(() => pageOf([ada()]));
+    mount({
+      view: 'all',
+      ask: { kind: 'customer', customer: { accountId: customer(1), name: null } },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Give credit to Ada Lovelace' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.pathname + window.location.search).toBe('/store-credit?view=all');
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Give credit'));
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('reads the list again after a credit, and Show pending opens Pending with nothing filtered', async () => {
+    serveAll(() => pageOf([ada()]));
+    mount({
+      view: 'all',
+      ask: { kind: 'customer', customer: { accountId: customer(1), name: null } },
+    });
+    fireEvent.change(await screen.findByLabelText(/^Amount \(/), { target: { value: '25' } });
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'goodwill' } });
+    post = () => ok(row(9, { amount: '2500' }));
+    const reads = listUrls().length;
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Give credit' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Show pending' }));
+    expect(listUrls().length).toBeGreaterThan(reads);
+    await waitFor(() => expect(lastParams()['view']).toBe('pending'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
