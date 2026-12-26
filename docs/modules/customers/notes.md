@@ -335,7 +335,7 @@ admin deletes a buyer's account for them, from a support ticket.
   Search is an email prefix or a name `contains` (2 to 80 characters). Filters: status, verified,
   joined and last-order dates, order count, spent in minor units. Sorts: joined, name, email,
   last-order, orders, spent, each with the id as tie-break. Page mode (`page`, `pageSize`, total, cap
-  10,000 rows) and cursor mode (`o<offset>`). `ids` answers select-all (cap 10,000). Counts of every
+  1,000,000 rows) and cursor mode (`o<offset>`). `ids` answers select-all (cap 10,000). Counts of every
   tab come with the list. The answer is personal data: never logged, `Cache-Control: no-store`.
 - **Export.** `customers.customers.export` plus a fresh two-step proof (`customers.customers.export`,
   spent inside the unit). CSV (formula-safe through `platform-import`, with BOM) or XLSX, streamed in

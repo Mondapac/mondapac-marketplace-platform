@@ -122,7 +122,7 @@ describe('the closed query of the seller product list', () => {
     expect(parseListQuery({ q: '\u{1F600}'.repeat(100) }).ok).toBe(true);
   });
 
-  it('allows the three page sizes and stops page numbers at row 10,000', () => {
+  it('allows the three page sizes and stops page numbers at row 1,000,000', () => {
     for (const pageSize of [25, 50, 100]) {
       expect(parseListQuery({ pageSize }).ok).toBe(true);
       const lastPage = MAX_OWN_LIST_ROWS / pageSize;

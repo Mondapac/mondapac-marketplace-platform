@@ -231,7 +231,7 @@ describe.each(['AU', 'ZZ'] as const)('"Needs a look" list and export in market %
     expect(prevNext.items).toHaveLength(1);
     expect(await ask({ page: 9, pageSize: 2 })).toMatchObject({ items: [], hasNext: false });
     for (const input of [
-      { page: 10_000, pageSize: 100 },
+      { page: 10_001, pageSize: 100 },
       { pageSize: 101 },
       { paging: 'x' },
       { nope: 1 },

@@ -3,6 +3,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   heldKeys,
   listPage,
   parseNamedInstantRange,
@@ -46,9 +47,6 @@ import {
   liveCategoryTree,
   type StoredCategoryNode,
 } from '../../domain/category-tree';
-
-/** The highest page number: 100 pages of 100 stay within the paged rows cap. */
-export const ACTIVITY_MAX_PAGE = 100;
 
 /**
  * What each row action needs (the plan's table, row 9): every action needs
@@ -232,7 +230,7 @@ export class BusinessActivityList extends UseCase<
       defaultDirection: (sort) => (sort === 'code' ? 'asc' : 'desc'),
       pageDefault: ACTIVITY_PAGE_DEFAULT,
       pageMax: ACTIVITY_PAGE_MAX,
-      maxPage: ACTIVITY_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
       cursorIdOf: (value) => {
         const parsed = activityIdOf(value, 'afterId');
         return parsed.ok ? parsed.value : null;

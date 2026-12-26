@@ -42,7 +42,25 @@ const dialog = async (page, item) => {
   await page.getByRole('menuitem', { name: item }).click();
   await page.getByRole('dialog').waitFor();
 };
+const correct = async (page) => {
+  await dialog(page, /^Correct tax/);
+  await page.getByLabel(/^Reason/).fill('Plain food, checked with the ATO food guide.');
+};
+const summary = async (page) => {
+  await correct(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('from Taxable to GST-free', { exact: false }).waitFor();
+};
 const shots = {
+  correct: { act: correct },
+  'correct-summary': { act: summary },
+  'correct-progress': {
+    act: async (page) => {
+      await summary(page);
+      await page.getByRole('button', { name: 'Correct tax', exact: true }).click();
+      await page.getByText('1 of 3 products', { exact: false }).waitFor();
+    },
+  },
   list: { act: async () => undefined },
   filter: {
     query: '?link',
@@ -69,7 +87,7 @@ const shots = {
 };
 const widths = (process.env.WIDTHS ?? '1280,375').split(',').map(Number);
 for (const [name, { query = '', act }] of Object.entries(shots)) {
-  if (process.env.ONLY && process.env.ONLY !== name) continue;
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
   for (const scheme of ['light', 'dark']) {
     for (const width of widths) {
       const ctx = await browser.newContext({

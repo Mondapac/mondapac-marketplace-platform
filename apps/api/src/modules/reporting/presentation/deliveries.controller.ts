@@ -126,7 +126,7 @@ export class DeliveriesController {
       'the Loss tab and its count, the filters courier and costStatus) needs ' +
       'shipping.carrier-delivery.view: without it `costs` is null, those filters are 403 and a ' +
       'sort by cost falls back to the newest payment. Follows the List paging setting: page ' +
-      'numbers with a total (page x pageSize may not pass 10,000, `too-deep`), or Previous/Next ' +
+      'numbers with a total (page x pageSize may not pass 1,000,000, `too-deep`), or Previous/Next ' +
       'with `cursor` and `limit`. Replaces GET ordering/admin/delivery-costs.',
   })
   @optional('page', 'From 1; default 1.')

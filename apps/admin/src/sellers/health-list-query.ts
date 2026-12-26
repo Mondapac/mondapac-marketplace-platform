@@ -9,8 +9,8 @@ export const SEARCH_MAX = 100;
 export const PAGE_SIZES = [25, 50, 100] as const;
 /** The queue holds at most 200 sellers, so that is also the most rows one export can tick. */
 export const SELECT_MAX = 200;
-/** The API stops page numbers at this row. */
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 
 export const FILTER_FIELDS = ['minScore', 'maxScore'] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];

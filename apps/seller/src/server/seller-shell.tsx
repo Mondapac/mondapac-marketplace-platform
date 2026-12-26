@@ -54,6 +54,7 @@ import { StepUpProvider } from '../step-up/step-up.tsx';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { panelHostFor } from './bff.ts';
 import { panelConfig } from './config.ts';
+import { openBeforeApproval } from './prepare-store.ts';
 import { serverGet } from './server-fetch.ts';
 import type { SellerSession } from './session.ts';
 import { storeStatusShown } from './store-hours-switch.ts';
@@ -100,7 +101,8 @@ export async function SellerShell({
   const jar = await cookies();
   const collapsed = sidebarCollapsed(jar.get(SIDEBAR_COOKIE)?.value);
   const openGroups = navOpenGroups(jar.get(NAV_OPEN_COOKIE)?.value);
-  const items = sellerNavItems(session.sellerAccessState, session.permissionKeys);
+  const open = await openBeforeApproval(session);
+  const items = sellerNavItems(session.sellerAccessState, session.permissionKeys, open);
   // Phone bottom bar (IA 4): Home and Catalogue, only when the caller may see both.
   const tabIds = ['s_home', 's_products'];
   const tabs = tabIds.map((id) => items.find((item) => item.id === id));
@@ -127,8 +129,11 @@ export async function SellerShell({
     ? null
     : await languageChoice(session.locale);
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
-  const entries = sellerPaletteEntries(session.sellerAccessState, session.permissionKeys, (key) =>
-    t(key),
+  const entries = sellerPaletteEntries(
+    session.sellerAccessState,
+    session.permissionKeys,
+    (key) => t(key),
+    open,
   );
   const shell = (
     <PanelTools

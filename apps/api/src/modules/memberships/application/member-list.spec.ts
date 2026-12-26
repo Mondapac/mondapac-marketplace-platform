@@ -136,7 +136,7 @@ describe.each([['AU'], ['ZZ']] as const)('the Members list in market %s', (code)
     [{ minSpend: '2', maxSpend: '1' }, 'maxSpend'],
     [{ sort: 'name' }, 'sort'],
     [{ pageSize: 101 }, 'pageSize'],
-    [{ page: 401, pageSize: 25 }, 'page'],
+    [{ page: 40_001, pageSize: 25 }, 'page'],
   ])('refuses %j', async (input, path) => {
     expect(await refused(input)).toMatchObject(
       err({ code: 'validation.failed', fields: [{ path }] }),

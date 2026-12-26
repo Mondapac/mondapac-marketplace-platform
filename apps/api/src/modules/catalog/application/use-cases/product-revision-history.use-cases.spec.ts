@@ -46,10 +46,13 @@ function record(no: number, extra: Partial<ProductRevisionHistoryRecord> = {}) {
     actingAdminAccountId: null,
     submittedAt: Temporal.Instant.from('2026-11-01T10:00:00Z').add({ hours: no }),
     sensitiveReasons: [],
+    taxCorrection: null,
     decision: null,
     ...extra,
   } satisfies ProductRevisionHistoryRecord;
 }
+
+const CORRECTION = { fromTaxCode: 'zz_zero', toTaxCode: 'zz_standard', reason: 'Checked.' };
 
 describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (code) => {
   const market: MarketContext = testMarketContext(code, 'default');
@@ -159,7 +162,12 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
           decidedAt: Temporal.Instant.from('2026-12-02T12:00:00Z'),
         },
       }),
-      record(3, { kind: 'tax-override', authorKind: 'admin', authorAccountId: ADMIN }),
+      record(3, {
+        kind: 'tax-override',
+        authorKind: 'admin',
+        authorAccountId: ADMIN,
+        taxCorrection: CORRECTION,
+      }),
     ];
   });
 
@@ -177,6 +185,7 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
       actingAs: false,
       current: 'pending',
       decision: null,
+      taxCorrection: CORRECTION,
     });
     // An admin acting as the seller is flagged; this one is no longer named (a former admin).
     expect(items[1]).toMatchObject({
@@ -203,6 +212,9 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
     if (!result.ok) return;
     const [third, second, first] = result.value.items;
     expect(third?.by).toEqual({ kind: 'platform', displayName: null });
+    // The seller reads what the correction changed and why.
+    expect(third?.taxCorrection).toEqual(CORRECTION);
+    expect(second?.taxCorrection).toBeNull();
     expect(second?.by).toEqual({ kind: 'platform', displayName: null });
     expect(second?.actingAs).toBe(false);
     expect(second?.decision?.by).toEqual({ kind: 'platform', displayName: null });

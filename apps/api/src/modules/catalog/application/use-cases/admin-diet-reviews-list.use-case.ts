@@ -2,7 +2,12 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { pageWindow, parseListQuery, type ListPagingMode } from '../../../../platform/list-query';
+import {
+  MAX_LIST_PAGE,
+  pageWindow,
+  parseListQuery,
+  type ListPagingMode,
+} from '../../../../platform/list-query';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import {
@@ -31,8 +36,6 @@ import {
 export const DIET_REVIEWS_SORTS = ['opened', 'decided'] as const;
 export const DIET_REVIEWS_PAGE_DEFAULT = 25;
 export const DIET_REVIEWS_PAGE_MAX = 50;
-/** Page numbers stop at 1,000 rows, as the other review lists: a work list, not an archive. */
-export const DIET_REVIEWS_MAX_PAGE = 20;
 const PAGE_KEYS = ['sort', 'direction', 'page', 'pageSize', 'paging'] as const;
 
 export interface AdminDietReviewsListOutput {
@@ -123,7 +126,7 @@ export class AdminDietReviewsList extends UseCase<
       defaultDirection: () => 'asc',
       defaultPageSize: DIET_REVIEWS_PAGE_DEFAULT,
       maxPageSize: DIET_REVIEWS_PAGE_MAX,
-      maxPage: DIET_REVIEWS_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
     });
     if (!query.ok) return query;
     const { offset, limit } = pageWindow(query.value);

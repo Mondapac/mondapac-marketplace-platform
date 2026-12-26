@@ -182,6 +182,9 @@ rem API_BASE_URL is empty by default (sample data). The plain demo keeps its sam
 rem STOREFRONT_HOSTS is required with it; set here so an older apps\web\.env.local cannot stop start-up.
 if "%OPS%"=="1" set "API_BASE_URL=http://localhost:3000"
 if "%OPS%"=="1" set "STOREFRONT_HOSTS=%STOREFRONT_ORIGIN%=%MARKET%"
+rem The sell page sends a new seller to this panel for the code; without it "Create my seller account" and the
+rem "Seller sign in" links go nowhere.
+if "%OPS%"=="1" set "SELLER_SIGN_IN_URLS=%MARKET%=http://seller.localhost:3001/sign-in"
 start "MondaPac buyer site" /d "%CD%" cmd /k "pnpm dev:web"
 
 if "%STRIPE_ON%"=="1" for /f "usebackq tokens=1,* delims==" %%A in (".local\stripe.env") do set "%%A=%%B"

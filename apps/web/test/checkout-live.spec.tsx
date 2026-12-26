@@ -176,6 +176,19 @@ function OpenLogin() {
   );
 }
 
+/** Another tab's or dialog's log-in, as the store sees it. */
+function SignInAs({ email }: { readonly email: string }) {
+  const { setCustomer } = useStore();
+  return (
+    <button
+      type="button"
+      onClick={() => setCustomer({ firstName: 'Jo', fullName: 'Jo Rahman', email, addresses: [] })}
+    >
+      as {email}
+    </button>
+  );
+}
+
 function renderLive(...beside: readonly ReactNode[]) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
@@ -311,7 +324,7 @@ describe('live checkout', () => {
       answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
       signedIn();
       fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
-      expect(await screen.findByRole('button', { name: 'Save and use this address' })).toBeTruthy();
+      expect(await screen.findByRole('button', { name: 'Add delivery address' })).toBeTruthy();
       await waitFor(() =>
         expect(
           calls.filter((c) => c.path === 'customers/me/email-preferences').map((c) => c.body),
@@ -451,22 +464,28 @@ describe('live checkout', () => {
     await waitFor(() => expect(window.sessionStorage.getItem('mp.email-code')).toBeNull());
   });
 
-  it('saves a new address to the address book before pricing delivery to it', async () => {
+  /** The address modal of an empty address book, typed by hand with this postcode. */
+  async function newAddress(postcode: string, ...beside: readonly ReactNode[]) {
     answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
+    renderLive(...beside);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add delivery address' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enter address manually' }));
+    for (const [label, value] of [
+      // The name is the account's (Jo Rahman).
+      [/^Mobile/, '0400000000'],
+      ['Street address', '12 Example Street'],
+      ['Unit (optional)', '3'],
+      ['Suburb', 'Kedron'],
+      ['Postcode', postcode],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    return screen.getByRole('button', { name: 'Save and deliver here' });
+  }
+
+  it('saves a new address to the address book before pricing delivery to it', async () => {
     answers['POST customers/me/addresses'] = { status: 201, body: address(NEW_ADDRESS, true) };
-    renderLive();
-    const save = await screen.findByRole('button', { name: 'Save and use this address' });
-    // The separate fields only: the place search is the sample's.
-    expect(screen.queryByRole('button', { name: /search/i })).toBeNull();
-    expect(save.hasAttribute('disabled')).toBe(true);
-    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Jo Rahman' } });
-    fireEvent.change(screen.getByLabelText(/^Mobile/), { target: { value: '0400000000' } });
-    fireEvent.change(screen.getByLabelText('Street address and unit'), {
-      target: { value: '12 Example Street' },
-    });
-    fireEvent.change(screen.getByLabelText('Suburb'), { target: { value: 'Kedron' } });
-    fireEvent.change(screen.getByLabelText('Postcode'), { target: { value: '4031' } });
-    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
+    const save = await newAddress('4031');
     // No quote for an address the API does not hold.
     expect(posted('orders/delivery-quotes')).toHaveLength(0);
     answers['GET customers/me/addresses'] = {
@@ -478,30 +497,18 @@ describe('live checkout', () => {
     expect(posted('customers/me/addresses')[0]!.body).toMatchObject({
       recipientFirstName: 'Jo',
       recipientLastName: 'Rahman',
-      line1: '12 Example Street',
+      line1: '3/12 Example Street',
       suburb: 'Kedron',
       region: 'QLD',
       postcode: '4031',
     });
     expect(posted('orders/delivery-quotes')[0]!.body).toEqual({ addressId: NEW_ADDRESS });
+    // The modal is gone and the new address's card takes the focus.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' })),
+    );
   });
-
-  /** The new-address form of an empty address book, filled with this postcode. */
-  async function newAddress(postcode: string) {
-    answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
-    renderLive();
-    const save = await screen.findByRole('button', { name: 'Save and use this address' });
-    for (const [label, value] of [
-      ['Full name', 'Jo Rahman'],
-      [/^Mobile/, '0400000000'],
-      ['Street address and unit', '12 Example Street'],
-      ['Suburb', 'Kedron'],
-      ['Postcode', postcode],
-    ] as const) {
-      fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    }
-    return save;
-  }
 
   it('says it could not check a postcode, never that we do not deliver there', async () => {
     deliveryAreaFor.mockResolvedValue({ kind: 'failed' });
@@ -510,7 +517,12 @@ describe('live checkout', () => {
       (await screen.findAllByText(/^We could not check this postcode just now/)).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText(/We do not deliver to/)).toBeNull();
-    expect(save.hasAttribute('disabled')).toBe(true);
+    // Save asks once more, and saves nothing while nobody can say.
+    const asked = deliveryAreaFor.mock.calls.length;
+    fireEvent.click(save);
+    await waitFor(() => expect(deliveryAreaFor.mock.calls.length).toBe(asked + 1));
+    await screen.findByRole('button', { name: 'Save and deliver here' });
+    expect(posted('customers/me/addresses')).toHaveLength(0);
   });
 
   it('asks for the state when the API does not say it, and shows the refusal of an empty one', async () => {
@@ -523,15 +535,150 @@ describe('live checkout', () => {
       },
     };
     const save = await newAddress('4205');
-    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
     fireEvent.click(save);
     expect((await screen.findAllByText('Enter the state.')).length).toBeGreaterThan(0);
     expect(posted('customers/me/addresses')[0]!.body).not.toHaveProperty('region');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('State')));
     answers['POST customers/me/addresses'] = { status: 201, body: address(NEW_ADDRESS, true) };
     fireEvent.change(screen.getByLabelText('State'), { target: { value: 'QLD' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save and use this address' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and deliver here' }));
     await waitFor(() => expect(posted('customers/me/addresses')).toHaveLength(2));
     expect(posted('customers/me/addresses')[1]!.body).toMatchObject({ region: 'QLD' });
+  });
+
+  it('says when the address book is full, and keeps what was typed', async () => {
+    answers['POST customers/me/addresses'] = {
+      status: 422,
+      body: { code: 'customers.address-limit-reached', details: { limit: 10 } },
+    };
+    fireEvent.click(await newAddress('4031'));
+    expect(await screen.findByText(/^You have reached the most addresses/)).toBeTruthy();
+    expect(screen.getByLabelText('Street address')).toHaveProperty('value', '12 Example Street');
+  });
+
+  it('goes to the log-in step when the session has ended meanwhile', async () => {
+    answers['POST customers/me/addresses'] = { status: 401, body: { code: 'auth.required' } };
+    fireEvent.click(await newAddress('4031'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.getElementById('checkout-address')).toBeNull();
+    expect(document.querySelector('[inert]')).toBeNull();
+  });
+
+  it('keeps what was typed for the same account after a log-in again, never for another', async () => {
+    answers['POST customers/me/addresses'] = { status: 401, body: { code: 'auth.required' } };
+    const signIn = (email: string) => <SignInAs key={email} email={email} />;
+    fireEvent.click(await newAddress('4031', signIn('jo@example.com'), signIn('sam@example.com')));
+    await waitFor(() => expect(document.getElementById('checkout-address')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'as jo@example.com' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add delivery address' }));
+    expect(screen.getByLabelText('Street address')).toHaveProperty('value', '12 Example Street');
+    expect(screen.getByLabelText(/^Mobile/)).toHaveProperty('value', '0400000000');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'as sam@example.com' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add delivery address' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enter address manually' }));
+    expect(screen.getByLabelText('Street address')).toHaveProperty('value', '');
+    expect(screen.getByLabelText(/^Mobile/)).toHaveProperty('value', '');
+  });
+
+  it('says that the save failed, and keeps what was typed', async () => {
+    answers['POST customers/me/addresses'] = { status: 500, body: {} };
+    fireEvent.click(await newAddress('4031'));
+    expect(await screen.findByText(messages.checkout['use-address-failed'])).toBeTruthy();
+    expect(screen.getByLabelText('Street address')).toHaveProperty('value', '12 Example Street');
+    expect(screen.getByRole('button', { name: 'Save and deliver here' })).toBeTruthy();
+  });
+
+  /** A refusal of these body fields. */
+  const refuses = (...paths: string[]): Answer => ({
+    status: 400,
+    body: {
+      code: 'validation.failed',
+      details: { fields: paths.map((path) => ({ path, code: 'invalid' })) },
+    },
+  });
+
+  it('shows a refused mobile beside its field', async () => {
+    answers['POST customers/me/addresses'] = refuses('phone');
+    fireEvent.click(await newAddress('4031'));
+    expect(await screen.findByText(messages.checkout['field-refused'])).toBeTruthy();
+    const mobile = screen.getByLabelText(/^Mobile/);
+    expect(mobile.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(mobile);
+  });
+
+  it('keeps a refused state field while it is corrected, and saves what was typed', async () => {
+    answers['POST customers/me/addresses'] = refuses('region');
+    fireEvent.click(await newAddress('4031'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('State').getAttribute('aria-invalid')).toBe('true'),
+    );
+    for (const value of ['N', 'NS', 'NSW']) {
+      fireEvent.change(screen.getByLabelText('State'), { target: { value } });
+      expect(screen.getByLabelText('State')).toHaveProperty('value', value);
+    }
+    answers['POST customers/me/addresses'] = { status: 201, body: address(NEW_ADDRESS, true) };
+    fireEvent.click(screen.getByRole('button', { name: 'Save and deliver here' }));
+    await waitFor(() => expect(posted('customers/me/addresses')).toHaveLength(2));
+    expect(posted('customers/me/addresses')[1]!.body).toMatchObject({ region: 'NSW' });
+  });
+
+  /** A found address, ready to save. */
+  async function foundAddress() {
+    answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
+    renderLive();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add delivery address' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search your address' }), {
+      target: { value: '12 example' },
+    });
+    fireEvent.click((await screen.findAllByRole('option'))[0]!);
+    fireEvent.change(screen.getByLabelText(/^Mobile/), { target: { value: '0400000000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and deliver here' }));
+  }
+
+  it('lets the buyer finish the street the API refused of a found address', async () => {
+    answers['POST customers/me/addresses'] = refuses('line1');
+    await foundAddress();
+    await screen.findByLabelText('Street address');
+    for (const value of ['12 Example Stree', '14 Example Street']) {
+      fireEvent.change(screen.getByLabelText('Street address'), { target: { value } });
+      expect(screen.getByLabelText('Street address')).toHaveProperty('value', value);
+    }
+  });
+
+  it('opens the typed form, filled in, when the suburb of a found address is refused', async () => {
+    answers['POST customers/me/addresses'] = refuses('suburb');
+    await foundAddress();
+    const suburb = await screen.findByLabelText('Suburb');
+    expect(suburb.getAttribute('aria-invalid')).toBe('true');
+    expect(suburb).toHaveProperty('value', 'Kedron');
+    expect(screen.getByLabelText('Street address')).toHaveProperty('value', '12 Example Street');
+    await waitFor(() => expect(document.activeElement).toBe(suburb));
+  });
+
+  it('saves once on a second press, and does not close before the answer', async () => {
+    let answer!: (response: Response) => void;
+    const save = await newAddress('4031');
+    const others = vi.mocked(fetch).getMockImplementation()!;
+    const sent = vi.fn();
+    vi.mocked(fetch).mockImplementation((url, init) => {
+      if (init?.method !== 'POST' || url !== '/api/customers/me/addresses')
+        return others(url, init);
+      sent();
+      return new Promise((resolve) => (answer = resolve));
+    });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Saving…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    for (const close of screen.getAllByRole('button', { name: messages.checkout['dialog-close'] }))
+      fireEvent.click(close);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    answer(new Response(JSON.stringify(address(NEW_ADDRESS, true)), { status: 201 }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent).toHaveBeenCalledTimes(1);
   });
 
   /** The options each Payment Element was created with. */

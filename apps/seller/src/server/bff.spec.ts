@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { relay, upstreamHeaders } from './bff.ts';
 import type { PanelConfig } from './config.ts';
@@ -3456,4 +3457,10 @@ describe('the area answer of the setup (seller sign-up 1.6)', () => {
       'http://api.test/sellers/onboarding-area',
     );
   });
+});
+
+it('has one page number shape for every list, so none stops short of its last page', () => {
+  const source = readFileSync(new URL('./bff.ts', import.meta.url), 'utf8');
+  expect(source.match(/\bpage: \/.*/g)).toBeNull();
+  expect(source.match(/\bpage: PAGE_NUMBER\b/g)?.length).toBeGreaterThan(5);
 });

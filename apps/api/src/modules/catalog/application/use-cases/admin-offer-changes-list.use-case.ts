@@ -3,6 +3,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   listQueryInvalid,
   pageWindow,
   parseListQuery,
@@ -39,8 +40,6 @@ import {
 export const OFFER_CHANGES_SORTS = ['submitted'] as const;
 export const OFFER_CHANGES_PAGE_DEFAULT = 25;
 export const OFFER_CHANGES_PAGE_MAX = 50;
-/** Page numbers stop at 1,000 rows, as the review queue: a work list, not an archive. */
-export const OFFER_CHANGES_MAX_PAGE = 20;
 
 /** The filter keys of the list (and of its export). */
 export const OFFER_CHANGES_FILTER_KEYS = [
@@ -242,7 +241,7 @@ export class AdminOfferChangesList extends UseCase<
         defaultDirection: () => 'asc',
         defaultPageSize: OFFER_CHANGES_PAGE_DEFAULT,
         maxPageSize: OFFER_CHANGES_PAGE_MAX,
-        maxPage: OFFER_CHANGES_MAX_PAGE,
+        maxPage: MAX_LIST_PAGE,
       });
       if (!query.ok) return query;
       const window = pageWindow(query.value);

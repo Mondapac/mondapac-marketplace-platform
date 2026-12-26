@@ -473,9 +473,9 @@ describe('SetupHub', () => {
         />,
       ),
     );
-    // Account created, Email confirmed and the four steps.
-    expect(screen.getAllByText('Done')).toHaveLength(6);
-    expect(screen.queryByText('To do')).toBeNull();
+    // The steps give way to what was sent and what can be prepared (sign-up 3.2).
+    expect(screen.getByText('What you sent us')).toBeTruthy();
+    expect(screen.queryByText(/field left|To do|Needs attention/)).toBeNull();
   });
 
   it('says the seller is outside the service area and marks the address step', () => {
