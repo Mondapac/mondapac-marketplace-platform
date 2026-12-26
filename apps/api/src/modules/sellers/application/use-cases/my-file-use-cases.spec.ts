@@ -23,6 +23,8 @@ import {
 import {
   FakeAccess,
   FakeChangeNoteCipher,
+  FakeSealer,
+  InMemoryActivityRequests,
   InMemoryChangesRequests,
   InMemoryRevisions,
   RecordingOutbox,
@@ -292,6 +294,9 @@ function setUp() {
       revisions,
       changesRequests: new InMemoryChangesRequests(),
       noteCipher: new FakeChangeNoteCipher(),
+      sealer: new FakeSealer(),
+      activityRequests: new InMemoryActivityRequests(),
+      slugs,
       accessReader: access,
       policy,
       identifierSchemes,

@@ -6,9 +6,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import { AddressFields, type AddressValues } from './address-fields.tsx';
 import { StepActions } from './step-actions.tsx';
+import { SETUP_ROOT } from './steps.ts';
 import { browserZone, expectedZone, placeOfZone } from './store-time.ts';
 import type { AddressSaved, FormDescriptors, MyFile, ZoneState } from './types.ts';
 import { sameAddress } from './kept.ts';
+import { askedOf, type AskedPart } from './asked-changes.ts';
+import { AskedField, useFocusAsked } from './asked-field.tsx';
 import { ProblemBanner } from './problem-banner.tsx';
 import { useAreaAnswer } from './use-area-answer.ts';
 import { useStepSave } from './use-step-save.ts';
@@ -37,12 +40,15 @@ export function AddressForm({
   descriptors,
   csrfToken,
   searchOn = false,
+  fix = null,
 }: {
   readonly file: MyFile;
   readonly descriptors: FormDescriptors;
   readonly csrfToken: string;
   /** Whether this panel has an address search (a Mapbox token for the Market). */
   readonly searchOn?: boolean;
+  /** The part the seller opened from the list of what to change; it takes the focus. */
+  readonly fix?: AskedPart | null;
 }) {
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
@@ -52,7 +58,10 @@ export function AddressForm({
   const [registered, setRegistered] = useState(() => blankAddress(fields, file.registeredAddress));
   // The zone the seller chose on this page; null: the one the address gives.
   const [zone, setZone] = useState<string | null>(null);
-  const [choosingZone, setChoosingZone] = useState(false);
+  // Asked for the time zone: the list is open, if the address leaves a choice.
+  const [choosingZone, setChoosingZone] = useState(
+    fix === 'timezone' && file.zoneOptions.length > 1,
+  );
   // Read after the first paint: the server does not know the browser's zone.
   const [hint, setHint] = useState<string | null | undefined>(undefined);
   useEffect(() => setHint(browserZone()), []);
@@ -71,12 +80,15 @@ export function AddressForm({
   );
   const current = JSON.stringify([address, differs ? registered : null, zone]);
   const [savedAs, setSavedAs] = useState(current);
+  const asked = askedOf(file);
+  const fixing = fix !== null;
   const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'address',
     version: file.version,
     csrfToken,
     inputs: isInput,
     unsaved: current === savedAs ? 0 : 1,
+    ...(fixing ? { next: SETUP_ROOT } : {}),
   });
   const [tried, setTried] = useState(false);
   // The addresses picked in a search that are not in the fields yet: a save waits for them.
@@ -91,6 +103,8 @@ export function AddressForm({
   const areaAnswer = useAreaAnswer(current !== savedAs && whole ? postcode : null);
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
+  // The time zone shows after the first paint.
+  useFocusAsked(formRef, fix, hint !== undefined);
   // The list takes the place of the button that opened it, so it takes its focus too.
   useEffect(() => {
     if (choosingZone) formRef.current?.querySelector<HTMLElement>('[name="timezone"]')?.focus();
@@ -103,6 +117,7 @@ export function AddressForm({
   const chosen = zone !== null && zoneChoices.includes(zone) ? zone : null;
   const storeZone = chosen ?? expectedZone(result?.timezone ?? null, zoneChoices, hint ?? null);
   const zoneError = problem?.fields['timezone'];
+  const zoneAsked = asked.some(({ part }) => part === 'timezone');
   const unresolved = result !== null && !result.outside && result.timezone === null;
 
   function renderAddress(
@@ -210,41 +225,48 @@ export function AddressForm({
       {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card title={t('sellers.address.title')}>
-        {renderAddress('address', address, setAddress, {
-          label: t('sellers.address.search.label'),
-          byHandLabel: t('sellers.address.search.by-hand'),
-        })}
-        {hint === undefined || storeZone === null ? null : choosingZone || zoneError ? (
-          <Select
-            name="timezone"
-            label={t('sellers.address.label.zone')}
-            error={zoneError ? t(zoneError) : undefined}
-            value={storeZone}
-            options={zoneChoices.map((value) => ({ value, label: placeOfZone(value) }))}
-            onChange={(event) => {
-              setZone(event.target.value);
-              clear('timezone');
-            }}
-          />
-        ) : (
-          <div className="flex flex-wrap items-center gap-x-3">
-            <p className="text-fg">
-              {t('sellers.address.result.zone', { place: placeOfZone(storeZone) })}
-            </p>
-            {zoneChoices.length > 1 ? (
-              <button
-                type="button"
-                className="min-h-(--mp-size-control-sm) font-medium text-link underline-offset-2 hover:underline"
-                onClick={() => setChoosingZone(true)}
-              >
-                {t('sellers.address.change-zone')}
-              </button>
-            ) : null}
-          </div>
-        )}
-        {hint === undefined || storeZone === null ? null : (
-          <p className="text-sm text-fg-muted">{t('sellers.address.help.zone')}</p>
-        )}
+        <AskedField part="address" asked={asked}>
+          {renderAddress('address', address, setAddress, {
+            label: t('sellers.address.search.label'),
+            byHandLabel: t('sellers.address.search.by-hand'),
+          })}
+        </AskedField>
+        <AskedField part="timezone" asked={asked}>
+          {hint === undefined || storeZone === null ? null : choosingZone || zoneError ? (
+            <Select
+              name="timezone"
+              label={t('sellers.address.label.zone')}
+              error={zoneError ? t(zoneError) : undefined}
+              value={storeZone}
+              options={zoneChoices.map((value) => ({ value, label: placeOfZone(value) }))}
+              onChange={(event) => {
+                setZone(event.target.value);
+                clear('timezone');
+              }}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3">
+              <p className="text-fg">
+                {t('sellers.address.result.zone', { place: placeOfZone(storeZone) })}
+              </p>
+              {zoneChoices.length > 1 ? (
+                <button
+                  type="button"
+                  className="min-h-(--mp-size-control-sm) font-medium text-link underline-offset-2 hover:underline"
+                  onClick={() => setChoosingZone(true)}
+                >
+                  {t('sellers.address.change-zone')}
+                </button>
+              ) : null}
+            </div>
+          )}
+          {hint === undefined || storeZone === null ? null : (
+            <p className="text-sm text-fg-muted">{t('sellers.address.help.zone')}</p>
+          )}
+          {zoneAsked && hint !== undefined && zoneChoices.length <= 1 ? (
+            <p className="text-sm text-fg">{t('sellers.asked.zone-follows')}</p>
+          ) : null}
+        </AskedField>
         {result?.outside && current === savedAs ? (
           <Banner tone="attention" title={t('sellers.address.outside-title')}>
             {t('sellers.address.outside-body')}
@@ -267,27 +289,29 @@ export function AddressForm({
           </Banner>
         ) : null}
       </Card>
-      <CheckboxRow
-        label={t('sellers.address.different')}
-        touch
-        checked={differs}
-        onChange={(event) => {
-          setDiffers(event.target.checked);
-          markFilling('registeredAddress', false);
-          unpicked.current.delete('registeredAddress');
-          setHeld(null);
-          clear(...fields.map((field) => `registeredAddress.${field.key}`));
-        }}
-      />
-      {differs ? (
-        <Card title={t('sellers.address.registered-title')}>
-          {renderAddress('registeredAddress', registered, setRegistered, {
-            label: t('sellers.address.search.registered-label'),
-            byHandLabel: t('sellers.address.search.registered-by-hand'),
-          })}
-        </Card>
-      ) : null}
-      <StepActions step="address" pending={pending} waiting={filling.size > 0} />
+      <AskedField part="registered-address" asked={asked}>
+        <CheckboxRow
+          label={t('sellers.address.different')}
+          touch
+          checked={differs}
+          onChange={(event) => {
+            setDiffers(event.target.checked);
+            markFilling('registeredAddress', false);
+            unpicked.current.delete('registeredAddress');
+            setHeld(null);
+            clear(...fields.map((field) => `registeredAddress.${field.key}`));
+          }}
+        />
+        {differs ? (
+          <Card title={t('sellers.address.registered-title')}>
+            {renderAddress('registeredAddress', registered, setRegistered, {
+              label: t('sellers.address.search.registered-label'),
+              byHandLabel: t('sellers.address.search.registered-by-hand'),
+            })}
+          </Card>
+        ) : null}
+      </AskedField>
+      <StepActions step="address" fixing={fixing} pending={pending} waiting={filling.size > 0} />
     </form>
   );
 }

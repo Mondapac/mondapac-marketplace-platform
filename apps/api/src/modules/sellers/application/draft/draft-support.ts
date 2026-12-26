@@ -113,6 +113,22 @@ export function logDraftOutcome(
   });
 }
 
+/** A failure that a draft use case goes on without: ids and a code only, never the error itself. */
+export function logDraftFailure(
+  useCase: string,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  code: string,
+): void {
+  logger.error({
+    msg: `sellers.${useCase}`,
+    code,
+    sellerId,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+}
+
 /**
  * Whether the seller has a file in the context's Market, read in a read-only unit before any key
  * is used (ADR-0025). A seller id of another Market, or a file not created yet, is then

@@ -328,7 +328,9 @@ describe('the seller draft over HTTP (integration)', () => {
           mayApplyAgain: null,
           changesRequested: {
             requestedAt: at,
-            changes: [{ part: 'phone', reason: 'incorrect', note: 'Add the area code' }],
+            changes: [
+              { part: 'phone', reason: 'incorrect', note: 'Add the area code', changed: true },
+            ],
           },
         },
       };
@@ -349,7 +351,9 @@ describe('the seller draft over HTTP (integration)', () => {
         mayApplyAgain: null,
         changesRequested: {
           requestedAt: '2026-10-08T10:00:00Z',
-          changes: [{ part: 'phone', reason: 'incorrect', note: 'Add the area code' }],
+          changes: [
+            { part: 'phone', reason: 'incorrect', note: 'Add the area code', changed: true },
+          ],
         },
       });
       const [call] = stubs.read.calls;

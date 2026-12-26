@@ -8,6 +8,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { CHANGE_PARTS } from '../../domain/changes-request';
 import {
   FixedRegisterLookupPolicy,
   InMemoryRegisterChecks,
@@ -18,6 +19,7 @@ import {
   FakeAccess,
   FakeChangeNoteCipher,
   FakeSealer,
+  InMemoryActivityRequests,
   InMemoryChangesRequests,
   InMemoryCounters,
   InMemoryFiles,
@@ -143,6 +145,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   ]);
   const cipher = new ReadableCipher();
   const sealer = new FakeSealer();
+  const activityRequests = new InMemoryActivityRequests();
   const access = new FakeAccess();
   const fake = new FakeRegisterLookup();
   const registerPolicy = new FixedRegisterLookupPolicy(
@@ -208,6 +211,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
     documents,
     changesRequests,
     noteCipher,
+    activityRequests,
     ids,
     files,
     revisions,
@@ -241,6 +245,9 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       revisions,
       changesRequests,
       noteCipher,
+      sealer,
+      activityRequests,
+      slugs,
       accessReader: access,
       policy,
       identifierSchemes,
@@ -1611,8 +1618,13 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         changesRequested: {
           requestedAt: START,
           changes: [
-            { part: 'business-name', reason: 'incorrect', note: 'Use the registered name' },
-            { part: 'phone', reason: 'incomplete', note: null },
+            {
+              part: 'business-name',
+              reason: 'incorrect',
+              note: 'Use the registered name',
+              changed: false,
+            },
+            { part: 'phone', reason: 'incomplete', note: null, changed: false },
           ],
         },
       });
@@ -1635,6 +1647,54 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         ok: false,
         error: { code: 'sellers.unavailable' },
       });
+    });
+
+    it('says which of the asked parts the seller changed since', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      const choose = (at: Temporal.Instant) =>
+        t.activityRequests.save(market(code), s.sellerId, {
+          mainActivityId: t.ids.next(),
+          extraActivityIds: [],
+          by: t.ids.next<'Account'>(),
+          at,
+        });
+      await choose(START);
+      await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
+      const asked = (await t.revisions.findPending(market(code), s.sellerId))!;
+      t.revisions.force(market(code), { ...asked, status: 'changes-requested' });
+      t.files.askChanges(market(code), s.sellerId, asked.id);
+      t.changesRequests.put(market(code), s.sellerId, {
+        revisionId: asked.id,
+        requestedByAccountId: t.ids.next<'Account'>(),
+        requestedAt: START,
+        marks: CHANGE_PARTS.map((part) => ({ part, reason: 'not-confirmed', note: null })),
+      });
+      const changed = async () => {
+        const read = await t.read.execute(s.context, {});
+        if (!read.ok) throw new Error(read.error.code);
+        return read.value.changesRequested!.changes.flatMap((change) =>
+          change.changed ? [change.part] : [],
+        );
+      };
+      expect(await changed()).toEqual([]);
+
+      await t.saveGeneral.execute(s.context, { ...GENERAL, businessName: 'Another Pty Ltd' });
+      await t.saveSlug.execute(s.context, { slug: 'al-noor-two' });
+      await choose(START.add({ seconds: 1 }));
+      expect(await changed()).toEqual(['business-name', 'activity', 'slug']);
+
+      // The old value typed back is the submitted one again.
+      await t.saveGeneral.execute(s.context, GENERAL);
+      expect(await changed()).toEqual(['activity', 'slug']);
+
+      // An unreadable submission takes only the hint away, never the page.
+      jest.spyOn(t.sealer, 'open').mockRejectedValueOnce(new Error('unreadable'));
+      const blind = await t.read.execute(s.context, {});
+      const changes = blind.ok ? (blind.value.changesRequested?.changes ?? []) : [];
+      expect(changes.map(({ part }) => part)).toEqual(CHANGE_PARTS);
+      expect(changes.some((change) => 'changed' in change)).toBe(false);
     });
 
     it('fails closed when identity cannot answer and for an unknown seller', async () => {
