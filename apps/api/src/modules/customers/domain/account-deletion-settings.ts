@@ -17,10 +17,13 @@ export const SETTING_FIELDS = [
   'waitingPeriodDays',
 ] as const satisfies readonly (keyof AccountDeletionSettings)[];
 
-/** Version 0: what is in force before an admin saves anything. */
+/**
+ * Version 0: what is in force before an admin saves anything. The wait is the 90 days the Privacy
+ * policy names (the lawyer's answer of 26 Dec 2026): change the policy first, then this.
+ */
 export const DEFAULT_ACCOUNT_DELETION_SETTINGS: AccountDeletionSettings = Object.freeze({
   enabled: false,
-  waitingPeriodDays: 30,
+  waitingPeriodDays: 90,
 });
 
 export const BOUNDS = Object.freeze({
