@@ -462,6 +462,26 @@ describe('one member', () => {
     expect(keys[3]).not.toBe(keys[0]);
   });
 
+  it('takes a new key after a correction that was answered, also when the balance is not read', async () => {
+    serve({
+      [`POST ${PATH}/corrections`]: ok({ corrected: true, available: '1350', request: null }),
+      [`GET ${PATH}`]: refused(0, 'network'),
+    });
+    mount(undefined, { correcting: true });
+    for (const times of [1, 2]) {
+      typePoints('100');
+      fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'OTHER' } });
+      type('Note for the admins', 'x');
+      click('Give points');
+      await waitFor(() => expect(bodies(`${PATH}/corrections`)).toHaveLength(times));
+      const again = await screen.findByRole('button', { name: 'Correct points…' });
+      await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
+      if (times === 1) fireEvent.click(again);
+    }
+    const [first, second] = bodies(`${PATH}/corrections`) as { requestKey: string }[];
+    expect(second?.requestKey).not.toBe(first?.requestKey);
+  });
+
   it('says before sending that a second admin decides, and names the request', async () => {
     expect(needsSecondAdmin(500, LIMITS)).toBe(false);
     expect(needsSecondAdmin(-501, LIMITS)).toBe(true);

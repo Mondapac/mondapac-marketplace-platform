@@ -54,8 +54,8 @@ export function CorrectDialog({
   readonly requestKey: string;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  /** The balance may have changed: read it again. */
-  readonly onDone: () => void;
+  /** The balance may have changed: read it again. `answered` is false when the answer was lost. */
+  readonly onDone: (answered: boolean) => void;
 }) {
   const t = useTranslations('points-program.members.correct');
   const text = usePointsText();
@@ -120,7 +120,7 @@ export function CorrectDialog({
           onClick: () => window.location.assign(`/system-requests/${filed.id}`),
         },
       });
-    onDone();
+    onDone(true);
     onClose();
   }
 
@@ -137,7 +137,7 @@ export function CorrectDialog({
       onClose={() => {
         if (pending) return;
         // An answer that failed may still have changed the points.
-        if (sent.current) onDone();
+        if (sent.current) onDone(false);
         onClose();
       }}
     >

@@ -54,7 +54,7 @@ export function PointsMemberPage({
   const [view, setView] = useState(initial);
   const [entries, setEntries] = useState(initial.entries);
   const [next, setNext] = useState(initial.next);
-  // One key until the balance was read again: a correction whose answer was lost cannot count twice.
+  // One key until an answer came or the balance was read again: a correction whose answer was lost cannot count twice.
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState<'entries' | 'member' | null>(null);
@@ -272,7 +272,11 @@ export function PointsMemberPage({
           requestKey={requestKey}
           csrfToken={csrfToken}
           onClose={() => setDialog(false)}
-          onDone={() => void read(null)}
+          onDone={(answered) => {
+            // The next correction is a new one, also when the balance can't be read now.
+            if (answered) setRequestKey(crypto.randomUUID());
+            void read(null);
+          }}
         />
       ) : null}
     </div>
