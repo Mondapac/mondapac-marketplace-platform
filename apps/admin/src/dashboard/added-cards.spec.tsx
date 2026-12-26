@@ -100,7 +100,7 @@ describe('the added cards', () => {
     expect(sales).toMatch(/\u2066\+\u2066?8\.4.*\u2069/u);
     expect(first).toMatch(/\u2066−\u2066?12\.5.*\u2069/u);
     // The day and the time of a campaign email are one island each.
-    expect(rows('Next 7 days').some((row) => /^\u2068.+\u2069 \u2068.+\u2069/u.test(row!))).toBe(
+    expect(rows('Next 7 days').some((row) => /^\u2068.+\u2069 \u2068.+\u2069/u.test(row))).toBe(
       true,
     );
   });
