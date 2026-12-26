@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -23,7 +24,6 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import type { DiscountUseDependencies } from './discount-use-flow';
 import type { LiveDiscount } from './ports/discount-use.reader';
-import type { PromotionsPolicy } from './ports/promotions-policy';
 import { CountBudgetsNearLimit } from './use-cases/count-budgets-near-limit.use-case';
 import { CountReferralsToReview } from './use-cases/count-referrals-to-review.use-case';
 import { CountReviewsToDecide } from './use-cases/count-reviews-to-decide.use-case';
@@ -96,14 +96,12 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     names = new Map([[SELLER, 'Noor']]);
     read = [];
     const config = new ConfigPromotionsPolicy(markets);
-    const policy: Pick<PromotionsPolicy, 'settings'> = {
-      settings: (target) => {
-        const own = config.settings(target);
-        return own === null
-          ? null
-          : { ...own, rules: { ...own.rules, gstRulingConfirmed: taxRuling } };
-      },
-    };
+    const policy = policyOf((target) => {
+      const own = config.settings(target);
+      return own === null
+        ? null
+        : { ...own, rules: { ...own.rules, gstRulingConfirmed: taxRuling } };
+    });
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       policy,
