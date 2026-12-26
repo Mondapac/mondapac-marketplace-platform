@@ -565,7 +565,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "To run your account and orders, arrange delivery, take payments and give refunds; to answer support requests; to keep the site safe and stop fraud; to show reviews; to suggest products, if you allow personalisation; to send marketing emails, only if you agree; and to meet our legal duties, such as keeping tax records."
+                    "text": "To run your account and orders, arrange delivery, take payments and give refunds; to answer support requests; to keep the site safe and stop fraud; to show reviews; to suggest products, unless you turn personalisation off (without an account, only if you allow it); to send marketing emails, only if you agree; and to meet our legal duties, such as keeping tax records."
                   }
                 ]
               },
@@ -617,7 +617,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "To stop misuse, our systems check whether a first-order discount or a reward for inviting a friend was already given. For rewards they compare the delivery address, the phone number and the payment card of orders. They can refuse a discount or a reward on their own. You can ask a person to look at it again through Contact support."
+                    "text": "To stop misuse, our systems check whether a first-order discount or a reward for inviting a friend was already given. For rewards they compare the delivery address, the phone number and the payment card of orders. They can refuse a discount or a reward on their own. You can ask a person to look at it through Contact support."
                   }
                 ]
               },
@@ -643,7 +643,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Some features use AI, when they are switched on: the shopping assistant, and tools that help sellers and our team write texts and prepare product photos. The AI service then receives what you type or upload to the assistant, including any health detail you write, and what the assistant looks up for you, such as your cart and the status of your orders. We first hide email addresses, phone numbers and card numbers that we find in it. We use only a service that handles the information in Australia, and that does not keep it or use it to train AI."
+                    "text": "Some features use AI, when they are switched on: the shopping assistant, and tools that help sellers and our team write texts and prepare product photos. The AI service then receives what you type or upload to the assistant, including any health detail you write, and what the assistant looks up for you, such as your cart and the status of your orders. We first hide the email addresses, phone numbers and card numbers that we find in text. We can't hide them in a photo, so don't upload one that shows personal details. We use only a service that handles the information in Australia, and that does not keep it or use it to train AI."
                   }
                 ]
               },
@@ -656,7 +656,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "The sellers in your order (your first name, a customer code and your note to the shop, but not your address, phone or email); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in, the font in our emails and, if you allow it, analytics); the notification service of your browser, such as Google, Apple, Mozilla or Microsoft, if you turn notifications on; Meta (sign-in with Facebook, when it is switched on); our AI provider (when AI features are switched on); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
+                    "text": "The sellers in your order (your first name, a code the shop knows you by and your note to the shop, but not your address, phone or email); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in, the font in our emails and, if you allow it, analytics); the notification service of your browser, such as Google, Apple, Mozilla or Microsoft, if you turn notifications on; Meta (sign-in with Facebook, when it is switched on); our AI provider (when AI features are switched on); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
                   }
                 ]
               },
@@ -787,7 +787,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "If you allow personalisation, our systems suggest products from what you and other shoppers viewed and bought. Suggestions don't change prices, what you can buy or how we treat you."
+                    "text": "Unless you turn personalisation off, our systems suggest products from what you and other shoppers viewed and bought. Suggestions don't change prices, what you can buy or how we treat you."
                   }
                 ]
               },
@@ -829,7 +829,7 @@
                   ],
                   [
                     {
-                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. If you still have an open order, a refund on its way or store credit, this must be settled first. You can cancel until then. Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
+                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. You can cancel your request during the 90 days. If you still have an open order, a refund on its way or store credit, this must be settled first. {{What a buyer can do with store credit that is left}} Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
                     }
                   ],
                   [
@@ -839,12 +839,12 @@
                   ],
                   [
                     {
-                      "text": "Chats with the shopping assistant: 30 days. If we choose a longer time for signed-in customers, never more than 12 months. This is also so if you delete your account."
+                      "text": "Chats with the shopping assistant: 30 days. If we choose a longer time for signed-in customers, never more than 12 months. Deleting your account does not delete them sooner."
                     }
                   ],
                   [
                     {
-                      "text": "Products you view and words you search while signed in, if you allow personalisation: 12 months."
+                      "text": "Products and categories you view, products you add to your cart and words you search while signed in, unless you turn personalisation off: 12 months."
                     }
                   ],
                   [

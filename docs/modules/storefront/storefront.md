@@ -1237,7 +1237,8 @@ false until the tax adviser answers in writing. This PR changes neither. The res
     published Privacy policy first.
   - Gaps still open: the start of the 7 years; how long marketing choices, referral and points history,
     certificate files and GST proof are kept; Meta's countries; the courier, notification, email, hosting and
-    support providers; whether a coupon comes back when a paid order is cancelled; fee details; the money
+    support providers; whether a coupon comes back when a paid order is cancelled; store credit left at
+    deletion; fee details; the money
     after day 90 and the first day of the count; the seller's own tax invoice; the use of content after a
     seller leaves; insurance per food group; the shares when food spoils; who pays when a seller does not
     refund.
